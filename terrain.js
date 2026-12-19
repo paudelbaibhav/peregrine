@@ -1,0 +1,184 @@
+// Layer 3: the land round the track, made in Blender with the Peregrine Terrain add-on (blender/peregrine_terrain)
+// and baked into terrain/: heights, two ground maps (which ground covers each spot) and five seamless ground
+// textures. This file loads that bake and draws it. The road, walls and river come from trackmesh.js as before.
+//
+// Drawing: one three.js standard material (so the sun, shadows, sky light and haze work as on everything else),
+// with its colour, roughness and bumps replaced by a blend of the five grounds:
+// - each spot mixes the grounds the ground maps give it, sharpened by each texture's own height (stones poke
+//   through soil, grass fills hollows), so borders look natural, not blurred;
+// - every texture is read twice with shifted coordinates, picked by a slow noise, so it never repeats in a grid
+//   (Inigo Quilez's "texture repetition" method 3: https://iquilezles.org/articles/texturerepetition/);
+// - a large, slow colour variation, darker wet ground by the river and darker hollows break up big areas.
+import * as THREE from 'three';
+import { BASE } from './trackmesh.js';
+
+export const GROUNDS = ['grass', 'soil', 'rock', 'gravel', 'city'];
+
+async function loadPixels(url, size) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, size, size);
+  const d = g.getImageData(0, 0, size, size).data;
+  // rows bottom-up, so texture t grows to the north like the world (the PNGs are saved top = north)
+  const out = new Uint8Array(size * size * 4), row = size * 4;
+  for (let y = 0; y < size; y++) out.set(d.subarray((size - 1 - y) * row, (size - y) * row), y * row);
+  return out;
+}
+
+async function arrayTexture(urls, size) {
+  const layers = await Promise.all(urls.map((u) => loadPixels(u, size)));
+  const data = new Uint8Array(size * size * 4 * layers.length);
+  layers.forEach((l, i) => data.set(l, i * size * size * 4));
+  const t = new THREE.DataArrayTexture(data, size, size, layers.length);
+  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
+
+// ---------------------------------------------------------------- heights
+function heightField(meta, near, far) {
+  const bil = (G, H, x, y) => {
+    const fx = Math.max(0, Math.min(G.nx - 1.001, (x - G.minX) / G.step)), fy = Math.max(0, Math.min(G.ny - 1.001, (y - G.minY) / G.step));
+    const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * G.nx + i;
+    return H[k] * (1 - u) * (1 - v) + H[k + 1] * u * (1 - v) + H[k + G.nx] * (1 - u) * v + H[k + G.nx + 1] * u * v;
+  };
+  const N = meta.near, F = meta.far;
+  const inNear = (x, y) => x >= N.minX && x <= N.minX + (N.nx - 1) * N.step && y >= N.minY && y <= N.minY + (N.ny - 1) * N.step;
+  // metres above sea level, like trackmesh.js' heightAt (x east, y north)
+  return (x, y) => BASE + (inNear(x, y) ? bil(N, near, x, y) : bil(F, far, x, y));
+}
+
+function gridMesh(G, H, under) {
+  const pos = new Float32Array(G.nx * G.ny * 3);
+  let k = 0;
+  for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) {
+    const x = G.minX + i * G.step, y = G.minY + j * G.step;
+    pos[k++] = x; pos[k++] = H[j * G.nx + i] - (under && under(x, y) ? 3 : 0); pos[k++] = -y;
+  }
+  const idx = new Uint32Array((G.nx - 1) * (G.ny - 1) * 6);
+  k = 0;
+  for (let j = 0; j < G.ny - 1; j++) for (let i = 0; i < G.nx - 1; i++) {
+    const a = j * G.nx + i, b = a + 1, c = a + G.nx, d = c + 1;   // faces up (x east, z south)
+    idx[k++] = a; idx[k++] = b; idx[k++] = c; idx[k++] = b; idx[k++] = d; idx[k++] = c;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+// ---------------------------------------------------------------- the ground material
+function groundMaterial(meta, tex) {
+  const S = meta.splat;
+  const uniforms = {
+    pgSplatA: { value: tex.splatA }, pgSplatB: { value: tex.splatB },
+    pgAlb: { value: tex.alb }, pgNrm: { value: tex.nrm },
+    pgSplatRect: { value: new THREE.Vector4(S.minX - S.step / 2, S.minY - S.step / 2, S.nx * S.step, S.ny * S.step) },
+    pgTile: { value: GROUNDS.map((g) => meta.grounds[g].tile_m) },
+    pgDebug: { value: +(new URLSearchParams(globalThis.location?.search || '').get('pgdebug') || 0) }, // 1: show which ground is where
+    pgLook: { value: new THREE.Vector4(1.0, 0.55, 0.9, 1.0) }, // x bump strength, y wet darkening, z cavity, w macro variation
+  };
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
+  m.onBeforeCompile = (shader) => {
+    THREE.Material.prototype.onBeforeCompile.call(m, shader);   // the haze uniforms (light.js)
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPgWorld;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvPgWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vPgWorld;
+uniform sampler2D pgSplatA, pgSplatB;
+uniform highp sampler2DArray pgAlb, pgNrm;
+uniform vec4 pgSplatRect, pgLook;
+uniform float pgDebug;
+uniform float pgTile[5];
+float pgRough; vec3 pgN;
+float pgHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float pgNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(pgHash(i), pgHash(i + vec2(1, 0)), f.x), mix(pgHash(i + vec2(0, 1)), pgHash(i + vec2(1, 1)), f.x), f.y);
+}
+// read a ground texture with no visible repeat: two copies at offsets chosen by a slow noise, blended
+vec4 pgRead(highp sampler2DArray t, vec2 uv, float layer, float k) {
+  float l = k * 8.0, f = fract(l), ia = floor(l);
+  vec2 oa = sin(vec2(3.0, 7.0) * ia), ob = sin(vec2(3.0, 7.0) * (ia + 1.0));
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
+  vec4 a = textureGrad(t, vec3(uv + oa, layer), dx, dy), b = textureGrad(t, vec3(uv + ob, layer), dx, dy);
+  return mix(a, b, smoothstep(0.2, 0.8, f));
+}
+vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }`)
+      .replace('#include <map_fragment>', `
+  vec2 pgW = vec2(vPgWorld.x, -vPgWorld.z);                      // east, north (metres)
+  vec2 suv = (pgW - pgSplatRect.xy) / pgSplatRect.zw;
+  vec4 sa = texture(pgSplatA, suv), sb = texture(pgSplatB, suv);
+  float w[5]; w[0] = sa.r; w[1] = sa.g; w[2] = sa.b; w[3] = sa.a; w[4] = sb.r;
+  float k = pgNoise(pgW * 0.11);
+  vec4 A[5], NR[5]; float hb[5]; float hmax = -1.0;
+  for (int i = 0; i < 5; i++) {
+    A[i] = vec4(0.0); NR[i] = vec4(0.5, 0.5, 0.0, 1.0); hb[i] = -1.0;
+    if (w[i] < 0.02) continue;
+    vec2 uv = pgW / pgTile[i];
+    A[i] = pgRead(pgAlb, uv, float(i), k);
+    NR[i] = pgRead(pgNrm, uv, float(i), k);
+    hb[i] = w[i] + NR[i].b * 0.35;                                // height-aware blend
+    hmax = max(hmax, hb[i]);
+  }
+  vec3 alb = vec3(0.0); vec3 nt = vec3(0.0); float rough = 0.0, ao = 0.0, ws = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float b = max(hb[i] - (hmax - 0.18), 0.0);
+    alb += pgLinear(A[i].rgb) * b; rough += A[i].a * b; ao += NR[i].a * b;
+    nt += vec3(NR[i].rg * 2.0 - 1.0, 0.0) * b; ws += b;
+  }
+  alb /= ws; rough /= ws; ao /= ws; nt /= ws;
+  // big slow colour drift (no two hills the same), wet ground by the river, darker hollows
+  float macro = 0.6 * pgNoise(pgW * 0.004) + 0.4 * pgNoise(pgW * 0.019 + 7.0);
+  alb *= mix(1.0, 0.8 + 0.4 * macro, pgLook.w);
+  alb *= mix(1.0, 1.0 - pgLook.y, sb.g); rough *= mix(1.0, 0.6, sb.g);
+  alb *= clamp(1.0 - (sb.b - 0.5) * pgLook.z, 0.65, 1.15);
+  alb *= mix(1.0, ao, 0.7);
+  if (pgDebug > 0.5) alb = 0.25 * (w[0] * vec3(0.1, 0.6, 0.1) + w[1] * vec3(0.6, 0.3, 0.1) + w[2] * vec3(0.2, 0.2, 0.8) + w[3] * vec3(0.9, 0.9, 0.9) + w[4] * vec3(0.9, 0.5, 0.0));
+  diffuseColor.rgb *= alb;
+  pgRough = clamp(rough, 0.3, 1.0);
+  nt.xy *= pgLook.x; pgN = normalize(vec3(nt.xy, 1.0));`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pgRough;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  {
+    vec3 T = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+    T = normalize(T - normal * dot(normal, T));
+    vec3 B = cross(normal, T);
+    normal = normalize(T * pgN.x + B * pgN.y + normal * pgN.z);
+  }`);
+  };
+  m.customProgramCacheKey = () => 'peregrine-ground';
+  m.userData.uniforms = uniforms;
+  return m;
+}
+
+// ---------------------------------------------------------------- load
+export async function loadBakedTerrain(dir = './terrain/', { texSize = 1024 } = {}) {
+  let meta;
+  try { const r = await fetch(dir + 'terrain.json'); if (!r.ok) return null; meta = await r.json(); } catch { return null; }
+  const bin = async (f) => new Float32Array(await (await fetch(dir + f)).arrayBuffer());
+  const [near, far] = await Promise.all([bin(meta.near.file), bin(meta.far.file)]);
+  const tl = new THREE.TextureLoader();
+  const splat = (f) => tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t; });
+  const [splatA, splatB, alb, nrm] = await Promise.all([splat(meta.splat.files[0]), splat(meta.splat.files[1]),
+    arrayTexture(GROUNDS.map((g) => dir + meta.grounds[g].albedo), texSize), arrayTexture(GROUNDS.map((g) => dir + meta.grounds[g].normal), texSize)]);
+  const material = groundMaterial(meta, { splatA, splatB, alb, nrm });
+  const N = meta.near;
+  const inside = (x, y) => x > N.minX + 20 && x < N.minX + (N.nx - 1) * N.step - 20 && y > N.minY + 20 && y < N.minY + (N.ny - 1) * N.step - 20;
+  const meshes = [new THREE.Mesh(gridMesh(meta.near, near), material), new THREE.Mesh(gridMesh(meta.far, far, inside), material)];
+  meshes[0].name = 'terrain'; meshes[1].name = 'terrain-far';
+  for (const m of meshes) { m.receiveShadow = true; m.castShadow = true; }
+  return { meta, meshes, material, heightAt: heightField(meta, near, far) };
+}

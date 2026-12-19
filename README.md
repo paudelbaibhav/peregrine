@@ -13,6 +13,14 @@ differently. No colours, textures, buildings or trees yet.
 a physical sky with a few clouds, shadows from hills, walls and the car, and valley haze that fades the far hills
 into the sky. What was chosen and why: `LIGHT_NOTES.md`. Add `?hour=16` to the address to see another time.
 
+**Layer 3 (the land and its grounds):** the grey hills are replaced by land made in Blender with our own add-on,
+**Peregrine Terrain** (`blender/peregrine_terrain/`), built on Blender's free A.N.T. Landscape add-on and its eroder.
+City, river and mountain zones you can drag decide the shape; five ground textures made from Blender's own texture
+nodes (grass, soil, rock, river gravel, city ground) are painted where they belong and baked into `terrain/`.
+The road and the driving are exactly as before (`test/terrain.mjs` checks it to the centimetre).
+Add `?terrain=grey` to see the old grey hills, `?pgdebug=1` to see which ground is where.
+Rebuild: `node tools/export_terrain_fields.mjs`, then `blender -b -P tools/build_terrain.py` (see the add-on's README).
+
 ## Play it on your laptop
 
 The page loads a 3D model file, which browsers only allow from a web server (not by double-clicking
@@ -37,6 +45,8 @@ for another car). GitHub runs it on every push.
 
 | File | What it is |
 |---|---|
+| `terrain.js` | Loads the baked land (terrain/) and draws it: blends the five grounds, no visible texture repeat. |
+| `blender/peregrine_terrain/` | The Blender terrain add-on (zones, A.N.T. land, road carving, grounds, bake). |
 | `physics.js` | The car's physics. No graphics, so it also runs in Node. Read with `PHYSICS_NOTES.md`. |
 | `cars/mx5_nd2.js` | The real car's numbers (Mazda MX-5 ND2), each with its source. Swap this to drive another car. |
 | `main.js` | Graphics, keys, camera, speed readout. |

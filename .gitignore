@@ -1,2 +1,4 @@
 node_modules
 shots/
+terrain/src/
+*.blend1

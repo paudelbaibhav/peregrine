@@ -48,7 +48,7 @@ export function riverPath(track) {
 // ---------------------------------------------------------------- terrain
 // Two grids: a fine one (4 m) round the track, so the ground can hug the road edges, and a coarse one (16 m)
 // out to the horizon, sitting a little lower under the fine one.
-export function makeTerrain(track, { spacing = 4, nearMargin = 250, margin = 900, farSpacing = 16 } = {}) {
+export function makeTerrain(track, { spacing = 4, nearMargin = 250, margin = 900, farSpacing = 16, hills: opts_hills = null } = {}) {
   const P = track.points, n = P.length;
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const p of P) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
@@ -58,14 +58,17 @@ export function makeTerrain(track, { spacing = 4, nearMargin = 250, margin = 900
   const C = 40, cw = Math.ceil((maxX - minX) / C) + 1, ch = Math.ceil((maxY - minY) / C) + 1;
   // (and how far it is to the nearest wall, smoothly, so hills rise away from the road without steps)
   const coarseH = new Float32Array(cw * ch), coarseA = new Float32Array(cw * ch), coarseD = new Float32Array(cw * ch);
+  const SECTIONS = ['city', 'river', 'mountain'], coarseS = SECTIONS.map(() => new Float32Array(cw * ch)); // how much each part of the lap owns this spot
   for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
-    const x = minX + i * C, y = minY + j * C; let sw = 0, sh = 0, sa = 0, dmin = Infinity;
+    const x = minX + i * C, y = minY + j * C; let sw = 0, sh = 0, sa = 0, dmin = Infinity; const ss = [0, 0, 0];
     for (let k = 0; k < n; k += 4) {
       const p = P[k], d2 = (p.x - x) ** 2 + (p.y - y) ** 2;
       dmin = Math.min(dmin, Math.sqrt(d2) - p.wall);
       if (k % 8) continue;
       const w = 1 / (d2 + 400); sw += w; sh += w * p.h; sa += w * amp[p.section];
+      const w2 = 1 / (d2 * d2 + 1e6); ss[SECTIONS.indexOf(p.section)] += w2; // sharper, so each part owns its own land
     }
+    const st = ss[0] + ss[1] + ss[2]; SECTIONS.forEach((_, k) => { coarseS[k][j * cw + i] = ss[k] / st; });
     coarseH[j * cw + i] = sh / sw; coarseA[j * cw + i] = sa / sw; coarseD[j * cw + i] = Math.max(0, dmin);
   }
   const bil = (arr, x, y) => {
@@ -103,14 +106,16 @@ export function makeTerrain(track, { spacing = 4, nearMargin = 250, margin = 900
   }
   const noise = (x, y) => 0.5 + 0.5 * (0.55 * Math.sin(x / 97 + 1.3) * Math.cos(y / 83 - 0.4) + 0.3 * Math.sin((x - y) / 47) + 0.15 * Math.cos((x + 2 * y) / 29));
 
-  // Height of the ground at (x, y), metres above sea level.
-  function heightAt(x, y) {
-    const edgeFade = smooth(Math.min(x - minX, maxX - x, y - minY, maxY - y) / 300);
-    let h = bil(coarseH, x, y) + bil(coarseA, x, y) * smooth((bil(coarseD, x, y) - 15) / 200) * noise(x, y);
-    h = BASE - 5 + (h - BASE + 5) * edgeFade;
+  // The ground is built in two halves so a Blender-made terrain can replace the hills while the road stays exact:
+  // fieldsAt() is everything the road and the river decide (from this file, always), hills are the free land shape
+  // (by default the smooth noise below, or the heights the Blender terrain add-on baked, see terrain.js).
+  function fieldsAt(x, y) {
+    const f = { C: bil(coarseH, x, y), A: bil(coarseA, x, y), F: smooth((bil(coarseD, x, y) - 15) / 200),
+      E: smooth(Math.min(x - minX, maxX - x, y - minY, maxY - y) / 300),
+      city: bil(coarseS[0], x, y), riverPart: bil(coarseS[1], x, y), mountain: bil(coarseS[2], x, y), riverDist: 999, road: NaN, wR: 1, bed: NaN, s: 1, river: 1, roadDist: 999 };
     // the river: a bed 1.6 m under the water, banks rising, fading back into the hills by 70 m away
     const r = nearRiver(x, y);
-    const riverBed = r ? (r.p.level - 1.6 + 0.35 * Math.max(0, r.dist - 12)) * (1 - smooth((r.dist - 20) / 50)) + h * smooth((r.dist - 20) / 50) : Infinity;
+    if (r) { f.bed = r.p.level - 1.6 + 0.35 * Math.max(0, r.dist - 12); f.s = smooth((r.dist - 20) / 50); f.riverDist = r.dist; }
     const near = nearRoad(x, y);
     if (near) {
       // the road's own ground: level with the road (and its lean) out to 12 m past the wall, so no hill
@@ -123,13 +128,26 @@ export function makeTerrain(track, { spacing = 4, nearMargin = 250, margin = 900
         const tA = Math.max(0, ad - q.wall - 7), tB = Math.max(0, Math.abs(o.d) - o.q.wall - 7);
         if (tB < 60) { const w = (tA / (tA + tB + 1e-6)) * (1 - smooth((tB - 30) / 30)); roadGround += (groundOf(o) - roadGround) * w; }
       }
-      h = roadGround + (h - roadGround) * smooth((ad - q.wall - 7) / 30);
+      f.road = roadGround; f.wR = smooth((ad - q.wall - 7) / 30); f.roadDist = ad - q.wall;
       // the river cuts through everything except the road's own level ground;
       // at the ford it runs through the verge on both sides, right up to the road edge
-      if (q.ford ? ad > q.width / 2 + 0.5 : ad > q.wall + 7) h = Math.min(h, riverBed);
-    } else h = Math.min(h, riverBed);
+      f.river = (q.ford ? ad > q.width / 2 + 0.5 : ad > q.wall + 7) ? 1 : 0;
+    }
+    return f;
+  }
+  // the height from the fields and the hills (metres the land rises above the road's own smooth level)
+  function combine(f, hills) {
+    let h = f.C + f.F * hills;
+    h = BASE - 5 + (h - BASE + 5) * f.E;
+    const riverBed = Number.isNaN(f.bed) ? Infinity : f.bed * (1 - f.s) + h * f.s;
+    if (!Number.isNaN(f.road)) h = f.road + (h - f.road) * f.wR;
+    if (f.river) h = Math.min(h, riverBed);
     return h;
   }
+  const defaultHills = (x, y, f) => f.A * noise(x, y);
+  let hillsAt = opts_hills || defaultHills;
+  // Height of the ground at (x, y), metres above sea level.
+  function heightAt(x, y) { const f = fieldsAt(x, y); return combine(f, hillsAt(x, y, f)); }
 
   const inner = { minX: minX + margin - nearMargin, maxX: maxX - margin + nearMargin, minY: minY + margin - nearMargin, maxY: maxY - margin + nearMargin };
   function grid(name, b, step, under) {
@@ -150,7 +168,7 @@ export function makeTerrain(track, { spacing = 4, nearMargin = 250, margin = 900
   const near = grid('terrain', inner, spacing);
   const far = grid('terrain-far', { minX, maxX, minY, maxY }, farSpacing,
     (x, y) => x > inner.minX + 20 && x < inner.maxX - 20 && y > inner.minY + 20 && y < inner.maxY - 20);
-  return { terrain: near, far, heightAt, bounds: { minX, maxX, minY, maxY }, river };
+  return { terrain: near, far, heightAt, fieldsAt, combine, bounds: { minX, maxX, minY, maxY }, inner, spacing, farSpacing, river };
 }
 
 // ---------------------------------------------------------------- everything

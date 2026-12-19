@@ -9,6 +9,7 @@ import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight } from './light.js';
 import { TIME } from './sun.js';
 import { makeViews } from './views.js';
+import { loadBakedTerrain } from './terrain.js';
 
 const SPEC = MX5_ND2;
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
@@ -32,9 +33,14 @@ const light = createLight(renderer, scene, params.get('hour') ? { time: { ...TIM
 // ---------- track v1 in grey (track.js = the shape and the physics of the ground, trackmesh.js = its grey geometry) ----------
 const track = makeTrack();
 const world = buildTrackMesh(track);
+// layer 3: the land made in Blender (terrain/, from the Peregrine Terrain add-on); ?terrain=grey shows the old grey hills
+const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain('./terrain/');
+if (baked) for (const m of baked.meshes) scene.add(m);
+const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 const greyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
 const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
 for (const p of world.parts) {
+  if (baked && /^terrain/.test(p.name)) continue;      // the baked land replaces the grey hills
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(p.col.map((g) => g * g), 3)); // shades are sRGB-ish greys
@@ -116,7 +122,7 @@ function readInput() {
 
 // ---------- the car ----------
 const car = createCar(SPEC);
-const VIEW = SHOT ? makeViews(track, world.terrain.heightAt)[SHOT] : null;
+const VIEW = SHOT ? makeViews(track, heightAt)[SHOT] : null;
 if (SHOT && !VIEW) console.error('No such view:', SHOT);
 // 20 m behind the start/finish line (or, for a snapshot, at the view's spot on the lap)
 const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FINISH_AT - VIEW.carS) : placeOnGrid(track, car, 20);
@@ -197,7 +203,7 @@ function moveCamera(dt) {
   const want = target.clone().add(behind);
   want.y = target.y + 2.3;
   // never let the camera sink into a hill behind the car
-  want.y = Math.max(want.y, world.terrain.heightAt(want.x, -want.z) - BASE + 1.0);
+  want.y = Math.max(want.y, heightAt(want.x, -want.z) - BASE + 1.0);
   camPos.lerp(want, Math.min(1, dt * 6));
   camera.position.copy(camPos);
   camera.lookAt(target.x, target.y + 0.9, target.z);

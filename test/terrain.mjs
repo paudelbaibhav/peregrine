@@ -1,0 +1,37 @@
+// The Blender terrain must never move the road: wherever the road owns the ground (on it, its verges and 7 m past
+// its walls), the baked heights must equal the game's own ground to the centimetre, and the land must stay under
+// the road surface all the way along. Skips if there is no bake (terrain/terrain.json).
+import fs from 'node:fs';
+import { makeTrack } from '../track.js';
+import { makeTerrain, BASE } from '../trackmesh.js';
+
+const dir = new URL('../terrain/', import.meta.url).pathname;
+let pass = 0, fail = 0;
+const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  ' + info : ''}`); ok ? pass++ : fail++; };
+if (!fs.existsSync(dir + 'terrain.json')) { console.log('no baked terrain: skipped'); process.exit(0); }
+const meta = JSON.parse(fs.readFileSync(dir + 'terrain.json'));
+const f32 = (f) => new Float32Array(fs.readFileSync(dir + f).buffer.slice(0));
+const track = makeTrack(), T = makeTerrain(track);
+const N = meta.near, H = f32(N.file);
+let worst = 0, cells = 0;
+for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
+  const x = N.minX + i * N.step, y = N.minY + j * N.step, f = T.fieldsAt(x, y);
+  if (Number.isNaN(f.road) || f.wR > 1e-6) continue;
+  worst = Math.max(worst, Math.abs(T.combine(f, 0) - BASE - H[j * N.nx + i])); cells++;
+}
+check('road-owned ground matches the game', worst < 0.01 && cells > 1000, `${cells} cells, worst ${(worst * 100).toFixed(2)} cm`);
+// the land never rises through the road: sample the baked field along the centreline and at the road edges
+const hb = (x, y) => {
+  const fx = (x - N.minX) / N.step, fy = (y - N.minY) / N.step, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * N.nx + i;
+  return H[k] * (1 - u) * (1 - v) + H[k + 1] * u * (1 - v) + H[k + N.nx] * (1 - u) * v + H[k + N.nx + 1] * u * v;
+};
+let over = 0;
+for (const q of track.points) for (const d of [-q.width / 2, 0, q.width / 2]) {
+  const x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d;
+  over = Math.max(over, hb(x, y) - (q.h - d * Math.tan(q.bank) - BASE));
+}
+check('land stays under the road surface', over < 0.02, `highest ${(over * 100).toFixed(1)} cm above the road`);
+const sum = meta.splat;
+check('ground maps cover the whole terrain', sum.minX <= meta.bounds.minX + 1e-6 && sum.minX + (sum.nx - 1) * sum.step >= meta.bounds.maxX - sum.step);
+console.log(`\nterrain: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

@@ -1,0 +1,239 @@
+{
+ "note": "Baked by the Peregrine Terrain Blender add-on. Heights in metres above BASE; x east, y north; rows from the south.",
+ "BASE": 1300,
+ "bounds": {
+  "minX": -1296.1245724692603,
+  "maxX": 1808.9414044691575,
+  "minY": -900,
+  "maxY": 1884.2434164417452
+ },
+ "near": {
+  "file": "height_near.f32",
+  "minX": -646.1245724692603,
+  "minY": -250,
+  "step": 4,
+  "nx": 453,
+  "ny": 373
+ },
+ "far": {
+  "file": "height_far.f32",
+  "minX": -1296.1245724692603,
+  "minY": -900,
+  "step": 16,
+  "nx": 196,
+  "ny": 176
+ },
+ "splat": {
+  "files": [
+   "splat_a.png",
+   "splat_b.png"
+  ],
+  "minX": -1296.1245724692603,
+  "minY": -900,
+  "step": 2.0,
+  "nx": 1553,
+  "ny": 1393,
+  "channels": [
+   "grass",
+   "soil",
+   "rock",
+   "gravel",
+   "city",
+   "wet",
+   "cavity"
+  ]
+ },
+ "grounds": {
+  "grass": {
+   "albedo": "grass_albedo.png",
+   "normal": "grass_normal.png",
+   "tile_m": 3.0
+  },
+  "soil": {
+   "albedo": "soil_albedo.png",
+   "normal": "soil_normal.png",
+   "tile_m": 3.0
+  },
+  "rock": {
+   "albedo": "rock_albedo.png",
+   "normal": "rock_normal.png",
+   "tile_m": 6.0
+  },
+  "gravel": {
+   "albedo": "gravel_albedo.png",
+   "normal": "gravel_normal.png",
+   "tile_m": 2.0
+  },
+  "city": {
+   "albedo": "city_albedo.png",
+   "normal": "city_normal.png",
+   "tile_m": 3.0
+  }
+ },
+ "zones": [
+  {
+   "type": "city",
+   "x": 0.0,
+   "y": 0.0,
+   "radius": 260.0,
+   "strength": 1.0
+  },
+  {
+   "type": "city",
+   "x": 352.0,
+   "y": 0.0,
+   "radius": 260.0,
+   "strength": 1.0
+  },
+  {
+   "type": "city",
+   "x": -290.5299987792969,
+   "y": 544.0499877929688,
+   "radius": 260.0,
+   "strength": 1.0
+  },
+  {
+   "type": "city",
+   "x": -194.47999572753906,
+   "y": 207.3800048828125,
+   "radius": 260.0,
+   "strength": 1.0
+  },
+  {
+   "type": "mountain",
+   "x": 889.6099853515625,
+   "y": 732.9099731445312,
+   "radius": 380.0,
+   "strength": 1.0
+  },
+  {
+   "type": "mountain",
+   "x": 574.4299926757812,
+   "y": 886.760009765625,
+   "radius": 380.0,
+   "strength": 1.0
+  },
+  {
+   "type": "mountain",
+   "x": 238.0800018310547,
+   "y": 984.239990234375,
+   "radius": 380.0,
+   "strength": 1.0
+  },
+  {
+   "type": "mountain",
+   "x": -79.98999786376953,
+   "y": 835.7899780273438,
+   "radius": 380.0,
+   "strength": 1.0
+  },
+  {
+   "type": "mountain",
+   "x": -338.8999938964844,
+   "y": 600.239990234375,
+   "radius": 380.0,
+   "strength": 1.0
+  },
+  {
+   "type": "mountain",
+   "x": -996.1245727539062,
+   "y": 1584.243408203125,
+   "radius": 600.0,
+   "strength": 0.8
+  },
+  {
+   "type": "mountain",
+   "x": 1508.94140625,
+   "y": 1584.243408203125,
+   "radius": 600.0,
+   "strength": 0.8
+  },
+  {
+   "type": "mountain",
+   "x": -996.1245727539062,
+   "y": -600.0,
+   "radius": 600.0,
+   "strength": 0.8
+  },
+  {
+   "type": "mountain",
+   "x": 1508.94140625,
+   "y": -600.0,
+   "radius": 600.0,
+   "strength": 0.8
+  },
+  {
+   "type": "river",
+   "x": 622.0,
+   "y": 29.0,
+   "radius": 300.0,
+   "strength": 1.0
+  },
+  {
+   "type": "river",
+   "x": 698.6500244140625,
+   "y": 370.989990234375,
+   "radius": 300.0,
+   "strength": 1.0
+  },
+  {
+   "type": "river",
+   "x": 880.0900268554688,
+   "y": 670.4500122070312,
+   "radius": 300.0,
+   "strength": 1.0
+  }
+ ],
+ "presets": {
+  "city": {
+   "land_m": 9.0,
+   "ant": {
+    "noise_type": "hetero_terrain",
+    "basis_type": "BLENDER",
+    "noise_size": 0.55,
+    "noise_depth": 6,
+    "dimension": 1.0,
+    "lacunarity": 2.0,
+    "offset": 0.7,
+    "height": 0.5,
+    "random_seed": 11,
+    "edge_falloff": "0"
+   },
+   "erode": 0
+  },
+  "river": {
+   "land_m": 24.0,
+   "ant": {
+    "noise_type": "hybrid_multi_fractal",
+    "basis_type": "PERLIN_NEW",
+    "noise_size": 0.45,
+    "noise_depth": 7,
+    "dimension": 0.9,
+    "lacunarity": 2.1,
+    "offset": 0.8,
+    "gain": 1.0,
+    "height": 0.5,
+    "random_seed": 23,
+    "edge_falloff": "0"
+   },
+   "erode": 2
+  },
+  "mountain": {
+   "land_m": 80.0,
+   "ant": {
+    "noise_type": "ridged_multi_fractal",
+    "basis_type": "PERLIN_NEW",
+    "noise_size": 0.38,
+    "noise_depth": 8,
+    "dimension": 0.95,
+    "lacunarity": 2.0,
+    "offset": 1.0,
+    "gain": 2.4,
+    "height": 0.5,
+    "random_seed": 37,
+    "edge_falloff": "0"
+   },
+   "erode": 4
+  }
+ }
+}
