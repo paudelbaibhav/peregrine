@@ -20,7 +20,7 @@ export const ROAD_CLEAR = 6, ROAD_FADE = 4, FAR = 80;
 const SIZE = [2.8, 3.2, 0.5, 0.45];
 const PATCHES = [                         // n x n clumps, spacing m, size boost, fade in/out by distance (m)
   { n: 140, step: 0.42, boost: 1.0, from: 0, to: 30 },
-  { n: 180, step: 0.9, boost: 2.0, from: 26, to: FAR },
+  { n: 200, step: 0.8, boost: 1.35, from: 26, to: FAR },
 ];
 
 function clumpGeometry() {
@@ -137,10 +137,11 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   // wind: two slow waves across the field, more at the tips
   float w = sin(pgTime * 1.6 + pgXZ.x * 0.21 + pgXZ.y * 0.17) * 0.6 + sin(pgTime * 3.3 + pgXZ.x * 0.7) * 0.25;
   p.xz += vec2(0.8, 0.6) * w * 0.12 * p.y * p.y;
+  p.y *= mix(1.0, 0.65, smoothstep(15.0, 60.0, dist));                   // further out: lower, so it reads as a field, not bushes
   vec3 transformed = vec3(pgXZ.x, pgY - 0.03, pgXZ.y) + p * size;
   vPgH = position.y;
   float t = pgHash(pgCellW + 4.4);                                        // dry straw to dull green, clump by clump
-  vPgTint = 1.4 * pgTileTint[int(tile)] * mix(vec3(1.12, 0.95, 0.78), vec3(0.95, 1.0, 0.88), t) * (0.85 + 0.3 * pgHash(pgCellW + 6.6));
+  vPgTint = 1.15 * pgTileTint[int(tile)] * mix(vec3(1.12, 0.95, 0.78), vec3(0.95, 1.0, 0.88), t) * (0.85 + 0.3 * pgHash(pgCellW + 6.6));
   #ifdef USE_MAP
   vMapUv = (vec2(mod(tile, 2.0), floor(tile / 2.0)) + uv) * 0.5;
   #endif`);
