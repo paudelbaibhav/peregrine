@@ -6,7 +6,7 @@ Adapted from Open Blend Eye's tools/kaggle/drive.py (same sign-in and push code)
 The Kaggle key comes from the KAGGLE_SECRET environment variable (the repo secret KAGGLE_API); never printed.
 Modes (job field "mode"):
   auth-check  sign in and make one read-only call. No GPU, no notebook.
-  shots       push tools/kaggle/kernel_template.py into our own notebook "Peregrine" (made on first push)
+  shots       push tools/kaggle/kernel_template.py into his notebook "animation" as a new version
               and run it on a T4: Chromium draws the game with the GPU and saves snapshots of views.js spots.
   fetch       download the latest output of that notebook.
 """
@@ -23,9 +23,10 @@ import time
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-# Our own notebook for the game (Kaggle makes it on the first push).
-KERNEL_SLUG = "peregrine"
-KERNEL_TITLE = "Peregrine"
+# His notebook "animation" (the series channel's, handed to the game on Dec 19). Each push adds a new
+# version; Kaggle keeps the older ones. A job can name another with "notebook_slug" / "notebook_title".
+KERNEL_SLUG = "animation"
+KERNEL_TITLE = "animation"
 
 
 def gh(kind, msg):
@@ -89,6 +90,8 @@ def auth_check(api, kind, job, out):
 
 
 def build_kernel(user, job, folder):
+    global KERNEL_SLUG, KERNEL_TITLE
+    KERNEL_SLUG = job.get("notebook_slug", KERNEL_SLUG); KERNEL_TITLE = job.get("notebook_title", KERNEL_TITLE)
     repo = os.environ.get("GITHUB_REPOSITORY", "paudelbaibhav/peregrine")
     sha = os.environ.get("GITHUB_SHA") or os.popen("git -C %s rev-parse HEAD" % ROOT).read().strip()
     src = (ROOT / "tools/kaggle/kernel_template.py").read_text()
