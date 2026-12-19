@@ -9,7 +9,7 @@ checks (each 0-100)
 - haze_depth:  aerial perspective. Going further away, contrast falls and colour moves towards the sky
                (Open Blend Eye realism rule 5: distance haze in every outdoor view), and the furthest land
                (the Himalayas) still stands out from the sky instead of vanishing.
-- sun_ratio:   key to fill. Where the sun reaches, (sun + sky) / sky light, read pixel by pixel from the
+- sun_ratio:   key to fill, within 300 m. Where the sun reaches, (sun + sky) / sky light, read pixel by pixel from the
                two pictures, so it doesn't depend on how bright each surface is. A clear afternoon
                outdoors is about 3:1 to 7:1 (photographers' sun to open shade); flat light is under 2.
 - shade_cool:  shadows lit only by blue sky are cooler than sunlit parts (warm/cool split).
@@ -108,7 +108,8 @@ def check(base):
     if os.path.exists(base + '.nosun.png'):
         ns = img(base + '.nosun.png')
         a, b = lum(to_linear(im)), lum(to_linear(ns))
-        ok = land & (b > 0.004)
+        # near the camera only (under 300 m): further off, haze adds the same light to both pictures
+        ok = land & (b > 0.004) & (D < 300)
         ratio = np.where(ok, a / np.maximum(b, 1e-4), 1.0)
         lit = ok & (ratio > 1.25)
         shade = ok & (ratio < 1.08)
