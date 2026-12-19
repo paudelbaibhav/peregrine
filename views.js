@@ -26,6 +26,7 @@ export function makeViews(track, heightAt) {
     '02_city_temple_square': chase(T.T18 - 25),
     '03_river_ford': chase(T.T4 + 50),
     '03b_ford_from_the_bank': (() => { const pos = pointAt(mid.s - 70, -45); pos[1] += 9;
+      pos[1] = Math.max(pos[1], heightAt(pos[0], -pos[2]) - BASE + 3);   // the baked land rose here: keep the camera 3 m above it, not inside the hill
       return { carS: Math.round(mid.s - 15), cam: { pos, target: pointAt(mid.s), fov: 55 } }; })(),
     '04_ridge_crest_climb': chase(T.T6 - 50),
     '05_switchbacks': (() => { const pos = pointAt(T.T7 - 60, -40); pos[1] += 35;

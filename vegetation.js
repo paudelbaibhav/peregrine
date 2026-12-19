@@ -31,6 +31,10 @@ function addLeafLight(sh) {
   // a card's back face keeps the card's own normal (three.js flips it for double-sided materials, which turned
   // every leaf card seen from behind dark)
   sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); nonPerturbedNormal = normal;   // both sides of a card lit alike (no flip for the back face)');
+  // leaves are matte: looking toward the sun at a glancing angle, three.js' sky reflection turned the crowns white
+  // like frost, so the mirror part of the sky light is dropped and the sun's sheen kept small
+  sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>',
+    '#include <lights_fragment_end>\n  reflectedLight.indirectSpecular *= 0.0; reflectedLight.directSpecular *= 0.3;');
   // the sun's direction and colour come from the haze uniforms (light.js), which every material here has
   sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
   #ifdef USE_FOG
