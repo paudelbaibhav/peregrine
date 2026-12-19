@@ -49,9 +49,13 @@ grid repeat, a slow colour drift, wet ground by the river and darker hollows. He
 ## Eyes
 - Light eye (layer 2's): mean 93.2 on the re-shot spots (was 86.8 with grey hills; "pale grey hills too bright" is gone,
   land mean about 0.5 instead of 0.7).
-- Ground eye (new, `tools/ground_eye.py`, Open Blend Eye's missing tiling check plus detail, variety, palette):
-  see the scores in the report. Known low ones: the overview (seen from 1 km up through haze) and The Drop (looking into
-  the sun, haze washes the colour; that's the light layer's haze, left as it is).
+- Ground eye (new, `tools/ground_eye.py`, Open Blend Eye's missing tiling check plus detail, variety, palette),
+  final shots: ford bank 78, switchbacks 82, Himalaya view 85, ground from above 68 (repeat 96: no grid repeat),
+  valley hairpin 58, ridge climb 35, overview 22; mean 61. The low ones all look into the afternoon sun or down
+  from 1 km: the light layer's sun glow in the haze washes the land's colour out (saturation 0.07). That's layer 2's
+  look, left as it is here (one layer at a time); worth a look when the light is next tuned.
+- Known small things: the bare soil's crack pattern reads a little large on far sunlit slopes; a faint light smear
+  shows in the straight-down view.
 
 ## Not done here (later layers, on purpose)
 Road and verge surfaces are still grey; river water is still a grey ribbon; no trees, grass blades, rocks or
