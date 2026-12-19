@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-19-proof",
+  "mode": "shots",
+  "accelerator": "NvidiaTeslaT4",
+  "views": ["01_start_straight"],
+  "passes": [],
+  "fps": true,
+  "wait_minutes": 60
+}

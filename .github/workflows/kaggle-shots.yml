@@ -1,0 +1,44 @@
+# Snapshots of the game drawn by a real GPU: runs a job on Kaggle (a T4) and commits the pictures back.
+# Start a job: change kaggle/job.json on a claude/... branch and push. A push that leaves it alone starts nothing.
+# The Kaggle key is the repo secret KAGGLE_API (never printed). Code: tools/kaggle/.
+name: Kaggle GPU snapshots
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["kaggle/job.json"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kaggle-gpu
+  cancel-in-progress: false
+
+jobs:
+  kaggle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the Kaggle CLI
+        run: pip install --quiet "kaggle==2.2.5" six
+      - name: Run the job on Kaggle
+        id: run
+        env:
+          KAGGLE_SECRET: ${{ secrets.KAGGLE_API }}
+        run: python tools/kaggle/drive.py --job kaggle/job.json --out kaggle_out --wait-minutes 100
+      - name: Commit the pictures and the result back to this branch
+        if: always()
+        run: |
+          id=$(python -c "import json;print(json.load(open('kaggle/job.json'))['id'])")
+          mkdir -p "kaggle/out/$id"
+          cp kaggle_out/out/* "kaggle/out/$id/" 2>/dev/null || true
+          [ -f kaggle_out/result.json ] && cp kaggle_out/result.json "kaggle/out/$id/signin.json" || true
+          git config user.name "kaggle-shots"; git config user.email "actions@users.noreply.github.com"
+          git add kaggle/out
+          git commit -m "Kaggle snapshots: $id" || exit 0
+          for i in 1 2 3; do git pull --rebase -q origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 5; done

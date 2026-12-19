@@ -2,49 +2,38 @@
 // No physics lives here. The car's numbers live in cars/mx5_nd2.js.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MX5_ND2 } from './cars/mx5_nd2.js';
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
-import { makeTrack, trackStep, placeOnGrid } from './track.js';
+import { makeTrack, trackStep, placeOnGrid, START_FINISH_AT } from './track.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
+import { createLight } from './light.js';
+import { TIME } from './sun.js';
+import { makeViews } from './views.js';
 
 const SPEC = MX5_ND2;
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
 
-// ---------- renderer, sky, light ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// ---------- renderer, sky, light (light.js: the sun for Bhaktapur at the chosen time, the sky, the haze) ----------
+const params = new URLSearchParams(location.search);
+const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!SHOT });
+renderer.setPixelRatio(SHOT ? 1 : Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-// layer 1 is grey shapes only: a plain light grey sky too
-scene.background = new THREE.Color(0xc9ccd0);
-scene.fog = new THREE.Fog(0xc9ccd0, 400, 3000);
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.6;
-
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 80000); // far enough for the Himalayas
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
-
-scene.add(new THREE.HemisphereLight(0xffffff, 0x505050, 1.0));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 80 });
-scene.add(sun, sun.target);
+const light = createLight(renderer, scene, params.get('hour') ? { time: { ...TIME, hour: +params.get('hour') } } : {});
 
 // ---------- track v1 in grey (track.js = the shape and the physics of the ground, trackmesh.js = its grey geometry) ----------
 const track = makeTrack();
 const world = buildTrackMesh(track);
 const greyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
-const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, fog: false });
+const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
 for (const p of world.parts) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
@@ -52,7 +41,10 @@ for (const p of world.parts) {
   geo.setIndex(p.idx);
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, p.noFog ? farMat : greyMat);
-  mesh.receiveShadow = !p.noFog; mesh.castShadow = p.name.startsWith('wall');
+  mesh.name = p.name;
+  // hills, walls and rails cast sun shadows (the car too); the flat road and verges only catch them
+  // (a flat surface shadowing itself at a low sun only makes stripes, 'shadow acne')
+  mesh.receiveShadow = !p.noFog; mesh.castShadow = !p.noFog && !/^(road|verge|start|water)/.test(p.name);
   scene.add(mesh);
 }
 // a wide plain floor under everything, out to the horizon
@@ -120,7 +112,26 @@ function readInput() {
 
 // ---------- the car ----------
 const car = createCar(SPEC);
-const trackState = placeOnGrid(track, car, 20); // 20 m behind the start/finish line
+const VIEW = SHOT ? makeViews(track, world.terrain.heightAt)[SHOT] : null;
+if (SHOT && !VIEW) console.error('No such view:', SHOT);
+// 20 m behind the start/finish line (or, for a snapshot, at the view's spot on the lap)
+const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FINISH_AT - VIEW.carS) : placeOnGrid(track, car, 20);
+if (SHOT) for (const id of ['help', 'hud']) document.getElementById(id).style.display = 'none';
+// extra snapshot passes for the light eye (tools/light_eye.py): distance to every pixel, and the same view without sun
+const PASS = params.get('pass');
+if (PASS === 'nosun') light.sun.intensity = 0;
+if (PASS === 'depth') {
+  // distance from the camera in metres, log scale, packed into 24 bits of colour; the sky stays white
+  scene.overrideMaterial = new THREE.ShaderMaterial({
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'varying vec3 vW; void main(){ float t = clamp(log(1.0 + length(vW - cameraPosition)) / log(1.0 + 80000.0), 0.0, 0.99999);' +
+      ' float v = floor(t * 16777215.0); gl_FragColor = vec4(floor(v / 65536.0) / 255.0, mod(floor(v / 256.0), 256.0) / 255.0, mod(v, 256.0) / 255.0, 1.0); }',
+    side: THREE.DoubleSide,
+  });
+  light.sky.visible = false;
+  scene.background = new THREE.Color(1, 1, 1);
+  renderer.toneMapping = THREE.NoToneMapping;
+}
 let model = null, body = null;
 const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 
@@ -131,7 +142,7 @@ new GLTFLoader().load('./car_v3.glb', (gltf) => {
   for (const tag of ['FL', 'FR', 'RL', 'RR']) {
     wheels[tag] = { steer: model.getObjectByName(`Wheel_${tag}_Steer`), spin: model.getObjectByName(`Wheel_${tag}_Spin`) };
   }
-  scene.add(model);
+  if (!VIEW || VIEW.carS != null) scene.add(model);
   document.getElementById('loading').remove();
 }, undefined, (err) => {
   document.getElementById('loading').textContent = 'Could not load car_v3.glb. Open this page through a local web server (see README.md).';
@@ -184,8 +195,6 @@ function moveCamera(dt) {
   camPos.lerp(want, Math.min(1, dt * 6));
   camera.position.copy(camPos);
   camera.lookAt(target.x, target.y + 0.9, target.z);
-  sun.position.set(target.x + 20, target.y + 30, target.z + 10);
-  sun.target.position.copy(target);
 }
 
 // ---------- readout ----------
@@ -213,10 +222,20 @@ function hud() {
 }
 
 // ---------- main loop ----------
-let last = performance.now(), acc = 0;
+let last = performance.now(), acc = 0, shotFrames = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (VIEW) {                                   // snapshot: everything still, camera at the view's spot
+    placeModel(1);
+    camera.position.set(...VIEW.cam.pos); camera.fov = VIEW.cam.fov; camera.updateProjectionMatrix();
+    camera.lookAt(...VIEW.cam.target);
+    light.update(camera, 100);
+    renderer.render(scene, camera);
+    if (model && ++shotFrames === 4) window.__shotReady = true;
+    requestAnimationFrame(frame);
+    return;
+  }
   acc += dt;
   let input = readInput();
   while (acc >= PHYSICS_DT) {
@@ -226,6 +245,7 @@ function frame(now) {
   }
   placeModel(dt);
   moveCamera(dt);
+  light.update(camera, now / 1000);
   hud();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -235,3 +255,4 @@ requestAnimationFrame(frame);
 // for testing from the console / a headless browser
 window.__car = car;
 window.__track = trackState;
+window.__light = light;

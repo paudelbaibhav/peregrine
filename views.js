@@ -1,0 +1,40 @@
+// Fixed spots along the loop for snapshots, so every layer is looked at from the same places and two
+// snapshots of the same spot can be compared. The game opens one with ?view=NAME (see tools/shoot.mjs).
+// Coordinates are Three.js style (x = east, y = up, z = -north), heights relative to BASE.
+import { BASE } from './trackmesh.js';
+
+export function makeViews(track, heightAt) {
+  const P = track.points, n = P.length;
+  const at = (s) => P[((Math.round(s) % n) + n) % n];
+  // a point on the road (or d metres to its left), on the road's surface
+  const pointAt = (s, d = 0) => {
+    const q = at(s), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d;
+    return [x, q.h - d * Math.tan(q.bank) - BASE, -y];
+  };
+  // the game's chase camera: 6.8 m behind the car, 2.3 m up, looking at it
+  const chase = (s, back = 6.8, up = 2.3, fov = 60) => {
+    const q = at(s), c = Math.cos(q.heading), sn = Math.sin(q.heading), car = pointAt(s);
+    const pos = [car[0] - c * back, car[1] + up, car[2] + sn * back];
+    pos[1] = Math.max(pos[1], heightAt(pos[0], -pos[2]) - BASE + 1);
+    return { carS: Math.round(s), cam: { pos, target: [car[0], car[1] + 0.9, car[2]], fov } };
+  };
+  const T = Object.fromEntries(track.turns.map((t) => [t.name.split(' ')[0], t.s]));
+  const ford = P.filter((p) => p.ford);
+  const mid = ford[Math.floor(ford.length / 2)];
+  return {
+    '01_start_straight': chase(120),
+    '02_city_temple_square': chase(T.T18 - 25),
+    '03_river_ford': chase(T.T4 + 50),
+    '03b_ford_from_the_bank': (() => { const pos = pointAt(mid.s - 70, -45); pos[1] += 9;
+      return { carS: Math.round(mid.s - 15), cam: { pos, target: pointAt(mid.s), fov: 55 } }; })(),
+    '04_ridge_crest_climb': chase(T.T6 - 50),
+    '05_switchbacks': (() => { const pos = pointAt(T.T7 - 60, -40); pos[1] += 35;
+      return { carS: Math.round(T.T7 + 40), cam: { pos, target: pointAt(T.T8 + 5), fov: 60 } }; })(),
+    '06_the_drop': chase(T.T11 - 30),
+    '07_valley_hairpin': chase(T.T14 - 60),
+    '08_overview': { carS: null, cam: { pos: [250, 1150, 700], target: [250, 0, -450], fov: 55 } },
+    // new for layer 2: looking at the Himalayas, and straight towards the low sun
+    '09_himalaya_view': (() => { const c = chase(T.T6 - 50); const p = c.cam.pos;
+      return { carS: c.carS, cam: { pos: [p[0], p[1] + 1, p[2]], target: [p[0], p[1] + 60, p[2] - 1000], fov: 50 } }; })(),
+  };
+}

@@ -10,3 +10,5 @@ jobs:
           node-version: 22
       - name: Every physics and control case (PHYSICS_CHECKLIST.md)
         run: node test/all.mjs
+      - name: Light checks (the sun's position for the map's place and time)
+        run: node test/sun.mjs
