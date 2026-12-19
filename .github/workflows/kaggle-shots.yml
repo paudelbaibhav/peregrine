@@ -29,7 +29,7 @@ jobs:
       - name: Run the job on Kaggle
         id: run
         env:
-          KAGGLE_SECRET: ${{ secrets.KAGGLE_API }}
+          KAGGLE_SECRET: ${{ secrets.KAGGLE_API || secrets.KAGGLE }}
         run: python tools/kaggle/drive.py --job kaggle/job.json --out kaggle_out --wait-minutes 100
       - name: Commit the pictures and the result back to this branch
         if: always()
