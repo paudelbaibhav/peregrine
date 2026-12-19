@@ -38,9 +38,33 @@ none in the river or on gravel; every trunk on the land; same trees every time; 
 3. My look: trees too small next to the hills, spread one by one like toys, some leaves bright spring green.
    Fixed with real-size scales, stronger clumps, dry-season leaf tint.
 
+4. Eyes and my look on the full set: a wall of trees hid the Himalayas from the top of the loop (now a cone looking
+   north from the highest point stays open, with a check); leaf colour flat (crowns now lit as one round shape, each
+   tree a little different in colour); trees facing the sun read as blue-grey cut-outs (leaves now let sunlight through).
+
+## Eyes
+New `tools/tree_eye.py`: compares each snapshot with the same view without trees (`?trees=off`) to find the tree pixels,
+leaving out tree shadows. Checks palette (dry olive greens, never toy-bright), cover (woods, not empty, not a wall),
+variety (light and shade in the crowns) and clumps (groups with gaps). Proven first on a known bad case: painting the
+trees toy-bright green dropped the score from 83 to 58.
+| Spot | Tree eye | Light eye | Ground eye |
+|---|---|---|---|
+| 05 switchbacks | 99.6 | 90.0 (terrain layer 82) | 86.8 |
+| 06 The Drop | 96.4 | | |
+| 04 ridge climb | 91.7 | | |
+| 03b ford from the bank | 82.0 | | |
+| 03 river ford | 79.0 | | |
+| 07 valley hairpin | 73.8 | | |
+| 09 Himalaya view | (no trees in view, on purpose) | 90.0 (terrain layer 85) | 89.0 |
+Known weak spots: variety is low where trees are only far cards (03, 07: small, hazed, flat), and the eye's way of
+telling a tree from a shadow is unsure on dark trees against the sky (07 still reads blue-ish to it, though the picture
+shows green trees). Pictures: `game-map/trees/` in the project folder.
+
 ## Not done yet (on purpose, later steps)
 - Trees are not solid for the car yet (a physics case is needed before they are).
 - Grass (next), then stones and pebbles.
 - The light eye's depth pass draws far tree cards as squares (no cut-out in that pass).
 - Frame rate on a real laptop GPU is still unmeasured (this machine renders on the CPU).
 - Infinigen's pine reads more like a fir than a chir pine (chir pine has a tall bare trunk and a thin crown).
+- From the overview (1 km up) the land looks bare: trees are made only within 650 m of the camera, by design.
+- Close up, backlit leaf cards can look a little pale at their edges.

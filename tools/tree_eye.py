@@ -41,6 +41,11 @@ def hsv(rgb):
 def score(a, b):
     diff = np.abs(a - b).max(-1)
     mask = diff > 0.06                                  # where the trees changed the picture
+    # ...but a tree's SHADOW on the land also changes it: same colour as without trees, only darker. Leave those out.
+    ca = a / (a.sum(-1, keepdims=True) + 1e-4); cb = b / (b.sum(-1, keepdims=True) + 1e-4)
+    # shade lit only by the blue sky is also a little bluer (light eye's shade_cool), never greener; foliage is greener
+    shadow = (a.sum(-1) < b.sum(-1)) & (ca[..., 1] - cb[..., 1] < 0.012) & (ca[..., 2] >= cb[..., 2] - 0.01)
+    mask &= ~shadow
     # the car's own shadow and small shimmer also differ; keep blobs of some size only (open by 1 px)
     m = mask.copy()
     m[1:-1, 1:-1] = mask[1:-1, 1:-1] & mask[:-2, 1:-1] & mask[2:, 1:-1] & mask[1:-1, :-2] & mask[1:-1, 2:]

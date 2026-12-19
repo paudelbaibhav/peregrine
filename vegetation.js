@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CELL, roadIndex, splatSampler, cellTrees, vistas } from './vegplace.js';
 import { BASE } from './trackmesh.js';
 import { readPNG, inflateBrowser } from './pngread.js';
+import { LOOK } from './light.js';
 
 export const NEAR = 90, FAR = 650;
 const MAXN = { near: 1500, far: 6000 };     // per tree variant
@@ -20,6 +21,24 @@ async function pixelsOf(url) {
   return (await readPNG(new Uint8Array(await r.arrayBuffer()), inflateBrowser)).px;   // rows from the south
 }
 
+
+// Leaves are thin: looking towards the sun, light comes through them, yellow-green, instead of the crown going
+// dark and taking the blue of the sky (the tree eye caught backlit trees reading blue). Added after the lights.
+const LEAF_THROUGH = 0.45;
+const SUN_GLOW = LOOK.haze.sunGlow;   // hazeSunColor carries this factor; divided out to get the sun's own colour
+function addLeafLight(sh) {
+  // the sun's direction and colour come from the haze uniforms (light.js), which every material here has
+  sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+  #ifdef USE_FOG
+  {
+    vec3 pgRay = normalize(vHazeWorld - cameraPosition);
+    float pgBack = pow(clamp(dot(pgRay, hazeSunDir), 0.0, 1.0), 3.0);
+    outgoingLight += diffuseColor.rgb * vec3(1.0, 1.0, 0.75) * (hazeSunColor / ${SUN_GLOW.toFixed(3)}) * pgBack * ${LEAF_THROUGH.toFixed(2)} / 3.14159;
+  }
+  #endif
+  #include <opaque_fragment>`);
+}
+
 // A flat card that turns round its own upright axis to face the camera and shows the picture of the tree
 // taken from the side the camera is on (8 pictures, one every 45 degrees).
 function imposterMaterial(tex, views, tint = [1, 1, 1]) {
@@ -27,6 +46,7 @@ function imposterMaterial(tex, views, tint = [1, 1, 1]) {
   m.color.setRGB(...tint);
   m.onBeforeCompile = (sh) => {
     THREE.Material.prototype.onBeforeCompile.call(m, sh);     // keeps the haze (light.js) on these cards
+    addLeafLight(sh);
     sh.uniforms.pgViews = { value: views };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float pgViews;')
@@ -69,7 +89,11 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
       if (!o.isMesh) return;
       const leaf = /leaves/.test(o.name) || o.material.alphaTest > 0 || o.material.transparent;
       const m = o.material;
-      if (leaf) { m.alphaTest = 0.5; m.transparent = false; m.side = THREE.DoubleSide; m.color.setRGB(...(v.tint || [1, 1, 1])); }
+      if (leaf) {
+        m.alphaTest = 0.5; m.transparent = false; m.side = THREE.DoubleSide; m.color.setRGB(...(v.tint || [1, 1, 1]));
+        m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addLeafLight(sh); };
+        m.customProgramCacheKey = () => 'pg-leaf';
+      }
       m.roughness = 0.85; m.metalness = 0;
       o.updateWorldMatrix(true, false);
       const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
