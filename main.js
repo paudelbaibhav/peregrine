@@ -5,8 +5,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MX5_ND2 } from './cars/mx5_nd2.js';
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
+import { makeRoad } from './road.js';
 
-const SPEC = MX5_ND2;          // swap this for another real car later
+const SPEC = MX5_ND2;
+let camYawInit = 0;          // swap this for another real car later
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
 
 // ---------- renderer, sky, light ----------
@@ -37,28 +39,65 @@ sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 80 });
 scene.add(sun, sun.target);
 
-// ---------- flat test ground: asphalt grey with a line every 10 m so speed is easy to read ----------
+// ---------- flat test ground: dry grass, with a faint line every 10 m so speed is easy to read ----------
 function groundTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#5b5d60'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 6000; i++) { // speckle like asphalt
-    const v = 70 + Math.random() * 40; g.fillStyle = `rgb(${v},${v},${v + 3})`;
-    g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+  g.fillStyle = '#6b7a4e'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 9000; i++) { // speckle
+    const v = Math.random() * 30 - 15; g.fillStyle = `rgb(${107 + v},${122 + v},${78 + v})`;
+    g.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
   }
-  g.strokeStyle = '#d9d9d2'; g.lineWidth = 4; g.strokeRect(0, 0, 512, 512);
+  g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 3; g.strokeRect(0, 0, 512, 512);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(400, 400);                 // 4000 m / 400 = one tile every 10 m
+  t.repeat.set(600, 600);                 // 6000 m / 600 = one tile every 10 m
   t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000),
-  new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 0.92 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000),
+  new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 0.95 }));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
+
+// ---------- the loop road (road.js): asphalt strip, white edge lines, dashed centre line ----------
+const road = makeRoad();
+function strip(offsetA, offsetB, height, every = 1, dash = null) {
+  // a flat ribbon following the road between two sideways offsets (m, left +)
+  const P = road.points, pos = [], idx = [];
+  for (let i = 0; i <= P.length; i += every) {
+    const p = P[i % P.length];
+    const nx = -Math.sin(p.heading), ny = Math.cos(p.heading); // left of the road
+    for (const o of [offsetA, offsetB]) pos.push(p.x + nx * o, height, -(p.y + ny * o));
+  }
+  for (let k = 0; k < pos.length / 3 / 2 - 1; k++) {
+    if (dash && (k % dash[1]) >= dash[0]) continue;
+    const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  return geo;
+}
+function asphaltTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); g.fillStyle = '#3b3d40'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 5000; i++) { const v = 50 + Math.random() * 30; g.fillStyle = `rgb(${v},${v},${v + 2})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const asphalt = new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.9, side: THREE.DoubleSide });
+asphalt.map.repeat.set(1, 1);
+const W = road.width / 2;
+const roadMesh = new THREE.Mesh(strip(-W, W, 0.02), asphalt); roadMesh.receiveShadow = true;
+// UVs from world position so the asphalt grain doesn't stretch
+{ const pos = roadMesh.geometry.attributes.position, uv = []; for (let i = 0; i < pos.count; i++) uv.push(pos.getX(i) / 4, pos.getZ(i) / 4); roadMesh.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); }
+const paint = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.6, side: THREE.DoubleSide });
+scene.add(roadMesh,
+  new THREE.Mesh(strip(W - 0.55, W - 0.35, 0.03), paint),
+  new THREE.Mesh(strip(-W + 0.35, -W + 0.55, 0.03), paint),
+  new THREE.Mesh(strip(-0.08, 0.08, 0.03, 1, [2, 5]), paint));   // dashes: 4 m painted, 6 m gap
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
@@ -121,6 +160,8 @@ function readInput() {
 
 // ---------- the car ----------
 const car = createCar(SPEC);
+car.x = road.points[0].x; car.y = road.points[0].y; car.yaw = road.points[0].heading; // start on the road
+camYawInit = car.yaw;
 let model = null, body = null;
 const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 
@@ -157,8 +198,8 @@ function placeModel(dt) {
 }
 
 // ---------- chase camera: lags behind the car's heading, so a slide shows the car sideways ----------
-let camYaw = 0;
-const camPos = new THREE.Vector3(-7, 2.5, 0);
+let camYaw = camYawInit;
+const camPos = new THREE.Vector3(car.x - 7 * Math.cos(camYaw), 2.5, -car.y + 7 * Math.sin(camYaw));
 function moveCamera(dt) {
   camYaw += (car.yaw - camYaw) * Math.min(1, dt * 3);
   const target = new THREE.Vector3(car.x, 0, -car.y);

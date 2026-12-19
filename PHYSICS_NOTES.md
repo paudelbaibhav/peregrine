@@ -169,6 +169,19 @@ normally keeps (like Ctrl+W). Other browsers can't block their own shortcuts. Es
 (hold it in Chrome/Edge). Outside game mode, the game's own keys (Space, Shift, arrows, Tab) still have their
 browser action blocked, so Space doesn't scroll the page.
 
+## The test road (`road.js`)
+
+One closed loop, 8.0 km round and 11 m wide, on flat grass, with white edge lines and a dashed centre line.
+It's made by walking round a circle and pushing the edge in and out with a few smooth waves (long sweeping
+bends) plus five short bumps (the tighter corners, 45 to 110 m radius). A shape made this way can't cross
+itself. The car starts on it. `node test/lap.mjs` has a robot driver lap it with the real physics:
+
+| Pace | Lap |
+|---|---|
+| Easy (gentle corners, up to 110 km/h) | 4:44 |
+| Normal (up to 150 km/h) | 3:46 |
+| Fast (near the limit; the robot runs wide, so for information only) | about 3:26 |
+
 ## Ready for multiplayer later (nothing built for it yet)
 
 - **Fixed step:** physics always moves in steps of 1/240 s, whatever the screen's frame rate, so two computers

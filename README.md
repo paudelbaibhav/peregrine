@@ -2,7 +2,7 @@
 
 A browser racing game, built one small step at a time.
 
-**Step 1 (now):** one car on a flat test ground, with its controls and real-car physics. Nothing else yet.
+**Step 1 (now):** one car with its controls and real-car physics, on an 8 km loop road over flat ground. Nothing else yet.
 
 ## Play it on your laptop
 
@@ -25,7 +25,9 @@ Q gear up · E gear down · M automatic/manual
 | `physics.js` | The car's physics. No graphics, so it also runs in Node. Read with `PHYSICS_NOTES.md`. |
 | `cars/mx5_nd2.js` | The real car's numbers (Mazda MX-5 ND2), each with its source. Swap this to drive another car. |
 | `main.js` | Graphics, keys, camera, speed readout. |
+| `road.js` | The 8 km loop road, as plain points (shared by the page and the tests). |
 | `index.html` | The page. |
 | `car_v3.glb` | The blue car from open-blend-eye (`car_v3`), exported from Blender. |
+| `test/edge.mjs`, `test/lap.mjs` | 26 rough-driving cases; a robot driver timing a lap of the road. |
 | `test/check.mjs` | `node test/check.mjs`: drives the car without a browser and checks it against the real car. |
 | `tools/` | The Blender scripts that made `car_v3.glb` from the open-blend-eye repo. |
