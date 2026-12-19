@@ -1,0 +1,62 @@
+// The car's real-world numbers. Physics reads ONLY this file for car data,
+// so another real car later = copy this file, change the numbers, change one import in main.js.
+//
+// Reference car: Mazda MX-5 (ND2, 2019 onward), 2.0 SkyActiv-G, 6-speed manual, rear-wheel drive.
+// Each number says where it came from:
+//   [auto-data]  https://www.auto-data.net/en/mazda-mx-5-iv-nd2-2.0-skyactiv-g-181hp-35210
+//   [mazda-usa]  Mazda USA 2019 MX-5 features & specs sheet:
+//                https://www.mazdausa.com/siteassets/pdf/owners-optimized/2019/mx-5-miata-st/2019_mazda_mx5_features_specs.pdf
+//   [zeperfs]    https://zeperfs.com/en/fiche7495-mazda-mx-5-iv-2-0-skyactiv-g.htm
+//   [estimate]   not published; my estimate for a car of this kind
+//   [tuned]      set so the simulation matches a published result (named next to it)
+
+export const MX5_ND2 = {
+  name: 'Mazda MX-5 ND2 2.0 (physics reference)',
+
+  // ---- body ----
+  mass: 1127,              // kg. 1052 kg kerb [zeperfs] + 75 kg driver (= the EU weight, 1127 kg [zeperfs])
+  wheelbase: 2.309,        // m [auto-data]
+  frontWeight: 0.50,       // share of weight on the front axle. 50:50 is Mazda's own claim [estimate: not checked]
+  cgHeight: 0.46,          // m, centre of gravity height [estimate]
+  yawInertiaFactor: 1.0,   // yaw inertia = mass * a * b * this [estimate, usual rule of thumb]
+
+  // ---- engine ----
+  idleRpm: 800,            // [estimate]
+  redline: 7500,           // rpm, rev limiter [auto-data]
+  // Torque curve (rpm, Nm). Two points are published: 205 Nm at 4000 rpm and 184 hp (135 kW) at 7000 rpm,
+  // which is 184 Nm at 7000 [auto-data]. The shape between them is [estimate].
+  torqueCurve: [
+    [800, 120], [1500, 150], [2000, 165], [3000, 190], [4000, 205],
+    [5000, 202], [6000, 195], [7000, 184], [7500, 172],
+  ],
+  engineBrakeNm: 35,       // engine drag torque with the throttle shut, at the redline [estimate]
+  drivetrainEfficiency: 0.86, // share of engine torque that reaches the rear wheels [estimate]
+
+  // ---- gearbox: SKYACTIV-MT 6-speed [mazda-usa] ----
+  gears: [5.087, 2.991, 2.035, 1.594, 1.286, 1.000], // 1st..6th
+  reverse: 4.696,          // [mazda-usa]
+  finalDrive: 2.866,       // [mazda-usa]
+  shiftTime: 0.20,         // s with no drive while the gear changes [estimate]
+
+  // ---- tyres: 195/50 R16 [auto-data] ----
+  wheelRadius: 0.301,      // m, from the size: 16" rim / 2 + 50% of 195 mm
+  gripStatic: 1.00,        // friction coefficient while gripping, road summer tyre [estimate]
+  gripSliding: 0.85,       // friction while sliding/spinning (always lower than gripping) [estimate]
+  peakSlipDeg: 7,          // slip angle where sideways grip peaks [estimate, typical road tyre]
+
+  // ---- brakes ----
+  brakeMaxG: 1.10,         // most braking force the brake system can make, in g [estimate]
+  brakeFront: 0.62,        // share of brake force on the front axle [estimate]
+
+  // ---- air and road ----
+  dragArea: 0.78,          // m^2, drag coefficient x frontal area [tuned: top speed 219 km/h, auto-data]
+  rollingResist: 0.013,    // [estimate]
+
+  // ---- steering (the driver's hands) ----
+  maxSteerDeg: 33,         // front wheel angle at full lock [estimate]
+  steerSpeedRef: 12,       // m/s. Keyboard aid: full lock shrinks as speed rises, see PHYSICS_NOTES.md
+  steerRateDeg: 140,       // how fast the wheels turn while a key is held, deg/s [estimate]
+
+  // Published results to check the simulation against (test/check.mjs)
+  published: { topSpeedKmh: 219, zeroTo100s: 6.5 }, // [auto-data]
+};
