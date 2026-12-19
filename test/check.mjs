@@ -1,6 +1,6 @@
 // Drives the car in Node, no browser, and compares it with the real car's published figures.
 // Run from the game folder:  node test/check.mjs
-import { MX5_ND2 as spec } from '../cars/mx5_nd2.js';
+import { spec } from './spec.mjs';
 import { createCar, step } from '../physics.js';
 
 const DT = 1 / 240;

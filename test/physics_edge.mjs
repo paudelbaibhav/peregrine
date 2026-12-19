@@ -1,0 +1,127 @@
+// Physics edge cases: car-control moves a real rear-drive car can do with the same keys, and checks
+// that the simulation itself stays healthy. Run from the game folder:  node test/physics_edge.mjs
+import { spec } from './spec.mjs';
+import { createCar, step } from '../physics.js';
+
+const DT = 1 / 240;
+const NONE = { throttle: 0, brake: 0, steer: 0, handbrake: false, clutch: false, shiftUp: false, shiftDown: false, toggleMode: false };
+const kmh = (c) => c.vx * 3.6;
+const deg = (r) => r * 180 / Math.PI;
+const slide = (c) => Math.abs(deg(Math.atan2(c.vy, Math.abs(c.vx) + 1e-6)));
+let fails = 0;
+function run(c, input, seconds, each) {
+  for (let i = 0, n = Math.round(seconds / DT); i < n; i++) { step(c, typeof input === 'function' ? input(i * DT) : input, DT); if (each) each(c, i * DT); }
+}
+function car(gear = 1, v = 0) { const c = createCar(spec); c.gear = gear; c.vx = v; return c; }
+function result(name, ok, real, ours) {
+  if (!ok) fails++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}\n      real car: ${real}\n      ours:     ${ours}`);
+}
+
+// ---------- moves ----------
+{ // burnout: W and S held together at a stop
+  const c = car(1); let spun = 0;
+  run(c, { ...NONE, throttle: 1, brake: 1 }, 3, (c) => { if (c.wheelSpin) spun++; });
+  result('Burnout: W + S at a stop', Math.hypot(c.x, c.y) < 0.5 && spun > 240,
+    'the brakes hold the front, the engine overpowers the rear brakes, the rear tyres spin and smoke; the car stays put',
+    `rear spinning ${(spun / 240).toFixed(1)} of 3 s, moved ${Math.hypot(c.x, c.y).toFixed(2)} m, engine ${c.rpm.toFixed(0)} rpm`);
+}
+{ // handbrake 180
+  const c = car(2, 50 / 3.6); const yaw0 = c.yaw;
+  run(c, (t) => ({ ...NONE, steer: t < 1.2 ? 1 : 0, handbrake: t > 0.1 && t < 1.0 }), 3);
+  const turned = Math.abs(deg(c.yaw - yaw0));
+  result('Handbrake 180: 50 km/h, steer, pull Space', turned > 140 && turned < 230 && Math.hypot(c.vx, c.vy) < 8,
+    'the rear swings round and the car ends up facing back the way it came, nearly stopped',
+    `turned ${turned.toFixed(0)} deg, ended at ${(Math.hypot(c.vx, c.vy) * 3.6).toFixed(0)} km/h`);
+}
+{ // power slide out of a slow corner, with and without stability control
+  const go = (dsc) => {
+    const c = car(1, 25 / 3.6); c.spec = { ...spec, stabilityControl: dsc };
+    run(c, { ...NONE, steer: 0.7, throttle: 0.2 }, 1.5); let most = 0;
+    run(c, { ...NONE, steer: 0.7, throttle: 1 }, 1.5, (c) => { if (Math.hypot(c.vx, c.vy) > 3) most = Math.max(most, slide(c)); });
+    run(c, { ...NONE, steer: -0.3, throttle: 0.3 }, 1.0); run(c, { ...NONE }, 2);
+    return { most, after: slide(c) };
+  };
+  const on = go(true), off = go(false);
+  result('Power slide: full throttle in 1st out of a 25 km/h corner', off.most > 15 && off.after < 10 && on.most < off.most,
+    'the rear steps out; countersteer and ease off and it straightens; stability control keeps the slide smaller',
+    `stability control off: slid ${off.most.toFixed(0)} deg, straightened to ${off.after.toFixed(0)} deg. On: slid ${on.most.toFixed(0)} deg`);
+}
+{ // launch
+  const c = car(1); let t60 = null;
+  run(c, { ...NONE, throttle: 1 }, 6, (c, t) => { if (t60 === null && kmh(c) >= 60) t60 = t; });
+  result('Launch: full throttle from a stop to 60 km/h', t60 > 3.0 && t60 < 4.8,
+    'about 3.5 to 4 s for an MX-5, with a chirp of wheelspin',
+    `${t60.toFixed(2)} s`);
+}
+{ // J-turn: fast in reverse, then full steering
+  const c = car(-1, -35 / 3.6); c.spec = { ...spec };
+  const yaw0 = c.yaw;
+  run(c, { ...NONE, steer: 1 }, 2.5);
+  const turned = Math.abs(deg(c.yaw - yaw0));
+  result('J-turn: 35 km/h in reverse, full steering, off the throttle', turned > 120 && Number.isFinite(c.x),
+    'the nose swings round; the car ends up facing the other way, ready to drive forward',
+    `turned ${turned.toFixed(0)} deg in 2.5 s`);
+}
+{ // Scandinavian flick: right, then hard left with a lift
+  const go = (dsc) => {
+    const c = car(3, 70 / 3.6); c.spec = { ...spec, stabilityControl: dsc }; let most = 0;
+    run(c, (t) => ({ ...NONE, steer: t < 0.5 ? -0.8 : 1, throttle: t > 1.2 ? 0.6 : 0 }), 2.5, (c) => { most = Math.max(most, slide(c)); });
+    return most;
+  };
+  const off = go(false), on = go(true);
+  result('Scandinavian flick at 70 km/h: steer away, then hard into the turn', off > 12 && on <= off,
+    'the weight swings across and the rear slides out into the turn, more than a normal turn-in would',
+    `stability control off: slid ${off.toFixed(0)} deg. On: ${on.toFixed(0)} deg (it calms the flick, as a real one would)`);
+}
+
+// ---------- health ----------
+{ // parked: no jitter or creep
+  const c = car(1); let maxV = 0;
+  run(c, NONE, 60, (c) => { maxV = Math.max(maxV, Math.hypot(c.vx, c.vy), Math.abs(c.r)); });
+  const h = createCar(spec); h.gear = 1; run(h, { ...NONE, handbrake: true, throttle: 0.3 }, 30, (c) => { maxV = Math.max(maxV, Math.hypot(c.vx, c.vy)); });
+  result('Parked for 60 s (and 30 s on the handbrake with some throttle)', maxV < 1e-6 && Math.hypot(c.x, c.y) < 1e-6,
+    'does not move or shiver',
+    `largest speed seen ${maxV.toExponential(1)} m/s, moved ${Math.hypot(c.x, c.y).toExponential(1)} m`);
+}
+{ // frame rate: the screen's frame rate must not change the driving
+  const drive = (fps) => {
+    const c = car(1); let acc = 0, t = 0;
+    while (t < 20) {
+      const frame = 1 / fps; acc += frame; t += frame;
+      const inp = { ...NONE, throttle: 1, steer: t > 5 && t < 9 ? 0.6 : 0 };
+      while (acc >= DT) { step(c, inp, DT); acc -= DT; }
+    }
+    return c;
+  };
+  const a = drive(30), b = drive(144);
+  const gap = Math.hypot(a.x - b.x, a.y - b.y);
+  // and a smaller physics step should give almost the same answer (the step is small enough)
+  const fine = createCar(spec), coarse = createCar(spec);
+  for (let i = 0; i < 960 * 15; i++) step(fine, { ...NONE, throttle: 1, steer: i > 960 * 5 && i < 960 * 9 ? 0.6 : 0 }, 1 / 960);
+  for (let i = 0; i < 240 * 15; i++) step(coarse, { ...NONE, throttle: 1, steer: i > 240 * 5 && i < 240 * 9 ? 0.6 : 0 }, DT);
+  const stepGap = Math.hypot(fine.x - coarse.x, fine.y - coarse.y) / Math.hypot(fine.x, fine.y);
+  result('Same drive at 30 and 144 frames a second', gap < 1.0 && stepGap < 0.02,
+    'the same driving gives the same result on a slow or a fast computer',
+    `the two ended ${gap.toFixed(2)} m apart after 20 s (key presses land on different frames); a 4x finer physics step changes the path by ${(stepGap * 100).toFixed(2)}%`);
+}
+{ // top speed for 10 minutes, then a long mixed run
+  const c = car(1); let bad = false, minV = Infinity, maxV = 0;
+  run(c, { ...NONE, throttle: 1 }, 600, (c, t) => { if (!Number.isFinite(c.vx)) bad = true; if (t > 120) { minV = Math.min(minV, kmh(c)); maxV = Math.max(maxV, kmh(c)); } });
+  const l = car(1); run(l, (t) => ({ ...NONE, throttle: 1, steer: Math.sin(t / 7) > 0.3 ? 0.4 : Math.sin(t / 7) < -0.3 ? -0.4 : 0, brake: (t % 40) > 37 ? 1 : 0 }), 1800, (c) => { if (![c.x, c.y, c.vx, c.vy, c.r, c.rpm].every(Number.isFinite)) bad = true; });
+  result('10 minutes flat out, then 30 minutes of mixed driving', !bad && maxV - minV < 1 && maxV < 225,
+    'holds top speed steadily; nothing breaks however long you drive',
+    `top speed held between ${minV.toFixed(1)} and ${maxV.toFixed(1)} km/h; 30 min run ${bad ? 'broke' : 'stayed healthy'}, ended ${(Math.hypot(l.x, l.y) / 1000).toFixed(1)} km from the start`);
+}
+{ // weight transfer
+  const b = car(4, 100 / 3.6); run(b, { ...NONE, brake: 1 }, 1);
+  const front = b.loadF / (b.loadF + b.loadR);
+  const a = car(1, 30 / 3.6); run(a, { ...NONE, throttle: 1 }, 0.5);
+  const rear = a.loadR / (a.loadF + a.loadR);
+  result('Weight transfer: hard braking, and accelerating in 1st', front > 0.65 && front < 0.78 && rear > 0.55 && rear < 0.65,
+    'a 50:50 car under 1 g braking puts about 70% of its weight on the front; accelerating puts more on the rear',
+    `braking: ${(front * 100).toFixed(0)}% on the front at ${(-b.ax / 9.81).toFixed(2)} g. Accelerating: ${(rear * 100).toFixed(0)}% on the rear at ${(a.ax / 9.81).toFixed(2)} g`);
+}
+
+console.log(fails ? `\n${fails} physics case(s) failed` : '\nAll physics cases passed');
+process.exit(fails ? 1 : 0);

@@ -206,6 +206,7 @@ export function step(car, input, dt) {
   const transfer = m * car.ax * spec.cgHeight / L;       // accelerating moves weight to the rear
   const FzF = Math.max(0, m * G * car.b / L - transfer);
   const FzR = Math.max(0, m * G * car.a / L + transfer);
+  car.loadF = FzF; car.loadR = FzR; // kept for the readout and tests
 
   // --- 4. engine and clutch ---
   const ratio = gearRatio(spec, car.gear) * spec.finalDrive;

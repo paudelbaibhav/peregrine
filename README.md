@@ -18,6 +18,12 @@ then open http://localhost:8000 in Chrome or Edge. No install or internet needed
 W throttle · S brake (hold at a stop for reverse in automatic) · A/D steer · Space handbrake ·
 Q gear up · E gear down · M automatic/manual
 
+## The physics bundle
+
+`PHYSICS_CHECKLIST.md` lists every physics and control case we test. **Rule: every new physics feature or bug fix
+adds its case there and a test in `test/`.** Run everything with `node test/all.mjs` (or `node test/all.mjs cars/other.js`
+for another car). GitHub runs it on every push.
+
 ## Files
 
 | File | What it is |
@@ -28,6 +34,7 @@ Q gear up · E gear down · M automatic/manual
 | `road.js` | The 8 km loop road, as plain points (shared by the page and the tests). |
 | `index.html` | The page. |
 | `car_v3.glb` | The blue car from open-blend-eye (`car_v3`), exported from Blender. |
-| `test/edge.mjs`, `test/lap.mjs` | 27 rough-driving cases; a robot driver timing a lap of the road. |
+| `test/all.mjs` | Runs every test below against one car file. |
+| `test/edge.mjs`, `test/physics_edge.mjs`, `test/lap.mjs` | Rough driving and controls; physics moves and simulation health; a robot driver lapping the road. |
 | `test/check.mjs` | `node test/check.mjs`: drives the car without a browser and checks it against the real car. |
 | `tools/` | The Blender scripts that made `car_v3.glb` from the open-blend-eye repo. |

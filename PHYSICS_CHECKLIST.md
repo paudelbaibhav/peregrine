@@ -1,0 +1,72 @@
+# Physics checklist
+
+**The rule:** every new physics feature, and every physics bug fix, adds its case to this list **and** a test
+in `test/`. Nothing gets removed without a reason written here. Then the bundle only grows, and a change that
+breaks an old case shows up at once.
+
+**Run all of it:** from the game folder, `node test/all.mjs` (the MX-5), or `node test/all.mjs cars/other.js`
+to check a different car. GitHub runs it on every push (`.github/workflows/physics.yml`).
+
+**Scope:** only the physics behind our keys (throttle, brake, steering, handbrake, gears, clutch) on flat ground.
+
+Each line: the case, then what a real car does.
+
+## Real-car figures (test/check.mjs), against the published MX-5 numbers
+
+1. **0 to 100 km/h**: 6.5 s published; we accept 5.9 to 7.2 s
+2. **Top speed**: 219 km/h published; we accept 212 to 226 km/h
+3. **Braking 100 to 0 km/h**: about 35 to 42 m for a modern road car on summer tyres
+4. **Most cornering grip**: about 0.8 to 1.0 g for a road car on summer tyres
+5. **Handbrake in a 60 km/h turn**: the rear slides out (15 deg or more)
+6. **The same turn without the handbrake**: much less slide (under a third of the handbrake slide)
+7. **Hold S at a stop (automatic)**: goes into reverse and backs up
+8. **Manual: Q only shifts when pressed**: stays in 1st until Q, then 3rd after two presses, on the rev limiter
+
+## Controls and rough driving (test/edge.mjs)
+
+9. **Automatic upshifts at full throttle, kick-down from a cruise**: shifts up one gear at a time near the redline; flooring it at a cruise drops a gear or two
+10. **Manual upshifts 1 to 6 at full throttle**: a short pause in push at each shift, speed keeps rising
+11. **Manual downshifts at 130 km/h, down to where it would over-rev**: each downshift raises the revs and slows the car more (engine braking); a downshift past the redline would wreck the engine, modern cars block it
+12. **Stuck in 1st at full throttle**: bounces on the rev limiter (7500 rpm) and stops gaining speed at about 58 km/h
+13. **6th gear at 20 km/h, full throttle**: the engine lugs at low rpm: weak push, slow to gain speed, no stall if the driver slips the clutch
+14. **Pulling away in 3rd (manual)**: it can be done by slipping the clutch, but it is slow and the engine bogs; no stall here because the clutch is automatic
+15. **Automatic: hold S to reverse, then hold W**: W while rolling backwards first brakes the car to a stop, then it selects drive and goes forward
+16. **Manual: choosing R at 50 km/h, or 1st while rolling back at 15 km/h**: the gearbox grinds and refuses (or breaks); you must stop first
+17. **Full brake and full steering at 100 km/h**: with ABS the wheels never lock; the car turns while it slows, a little wide, and does not spin
+18. **Handbrake at 150 km/h (straight, and with a little steering)**: straight: it slows on the rear tyres only and stays straight; with any steering the rear swings out and the car spins
+19. **W and S together (moving, and from a stop)**: modern cars cut the throttle when you brake while moving; from a stop the brakes are stronger than the engine, so the car stays put
+20. **Lift off at 120 km/h**: slows smoothly from engine braking and air; slower to slow down in neutral
+21. **Let go of every key at 60 km/h**: coasts down and stops; a manual (and this automated gearbox) does not creep
+22. **Switch to manual and back while accelerating**: the gear you are in stays; no jolt
+23. **Full throttle in the middle of a 50 km/h corner (2nd gear)**: a rear-drive car's rear steps out (power oversteer); lift off and it grips again
+24. **Handbrake on at a stop, full throttle**: holding the handbrake a driver also presses the clutch: the engine revs, the car stays put
+25. **Clutch mode: change gear without pressing the clutch**: the gear lever won't go in (it grinds) unless the clutch is down
+26. **Clutch mode: clean start in 1st with revs**: revs up, clutch comes up, the car pulls away (some wheelspin at full throttle)
+27. **Clutch mode: clutch up in 1st with no throttle, then press the clutch**: the engine can't pull the car on idle with the clutch let up that quickly: it stalls; clutch down and restart
+28. **Clutch mode: pull away in 3rd (on idle, and at full revs)**: on idle it stalls at once; at full revs it bogs down hard and pulls away slowly while the clutch slips (hard on a real clutch)
+29. **Clutch mode: brake to a stop in 2nd without the clutch**: the engine is dragged below idle as the car stops and stalls
+30. **Clutch mode: coast 4 s from 100 km/h, clutch held vs clutch up**: clutch in = like neutral: no engine braking, engine drops to idle
+31. **Clutch mode: drive 1st to 5th, clutch at every shift**: smooth enough: revs drop at each shift, speed keeps rising
+32. **One press of Q = one gear, and it stays after letting go**: (complaints: "needs two shifts to change gear", shifts that drop back to neutral when the key is released)
+33. **Rolling backwards at 20 km/h in D1, throttle held**: the engine fights the backward roll (clutch slips), the car stops and drives forward; nothing odd with revs (complaint: engine sound and revs going wrong when moving backwards in auto)
+34. **Automatic at a steady part throttle: no shifting up and down**: a good automatic picks a gear and stays (complaint: gearboxes "hunting" up and down)
+35. **Donuts: full throttle + full steering from a stop (handbrake tap to start)**: a rear-drive car spins its rear tyres and circles round a spot, sliding sideways (stability control off)
+
+## Physics moves and simulation health (test/physics_edge.mjs)
+
+36. **Burnout: W + S at a stop**: the brakes hold the front, the engine overpowers the rear brakes, the rear tyres spin and smoke; the car stays put
+37. **Handbrake 180: 50 km/h, steer, pull Space**: the rear swings round and the car ends up facing back the way it came, nearly stopped
+38. **Power slide: full throttle in 1st out of a 25 km/h corner**: the rear steps out; countersteer and ease off and it straightens; stability control keeps the slide smaller
+39. **Launch: full throttle from a stop to 60 km/h**: about 3.5 to 4 s for an MX-5, with a chirp of wheelspin
+40. **J-turn: 35 km/h in reverse, full steering, off the throttle**: the nose swings round; the car ends up facing the other way, ready to drive forward
+41. **Scandinavian flick at 70 km/h: steer away, then hard into the turn**: the weight swings across and the rear slides out into the turn, more than a normal turn-in would
+42. **Parked for 60 s (and 30 s on the handbrake with some throttle)**: does not move or shiver
+43. **Same drive at 30 and 144 frames a second**: the same driving gives the same result on a slow or a fast computer
+44. **10 minutes flat out, then 30 minutes of mixed driving**: holds top speed steadily; nothing breaks however long you drive
+45. **Weight transfer: hard braking, and accelerating in 1st**: a 50:50 car under 1 g braking puts about 70% of its weight on the front; accelerating puts more on the rear
+
+## The road (test/lap.mjs)
+
+46. **Easy lap of the 8 km loop**: a robot driver gets round without leaving the road (about 4:44)
+47. **Normal-pace lap**: gets round without leaving the road, up to 150 km/h (about 3:45)
+48. **Fast lap**: for information only; the robot runs wide near the limit (about 3:23)

@@ -1,6 +1,6 @@
 // A simple robot driver laps the test road using the real physics, to check the road is drivable
 // and to time a lap. Run from the game folder:  node test/lap.mjs
-import { MX5_ND2 as spec } from '../cars/mx5_nd2.js';
+import { spec } from './spec.mjs';
 import { createCar, step } from '../physics.js';
 import { makeRoad, nearestPoint } from '../road.js';
 

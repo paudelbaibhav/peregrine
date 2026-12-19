@@ -1,6 +1,6 @@
 // Edge cases for the controls: odd or rough driving that must not break the car.
 // Run from the game folder:  node test/edge.mjs
-import { MX5_ND2 as spec } from '../cars/mx5_nd2.js';
+import { spec } from './spec.mjs';
 import { createCar, step } from '../physics.js';
 
 const DT = 1 / 240;

@@ -152,7 +152,7 @@ This is a driving aid for keys, not part of the car. A steering wheel or control
 0-100 is 0.4 s slow because our launch spins the wheels for the first seconds; a test driver launches with
 just enough slip. Top speed is matched on purpose (see drag above), so it isn't an independent check.
 
-## Edge cases (`node test/edge.mjs`)
+## Edge cases (`node test/edge.mjs`; every case is listed in PHYSICS_CHECKLIST.md)
 
 27 rough-driving cases, each printed with what a real car does and what ours did: shifting at full throttle,
 over-revving downshifts, stuck in a low or high gear, reverse to forward, R or 1st while rolling the wrong way,
