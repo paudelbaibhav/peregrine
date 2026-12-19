@@ -305,5 +305,23 @@ function clutchCar(gear = 1, v = 0) { const c = createCar(spec); press(c, { togg
     `most gear changes in 10 s at a steady throttle: ${worst}${worst ? ` (starting at ${at} km/h)` : ''}`);
 }
 
+// 27. Donuts: from a stop, full throttle and full steering (automatic, 1st gear)
+{
+  const c = autoCar(1); let far = 0; const slides = []; const w = {};
+  for (let i = 0; i < 240 * 10; i++) {
+    const t = i / 240;
+    step(c, { ...NONE, throttle: 1, steer: 1, handbrake: t > 1 && t < 1.3 }, DT); // with a quick handbrake tap
+    far = Math.max(far, Math.hypot(c.x, c.y));
+    if (t > 4 && Math.hypot(c.vx, c.vy) > 1) slides.push(slide(c));
+  }
+  slides.sort((a, b) => a - b);
+  const mid = slides[slides.length >> 1] || 0, turns = c.yaw / (2 * Math.PI);
+  const ok = turns > 2 && far < 20 && mid > 30 && Number.isFinite(c.x);
+  if (!ok) fails++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  Donuts: full throttle + full steering from a stop (handbrake tap to start)
+      real car: a rear-drive car spins its rear tyres and circles round a spot, sliding sideways (stability control off)
+      ours:     ${turns.toFixed(1)} turns in 10 s, never more than ${far.toFixed(0)} m from the start, sliding about ${mid.toFixed(0)} deg, engine ${c.rpm.toFixed(0)} rpm`);
+}
+
 console.log(fails ? `\n${fails} edge case(s) failed` : '\nAll edge cases passed');
 process.exit(fails ? 1 : 0);

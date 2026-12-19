@@ -63,9 +63,14 @@ That one limit is shared between pushing forward/back and pushing sideways. Thin
   the peak the tyre is sliding. We use a simple version of the standard tyre formula (Pacejka's).
 - **Sliding grip is lower than gripping grip** (0.85 against 1.0). That's why a slide, once started,
   wants to keep going, and why spinning the wheels is slower than not spinning them.
-- **Wheelspin.** If the engine asks the rear tyres for more push than they can give (full throttle in 1st),
-  they spin: forward push drops to sliding grip and sideways grip shrinks too. In a corner, that's the rear
-  stepping out (power oversteer). Ease off and grip comes back.
+- **Wheelspin.** If the engine asks the rear tyres for more push than they can give, they spin.
+  Just over the limit, sliding grip is shared between push and cornering, so in a corner the rear steps out
+  a little (power oversteer). Far over the limit (1st gear, full throttle) the wheels spin much faster than
+  the road goes by; like the locked handbrake tyre, the force then points against the way the rubber slides,
+  which is almost all backwards, so almost nothing is left for cornering. Ease off and grip comes back.
+- **Donuts** come out of that by themselves: from a stop, hold **W + A** (or W + D), tap **Space** to break the
+  rear loose, and keep W held. The front wheels hold their spot while the spinning rear swings round them.
+  It works best in automatic (it stays in 1st) or manual in 1st.
 
 ## 4. Weight moves
 
@@ -89,8 +94,9 @@ moves so much grip to the front that the car spins under brakes; real tyres don'
 
 **Stability control (DSC):** the real MX-5 has it as standard. If the car rotates faster than the steering asks,
 or the rear slides out more than 6°, it brakes one front wheel to turn the car back and holds back the
-throttle ("stability control" shows on screen). It does not act while you hold the handbrake. It can be
-switched off in `cars/mx5_nd2.js` (`stabilityControl: false`).
+throttle ("stability control" shows on screen). It does not act while you hold the handbrake, and **it stands back below 25 km/h**: that's my choice so
+donuts work. A real MX-5's DSC would try to stop them at any speed, so real drivers switch it off first.
+Both can be changed in `cars/mx5_nd2.js` (`stabilityControl`, `stabilityMinKmh`).
 
 Both pedals together: modern cars cut the throttle when you brake while moving (brake override). At a
 standstill the brakes hold the car, because they are stronger than the engine.
@@ -148,11 +154,11 @@ just enough slip. Top speed is matched on purpose (see drag above), so it isn't 
 
 ## Edge cases (`node test/edge.mjs`)
 
-26 rough-driving cases, each printed with what a real car does and what ours did: shifting at full throttle,
+27 rough-driving cases, each printed with what a real car does and what ours did: shifting at full throttle,
 over-revving downshifts, stuck in a low or high gear, reverse to forward, R or 1st while rolling the wrong way,
 full brake with full steering, handbrake at 150 km/h, both pedals, lifting off, letting go of everything,
 switching modes while moving, full throttle mid-corner, handbrake with throttle at a stop, six clutch cases,
-and three from player complaints about other games:
+donuts, and three from player complaints about other games:
 
 - One press = one gear, and the gear stays after letting go. From [BeamNG forum: manual keyboard shifting](https://beamng.com/threads/manual-keyboard-shifting.105661) (gears dropping back to neutral on key release). Forza forum threads titled "car starts in reverse or needs two shifts" and "manual gear shifting by itself" came up in search, but their pages wouldn't open, so only the titles were read.
 - Rolling backwards in a forward gear with auto shifting: [Randomation Vehicle Physics issue #3](https://github.com/JustInvoke/Randomation-Vehicle-Physics/issues/3) (revs going wrong moving backwards with auto shift).

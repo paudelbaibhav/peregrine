@@ -231,6 +231,8 @@ export function step(car, input, dt) {
     if (throttle < 0.05 && !clutchSlipping) torque = -engineDrag(spec, rpm); // engine braking
     driveForce = torque * ratio * spec.drivetrainEfficiency / spec.wheelRadius;
     car.rpm += (rpm - car.rpm) * Math.min(1, dt * 20);
+    // spinning tyres: little holds the engine back, so it revs up toward the limiter
+    if (car.wheelSpin && throttle > 0.5) car.rpm += (spec.redline - 300 - car.rpm) * Math.min(1, dt * 2.5) * throttle;
     car.rpm = Math.min(car.rpm, spec.redline);
   } else {
     const free = spec.idleRpm + throttle * (spec.redline - spec.idleRpm);   // neutral or clutch in: free revving
@@ -281,13 +283,28 @@ export function step(car, input, dt) {
     const brakeR = Math.min(brakeAskR, Math.max(Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.2 * capR));
     FxR = driveForce - dir * brakeR;
     const ask = Math.hypot(FxR, FyR);
-    if (driveForce * FxR > 0 && ask > capR) {
+    if (throttle > 0.05 && driveForce * FxR > 0 && ask > capR) {
       // The engine asks for more than the tyre can hold on top of cornering: the tyres spin and slide.
-      // Sliding grip is lower, and it is shared between push and cornering in the same proportion
-      // as they were asked for. In a corner that means the rear loses some grip: power oversteer.
       car.wheelSpin = true;
+      // (a) Just over the limit: sliding grip, shared between push and cornering in the same proportion
+      //     as they were asked for. In a corner the rear loses some grip: power oversteer.
       const k = spec.gripSliding * FzR / ask;
-      FxR *= k; FyR *= k;
+      const pX = FxR * k, pY = FyR * k;
+      // (b) Far over the limit (1st gear, full throttle): the wheels spin much faster than the road goes by.
+      //     Like the locked handbrake tyre, the force is sliding friction pointing against the way the rubber
+      //     moves over the road: backwards fast, sideways a little. Nearly all of it is push and almost none
+      //     is cornering, so at low speed the rear swings round the front wheels: donuts.
+      const gr = Math.abs(gearRatio(spec, car.gear) * spec.finalDrive) || 1;
+      const surface = Math.sign(driveForce) * car.rpm * 2 * Math.PI / 60 / gr * spec.wheelRadius; // tyre surface speed
+      let sx = car.vx - surface;
+      if (sx * driveForce > -3 * Math.abs(driveForce)) sx = -Math.sign(driveForce) * Math.max(3, Math.abs(sx)); // spinning means at least a little slip
+      const sy = car.vy - car.b * car.r;
+      const sl = Math.hypot(sx, sy);
+      const f = spec.gripSliding * FzR;
+      const surplus = Math.abs(driveForce) / capR;             // how far past the grip the engine pushes
+      const w = Math.max(0, Math.min(1, (surplus - 1) / 0.3));
+      FxR = pX * (1 - w) + (-f * sx / sl) * w;
+      FyR = pY * (1 - w) + (-f * sy / sl) * w;
     } else {
       FxR = Math.sign(FxR) * Math.min(Math.abs(FxR), capR);
       FyR = Math.sign(FyR) * Math.min(Math.abs(FyR), Math.sqrt(Math.max(0, capR * capR - FxR * FxR)));
@@ -313,7 +330,7 @@ export function step(car, input, dt) {
   // steering asks for (the rear is stepping out), it brakes one front wheel to turn the car back,
   // cuts the throttle (step 4 reads car.dscActive next step), and the light shows on the screen.
   car.dscActive = false;
-  if (spec.stabilityControl && !input.handbrake && car.vx > 5) {
+  if (spec.stabilityControl && !input.handbrake && car.vx > spec.stabilityMinKmh / 3.6) {
     const rWanted = car.vx * Math.tan(car.steer) / L;
     const rMax = 0.9 * G / car.vx;                                     // more is beyond the tyres anyway
     const want = Math.max(-rMax, Math.min(rMax, rWanted));
@@ -343,7 +360,8 @@ export function step(car, input, dt) {
   car.r += torqueZ / car.Iz * dt;
 
   // --- 12. very slow: tyre slip maths gets jumpy, so blend toward simple rolling geometry ---
-  if (speed < 4) {
+  // (only while the rear tyres grip: a spinning or locked rear isn't rolling where it points)
+  if (speed < 4 && !car.wheelSpin && !car.rearLocked) {
     const k = (1 - speed / 4) * Math.min(1, dt * 20); // blend gradually, never in one jump
     const rKin = car.vx * Math.tan(car.steer) / L;
     car.r += (rKin - car.r) * k;

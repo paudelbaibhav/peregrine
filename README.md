@@ -28,6 +28,6 @@ Q gear up · E gear down · M automatic/manual
 | `road.js` | The 8 km loop road, as plain points (shared by the page and the tests). |
 | `index.html` | The page. |
 | `car_v3.glb` | The blue car from open-blend-eye (`car_v3`), exported from Blender. |
-| `test/edge.mjs`, `test/lap.mjs` | 26 rough-driving cases; a robot driver timing a lap of the road. |
+| `test/edge.mjs`, `test/lap.mjs` | 27 rough-driving cases; a robot driver timing a lap of the road. |
 | `test/check.mjs` | `node test/check.mjs`: drives the car without a browser and checks it against the real car. |
 | `tools/` | The Blender scripts that made `car_v3.glb` from the open-blend-eye repo. |

@@ -55,7 +55,8 @@ export const MX5_ND2 = {
   brakeMaxG: 1.10,         // most braking force the brake system can make, in g [estimate]
   brakeFront: 0.68,        // share of brake force on the front axle [estimate]
 
-  stabilityControl: true,  // DSC, standard on the MX-5 [auto-data lists ESP]; see PHYSICS_NOTES.md
+  stabilityControl: true,  // DSC, standard on the MX-5; see PHYSICS_NOTES.md
+  stabilityMinKmh: 25,     // below this speed DSC lets the car be (so donuts work) [my choice, see notes]
 
   // ---- air and road ----
   dragArea: 0.78,          // m^2, drag coefficient x frontal area [tuned: top speed 219 km/h, auto-data]
