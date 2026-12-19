@@ -42,7 +42,7 @@ def score(a, b):
     landmask = ~grey & ~sky
     cover = float(m[landmask].mean()) if landmask.any() else 0.0
     out['cover'] = band(cover * 100, 10, 100, 10)
-    road = grey[low]; bl = b[low]
+    road = grey[low] & ((b[low] @ L) > 0.35); bl = b[low]        # the road is a LIGHT grey; dull dry ground is darker
     strip = m[low][:, W // 3: 2 * W // 3][road[:, W // 3: 2 * W // 3]]
     onroad = float(strip.mean()) if strip.size else 0.0
     out['road'] = band(onroad * 100, 0, 0.5, 2)

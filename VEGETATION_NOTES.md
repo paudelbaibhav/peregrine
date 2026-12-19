@@ -90,3 +90,17 @@ His yes at 17:22: grass next, only round the camera, natural and light on graphi
   blue (it mirrored the sky), then went near black; now matte, with its colour matched to the ground.
 - **Grass eye (`tools/grass_eye.py`):** against the same view with `?grass=off`: brightness match, colour (hue) match,
   cover near the camera, nothing on the road.
+- **More from the snapshots:** in full sun the grass looked like bright yellow puffballs (toned down, far clumps made lower
+  and smaller); tree crowns looking toward the sun turned white like frost (three.js' sky reflection; leaves now matte);
+  the ford-bank view's camera sat 1.5 m inside the hill since the terrain layer raised the land there (now kept 3 m above).
+
+| Spot | Grass eye | Notes |
+|---|---|---|
+| 03 river ford | 99.8 | brightness 109 % of bare ground, colour within 12 degrees |
+| 03b ford from the bank | 100 | grass 33 % of the land in view |
+| 05 switchbacks | 84.6 | camera 24 m up, so little ground is within 80 m (cover 4 %) |
+| 06 The Drop | 54.3 | only 2 % of the picture changes (a strip by the wall), too little to judge colour |
+| 01, 02 city | no grass in view | town ground, on purpose |
+
+Not done yet: grass is not flattened by the car; the grass edge at 80 m can show as a line on open slopes seen from
+above; frame rate on a laptop GPU still unmeasured (about 310,000 grass triangles, all alpha-tested cards).
