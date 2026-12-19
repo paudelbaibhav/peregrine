@@ -7,7 +7,9 @@ breaks an old case shows up at once.
 **Run all of it:** from the game folder, `node test/all.mjs` (the MX-5), or `node test/all.mjs cars/other.js`
 to check a different car. GitHub runs it on every push (`.github/workflows/physics.yml`).
 
-**Scope:** only the physics behind our keys (throttle, brake, steering, handbrake, gears, clutch) on flat ground.
+**Scope:** the physics behind our keys (throttle, brake, steering, handbrake, gears, clutch), and since track v1
+the ground under the car: the three surfaces, hills, banking and walls (`track.js`). Cases 1 to 45 run on flat
+asphalt, as before.
 
 Each line: the case, then what a real car does.
 
@@ -65,8 +67,32 @@ Each line: the case, then what a real car does.
 44. **10 minutes flat out, then 30 minutes of mixed driving**: holds top speed steadily; nothing breaks however long you drive
 45. **Weight transfer: hard braking, and accelerating in 1st**: a 50:50 car under 1 g braking puts about 70% of its weight on the front; accelerating puts more on the rear
 
-## The road (test/lap.mjs)
+## The road: a robot lap of track v1 (test/lap.mjs)
 
-46. **Easy lap of the 8 km loop**: a robot driver gets round without leaving the road (about 4:44)
-47. **Normal-pace lap**: gets round without leaving the road, up to 150 km/h (about 3:45)
-48. **Fast lap**: for information only; the robot runs wide near the limit (about 3:23)
+46. **Easy lap of track v1**: a robot driver gets round on the real ground (hills, banking, three surfaces) without leaving the road or touching a wall (about 3:35)
+47. **Normal-pace lap**: the same, up to 150 km/h (about 3:12)
+48. **Fast lap**: for information only (about 3:02; the plan expects about 3:05 for a good human lap)
+
+## Track v1 and its ground (test/track.mjs)
+
+49. **Track closes and matches the plan**: 4.45 km, 20 turns, the end meets the start
+50. **Height profile**: river about 1,270 m, summit about 1,360 m, nothing steeper than 18%
+51. **No part of the road overlaps another**: walls of different parts stay well apart (the switchbacks are the closest)
+52. **Every metre has a part (city, river, mountain) and a surface (stone, gravel, asphalt)**: later layers paint by these
+53. **Never plain flat**: banked turns (up to 7 deg on the mountain) and rolling crests and dips everywhere
+54. **No steps in the road surface**: the height changes smoothly everywhere, across the whole width
+55. **Cornering grip: asphalt > stone > gravel**: like real roads: dry asphalt grips best, smooth stone setts a little less, loose gravel noticeably less
+56. **The differences stay gentle**: gravel keeps about 80% of asphalt's grip, stone nearly all of it (his rule: ground physics "should not disturb the driving too much")
+57. **Braking 100-0 by surface**: longest on gravel, but never more than 45% longer than asphalt
+58. **Gravel lane change at 80 km/h**: a quick lane change on gravel stays under control (loose surfaces grip more progressively, so the car slides more gently)
+59. **Crests never launch the car, dips never slam it**: at flat-out pace the tyres always carry at least half their normal weight, at most 1.5 times
+60. **No jitter**: over crests, dips, banking and surface changes, tyre load, body height and yaw rate change smoothly from one physics step to the next
+61. **Every surface in one lap**: a robot lap crosses gravel, stone and asphalt
+62. **The car sits on the ground**: it follows the road surface's height and slope at every step
+63. **Walls hold** (5 cases): city walls, mountain rails, river barriers, a head-on hit and a handbrake spin into a hairpin rail: the car never gets through, loses speed and stays sane
+64. **Brakes hold on the steepest slope (17%)**: a real car's brakes hold it easily
+65. **Let go of the brake on that slope**: the car rolls back down
+66. **Handbrake holds it parked on the slope**
+67. **Hill start**: full throttle pulls the car away uphill from a stop
+68. **Gravity**: coasting slows the car uphill and speeds it up downhill
+69. **Banked turns lean the right way**: gravity helps pull the car into the turn

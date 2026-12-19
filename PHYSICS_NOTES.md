@@ -175,18 +175,43 @@ normally keeps (like Ctrl+W). Other browsers can't block their own shortcuts. Es
 (hold it in Chrome/Edge). Outside game mode, the game's own keys (Space, Shift, arrows, Tab) still have their
 browser action blocked, so Space doesn't scroll the page.
 
-## The test road (`road.js`)
+## Track v1 and the ground (`track.js`)
 
-One closed loop, 8.0 km round and 11 m wide, on flat grass, with white edge lines and a dashed centre line.
-It's made by walking round a circle and pushing the edge in and out with a few smooth waves (long sweeping
-bends) plus five short bumps (the tighter corners, 45 to 110 m radius). A shape made this way can't cross
-itself. The car starts on it. `node test/lap.mjs` has a robot driver lap it with the real physics:
+The first map from `game-map/track/TRACK_PLAN.md`: one closed loop, anticlockwise, 4.45 km, 20 turns. City
+(stone setts, 10 m wide, house walls close by) -> river crossing (gravel, 12 m, a ford 14 m wide, low barriers
+past a 6 m run-off) -> mountain (asphalt, 14 m, guardrails on a 1 m shoulder) climbing from 1,270 m to
+1,360 m -> back down to the city. `track.js` builds it from the same layout as `track_design.py`.
+
+What the ground does to the car (all of it goes into `physics.js` as `env`; with no env the car is on flat
+asphalt exactly as before, so cases 1 to 45 didn't change):
+
+- **Grip per surface.** Asphalt 1.00, stone 0.93, gravel 0.78 of the tyre's grip. Gravel also builds grip more
+  slowly (its peak slip angle is 35% larger) and loses less when it slides, which is how loose surfaces feel:
+  less grip, but softer and easier to catch. Stone has a faint grip ripple (plus or minus 2.5%) for the setts,
+  and a little buzz in the body on screen; nothing that jolts. Gravel adds a little rolling drag. Surfaces blend
+  over about 15 m, so grip never changes in one step (T3 turns from asphalt to gravel mid-corner).
+- **The verge** between the road edge and the wall is loose (62% grip, more drag): leaving the road costs time.
+- **Hills.** Gravity along the slope pushes the car (uphill slows, downhill speeds up). Weight transfer comes
+  from the tyre forces only, as in a real car. The brakes and the handbrake hold the car on the steepest slope.
+- **Crests and dips.** The tyres are pressed down by (1 + v^2 x road curvature / g): over a crest the car gets
+  lighter and grips less, in a dip it's pressed down. Kept gentle: at the robot's flat-out pace the load stays
+  between about 80% and 110%. The car never leaves the ground (no jumps in this game yet).
+- **Banking.** Turns lean in, more for tighter turns: up to 7 deg on the mountain, 3 on gravel, 2 in the city.
+  Gravity across the slope helps the car into the turn.
+- **Walls.** The car's corner nearest the wall may not pass it. Hitting it stops the speed into the wall with a
+  little bounce (15%), scrubs some speed along it, and calms the spin.
+- **Finding the car on the track** (`locate`): nearest centreline point, then the exact spot between two points
+  with the road's direction blended, so the distance along the road never jumps on the inside of a hairpin.
+
+`node test/lap.mjs` has a robot driver lap track v1 with all of this:
 
 | Pace | Lap |
 |---|---|
-| Easy (gentle corners, up to 110 km/h) | 4:44 |
-| Normal (up to 150 km/h) | 3:46 |
-| Fast (near the limit; the robot runs wide, so for information only) | about 3:26 |
+| Easy (gentle corners, up to 110 km/h) | 3:35 |
+| Normal (up to 150 km/h) | 3:12 |
+| Fast (near the limit; for information only) | 3:02 |
+
+The plan expected about 3:05 for a good human lap.
 
 ## Ready for multiplayer later (nothing built for it yet)
 

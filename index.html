@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Peregrine: car test</title>
+<title>Peregrine: track v1 (grey)</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #9fb8cf; font-family: system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #c9ccd0; font-family: system-ui, sans-serif; }
   #hud { position: fixed; right: 24px; bottom: 24px; color: #fff; text-align: right; text-shadow: 0 1px 4px #0008; pointer-events: none; }
   #speed { font-size: 64px; font-weight: 700; line-height: 1; }
   #speed small { font-size: 18px; font-weight: 500; margin-left: 4px; }
@@ -15,6 +15,7 @@
   #rpmfill { height: 100%; width: 0; background: #fff; }
   #rpmtext { font-size: 13px; opacity: .85; margin-top: 3px; }
   #flags { font-size: 14px; margin-top: 4px; min-height: 18px; color: #ffd166; }
+  #ground { font-size: 13px; opacity: .85; margin-top: 2px; }
   #help { position: fixed; left: 20px; top: 16px; color: #fff; font-size: 13px; line-height: 1.6; text-shadow: 0 1px 3px #0009; pointer-events: none; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font-size: 18px; text-shadow: 0 1px 3px #0009; }
 </style>
@@ -38,6 +39,7 @@
   <div id="rpmbar"><div id="rpmfill"></div></div>
   <div id="rpmtext">800 rpm</div>
   <div id="flags"></div>
+  <div id="ground"></div>
 </div>
 <script type="module" src="./main.js"></script>
 </body>

@@ -1,0 +1,346 @@
+// Track v1, the first map: one closed loop, driven anticlockwise, 4.45 km, 20 turns.
+// City (stone) -> river crossing (gravel ford) -> mountain (asphalt, climbs ~90 m) -> back to the city.
+// Plan and drawing: game-map/track/TRACK_PLAN.md and track_v1.png (made by track_design.py, which this file follows).
+//
+// Plain data and maths, no graphics, so the browser, the tests and the snapshot tool all use the same track.
+// Directions match physics.js: ground plane (x, y) with y to the LEFT of east... i.e. normal maths axes,
+// heading 0 = +x, turning left is positive. Height is metres above sea level.
+import { step, FLAT } from './physics.js';
+
+const G = 9.81;
+const RAD = Math.PI / 180;
+
+// ---------------------------------------------------------------- the layout (same as track_design.py)
+// ['S', length m, surface]                straight
+// ['A', radius m, angle deg (+left), surface, turn name]   arc
+export const LAYOUT = [
+  ['S', 600, 'stone'],                          // start/finish straight (city ring road)
+  ['A', 22, 90, 'stone', 'T1 Gate'],
+  ['S', 160, 'asphalt'],
+  ['A', 160, -30, 'asphalt', 'T2 Valley kink'],
+  ['S', 90, 'asphalt'],
+  ['A', 80, 40, 'gravel', 'T3 Gravel left'],     // asphalt turns to gravel in this corner
+  ['S', 130, 'gravel'],
+  ['A', 40, -70, 'gravel', 'T4 Ford entry'],
+  ['S', 230, 'gravel'],                          // the ford: river crossing
+  ['A', 30, 120, 'gravel', 'T5 Far bank'],
+  ['S', 90, 'asphalt'],
+  ['A', 130, 25, 'asphalt', 'T6 Ridge crest'],
+  ['A', 130, -25, 'asphalt', null],
+  ['S', 170, 'asphalt'],
+  ['A', 18, -160, 'asphalt', 'T7 Switchback 1'],
+  ['S', 230, 'asphalt'],
+  ['A', 18, 170, 'asphalt', 'T8 Switchback 2'],
+  ['S', 160, 'asphalt'],
+  ['A', 120, 20, 'asphalt', 'T9 Summit kink'],
+  ['S', 330, 'asphalt'],                         // summit straight (length solved so the loop closes)
+  ['A', 55, 45, 'asphalt', 'T10 Summit left'],
+  ['S', 90, 'asphalt'],
+  ['A', 38, -45, 'asphalt', 'T11 The Drop'],
+  ['A', 32, 60, 'asphalt', 'T12 The Drop'],
+  ['S', 200, 'asphalt'],
+  ['A', 150, -40, 'asphalt', 'T13 Long sweeper'],
+  ['S', 160, 'asphalt'],
+  ['A', 17, 160, 'asphalt', 'T14 Valley hairpin'],
+  ['S', 70, 'asphalt'],
+  ['A', 30, -90, 'stone', 'T15 City gate'],
+  ['S', 200, 'stone'],                           // (length solved)
+  ['A', 60, 45, 'stone', 'T16 The Alley'],
+  ['S', 70, 'stone'],
+  ['A', 60, -45, 'stone', 'T17 The Alley'],
+  ['S', 80, 'stone'],
+  ['A', 30, 70, 'stone', 'T18 Temple square'],
+  ['A', 30, -70, 'stone', 'T19 Temple square'],
+  ['S', 90, 'stone'],
+  ['A', 55, 'CLOSE', 'stone', 'T20 Last corner'], // angle solved so the loop turns exactly 360
+  ['S', 100, 'stone'],
+];
+const ADJUST = [19, 30];   // the two straights whose lengths are solved to close the loop
+const FORD_SEGMENT = 8;
+
+// Height (m) by distance round the lap, from the plan: city 1,300, river ~1,270, summit ~1,360.
+const ELEV_PTS = [[0, 1300], [640, 1300], [900, 1286], [1156, 1272], [1300, 1269], [1435, 1271],
+  [1590, 1286], [1720, 1308], [1872, 1318], [2152, 1338], [2365, 1355], [2600, 1360],
+  [2941, 1358], [3074, 1353], [3104, 1349], [3160, 1341], [3338, 1330], [3603, 1311],
+  [3720, 1302], [3850, 1300], [99999, 1300]];
+// Gentle rolling on top of the big profile so no part of the road is ever dead flat: [height m, wavelength m, phase].
+// Kept small so a crest at full speed only lightens the car a little (see test/track.mjs).
+const ROLL_WAVES = [[0.45, 170, 0.0], [0.18, 85, 1.7]];
+
+// Parts of the lap (metres from the start of the first straight). Later layers paint by these.
+export const SECTIONS = [
+  { name: 'city', label: 'City', from: 3720, to: 640 },
+  { name: 'river', label: 'River crossing', from: 640, to: 1500 },
+  { name: 'mountain', label: 'Mountain', from: 1500, to: 3720 },
+];
+export const START_FINISH_AT = 150; // metres along the first straight
+
+// How each surface drives. Differences kept gentle on purpose (his words: "should not disturb the driving too much").
+//   grip   friction vs asphalt     slip   how slowly grip builds (loose = more progressive)
+//   slide  sliding friction kept   roll   extra rolling drag        bumps  grip ripple (stone setts)
+export const SURFACES = {
+  asphalt: { grip: 1.00, slip: 1.00, slide: 1.00, roll: 0.000, bumps: 0.000, width: 14, maxBankDeg: 7 },
+  stone:   { grip: 0.93, slip: 1.05, slide: 1.00, roll: 0.003, bumps: 0.025, width: 10, maxBankDeg: 2 },
+  gravel:  { grip: 0.78, slip: 1.35, slide: 1.06, roll: 0.012, bumps: 0.000, width: 12, maxBankDeg: 3 },
+};
+// The strip between the road edge and the wall or rail: loose and slow, so leaving the road costs time.
+export const VERGE = { grip: 0.62, slip: 1.4, slide: 1.06, roll: 0.03 };
+// Edges per part: how far past the road edge the wall stands, and how tall it is.
+//   city: house walls close by; mountain: guardrails on a 1 m shoulder; river: low barrier past a run-off.
+export const EDGES = {
+  city: { gap: 0.6, height: 3.0, kind: 'wall' },
+  mountain: { gap: 1.0, height: 0.9, kind: 'rail' },
+  river: { gap: 6.0, height: 0.7, kind: 'barrier' },
+};
+export const CAR_HALF = { length: 1.95, width: 0.87 }; // MX-5 body, for the walls
+
+// ---------------------------------------------------------------- building the loop
+function walk(segs, step = 1) {
+  let x = 0, y = 0, h = 0;
+  const pts = [{ x, y, seg: 0 }];
+  segs.forEach((s, si) => {
+    if (s[0] === 'S') {
+      const n = Math.max(1, Math.round(s[1] / step));
+      for (let k = 0; k < n; k++) { x += Math.cos(h * RAD) * s[1] / n; y += Math.sin(h * RAD) * s[1] / n; pts.push({ x, y, seg: si }); }
+    } else {
+      const [, R, ang] = s; const arc = R * Math.abs(ang) * RAD; const n = Math.max(2, Math.round(arc / step));
+      for (let k = 0; k < n; k++) {
+        const hm = h + ang / n / 2;
+        x += Math.cos(hm * RAD) * arc / n; y += Math.sin(hm * RAD) * arc / n; h += ang / n;
+        pts.push({ x, y, seg: si });
+      }
+    }
+  });
+  return pts;
+}
+
+function closeLayout(layout) {
+  const segs = layout.map((s) => s.slice());
+  const ci = segs.findIndex((s) => s[0] === 'A' && s[2] === 'CLOSE');
+  segs[ci][2] = 360 - segs.reduce((t, s) => t + (s[0] === 'A' && s[2] !== 'CLOSE' ? s[2] : 0), 0);
+  for (let it = 0; it < 4; it++) {   // the end point moves linearly with the two lengths: solve 2x2
+    const pts = walk(segs, 1);
+    const e = pts[pts.length - 1];
+    const hd = {}; let h = 0;
+    segs.forEach((s, i) => { if (s[0] === 'S') hd[i] = h; else h += s[2]; });
+    const [a, b] = ADJUST;
+    const m00 = Math.cos(hd[a] * RAD), m01 = Math.cos(hd[b] * RAD), m10 = Math.sin(hd[a] * RAD), m11 = Math.sin(hd[b] * RAD);
+    const det = m00 * m11 - m01 * m10;
+    segs[a][1] += (-e.x * m11 + e.y * m01) / det;
+    segs[b][1] += (-m00 * e.y + m10 * e.x) / det;
+  }
+  return segs;
+}
+
+// box smoothing on a closed loop (applied twice = a soft triangle window)
+function smoothLoop(arr, w) {
+  const n = arr.length; let out = arr.slice();
+  for (let pass = 0; pass < 2; pass++) {
+    const src = out; const res = new Array(n); const half = Math.floor(w / 2);
+    let sum = 0; for (let k = -half; k <= half; k++) sum += src[(k + n) % n];
+    for (let i = 0; i < n; i++) {
+      res[i] = sum / (2 * half + 1);
+      sum += src[(i + half + 1) % n] - src[(i - half + n) % n];
+    }
+    out = res;
+  }
+  return out;
+}
+
+function interp(table, s) {
+  for (let i = 1; i < table.length; i++) if (s <= table[i][0]) {
+    const [s0, v0] = table[i - 1], [s1, v1] = table[i]; return v0 + (v1 - v0) * (s - s0) / (s1 - s0);
+  }
+  return table[table.length - 1][1];
+}
+
+export function sectionAt(s) {
+  for (const sec of SECTIONS) {
+    if (sec.from < sec.to ? (s >= sec.from && s < sec.to) : (s >= sec.from || s < sec.to)) return sec.name;
+  }
+  return 'city';
+}
+
+export function makeTrack() {
+  const segs = closeLayout(LAYOUT);
+  let raw = walk(segs, 1);
+  // spread the last few millimetres of closing error over the lap, then drop the repeated end point
+  const end = raw[raw.length - 1], N = raw.length - 1;
+  raw = raw.slice(0, N).map((p, i) => ({ ...p, x: p.x - end.x * i / N, y: p.y - end.y * i / N }));
+  const n = raw.length;
+  const P = raw.map((p) => ({ x: p.x, y: p.y, seg: p.seg }));
+  let s = 0;
+  for (let i = 0; i < n; i++) {
+    const p = P[i], q = P[(i + 1) % n], o = P[(i - 1 + n) % n];
+    p.s = s; p.ds = Math.hypot(q.x - p.x, q.y - p.y); s += p.ds;
+    p.heading = Math.atan2(q.y - o.y, q.x - o.x);
+    const cross = (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+    const a = Math.hypot(p.x - o.x, p.y - o.y), b = Math.hypot(q.x - p.x, q.y - p.y), c = Math.hypot(q.x - o.x, q.y - o.y);
+    p.k = 2 * cross / (a * b * c);                 // signed curvature, 1/m, left +
+    p.radius = Math.abs(p.k) < 1e-9 ? Infinity : 1 / Math.abs(p.k);
+    const seg = segs[p.seg];
+    p.surface = seg[0] === 'S' ? seg[2] : seg[3];
+    p.turn = seg[0] === 'A' ? seg[4] : null;
+    p.ford = p.seg === FORD_SEGMENT;
+    p.section = sectionAt(p.s);
+  }
+  const length = s;
+
+  // --- height: the plan's profile + gentle rolling, smoothed so slopes change gradually ---
+  let h = P.map((p) => interp(ELEV_PTS, p.s) + ROLL_WAVES.reduce((t, [a, wl, ph]) => t + a * Math.sin(2 * Math.PI * p.s / wl + ph), 0));
+  h = smoothLoop(h, 61);
+  for (let i = 0; i < n; i++) P[i].h = h[i];
+  for (let i = 0; i < n; i++) {
+    const a = P[(i - 1 + n) % n], c = P[(i + 1) % n];
+    P[i].grade = (c.h - a.h) / (a.ds + P[i].ds);                         // dh/ds
+    P[i].vcurv = (c.h - 2 * P[i].h + a.h) / (P[i].ds * P[i].ds || 1);  // d2h/ds2: + in a dip, - over a crest
+  }
+  const vc = smoothLoop(P.map((p) => p.vcurv), 9); for (let i = 0; i < n; i++) P[i].vcurv = vc[i];
+
+  // --- surface numbers, blended over ~15 m so grip never changes in one step ---
+  for (const key of ['grip', 'slip', 'slide', 'roll', 'bumps', 'width', 'maxBankDeg']) {
+    const v = smoothLoop(P.map((p) => SURFACES[p.surface][key] + (key === 'width' && p.ford ? 2 : 0)), key === 'width' ? 31 : 15);
+    for (let i = 0; i < n; i++) P[i][key] = v[i];
+  }
+  // --- edges (wall/rail offset and height), blended over ~25 m ---
+  const gap = smoothLoop(P.map((p) => EDGES[p.section].gap), 25);
+  const wallH = smoothLoop(P.map((p) => EDGES[p.section].height), 25);
+  for (let i = 0; i < n; i++) { P[i].wall = P[i].width / 2 + gap[i]; P[i].wallH = wallH[i]; P[i].edge = EDGES[P[i].section].kind; }
+
+  // --- banking: the road leans into a turn, more on tighter turns, capped per surface ---
+  // bank > 0 raises the RIGHT side (left turn). Height across the road: h - d * tan(bank), d = metres left of centre.
+  const ks = smoothLoop(P.map((p) => p.k), 31);
+  const bank = smoothLoop(ks.map((k, i) => Math.sign(k) * Math.min(P[i].maxBankDeg, 300 * Math.abs(k)) * RAD), 31);
+  for (let i = 0; i < n; i++) { P[i].bank = bank[i]; P[i].kSmooth = ks[i]; }
+  for (let i = 0; i < n; i++) { const a = P[(i - 1 + n) % n], c = P[(i + 1) % n]; P[i].dbank = (c.bank - a.bank) / (a.ds + P[i].ds); }
+
+  const turns = [];
+  for (let i = 0; i < n; i++) if (P[i].turn && P[(i - 1 + n) % n].turn !== P[i].turn) turns.push({ name: P[i].turn, s: P[i].s, i });
+  return { points: P, length, segs, turns, startIndex: START_FINISH_AT - 20 };
+}
+
+// ---------------------------------------------------------------- finding the car on the track
+// Nearest centreline point (searching near `hint` first), then the exact spot between it and its neighbour.
+export function locate(track, x, y, hint = -1) {
+  const P = track.points, n = P.length;
+  let best = -1, bestD = Infinity;
+  const scan = (i) => { const p = P[(i + n) % n]; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bestD) { bestD = d; best = (i + n) % n; } };
+  if (hint >= 0) for (let i = hint - 40; i <= hint + 40; i++) scan(i);
+  if (hint < 0 || bestD > 900) { bestD = Infinity; for (let i = 0; i < n; i++) scan(i); }
+  // The exact spot between two centreline points: the place where the car lies on the line square to the
+  // road, with the road's direction blended between the two points. (A plain projection onto one point's
+  // direction jumps a little on the inside of tight turns, which made the car's height twitch.)
+  const solve = (k) => {
+    const p = P[k], q = P[(k + 1) % n];
+    const cp = Math.cos(p.heading), sp = Math.sin(p.heading), cq = Math.cos(q.heading), sq = Math.sin(q.heading);
+    let f = ((x - p.x) * cp + (y - p.y) * sp) / p.ds;
+    for (let it = 0; it < 4; it++) {
+      const cx = p.x + (q.x - p.x) * f, cy = p.y + (q.y - p.y) * f, tx = cp + (cq - cp) * f, ty = sp + (sq - sp) * f;
+      const g = (x - cx) * tx + (y - cy) * ty;
+      const dg = -(q.x - p.x) * tx - (q.y - p.y) * ty + (x - cx) * (cq - cp) + (y - cy) * (sq - sp);
+      if (Math.abs(dg) < 1e-9) break;
+      f -= g / dg;
+    }
+    return f;
+  };
+  let i = best, f = solve(i);
+  for (let tries = 0; tries < 3 && (f < 0 || f > 1); tries++) { i = (i + (f < 0 ? -1 : 1) + n) % n; f = solve(i); }
+  f = Math.max(0, Math.min(1, f));
+  const p = P[i], q = P[(i + 1) % n];
+  const hx = Math.cos(p.heading) * (1 - f) + Math.cos(q.heading) * f, hy = Math.sin(p.heading) * (1 - f) + Math.sin(q.heading) * f;
+  const hl = Math.hypot(hx, hy);
+  const cx = p.x + (q.x - p.x) * f, cy = p.y + (q.y - p.y) * f;
+  const d = (-(x - cx) * hy + (y - cy) * hx) / hl;   // metres LEFT of the centreline
+  return { i: best, a: i, f, s: (p.s + f * p.ds) % track.length, d, tx: hx / hl, ty: hy / hl };
+}
+
+const lerp = (a, b, f) => a + (b - a) * f;
+// Everything about the ground at a located spot.
+export function groundAt(track, loc) {
+  const P = track.points, p = P[loc.a], q = P[(loc.a + 1) % P.length], f = loc.f;
+  const g = {};
+  for (const k of ['h', 'grade', 'vcurv', 'bank', 'dbank', 'grip', 'slip', 'slide', 'roll', 'bumps', 'width', 'wall', 'wallH', 'kSmooth']) g[k] = lerp(p[k], q[k], f);
+  g.surface = f < 0.5 ? p.surface : q.surface;
+  g.section = f < 0.5 ? p.section : q.section;
+  g.ford = p.ford;
+  const tb = Math.tan(g.bank);
+  g.height = g.h - loc.d * tb;              // the road surface right here (it carries on at the same lean to the wall)
+  g.slopeAlong = g.grade - loc.d * g.dbank / (Math.cos(g.bank) ** 2); // dh/ds at this offset
+  g.slopeSide = -tb;                        // dh/d(left)
+  return g;
+}
+
+// The ground as physics.js wants it (see FLAT in physics.js), for a car at a located spot.
+export function envFor(track, car, loc) {
+  const g = groundAt(track, loc);
+  // on the road, or on the loose verge past its edge (blended over half a metre)
+  const off = Math.max(0, Math.min(1, (Math.abs(loc.d) - g.width / 2) / 0.5 + 0.5));
+  let grip = lerp(g.grip, VERGE.grip, off);
+  const slip = lerp(g.slip, VERGE.slip, off), slide = lerp(g.slide, VERGE.slide, off), roll = lerp(g.roll, VERGE.roll, off);
+  // stone setts: a faint ripple in grip you can feel through the wheel, never a jolt
+  if (g.bumps > 0) grip *= 1 + g.bumps * Math.sin(loc.s * 2 * Math.PI / 2.9) * Math.sin(loc.s * 2 * Math.PI / 7.3 + loc.d * 1.3);
+  // gravity along the ground (world frame), from the slope under the car
+  const gxw = -(g.slopeAlong * loc.tx - g.slopeSide * loc.ty), gyw = -(g.slopeAlong * loc.ty + g.slopeSide * loc.tx);
+  const sl = Math.hypot(g.slopeAlong, g.slopeSide);
+  const k = G / Math.sqrt(1 + sl * sl);
+  const ax = gxw * k, ay = gyw * k;
+  const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
+  // how hard the ground presses: tilt, crests and dips (speed along the road squared x vertical curvature),
+  // and a banked turn pressing the car into the road
+  const vwx = car.vx * c - car.vy * s, vwy = car.vx * s + car.vy * c;
+  const vt = vwx * loc.tx + vwy * loc.ty;
+  let load = (1 + vt * vt * g.vcurv / G + vt * vt * g.kSmooth * Math.sin(g.bank) / G) / Math.sqrt(1 + sl * sl);
+  load = Math.max(0.3, Math.min(1.7, load));
+  return { grip, slip, slide, roll, load, gx: ax * c + ay * s, gy: -ax * s + ay * c, ground: g, off };
+}
+
+// ---------------------------------------------------------------- one step of the car on the track
+// state: { hint, s, d, z, load, surface, section, hitWall } kept between steps (start with {}).
+export function trackStep(track, car, input, dt, state) {
+  const loc = locate(track, car.x, car.y, state.hint ?? -1);
+  const env = envFor(track, car, loc);
+  step(car, input, dt, env);
+  // walls and rails: the car's corner nearest the wall may not go past it
+  const loc2 = locate(track, car.x, car.y, loc.i);
+  const g = groundAt(track, loc2);
+  const rel = car.yaw - Math.atan2(loc2.ty, loc2.tx);
+  const ext = Math.abs(CAR_HALF.length * Math.sin(rel)) + Math.abs(CAR_HALF.width * Math.cos(rel));
+  const over = Math.abs(loc2.d) + ext - g.wall;
+  state.hitWall = 0;
+  if (over > 0) {
+    const side = Math.sign(loc2.d);                    // +1 = wall on the left
+    const nx = -loc2.ty * side, ny = loc2.tx * side;   // pointing from the road into the wall
+    car.x -= nx * over; car.y -= ny * over;
+    const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
+    let vx = car.vx * c - car.vy * s, vy = car.vx * s + car.vy * c;
+    const vn = vx * nx + vy * ny;                      // speed into the wall
+    if (vn > 0) {
+      const e = 0.15;                                  // a little bounce
+      vx -= (1 + e) * vn * nx; vy -= (1 + e) * vn * ny;
+      // scraping along the wall costs speed (friction against the wall)
+      const tx = vx - (vx * nx + vy * ny) * nx, ty = vy - (vx * nx + vy * ny) * ny;
+      const tl = Math.hypot(tx, ty);
+      if (tl > 0) { const cut = Math.min(tl, 0.35 * (1 + e) * vn); vx -= tx / tl * cut; vy -= ty / tl * cut; }
+      car.vx = vx * c + vy * s; car.vy = -vx * s + vy * c;
+      car.r *= Math.max(0.3, 1 - vn * 0.08);           // a knock calms the spin
+      state.hitWall = vn;
+    }
+  }
+  const loc3 = over > 0 ? locate(track, car.x, car.y, loc2.i) : loc2;
+  const g3 = over > 0 ? groundAt(track, loc3) : g;
+  state.hint = loc3.i; state.s = loc3.s; state.d = loc3.d;
+  state.z = g3.height; state.load = env.load; state.surface = Math.abs(loc3.d) > g3.width / 2 ? 'verge' : g3.surface;
+  state.section = g3.section; state.ground = g3; state.loc = loc3;
+  car.z = g3.height;
+  return state;
+}
+
+// Place a car on the grid: `back` metres behind the start/finish line, `side` metres left of centre.
+export function placeOnGrid(track, car, back = 20, side = 0) {
+  const P = track.points, n = P.length;
+  const i = ((START_FINISH_AT - back) % n + n) % n, p = P[i];
+  car.x = p.x - Math.sin(p.heading) * side; car.y = p.y + Math.cos(p.heading) * side; car.yaw = p.heading;
+  const loc = locate(track, car.x, car.y, i), g = groundAt(track, loc);
+  car.z = g.height;
+  return { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, loc, hitWall: 0 };
+}

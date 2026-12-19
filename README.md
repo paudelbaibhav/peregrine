@@ -2,7 +2,12 @@
 
 A browser racing game, built one small step at a time.
 
-**Step 1 (now):** one car with its controls and real-car physics, on an 8 km loop road over flat ground. Nothing else yet.
+**Step 1 (done):** one car with its controls and real-car physics.
+
+**Now: track v1, layer 1 (grey shapes).** The first map as plain grey shapes at real scale: a 4.45 km loop
+through a city (stone), a river crossing (gravel ford) and a mountain (asphalt, climbs about 90 m), with hills,
+banked turns, crests and dips, walls and rails, and the Himalayas far to the north. Each surface grips a little
+differently. No colours, textures, buildings or trees yet.
 
 ## Play it on your laptop
 
@@ -31,10 +36,12 @@ for another car). GitHub runs it on every push.
 | `physics.js` | The car's physics. No graphics, so it also runs in Node. Read with `PHYSICS_NOTES.md`. |
 | `cars/mx5_nd2.js` | The real car's numbers (Mazda MX-5 ND2), each with its source. Swap this to drive another car. |
 | `main.js` | Graphics, keys, camera, speed readout. |
-| `road.js` | The 8 km loop road, as plain points (shared by the page and the tests). |
+| `track.js` | Track v1: its shape, heights, banking, surfaces, walls, and what the ground does to the car (shared by the page and the tests). |
+| `trackmesh.js` | The grey shapes of track v1 (road, verges, walls, terrain, river, distant mountains) as plain arrays. |
 | `index.html` | The page. |
 | `car_v3.glb` | The blue car from open-blend-eye (`car_v3`), exported from Blender. |
 | `test/all.mjs` | Runs every test below against one car file. |
-| `test/edge.mjs`, `test/physics_edge.mjs`, `test/lap.mjs` | Rough driving and controls; physics moves and simulation health; a robot driver lapping the road. |
+| `test/edge.mjs`, `test/physics_edge.mjs`, `test/lap.mjs`, `test/track.mjs` | Rough driving and controls; physics moves and simulation health; a robot driver lapping track v1; the track and its ground (surfaces, hills, walls). |
+| `tools/snapshot.mjs` | `node tools/snapshot.mjs out/`: pictures of the grey track without a browser (a small software renderer drawing the same geometry; no shadows). |
 | `test/check.mjs` | `node test/check.mjs`: drives the car without a browser and checks it against the real car. |
 | `tools/` | The Blender scripts that made `car_v3.glb` from the open-blend-eye repo. |

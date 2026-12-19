@@ -1,14 +1,14 @@
-// The browser side: draws the ground and the car, reads the keys, runs physics.js, moves the camera.
+// The browser side: draws the track and the car, reads the keys, runs physics.js on track.js, moves the camera.
 // No physics lives here. The car's numbers live in cars/mx5_nd2.js.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MX5_ND2 } from './cars/mx5_nd2.js';
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
-import { makeRoad } from './road.js';
+import { makeTrack, trackStep, placeOnGrid } from './track.js';
+import { buildTrackMesh, BASE } from './trackmesh.js';
 
 const SPEC = MX5_ND2;
-let camYawInit = 0;          // swap this for another real car later
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
 
 // ---------- renderer, sky, light ----------
@@ -21,83 +21,43 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fb8cf);
-scene.fog = new THREE.Fog(0x9fb8cf, 150, 900);
+// layer 1 is grey shapes only: a plain light grey sky too
+scene.background = new THREE.Color(0xc9ccd0);
+scene.fog = new THREE.Fog(0xc9ccd0, 400, 3000);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.6;
 
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 2000);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 80000); // far enough for the Himalayas
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
 
-scene.add(new THREE.HemisphereLight(0xdfefff, 0x4a4a40, 0.9));
-const sun = new THREE.DirectionalLight(0xfff2dd, 2.4);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x505050, 1.0));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 80 });
 scene.add(sun, sun.target);
 
-// ---------- flat test ground: dry grass, with a faint line every 10 m so speed is easy to read ----------
-function groundTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 512;
-  const g = c.getContext('2d');
-  g.fillStyle = '#6b7a4e'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 9000; i++) { // speckle
-    const v = Math.random() * 30 - 15; g.fillStyle = `rgb(${107 + v},${122 + v},${78 + v})`;
-    g.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
-  }
-  g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 3; g.strokeRect(0, 0, 512, 512);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(600, 600);                 // 6000 m / 600 = one tile every 10 m
-  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000),
-  new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 0.95 }));
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
-
-// ---------- the loop road (road.js): asphalt strip, white edge lines, dashed centre line ----------
-const road = makeRoad();
-function strip(offsetA, offsetB, height, every = 1, dash = null) {
-  // a flat ribbon following the road between two sideways offsets (m, left +)
-  const P = road.points, pos = [], idx = [];
-  for (let i = 0; i <= P.length; i += every) {
-    const p = P[i % P.length];
-    const nx = -Math.sin(p.heading), ny = Math.cos(p.heading); // left of the road
-    for (const o of [offsetA, offsetB]) pos.push(p.x + nx * o, height, -(p.y + ny * o));
-  }
-  for (let k = 0; k < pos.length / 3 / 2 - 1; k++) {
-    if (dash && (k % dash[1]) >= dash[0]) continue;
-    const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-  }
+// ---------- track v1 in grey (track.js = the shape and the physics of the ground, trackmesh.js = its grey geometry) ----------
+const track = makeTrack();
+const world = buildTrackMesh(track);
+const greyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, fog: false });
+for (const p of world.parts) {
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(idx); geo.computeVertexNormals();
-  return geo;
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(p.col.map((g) => g * g), 3)); // shades are sRGB-ish greys
+  geo.setIndex(p.idx);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, p.noFog ? farMat : greyMat);
+  mesh.receiveShadow = !p.noFog; mesh.castShadow = p.name.startsWith('wall');
+  scene.add(mesh);
 }
-function asphaltTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d'); g.fillStyle = '#3b3d40'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 5000; i++) { const v = 50 + Math.random() * 30; g.fillStyle = `rgb(${v},${v},${v + 2})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const asphalt = new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.9, side: THREE.DoubleSide });
-asphalt.map.repeat.set(1, 1);
-const W = road.width / 2;
-const roadMesh = new THREE.Mesh(strip(-W, W, 0.02), asphalt); roadMesh.receiveShadow = true;
-// UVs from world position so the asphalt grain doesn't stretch
-{ const pos = roadMesh.geometry.attributes.position, uv = []; for (let i = 0; i < pos.count; i++) uv.push(pos.getX(i) / 4, pos.getZ(i) / 4); roadMesh.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); }
-const paint = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.6, side: THREE.DoubleSide });
-scene.add(roadMesh,
-  new THREE.Mesh(strip(W - 0.55, W - 0.35, 0.03), paint),
-  new THREE.Mesh(strip(-W + 0.35, -W + 0.55, 0.03), paint),
-  new THREE.Mesh(strip(-0.08, 0.08, 0.03, 1, [2, 5]), paint));   // dashes: 4 m painted, 6 m gap
+// a wide plain floor under everything, out to the horizon
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(120000, 120000), new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 1 }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -60; scene.add(floor); // (below the deepest river bed)
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
@@ -160,8 +120,7 @@ function readInput() {
 
 // ---------- the car ----------
 const car = createCar(SPEC);
-car.x = road.points[0].x; car.y = road.points[0].y; car.yaw = road.points[0].heading; // start on the road
-camYawInit = car.yaw;
+const trackState = placeOnGrid(track, car, 20); // 20 m behind the start/finish line
 let model = null, body = null;
 const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 
@@ -180,10 +139,24 @@ new GLTFLoader().load('./car_v3.glb', (gltf) => {
 });
 
 // The model faces +X. Physics' ground (x, y-left) maps to Three's (x, -z).
+// On the track the car sits on the road surface and tilts with it (hills, banking).
+const upN = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), basis = new THREE.Matrix4(), tilt = new THREE.Quaternion();
+let shakeT = 0;
 function placeModel(dt) {
   if (!model) return;
-  model.position.set(car.x, 0, -car.y);
-  model.rotation.y = car.yaw;
+  const g = trackState.ground, loc = trackState.loc;
+  // the ground's slope in the world, then the surface normal and the car's heading laid on the surface
+  const hx = g.slopeAlong * loc.tx - g.slopeSide * loc.ty, hy = g.slopeAlong * loc.ty + g.slopeSide * loc.tx;
+  upN.set(-hx, 1, hy).normalize();
+  const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
+  fwd.set(c, hx * c + hy * s, -s); fwd.addScaledVector(upN, -fwd.dot(upN)).normalize();
+  side.crossVectors(fwd, upN);
+  tilt.setFromRotationMatrix(basis.makeBasis(fwd, upN, side));
+  model.quaternion.slerp(tilt, Math.min(1, dt * 12));
+  // stone setts: a faint buzz through the body at speed (looks only, physics feels it as grip ripple)
+  shakeT += dt;
+  const buzz = trackState.surface === 'stone' ? 0.004 * Math.min(1, Math.abs(car.vx) / 20) * Math.sin(shakeT * 70) * Math.sin(shakeT * 23) : 0;
+  model.position.set(car.x, car.z - BASE + buzz, -car.y);
   // Visual only: the body dips under braking and leans out in corners (weight transfer you can see).
   body.rotation.z += (car.ax * 0.004 - body.rotation.z) * Math.min(1, dt * 8);
   body.rotation.x += (car.ay * 0.004 - body.rotation.x) * Math.min(1, dt * 8);
@@ -198,21 +171,26 @@ function placeModel(dt) {
 }
 
 // ---------- chase camera: lags behind the car's heading, so a slide shows the car sideways ----------
-let camYaw = camYawInit;
-const camPos = new THREE.Vector3(car.x - 7 * Math.cos(camYaw), 2.5, -car.y + 7 * Math.sin(camYaw));
+let camYaw = car.yaw;
+const camPos = new THREE.Vector3(car.x - 7 * Math.cos(camYaw), car.z - BASE + 2.5, -car.y + 7 * Math.sin(camYaw));
 function moveCamera(dt) {
   camYaw += (car.yaw - camYaw) * Math.min(1, dt * 3);
-  const target = new THREE.Vector3(car.x, 0, -car.y);
+  const target = new THREE.Vector3(car.x, car.z - BASE, -car.y);
   const behind = new THREE.Vector3(-Math.cos(camYaw), 0, Math.sin(camYaw)).multiplyScalar(6.8);
-  const want = target.clone().add(behind).setY(2.3);
+  const want = target.clone().add(behind);
+  want.y = target.y + 2.3;
+  // never let the camera sink into a hill behind the car
+  want.y = Math.max(want.y, world.terrain.heightAt(want.x, -want.z) - BASE + 1.0);
   camPos.lerp(want, Math.min(1, dt * 6));
   camera.position.copy(camPos);
-  camera.lookAt(target.x, 0.9, target.z);
-  sun.position.set(target.x + 20, 30, target.z + 10);
+  camera.lookAt(target.x, target.y + 0.9, target.z);
+  sun.position.set(target.x + 20, target.y + 30, target.z + 10);
   sun.target.position.copy(target);
 }
 
 // ---------- readout ----------
+const SURFACE_NAMES = { asphalt: 'asphalt', stone: 'stone paving', gravel: 'gravel', verge: 'off the road (loose verge)' };
+const SECTION_NAMES = { city: 'City', river: 'River crossing', mountain: 'Mountain' };
 const $ = (id) => document.getElementById(id);
 function hud() {
   $('speed').innerHTML = `${Math.round(Math.abs(car.vx) * 3.6)}<small>km/h</small>`;
@@ -229,7 +207,9 @@ function hud() {
   if (car.mode === 'clutch' && car.clutch > 0.05) flags.push(`clutch ${Math.round(car.clutch * 100)}%`);
   if (car.stalled) flags.push('STALLED');
   if (car.dscActive) flags.push('stability control');
+  if (trackState.hitWall > 1) flags.push('wall');
   $('flags').textContent = flags.join(' · ');
+  $('ground').textContent = `${SURFACE_NAMES[trackState.surface] || ''} · ${SECTION_NAMES[trackState.section] || ''}`;
 }
 
 // ---------- main loop ----------
@@ -240,7 +220,7 @@ function frame(now) {
   acc += dt;
   let input = readInput();
   while (acc >= PHYSICS_DT) {
-    step(car, input, PHYSICS_DT);
+    trackStep(track, car, input, PHYSICS_DT, trackState);
     input = { ...input, shiftUp: false, shiftDown: false, toggleMode: false }; // presses count once
     acc -= PHYSICS_DT;
   }
@@ -254,3 +234,4 @@ requestAnimationFrame(frame);
 
 // for testing from the console / a headless browser
 window.__car = car;
+window.__track = trackState;

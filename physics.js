@@ -1,4 +1,6 @@
-// One car on flat ground. Plain JavaScript with no Three.js, so it runs in Node for tests.
+// One car on the ground. Plain JavaScript with no Three.js, so it runs in Node for tests.
+// The ground under the car (grip, slope, crests) comes in as `env` from track.js; with no env it is
+// flat dry asphalt, exactly as before.
 // Read PHYSICS_NOTES.md next to this file for the why of each part.
 //
 // Directions: the car's own frame has vx = forward speed, vy = speed to the LEFT (m/s),
@@ -6,6 +8,15 @@
 
 const G = 9.81;
 const AIR = 1.225; // kg/m^3
+
+// What the ground under the car is like. track.js fills this in every step.
+//   grip   friction multiplier (asphalt 1, stone a bit less, gravel less again)
+//   slip   multiplier on the slip angle where grip peaks (loose ground builds grip more slowly, so it's progressive)
+//   slide  multiplier on sliding friction (on loose ground a slide loses less grip than on asphalt)
+//   roll   extra rolling resistance (gravel drags a little)
+//   load   how hard the ground presses the tyres compared with flat ground (over a crest < 1, in a dip > 1)
+//   gx, gy gravity along the ground in the car's own frame, m/s^2 (uphill ahead = negative gx)
+export const FLAT = Object.freeze({ grip: 1, slip: 1, slide: 1, roll: 0, load: 1, gx: 0, gy: 0 });
 
 // ---------- setup ----------
 export function createCar(spec) {
@@ -146,23 +157,24 @@ function clutchEngine(car, throttle, ratio, wheelRpm, dt) {
 // ---------- tyre ----------
 // Sideways grip against slip angle: rises, peaks at peakSlipDeg, then falls a little (a slide).
 // This is a simplified "Pacejka magic formula": F = D * sin(C * atan(B * slip)).
-function lateralForce(spec, slip, Fz, Fz0) {
+function lateralForce(spec, slip, Fz, Fz0, env) {
   const C = 1.6;
-  const B = Math.tan(Math.PI / (2 * C)) / (spec.peakSlipDeg * Math.PI / 180);
-  return -grip(spec, Fz, Fz0) * Fz * Math.sin(C * Math.atan(B * slip));
+  const B = Math.tan(Math.PI / (2 * C)) / (spec.peakSlipDeg * env.slip * Math.PI / 180);
+  return -grip(spec, Fz, Fz0, env) * Fz * Math.sin(C * Math.atan(B * slip));
 }
 
 // Load sensitivity: a tyre pressed down harder grips more in total, but less per kilo.
 // That's why moving weight onto one axle doesn't simply double its grip.
-function grip(spec, Fz, Fz0) {
-  return spec.gripStatic * Math.max(0.8, Math.min(1.2, 1 - spec.loadSensitivity * (Fz / Fz0 - 1)));
+function grip(spec, Fz, Fz0, env) {
+  return spec.gripStatic * env.grip * Math.max(0.8, Math.min(1.2, 1 - spec.loadSensitivity * (Fz / Fz0 - 1)));
 }
 
 // ---------- one physics step ----------
 // input: { throttle 0..1, brake 0..1, steer -1..1 (left +), handbrake bool,
 //          shiftUp, shiftDown, toggleMode: true for one step when the key is first pressed }
-export function step(car, input, dt) {
+export function step(car, input, dt, env = FLAT) {
   const spec = car.spec;
+  const slideGrip = spec.gripSliding * env.grip * env.slide; // friction of a sliding tyre on this ground
   const m = spec.mass;
   const L = spec.wheelbase;
 
@@ -204,8 +216,9 @@ export function step(car, input, dt) {
 
   // --- 3. weight on each axle (static share + transfer from braking/accelerating) ---
   const transfer = m * car.ax * spec.cgHeight / L;       // accelerating moves weight to the rear
-  const FzF = Math.max(0, m * G * car.b / L - transfer);
-  const FzR = Math.max(0, m * G * car.a / L + transfer);
+  // env.load: a crest lifts the car a little off its tyres, a dip presses it down
+  const FzF = Math.max(0, m * G * env.load * car.b / L - transfer);
+  const FzR = Math.max(0, m * G * env.load * car.a / L + transfer);
   car.loadF = FzF; car.loadR = FzR; // kept for the readout and tests
 
   // --- 4. engine and clutch ---
@@ -247,7 +260,8 @@ export function step(car, input, dt) {
   const brakeAskR = brakeTotal * (1 - spec.brakeFront);
 
   // At (almost) a standstill the brakes simply hold the car, if they are stronger than the engine's push.
-  const holdStill = Math.abs(car.vx) < 0.05 && brake > 0 && brakeTotal >= Math.abs(driveForce);
+  // (on a hill they must also beat gravity pulling the car down the slope)
+  const holdStill = Math.abs(car.vx) < 0.05 && brake > 0 && brakeTotal >= Math.abs(driveForce + m * env.gx);
 
   // --- 6. slip angles: the angle between where each tyre points and where it is moving ---
   const vxSafe = Math.max(Math.abs(car.vx), 1.0);
@@ -258,8 +272,8 @@ export function step(car, input, dt) {
   // ABS: the brake never uses all of the grip while the tyre is also cornering. It keeps the wheel
   // rolling so it can still steer (it always allows at least 60% of the grip for braking).
   const Fz0 = m * G / 2; // one axle's share at rest
-  const capF = grip(spec, FzF, Fz0) * FzF;
-  let FyF = lateralForce(spec, slipF, FzF, Fz0);
+  const capF = grip(spec, FzF, Fz0, env) * FzF;
+  let FyF = lateralForce(spec, slipF, FzF, Fz0, env);
   const FxF = -dir * Math.min(brakeAskF, Math.max(Math.sqrt(Math.max(0, capF * capF - FyF * FyF)), 0.6 * capF));
   FyF = Math.sign(FyF) * Math.min(Math.abs(FyF), Math.sqrt(Math.max(0, capF * capF - FxF * FxF))); // friction circle
 
@@ -273,12 +287,12 @@ export function step(car, input, dt) {
     car.rearLocked = true;
     const vRx = car.vx, vRy = car.vy - car.b * car.r;
     const vR = Math.hypot(vRx, vRy) || 1;
-    const f = spec.gripSliding * FzR;
+    const f = slideGrip * FzR;
     FxR = -f * vRx / vR;
     FyR = -f * vRy / vR;
   } else {
-    const capR = grip(spec, FzR, Fz0) * FzR;
-    FyR = lateralForce(spec, slipR, FzR, Fz0);
+    const capR = grip(spec, FzR, Fz0, env) * FzR;
+    FyR = lateralForce(spec, slipR, FzR, Fz0, env);
     // ABS with brake distribution (EBD): the rear brake backs off even more, so the rear keeps its
     // cornering grip and the car stays straight under hard braking (only 20% of grip is guaranteed to braking).
     const brakeR = Math.min(brakeAskR, Math.max(Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.2 * capR));
@@ -289,7 +303,7 @@ export function step(car, input, dt) {
       car.wheelSpin = true;
       // (a) Just over the limit: sliding grip, shared between push and cornering in the same proportion
       //     as they were asked for. In a corner the rear loses some grip: power oversteer.
-      const k = spec.gripSliding * FzR / ask;
+      const k = slideGrip * FzR / ask;
       const pX = FxR * k, pY = FyR * k;
       // (b) Far over the limit (1st gear, full throttle): the wheels spin much faster than the road goes by.
       //     Like the locked handbrake tyre, the force is sliding friction pointing against the way the rubber
@@ -301,7 +315,7 @@ export function step(car, input, dt) {
       if (sx * driveForce > -3 * Math.abs(driveForce)) sx = -Math.sign(driveForce) * Math.max(3, Math.abs(sx)); // spinning means at least a little slip
       const sy = car.vy - car.b * car.r;
       const sl = Math.hypot(sx, sy);
-      const f = spec.gripSliding * FzR;
+      const f = slideGrip * FzR;
       const surplus = Math.abs(driveForce) / capR;             // how far past the grip the engine pushes
       const w = Math.max(0, Math.min(1, (surplus - 1) / 0.3));
       FxR = pX * (1 - w) + (-f * sx / sl) * w;
@@ -315,7 +329,7 @@ export function step(car, input, dt) {
 
   // --- 9. air drag and rolling resistance ---
   const drag = 0.5 * AIR * spec.dragArea * speed;          // times velocity -> force against motion
-  const roll = spec.rollingResist * m * G * dir;
+  const roll = (spec.rollingResist + env.roll) * m * G * env.load * dir;
 
   // --- 10. add up the forces (front force turned by the steering angle) ---
   const cs = Math.cos(car.steer), sn = Math.sin(car.steer);
@@ -352,12 +366,15 @@ export function step(car, input, dt) {
   // --- 11. Newton: F = m a, torque = I alpha (in a turning frame, hence the r*v terms) ---
   car.ax = (Fx - dscForce * Math.sign(car.vx)) / m;
   car.ay = Fy / m;
-  const newVx = car.vx + (car.ax + car.r * car.vy) * dt;
+  // car.ax/ay are what the tyres and air do (what you feel in the seat); gravity on a slope comes on top
+  const newVx = car.vx + (car.ax + env.gx + car.r * car.vy) * dt;
   // brakes and rolling resistance stop the car; they must not push it backwards
-  car.vx = (dir !== 0 && Math.sign(newVx) !== dir && Math.abs(driveForce) < 1 && Math.abs(car.vy) < 1) ? 0 : newVx;
+  // (but on a slope steeper than they can hold, gravity does roll it back)
+  const resists = brakeTotal + Math.abs(roll) >= m * Math.abs(env.gx);
+  car.vx = (dir !== 0 && Math.sign(newVx) !== dir && Math.abs(driveForce) < 1 && Math.abs(car.vy) < 1 && resists) ? 0 : newVx;
   if (holdStill || parked) car.vx = 0;
   if (parked) { car.vy = 0; car.r = 0; }
-  car.vy += (car.ay - car.r * car.vx) * dt;
+  car.vy += (car.ay + env.gy - car.r * car.vx) * dt;
   car.r += torqueZ / car.Iz * dt;
 
   // --- 12. very slow: tyre slip maths gets jumpy, so blend toward simple rolling geometry ---
