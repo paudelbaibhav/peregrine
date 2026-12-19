@@ -85,7 +85,7 @@ function groundMaterial(meta, tex) {
     pgSplatRect: { value: new THREE.Vector4(S.minX - S.step / 2, S.minY - S.step / 2, S.nx * S.step, S.ny * S.step) },
     pgTile: { value: GROUNDS.map((g) => meta.grounds[g].tile_m) },
     pgDebug: { value: +(new URLSearchParams(globalThis.location?.search || '').get('pgdebug') || 0) }, // 1: show which ground is where
-    pgLook: { value: new THREE.Vector4(1.0, 0.55, 0.9, 1.0) }, // x bump strength, y wet darkening, z cavity, w macro variation
+    pgLook: { value: new THREE.Vector4(1.6, 0.55, 0.9, 1.0) }, // x bump strength, y wet darkening, z cavity, w macro variation
   };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
@@ -110,6 +110,7 @@ float pgNoise(vec2 p) {
 }
 // read a ground texture with no visible repeat: two copies at offsets chosen by a slow noise, blended
 vec4 pgRead(highp sampler2DArray t, vec2 uv, float layer, float k) {
+  k = fract(k + pgNoise(uv * 0.6 + layer * 17.0));              // changes every tile or two, so neighbours differ
   float l = k * 8.0, f = fract(l), ia = floor(l);
   vec2 oa = sin(vec2(3.0, 7.0) * ia), ob = sin(vec2(3.0, 7.0) * (ia + 1.0));
   vec2 dx = dFdx(uv), dy = dFdy(uv);

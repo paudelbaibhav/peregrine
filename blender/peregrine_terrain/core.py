@@ -103,6 +103,18 @@ def land_height(F, W, lands, presets=PRESETS):
     d = wall_distance(F)
     return hills, smooth((d - 10) / reach)
 
+def keep_view(F, H, road, margin=15.0, start=25.0, fade=60.0, rise_deg=1.2):
+    """The Himalayas must stay in sight from the top of the loop. North of its highest point, land that would climb
+    above a line from the top (minus a margin) rising at rise_deg is pressed down to a quarter of its excess, so hills
+    stay rolling but sit under the far peaks (they start about 3.7 degrees up). It eases in from `start` metres past
+    the top over `fade` metres, and never touches the road's own ground."""
+    top = max(road, key=lambda q: q[2])
+    d = np.hypot(F['X'] - top[0], F['Y'] - top[1])
+    cap = top[2] - margin + d * np.tan(np.radians(rise_deg))
+    w = smooth((F['Y'] - top[1] - start) / fade) * F['wR']
+    over = np.maximum(H - cap, 0)
+    return H - over * 0.75 * w
+
 # ---------------------------------------------------------------- which ground where
 def value_noise(X, Y, scale, seed):
     rng = np.random.default_rng(seed)
@@ -117,6 +129,16 @@ def fbm(X, Y, scale, seed, octaves=4):
     for o in range(octaves):
         s += amp * value_noise(X, Y, scale / 2 ** o, seed + o); tot += amp; amp *= 0.5
     return s / tot
+
+def fields(X, Y, seed=5):
+    """Farm plots of the valley: a rotated grid of fields 30-55 m long, each one ploughed soil or grass, soft edges."""
+    a = np.radians(24); u = X * np.cos(a) + Y * np.sin(a); v = -X * np.sin(a) + Y * np.cos(a)
+    v = v + 6 * np.sin(u / 90)                                   # rows follow the land a little, not ruler-straight
+    cu, cv = np.floor(u / 42), np.floor(v / 28)
+    r = (np.sin(cu * 12.9898 + cv * 78.233 + seed) * 43758.5453) % 1
+    fu, fv = (u / 42) % 1, (v / 28) % 1
+    edge = smooth(np.minimum(np.minimum(fu, 1 - fu) * 42, np.minimum(fv, 1 - fv) * 28) / 2.5)   # grass bunds between plots
+    return (r < 0.45) * edge
 
 def ground_weights(F, H, W, step, lands):
     """Weights of the five grounds (grass, soil, rock, gravel, city) at every grid point, plus wet and cavity."""
@@ -135,11 +157,12 @@ def ground_weights(F, H, W, step, lands):
     gravel = smooth((17 - rd) / 7) * (0.7 + 0.3 * n2)
     gravel = np.maximum(gravel, wr * smooth((4 - np.abs(F['roadDist'])) / 3) * 0.6)      # river part's shoulders
     # city ground only where the town is (by the road); further out the city zone is fields of soil and grass
-    town = smooth((140 - F['roadDist']) / 70)
+    dwall = wall_distance(F)
+    town = smooth((120 - dwall) / 60)
     city = wc * town * (0.55 + 0.45 * smooth((n1 - 0.35) / 0.3)) * (1 - rock)
     bank = smooth((slope - 34) / 10) * (1 - rock)                                         # steep earth banks: bare soil
     soil = (smooth((5 - F['roadDist']) / 4) * 0.7 + bank * 0.9                                          # worn shoulders by the road
-            + smooth((n1 - 0.55) / 0.15) * 0.6 + wc * (1 - town) * smooth((fbm(X, Y, 35, 3) - 0.45) / 0.1) * 0.9 + smooth((flow - 0.2) / 0.5) * 0.5 + np.clip(-cavity, 0, 1) * 0.3 * wm)
+            + smooth((n1 - 0.55) / 0.15) * 0.6 + wc * (1 - town) * fields(X, Y) * 0.9 + smooth((flow - 0.2) / 0.5) * 0.5 + np.clip(-cavity, 0, 1) * 0.3 * wm)
     grass = np.clip(1.0 - 0.6 * smooth((slope - 30) / 15), 0.05, 1) * (0.6 + 0.4 * n2) * (1 - 0.5 * wc)
     Wg = np.stack([grass, soil, rock * 1.6, gravel * 1.8, city * 1.4], -1)
     Wg = Wg ** 2                                              # crisper borders, still soft

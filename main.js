@@ -134,10 +134,16 @@ const depthMat = new THREE.ShaderMaterial({ // distance from the camera in metre
     ' float v = floor(t * 16777215.0); gl_FragColor = vec4(floor(v / 65536.0) / 255.0, mod(floor(v / 256.0), 256.0) / 255.0, mod(v, 256.0) / 255.0, 1.0); }',
   side: THREE.DoubleSide,
 });
-function setPass(pass) {           // '' normal, 'nosun' the sun switched off, 'depth' distances (the sky stays white)
+const groundMask = { on: new THREE.MeshBasicMaterial({ color: 0xffffff }), off: new THREE.MeshBasicMaterial({ color: 0x000000 }) };
+function setPass(pass) {           // '' normal, 'nosun' the sun switched off, 'depth' distances (the sky stays white), 'ground' the land white, all else black
   light.setTime({});               // (puts the sun's strength back)
   if (pass === 'nosun') light.sun.intensity = 0;
   scene.overrideMaterial = pass === 'depth' ? depthMat : null;
+  if (pass === 'ground') {          // for tools/ground_eye.py: which pixels are the land (not the road, walls, car or sky)
+    scene.traverse((o) => { if (o.isMesh && o !== light.sky) o.material = /^terrain/.test(o.name) ? groundMask.on : groundMask.off; });
+    light.sky.visible = false; scene.background = new THREE.Color(0, 0, 0); renderer.toneMapping = THREE.NoToneMapping;
+    return;
+  }
   light.sky.visible = pass !== 'depth';
   scene.background = pass === 'depth' ? new THREE.Color(1, 1, 1) : null;
   renderer.toneMapping = pass === 'depth' ? THREE.NoToneMapping : THREE.AgXToneMapping;
@@ -150,6 +156,7 @@ const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 new GLTFLoader().load('./car_v3.glb', (gltf) => {
   model = gltf.scene;
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  if (params.get('pass') === 'ground') model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
   body = model.getObjectByName('Car_Body');
   for (const tag of ['FL', 'FR', 'RL', 'RR']) {
     wheels[tag] = { steer: model.getObjectByName(`Wheel_${tag}_Steer`), spin: model.getObjectByName(`Wheel_${tag}_Spin`) };

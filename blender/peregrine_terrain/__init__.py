@@ -136,6 +136,7 @@ def build(F=None, preview=True):
         G = F[g]; W = core.zone_weights(G, zones)
         hills, rise = core.land_height(G, W, lands)
         H = core.combine(G, hills, F['meta']['BASE'], rise)
+        H = core.keep_view(G, H, F['meta']['road'])
         res[g] = dict(H=H, W=W)
     if preview: make_preview_mesh(F, res, lands)
     return F, res, lands

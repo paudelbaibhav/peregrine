@@ -1,7 +1,7 @@
 """Ground eye: scores the ground surfaces (layer 3) in game snapshots. Open Blend Eye's study listed "no tiling-repetition
 check" as a gap (gap 4, the most common terrain giveaway); this is that check, plus three more for terrain.
 
-  NAME.png and NAME.depth.png from tools/shoot.mjs (PASSES=depth)
+  NAME.png, NAME.depth.png and NAME.ground.png from tools/shoot.mjs (PASSES=depth,ground)
 
 checks (each 0-100)
 - repeat:   (only on 10_ground_from_above, straight down) the ground's pattern must not come back on a grid.
@@ -29,6 +29,8 @@ def check(base):
     c = img(base + '.png'); d = depth(base + '.depth.png')
     L = lum(c); h, w = L.shape
     land = np.isfinite(d) & (d < 30000)
+    if os.path.exists(base + '.ground.png'):          # the land alone (not road, walls, car, river), from PASSES=ground
+        land &= img(base + '.ground.png')[..., 1] > 0.5
     out, raw = {}, {}
     hf = np.abs(L - cv2.GaussianBlur(L.astype(np.float32), (0, 0), 1.2))
     near = land & (d < 60)
@@ -45,7 +47,7 @@ def check(base):
         raw['hue'] = round(hue, 1); raw['sat'] = round(sat, 3)
         out['palette'] = min(band(hue, 15, 25, 95, 120), band(sat, 0.05, 0.12, 0.5, 0.7))
     if os.path.basename(base).startswith('10_ground_from_above'):
-        g = L[h // 6:5 * h // 6, w // 6:5 * w // 6].astype(np.float32)
+        g = np.where(land, L, L[land].mean())[h // 6:5 * h // 6, w // 6:5 * w // 6].astype(np.float32)
         g = g - cv2.GaussianBlur(g, (0, 0), 8); g = (g - g.mean()) / max(g.std(), 1e-6)
         F = np.fft.fft2(g); ac = np.real(np.fft.ifft2(F * np.conj(F))) / g.size; ac = np.fft.fftshift(ac)
         cy, cx = np.array(ac.shape) // 2; yy, xx = np.ogrid[:ac.shape[0], :ac.shape[1]]
