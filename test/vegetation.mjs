@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { makeTrack } from '../track.js';
 import { readPNG } from '../pngread.js';
-import { CELL, CLEAR, BUSH_CLEAR, roadIndex, splatSampler, cellTrees, treesAround } from '../vegplace.js';
+import { CELL, CLEAR, BUSH_CLEAR, roadIndex, splatSampler, cellTrees, treesAround, vistas, inVista } from '../vegplace.js';
 
 const root = new URL('../', import.meta.url).pathname;
 let pass = 0, fail = 0;
@@ -26,7 +26,7 @@ const heightAt = (x, y) => meta.BASE + ((x >= N.minX && x <= N.minX + (N.nx - 1)
 const track = makeTrack();
 const variants = {};
 for (const v of man.variants) (variants[v.kind] ||= []).push(v);
-const world = { heightAt, road: roadIndex(track), ground: splatSampler(meta, pa, pb), variants };
+const world = { heightAt, road: roadIndex(track), ground: splatSampler(meta, pa, pb), vistas: vistas(track), variants };
 
 // every tree file the list names exists
 check('every tree in the list has its files', man.variants.every((v) => fs.existsSync(root + 'vegetation/' + v.glb) && fs.existsSync(root + 'vegetation/' + v.imposter)), `${man.variants.length} kinds`);
@@ -56,6 +56,12 @@ const inWater = all.filter((t) => { const g = world.ground(t.x, t.y); return !g 
 check('no trees in the river or on gravel', inWater === 0, `${inWater} found`);
 const floating = all.filter((t) => Math.abs(t.z - heightAt(t.x, t.y)) > 0.01).length;
 check('every trunk sits on the land', floating === 0);
+
+// the view of the Himalayas from the top of the loop stays open
+const V = vistas(track)[0];
+const blocking = all.filter((t) => inVista([V], t.x, t.y)).length;
+const nearTop = all.filter((t) => Math.hypot(t.x - V.x, t.y - V.y) < V.dist).length;
+check('the Himalaya view from the top stays open', blocking === 0 && nearTop > 0, `${blocking} trees in the view, ${nearTop} round the top outside it`);
 
 // the same trees every time (a cell is worked out from its own number only)
 const a = JSON.stringify(cellTrees(world, 20, 10, man.seed)), b = JSON.stringify(cellTrees(world, 20, 10, man.seed));

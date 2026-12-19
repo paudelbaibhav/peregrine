@@ -32,7 +32,7 @@ const track = makeTrack();
 const names = Object.keys(makeViews(track, buildTrackMesh(track).terrain.heightAt)).filter((n) => n.includes(ONLY));
 
 const browser = await puppeteer.launch({
-  executablePath: await chromium.executablePath(), headless: true,
+  executablePath: await chromium.executablePath(), headless: true, protocolTimeout: 900000,
   args: [...chromium.args, '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
 fs.mkdirSync(OUT, { recursive: true });

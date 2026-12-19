@@ -8,7 +8,7 @@
 //   far:   NEAR .. FAR m imposter cards, instanced, no shadows
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CELL, roadIndex, splatSampler, cellTrees } from './vegplace.js';
+import { CELL, roadIndex, splatSampler, cellTrees, vistas } from './vegplace.js';
 import { BASE } from './trackmesh.js';
 import { readPNG, inflateBrowser } from './pngread.js';
 
@@ -58,7 +58,7 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
   try { const r = await fetch(dir + 'trees.json'); if (!r.ok) return null; man = await r.json(); } catch { return null; }
   const S = baked.meta.splat;
   const [pa, pb] = await Promise.all(S.files.map((f) => pixelsOf('./terrain/' + f)));
-  const world = { heightAt: baked.heightAt, road: roadIndex(track), ground: splatSampler(baked.meta, pa, pb), variants: {} };
+  const world = { heightAt: baked.heightAt, road: roadIndex(track), ground: splatSampler(baked.meta, pa, pb), vistas: vistas(track), variants: {} };
   const loader = new GLTFLoader(), texLoader = new THREE.TextureLoader();
   const kinds = [];
   for (const v of man.variants) {
@@ -73,12 +73,22 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
       m.roughness = 0.85; m.metalness = 0;
       o.updateWorldMatrix(true, false);
       const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      if (leaf) {
+        // leaf cards lit as one round crown: each card's normal points out from the crown's middle (a common
+        // trick for card foliage), so the sun side is bright and the far side darker instead of every card flat
+        geo.computeBoundingBox(); const c = new THREE.Vector3(); geo.boundingBox.getCenter(c);
+        const P = geo.attributes.position, N = geo.attributes.normal, t = new THREE.Vector3();
+        for (let i = 0; i < P.count; i++) { t.set(P.getX(i) - c.x, (P.getY(i) - c.y) * 0.8 + 0.3, P.getZ(i) - c.z).normalize(); N.setXYZ(i, t.x, t.y, t.z); }
+        N.needsUpdate = true;
+      }
       const im = new THREE.InstancedMesh(geo, m, MAXN.near);
+      im.userData.leaf = leaf; if (leaf) im.setColorAt(0, new THREE.Color(1, 1, 1));
       im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'tree-' + v.id + (leaf ? '-leaves' : '-trunk');
       scene.add(im); parts.push(im);
     });
     const card = new THREE.PlaneGeometry(v.side, v.side); card.translate(0, v.centerZ, 0);
     const far = new THREE.InstancedMesh(card, imposterMaterial(imp, v.views, v.tint), MAXN.far);
+    far.setColorAt(0, new THREE.Color(1, 1, 1));
     far.count = 0; far.frustumCulled = false; far.castShadow = false; far.receiveShadow = false; far.name = 'tree-' + v.id + '-far';
     scene.add(far);
     const k = { ...v, parts, far };
@@ -88,7 +98,7 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
   // cells near the car, cached so a cell is worked out once while it stays in range
   const cache = new Map();
   let lastCell = null;
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const COL = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   function update(x, y, force = false) {
     const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), key = ci + ',' + cj;
     if (!force && key === lastCell) return; lastCell = key;
@@ -105,12 +115,16 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
         const k = world.variants[t.kind][t.v];
         Q.setFromAxisAngle(UP, t.yaw); P.set(t.x, t.z - BASE - 0.1, -t.y); SC.setScalar(t.scale * (k.scale || 1));
         M.compose(P, Q, SC);
-        if (d < NEAR) { if (k.parts[0].count < MAXN.near) { for (const p of k.parts) { p.setMatrixAt(p.count, M); p.count++; } nNear++; } }
-        else if (k.far.count < MAXN.far) { k.far.setMatrixAt(k.far.count++, M); nFar++; }
+        // each tree a little different in leaf colour (age, light, dust), fixed by its place
+        const vr = ((Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1 + 1) % 1;
+        COL.setRGB(0.82 + 0.3 * vr, 0.86 + 0.22 * vr, 0.8 + 0.3 * ((vr * 7.3) % 1));
+        if (d < NEAR) { if (k.parts[0].count < MAXN.near) { for (const p of k.parts) { p.setMatrixAt(p.count, M); if (p.userData.leaf) p.setColorAt(p.count, COL); p.count++; } nNear++; } }
+        else if (k.far.count < MAXN.far) { k.far.setMatrixAt(k.far.count, M); k.far.setColorAt(k.far.count, COL); k.far.count++; nFar++; }
       }
     }
     for (const kk of cache.keys()) if (!keep.has(kk)) cache.delete(kk);
-    for (const k of kinds) { for (const p of k.parts) p.instanceMatrix.needsUpdate = true; k.far.instanceMatrix.needsUpdate = true; }
+    for (const k of kinds) { for (const p of k.parts) { p.instanceMatrix.needsUpdate = true; if (p.instanceColor) p.instanceColor.needsUpdate = true; }
+      k.far.instanceMatrix.needsUpdate = true; k.far.instanceColor.needsUpdate = true; }
     stats.near = nNear; stats.far = nFar;
   }
   const stats = { near: 0, far: 0 };

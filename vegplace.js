@@ -73,6 +73,24 @@ export function roadIndex(track, bucket = 32) {
   };
 }
 
+// ---------------------------------------------------------------- views kept open
+// Rally level design: leave room for vistas. From the top of the loop the Himalayas must stay in sight (the terrain
+// layer lowered the land there for the same reason), so no tree grows in a cone looking north from the highest
+// point of the road.
+export function vistas(track) {
+  const top = track.points.reduce((a, b) => (b.h > a.h ? b : a));
+  return [{ name: 'himalaya', x: top.x, y: top.y, dir: Math.PI / 2, half: 50 * Math.PI / 180, dist: 650 }];
+}
+export function inVista(V, x, y) {
+  for (const v of V || []) {
+    const dx = x - v.x, dy = y - v.y, d = Math.hypot(dx, dy);
+    if (d > v.dist) continue;
+    let a = Math.atan2(dy, dx) - v.dir; a = Math.atan2(Math.sin(a), Math.cos(a));
+    if (Math.abs(a) < v.half || d < 25) return true;
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------- the ground maps (splat) from the terrain bake
 // pixels: RGBA bytes, rows from the SOUTH (row 0 = minY), as decoded and flipped by the caller.
 export function splatSampler(meta, pixA, pixB) {
@@ -94,9 +112,10 @@ export function cellTrees(world, ci, cj, seed = 1) {
   const n = CELL / SPACING;
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const x = ci * CELL + (a + 0.15 + 0.7 * R()) * SPACING, y = cj * CELL + (b + 0.15 + 0.7 * R()) * SPACING;
-    const roll = R(), pick = R(), yaw = R() * Math.PI * 2, sc = 0.8 + 0.45 * R(), vr = R();
+    const roll = R(), pick = R(), yaw = R() * Math.PI * 2, sc = 0.7 + 0.6 * R(), vr = R();
     const road = world.road(x, y);
-    if (!road.section) continue;                       // too far from the track to matter
+    if (!road.section) continue;
+    if (inVista(world.vistas, x, y)) continue;                       // too far from the track to matter
     const zone = ZONES[road.section];
     const g = world.ground(x, y); if (!g) continue;
     // ground that grows trees
@@ -121,7 +140,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
     const p = zone.density * fert * clump * band * (1 - smooth(MAX_SLOPE - 8, MAX_SLOPE, slope) * 0.7);
     if (roll >= p) continue;
     const list = world.variants[kind];
-    out.push({ x, y, z: h(x, y), yaw, scale: kind === 'bush' ? 0.7 + 0.5 * (sc - 0.8) / 0.45 : sc, kind, v: Math.floor(vr * list.length) });
+    out.push({ x, y, z: h(x, y), yaw, scale: kind === 'bush' ? 0.7 + 0.5 * (sc - 0.7) / 0.6 : sc, kind, v: Math.floor(vr * list.length) });
   }
   return out;
 }
