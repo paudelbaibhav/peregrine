@@ -21,6 +21,11 @@ The road and the driving are exactly as before (`test/terrain.mjs` checks it to 
 Add `?terrain=grey` to see the old grey hills, `?pgdebug=1` to see which ground is where.
 Rebuild: `node tools/export_terrain_fields.mjs`, then `blender -b -P tools/build_terrain.py` (see the add-on's README).
 
+**Layer 4 (trees, in progress):** trees made in Blender by Infinigen (pine, broadleaf, bush), cut down for the browser
+and worked out only round the camera, so the same tree stands in the same place every lap but nothing is stored for
+the whole map. Full trees within 90 m, flat pictures of them out to 650 m. See `VEGETATION_NOTES.md`; `?trees=off`
+hides them.
+
 ## Play it on your laptop
 
 The page loads a 3D model file, which browsers only allow from a web server (not by double-clicking

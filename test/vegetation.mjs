@@ -1,0 +1,83 @@
+// Layer 4 checks (trees): placement rules, same trees every time, nothing on or by the road, density not a jungle.
+// Reads the terrain bake and the tree list; skips if either is missing.
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+import { makeTrack } from '../track.js';
+import { readPNG } from '../pngread.js';
+import { CELL, CLEAR, BUSH_CLEAR, roadIndex, splatSampler, cellTrees, treesAround } from '../vegplace.js';
+
+const root = new URL('../', import.meta.url).pathname;
+let pass = 0, fail = 0;
+const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  ' + info : ''}`); ok ? pass++ : fail++; };
+if (!fs.existsSync(root + 'terrain/terrain.json') || !fs.existsSync(root + 'vegetation/trees.json')) { console.log('no terrain or tree list: skipped'); process.exit(0); }
+
+const meta = JSON.parse(fs.readFileSync(root + 'terrain/terrain.json'));
+const man = JSON.parse(fs.readFileSync(root + 'vegetation/trees.json'));
+const [pa, pb] = await Promise.all(meta.splat.files.map(async (f) => (await readPNG(fs.readFileSync(root + 'terrain/' + f), async (b) => zlib.inflateSync(b))).px));
+const f32 = (f) => new Float32Array(fs.readFileSync(root + 'terrain/' + f).buffer.slice(0));
+const near = f32(meta.near.file), far = f32(meta.far.file);
+const bil = (G, H, x, y) => {
+  const fx = Math.max(0, Math.min(G.nx - 1.001, (x - G.minX) / G.step)), fy = Math.max(0, Math.min(G.ny - 1.001, (y - G.minY) / G.step));
+  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * G.nx + i;
+  return H[k] * (1 - u) * (1 - v) + H[k + 1] * u * (1 - v) + H[k + G.nx] * (1 - u) * v + H[k + G.nx + 1] * u * v;
+};
+const N = meta.near;
+const heightAt = (x, y) => meta.BASE + ((x >= N.minX && x <= N.minX + (N.nx - 1) * N.step && y >= N.minY && y <= N.minY + (N.ny - 1) * N.step) ? bil(N, near, x, y) : bil(meta.far, far, x, y));
+const track = makeTrack();
+const variants = {};
+for (const v of man.variants) (variants[v.kind] ||= []).push(v);
+const world = { heightAt, road: roadIndex(track), ground: splatSampler(meta, pa, pb), variants };
+
+// every tree file the list names exists
+check('every tree in the list has its files', man.variants.every((v) => fs.existsSync(root + 'vegetation/' + v.glb) && fs.existsSync(root + 'vegetation/' + v.imposter)), `${man.variants.length} kinds`);
+
+// all trees within 700 m of the track, gathered at points every 200 m round the lap
+const seen = new Map();
+for (let s = 0; s < track.length; s += 200) {
+  const p = track.points[Math.floor(s / track.length * track.points.length)];
+  for (const t of treesAround(world, p.x, p.y, 700, man.seed)) seen.set(t.x.toFixed(2) + ',' + t.y.toFixed(2), t);
+}
+const all = [...seen.values()];
+check('trees were placed', all.length > 500, `${all.length} trees within 700 m of the road`);
+
+// none on the road or inside the clear band (exact distance to the centreline points)
+let worst = Infinity, bad = 0;
+for (const t of all) {
+  let bd = Infinity, w = 0;
+  for (const p of track.points) { const d = (p.x - t.x) ** 2 + (p.y - t.y) ** 2; if (d < bd) { bd = d; w = p.width; } }
+  const edge = Math.sqrt(bd) - w / 2, need = t.kind === 'bush' ? BUSH_CLEAR : CLEAR;
+  if (edge < need - 0.5) bad++;
+  worst = Math.min(worst, edge - need);
+}
+check('nothing on the road or in the clear band', bad === 0, `${bad} too close; closest ${worst.toFixed(1)} m past its band`);
+
+// standing on the ground, not in the river
+const inWater = all.filter((t) => { const g = world.ground(t.x, t.y); return !g || g.wet > 0.7 || g.gravel > 0.6; }).length;
+check('no trees in the river or on gravel', inWater === 0, `${inWater} found`);
+const floating = all.filter((t) => Math.abs(t.z - heightAt(t.x, t.y)) > 0.01).length;
+check('every trunk sits on the land', floating === 0);
+
+// the same trees every time (a cell is worked out from its own number only)
+const a = JSON.stringify(cellTrees(world, 20, 10, man.seed)), b = JSON.stringify(cellTrees(world, 20, 10, man.seed));
+check('same trees every lap', a === b);
+
+// not a jungle: trees per hectare by part of the lap, counted in the band 15-150 m from the road
+const perHa = {};
+for (const sec of ['mountain', 'river', 'city']) {
+  const ts = all.filter((t) => { const r = world.road(t.x, t.y); return r.section === sec && r.edge > 15 && r.edge < 150; });
+  perHa[sec] = ts.length;
+}
+// band area by sampling
+const area = { mountain: 0, river: 0, city: 0 };
+const B = { minX: Math.min(...track.points.map((p) => p.x)) - 160, maxX: Math.max(...track.points.map((p) => p.x)) + 160,
+  minY: Math.min(...track.points.map((p) => p.y)) - 160, maxY: Math.max(...track.points.map((p) => p.y)) + 160 };
+for (let x = B.minX; x < B.maxX; x += 10) for (let y = B.minY; y < B.maxY; y += 10) {
+  const r = world.road(x, y); if (r.section && r.edge > 15 && r.edge < 150) area[r.section] += 0.01;
+}
+const dens = Object.fromEntries(Object.keys(area).map((k) => [k, perHa[k] / Math.max(area[k], 1e-6)]));
+check('mountain has woods but no jungle', dens.mountain > 20 && dens.mountain < 160, `${dens.mountain.toFixed(0)} trees/ha (dense forest is 400+)`);
+check('city is mostly open', dens.city < 30, `${dens.city.toFixed(0)} trees/ha`);
+check('river banks are in between', dens.river > 5 && dens.river < 120, `${dens.river.toFixed(0)} trees/ha`);
+
+console.log(`\nvegetation: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

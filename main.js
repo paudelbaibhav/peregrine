@@ -10,6 +10,7 @@ import { createLight } from './light.js';
 import { TIME } from './sun.js';
 import { makeViews } from './views.js';
 import { loadBakedTerrain } from './terrain.js';
+import { loadVegetation } from './vegetation.js';
 
 const SPEC = MX5_ND2;
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
@@ -37,6 +38,9 @@ const world = buildTrackMesh(track);
 const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain('./terrain/');
 if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
+// layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
+const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, track, baked }) : null;
+window.__veg = veg;
 const greyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
 const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
 for (const p of world.parts) {
@@ -137,6 +141,9 @@ const depthMat = new THREE.ShaderMaterial({ // distance from the camera in metre
 const groundMask = { on: new THREE.MeshBasicMaterial({ color: 0xffffff }), off: new THREE.MeshBasicMaterial({ color: 0x000000 }) };
 function setPass(pass) {           // '' normal, 'nosun' the sun switched off, 'depth' distances (the sky stays white), 'ground' the land white, all else black
   light.setTime({});               // (puts the sun's strength back)
+  // trees' leaf cards and far cards need their own cut-out shaders, which the depth and ground passes replace:
+  // leave the trees out of those two passes (the eyes measure the light and the land there, not the trees)
+  scene.traverse((o) => { if (/^tree-/.test(o.name)) o.visible = !(pass === 'depth' || pass === 'ground'); });
   if (pass === 'nosun') light.sun.intensity = 0;
   scene.overrideMaterial = pass === 'depth' ? depthMat : null;
   if (pass === 'ground') {          // for tools/ground_eye.py: which pixels are the land (not the road, walls, car or sky)
@@ -249,6 +256,7 @@ function frame(now) {
     placeModel(1);
     camera.position.set(...VIEW.cam.pos); camera.fov = VIEW.cam.fov; camera.updateProjectionMatrix();
     camera.lookAt(...VIEW.cam.target);
+    if (veg) veg.update(camera.position.x, -camera.position.z);
     light.update(camera, 100);
     renderer.render(scene, camera);
     if (model && ++shotFrames === 4) window.__shotReady = true;
@@ -264,6 +272,7 @@ function frame(now) {
   }
   placeModel(dt);
   moveCamera(dt);
+  if (veg) veg.update(camera.position.x, -camera.position.z);
   light.update(camera, now / 1000);
   hud();
   renderer.render(scene, camera);
