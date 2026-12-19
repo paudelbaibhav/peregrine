@@ -118,6 +118,16 @@ This is a driving aid for keys, not part of the car. A steering wheel or control
 0-100 is 0.4 s slow because our launch spins the wheels for the first seconds; a test driver launches with
 just enough slip. Top speed is matched on purpose (see drag above), so it isn't an independent check.
 
+## Ready for multiplayer later (nothing built for it yet)
+
+- **Fixed step:** physics always moves in steps of 1/240 s, whatever the screen's frame rate, so two computers
+  given the same keys get the same car.
+- **State in one plain object:** everything about the car (place, speed, gear, rpm) is in the object `createCar`
+  returns. The graphics only read it. That object is what a server would send between players.
+- **Keys as plain data:** each step takes `{ throttle, brake, steer, handbrake, shiftUp, shiftDown }`. That's
+  what a player would send to the server.
+- Car-to-car collisions will need the car's outline and mass, which are already here.
+
 ## What is left out on purpose (for later steps)
 
 Suspension springs (the car stays flat on the ground), each wheel on its own (left/right weight transfer,
