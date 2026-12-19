@@ -6,7 +6,7 @@
 export const PLACE = { name: 'Bhaktapur, Nepal', lat: 27.672, lon: 85.428, tz: 5.75 };
 
 // The time of day the first map is lit at (chosen by a sweep of times, see LIGHT_NOTES.md).
-export const TIME = { year: 2026, month: 11, day: 20, hour: 15.25 };
+export const TIME = { year: 2026, month: 11, day: 20, hour: 14.25 }; // 2:15 PM: sun 31° up in the south-west
 
 const RAD = Math.PI / 180;
 

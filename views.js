@@ -34,7 +34,8 @@ export function makeViews(track, heightAt) {
     '07_valley_hairpin': chase(T.T14 - 60),
     '08_overview': { carS: null, cam: { pos: [250, 1150, 700], target: [250, 0, -450], fov: 55 } },
     // new for layer 2: looking at the Himalayas, and straight towards the low sun
-    '09_himalaya_view': (() => { const c = chase(T.T6 - 50); const p = c.cam.pos;
-      return { carS: c.carS, cam: { pos: [p[0], p[1] + 1, p[2]], target: [p[0], p[1] + 60, p[2] - 1000], fov: 50 } }; })(),
+    // new for layer 2: from the highest point of the loop, looking north to the Himalayas
+    '09_himalaya_view': (() => { const top = P.reduce((a, b) => (b.h > a.h ? b : a)); const pos = pointAt(top.s, 2); pos[1] += 3;
+      return { carS: Math.round(top.s), cam: { pos, target: [pos[0], pos[1] + 25, pos[2] - 1000], fov: 50 } }; })(),
   };
 }

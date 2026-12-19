@@ -9,6 +9,10 @@ through a city (stone), a river crossing (gravel ford) and a mountain (asphalt, 
 banked turns, crests and dips, walls and rails, and the Himalayas far to the north. Each surface grips a little
 differently. No colours, textures, buildings or trees yet.
 
+**Layer 2 (base light):** the grey track under a real sun for Bhaktapur on a late-November afternoon (2:15 PM),
+a physical sky with a few clouds, shadows from hills, walls and the car, and valley haze that fades the far hills
+into the sky. What was chosen and why: `LIGHT_NOTES.md`. Add `?hour=16` to the address to see another time.
+
 ## Play it on your laptop
 
 The page loads a 3D model file, which browsers only allow from a web server (not by double-clicking
@@ -38,6 +42,10 @@ for another car). GitHub runs it on every push.
 | `main.js` | Graphics, keys, camera, speed readout. |
 | `track.js` | Track v1: its shape, heights, banking, surfaces, walls, and what the ground does to the car (shared by the page and the tests). |
 | `trackmesh.js` | The grey shapes of track v1 (road, verges, walls, terrain, river, distant mountains) as plain arrays. |
+| `sun.js` | Where the sun is for a real place, date and time (checked by `test/sun.mjs`). |
+| `light.js` | Layer 2: sky, sunlight and shadows, sky light, haze, grade. Every number in `LOOK` at the top. |
+| `views.js` | Fixed spots along the loop for snapshots (`index.html?view=06_the_drop`). |
+| `tools/shoot.mjs`, `tools/light_eye.py` | Real-browser snapshots on a machine with no graphics card, and the light eye that scores them. |
 | `index.html` | The page. |
 | `car_v3.glb` | The blue car from open-blend-eye (`car_v3`), exported from Blender. |
 | `test/all.mjs` | Runs every test below against one car file. |

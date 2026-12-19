@@ -38,7 +38,11 @@ for (const p of world.parts) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(p.col.map((g) => g * g), 3)); // shades are sRGB-ish greys
-  geo.setIndex(p.idx);
+  // ground parts are wound facing down; turn them up so their normals point to the sky (the sun's shadow
+  // test nudges each point along its normal, and a downward nudge put the road in its own shadow: stripes)
+  const idx = p.idx.slice();
+  if (/^(road|verge|terrain|water)/.test(p.name)) for (let k = 0; k < idx.length; k += 3) [idx[k + 1], idx[k + 2]] = [idx[k + 2], idx[k + 1]];
+  geo.setIndex(idx);
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, p.noFog ? farMat : greyMat);
   mesh.name = p.name;
@@ -118,20 +122,22 @@ if (SHOT && !VIEW) console.error('No such view:', SHOT);
 const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FINISH_AT - VIEW.carS) : placeOnGrid(track, car, 20);
 if (SHOT) for (const id of ['help', 'hud']) document.getElementById(id).style.display = 'none';
 // extra snapshot passes for the light eye (tools/light_eye.py): distance to every pixel, and the same view without sun
-const PASS = params.get('pass');
-if (PASS === 'nosun') light.sun.intensity = 0;
-if (PASS === 'depth') {
-  // distance from the camera in metres, log scale, packed into 24 bits of colour; the sky stays white
-  scene.overrideMaterial = new THREE.ShaderMaterial({
-    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'varying vec3 vW; void main(){ float t = clamp(log(1.0 + length(vW - cameraPosition)) / log(1.0 + 80000.0), 0.0, 0.99999);' +
-      ' float v = floor(t * 16777215.0); gl_FragColor = vec4(floor(v / 65536.0) / 255.0, mod(floor(v / 256.0), 256.0) / 255.0, mod(v, 256.0) / 255.0, 1.0); }',
-    side: THREE.DoubleSide,
-  });
-  light.sky.visible = false;
-  scene.background = new THREE.Color(1, 1, 1);
-  renderer.toneMapping = THREE.NoToneMapping;
+const depthMat = new THREE.ShaderMaterial({ // distance from the camera in metres, log scale, packed into 24 bits
+  vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: 'varying vec3 vW; void main(){ float t = clamp(log(1.0 + length(vW - cameraPosition)) / log(1.0 + 80000.0), 0.0, 0.99999);' +
+    ' float v = floor(t * 16777215.0); gl_FragColor = vec4(floor(v / 65536.0) / 255.0, mod(floor(v / 256.0), 256.0) / 255.0, mod(v, 256.0) / 255.0, 1.0); }',
+  side: THREE.DoubleSide,
+});
+function setPass(pass) {           // '' normal, 'nosun' the sun switched off, 'depth' distances (the sky stays white)
+  light.setTime({});               // (puts the sun's strength back)
+  if (pass === 'nosun') light.sun.intensity = 0;
+  scene.overrideMaterial = pass === 'depth' ? depthMat : null;
+  light.sky.visible = pass !== 'depth';
+  scene.background = pass === 'depth' ? new THREE.Color(1, 1, 1) : null;
+  renderer.toneMapping = pass === 'depth' ? THREE.NoToneMapping : THREE.AgXToneMapping;
 }
+if (params.get('pass')) setPass(params.get('pass'));
+window.__setPass = setPass;
 let model = null, body = null;
 const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 

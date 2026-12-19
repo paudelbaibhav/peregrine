@@ -17,18 +17,18 @@ import { PLACE, TIME, sunDirection } from './sun.js';
 
 // Every number of the look in one place (the "plan file" of this layer).
 export const LOOK = {
-  exposure: 0.5,           // AgX exposure
+  exposure: 0.5,           // AgX exposure (sunlit grey road lands mid-grey)
   sunLux: 18,              // sun strength above the air (three.js light units); the air takes its share
-  skyLight: 1.0,           // how strongly the sky lights the world (environment map intensity)
+  skyLight: 0.4,           // how strongly the sky lights the world: sun about 4x the sky in the open, as on a clear day
   sky: { turbidity: 3.2, rayleigh: 1.6, mieCoefficient: 0.006, mieDirectionalG: 0.82 },
   clouds: { coverage: 0.22, density: 0.5, elevation: 0.55, scale: 0.00022 },
   haze: {
-    density: 1.6e-4,       // how thick the haze is at the valley floor (per metre): about 20 km visibility
+    density: 1.0e-4,       // how thick the haze is at the valley floor (per metre): about 30 km visibility
     falloff: 1 / 650,      // it thins by e (x0.37) every 650 m higher up
     tint: [0.92, 1.0, 1.12], // blue light is scattered out a little faster than red
     sunGlow: 0.35,         // extra forward glow of the haze when you look towards the sun
   },
-  shadow: { range: 380, mapSize: 2048, radius: 2.5, bias: -0.0004, normalBias: 0.12 },
+  shadow: { range: 380, mapSize: 2048, radius: 1.5, bias: -0.0004, normalBias: 0.12 },
   groundAlbedo: 0.18,      // what the world below the horizon looks like to the sky light (dull ground)
 };
 
@@ -156,8 +156,15 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
   scene.fog = new THREE.Fog(0xffffff, 1, 2); // switches the haze on in every material (the numbers are unused)
 
   const state = { time: { ...time }, dir: [0, 1, 0] };
+  // (re)apply every number in LOOK: change one in the console (__light.LOOK) and call __light.setTime({}) to see it
   function setTime(t) {
     Object.assign(state.time, t);
+    renderer.toneMappingExposure = LOOK.exposure;
+    for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) U[k].value = PU[k].value = LOOK.sky[k];
+    U.cloudCoverage.value = LOOK.clouds.coverage; U.cloudDensity.value = LOOK.clouds.density;
+    hazeUniforms.hazeDensity.value = LOOK.haze.density; hazeUniforms.hazeFalloff.value = LOOK.haze.falloff;
+    hazeUniforms.hazeTint.value.set(...LOOK.haze.tint);
+    scene.environmentIntensity = LOOK.skyLight;
     const d = sunDirection(place, state.time);
     state.dir = d;
     const v = new THREE.Vector3(...d);
