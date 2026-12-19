@@ -1,0 +1,53 @@
+{
+ "note": "Grass card tiles (2 x 2), tile k at column k % 2, row k // 2 from the bottom. tint: colour multiplier pulling each tuft to the terrain grass colour.",
+ "tiles": [
+  {
+   "factory": "GrassTuftFactory",
+   "seed": 1,
+   "width_m": 0.195,
+   "height_m": 0.207,
+   "tile_m": 0.211,
+   "tint": [
+    4.0,
+    2.724,
+    1.433
+   ]
+  },
+  {
+   "factory": "GrassTuftFactory",
+   "seed": 4,
+   "width_m": 0.177,
+   "height_m": 0.078,
+   "tile_m": 0.18,
+   "tint": [
+    1.038,
+    0.872,
+    0.664
+   ]
+  },
+  {
+   "factory": "TussockMonocotFactory",
+   "seed": 2,
+   "width_m": 1.357,
+   "height_m": 0.928,
+   "tile_m": 1.384,
+   "tint": [
+    3.994,
+    2.148,
+    2.092
+   ]
+  },
+  {
+   "factory": "TussockMonocotFactory",
+   "seed": 5,
+   "width_m": 1.539,
+   "height_m": 1.305,
+   "tile_m": 1.57,
+   "tint": [
+    1.845,
+    1.979,
+    2.281
+   ]
+  }
+ ]
+}

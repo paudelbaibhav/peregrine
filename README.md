@@ -24,7 +24,7 @@ Rebuild: `node tools/export_terrain_fields.mjs`, then `blender -b -P tools/build
 **Layer 4 (trees, in progress):** trees made in Blender by Infinigen (pine, broadleaf, bush), cut down for the browser
 and worked out only round the camera, so the same tree stands in the same place every lap but nothing is stored for
 the whole map. Full trees within 90 m, flat pictures of them out to 650 m. See `VEGETATION_NOTES.md`; `?trees=off`
-hides them.
+hides them. Grass (grass.js) is made by the graphics card round the camera out to 80 m; `?grass=off` hides it.
 
 ## Play it on your laptop
 

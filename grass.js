@@ -1,0 +1,162 @@
+// Layer 4b: grass, made by the graphics card only round the camera (his rule: plants only where the player sees them).
+//
+// Nothing about grass is stored for the map. Two square grids of grass clumps travel with the camera, snapped to
+// their own spacing so the clumps don't slide: a fine one close by and a coarser one further out. For every clump
+// the vertex shader works out, from the clump's place in the world alone (so it is the same clump every lap):
+//   - where it stands and how high (the terrain bake's height grid),
+//   - whether grass grows there at all and how thick (the terrain's ground maps: grass yes; soil a little;
+//     gravel, rock, river and town ground no), with slow patches so the grass is never an even carpet,
+//   - how far it is from the road edge (no grass within ROAD_CLEAR m, thickening over the next metres),
+//   - which of 4 Infinigen tufts it shows, its size, turn, colour, and a little wind.
+// Clumps that should not be there shrink to nothing, and the grass shrinks away with distance (by FAR m), where the
+// ground texture already shows grass.
+// Each clump is three crossed cards (not single blades: a lone blade is thinner than a pixel at a few metres and
+// millions of blades choke a laptop; three.js forum, "Optimizing 3M instanced grass").
+import * as THREE from 'three';
+
+export const ROAD_CLEAR = 6, ROAD_FADE = 4, FAR = 80;
+// Infinigen's tufts come out 0.2 m (small tufts) and 1.4-1.6 m (tussocks); dry mid-hill grass in November is mostly
+// 0.3-0.8 m clumps, so tufts are drawn bigger and tussocks smaller.
+const SIZE = [2.8, 3.2, 0.5, 0.45];
+const PATCHES = [                         // n x n clumps, spacing m, size boost, fade in/out by distance (m)
+  { n: 140, step: 0.42, boost: 1.0, from: 0, to: 30 },
+  { n: 180, step: 0.9, boost: 2.0, from: 26, to: FAR },
+];
+
+function clumpGeometry() {
+  const pos = [], uv = [], nrm = [], idx = [];
+  for (let c = 0; c < 3; c++) {
+    const a = c * Math.PI / 3, dx = Math.cos(a) * 0.5, dz = Math.sin(a) * 0.5, b = pos.length / 3;
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      pos.push((u * 2 - 1) * dx, v, (u * 2 - 1) * dz); uv.push(u, v); nrm.push(0, 1, 0);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+// metres from the road edge on the terrain's fine grid, 2 m cells, 0.1 m units (0..25.5 m)
+function roadTexture(meta, road) {
+  const N = meta.near, step = 2, nx = Math.ceil((N.nx - 1) * N.step / step) + 1, ny = Math.ceil((N.ny - 1) * N.step / step) + 1;
+  const d = new Uint8Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const r = road(N.minX + i * step, N.minY + j * step);
+    d[j * nx + i] = Math.max(0, Math.min(255, Math.round(r.edge * 10)));
+  }
+  const t = new THREE.DataTexture(d, nx, ny, THREE.RedFormat, THREE.UnsignedByteType);
+  t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;   // rows of 905 bytes: no 4-byte padding
+  return { tex: t, rect: new THREE.Vector4(N.minX, N.minY, (nx - 1) * step, (ny - 1) * step) };
+}
+
+export async function makeGrass({ scene, meta, near, splatA, splatB, road, dir = './vegetation/' }) {
+  let info;
+  try { const r = await fetch(dir + 'grass.json'); if (!r.ok) return null; info = await r.json(); } catch { return null; }
+  const cards = await new THREE.TextureLoader().loadAsync(dir + 'grass_cards.png');
+  cards.colorSpace = THREE.SRGBColorSpace; cards.anisotropy = 4;
+  const N = meta.near, S = meta.splat;
+  const hTex = new THREE.DataTexture(near, N.nx, N.ny, THREE.RedFormat, THREE.FloatType);
+  hTex.minFilter = hTex.magFilter = THREE.NearestFilter; hTex.needsUpdate = true;
+  const sTex = [splatA, splatB].map((px) => {
+    const t = new THREE.DataTexture(px, S.nx, S.ny, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  });
+  const R = roadTexture(meta, road);
+  const uniforms = {
+    pgTime: { value: 0 },
+    pgHeight: { value: hTex }, pgHRect: { value: new THREE.Vector4(N.minX, N.minY, N.step, 0) },
+    pgSplatA: { value: sTex[0] }, pgSplatB: { value: sTex[1] },
+    pgSRect: { value: new THREE.Vector4(S.minX - S.step / 2, S.minY - S.step / 2, S.nx * S.step, S.ny * S.step) },
+    pgRoad: { value: R.tex }, pgRRect: { value: R.rect },
+    pgTileM: { value: info.tiles.map((t, k) => t.tile_m * SIZE[k]) },
+    // each tuft's colour pulled to the ground's own grass colour (terrain bake), so grass and ground read as one field
+    pgTileTint: { value: info.tiles.map((t) => new THREE.Vector3(...(t.tint || [1, 1, 1]))) },
+    pgRoadClear: { value: new THREE.Vector2(ROAD_CLEAR, ROAD_FADE) },
+  };
+  const meshes = [];
+  for (const P of PATCHES) {
+    const geo = clumpGeometry();
+    const cell = new Float32Array(P.n * P.n * 2);
+    for (let j = 0, k = 0; j < P.n; j++) for (let i = 0; i < P.n; i++) { cell[k++] = i - P.n / 2; cell[k++] = j - P.n / 2; }
+    geo.setAttribute('pgCell', new THREE.InstancedBufferAttribute(cell, 2));
+    geo.instanceCount = P.n * P.n;
+    const m = new THREE.MeshStandardMaterial({ map: cards, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, metalness: 0 });
+    m.onBeforeCompile = (sh) => {
+      THREE.Material.prototype.onBeforeCompile.call(m, sh);   // the haze (light.js)
+      Object.assign(sh.uniforms, uniforms);
+      sh.uniforms.pgPatch = { value: new THREE.Vector4(P.step, P.boost, P.from, P.to) };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', `#include <common>
+attribute vec2 pgCell;
+uniform float pgTime;
+uniform highp sampler2D pgHeight; uniform vec4 pgHRect;
+uniform sampler2D pgSplatA, pgSplatB, pgRoad; uniform vec4 pgSRect, pgRRect, pgPatch;
+uniform float pgTileM[4]; uniform vec3 pgTileTint[4]; uniform vec2 pgRoadClear;
+varying vec3 vPgTint; varying float vPgH;
+float pgHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float pgNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(pgHash(i), pgHash(i + vec2(1, 0)), f.x), mix(pgHash(i + vec2(0, 1)), pgHash(i + vec2(1, 1)), f.x), f.y); }
+float pgGround(vec2 g) {          // terrain height (scene y) at ground point g = (east, north), bilinear on the fine grid
+  vec2 f = (g - pgHRect.xy) / pgHRect.z; ivec2 sz = textureSize(pgHeight, 0);
+  if (f.x < 0.0 || f.y < 0.0 || f.x > float(sz.x - 1) || f.y > float(sz.y - 1)) return -1e4;
+  ivec2 i = ivec2(floor(f)); vec2 u = fract(f);
+  float a = texelFetch(pgHeight, i, 0).r, b = texelFetch(pgHeight, i + ivec2(1, 0), 0).r;
+  float c = texelFetch(pgHeight, i + ivec2(0, 1), 0).r, d = texelFetch(pgHeight, i + ivec2(1, 1), 0).r;
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}`)
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
+        .replace('#include <begin_vertex>', `
+  float pgStep = pgPatch.x;
+  vec2 pgCellW = floor(cameraPosition.xz / pgStep) + pgCell;            // this clump's cell, fixed in the world
+  vec2 pgR = vec2(pgHash(pgCellW), pgHash(pgCellW + 17.3));
+  vec2 pgXZ = (pgCellW + 0.15 + 0.7 * pgR) * pgStep;                     // scene x, z
+  vec2 pgG = vec2(pgXZ.x, -pgXZ.y);                                      // ground: east, north
+  float pgY = pgGround(pgG);
+  vec4 sa = texture(pgSplatA, (pgG - pgSRect.xy) / pgSRect.zw), sb = texture(pgSplatB, (pgG - pgSRect.xy) / pgSRect.zw);
+  float dens = clamp(sa.r * 1.15 + sa.g * 0.25 - sa.b * 1.5 - sa.a * 2.0 - sb.r * 2.0 - sb.g * 2.5, 0.0, 1.0);
+  dens *= mix(0.45, 1.0, smoothstep(0.3, 0.7, 0.6 * pgNoise(pgG / 9.0) + 0.4 * pgNoise(pgG / 31.0 + 5.0)));
+  float edge = texture(pgRoad, (pgG - pgRRect.xy) / pgRRect.zw).r * 25.5;
+  dens *= smoothstep(pgRoadClear.x, pgRoadClear.x + pgRoadClear.y, edge);
+  float dist = length(pgXZ - cameraPosition.xz);
+  float fade = smoothstep(pgPatch.z - 4.0, pgPatch.z, dist) * (1.0 - smoothstep(pgPatch.w * 0.75, pgPatch.w, dist));
+  if (pgPatch.z <= 0.0) fade = 1.0 - smoothstep(pgPatch.w * 0.75, pgPatch.w, dist);
+  // grassy ground is nearly all covered. (Strictly below, never equal: on a graphics card the hash can come out exactly
+  // 0 for about one clump in a thousand, and step(0, 0) = 1 put those clumps on the road.)
+  float kp = smoothstep(0.05, 0.45, dens);
+  float keep = (kp > 0.001 && pgHash(pgCellW + 3.1) < kp) ? 1.0 : 0.0;
+  keep *= step(-1e3, pgY);
+  float tile = floor(pgHash(pgCellW + 7.7) * 4.0);
+  float size = pgTileM[int(tile)] * (0.75 + 0.6 * pgHash(pgCellW + 9.9)) * pgPatch.y * mix(0.6, 1.0, dens) * keep * fade;
+  float yaw = pgHash(pgCellW + 1.3) * 6.2831853;
+  vec3 p = position;
+  p.xz = mat2(cos(yaw), sin(yaw), -sin(yaw), cos(yaw)) * p.xz;
+  // wind: two slow waves across the field, more at the tips
+  float w = sin(pgTime * 1.6 + pgXZ.x * 0.21 + pgXZ.y * 0.17) * 0.6 + sin(pgTime * 3.3 + pgXZ.x * 0.7) * 0.25;
+  p.xz += vec2(0.8, 0.6) * w * 0.12 * p.y * p.y;
+  vec3 transformed = vec3(pgXZ.x, pgY - 0.03, pgXZ.y) + p * size;
+  vPgH = position.y;
+  float t = pgHash(pgCellW + 4.4);                                        // dry straw to dull green, clump by clump
+  vPgTint = 1.4 * pgTileTint[int(tile)] * mix(vec3(1.12, 0.95, 0.78), vec3(0.95, 1.0, 0.88), t) * (0.85 + 0.3 * pgHash(pgCellW + 6.6));
+  #ifdef USE_MAP
+  vMapUv = (vec2(mod(tile, 2.0), floor(tile / 2.0)) + uv) * 0.5;
+  #endif`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPgTint; varying float vPgH;')
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); nonPerturbedNormal = normal;   // both sides of a card lit alike (no flip for the back face)')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+  diffuseColor.rgb *= vPgTint * mix(0.55, 1.0, smoothstep(0.0, 0.5, vPgH));   // darker at the root, where blades shade each other`)
+        // inside a clump the blades hide most of the sky from each other: only part of the sky light reaches them
+        // and blades are matte: no mirror of the blue sky (without these, grass in shade glowed pale blue against the ground)
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= 1.0; reflectedLight.indirectSpecular *= 0.0; reflectedLight.directSpecular *= 0.3;');
+    };
+    m.customProgramCacheKey = () => 'pg-grass-' + P.n + '-' + P.step;
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = 'tree-grass-' + P.step;
+    scene.add(mesh); meshes.push(mesh);
+  }
+  return { meshes, uniforms, clumps: PATCHES.reduce((n, P) => n + P.n * P.n, 0), update(t) { uniforms.pgTime.value = t; } };
+}

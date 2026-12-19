@@ -1,4 +1,4 @@
-# Layer 4: trees (Dec 19, 2026)
+# Layer 4: trees and grass (Dec 19, 2026)
 
 Baibhav's direction: research first (plan in `vegetation/PLAN.md`), use the free Blender tool he saw
 (Infinigen, Princeton, BSD-3), several kinds of tree, realistic not toy-like, not a jungle, and make plants
@@ -68,3 +68,25 @@ shows green trees). Pictures: `game-map/trees/` in the project folder.
 - Infinigen's pine reads more like a fir than a chir pine (chir pine has a tall bare trunk and a thin crown).
 - From the overview (1 km up) the land looks bare: trees are made only within 650 m of the camera, by design.
 - Close up, backlit leaf cards can look a little pale at their edges.
+
+# Layer 4b: grass (Dec 19, 2026)
+
+His yes at 17:22: grass next, only round the camera, natural and light on graphics.
+
+- **Tufts:** Infinigen `GrassTuftFactory` (2 small tufts) and `TussockMonocotFactory` (2 tussocks), rendered from the side in
+  Cycles into one 2 x 2 card picture (`tools/vegetation/bake_grass.py`, `vegetation/grass_cards.png`, `grass.json`).
+  Each tuft has a colour pull toward the terrain's own grass colour (measured from `terrain/grass_albedo.png`), so grass
+  and ground read as one field.
+- **Drawing (`grass.js`):** two grids of clumps travel with the camera, snapped to their spacing so clumps never slide:
+  140 x 140 at 0.42 m (to 30 m) and 180 x 180 at 0.9 m (26-80 m), about 52,000 clumps, 3 crossed cards each
+  (about 310,000 triangles, two draw calls, no shadows cast). The vertex shader works out each clump from its world
+  cell only: height (terrain grid), whether grass grows (ground maps: grass yes, soil a little, gravel, rock, river and
+  town no), slow patches, distance from the road edge (none within 6 m, thickening over 4 m), tuft, size, turn, colour,
+  wind. Grass shrinks away by 80 m, where the ground texture shows grass. `?grass=off` hides it.
+- **Bugs the snapshots caught:** (1) black specks: three.js flips a double-sided card's normal on its back face, so the
+  back of every card was lit from below (also fixed for tree leaves); (2) a few clumps on the road: the road-distance map's
+  rows (905 bytes) were read with 4-byte padding, skewing it; (3) still a few on the road: on a graphics card the hash
+  can come out exactly 0 about once in a thousand clumps, and step(0, 0) = 1 kept them; (4) grass in shade glowed pale
+  blue (it mirrored the sky), then went near black; now matte, with its colour matched to the ground.
+- **Grass eye (`tools/grass_eye.py`):** against the same view with `?grass=off`: brightness match, colour (hue) match,
+  cover near the camera, nothing on the road.

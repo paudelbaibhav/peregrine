@@ -12,6 +12,7 @@ import { CELL, roadIndex, splatSampler, cellTrees, vistas } from './vegplace.js'
 import { BASE } from './trackmesh.js';
 import { readPNG, inflateBrowser } from './pngread.js';
 import { LOOK } from './light.js';
+import { makeGrass } from './grass.js';
 
 export const NEAR = 90, FAR = 650;
 const MAXN = { near: 1500, far: 6000 };     // per tree variant
@@ -27,6 +28,9 @@ async function pixelsOf(url) {
 const LEAF_THROUGH = 0.45;
 const SUN_GLOW = LOOK.haze.sunGlow;   // hazeSunColor carries this factor; divided out to get the sun's own colour
 function addLeafLight(sh) {
+  // a card's back face keeps the card's own normal (three.js flips it for double-sided materials, which turned
+  // every leaf card seen from behind dark)
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); nonPerturbedNormal = normal;   // both sides of a card lit alike (no flip for the back face)');
   // the sun's direction and colour come from the haze uniforms (light.js), which every material here has
   sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
   #ifdef USE_FOG
@@ -79,6 +83,12 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
   const S = baked.meta.splat;
   const [pa, pb] = await Promise.all(S.files.map((f) => pixelsOf('./terrain/' + f)));
   const world = { heightAt: baked.heightAt, road: roadIndex(track), ground: splatSampler(baked.meta, pa, pb), vistas: vistas(track), variants: {} };
+  // layer 4b: grass round the camera (grass.js); ?grass=off hides it
+  let grass = null;
+  if (new URLSearchParams(globalThis.location?.search || '').get('grass') !== 'off') {
+    const near = new Float32Array(await (await fetch('./terrain/' + baked.meta.near.file)).arrayBuffer());
+    grass = await makeGrass({ scene, meta: baked.meta, near, splatA: pa, splatB: pb, road: world.road, dir });
+  }
   const loader = new GLTFLoader(), texLoader = new THREE.TextureLoader();
   const kinds = [];
   for (const v of man.variants) {
@@ -124,6 +134,7 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
   let lastCell = null;
   const COL = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   function update(x, y, force = false) {
+    if (grass) grass.update(performance.now() / 1000);
     const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), key = ci + ',' + cj;
     if (!force && key === lastCell) return; lastCell = key;
     const R = Math.ceil(FAR / CELL) + 1, keep = new Set();
@@ -152,5 +163,5 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
     stats.near = nNear; stats.far = nFar;
   }
   const stats = { near: 0, far: 0 };
-  return { update, stats, world, kinds };
+  return { update, stats, world, kinds, grass };
 }
