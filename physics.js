@@ -20,7 +20,9 @@ export function createCar(spec) {
     ax: 0, ay: 0,             // last acceleration, car frame (for weight transfer and the readout)
     steer: 0,                 // front wheel angle, rad (left positive)
     gear: 1,                  // -1 = R, 0 = N, 1..6
-    mode: 'auto',             // 'auto' or 'manual'
+    mode: 'auto',             // 'auto', 'manual' (automatic clutch) or 'clutch' (manual, you work the clutch)
+    clutch: 0,                // clutch pedal: 0 = foot off (engaged), 1 = pressed down
+    stalled: false,           // engine stopped (clutch mode only)
     rpm: spec.idleRpm,
     shiftTimer: 0,            // > 0 while a gear change is in progress
     wheelSpin: false,         // rear tyres spinning (too much power)
@@ -56,18 +58,26 @@ function rpmFromSpeed(spec, vx, gear) {
   return wheelRadPerSec * ratio * 60 / (2 * Math.PI);
 }
 
+// The engine's own drag with the throttle shut (friction and pumping): some at any speed, more at high rpm.
+function engineDrag(spec, rpm) { return spec.engineBrakeNm * (0.3 + 0.7 * rpm / spec.redline); }
+
 function say(car, text) { car.note = text; car.noteTimer = 1.2; }
 
 // ---------- gearbox ----------
 function shiftTo(car, gear) {
   if (gear === car.gear) return;
   car.gear = gear;
-  car.shiftTimer = gear === 0 ? 0 : car.spec.shiftTime;
+  // with your own clutch there's no automatic pause: the clutch pedal does that job
+  car.shiftTimer = gear === 0 || car.mode === 'clutch' ? 0 : car.spec.shiftTime;
 }
 
 function manualShift(car, input) {
   const spec = car.spec;
+  if ((input.shiftUp || input.shiftDown) && car.mode === 'clutch' && car.clutch < 0.9) {
+    say(car, 'Press the clutch (Left Shift) to change gear'); return;
+  }
   if (input.shiftUp) {
+    if (car.gear === 0 && car.vx < -1.5) { say(car, 'Stop first to select 1'); return; }
     if (car.gear < 6) shiftTo(car, car.gear + 1);
   }
   if (input.shiftDown) {
@@ -94,13 +104,58 @@ function autoShift(car, input, throttle) {
   else if (rpm < down && car.gear > 1 && rpmFromSpeed(spec, car.vx, car.gear - 1) < spec.redline - 400) shiftTo(car, car.gear - 1);
 }
 
+// ---------- engine with your own clutch (mode 'clutch') ----------
+// The engine is now a spinning mass with its own speed. The clutch connects it to the gearbox and
+// can pass at most clutchMaxNm, less while the pedal is partly down. If the engine and the wheels
+// turn at different speeds the clutch slips (and passes its limit); once they match, it grips.
+// If the engine is dragged below stallRpm, it stalls.
+function clutchEngine(car, throttle, ratio, wheelRpm, dt) {
+  const spec = car.spec;
+  const RPM = 60 / (2 * Math.PI); // rad/s -> rpm
+  if (car.stalled) {
+    car.rpm = 0;
+    if (car.clutch > 0.9) { car.stalled = false; car.rpm = spec.idleRpm; say(car, 'Engine restarted'); }
+    return 0;
+  }
+  let rpm = car.rpm;
+  let Te = rpm >= spec.redline ? 0 : throttle * engineTorque(spec, rpm);     // rev limiter
+  Te -= engineDrag(spec, rpm) * (1 - throttle);                               // the engine's own drag
+  if (rpm < spec.idleRpm) Te += Math.min(spec.idleControlNm, (spec.idleRpm - rpm) * 0.6); // idle control keeps it ticking over
+  const connected = car.gear !== 0 && car.shiftTimer === 0;
+  const cap = connected ? (1 - car.clutch) * spec.clutchMaxNm : 0;
+  let Tc = 0;                                                                  // torque the clutch passes
+  if (cap > 0 && Math.abs(rpm - wheelRpm) < 40 && Math.abs(Te) <= cap) {
+    rpm = wheelRpm; Tc = Te;                                                   // gripping: engine turns with the wheels
+  } else {
+    const slip = rpm - wheelRpm;
+    Tc = cap * Math.sign(slip);                                                // slipping: passes its limit
+    let next = rpm + (Te - Tc) / spec.engineInertia * dt * RPM;
+    if (cap > 0 && Math.sign(next - wheelRpm) !== Math.sign(slip)) next = wheelRpm; // speeds met: it grips
+    rpm = next;
+  }
+  rpm = Math.min(rpm, spec.redline);
+  if (rpm < spec.stallRpm) {
+    car.stalled = true; car.rpm = 0;
+    say(car, 'Stalled! Press the clutch (Left Shift) to restart');
+    return 0;
+  }
+  car.rpm = rpm;
+  return Tc * ratio * spec.drivetrainEfficiency / spec.wheelRadius;
+}
+
 // ---------- tyre ----------
 // Sideways grip against slip angle: rises, peaks at peakSlipDeg, then falls a little (a slide).
 // This is a simplified "Pacejka magic formula": F = D * sin(C * atan(B * slip)).
-function lateralForce(spec, slip, Fz) {
+function lateralForce(spec, slip, Fz, Fz0) {
   const C = 1.6;
   const B = Math.tan(Math.PI / (2 * C)) / (spec.peakSlipDeg * Math.PI / 180);
-  return -spec.gripStatic * Fz * Math.sin(C * Math.atan(B * slip));
+  return -grip(spec, Fz, Fz0) * Fz * Math.sin(C * Math.atan(B * slip));
+}
+
+// Load sensitivity: a tyre pressed down harder grips more in total, but less per kilo.
+// That's why moving weight onto one axle doesn't simply double its grip.
+function grip(spec, Fz, Fz0) {
+  return spec.gripStatic * Math.max(0.8, Math.min(1.2, 1 - spec.loadSensitivity * (Fz / Fz0 - 1)));
 }
 
 // ---------- one physics step ----------
@@ -111,14 +166,23 @@ export function step(car, input, dt) {
   const m = spec.mass;
   const L = spec.wheelbase;
 
-  if (input.toggleMode) { car.mode = car.mode === 'auto' ? 'manual' : 'auto'; say(car, car.mode === 'auto' ? 'Automatic' : 'Manual'); }
+  if (input.toggleMode) {
+    car.mode = { auto: 'manual', manual: 'clutch', clutch: 'auto' }[car.mode];
+    car.stalled = false;
+    say(car, { auto: 'Automatic', manual: 'Manual', clutch: 'Manual with clutch (Left Shift)' }[car.mode]);
+  }
+  // Clutch pedal: a key is on or off, so the pedal goes down fast and comes up over clutchReleaseTime,
+  // like a driver lifting their foot.
+  car.clutch = input.clutch ? Math.min(1, car.clutch + dt / 0.08) : Math.max(0, car.clutch - dt / spec.clutchReleaseTime);
   if (car.noteTimer > 0) car.noteTimer -= dt;
 
   // --- 1. what the pedals mean (W/S) ---
   let throttle = input.throttle, brake = input.brake;
   if (car.mode === 'auto') {
     // Automatic: S at a standstill selects reverse, W at a standstill selects drive.
-    const stopped = Math.abs(car.vx) < 0.8;
+    // "stopped" means really stopped for a moment, so passing through zero in a spin never selects R
+    car.stoppedTime = Math.hypot(car.vx, car.vy) < 0.2 ? (car.stoppedTime || 0) + dt : 0;
+    const stopped = car.stoppedTime > 0.5;
     if (stopped && input.brake > 0 && input.throttle === 0 && car.gear >= 0) shiftTo(car, -1);
     if (stopped && input.throttle > 0 && car.gear === -1) shiftTo(car, 1);
     if (car.gear === -1) { throttle = input.brake; brake = input.throttle; } // in reverse, S drives and W brakes
@@ -127,6 +191,9 @@ export function step(car, input, dt) {
     manualShift(car, input);
   }
   if (car.shiftTimer > 0) car.shiftTimer = Math.max(0, car.shiftTimer - dt);
+  // Brake override (modern cars do this): both pedals while moving = the brake wins, the throttle is cut.
+  if (brake > 0 && throttle > 0 && Math.abs(car.vx) > 2) throttle = 0;
+  if (car.dscActive) throttle *= 0.3; // stability control holds back the engine while it catches a slide
 
   // --- 2. steering: wheels turn at a set rate toward the key's target ---
   const speed = Math.hypot(car.vx, car.vy);
@@ -144,39 +211,54 @@ export function step(car, input, dt) {
   const ratio = gearRatio(spec, car.gear) * spec.finalDrive;
   const inGear = car.gear !== 0 && car.shiftTimer === 0 && !input.handbrake; // handbrake = clutch pressed (as drivers do)
   let driveForce = 0;
-  const wheelRpm = Math.abs(rpmFromSpeed(spec, car.vx, car.gear || 1));
-  if (inGear) {
+  // engine rpm the wheels would force (negative if the car rolls the opposite way to the gear)
+  const wheelRpm = rpmFromSpeed(spec, car.vx, car.gear || 1);
+  if (car.mode === 'clutch') {
+    // locked rear wheels (handbrake) stop the gearbox too, so with the clutch up the engine stalls
+    const wRpm = input.handbrake && car.clutch < 0.5 ? 0 : wheelRpm;
+    driveForce = clutchEngine(car, throttle, ratio, wRpm, dt);
+  } else if (inGear) {
     // Below the speed where the engine would stall, the clutch slips and holds the engine up.
-    const slipRpm = spec.idleRpm + throttle * 2200;
+    // Pulling away (1st, 2nd, R) the driver revs it up and slips the clutch. In 3rd and up the
+    // clutch only slips enough to stop a stall: the engine sits near idle and pushes weakly (it "bogs").
+    const launchGear = car.gear === -1 || car.gear <= 2;
+    const slipRpm = spec.idleRpm + (launchGear ? throttle * 2200 : 0);
     const clutchSlipping = wheelRpm < slipRpm;
     let rpm = clutchSlipping ? slipRpm : wheelRpm;
     if (car.wheelSpin) rpm = Math.min(spec.redline, Math.max(rpm, car.rpm)); // spinning tyres let the engine rev on
     let torque = throttle * engineTorque(spec, rpm);
     if (rpm >= spec.redline) torque = 0;                                  // rev limiter cuts fuel
-    if (throttle < 0.05 && !clutchSlipping) torque = -spec.engineBrakeNm * (rpm / spec.redline); // engine braking
+    if (throttle < 0.05 && !clutchSlipping) torque = -engineDrag(spec, rpm); // engine braking
     driveForce = torque * ratio * spec.drivetrainEfficiency / spec.wheelRadius;
     car.rpm += (rpm - car.rpm) * Math.min(1, dt * 20);
+    car.rpm = Math.min(car.rpm, spec.redline);
   } else {
     const free = spec.idleRpm + throttle * (spec.redline - spec.idleRpm);   // neutral or clutch in: free revving
     car.rpm += (free - car.rpm) * Math.min(1, dt * (throttle > 0 ? 6 : 3));
   }
 
-  // --- 5. brakes (with ABS: never more than the tyre can hold) ---
+  // --- 5. brakes: how hard the pedal asks (the tyres decide below how much they can give) ---
   const brakeTotal = brake * spec.brakeMaxG * m * G;
   const dir = Math.sign(car.vx) || 0;
-  let brakeF = Math.min(brakeTotal * spec.brakeFront, spec.gripStatic * FzF) * dir;
-  let brakeR = Math.min(brakeTotal * (1 - spec.brakeFront), spec.gripStatic * FzR) * dir;
+  const brakeAskF = brakeTotal * spec.brakeFront;
+  const brakeAskR = brakeTotal * (1 - spec.brakeFront);
+
+  // At (almost) a standstill the brakes simply hold the car, if they are stronger than the engine's push.
+  const holdStill = Math.abs(car.vx) < 0.05 && brake > 0 && brakeTotal >= Math.abs(driveForce);
 
   // --- 6. slip angles: the angle between where each tyre points and where it is moving ---
   const vxSafe = Math.max(Math.abs(car.vx), 1.0);
-  const slipF = Math.atan2(car.vy + car.a * car.r, vxSafe) - car.steer * (dir || 1);
+  const slipF = Math.atan2(car.vy + car.a * car.r, vxSafe) - car.steer * dir;
   const slipR = Math.atan2(car.vy - car.b * car.r, vxSafe);
 
   // --- 7. tyre forces, front axle (steered, braked) ---
-  let FxF = -brakeF;
-  let FyF = lateralForce(spec, slipF, FzF);
-  const capF = spec.gripStatic * FzF;                    // friction circle: braking uses up some grip
-  FyF = Math.sign(FyF) * Math.min(Math.abs(FyF), Math.sqrt(Math.max(0, capF * capF - FxF * FxF)));
+  // ABS: the brake never uses all of the grip while the tyre is also cornering. It keeps the wheel
+  // rolling so it can still steer (it always allows at least 60% of the grip for braking).
+  const Fz0 = m * G / 2; // one axle's share at rest
+  const capF = grip(spec, FzF, Fz0) * FzF;
+  let FyF = lateralForce(spec, slipF, FzF, Fz0);
+  const FxF = -dir * Math.min(brakeAskF, Math.max(Math.sqrt(Math.max(0, capF * capF - FyF * FyF)), 0.6 * capF));
+  FyF = Math.sign(FyF) * Math.min(Math.abs(FyF), Math.sqrt(Math.max(0, capF * capF - FxF * FxF))); // friction circle
 
   // --- 8. tyre forces, rear axle (driven, braked, handbrake) ---
   let FxR, FyR;
@@ -192,48 +274,77 @@ export function step(car, input, dt) {
     FxR = -f * vRx / vR;
     FyR = -f * vRy / vR;
   } else {
-    FxR = driveForce - brakeR;
-    const capR = spec.gripStatic * FzR;
-    if (Math.abs(FxR) > capR) {
-      // More push than the tyre can hold: wheelspin (or a lock). The tyre now slides,
-      // so it holds less, and what is left for cornering shrinks too: power oversteer.
-      car.wheelSpin = driveForce > capR;
-      const slideCap = spec.gripSliding * FzR;
-      FxR = Math.sign(FxR) * slideCap;
-      FyR = lateralForce(spec, slipR, FzR);
-      const left = Math.sqrt(Math.max(0, slideCap * slideCap - FxR * FxR));
-      FyR = Math.sign(FyR) * Math.min(Math.abs(FyR), left);
+    const capR = grip(spec, FzR, Fz0) * FzR;
+    FyR = lateralForce(spec, slipR, FzR, Fz0);
+    // ABS with brake distribution (EBD): the rear brake backs off even more, so the rear keeps its
+    // cornering grip and the car stays straight under hard braking (only 20% of grip is guaranteed to braking).
+    const brakeR = Math.min(brakeAskR, Math.max(Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.2 * capR));
+    FxR = driveForce - dir * brakeR;
+    const ask = Math.hypot(FxR, FyR);
+    if (driveForce * FxR > 0 && ask > capR) {
+      // The engine asks for more than the tyre can hold on top of cornering: the tyres spin and slide.
+      // Sliding grip is lower, and it is shared between push and cornering in the same proportion
+      // as they were asked for. In a corner that means the rear loses some grip: power oversteer.
+      car.wheelSpin = true;
+      const k = spec.gripSliding * FzR / ask;
+      FxR *= k; FyR *= k;
     } else {
-      FyR = lateralForce(spec, slipR, FzR);
+      FxR = Math.sign(FxR) * Math.min(Math.abs(FxR), capR);
       FyR = Math.sign(FyR) * Math.min(Math.abs(FyR), Math.sqrt(Math.max(0, capR * capR - FxR * FxR)));
     }
   }
-  if (input.handbrake && Math.abs(car.vx) <= 0.5) { car.vx = 0; car.vy *= 0.5; car.r *= 0.5; } // parked
+  const parked = input.handbrake && Math.hypot(car.vx, car.vy) <= 0.5; // handbrake on and (almost) still
 
   // --- 9. air drag and rolling resistance ---
   const drag = 0.5 * AIR * spec.dragArea * speed;          // times velocity -> force against motion
-  const roll = Math.abs(car.vx) > 0.05 ? spec.rollingResist * m * G * dir : 0;
+  const roll = spec.rollingResist * m * G * dir;
 
   // --- 10. add up the forces (front force turned by the steering angle) ---
   const cs = Math.cos(car.steer), sn = Math.sin(car.steer);
   const fFx = FxF * cs - FyF * sn;
   const fFy = FxF * sn + FyF * cs;
   const Fx = fFx + FxR - drag * car.vx - roll;
+  // (dscForce is added below, as a brake against the car's motion)
   const Fy = fFy + FyR - drag * car.vy;
-  const torqueZ = car.a * fFy - car.b * FyR;
+  let torqueZ = car.a * fFy - car.b * FyR;
+  let dscForce = 0;
+
+  // --- 10b. stability control (the MX-5's DSC, on as standard): if the car rotates faster than the
+  // steering asks for (the rear is stepping out), it brakes one front wheel to turn the car back,
+  // cuts the throttle (step 4 reads car.dscActive next step), and the light shows on the screen.
+  car.dscActive = false;
+  if (spec.stabilityControl && !input.handbrake && car.vx > 5) {
+    const rWanted = car.vx * Math.tan(car.steer) / L;
+    const rMax = 0.9 * G / car.vx;                                     // more is beyond the tyres anyway
+    const want = Math.max(-rMax, Math.min(rMax, rWanted));
+    let extra = car.r - want;                                          // positive = spinning left too fast
+    // also watch the body's slide angle: rear swinging out = the car points into the turn more than it travels
+    const beta = Math.atan2(car.vy, car.vx);
+    const betaLimit = 6 * Math.PI / 180;
+    if (Math.abs(beta) > betaLimit && beta * car.r < 0) extra = Math.sign(car.r) * Math.max(Math.abs(extra), 2 * (Math.abs(beta) - betaLimit));
+    if (Math.abs(extra) > 0.08 && Math.sign(extra) === Math.sign(car.r)) {
+      const halfTrack = 0.75;
+      const wheelBrake = Math.min(Math.abs(extra) * 4 * m * G, 0.35 * m * G); // one wheel's brake
+      torqueZ -= Math.sign(extra) * wheelBrake * halfTrack;
+      dscForce = wheelBrake;
+      car.dscActive = true;
+    }
+  }
 
   // --- 11. Newton: F = m a, torque = I alpha (in a turning frame, hence the r*v terms) ---
-  car.ax = Fx / m;
+  car.ax = (Fx - dscForce * Math.sign(car.vx)) / m;
   car.ay = Fy / m;
   const newVx = car.vx + (car.ax + car.r * car.vy) * dt;
   // brakes and rolling resistance stop the car; they must not push it backwards
-  car.vx = (dir !== 0 && Math.sign(newVx) !== dir && Math.abs(driveForce) < 1) ? 0 : newVx;
+  car.vx = (dir !== 0 && Math.sign(newVx) !== dir && Math.abs(driveForce) < 1 && Math.abs(car.vy) < 1) ? 0 : newVx;
+  if (holdStill || parked) car.vx = 0;
+  if (parked) { car.vy = 0; car.r = 0; }
   car.vy += (car.ay - car.r * car.vx) * dt;
   car.r += torqueZ / car.Iz * dt;
 
   // --- 12. very slow: tyre slip maths gets jumpy, so blend toward simple rolling geometry ---
   if (speed < 4) {
-    const k = 1 - speed / 4;
+    const k = (1 - speed / 4) * Math.min(1, dt * 20); // blend gradually, never in one jump
     const rKin = car.vx * Math.tan(car.steer) / L;
     car.r += (rKin - car.r) * k;
     car.vy += (rKin * car.b - car.vy) * k;
@@ -250,4 +361,8 @@ export function gearLabel(car) {
   if (car.gear === -1) return 'R';
   if (car.gear === 0) return 'N';
   return car.mode === 'auto' ? 'D' + car.gear : String(car.gear);
+}
+
+export function modeLabel(car) {
+  return { auto: 'AUTOMATIC', manual: 'MANUAL', clutch: 'MANUAL + CLUTCH' }[car.mode];
 }

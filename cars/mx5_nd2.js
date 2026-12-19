@@ -36,17 +36,26 @@ export const MX5_ND2 = {
   gears: [5.087, 2.991, 2.035, 1.594, 1.286, 1.000], // 1st..6th
   reverse: 4.696,          // [mazda-usa]
   finalDrive: 2.866,       // [mazda-usa]
-  shiftTime: 0.20,         // s with no drive while the gear changes [estimate]
+  shiftTime: 0.20,
+  // ---- clutch (only in "manual with clutch" mode) ----
+  clutchMaxNm: 300,        // most torque the clutch can pass, about 1.5 x the engine's peak [estimate, usual sizing]
+  clutchReleaseTime: 0.5,  // s for the pedal to come fully up after you let go of the key [estimate]
+  engineInertia: 0.15,     // kg m^2, engine + flywheel [estimate]
+  stallRpm: 450,           // below this the engine stops [estimate]
+  idleControlNm: 40,       // most torque the idle control adds to keep the engine running [estimate]         // s with no drive while the gear changes [estimate]
 
   // ---- tyres: 195/50 R16 [auto-data] ----
   wheelRadius: 0.301,      // m, from the size: 16" rim / 2 + 50% of 195 mm
   gripStatic: 1.00,        // friction coefficient while gripping, road summer tyre [estimate]
   gripSliding: 0.85,       // friction while sliding/spinning (always lower than gripping) [estimate]
-  peakSlipDeg: 7,          // slip angle where sideways grip peaks [estimate, typical road tyre]
+  peakSlipDeg: 7,
+  loadSensitivity: 0.10,    // grip per kilo drops as load rises: 10% less per doubling of load [estimate, typical]          // slip angle where sideways grip peaks [estimate, typical road tyre]
 
   // ---- brakes ----
   brakeMaxG: 1.10,         // most braking force the brake system can make, in g [estimate]
-  brakeFront: 0.62,        // share of brake force on the front axle [estimate]
+  brakeFront: 0.68,        // share of brake force on the front axle [estimate]
+
+  stabilityControl: true,  // DSC, standard on the MX-5 [auto-data lists ESP]; see PHYSICS_NOTES.md
 
   // ---- air and road ----
   dragArea: 0.78,          // m^2, drag coefficient x frontal area [tuned: top speed 219 km/h, auto-data]

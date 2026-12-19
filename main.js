@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MX5_ND2 } from './cars/mx5_nd2.js';
-import { createCar, step, gearLabel } from './physics.js';
+import { createCar, step, gearLabel, modeLabel } from './physics.js';
 
 const SPEC = MX5_ND2;          // swap this for another real car later
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
@@ -61,18 +61,50 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 // ---------- keys ----------
+// Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
+const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'ShiftLeft',
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
 const pressedOnce = { up: false, down: false, mode: false };
 addEventListener('keydown', (e) => {
-  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM'].includes(e.code)) e.preventDefault();
+  if (GAME_KEYS.includes(e.code) || (gameMode && (e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
   if (e.repeat) return;
   held.add(e.code);
   if (e.code === 'KeyQ') pressedOnce.up = true;
   if (e.code === 'KeyE') pressedOnce.down = true;
   if (e.code === 'KeyM') pressedOnce.mode = true;
+  if (e.code === 'KeyF') toggleGameMode();
 });
 addEventListener('keyup', (e) => held.delete(e.code));
-addEventListener('blur', () => held.clear());
+// Tabbing away hides key releases from the page, so let go of everything: no stuck W.
+const releaseAll = () => held.clear();
+addEventListener('blur', releaseAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Game mode (F): fullscreen, and in Chrome and Edge the Keyboard Lock API, which lets the page catch
+// keys the browser normally keeps for itself (Ctrl+W, Alt+Tab is still the computer's).
+// Other browsers can't block those. Leaving: hold Esc (Chrome/Edge with the lock) or press Esc.
+let gameMode = false;
+async function toggleGameMode() {
+  if (!document.fullscreenElement) {
+    try {
+      await document.documentElement.requestFullscreen();
+      if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock();
+    } catch (err) { console.warn('Game mode not available here:', err); }
+  } else {
+    await document.exitFullscreen();
+  }
+}
+document.addEventListener('fullscreenchange', () => {
+  gameMode = !!document.fullscreenElement;
+  if (!gameMode && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
+  releaseAll();
+  const locked = !!(navigator.keyboard && navigator.keyboard.lock);
+  document.getElementById('gamemode').textContent = gameMode
+    ? (locked ? 'GAME MODE: browser keys blocked. Hold Esc to leave.' : 'GAME MODE (this browser can\'t block its own shortcuts). Esc to leave.')
+    : 'F: game mode (fullscreen, browser keys blocked)';
+});
 
 function readInput() {
   const input = {
@@ -80,6 +112,7 @@ function readInput() {
     brake: held.has('KeyS') ? 1 : 0,
     steer: (held.has('KeyA') ? 1 : 0) - (held.has('KeyD') ? 1 : 0),
     handbrake: held.has('Space'),
+    clutch: held.has('ShiftLeft'),
     shiftUp: pressedOnce.up, shiftDown: pressedOnce.down, toggleMode: pressedOnce.mode,
   };
   pressedOnce.up = pressedOnce.down = pressedOnce.mode = false; // one press = one shift
@@ -143,7 +176,7 @@ const $ = (id) => document.getElementById(id);
 function hud() {
   $('speed').innerHTML = `${Math.round(Math.abs(car.vx) * 3.6)}<small>km/h</small>`;
   $('gear').textContent = gearLabel(car);
-  $('mode').textContent = car.mode === 'auto' ? 'AUTOMATIC' : 'MANUAL';
+  $('mode').textContent = modeLabel(car);
   $('rpmfill').style.width = `${Math.min(100, car.rpm / SPEC.redline * 100)}%`;
   $('rpmfill').style.background = car.rpm > SPEC.redline - 500 ? '#ff5a5a' : '#fff';
   $('rpmtext').textContent = `${Math.round(car.rpm / 50) * 50} rpm`;
@@ -152,6 +185,9 @@ function hud() {
   if (car.wheelSpin) flags.push('wheelspin');
   if (car.rearLocked) flags.push('handbrake: rear locked');
   if (car.shiftTimer > 0) flags.push('shifting');
+  if (car.mode === 'clutch' && car.clutch > 0.05) flags.push(`clutch ${Math.round(car.clutch * 100)}%`);
+  if (car.stalled) flags.push('STALLED');
+  if (car.dscActive) flags.push('stability control');
   $('flags').textContent = flags.join(' · ');
 }
 

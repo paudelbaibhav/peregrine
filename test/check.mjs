@@ -43,7 +43,7 @@ function report(name, value, unit, lo, hi, note = '') {
     car.vx = v; car.gear = 3;
     const steer = Math.atan(spec.wheelbase / 50) / ((spec.maxSteerDeg * Math.PI / 180) / (1 + v / spec.steerSpeedRef));
     for (let i = 0; i < 240 * 6; i++) { step(car, { ...idle, steer: Math.min(1, steer * 1.3), throttle: 0 }, DT); car.vx = v; }
-    const g = Math.abs(car.r * car.vx) / 9.81;
+    const g = Math.abs(car.ay) / 9.81; // sideways acceleration from the tyres
     if (Math.abs(car.vy) < 3) best = Math.max(best, g);
   }
   report('Most cornering grip', best, 'g', 0.8, 1.0, '(road car on summer tyres)');

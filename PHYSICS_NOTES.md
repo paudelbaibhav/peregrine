@@ -21,7 +21,9 @@ To make another real car later: copy `cars/mx5_nd2.js`, put in its numbers, chan
 | Space | handbrake (locks the rear wheels) | same |
 | Q | (the gearbox chooses) | gear up: R → N → 1 → … → 6 |
 | E | (the gearbox chooses) | gear down: 6 → … → 1 → N → R (R only when stopped) |
-| M | switch to manual | switch to automatic |
+| M | cycles: automatic → manual → manual + clutch → automatic | same |
+| Left Shift | (unused) | clutch, in manual + clutch only |
+| F | game mode: fullscreen, browser shortcuts blocked where the browser allows it | same |
 
 ## 1. Engine: torque from a curve
 
@@ -75,11 +77,37 @@ when you accelerate, onto the **rear**. More weight on a tyre = more grip on it.
 
 (The body dipping and leaning on screen is only a picture of this; it doesn't change the physics.)
 
-## 5. Brakes
+## 5. Brakes, ABS and stability control
 
-The foot brake can make up to 1.1 g of braking, split 62% front, 38% rear (fronts do more because
-weight moves forward). Each axle is capped at what its tyres can hold, which is what **ABS** does in a
-modern car, so the wheels never lock and you can still steer while braking.
+The foot brake can make up to 1.1 g of braking, split 68% front, 32% rear (fronts do more because
+weight moves forward). **ABS** never lets a tyre lock: each axle brakes only as hard as its tyres can hold,
+and while the tyre is also cornering, ABS leaves it some grip for steering. The rear backs off more than
+the front (**EBD**, brake distribution), so the car stays straight under hard braking.
+
+**Load sensitivity:** a tyre pressed down harder grips more in total but less per kilo. Without this, braking
+moves so much grip to the front that the car spins under brakes; real tyres don't do that.
+
+**Stability control (DSC):** the real MX-5 has it as standard. If the car rotates faster than the steering asks,
+or the rear slides out more than 6°, it brakes one front wheel to turn the car back and holds back the
+throttle ("stability control" shows on screen). It does not act while you hold the handbrake. It can be
+switched off in `cars/mx5_nd2.js` (`stabilityControl: false`).
+
+Both pedals together: modern cars cut the throttle when you brake while moving (brake override). At a
+standstill the brakes hold the car, because they are stronger than the engine.
+
+## 5b. Manual with clutch (M twice, then Left Shift)
+
+In the other two modes the clutch is automatic, like a perfect driver. In **manual + clutch** you work it:
+
+- **To change gear you must hold the clutch.** Without it the gear won't go in.
+- The engine becomes a **spinning weight with its own speed**. The clutch joins it to the wheels and can pass
+  at most 300 Nm (less while the pedal is partly down). If engine and wheels turn at different speeds it
+  **slips**; once their speeds match it **grips**.
+- **Stalling:** if the engine is dragged below 450 rpm it stops. Pull away in 1st without throttle, pull
+  away in 3rd on idle, or brake to a stop without the clutch, and it stalls, as in a real car.
+  Press the clutch to restart.
+- The key is on or off, so the pedal drops fast and comes up over half a second, like a lifting foot.
+- Holding the clutch while coasting is like neutral: no engine braking, revs fall to idle.
 
 ## 6. Handbrake (Space)
 
@@ -113,10 +141,33 @@ This is a driving aid for keys, not part of the car. A steering wheel or control
 | 0-100 km/h | 6.9 s | 6.5 s (published) |
 | Top speed | 219 km/h, in 5th | 219 km/h (published) |
 | Braking 100-0 | 40 m | about 35-40 m, typical road car |
-| Most cornering grip | 0.84 g | about 0.85-0.95 g, road car on summer tyres |
+| Most cornering grip | 0.98 g | about 0.9-1.0 g, road car on summer tyres |
 
 0-100 is 0.4 s slow because our launch spins the wheels for the first seconds; a test driver launches with
 just enough slip. Top speed is matched on purpose (see drag above), so it isn't an independent check.
+
+## Edge cases (`node test/edge.mjs`)
+
+26 rough-driving cases, each printed with what a real car does and what ours did: shifting at full throttle,
+over-revving downshifts, stuck in a low or high gear, reverse to forward, R or 1st while rolling the wrong way,
+full brake with full steering, handbrake at 150 km/h, both pedals, lifting off, letting go of everything,
+switching modes while moving, full throttle mid-corner, handbrake with throttle at a stop, six clutch cases,
+and three from player complaints about other games:
+
+- One press = one gear, and the gear stays after letting go. From [BeamNG forum: manual keyboard shifting](https://beamng.com/threads/manual-keyboard-shifting.105661) (gears dropping back to neutral on key release). Forza forum threads titled "car starts in reverse or needs two shifts" and "manual gear shifting by itself" came up in search, but their pages wouldn't open, so only the titles were read.
+- Rolling backwards in a forward gear with auto shifting: [Randomation Vehicle Physics issue #3](https://github.com/JustInvoke/Randomation-Vehicle-Physics/issues/3) (revs going wrong moving backwards with auto shift).
+- Automatic gearbox hunting between gears at a steady throttle.
+
+From the same search, handled in the page rather than the physics:
+- **Stuck keys:** [Roblox: car throttle stuck](https://devforum.roblox.com/t/car-throttle-getting-stuck-at-1/318515) (a menu opened while holding a key left the throttle on). We let go of every key when the page loses focus, the tab is hidden or fullscreen changes.
+- **Inputs dropping when several keys are held:** [F1 22 keyboard](https://forums.ea.com/discussions/f1-games-franchise-discussion-en/pc-driving-with-keyboard-issue/8451668), [NFS Hot Pursuit handbrake](https://forums.ea.com/discussions/need-for-speed-franchise-discussion-en/nfs-hot-pursuit-remastered--handbrakes-dont-work-on-the-same-turns-every-time-/12390453), [NFS Unbound Shift key](https://forums.ea.com/discussions/need-for-speed-unbound-tech-issues-en/unresponsive-shift-key-during-races/9415111). Often the keyboard itself can't report some 3- or 4-key combinations ("ghosting"); a page can't fix that. Parked: key rebinding, so a player can move keys to a combination their keyboard handles.
+
+## Game mode (F)
+
+Fullscreen, plus the **Keyboard Lock** API in Chrome and Edge, which lets the page catch keys the browser
+normally keeps (like Ctrl+W). Other browsers can't block their own shortcuts. Esc always leaves fullscreen
+(hold it in Chrome/Edge). Outside game mode, the game's own keys (Space, Shift, arrows, Tab) still have their
+browser action blocked, so Space doesn't scroll the page.
 
 ## Ready for multiplayer later (nothing built for it yet)
 
