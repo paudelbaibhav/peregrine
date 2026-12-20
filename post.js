@@ -20,7 +20,7 @@ export const POST = {
   blur: { on: true, shutter: 1 / 120, samples: 10, maxShare: 0.045 },  // s; most a streak may be, share of screen width
   vignette: 0.09,     // corner darkening
   grain: 0.012,       // noise strength (mostly to stop banding in the sky)
-  grade: 1,           // 0 neutral, 1 clear Himalayan day, 2 warm postcard, 3 soft film
+  grade: 3,           // 0 neutral, 1 clear Himalayan day, 2 warm postcard, 3 soft film (his pick, Dec 20)
 };
 
 // ---------- colour grades: each a few numbers, turned into a 32^3 table (applied after AgX, in display values) ----------

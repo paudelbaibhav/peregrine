@@ -13,7 +13,7 @@ stutter fix that came first). `?post=off` draws the old way (canvas MSAA, AgX in
 | Sun glare | 24 depth taps on the sun's disc = how much is uncovered; a tight halo, a wide glow, 3 faint ghosts on the line through the centre | Real lens behaviour; gone when a house or hill covers the sun |
 | Motion blur | Each pixel's world point (from depth) re-projected with last frame's camera; 10 samples; shutter fixed at 1/120 s (180 deg at 60 fps), so the look is the same at 70 or 190 fps; streak at most 4.5 % of the screen; the car masked (drawn alone at half size with its distance), so it stays sharp and isn't smeared into the road | A real shutter; the car stays sharp as in chase footage. B turns it off |
 | Tone map | Exposure (with the eye adaptation from worldlight.js) + AgX, three's own code | Unchanged look |
-| Colour grade | A 32^3 table made at start from a few numbers (contrast, saturation, warm highlights, cool shade, lift, gain); 4 looks, G cycles, `?grade=0..3` | No image files to keep; the look is a few numbers to tune |
+| Colour grade | A 32^3 table made at start from a few numbers (contrast, saturation, warm highlights, cool shade, lift, gain); 4 looks, G cycles, `?grade=0..3`; soft film is the default (his pick after a lap with each) | No image files to keep; the look is a few numbers to tune |
 | Vignette, grain | 9 % darker corners; grain 1.2 %, more in the dark | Lens fall-off; grain mainly stops banding in the sky |
 
 ## Camera feel (camfeel.js), all from real values
