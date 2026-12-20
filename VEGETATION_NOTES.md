@@ -173,7 +173,7 @@ His words after playing: trees "don't render fast enough, not well optimized." P
 - The far cards are rebuilt once every 24 m of travel. Trees within ~160 m are checked every frame by their real
   distance: full tree inside 90 m, full tree and card dissolving into each other from 90 to 110 m (a fixed screen
   dither: each pixel shows one or the other, so nothing doubles up or pops), card beyond. Cards thin out over the
-  last 120 m of their 650 m range, so cells coming into range don't pop either.
+  last 60 m of their 650 m range, so cells coming into range don't pop either.
 - Full trees out of view are skipped, unless their shadow (from the sun's height and the tree's own height) falls
   into the view. Only full trees within 70 m cast sun shadows.
 - Only the used part of each instance buffer is uploaded. Tree and stone files load all at once; every shader is

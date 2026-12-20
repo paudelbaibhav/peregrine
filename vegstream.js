@@ -22,7 +22,7 @@ import { CELL, cellTrees, cellRocks, cellPebbles } from './vegplace.js';
 export const NEAR = 90;           // m, full trees inside this (as before the fix)
 export const FADE = 20;           // m, full tree and card dissolve into each other over this band
 export const FAR = 650;           // m, no tree drawn past this
-export const FAR_FADE = 120;      // m, cards thin out over the last part of their range
+export const FAR_FADE = 60;       // m, cards thin out over the last part of their range (short, so the woods keep their density)
 export const STEP = 24;           // m of travel between rebuilds of the far set
 export const DYN_R = NEAR + FADE + STEP + 6;   // m from the last rebuild: trees checked every frame
 export const SHADOW_R = 70;       // m, full trees nearer than this cast sun shadows
