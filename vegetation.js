@@ -112,12 +112,12 @@ function imposterMaterial(tex, views, tint = [1, 1, 1]) {
   return m;
 }
 
-export async function loadVegetation({ scene, track, baked, dir = './vegetation/' }) {
+export async function loadVegetation({ scene, track, baked, inHouse = null, dir = './vegetation/' }) {
   let man;
   try { const r = await fetch(dir + 'trees.json'); if (!r.ok) return null; man = await r.json(); } catch { return null; }
   const S = baked.meta.splat;
   const [pa, pb] = await Promise.all(S.files.map((f) => pixelsOf('./terrain/' + f)));
-  const world = { heightAt: baked.heightAt, road: roadIndex(track), ground: splatSampler(baked.meta, pa, pb), vistas: vistas(track), variants: {} };
+  const world = { heightAt: baked.heightAt, road: roadIndex(track), ground: splatSampler(baked.meta, pa, pb), vistas: vistas(track), variants: {}, inHouse };
   // layer 4b: grass round the camera (grass.js); ?grass=off hides it
   let grass = null;
   if (new URLSearchParams(globalThis.location?.search || '').get('grass') !== 'off') {

@@ -24,6 +24,8 @@ export const HAIRPINS = ['T7 Switchback 1', 'T8 Switchback 2', 'T14 Valley hairp
 // exactly on the wall line the physics uses (out = 0), so what you hit is what you see.
 //   out: metres away from the road, up: metres above the road edge. Pairs of points make faces.
 export const EDGE_KINDS = ['rail', 'retain', 'parapet', 'drystone', 'gabion', 'brickwall', 'banner'];
+// (kind ids 6-8 are the banner's faces; the temple square's platform is kind 9)
+export const PLATFORM_KIND = 9;
 // His call (Dec 20): the plain roadside walls (retaining walls, hairpin parapets, dry-stone walls, gabions) become
 // racing banners with the game's name. Same place, same wall line, so the car still can't leave the road there.
 // The metal crash rails and the city's walls (stand-ins for houses) stay.
@@ -43,6 +45,8 @@ export const PROFILES = {
   gabion: [[E(0, -0.3), E(0, 1.0)], [E(0, 1.0), E(1.0, 1.0)], [E(1.0, 1.0), E(1.0, -0.3)]],
   // the city's walls stand in for houses until the buildings layer: brick on a stone plinth, stone cap
   brickwall: [[E(0, -0.3), E(0, 3.0)], [E(0, 3.0), E(-0.04, 3.06)], [E(-0.04, 3.06), E(-0.04, 3.16)], [E(-0.04, 3.16), E(0.44, 3.16)], [E(0.44, 3.16), E(0.44, -0.3)]],
+  // the temple square's raised platform (layer 6): a brick face 45 cm high, its stone top running back under the temple
+  platform: [[E(0, -0.3), E(0, 0.45)], [E(0, 0.45), E(12.0, 0.45)]],
   // printed banner on a thin board: the printed face toward the road, a plain top and back
   banner: [[E(0, -0.3), E(0, 1.05)], [E(0, 1.05), E(0.05, 1.05)], [E(0.05, 1.05), E(0.05, -0.3)]],
 };
@@ -83,7 +87,10 @@ function cleanRuns(kinds, min, only = null) {
 
 // ---------------------------------------------------------------- what goes where
 // Per point: surface weights for the painter, and the edge kind on each side.
-export function roadPlan(track, heightAt) {
+// houses (optional): houses.js's cover, { 1: [...], -1: [...] } = 1 where a house front stands on that point's wall
+// line. There the edge is the house itself ('none' here); city points with no house (the thinning-out toward the
+// city's ends) take the barrier of the road beyond the city on that side. Without houses: the old brick walls.
+export function roadPlan(track, heightAt, houses = null) {
   const P = track.points, n = P.length;
   const one = (f) => smoothLoop(P.map((p) => (f(p) ? 1 : 0)), 15);   // same 15 m blend as the grip in track.js
   const w = {
@@ -96,7 +103,7 @@ export function roadPlan(track, heightAt) {
   // which side of a mountain road falls away: compare the land 25 m past the wall with the road edge
   const side = (sgn) => {
     const kinds = P.map((q) => {
-      if (q.section === 'city') return 'brickwall';
+      if (q.section === 'city') return houses ? 'city' : 'brickwall';
       if (q.section === 'river') return 'drystone';
       if (!heightAt) return 'rail';
       const d = sgn * (q.wall + 25), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d;
@@ -113,6 +120,19 @@ export function roadPlan(track, heightAt) {
     }
     // gabions on the ford banks: the ford and 25 m either side
     for (let i = 0; i < n; i++) if (P[i].ford) for (let k = -25; k <= 25; k++) kinds[(i + k + n) % n] = 'gabion';
+    if (houses) {   // city: the house where there is one, else the nearest barrier beyond the city (rail or banner)
+      const was = kinds.slice();
+      for (let i = 0; i < n; i++) {
+        if (was[i] !== 'city') continue;
+        if (houses[sgn][i] === 2) { kinds[i] = 'platform'; continue; }   // the temple square's raised platform
+        if (houses[sgn][i]) { kinds[i] = 'none'; continue; }
+        for (let k = 1; k < n; k++) {
+          const a = was[(i + k) % n], b = was[(i - k + n) % n];
+          if (b !== 'city') { kinds[i] = b; break; }
+          if (a !== 'city') { kinds[i] = a; break; }
+        }
+      }
+    }
     return kinds;
   };
   // where each barrier stands is decided by the old kinds (leftWas/rightWas); the plain walls among them are drawn as banners
@@ -172,12 +192,13 @@ export function buildEdges(track, plan) {
       const i0 = (start + c) % n; let len = 1;
       while (len < n && kinds[(i0 + len) % n] === kinds[i0]) len++;
       const k = kinds[i0], prof = PROFILES[k], kid = EDGE_KINDS.indexOf(k);
+      if (k === 'none') { c += len; continue; }      // a house stands here: it is the edge
       const last = len === n ? len : len + 1 > n ? n : len;   // reach into the next run's first point: no gap
       for (let r = 0; r <= last; r++) cover[sgn][(i0 + r) % n] = 1;
       const segs = prof.flatMap((line, li) => line.slice(1).map((b, j) => [line[j], b, li]));
       for (const [a, b, li] of segs) {
         // banners: 6 printed face on the left, 8 printed face on the right (its print runs the other way), 7 top and back
-        const kidSeg = k !== 'banner' ? kid : li > 0 ? 7 : sgn > 0 ? 6 : 8;
+        const kidSeg = k === 'platform' ? PLATFORM_KIND : k !== 'banner' ? kid : li > 0 ? 7 : sgn > 0 ? 6 : 8;
         // the face's normal in the cross-section: the profile runs clockwise (up the road face, over, down the back)
         const dO = b[0] - a[0], dU = b[1] - a[1], L = Math.hypot(dO, dU) || 1;
         const nOut = -dU / L, nUp = dO / L;

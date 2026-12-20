@@ -42,6 +42,17 @@ export function makeViews(track, heightAt) {
     '11_alley': chase(T.T16 + 20),
     '12_rail_close': (() => { const s0 = T.T13 + 60, pos = pointAt(s0, -3.5); pos[1] += 1.4;
       return { carS: Math.round(s0 + 25), cam: { pos, target: pointAt(s0 + 30, -7.5), fov: 60 } }; })(),
+    // new for layer 6: the houses. Down the main street, a close look at the fronts, the city from above, and the
+    // thinning-out where the mountain road comes in (T15) and where the city ends (T1 Gate)
+    '13_main_street': chase(330),
+    '14_house_fronts': (() => { const s0 = 260, pos = pointAt(s0, -2.5); pos[1] += 1.5;
+      return { carS: Math.round(s0 - 12), cam: { pos, target: pointAt(s0 + 14, 6.5), fov: 60 } }; })(),
+    '15_city_from_above': (() => { const pos = pointAt(250, -70); pos[1] += 45;
+      return { carS: 250, cam: { pos, target: pointAt(380, 8), fov: 55 } }; })(),
+    '16_city_gate_in': chase(T.T15 - 40),
+    '17_gate_out': chase(T.T1 - 70),
+    '18_temple': (() => { const s0 = T.T18 + 18, pos = pointAt(s0 - 6, -4); pos[1] += 1.6;
+      return { carS: Math.round(s0 - 14), cam: { pos, target: pointAt(s0 + 6, 16), fov: 62 } }; })(),
     // new for layer 3: straight down on open ground beside the road (does a ground texture repeat in a grid?)
     '10_ground_from_above': (() => { const p = pointAt(140, -160); const g = heightAt(p[0], -p[2]) - BASE;
       return { carS: null, cam: { pos: [p[0], g + 45, p[2]], target: [p[0] + 0.01, g, p[2] - 0.5], fov: 60 } }; })(),

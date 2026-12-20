@@ -232,6 +232,10 @@ ${COMMON}`)
     if (v < 0.0) alb = vec3(0.02);                       // below the road edge: the board's dark foot
     if (kind == 7 || top > 0.5) alb = vec3(0.05, 0.05, 0.055);   // plain back and top
     rough = 0.55; nt = vec2(0.0); metal = 0.0;
+  } else if (kind == 9) {     // the temple square's platform (layer 6): brick face, worn stone flags on top
+    vec4 Br = pgRead(edAlb, uv / edTile[1], 1.0, k), BrN = pgRead(edNrm, uv / edTile[1], 1.0, k);
+    alb = pgLinear(Br.rgb) * 0.85; rough = Br.a; nt = BrN.rg * 2.0 - 1.0;
+    if (top > 0.5) { vec4 B = pgRead(edAlb, uv / (edTile[0] * 3.0), 0.0, k + 0.2); alb = mix(pgLinear(B.rgb), vec3(0.30, 0.27, 0.24), 0.55); nt *= 0.6; rough = 0.85; }
   } else {                    // city wall: red brick, stone plinth up to 40 cm, stone cap
     vec4 Br = pgRead(edAlb, uv / edTile[1], 1.0, k), BrN = pgRead(edNrm, uv / edTile[1], 1.0, k);
     alb = pgLinear(Br.rgb); rough = Br.a; nt = BrN.rg * 2.0 - 1.0;
@@ -272,8 +276,8 @@ function bannerText() {
 }
 
 // ---------------------------------------------------------------- build and add to the scene
-export async function loadRoad({ scene, track, heightAt, dir = './road/' }) {
-  const plan = roadPlan(track, heightAt);
+export async function loadRoad({ scene, track, heightAt, houses = null, dir = './road/' }) {
+  const plan = roadPlan(track, heightAt, houses);
   const [ra, rn, ea, en] = await Promise.all([
     arrayTexture(ROAD_TEX.map((t) => `${dir}${t}_albedo.${TEX_EXT(t)}`), 1024),
     arrayTexture(ROAD_TEX.map((t) => `${dir}${t}_normal.${TEX_EXT(t)}`), 1024),

@@ -1,0 +1,18 @@
+{
+  "note": "The Newari house kit: what tools/houses/make_house_kit.py builds in Blender. Sizes in metres. ground: shop (wooden shutters), door (plank door and two small windows), shop2 (two shop bays). upper: tiki (lattice windows), bay (a wide bay window on the middle floor), three (a three-part window). roof: gable (tiles, deep eaves on carved struts) or flat (a 2000s concrete house with a parapet).",
+  "depth": 8.0,
+  "variants": [
+    { "id": "h01", "width": 4.4, "storeys": 3, "ground": "door",  "upper": "tiki",  "roof": "gable" },
+    { "id": "h02", "width": 5.0, "storeys": 4, "ground": "shop",  "upper": "tiki",  "roof": "gable" },
+    { "id": "h03", "width": 5.6, "storeys": 3, "ground": "shop",  "upper": "three", "roof": "gable" },
+    { "id": "h04", "width": 6.2, "storeys": 4, "ground": "door",  "upper": "bay",   "roof": "gable" },
+    { "id": "h05", "width": 6.8, "storeys": 3, "ground": "shop2", "upper": "tiki",  "roof": "gable" },
+    { "id": "h06", "width": 7.4, "storeys": 4, "ground": "shop2", "upper": "bay",   "roof": "gable" },
+    { "id": "h07", "width": 5.2, "storeys": 2, "ground": "door",  "upper": "tiki",  "roof": "gable" },
+    { "id": "h08", "width": 6.0, "storeys": 3, "ground": "shop",  "upper": "bay",   "roof": "gable" },
+    { "id": "h09", "width": 4.8, "storeys": 4, "ground": "shop",  "upper": "three", "roof": "gable" },
+    { "id": "h10", "width": 8.0, "storeys": 3, "ground": "shop2", "upper": "three", "roof": "gable" },
+    { "id": "m01", "width": 5.4, "storeys": 4, "ground": "shop",  "upper": "plain", "roof": "flat" },
+    { "id": "m02", "width": 6.6, "storeys": 3, "ground": "shop2", "upper": "plain", "roof": "flat" }
+  ]
+}

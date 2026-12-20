@@ -1,0 +1,181 @@
+{
+ "depth": 8.0,
+ "facade": 0.45,
+ "plinth": 0.35,
+ "tile": {
+  "W": 2.2,
+  "T": 3.0,
+  "D": 1.5,
+  "P": 1.6,
+  "R": 2.0,
+  "S": 2.0,
+  "L": 0.5,
+  "K": 4.0,
+  "F": 2.0,
+  "G": 1.0
+ },
+ "slots": [
+  "W",
+  "T",
+  "D",
+  "P",
+  "R",
+  "S",
+  "L",
+  "K",
+  "F",
+  "G"
+ ],
+ "variants": [
+  {
+   "id": "h01",
+   "width": 4.4,
+   "storeys": 3,
+   "ground": "door",
+   "upper": "tiki",
+   "roof": "gable",
+   "height": 7.05,
+   "tris": 398,
+   "trisFar": 56
+  },
+  {
+   "id": "h02",
+   "width": 5.0,
+   "storeys": 4,
+   "ground": "shop",
+   "upper": "tiki",
+   "roof": "gable",
+   "height": 9.35,
+   "tris": 578,
+   "trisFar": 76
+  },
+  {
+   "id": "h03",
+   "width": 5.6,
+   "storeys": 3,
+   "ground": "shop",
+   "upper": "three",
+   "roof": "gable",
+   "height": 7.05,
+   "tris": 400,
+   "trisFar": 58
+  },
+  {
+   "id": "h04",
+   "width": 6.2,
+   "storeys": 4,
+   "ground": "door",
+   "upper": "bay",
+   "roof": "gable",
+   "height": 9.35,
+   "tris": 654,
+   "trisFar": 84
+  },
+  {
+   "id": "h05",
+   "width": 6.8,
+   "storeys": 3,
+   "ground": "shop2",
+   "upper": "tiki",
+   "roof": "gable",
+   "height": 7.05,
+   "tris": 638,
+   "trisFar": 80
+  },
+  {
+   "id": "h06",
+   "width": 7.4,
+   "storeys": 4,
+   "ground": "shop2",
+   "upper": "bay",
+   "roof": "gable",
+   "height": 9.35,
+   "tris": 796,
+   "trisFar": 100
+  },
+  {
+   "id": "h07",
+   "width": 5.2,
+   "storeys": 2,
+   "ground": "door",
+   "upper": "tiki",
+   "roof": "gable",
+   "height": 4.75,
+   "tris": 358,
+   "trisFar": 50
+  },
+  {
+   "id": "h08",
+   "width": 6.0,
+   "storeys": 3,
+   "ground": "shop",
+   "upper": "bay",
+   "roof": "gable",
+   "height": 7.05,
+   "tris": 510,
+   "trisFar": 72
+  },
+  {
+   "id": "h09",
+   "width": 4.8,
+   "storeys": 4,
+   "ground": "shop",
+   "upper": "three",
+   "roof": "gable",
+   "height": 9.35,
+   "tris": 502,
+   "trisFar": 68
+  },
+  {
+   "id": "h10",
+   "width": 8.0,
+   "storeys": 3,
+   "ground": "shop2",
+   "upper": "three",
+   "roof": "gable",
+   "height": 7.05,
+   "tris": 528,
+   "trisFar": 68
+  },
+  {
+   "id": "m01",
+   "width": 5.4,
+   "storeys": 4,
+   "ground": "shop",
+   "upper": "plain",
+   "roof": "flat",
+   "height": 9.35,
+   "tris": 648,
+   "trisFar": 98
+  },
+  {
+   "id": "m02",
+   "width": 6.6,
+   "storeys": 3,
+   "ground": "shop2",
+   "upper": "plain",
+   "roof": "flat",
+   "height": 7.05,
+   "tris": 602,
+   "trisFar": 100
+  }
+ ],
+ "temples": [
+  {
+   "id": "p3",
+   "tiers": 3,
+   "half": 4.6,
+   "height": 13.88,
+   "tris": 958,
+   "trisFar": 186
+  },
+  {
+   "id": "p2",
+   "tiers": 2,
+   "half": 3.6,
+   "height": 10.95,
+   "tris": 626,
+   "trisFar": 118
+  }
+ ]
+}

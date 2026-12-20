@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MX5_ND2 } from './cars/mx5_nd2.js';
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { makeTrack, trackStep, placeOnGrid, START_FINISH_AT } from './track.js';
-import { clearShare, nextShare, offWalls } from './camera.js';
+import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight } from './light.js';
 import { TIME } from './sun.js';
@@ -16,6 +16,8 @@ import { makeSolids } from './solids.js';
 import { loadRoad } from './roadmat.js';
 import { computeSigns, buildSignMeshes } from './signs.js';
 import { createMiniMap } from './minimap.js';
+import { loadHouses } from './housemat.js';
+import { houseLookup } from './houses.js';
 
 const SPEC = MX5_ND2;
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
@@ -44,7 +46,11 @@ const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain('
 if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
-const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, track, baked }) : null;
+// layer 6: the city's Newari houses (houses/, made in Blender), standing on the city's wall line; ?houses=off shows the old walls
+const houses = baked && params.get('road') !== 'grey' && params.get('houses') !== 'off' ? await loadHouses({ scene, track, heightAt: baked.heightAt }) : null;
+if (houses) addCameraBlocker(houses.solid);       // the chase camera stops short of a house (camera.js)
+window.__houses = houses;
+const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, track, baked, inHouse: houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null }) : null;
 window.__veg = veg;
 // tree trunks and big stones are solid for the car (solids.js: the same placement the trees and stones are drawn from)
 if (veg) track.solids = makeSolids(veg.world, veg.seed);
@@ -71,7 +77,7 @@ for (const p of world.parts) {
   mesh.receiveShadow = !p.noFog; mesh.castShadow = !p.noFog && !/^(road|verge|start|water)/.test(p.name);
   scene.add(mesh);
 }
-const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt }) : null;
+const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? houses.plan.cover : null }) : null;
 window.__road = road5;
 // curve signboards before the turns (signs.js), just outside the walls: nothing the car can hit; ?signs=off hides them
 const signs = computeSigns(track);
@@ -163,11 +169,12 @@ function setPass(pass) {           // '' normal, 'nosun' the sun switched off, '
   light.setTime({});               // (puts the sun's strength back)
   // trees' leaf cards and far cards need their own cut-out shaders, which the depth and ground passes replace:
   // leave the trees out of those two passes (the eyes measure the light and the land there, not the trees)
-  scene.traverse((o) => { if (/^tree-/.test(o.name)) o.visible = !(pass === 'depth' || pass === 'ground' || pass === 'road'); });
+  const mask = pass === 'ground' || pass === 'road' || pass === 'houses';
+  scene.traverse((o) => { if (/^tree-/.test(o.name)) o.visible = !(pass === 'depth' || mask); });
   if (pass === 'nosun') light.sun.intensity = 0;
   scene.overrideMaterial = pass === 'depth' ? depthMat : null;
-  if (pass === 'ground' || pass === 'road') {   // the land (tools/ground_eye.py) or the road (tools/road/road_eye.py) white, all else black
-    const want = pass === 'ground' ? /^terrain/ : /^road-layer5$/;
+  if (mask) {   // the land (tools/ground_eye.py), the road (tools/road/road_eye.py) or the houses (tools/houses/house_eye.py) white, all else black
+    const want = pass === 'ground' ? /^terrain/ : pass === 'road' ? /^road-layer5$/ : /^houses-/;
     scene.traverse((o) => { if (o.isMesh && o !== light.sky) o.material = want.test(o.name) ? groundMask.on : groundMask.off; });
     light.sky.visible = false; scene.background = new THREE.Color(0, 0, 0); renderer.toneMapping = THREE.NoToneMapping;
     return;
@@ -184,7 +191,7 @@ const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 new GLTFLoader().load('./car_v3.glb', (gltf) => {
   model = gltf.scene;
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  if (params.get('pass') === 'ground' || params.get('pass') === 'road') model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
+  if (['ground', 'road', 'houses'].includes(params.get('pass'))) model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
   body = model.getObjectByName('Car_Body');
   for (const tag of ['FL', 'FR', 'RL', 'RR']) {
     wheels[tag] = { steer: model.getObjectByName(`Wheel_${tag}_Steer`), spin: model.getObjectByName(`Wheel_${tag}_Spin`) };
@@ -305,6 +312,7 @@ function frame(now) {
     camera.position.set(...VIEW.cam.pos); camera.fov = VIEW.cam.fov; camera.updateProjectionMatrix();
     camera.lookAt(...VIEW.cam.target);
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
+    if (houses) houses.update(camera);
     light.update(camera, 100);
     renderer.render(scene, camera);
     if (model && ++shotFrames === 4) window.__shotReady = true;
@@ -321,6 +329,7 @@ function frame(now) {
   placeModel(dt);
   moveCamera(dt);
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
+  if (houses) houses.update(camera);
   light.update(camera, now / 1000);
   hud();
   if (miniMap) miniMap.draw(car, trackState.loc.s, dt);
