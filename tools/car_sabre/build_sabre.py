@@ -1,4 +1,4 @@
-"""Kestrel v1: Peregrine's AWD sports sedan, built in Blender from a plan file (kestrel_v1.json).
+"""Sabre WRS v1: Peregrine's AWD sports sedan, built in Blender from a plan file (sabre_wrs_v1.json).
 
 Inspired by the current Subaru WRX (VB) proportions and real sizes, with our own design: twin-blade
 headlights, a trapezoid lower intake and a slim upper slot (no hexagon grille), a full-width rear light
@@ -17,12 +17,15 @@ Method (open-blend-eye's car pipeline, car.py step 52, carried into real geometr
 6. plain glTF-friendly materials (clear-coat paint, tinted glass, lenses, rubber), then GLB export
    with the same node names the game uses for car_v3 (Car, Car_Body, Wheel_XX_Steer/_Spin).
 
-    python build_kestrel.py kestrel_v1.json --blend kestrel_v1.blend --glb kestrel_v1.glb
+    python build_sabre.py sabre_wrs_v1.json --blend sabre_wrs_v1.blend --glb sabre_wrs_v1.glb
 """
 
 import json
 import math
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bpy  # noqa: I001
 import bmesh
@@ -139,10 +142,10 @@ def shell_object(L, levels):
             e = bm.edges.get((a[k], b[k]))
             if e:
                 e[cl] = 0.7
-    me = bpy.data.meshes.new("Kestrel_Shell")
+    me = bpy.data.meshes.new("Sabre_Shell")
     bm.to_mesh(me)
     bm.free()
-    ob = link(bpy.data.objects.new("Kestrel_Shell", me))
+    ob = link(bpy.data.objects.new("Sabre_Shell", me))
     m = ob.modifiers.new("smooth", "SUBSURF")
     m.levels = m.render_levels = levels
     m.use_creases = True
@@ -323,6 +326,9 @@ class Fields:
                     line_d(a0, a1, mid), line_d(c0, c1, mid), ay - (rhw + 0.03), k=0.014)
         b0, b1 = c["b_pillar"]
         side = smin(side, smax(b0 - x, x - b1, k=0.004), k=0.006)
+        if "c_divider" in c:
+            d0, d1 = c["c_divider"]
+            side = smin(side, smax(d0 - x, x - d1, k=0.004), k=0.006)
         ws = c["windscreen"]
         wsd = smin(ws["base"] - x, x - ws["top"], (rhw - ws["side_margin"]) - ay, z - (belt + 0.04), k=0.03)
         bl = c["backlight"]
@@ -338,6 +344,9 @@ class Fields:
         band = smax(g - 0.032, -g - 0.001, (belt + 0.004) - z, -side - 0.0, k=0.003)
         b0, b1 = self.c["b_pillar"]
         bp = smax(b0 - 0.01 - x, x - b1 - 0.01, (belt + 0.004) - z, -side, (z - (self.L.zr(x) - 0.05)), k=0.003)
+        if "c_divider" in self.c:
+            d0, d1 = self.c["c_divider"]
+            bp = np.minimum(bp, smax(d0 - 0.01 - x, x - d1 - 0.01, (belt + 0.004) - z, -side, (z - (self.L.zr(x) - 0.05)), k=0.003))
         belt_strip = smax((belt - 0.012) - z, z - (belt + 0.03), self.c["windows"]["c_base"] - x - 0.05,
                           x - (self.c["windows"]["a_base"] + 0.02), -side, k=0.003)
         return np.minimum(np.minimum(band, bp), belt_strip)
@@ -417,15 +426,20 @@ class Fields:
     def taillamp(self, P):
         x, y, z = self.xyz(P)
         ay = np.abs(y)
-        bar = smax(0.913 - z, z - 0.933, ay - 0.62, x + 2.33, k=0.004)
-        corner_h = smax(0.915 - z, z - 0.985, 0.50 - ay, x + 2.06, k=0.008)
-        corner_v = smax(0.83 - z, z - 0.985, 0.70 - ay, x + 2.20, k=0.008)
+        bar = smax(0.925 - z, z - 0.950, ay - 0.62, x + 2.33, k=0.004)
+        corner_h = smax(0.905 - z, z - 1.002, 0.46 - ay, x + 2.04, k=0.008)
+        corner_v = smax(0.80 - z, z - 1.002, 0.66 - ay, x + 2.16, k=0.008)
         corner = np.minimum(corner_h, corner_v)
         return np.minimum(bar, corner)
 
+    def tail_band(self, P):
+        """Gloss black band across the tail that holds the light bar."""
+        x, y, z = self.xyz(P)
+        return smax(0.895 - z, z - 0.975, np.abs(y) - 0.56, x + 2.25, k=0.006)
+
     def diffuser(self, P):
         x, y, z = self.xyz(P)
-        return smax(z - 0.37, x + 2.02, np.abs(y) - 0.78, k=0.02)
+        return smax(z - 0.40, x + 2.02, np.abs(y) - 0.78, k=0.02)
 
     def plate_r(self, P):
         x, y, z = self.xyz(P)
@@ -465,32 +479,32 @@ def principled(name, col, rough, metal=0.0, coat=0.0, alpha=1.0, emit=None, emit
 
 def materials(spec):
     return {
-        "paint": principled("Kestrel_Paint", spec["paint"], 0.32, metal=0.25, coat=1.0),
-        "jamb": principled("Kestrel_Jamb", "#2a070c", 0.55),
-        "trim": principled("Kestrel_GlossBlack", "#0b0b0c", 0.18, coat=0.6),
-        "plastic": principled("Kestrel_BlackPlastic", "#141416", 0.78),
-        "glass": principled("Kestrel_Glass", "#0e1215", 0.02, alpha=0.38),
-        "lens": principled("Kestrel_LensClear", "#cfd6dc", 0.03, alpha=0.22),
-        "lens_red": principled("Kestrel_LensRed", "#6a0408", 0.05, alpha=0.75),
-        "housing": principled("Kestrel_LampHousing", "#3a3c40", 0.2, metal=1.0),
-        "led": principled("Kestrel_LED", "#f4f6ff", 0.2, emit="#eef3ff", emit_strength=4.0),
-        "amber": principled("Kestrel_Amber", "#b8620c", 0.2, emit="#ff8a10", emit_strength=0.0),
-        "red_led": principled("Kestrel_RedLED", "#7a0306", 0.2, emit="#ff1010", emit_strength=1.5),
-        "chrome": principled("Kestrel_Chrome", "#d9d9db", 0.07, metal=1.0),
-        "dark_chrome": principled("Kestrel_DarkChrome", "#46484c", 0.15, metal=1.0),
-        "tyre": principled("Kestrel_Tyre", "#141414", 0.86),
-        "rim": principled("Kestrel_Rim", spec["rim"], 0.3, metal=1.0, coat=0.4),
-        "disc": principled("Kestrel_Disc", "#6d6d6d", 0.42, metal=1.0),
-        "caliper": principled("Kestrel_Caliper", spec["caliper"], 0.3, metal=0.6, coat=0.6),
-        "liner": principled("Kestrel_Liner", "#0d0d0d", 0.9),
-        "interior": principled("Kestrel_Interior", "#1b1b1c", 0.75),
-        "seat": principled("Kestrel_Seat", "#232325", 0.85),
-        "seat_accent": principled("Kestrel_SeatAccent", "#6e1a22", 0.8),
-        "badge": principled("Kestrel_BadgeBlank", "#a9acb1", 0.35, metal=1.0),
-        "mesh": principled("Kestrel_GrilleMesh", "#0a0a0b", 0.5),
-        "mirror": principled("Kestrel_MirrorGlass", "#e6e6e6", 0.02, metal=1.0),
-        "screen": principled("Kestrel_Screen", "#05070a", 0.08, emit="#203040", emit_strength=0.3),
-        "plate": principled("Kestrel_Plate", "#d8d8d4", 0.5),
+        "paint": principled("Sabre_Paint", spec["paint"], 0.32, metal=0.25, coat=1.0),
+        "jamb": principled("Sabre_Jamb", "#2a070c", 0.55),
+        "trim": principled("Sabre_GlossBlack", "#0b0b0c", 0.18, coat=0.6),
+        "plastic": principled("Sabre_BlackPlastic", "#141416", 0.78),
+        "glass": principled("Sabre_Glass", "#0e1215", 0.02, alpha=0.38),
+        "lens": principled("Sabre_LensClear", "#cfd6dc", 0.03, alpha=0.22),
+        "lens_red": principled("Sabre_LensRed", "#6a0408", 0.05, alpha=0.75),
+        "housing": principled("Sabre_LampHousing", "#3a3c40", 0.2, metal=1.0),
+        "led": principled("Sabre_LED", "#f4f6ff", 0.2, emit="#eef3ff", emit_strength=4.0),
+        "amber": principled("Sabre_Amber", "#b8620c", 0.2, emit="#ff8a10", emit_strength=0.0),
+        "red_led": principled("Sabre_RedLED", "#7a0306", 0.2, emit="#ff1010", emit_strength=1.5),
+        "chrome": principled("Sabre_Chrome", "#d9d9db", 0.07, metal=1.0),
+        "dark_chrome": principled("Sabre_DarkChrome", "#46484c", 0.15, metal=1.0),
+        "tyre": principled("Sabre_Tyre", "#141414", 0.86),
+        "rim": principled("Sabre_Rim", spec["rim"], 0.3, metal=1.0, coat=0.4),
+        "disc": principled("Sabre_Disc", "#6d6d6d", 0.42, metal=1.0),
+        "caliper": principled("Sabre_Caliper", spec["caliper"], 0.3, metal=0.6, coat=0.6),
+        "liner": principled("Sabre_Liner", "#0d0d0d", 0.9),
+        "interior": principled("Sabre_Interior", "#1b1b1c", 0.75),
+        "seat": principled("Sabre_Seat", "#232325", 0.85),
+        "seat_accent": principled("Sabre_SeatAccent", "#6e1a22", 0.8),
+        "badge": principled("Sabre_BadgeBlank", "#a9acb1", 0.35, metal=1.0),
+        "mesh": principled("Sabre_GrilleMesh", "#0a0a0b", 0.5),
+        "mirror": principled("Sabre_MirrorGlass", "#e6e6e6", 0.02, metal=1.0),
+        "screen": principled("Sabre_Screen", "#05070a", 0.08, emit="#203040", emit_strength=0.3),
+        "plate": principled("Sabre_Plate", "#d8d8d4", 0.5),
     }
 
 
@@ -664,7 +678,7 @@ def build_body(L, mats, coll):
     shell = shell_object(L, spec.get("subdiv", 2))
     src = shell.copy()
     src.data = shell.data.copy()
-    src.name = "Kestrel_NormalSource"
+    src.name = "Sabre_NormalSource"
     bm = bmesh.new()
     bm.from_mesh(shell.data)
     part = bm.faces.layers.int.new("part")
@@ -691,10 +705,12 @@ def build_body(L, mats, coll):
     paint_region(bm, F.corner_intake, MI["plastic"], part, (6,))
     paint_region(bm, F.lip_f, MI["plastic"], part, (6,))
     paint_region(bm, F.diffuser, MI["plastic"], part, (7,))
+    paint_region(bm, F.tail_band, MI["trim"], part, (0, 5))
     paint_region(bm, F.sill, MI["plastic"], part, (0, 2, 3))
     paint_region(bm, F.plate_r, MI["trim"], part, (7,))
 
     # split into objects
+    c_div = spec.get("c_divider")
     groups = {}
     for f in bm.faces:
         groups.setdefault(f[part], []).append(f)
@@ -725,6 +741,12 @@ def build_body(L, mats, coll):
                 continue
             cen = sum((f.calc_center_median() for f in isl), Vector()) / len(isl)
             name = PARTS[pid]
+            if pid == 1 and c_div is not None and abs(cen.y) > 0.3 and cen.x < sum(c_div) / 2:
+                name = "Glass_Quarter" + ("_L" if cen.y > 0 else "_R")
+                while name in objs:
+                    name += "_2"
+                objs[name] = bm_from_faces(sub, isl)
+                continue
             if pid in (2, 3, 8, 9) or (pid == 1 and abs(cen.y) > 0.3):
                 name += "_L" if cen.y > 0 else "_R"
             if pid == 1:
@@ -761,12 +783,12 @@ def build_body(L, mats, coll):
             for f in pbm.faces:
                 f.material_index = MI["lens_red"]
             offset_along_normals(pbm, -0.002)
-        ob = bm_to_object(pbm, "Kestrel_" + name, mats, coll)
+        ob = bm_to_object(pbm, "Sabre_" + name, mats, coll)
         transfer_normals(ob, src)
         pbm.free()
         out[name] = ob
         if flange is not None:
-            fo = bm_to_object(flange, "Kestrel_" + name + "_Edge", mats, coll, smooth=False)
+            fo = bm_to_object(flange, "Sabre_" + name + "_Edge", mats, coll, smooth=False)
             flange.free()
             out[name + "_Edge"] = fo
     out["_src"] = src
@@ -803,9 +825,9 @@ def lamp_internals(objs, mats, coll, F):
             def tail_led(P):
                 x, y, z = P[:, 0], P[:, 1], P[:, 2]
                 ay = np.abs(y)
-                bar = smax(0.917 - z, z - 0.929, ay - 0.60, k=0.002)
-                hook = smax(0.955 - z, z - 0.967, 0.52 - ay, k=0.002)
-                vert = smax(0.85 - z, z - 0.967, 0.725 - ay, ay - 0.745, k=0.002)
+                bar = smax(0.932 - z, z - 0.943, ay - 0.60, k=0.002)
+                hook = smax(0.975 - z, z - 0.988, 0.48 - ay, k=0.002)
+                vert = smax(0.82 - z, z - 0.988, 0.69 - ay, ay - 0.71, k=0.002)
                 return np.minimum(np.minimum(bar, hook), vert)
             paint_region(bm, tail_led, MI["red_led"])
         h = bm_to_object(bm, ob.name.replace("Lamp", "Lamp").replace("_Lens", "") + "_Inner", mats, coll)
@@ -841,7 +863,7 @@ def arch_tubs(L, mats, coll):
             verts.append((ax, s * yin, zc + R * math.sin(th0)))
             for i in range(n - 1):
                 faces.append((ci, 2 * i, 2 * i + 2))
-            ob = mesh_object(f"Kestrel_ArchLiner_{tag}{'L' if s > 0 else 'R'}", verts, faces, mats["liner"], coll)
+            ob = mesh_object(f"Sabre_ArchLiner_{tag}{'L' if s > 0 else 'R'}", verts, faces, mats["liner"], coll)
             obs.append(ob)
     return obs
 
@@ -882,7 +904,7 @@ def arch_cladding(L, bvh, mats, coll):
                 for k in range(m - 1):
                     a_, b_ = i * m + k, (i + 1) * m + k
                     faces.append((a_, a_ + 1, b_ + 1, b_) if s > 0 else (a_, b_, b_ + 1, a_ + 1))
-            ob = mesh_object(f"Kestrel_ArchFlare_{tag}{'L' if s > 0 else 'R'}", verts, faces, mats["plastic"], coll, smooth=True)
+            ob = mesh_object(f"Sabre_ArchFlare_{tag}{'L' if s > 0 else 'R'}", verts, faces, mats["plastic"], coll, smooth=True)
             obs.append(ob)
     return obs
 
@@ -906,7 +928,7 @@ def sill_cladding(L, bvh, mats, coll):
             for k in range(m - 1):
                 a_, b_ = i * m + k, (i + 1) * m + k
                 faces.append((a_, b_, b_ + 1, a_ + 1) if s > 0 else (a_, a_ + 1, b_ + 1, b_))
-        obs.append(mesh_object(f"Kestrel_SillCladding_{'L' if s > 0 else 'R'}", verts, faces, mats["plastic"], coll, smooth=True))
+        obs.append(mesh_object(f"Sabre_SillCladding_{'L' if s > 0 else 'R'}", verts, faces, mats["plastic"], coll, smooth=True))
     return obs
 
 
@@ -934,7 +956,7 @@ def hood_scoop(L, bvh, mats, coll):
     for j in range(nv - 1):
         for i in range(nu - 1):
             faces.append((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
-    top = mesh_object("Kestrel_HoodScoop", verts, faces, mats["paint"], coll, smooth=True)
+    top = mesh_object("Sabre_HoodScoop", verts, faces, mats["paint"], coll, smooth=True)
     # the dark openings, either side of the rib
     for s in (1, -1):
         yv = []
@@ -945,7 +967,7 @@ def hood_scoop(L, bvh, mats, coll):
             za, zb_ = hit0.z, hit1.z
             q = [(x0 + 0.003, ys[0], za + 0.006), (x0 + 0.003, ys[1], zb_ + 0.006),
                  (x0 + 0.003, ys[1], zb_ + 0.052), (x0 + 0.003, ys[0], za + 0.052)]
-            mesh_object(f"Kestrel_ScoopMesh_{'L' if s > 0 else 'R'}", q, [(0, 1, 2, 3)], mats["mesh"], coll)
+            mesh_object(f"Sabre_ScoopMesh_{'L' if s > 0 else 'R'}", q, [(0, 1, 2, 3)], mats["mesh"], coll)
     return top
 
 
@@ -958,26 +980,26 @@ def mirrors_handles(L, bvh, mats, coll):
         zb = float(L.belt(xa - 0.08))
         hit, _ = ray_surface(bvh, (xa - 0.10, s * 1.4, zb - 0.05), (0, -s, 0))
         y0 = hit.y if hit is not None else s * 0.86
-        hous = ellipsoid(f"Kestrel_Mirror_{sfx}", (xa - 0.14, y0 + s * 0.105, zb + 0.07), (0.075, 0.10, 0.055), mats["paint"], coll=coll)
+        hous = ellipsoid(f"Sabre_Mirror_{sfx}", (xa - 0.14, y0 + s * 0.105, zb + 0.07), (0.075, 0.10, 0.055), mats["paint"], coll=coll)
         # flatten the back into a wedge
         for v in hous.data.vertices:   # local space: squash the front half into a wedge nose
             if v.co.x > 0:
                 v.co.x *= 0.45
-        cap = ellipsoid(f"Kestrel_MirrorCap_{sfx}", (xa - 0.125, y0 + s * 0.105, zb + 0.07), (0.062, 0.098, 0.053), mats["trim"], coll=coll)
+        cap = ellipsoid(f"Sabre_MirrorCap_{sfx}", (xa - 0.125, y0 + s * 0.105, zb + 0.07), (0.062, 0.098, 0.053), mats["trim"], coll=coll)
         for v in cap.data.vertices:    # local space: the black cap is the top half only
             if v.co.z < 0.01:
                 v.co.z = 0.01 + (v.co.z - 0.01) * 0.15
             if v.co.x > 0:
                 v.co.x *= 0.45
-        gl = box(f"Kestrel_MirrorGlass_{sfx}", (xa - 0.193, y0 + s * 0.105, zb + 0.068), (0.003, 0.082, 0.04), mats["mirror"], coll)
-        stalk = box(f"Kestrel_MirrorArm_{sfx}", (xa - 0.11, y0 + s * 0.025, zb + 0.035), (0.075, 0.04, 0.035), mats["trim"], coll, bevel=0.006)
+        gl = box(f"Sabre_MirrorGlass_{sfx}", (xa - 0.193, y0 + s * 0.105, zb + 0.068), (0.003, 0.082, 0.04), mats["mirror"], coll)
+        stalk = box(f"Sabre_MirrorArm_{sfx}", (xa - 0.11, y0 + s * 0.025, zb + 0.035), (0.075, 0.04, 0.035), mats["trim"], coll, bevel=0.006)
         obs += [hous, cap, gl, stalk]
         for xd in (c["doors"]["front"] - 0.45, c["doors"]["mid"] - 0.30):
             zh = float(L.belt(xd)) - 0.085
             hit, nrm = ray_surface(bvh, (xd, s * 1.4, zh), (0, -s, 0))
             yh = hit.y if hit is not None else s * 0.88
-            hd = box(f"Kestrel_Handle_{sfx}_{'F' if xd > 0 else 'R'}", (xd, yh + s * 0.008, zh), (0.085, 0.012, 0.0125), mats["paint"], coll, bevel=0.008)
-            pocket = box(f"Kestrel_HandlePocket_{sfx}_{'F' if xd > 0 else 'R'}", (xd, yh + s * 0.001, zh), (0.092, 0.004, 0.02), mats["trim"], coll, bevel=0.004)
+            hd = box(f"Sabre_Handle_{sfx}_{'F' if xd > 0 else 'R'}", (xd, yh + s * 0.008, zh), (0.085, 0.012, 0.0125), mats["paint"], coll, bevel=0.008)
+            pocket = box(f"Sabre_HandlePocket_{sfx}_{'F' if xd > 0 else 'R'}", (xd, yh + s * 0.001, zh), (0.092, 0.004, 0.02), mats["trim"], coll, bevel=0.004)
             obs += [hd, pocket]
     return obs
 
@@ -986,9 +1008,9 @@ def small_parts(L, bvh, mats, coll):
     c = L.c
     obs = []
     # shark fin antenna
-    xf = -1.05
+    xf = -1.20
     zt = float(L.top(xf))
-    fin = ellipsoid("Kestrel_Fin", (xf, 0, zt + 0.012), (0.09, 0.024, 0.04), mats["trim"], coll=coll)
+    fin = ellipsoid("Sabre_Fin", (xf, 0, zt + 0.012), (0.09, 0.024, 0.04), mats["trim"], coll=coll)
     for v in fin.data.vertices:        # local space: flat base, raked back
         if v.co.z < 0:
             v.co.z *= 0.2
@@ -1008,7 +1030,7 @@ def small_parts(L, bvh, mats, coll):
             verts += [(p[0], p[1], p[2] - 0.006), (p[0] - 0.008, p[1], p[2] + 0.004)]
         for k in range(len(pts) - 1):
             faces.append((2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2))
-        ob = mesh_object(f"Kestrel_Wiper_{i}", verts, faces, mats["plastic"], coll)
+        ob = mesh_object(f"Sabre_Wiper_{i}", verts, faces, mats["plastic"], coll)
         sol = ob.modifiers.new("t", "SOLIDIFY")
         sol.thickness = 0.012
         apply_all(ob)
@@ -1018,31 +1040,31 @@ def small_parts(L, bvh, mats, coll):
         o = (4.0, y, z) if front else (-4.0, y, z)
         hit, _ = ray_surface(bvh, o, (-1, 0, 0) if front else (1, 0, 0), 8.0)
         return hit.x if hit is not None else (c['x_nose'] + 0.07 if front else c['x_tail'] - 0.07)
-    xt = xs_at(0.47, 0.27, False)
+    xt = xs_at(0.0, 0.45, False)
     for s in (1, -1):
         for dy in (0.42, 0.53):
-            tip = lathe(f"Kestrel_Exhaust_{'L' if s > 0 else 'R'}{int(dy * 100)}",
+            tip = lathe(f"Sabre_Exhaust_{'L' if s > 0 else 'R'}{int(dy * 100)}",
                         [(0.040, -0.16), (0.045, -0.16), (0.045, 0.0), (0.041, 0.004), (0.035, -0.03)], mats["chrome"], segs=32, coll=coll)
             tip.rotation_euler = (0, 0, math.pi / 2)
-            tip.location = (xt + 0.03, s * dy, 0.27)
+            tip.location = (xt + 0.045, s * dy, 0.30)
             obs.append(tip)
     # diffuser fins
     for k, yy in enumerate((-0.30, -0.10, 0.10, 0.30)):
-        obs.append(box(f"Kestrel_DiffuserFin_{k}", (xt + 0.12, yy, 0.20), (0.13, 0.006, 0.045), mats["plastic"], coll))
+        obs.append(box(f"Sabre_DiffuserFin_{k}", (xt + 0.11, yy, 0.27), (0.12, 0.006, 0.035), mats["plastic"], coll))
     # front lip (splitter)
     xn = xs_at(0.62, 0.36, True)
-    lip = box("Kestrel_FrontLip", (xn - 0.06, 0, 0.165), (0.07, 0.70, 0.010), mats["plastic"], coll, bevel=0.008)
+    lip = box("Sabre_FrontLip", (xn - 0.06, 0, 0.165), (0.07, 0.70, 0.010), mats["plastic"], coll, bevel=0.008)
     obs.append(lip)
     # intake: tunnel walls are the hole's edge pushed back, slats and mesh behind
     for k, z in enumerate(np.linspace(0.285, 0.45, 5)):
         half = 0.40 + 0.17 * (0.48 - z) / 0.23 - 0.02
-        obs.append(box(f"Kestrel_IntakeSlat_{k}", (xn - 0.035, 0, z), (0.02, half, 0.006), mats["trim"], coll, bevel=0.003))
-    obs.append(box("Kestrel_IntakeMesh", (xn - 0.10, 0, 0.365), (0.004, 0.58, 0.13), mats["mesh"], coll))
+        obs.append(box(f"Sabre_IntakeSlat_{k}", (xn - 0.035, 0, z), (0.02, half, 0.006), mats["trim"], coll, bevel=0.003))
+    obs.append(box("Sabre_IntakeMesh", (xn - 0.055, 0, 0.365), (0.004, 0.58, 0.13), mats["mesh"], coll))
     # badge blanks (our own logo comes later): front in the upper slot, back on the lid
     for nm, loc, rot in (("Front", (xs_at(0, 0.623, True) + 0.004, 0, 0.623), (0, math.pi / 2, 0)), ("Rear", (xs_at(0, 1.0, False) - 0.004, 0, 1.0), (0, -math.pi / 2, 0))):
         bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=1.0, depth=1.0, location=loc, rotation=rot)
         b = bpy.context.active_object
-        b.name = f"Kestrel_BadgeBlank_{nm}"
+        b.name = f"Sabre_BadgeBlank_{nm}"
         b.scale = (0.022, 0.06, 0.006) if nm == "Front" else (0.024, 0.065, 0.006)
         bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
         b.data.materials.append(mats["badge"])
@@ -1051,8 +1073,12 @@ def small_parts(L, bvh, mats, coll):
             c_.objects.unlink(b)
         link(b, coll)
         obs.append(b)
+    # rear reflectors low on the bumper corners
+    for sgn in (1, -1):
+        xr = xs_at(sgn * 0.55, 0.47, False)
+        obs.append(box(f"Sabre_Reflector_{'L' if sgn > 0 else 'R'}", (xr - 0.002, sgn * 0.55, 0.47), (0.006, 0.07, 0.012), mats["lens_red"], coll, bevel=0.004))
     # plate (blank, rear)
-    obs.append(box("Kestrel_Plate_Rear", (xs_at(0, 0.483, False) - 0.004, 0, 0.483), (0.004, 0.24, 0.055), mats["plate"], coll))
+    obs.append(box("Sabre_Plate_Rear", (xs_at(0, 0.483, False) - 0.004, 0, 0.483), (0.004, 0.24, 0.055), mats["plate"], coll))
     return obs
 
 
@@ -1064,8 +1090,8 @@ def wheel(spec, tag, front, mats, coll):
     prof = [(rr + 0.008, -h * 0.86), (rr + 0.035, -h * 0.97), (R - 0.050, -h * 1.0), (R - 0.016, -h * 0.94),
             (R - 0.002, -h * 0.80), (R, -h * 0.55), (R, 0.0), (R, h * 0.55), (R - 0.002, h * 0.80),
             (R - 0.016, h * 0.94), (R - 0.050, h * 1.0), (rr + 0.035, h * 0.97), (rr + 0.008, h * 0.86)]
-    parts = [lathe(f"Kestrel_Tyre_{tag}", prof, mats["tyre"], segs=56, coll=coll)]
-    parts.append(lathe(f"Kestrel_Barrel_{tag}", [(rr - 0.03, -h * 0.80), (rr + 0.004, -h * 0.84), (rr + 0.004, -h * 0.60),
+    parts = [lathe(f"Sabre_Tyre_{tag}", prof, mats["tyre"], segs=56, coll=coll)]
+    parts.append(lathe(f"Sabre_Barrel_{tag}", [(rr - 0.03, -h * 0.80), (rr + 0.004, -h * 0.84), (rr + 0.004, -h * 0.60),
                                                  (rr - 0.012, -h * 0.40), (rr - 0.012, h * 0.55), (rr + 0.006, h * 0.78),
                                                  (rr + 0.012, h * 0.88), (rr - 0.006, h * 0.90), (rr - 0.020, h * 0.80)],
                        mats["rim"], segs=56, coll=coll))
@@ -1086,30 +1112,30 @@ def wheel(spec, tag, front, mats, coll):
                 v += [(cx - px * w_, yi, cz - pz * w_), (cx + px * w_, yi, cz + pz * w_),
                       (cx + px * w_, yo, cz + pz * w_), (cx - px * w_, yo, cz - pz * w_)]
             faces = [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
-            ob = mesh_object(f"Kestrel_Spoke_{tag}_{i}{'a' if off < 0 else 'b'}", v, faces, mats["rim"], coll)
+            ob = mesh_object(f"Sabre_Spoke_{tag}_{i}{'a' if off < 0 else 'b'}", v, faces, mats["rim"], coll)
             bev = ob.modifiers.new("bevel", "BEVEL")
             bev.width = 0.003
             bev.segments = 2
             parts.append(ob)
-    parts.append(lathe(f"Kestrel_Hub_{tag}", [(0.0, h * 0.30), (0.034, h * 0.30), (0.038, h * 0.27), (0.08, h * 0.22),
+    parts.append(lathe(f"Sabre_Hub_{tag}", [(0.0, h * 0.30), (0.034, h * 0.30), (0.038, h * 0.27), (0.08, h * 0.22),
                                               (0.084, h * 0.05), (0.06, -h * 0.2)], mats["rim"], segs=36, coll=coll))
-    parts.append(lathe(f"Kestrel_Cap_{tag}", [(0.0, h * 0.315), (0.030, h * 0.312), (0.031, h * 0.29)], mats["badge"], segs=36, coll=coll))
+    parts.append(lathe(f"Sabre_Cap_{tag}", [(0.0, h * 0.315), (0.030, h * 0.312), (0.031, h * 0.29)], mats["badge"], segs=36, coll=coll))
     for i in range(5):
         a = 2 * math.pi * (i + 0.5) / 5
         bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.009, depth=0.02,
                                             location=(0.055 * math.cos(a), h * 0.28, 0.055 * math.sin(a)),
                                             rotation=(math.pi / 2, 0, 0))
         nut = bpy.context.active_object
-        nut.name = f"Kestrel_Nut_{tag}_{i}"
+        nut.name = f"Sabre_Nut_{tag}_{i}"
         nut.data.materials.append(mats["chrome"])
         for c_ in nut.users_collection:
             c_.objects.unlink(nut)
         link(nut, coll)
         parts.append(nut)
     rd = 0.1575 if front else 0.145
-    parts.append(lathe(f"Kestrel_Disc_{tag}", [(0.06, -h * 0.05), (rd, -h * 0.05), (rd, -h * 0.30), (0.06, -h * 0.30), (0.06, -h * 0.05)],
+    parts.append(lathe(f"Sabre_Disc_{tag}", [(0.06, -h * 0.05), (rd, -h * 0.05), (rd, -h * 0.30), (0.06, -h * 0.30), (0.06, -h * 0.05)],
                        mats["disc"], segs=48, coll=coll, smooth=False))
-    cal = lathe(f"Kestrel_Caliper_{tag}", [(rd - 0.045, -h * 0.42), (rd + 0.022, -h * 0.42), (rd + 0.025, h * 0.08),
+    cal = lathe(f"Sabre_Caliper_{tag}", [(rd - 0.045, -h * 0.42), (rd + 0.022, -h * 0.42), (rd + 0.025, h * 0.08),
                                            (rd - 0.045, h * 0.08), (rd - 0.045, -h * 0.42)], mats["caliper"], segs=12, coll=coll, smooth=False)
     for v in cal.data.vertices:
         a = math.atan2(v.co.z, v.co.x)
@@ -1141,7 +1167,7 @@ def rough_cabin(L, shell_obs, mats, coll):
     c = L.c
     # inner skin: the shell and doors around the cabin copied 25 mm in, facing inward
     for name, ob in shell_obs.items():
-        if name.endswith("_Edge") or not (name == "Body_Shell" or name.startswith(("Door", "Trunk"))):
+        if name.endswith("_Edge") or not (name == "Body_Shell" or name.startswith(("Door", "Trunk", "Hood"))):
             continue
         bm = bmesh.new()
         bm.from_mesh(ob.data)
@@ -1151,47 +1177,17 @@ def rough_cabin(L, shell_obs, mats, coll):
             cen = f.calc_center_median()
             if f.material_index == MI["jamb"]:
                 continue
-            if name == "Body_Shell" and not (-1.95 < cen.x < 0.98 and cen.z > 0.20):
+            if name == "Body_Shell" and not (-2.05 < cen.x < 0.98 and cen.z > 0.20):
                 continue
             keep.append(f)
         sub = bm_from_faces(bm, keep)
         offset_along_normals(sub, -0.025)
         bmesh.ops.reverse_faces(sub, faces=sub.faces)
         for f in sub.faces:
-            f.material_index = MI["interior"]
-        obs.append(bm_to_object(sub, f"Kestrel_InnerSkin_{name}", mats, coll))
+            f.material_index = MI["jamb"] if name.startswith(("Hood", "Trunk")) else MI["interior"]
+        obs.append(bm_to_object(sub, f"Sabre_InnerSkin_{name}", mats, coll))
         sub.free()
         bm.free()
-    # floor
-    obs.append(box("Kestrel_CabinFloor", (-0.45, 0, 0.27), (1.35, 0.78, 0.01), mats["interior"], coll))
-    obs.append(box("Kestrel_Tunnel", (-0.3, 0, 0.33), (1.2, 0.11, 0.07), mats["interior"], coll, bevel=0.03))
-    # dashboard
-    obs.append(box("Kestrel_Dash", (0.47, 0, 0.84), (0.17, 0.72, 0.09), mats["interior"], coll, bevel=0.04))
-    obs.append(box("Kestrel_DashTop", (0.52, 0, 0.925), (0.13, 0.70, 0.02), mats["interior"], coll, bevel=0.015))
-    obs.append(box("Kestrel_Console", (0.22, 0, 0.55), (0.30, 0.10, 0.18), mats["interior"], coll, bevel=0.02))
-    obs.append(box("Kestrel_Screen", (0.36, 0, 0.92), (0.01, 0.15, 0.065), mats["screen"], coll, bevel=0.004, rot=(0, -0.35, 0)))
-    obs.append(box("Kestrel_Cluster", (0.40, 0.37, 0.94), (0.01, 0.14, 0.045), mats["screen"], coll, bevel=0.004, rot=(0, -0.35, 0)))
-    # steering wheel (left-hand drive)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.185, minor_radius=0.017, location=(0.22, 0.37, 0.80),
-                                     rotation=(0, math.radians(-68), 0), major_segments=40, minor_segments=10)
-    sw = bpy.context.active_object
-    sw.name = "Kestrel_SteeringWheel"
-    sw.data.materials.append(mats["seat"])
-    for c_ in sw.users_collection:
-        c_.objects.unlink(sw)
-    link(sw, coll)
-    obs.append(sw)
-    obs.append(box("Kestrel_SteeringHub", (0.23, 0.37, 0.80), (0.03, 0.07, 0.06), mats["interior"], coll, bevel=0.015, rot=(0, math.radians(22), 0)))
-    # seats: two front buckets, a rear bench
-    for s in (1, -1):
-        y = s * 0.37
-        obs.append(box(f"Kestrel_SeatBase_{s}", (-0.24, y, 0.40), (0.26, 0.25, 0.07), mats["seat"], coll, bevel=0.04))
-        obs.append(box(f"Kestrel_SeatBack_{s}", (-0.50, y, 0.72), (0.07, 0.25, 0.30), mats["seat"], coll, bevel=0.05, rot=(0, math.radians(-14), 0)))
-        obs.append(box(f"Kestrel_SeatStripe_{s}", (-0.43, y, 0.75), (0.006, 0.08, 0.24), mats["seat_accent"], coll, rot=(0, math.radians(-14), 0)))
-        obs.append(box(f"Kestrel_Headrest_{s}", (-0.57, y, 1.08), (0.05, 0.13, 0.09), mats["seat"], coll, bevel=0.03, rot=(0, math.radians(-10), 0)))
-    obs.append(box("Kestrel_RearBench", (-1.10, 0, 0.42), (0.26, 0.66, 0.08), mats["seat"], coll, bevel=0.04))
-    obs.append(box("Kestrel_RearBack", (-1.38, 0, 0.72), (0.08, 0.66, 0.28), mats["seat"], coll, bevel=0.05, rot=(0, math.radians(-20), 0)))
-    obs.append(box("Kestrel_ParcelShelf", (-1.70, 0, 1.03), (0.17, 0.62, 0.01), mats["interior"], coll))
     return obs
 
 
@@ -1199,9 +1195,9 @@ def build(plan):
     spec = plan["car"]
     L = Lines(spec)
     mats = materials(spec)
-    col_ext = bpy.data.collections.new("Kestrel_Exterior")
-    col_cab = bpy.data.collections.new("Kestrel_Cabin")
-    col_whl = bpy.data.collections.new("Kestrel_Wheels")
+    col_ext = bpy.data.collections.new("Sabre_Exterior")
+    col_cab = bpy.data.collections.new("Sabre_Cabin")
+    col_whl = bpy.data.collections.new("Sabre_Wheels")
     for cc in (col_ext, col_cab, col_whl):
         bpy.context.scene.collection.children.link(cc)
 
@@ -1214,10 +1210,19 @@ def build(plan):
     parts += arch_cladding(L, bvh, mats, col_ext)
     parts += sill_cladding(L, bvh, mats, col_ext)
     parts.append(hood_scoop(L, bvh, mats, col_ext))
-    parts += [o for o in col_ext.objects if o.name.startswith("Kestrel_ScoopMesh")]
+    parts += [o for o in col_ext.objects if o.name.startswith("Sabre_ScoopMesh")]
     parts += mirrors_handles(L, bvh, mats, col_ext)
     parts += small_parts(L, bvh, mats, col_ext)
     cabin = rough_cabin(L, panels, mats, col_cab)
+    import layers_sabre as LK
+    LK.H = sys.modules[__name__]
+    layer_colls = {}
+    for nm in ("Cabin", "EngineBay", "Chassis", "Trunk", "Structure"):
+        cc = col_cab if nm == "Cabin" else bpy.data.collections.new("Sabre_" + nm)
+        if nm != "Cabin":
+            bpy.context.scene.collection.children.link(cc)
+        layer_colls[nm] = cc
+    cabin += LK.build_layers(L, panels, mats, layer_colls)
 
     root = empty("Car", coll=col_ext)
     body = empty("Car_Body", root, coll=col_ext)
@@ -1227,7 +1232,7 @@ def build(plan):
     # scoop and its mesh ride on the hood; inner lamp parts ride with their lens
     hood = panels.get("Hood")
     for ob in col_ext.objects:
-        if ob.name.startswith(("Kestrel_HoodScoop", "Kestrel_ScoopMesh")) and hood:
+        if ob.name.startswith(("Sabre_HoodScoop", "Sabre_ScoopMesh")) and hood:
             ob.parent = hood
 
     R = spec["tyre_d"] / 2
@@ -1238,7 +1243,7 @@ def build(plan):
         steer = empty(f"Wheel_{tag}_Steer", hub, coll=col_whl)
         spin = empty(f"Wheel_{tag}_Spin", steer, coll=col_whl)
         wparts, cal = wheel(spec, tag, front, mats, col_whl)
-        spinning = join(wparts, f"Kestrel_Wheel_{tag}")
+        spinning = join(wparts, f"Sabre_Wheel_{tag}")
         for ob in (spinning, cal):
             if side < 0:
                 ob.scale = (1, -1, 1)
@@ -1282,9 +1287,18 @@ def main():
         bpy.ops.wm.save_as_mainfile(filepath=blend)
         print("saved", blend)
     if glb:
-        bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", export_apply=True, export_yup=True)
+        # game file: the outside, the wheels and the cabin seen through the glass
+        keep = {"Sabre_Exterior", "Sabre_Wheels", "Sabre_Cabin"}
+        for ob in bpy.data.objects:
+            ob.select_set(ob.users_collection[0].name in keep)
+        bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", use_selection=True, export_apply=True, export_yup=True)
         print("saved", glb)
-
+    full = argv[argv.index("--glb-full") + 1] if "--glb-full" in argv else None
+    if full:
+        for ob in bpy.data.objects:
+            ob.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=full, export_format="GLB", use_selection=True, export_apply=True, export_yup=True)
+        print("saved", full)
 
 if __name__ == "__main__":
     main()
