@@ -61,6 +61,7 @@ export const MX5_ND2 = {
 
   // ---- tyres: 195/50 R16 [auto-data] ----
   wheelRadius: 0.301,      // m, from the size: 16" rim / 2 + 50% of 195 mm
+  tyreWidth: 0.195,        // m, tread width for water drag (195/50 R16) [auto-data]
   gripStatic: 1.00,        // friction coefficient while gripping, road summer tyre [estimate]
   gripSliding: 0.85,       // friction while sliding/spinning (always lower than gripping) [estimate]
   peakSlipDeg: 7,

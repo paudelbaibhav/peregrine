@@ -17,6 +17,7 @@ const AIR = 1.225; // kg/m^3
 //   load   how hard the ground presses the tyres compared with flat ground (over a crest < 1, in a dip > 1)
 //   loadF, loadR  (optional) the same for each axle alone, from the suspension riding the road's fine shape (ride.js)
 //   gx, gy gravity along the ground in the car's own frame, m/s^2 (uphill ahead = negative gx)
+//   water  (optional) water depth under each tyre [FL, FR, RL, RR], m (track.js, at the river)
 export const FLAT = Object.freeze({ grip: 1, slip: 1, slide: 1, roll: 0, load: 1, gx: 0, gy: 0 });
 
 // ---------- setup ----------
@@ -169,6 +170,15 @@ function clutchEngine(car, throttle, ratio, wheelRpm, dt) {
   }
   car.rpm = rpm;
   return Tc * ratio * spec.drivetrainEfficiency / spec.wheelRadius;
+}
+
+// ---------- water ----------
+// Water drag on the tyres, as a coefficient: force (N) = this x speed^2. depths = [FL, FR, RL, RR] in metres.
+export const WATER_DRAG = { rho: 1000, cd: 0.75, rearShare: 0.5 };
+export function waterDragCoef(spec, depths) {
+  const [fl, fr, rl, rr] = depths;
+  const area = (spec.tyreWidth ?? 0.2) * (fl + fr + WATER_DRAG.rearShare * (rl + rr));
+  return 0.5 * WATER_DRAG.rho * WATER_DRAG.cd * area;
 }
 
 // ---------- tyre ----------
@@ -387,14 +397,20 @@ export function step(car, input, dt, env = FLAT) {
   // --- 9. air drag and rolling resistance ---
   const drag = 0.5 * AIR * spec.dragArea * speed;          // times velocity -> force against motion
   const roll = (spec.rollingResist + env.roll) * m * G * env.load * dir;
+  // --- 9b. water on the road: each tyre pushes water out of its way (EASA CS-25 AMC 25.1591 displacement drag:
+  // 1/2 x density x speed^2 x 0.75 x tyre width x depth; the rear tyres run in the track the fronts just cleared,
+  // so they count half). One force straight against the car's motion, through its centre: it slows the car and
+  // never turns it, and grip is unchanged (his call, Dec 20: "a bit slower is good, but like dragging us towards
+  // the water is really bad"). Times velocity -> force, like the air drag.
+  const waterDrag = env.water ? waterDragCoef(spec, env.water) * speed : 0;
 
   // --- 10. add up the forces (front force turned by the steering angle) ---
   const cs = Math.cos(car.steer), sn = Math.sin(car.steer);
   const fFx = FxF * cs - FyF * sn;
   const fFy = FxF * sn + FyF * cs;
-  const Fx = fFx + FxR - drag * car.vx - roll;
+  const Fx = fFx + FxR - (drag + waterDrag) * car.vx - roll;
   // (dscForce is added below, as a brake against the car's motion)
-  const Fy = fFy + FyR - drag * car.vy;
+  const Fy = fFy + FyR - (drag + waterDrag) * car.vy;
   let torqueZ = car.a * fFy - car.b * FyR;
   let dscForce = 0;
 

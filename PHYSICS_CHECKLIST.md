@@ -201,3 +201,25 @@ The houses stand on the city's wall line, the line the car already collides with
 
 132. **T: stability control off, a handbrake drift holds on keys**: tap Space at 60 km/h, countersteer and pulse W: with DSC off the drift holds over 3 s without spinning on every surface; with DSC on (the default) the slide is pulled straight within 1.5 s, as before
 133. **T pressed twice while driving straight at 100 km/h**: no jolt, the path doesn't change, and it is back on
+
+## Water at the river (test/water.mjs), Dec 20 2026 (his calls: "feel like we are on water, but it should not affect the driving... a bit slower is good, but like dragging us towards the water is really bad"; "drive a while on water", about 80 m)
+
+A thin sheet of water (6 mm, a little more where the road is flatter) covers the gravel straight for about 100 m where
+it runs down to the river. The tyres plough through it: one force straight against the car's motion, nothing else.
+Plan and research: game-map/river/PLAN.md.
+
+134. **Water drag follows the rule for tyres in standing water**: 1/2 x density x speed^2 x 0.75 x tyre width x depth per tyre, rears half (EASA CS-25 AMC 25.1591), within 5% at 3 depths and 3 speeds
+135. **About 80 m or more of water along the road**: 85 to 115 m under water, never deeper than the set depth
+136. **A bit slower than dry, nothing more**: flat out or lifting off at 60, 90 and 110 km/h, the car comes out under 15 km/h (flat out) or 20 km/h (lifting off) slower than on the same road dry
+137. **Straight through, hands off**: the water does not turn the car (line within 0.3 m of the dry run, same yaw rate)
+138. **One side in deeper water at 110 km/h**: the car does not turn at all (a real car is tugged toward the deeper side; left out on his call)
+139. **Grip in the water is gravel's grip at every speed**: cornering at 60 km/h and tyre braking from 110 km/h match dry gravel within 2% (no aquaplaning; left out on his call)
+140. **Gentle**: the water's slow-down is under 0.2 g at 110 km/h, always straight back
+141. **Flat out into the water at 90 km/h**: the car still picks up speed through it, uphill
+142. **A crawl through, a stop in it, pulling away again**: no trouble
+143. **Parked in the water on the handbrake for 60 s**: does not move
+144. **No jolt going in or coming out**: the water's pull changes by under 4% of its peak in any one physics step
+145. **Same drive through the water at 30 and 144 frames a second**: same speed and line
+146. **Robot laps still pass with the water**: under 1.5 s slower a lap than dry
+147. **What you see is what you drive in**: the drawn water on the road is the physics' depth to the centimetre
+148. **Light, and nowhere else**: river and road water under 20k triangles in 2 draw calls; no water in the physics away from the river

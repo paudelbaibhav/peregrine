@@ -18,6 +18,8 @@ import { computeSigns, buildSignMeshes } from './signs.js';
 import { createMiniMap } from './minimap.js';
 import { loadHouses } from './housemat.js';
 import { houseLookup } from './houses.js';
+import { loadWater } from './watermat.js';
+import { createSpray } from './spray.js';
 
 const SPEC = MX5_ND2;
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
@@ -61,6 +63,7 @@ const ROAD5 = baked && params.get('road') !== 'grey';
 for (const p of world.parts) {
   if (baked && /^terrain/.test(p.name)) continue;      // the baked land replaces the grey hills
   if (ROAD5 && /^(road|verge-|wall-)/.test(p.name)) continue;   // layer 5 draws these (same shapes, same wall line)
+  if (ROAD5 && p.name === 'water' && params.get('water') !== 'grey') continue;   // layer 7 draws the river (watermat.js)
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(p.col.map((g) => g * g), 3)); // shades are sRGB-ish greys
@@ -79,6 +82,11 @@ for (const p of world.parts) {
 }
 const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? houses.plan.cover : null }) : null;
 window.__road = road5;
+// layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js), and spray from the
+// tyres (spray.js); ?water=grey shows the old grey ribbon
+const water = ROAD5 && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt }) : null;
+const spray = water && !SHOT ? createSpray(scene) : null;
+window.__water = water;
 // curve signboards before the turns (signs.js), just outside the walls: nothing the car can hit; ?signs=off hides them
 const signs = computeSigns(track);
 if (params.get('signs') !== 'off') scene.add(buildSignMeshes(THREE, signs, BASE));
@@ -172,6 +180,7 @@ function setPass(pass) {           // '' normal, 'nosun' the sun switched off, '
   // leave the trees out of those two passes (the eyes measure the light and the land there, not the trees)
   const mask = pass === 'ground' || pass === 'road' || pass === 'houses';
   scene.traverse((o) => { if (/^tree-/.test(o.name)) o.visible = !(pass === 'depth' || mask); });
+  scene.traverse((o) => { if (/^water-/.test(o.name)) o.visible = !(pass === 'depth' || mask); });   // see-through water: left out of the eyes' masks
   if (pass === 'nosun') light.sun.intensity = 0;
   scene.overrideMaterial = pass === 'depth' ? depthMat : null;
   if (mask) {   // the land (tools/ground_eye.py), the road (tools/road/road_eye.py) or the houses (tools/houses/house_eye.py) white, all else black
@@ -285,6 +294,7 @@ function hud() {
   if (car.dscActive) flags.push('stability control');
   if (car.tcsActive) flags.push('traction control');
   if (trackState.hitWall > 1) flags.push('wall');
+  if (trackState.ground && trackState.ground.water > 0.001) flags.push(`in water, ${(trackState.ground.water * 1000).toFixed(0)} mm`);
   $('flags').textContent = flags.join(' · ');
   $('ground').textContent = `${SURFACE_NAMES[trackState.surface] || ''} · ${SECTION_NAMES[trackState.section] || ''}`;
 }
@@ -314,6 +324,7 @@ function frame(now) {
     camera.lookAt(...VIEW.cam.target);
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
     if (houses) houses.update(camera);
+    if (water) water.update(100);
     light.update(camera, 100);
     renderer.render(scene, camera);
     if (model && ++shotFrames === 4) window.__shotReady = true;
@@ -331,6 +342,8 @@ function frame(now) {
   moveCamera(dt);
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   if (houses) houses.update(camera);
+  if (water) water.update(now / 1000);
+  if (spray) spray.update(track, car, trackState, dt);
   light.update(camera, now / 1000);
   hud();
   if (miniMap) miniMap.draw(car, trackState.loc.s, dt);

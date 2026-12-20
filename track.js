@@ -102,6 +102,20 @@ export const EDGES = {
 };
 export const CAR_HALF = { length: 1.95, width: 0.87 }; // MX-5 body, for the walls
 
+// Water on the road at the river (his calls, Dec 20: "feel like we are on water, but it should not affect the
+// driving... a bit slower is good", and about 80 m of it). Plan and research: game-map/river/PLAN.md.
+// The river crosses the gravel straight at its low point; from there a thin sheet of water runs down the road
+// toward it for about 100 m, like a road along a stony riverbed. Depth follows the real flow rule for a sheet of
+// water on a slope (Manning: for the same flow, depth goes as slope^-0.3), a little deeper where the road is flatter.
+// Across the road the depth is the same everywhere. How deep: 6 mm. The plan said 2 cm, but over 100 m the real drag
+// of 2 cm of water takes about 30 km/h off a car flat out at 110 km/h (test/water.mjs measured it), which is not
+// "a bit slower"; 6 mm takes off about 10.
+//   from, to   metres round the lap from the river's centre line where the water starts and ends on the road
+//   fadeLow, fadeHigh   metres over which it shallows to nothing at the river end and at the upstream end
+// The water drag on the tyres is in physics.js (waterDragCoef).
+export const WATER = { depth: 0.006, refSlope: 0.023, minSlope: 0.006, maxDepth: 0.0066,
+  from: -14, to: 90, fadeLow: 8, fadeHigh: 12 };
+
 // ---------------------------------------------------------------- building the loop
 function walk(segs, step = 1) {
   let x = 0, y = 0, h = 0;
@@ -225,9 +239,21 @@ export function makeTrack() {
   for (let i = 0; i < n; i++) { P[i].bank = bank[i]; P[i].kSmooth = ks[i]; }
   for (let i = 0; i < n; i++) { const a = P[(i - 1 + n) % n], c = P[(i + 1) % n]; P[i].dbank = (c.bank - a.bank) / (a.ds + P[i].ds); }
 
+  // --- water on the road at the river (WATER above), blended so it never changes in one step ---
+  const F = P.filter((p) => p.ford), M = F[Math.floor(F.length / 2)];
+  const sm = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  const wet = P.map((p) => {
+    let rel = p.s - M.s; if (rel > length / 2) rel -= length; if (rel < -length / 2) rel += length;
+    if (rel <= WATER.from || rel >= WATER.to) return 0;
+    const h = Math.min(WATER.maxDepth, WATER.depth * Math.pow(WATER.refSlope / Math.max(Math.abs(p.grade), WATER.minSlope), 0.3));
+    return h * sm((rel - WATER.from) / WATER.fadeLow) * sm((WATER.to - rel) / WATER.fadeHigh);
+  });
+  const wetS = smoothLoop(wet, 5);
+  for (let i = 0; i < n; i++) P[i].water = wetS[i] < 1e-4 ? 0 : wetS[i];
+
   const turns = [];
   for (let i = 0; i < n; i++) if (P[i].turn && P[(i - 1 + n) % n].turn !== P[i].turn) turns.push({ name: P[i].turn, s: P[i].s, i });
-  return { points: P, length, segs, turns, startIndex: START_FINISH_AT - 20, profile: makeProfile(length) };
+  return { points: P, length, segs, turns, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: { s: M.s, i: P.indexOf(M) } };
 }
 
 // ---------------------------------------------------------------- finding the car on the track
@@ -270,7 +296,7 @@ const lerp = (a, b, f) => a + (b - a) * f;
 export function groundAt(track, loc) {
   const P = track.points, p = P[loc.a], q = P[(loc.a + 1) % P.length], f = loc.f;
   const g = {};
-  for (const k of ['h', 'grade', 'vcurv', 'bank', 'dbank', 'grip', 'slip', 'slide', 'roll', 'rough', 'joints', 'ruts', 'width', 'wall', 'wallH', 'kSmooth']) g[k] = lerp(p[k], q[k], f);
+  for (const k of ['h', 'grade', 'vcurv', 'bank', 'dbank', 'grip', 'slip', 'slide', 'roll', 'rough', 'joints', 'ruts', 'width', 'wall', 'wallH', 'kSmooth', 'water']) g[k] = lerp(p[k], q[k], f);
   g.surface = f < 0.5 ? p.surface : q.surface;
   g.section = f < 0.5 ? p.section : q.section;
   g.ford = p.ford;
@@ -300,7 +326,23 @@ export function envFor(track, car, loc) {
   const vt = vwx * loc.tx + vwy * loc.ty;
   let load = (1 + vt * vt * g.vcurv / G + vt * vt * g.kSmooth * Math.sin(g.bank) / G) / Math.sqrt(1 + sl * sl);
   load = Math.max(0.3, Math.min(1.7, load));
-  return { grip, slip, slide, roll, load, gx: ax * c + ay * s, gy: -ax * s + ay * c, ground: g, off };
+  const env = { grip, slip, slide, roll, load, gx: ax * c + ay * s, gy: -ax * s + ay * c, ground: g, off };
+  // water under each tyre (FL, FR, RL, RR), m; left out when the car is nowhere near the water
+  if (g.water > 0 || track.points[(loc.a + 12) % track.points.length].water > 0 || track.points[(loc.a - 12 + track.points.length) % track.points.length].water > 0) {
+    env.water = wheelPos(car).map(([fx, fy]) => {
+      const dx = fx * c - fy * s, dy = fx * s + fy * c;
+      return waterAt(track, loc, dx * loc.tx + dy * loc.ty);
+    });
+  }
+  return env;
+}
+
+// Water depth on the road (m) at `along` metres ahead of a located spot (the same everywhere across the road).
+export function waterAt(track, loc, along = 0) {
+  const P = track.points, n = P.length;
+  const x = loc.a + loc.f + along / (P[loc.a].ds || 1);
+  const i = ((Math.floor(x) % n) + n) % n, f = x - Math.floor(x);
+  return P[i].water * (1 - f) + P[(i + 1) % n].water * f;
 }
 
 // ---------------------------------------------------------------- one step of the car on the track
