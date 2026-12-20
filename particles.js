@@ -10,10 +10,10 @@
 // Coordinates in: physics style (x east, y north, z up, absolute heights). Drawn: three.js (x, y up, z = -north), y - BASE.
 import * as THREE from 'three';
 
-export const PARTS = { maxSoft: 1500, maxBright: 500, maxBits: 300, stretch: 0.035, soft: 0.6, nearFade: [0.6, 2.2] };
+export const PARTS = { maxSoft: 1500, maxBright: 900, maxBits: 300, stretch: 0.035, soft: 0.6, nearFade: [0.6, 2.2] };
 
 // ---------- the atlas: 4 variants across, 8 kinds down (64 px each) ----------
-// rows: 0 smoke, 1 dust, 2 drop, 3 ring, 4 spark, 5 flame
+// rows: 0 smoke, 1 dust, 2 drop, 3 ring, 4 spark, 5 flame, 6 water sheet (torn strands), 7 fine mist
 function noise2(seed) {
   const p = new Uint8Array(512); for (let i = 0; i < 256; i++) p[i] = i;
   let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -57,6 +57,17 @@ export function makeAtlasPixels(size = 64) {
       // spark: a hot core streak (stretched along its flight by the shader)
       { const a = Math.exp(-((x / 0.35) ** 2) - ((y / 0.9) ** 2)), core = Math.exp(-((x / 0.15) ** 2) - ((y / 0.6) ** 2));
         put(ox, 4 * size + j, 255, 255 * (0.75 + 0.25 * core), 255 * (0.4 + 0.6 * core), 255 * Math.min(1, a)); }
+      // water sheet: a thin fan torn into strands along its flight (texture y = the way it flies), see-through between
+      // the strands, brightest at the torn edges (light catches the rims), holes punched through
+      { const fan = Math.max(0, 1 - Math.abs(x) / (0.35 + 0.55 * (y + 1) / 2)) * Math.max(0, 1 - Math.abs(y) ** 3);
+        const strands = 0.5 + 0.5 * Math.sin(x * 26 + 3 * fbm(x * 2, y * 0.6 + v) + v * 2.1);
+        const tear = fbm(x * 5 + v * 3, y * 1.6);
+        const a = fan * Math.pow(strands, 2.2) * Math.max(0, Math.min(1, (tear + 0.25) * 2.4)) * (0.6 + 0.4 * fbm(x * 12, y * 12));
+        const rim = Math.min(1, Math.pow(strands, 6) * 1.5);
+        put(ox, 6 * size + j, 255 * (0.82 + 0.18 * rim), 255 * (0.88 + 0.12 * rim), 255, 255 * Math.max(0, Math.min(1, a))); }
+      // mist: fine, very soft, speckled
+      { const d = Math.max(0, 1 - r * r), sp = 0.55 + 0.45 * Math.max(0, fbm(x * 14 + v, y * 14));
+        put(ox, 7 * size + j, 255, 255, 255, 255 * Math.min(1, Math.pow(d, 1.8) * sp)); }
       // flame: a ragged flick
       { const e = fbm(x * 3, y * 3 + v), d = Math.max(0, 1 - (Math.hypot(x * 1.2, y * 0.8) + e * 0.5) ** 2);
         put(ox, 5 * size + j, 255, 255 * (0.55 + 0.45 * d), 255 * 0.25 * d, 255 * Math.min(1, d * 1.3)); }
@@ -151,7 +162,8 @@ void main() {
   }
   a *= smoothstep( nearA, nearB, vViewZ );                                     // and right at the camera
   if ( a < 0.002 ) discard;
-  vec3 rgb = vHot > 0.5 ? vCol.rgb * t.rgb : vCol.rgb * t.rgb * ( sunRad * ( 0.5 + 0.9 * pow( vFwd, 4.0 ) ) + skyRad );
+  float fwdK = ( vRow > 5.5 || ( vRow > 1.5 && vRow < 2.5 ) ) ? 2.6 : 0.9;          // water lets the sun through: bright against it
+  vec3 rgb = vHot > 0.5 ? vCol.rgb * t.rgb : vCol.rgb * t.rgb * ( sunRad * ( 0.5 + fwdK * pow( vFwd, 4.0 ) ) + skyRad );
   gl_FragColor = vec4( rgb * a, addLayer > 0.5 ? 0.0 : a );
 }`;
 

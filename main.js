@@ -10,7 +10,7 @@ import { cockpitView } from './cockpit.js';
 import { makePose, capture, blend } from './drawpose.js';
 import { createPost, useAlphaToCoverage, POST, GRADES, setBlurMode } from './post.js';
 import { createFeel, stepFeel, FEEL } from './camfeel.js';
-import { createLaps, stepLaps, startLaps, cancelLaps, holding, fmtLap } from './laps.js';
+import { createLaps, stepLaps, startLaps, cancelLaps, holding, revHeld, fmtLap } from './laps.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight } from './light.js';
 import { TIME } from './sun.js';
@@ -509,9 +509,10 @@ function updateEffects(dt) {
   } else if (fxSolid > 0.3) scrape = { x: pose.x + cy * SPEC.bodyHalf.length, y: pose.y + sy * SPEC.bodyHalf.length, z: pose.z, vx: vxW, vy: vyW };
   if (model && !exhaustNodes.length) model.traverse((o) => { if (/Exhaust/.test(o.name) && o.isMesh) exhaustNodes.push(o); });
   const exhaust = exhaustNodes.map((o) => { o.getWorldPosition(fxV); return { x: fxV.x, y: -fxV.z, z: fxV.y + BASE, vx: vxW, vy: vyW }; });
-  stepCarFx(carFx, fxSig, { surface: trackState.surface, water: g.water || 0, car, spec: SPEC, input: fxInput, hitWall: fxHit, hitSolid: fxSolid,
-    scrape, exhaust, back: { x: -cy, y: -sy } }, dt, fxOut);
-  fxHit = 0; fxSolid = 0;
+  const edgeGap = trackState.loc && g.width ? g.width / 2 - Math.abs(trackState.loc.d) - SPEC.track / 2 : null;   // the outer tyre's distance from the road edge
+  stepCarFx(carFx, fxSig, { surface: trackState.surface, water: g.water || 0, edgeGap, car, spec: SPEC, input: fxInput, hitWall: fxHit, hitSolid: fxSolid,
+    scrape, exhaust, back: { x: -cy, y: -sy }, launch: fxLaunch }, dt, fxOut);
+  fxHit = 0; fxSolid = 0; fxLaunch = false;
   // river mist: a few faint cards drifting low over the water near the crossing, renewed as they fade
   mistT -= dt;
   if (mistT <= 0 && mistSpots.length) {
@@ -531,7 +532,7 @@ let fxCost = 0;
 window.__fxCost = () => fxCost;
 
 // ---------- main loop ----------
-let last = performance.now(), acc = 0, shotFrames = 0, fxHit = 0, fxSolid = 0, fxInput = null;
+let last = performance.now(), acc = 0, shotFrames = 0, fxHit = 0, fxSolid = 0, fxInput = null, fxLaunch = false;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   if (!VIEW) countFrame(now, now - last);
@@ -557,7 +558,13 @@ function frame(now) {
   while (acc >= PHYSICS_DT) {
     capture(car, poseA);                        // the step before the newest one
     if (holding(laps)) {                        // 3, 2, 1: the car stays on the line (no physics step)
-      if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'go') { lapFlash.text = 'GO!'; lapFlash.t = 1; }
+      // held at the line the engine revs freely with the throttle, as in neutral (physics.js' own free-rev), and bounces
+      // off the limiter at the redline (RESEARCH-donuts-and-launch.md: the WRX "slams into the 6100-rpm limiter")
+      const hot = revHeld(car, SPEC, input.throttle, PHYSICS_DT);
+      if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'go') {
+        lapFlash.text = 'GO!'; lapFlash.t = 1;
+        if (hot) fxLaunch = true;               // a high-rev launch: the tyres chirp and puff (carfx.js)
+      }
       acc -= PHYSICS_DT; continue;
     }
     trackStep(track, car, input, PHYSICS_DT, trackState);

@@ -4,11 +4,12 @@
 // so a slide is one smooth strip. Lifted 2 cm and drawn with a depth offset so it never flickers on the road.
 // The strip DARKENS what is under it (multiplies the lit road), so marks take the road's light and shade (a Forza
 // complaint is marks that ignore the lighting). Kinds: 0 rubber (black, lasts minutes), 1 gravel rut (turned-up
-// gravel, darker and lasting), 2 wet print (dark, dries in about a minute and a half).
+// gravel, darker and lasting), 2 wet print (dark, dries in about a minute and a half), 3 tyre tracks through a dusty
+// patch on the paving (faint, the tyres press and clear the dust).
 import * as THREE from 'three';
 
-export const MARKS = { max: 6000, lift: 0.02, life: [900, 1200, 95], fadeIn: 0.15,
-  col: [[0.16, 0.16, 0.17], [0.62, 0.58, 0.53], [0.5, 0.5, 0.52]], strength: [0.85, 0.75, 0.7] };
+export const MARKS = { max: 6000, lift: 0.02, life: [900, 1200, 95, 420], fadeIn: 0.15,
+  col: [[0.16, 0.16, 0.17], [0.62, 0.58, 0.53], [0.5, 0.5, 0.52], [0.8, 0.78, 0.75]], strength: [0.85, 0.75, 0.7, 0.6] };
 
 // the buffer, no Three.js: 6 corners per piece (two triangles), each corner [x, y, z] in drawing coords + [birth, strength, kind, edge]
 export function createMarkCore(max = MARKS.max) {
@@ -41,10 +42,10 @@ varying float vA, vEdge; varying vec3 vCol;
 void main() {
   float age = uTime - aInfo.x;
   int kind = int( aInfo.z + 0.5 );
-  float life = kind == 0 ? ${MARKS.life[0].toFixed(1)} : kind == 1 ? ${MARKS.life[1].toFixed(1)} : ${MARKS.life[2].toFixed(1)};
+  float life = kind == 0 ? ${MARKS.life[0].toFixed(1)} : kind == 1 ? ${MARKS.life[1].toFixed(1)} : kind == 2 ? ${MARKS.life[2].toFixed(1)} : ${MARKS.life[3].toFixed(1)};
   float fall = kind == 2 ? 1.0 - smoothstep( 0.0, life, age ) : 1.0 - smoothstep( life * 0.6, life, age );
   vA = aInfo.y * fall * smoothstep( 0.0, ${MARKS.fadeIn.toFixed(2)}, age );
-  vCol = kind == 0 ? vec3( ${MARKS.col[0].join(', ')} ) : kind == 1 ? vec3( ${MARKS.col[1].join(', ')} ) : vec3( ${MARKS.col[2].join(', ')} );
+  vCol = kind == 0 ? vec3( ${MARKS.col[0].join(', ')} ) : kind == 1 ? vec3( ${MARKS.col[1].join(', ')} ) : kind == 2 ? vec3( ${MARKS.col[2].join(', ')} ) : vec3( ${MARKS.col[3].join(', ')} );
   vEdge = aInfo.w;
   gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
 }`;

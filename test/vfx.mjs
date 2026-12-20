@@ -12,7 +12,7 @@ const { createCar, step, FLAT } = await import('../physics.js');
 const { makeTrack, trackStep, placeOnGrid, locate, groundAt } = await import('../track.js');
 const { robotLap, DT } = await import('./robot.mjs');
 const { makeSignals, readSignals } = await import('../vfxsignals.js');
-const { CARFX, createCarFx, stepCarFx, glowOf } = await import('../carfx.js');
+const { CARFX, SURF_FX, createCarFx, stepCarFx, glowOf, dustPatch } = await import('../carfx.js');
 const { PARTS, createParticleCore, spawn, stepParticles, counts } = await import('../particles.js');
 const { MARKS, createMarkCore, addMark } = await import('../marks.js');
 
@@ -28,7 +28,8 @@ function recorder() {
   return r;
 }
 const isSmoke = (p) => p.layer === 0 && p.tex === 0 && p.drag === 1.6;
-const isDust = (p) => p.layer === 0 && p.tex === 1;
+const isDust = (p) => p.layer === 0 && p.tex === 1 && !p.wake;
+const isWake = (p) => !!p.wake;
 const isStone = (p) => p.layer === 2 && !p.glass && p.life < 5;
 const isSpark = (p) => p.layer === 1 && p.tex === 4;
 const isSpray = (p) => p.layer === 1 && p.tex === 2;
@@ -73,8 +74,9 @@ const cruise = (t, car) => ({ throttle: car.vx < 19.4 ? 0.5 : 0.12, brake: 0, st
 // 2. Steady cruise: no smoke or rubber on asphalt; dust and ruts but no rubber on gravel
 {
   const a = drive({ v0: 19.4, T: 10, input: cruise, surface: 'asphalt' });
-  check('steady cruise on asphalt: nothing', a.r.count(isSmoke) === 0 && a.r.marks.length === 0 && a.r.count(isDust) === 0,
-    `70 km/h for 10 s: ${a.r.count(isSmoke)} smoke, ${a.r.marks.length} mark pieces, ${a.r.count(isDust)} dust`);
+  const black = a.r.marks.filter((m) => m.kind === 0).length, faint = a.r.spawns.filter(isWake).every((p) => p.alpha <= 0.1);
+  check('steady cruise on asphalt: no smoke, no rubber, only a faint road-dust wake', a.r.count(isSmoke) === 0 && black === 0 && a.r.count(isDust) === 0 && faint,
+    `70 km/h for 10 s: ${a.r.count(isSmoke)} smoke, ${black} rubber pieces, ${a.r.count(isDust)} gravel dust, ${a.r.count(isWake)} faint road-dust puffs (all under 10% opacity)`);
   const g = drive({ v0: 19.4, T: 10, input: cruise, surface: 'gravel' });
   const rubber = g.r.marks.filter((m) => m.kind === 0).length, ruts = g.r.marks.filter((m) => m.kind === 1).length;
   check('steady cruise on gravel: dust and ruts, no rubber, no smoke', g.r.count(isDust) > 100 && ruts > 100 && rubber === 0 && g.r.count(isSmoke) === 0,
@@ -258,6 +260,63 @@ function slideOn(surface, T = 6) {
   drive({ v0: 25, T: 4 * CARFX.dirtOffHalf, input: (t, car) => ({ throttle: car.vx < 25 ? 0.5 : 0.15, brake: 0, steer: 0 }), surface: 'asphalt', fxState: st });
   check('body dust fades on the road', dusty > 0.1 && Math.abs(after / dusty - 0.5) < 0.08 && st.body.dirtLow < dusty * 0.08,
     `low body ${dusty.toFixed(2)} after 20 s of gravel, ${after.toFixed(2)} after ${CARFX.dirtOffHalf} s at 90 km/h on asphalt, ${st.body.dirtLow.toFixed(3)} after ${5 * CARFX.dirtOffHalf} s`);
+}
+
+// 16. Driving straight lifts a faint road-dust wake: more with speed (about speed^1.5) and on dusty paving
+{
+  const wake = (v, surface) => drive({ v0: v, T: 6, input: (t, car) => ({ throttle: car.vx < v ? 0.6 : 0.08, brake: 0, steer: 0 }), surface }).r.count(isWake);
+  const b60 = wake(16.7, 'brick'), b120 = wake(33.3, 'brick'), a120 = wake(33.3, 'asphalt'), still = wake(0, 'brick');
+  const ratio = b120 / Math.max(1, b60);
+  check('a faint road-dust wake on straights', still === 0 && b60 > 5 && ratio > 2.83 * 0.6 && ratio < 2.83 * 1.4 && a120 < b120 * 0.6,
+    `brick: ${b60} puffs in 6 s at 60 km/h, ${b120} at 120 (x${ratio.toFixed(2)}, speed^1.5 gives x2.83), mountain asphalt at 120: ${a120}; none standing still`);
+}
+
+// 17. Faint tracks now and then on a straight: tyre tracks through dusty patches only, full-throttle upshift chirps, faint ABS marks
+{
+  const g = drive({ v0: 19.4, T: 12, input: cruise, surface: 'brick' });
+  const prints = g.r.marks.filter((m) => m.kind === 3);
+  const inPatch = prints.every((m) => dustPatch(m.x, m.y) > 0.04);
+  const launch = drive({ v0: 6, T: 6, input: { throttle: 1, brake: 0, steer: 0 }, surface: 'asphalt' });
+  const chirps = launch.r.marks.filter((m) => m.kind === 0);
+  const gentle = drive({ v0: 6, T: 8, input: { throttle: 0.35, brake: 0, steer: 0 }, surface: 'asphalt' }).r.marks.filter((m) => m.kind === 0).length;
+  const stop = drive({ v0: 27.8, T: 4, input: (t, car) => ({ throttle: 0, brake: car.vx > 0.3 ? 1 : 0, steer: 0 }), surface: 'asphalt' }).r.marks.filter((m) => m.kind === 0);
+  check('faint tracks on straights: dusty patches, shift chirps, ABS', prints.length > 5 && inPatch && chirps.length > 2 && chirps.every((m) => m.strength <= SURF_FX.asphalt.rubber * CARFX.chirpStrength + 1e-9)
+    && gentle === 0 && stop.length > 10 && stop.every((m) => m.strength <= CARFX.absMark + 1e-9),
+    `${prints.length} dust-track pieces in 12 s on brick, all on dusty patches; ${chirps.length} faint chirp pieces on a full-throttle run through the low gears, ${gentle} on a gentle one; ${stop.length} faint ABS pieces stopping from 100 km/h`);
+}
+
+// 18. The countdown: held at the line the engine revs with the throttle and bounces off the limiter; a GO from high
+// revs chirps the driven tyres with a small puff (dust on loose ground); a GO from idle does nothing
+{
+  const { revHeld } = await import('../laps.js');
+  const car = { rpm: spec.idleRpm }; let top = 0, low = 1e9, hot = false;
+  for (let t = 0; t < 3; t += DT) { hot = revHeld(car, spec, 1, DT); if (t > 1) { top = Math.max(top, car.rpm); low = Math.min(low, car.rpm); } }
+  const go = (surface, launch) => { const st = createCarFx(7), r = recorder(), sig = makeSignals();
+    for (const w of sig.wheels) Object.assign(w, { vx: 0, vy: 0, hx: 1, hy: 0, x: 0, y: 0 });
+    stepCarFx(st, sig, { surface, water: 0, car: { gear: 1, rpm: 5000 }, spec, input: { throttle: 1, brake: 0 }, launch, back: { x: -1, y: 0 } }, 1 / 60, r.fx);
+    return { r, chirp: st.chirpT }; };
+  const a = go('asphalt', true), g = go('gravel', true), idle = go('asphalt', false);
+  check('countdown revs, and a high-rev launch chirps', top <= spec.redline && top > spec.redline - 300 && low < top - 100 && hot
+    && a.chirp > 0 && a.r.spawns.filter((p) => p.tex === 0).length <= 16 && g.r.spawns.filter((p) => p.tex === 1).length > 0 && idle.chirp === 0 && idle.r.spawns.length === 0,
+    `held at full throttle the engine bounces between ${low.toFixed(0)} and ${top.toFixed(0)} rpm (redline ${spec.redline}); GO from there: chirp ${a.chirp.toFixed(2)} s and ${a.r.spawns.length} small puffs on asphalt, ${g.r.spawns.length} dust on gravel; from idle nothing`);
+}
+
+// 19. Donuts (RESEARCH-donuts-and-launch.md: an AWD WRX pushes wide if you only mash the throttle; owners switch stability
+// control off and start the rotation with the handbrake, then it holds a smoky slide): stability control off, full lock,
+// full throttle on dry tarmac
+{
+  const run = (tap) => {
+    const car = createCar(spec); car.dscOff = true; const st = createCarFx(7), sig = makeSignals(), r = recorder();
+    let t = 0, acc = 0, far = 0;
+    while (t < 10) { const inp = { throttle: 1, brake: 0, steer: 1, handbrake: tap && t > 1 && t < 1.3 }; step(car, inp, DT, FLAT); t += DT; acc += DT;
+      far = Math.max(far, Math.hypot(car.x, car.y));
+      if (acc >= 1 / 60) { acc -= 1 / 60; readSignals(sig, car, spec, inp, 1); stepCarFx(st, sig, { surface: 'asphalt', water: 0, car, spec, input: inp, back: { x: -1, y: 0 } }, 1 / 60, r.fx); } }
+    return { turns: car.yaw / (2 * Math.PI), far, smoke: r.count(isSmoke), black: r.marks.filter((m) => m.kind === 0).length };
+  };
+  const tap = run(true), mash = run(false);
+  const awd = spec.drive === 'awd';
+  check('donuts: handbrake to start the rotation, then a smoky slide', tap.turns > 2 && tap.smoke > 100 && tap.black > 100 && (!awd || mash.turns < tap.turns),
+    `stability control off, full lock and throttle: with a handbrake tap ${tap.turns.toFixed(1)} turns in 10 s within ${tap.far.toFixed(0)} m, ${tap.smoke} smoke puffs, ${tap.black} black pieces; throttle alone ${mash.turns.toFixed(1)} turns, ${mash.far.toFixed(0)} m wide${awd ? ' (pushes wide, as owners say)' : ''}`);
 }
 
 if (fails) process.exit(1);
