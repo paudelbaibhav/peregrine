@@ -22,7 +22,10 @@ Method (open-blend-eye's car pipeline, car.py step 52, carried into real geometr
 
 import json
 import math
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bpy  # noqa: I001
 import bmesh
@@ -323,6 +326,9 @@ class Fields:
                     line_d(a0, a1, mid), line_d(c0, c1, mid), ay - (rhw + 0.03), k=0.014)
         b0, b1 = c["b_pillar"]
         side = smin(side, smax(b0 - x, x - b1, k=0.004), k=0.006)
+        if "c_divider" in c:
+            d0, d1 = c["c_divider"]
+            side = smin(side, smax(d0 - x, x - d1, k=0.004), k=0.006)
         ws = c["windscreen"]
         wsd = smin(ws["base"] - x, x - ws["top"], (rhw - ws["side_margin"]) - ay, z - (belt + 0.04), k=0.03)
         bl = c["backlight"]
@@ -338,6 +344,9 @@ class Fields:
         band = smax(g - 0.032, -g - 0.001, (belt + 0.004) - z, -side - 0.0, k=0.003)
         b0, b1 = self.c["b_pillar"]
         bp = smax(b0 - 0.01 - x, x - b1 - 0.01, (belt + 0.004) - z, -side, (z - (self.L.zr(x) - 0.05)), k=0.003)
+        if "c_divider" in self.c:
+            d0, d1 = self.c["c_divider"]
+            bp = np.minimum(bp, smax(d0 - 0.01 - x, x - d1 - 0.01, (belt + 0.004) - z, -side, (z - (self.L.zr(x) - 0.05)), k=0.003))
         belt_strip = smax((belt - 0.012) - z, z - (belt + 0.03), self.c["windows"]["c_base"] - x - 0.05,
                           x - (self.c["windows"]["a_base"] + 0.02), -side, k=0.003)
         return np.minimum(np.minimum(band, bp), belt_strip)
@@ -417,15 +426,20 @@ class Fields:
     def taillamp(self, P):
         x, y, z = self.xyz(P)
         ay = np.abs(y)
-        bar = smax(0.913 - z, z - 0.933, ay - 0.62, x + 2.33, k=0.004)
-        corner_h = smax(0.915 - z, z - 0.985, 0.50 - ay, x + 2.06, k=0.008)
-        corner_v = smax(0.83 - z, z - 0.985, 0.70 - ay, x + 2.20, k=0.008)
+        bar = smax(0.925 - z, z - 0.950, ay - 0.62, x + 2.33, k=0.004)
+        corner_h = smax(0.905 - z, z - 1.002, 0.46 - ay, x + 2.04, k=0.008)
+        corner_v = smax(0.80 - z, z - 1.002, 0.66 - ay, x + 2.16, k=0.008)
         corner = np.minimum(corner_h, corner_v)
         return np.minimum(bar, corner)
 
+    def tail_band(self, P):
+        """Gloss black band across the tail that holds the light bar."""
+        x, y, z = self.xyz(P)
+        return smax(0.895 - z, z - 0.975, np.abs(y) - 0.56, x + 2.25, k=0.006)
+
     def diffuser(self, P):
         x, y, z = self.xyz(P)
-        return smax(z - 0.37, x + 2.02, np.abs(y) - 0.78, k=0.02)
+        return smax(z - 0.40, x + 2.02, np.abs(y) - 0.78, k=0.02)
 
     def plate_r(self, P):
         x, y, z = self.xyz(P)
@@ -691,10 +705,12 @@ def build_body(L, mats, coll):
     paint_region(bm, F.corner_intake, MI["plastic"], part, (6,))
     paint_region(bm, F.lip_f, MI["plastic"], part, (6,))
     paint_region(bm, F.diffuser, MI["plastic"], part, (7,))
+    paint_region(bm, F.tail_band, MI["trim"], part, (0, 5))
     paint_region(bm, F.sill, MI["plastic"], part, (0, 2, 3))
     paint_region(bm, F.plate_r, MI["trim"], part, (7,))
 
     # split into objects
+    c_div = spec.get("c_divider")
     groups = {}
     for f in bm.faces:
         groups.setdefault(f[part], []).append(f)
@@ -725,6 +741,12 @@ def build_body(L, mats, coll):
                 continue
             cen = sum((f.calc_center_median() for f in isl), Vector()) / len(isl)
             name = PARTS[pid]
+            if pid == 1 and c_div is not None and abs(cen.y) > 0.3 and cen.x < sum(c_div) / 2:
+                name = "Glass_Quarter" + ("_L" if cen.y > 0 else "_R")
+                while name in objs:
+                    name += "_2"
+                objs[name] = bm_from_faces(sub, isl)
+                continue
             if pid in (2, 3, 8, 9) or (pid == 1 and abs(cen.y) > 0.3):
                 name += "_L" if cen.y > 0 else "_R"
             if pid == 1:
@@ -803,9 +825,9 @@ def lamp_internals(objs, mats, coll, F):
             def tail_led(P):
                 x, y, z = P[:, 0], P[:, 1], P[:, 2]
                 ay = np.abs(y)
-                bar = smax(0.917 - z, z - 0.929, ay - 0.60, k=0.002)
-                hook = smax(0.955 - z, z - 0.967, 0.52 - ay, k=0.002)
-                vert = smax(0.85 - z, z - 0.967, 0.725 - ay, ay - 0.745, k=0.002)
+                bar = smax(0.932 - z, z - 0.943, ay - 0.60, k=0.002)
+                hook = smax(0.975 - z, z - 0.988, 0.48 - ay, k=0.002)
+                vert = smax(0.82 - z, z - 0.988, 0.69 - ay, ay - 0.71, k=0.002)
                 return np.minimum(np.minimum(bar, hook), vert)
             paint_region(bm, tail_led, MI["red_led"])
         h = bm_to_object(bm, ob.name.replace("Lamp", "Lamp").replace("_Lens", "") + "_Inner", mats, coll)
@@ -986,7 +1008,7 @@ def small_parts(L, bvh, mats, coll):
     c = L.c
     obs = []
     # shark fin antenna
-    xf = -1.05
+    xf = -1.20
     zt = float(L.top(xf))
     fin = ellipsoid("Kestrel_Fin", (xf, 0, zt + 0.012), (0.09, 0.024, 0.04), mats["trim"], coll=coll)
     for v in fin.data.vertices:        # local space: flat base, raked back
@@ -1018,17 +1040,17 @@ def small_parts(L, bvh, mats, coll):
         o = (4.0, y, z) if front else (-4.0, y, z)
         hit, _ = ray_surface(bvh, o, (-1, 0, 0) if front else (1, 0, 0), 8.0)
         return hit.x if hit is not None else (c['x_nose'] + 0.07 if front else c['x_tail'] - 0.07)
-    xt = xs_at(0.47, 0.27, False)
+    xt = xs_at(0.0, 0.45, False)
     for s in (1, -1):
         for dy in (0.42, 0.53):
             tip = lathe(f"Kestrel_Exhaust_{'L' if s > 0 else 'R'}{int(dy * 100)}",
                         [(0.040, -0.16), (0.045, -0.16), (0.045, 0.0), (0.041, 0.004), (0.035, -0.03)], mats["chrome"], segs=32, coll=coll)
             tip.rotation_euler = (0, 0, math.pi / 2)
-            tip.location = (xt + 0.03, s * dy, 0.27)
+            tip.location = (xt + 0.045, s * dy, 0.30)
             obs.append(tip)
     # diffuser fins
     for k, yy in enumerate((-0.30, -0.10, 0.10, 0.30)):
-        obs.append(box(f"Kestrel_DiffuserFin_{k}", (xt + 0.12, yy, 0.20), (0.13, 0.006, 0.045), mats["plastic"], coll))
+        obs.append(box(f"Kestrel_DiffuserFin_{k}", (xt + 0.11, yy, 0.27), (0.12, 0.006, 0.035), mats["plastic"], coll))
     # front lip (splitter)
     xn = xs_at(0.62, 0.36, True)
     lip = box("Kestrel_FrontLip", (xn - 0.06, 0, 0.165), (0.07, 0.70, 0.010), mats["plastic"], coll, bevel=0.008)
@@ -1037,7 +1059,7 @@ def small_parts(L, bvh, mats, coll):
     for k, z in enumerate(np.linspace(0.285, 0.45, 5)):
         half = 0.40 + 0.17 * (0.48 - z) / 0.23 - 0.02
         obs.append(box(f"Kestrel_IntakeSlat_{k}", (xn - 0.035, 0, z), (0.02, half, 0.006), mats["trim"], coll, bevel=0.003))
-    obs.append(box("Kestrel_IntakeMesh", (xn - 0.10, 0, 0.365), (0.004, 0.58, 0.13), mats["mesh"], coll))
+    obs.append(box("Kestrel_IntakeMesh", (xn - 0.055, 0, 0.365), (0.004, 0.58, 0.13), mats["mesh"], coll))
     # badge blanks (our own logo comes later): front in the upper slot, back on the lid
     for nm, loc, rot in (("Front", (xs_at(0, 0.623, True) + 0.004, 0, 0.623), (0, math.pi / 2, 0)), ("Rear", (xs_at(0, 1.0, False) - 0.004, 0, 1.0), (0, -math.pi / 2, 0))):
         bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=1.0, depth=1.0, location=loc, rotation=rot)
@@ -1051,6 +1073,10 @@ def small_parts(L, bvh, mats, coll):
             c_.objects.unlink(b)
         link(b, coll)
         obs.append(b)
+    # rear reflectors low on the bumper corners
+    for sgn in (1, -1):
+        xr = xs_at(sgn * 0.55, 0.47, False)
+        obs.append(box(f"Kestrel_Reflector_{'L' if sgn > 0 else 'R'}", (xr - 0.002, sgn * 0.55, 0.47), (0.006, 0.07, 0.012), mats["lens_red"], coll, bevel=0.004))
     # plate (blank, rear)
     obs.append(box("Kestrel_Plate_Rear", (xs_at(0, 0.483, False) - 0.004, 0, 0.483), (0.004, 0.24, 0.055), mats["plate"], coll))
     return obs
@@ -1141,7 +1167,7 @@ def rough_cabin(L, shell_obs, mats, coll):
     c = L.c
     # inner skin: the shell and doors around the cabin copied 25 mm in, facing inward
     for name, ob in shell_obs.items():
-        if name.endswith("_Edge") or not (name == "Body_Shell" or name.startswith(("Door", "Trunk"))):
+        if name.endswith("_Edge") or not (name == "Body_Shell" or name.startswith(("Door", "Trunk", "Hood"))):
             continue
         bm = bmesh.new()
         bm.from_mesh(ob.data)
@@ -1151,47 +1177,17 @@ def rough_cabin(L, shell_obs, mats, coll):
             cen = f.calc_center_median()
             if f.material_index == MI["jamb"]:
                 continue
-            if name == "Body_Shell" and not (-1.95 < cen.x < 0.98 and cen.z > 0.20):
+            if name == "Body_Shell" and not (-2.05 < cen.x < 0.98 and cen.z > 0.20):
                 continue
             keep.append(f)
         sub = bm_from_faces(bm, keep)
         offset_along_normals(sub, -0.025)
         bmesh.ops.reverse_faces(sub, faces=sub.faces)
         for f in sub.faces:
-            f.material_index = MI["interior"]
+            f.material_index = MI["jamb"] if name.startswith(("Hood", "Trunk")) else MI["interior"]
         obs.append(bm_to_object(sub, f"Kestrel_InnerSkin_{name}", mats, coll))
         sub.free()
         bm.free()
-    # floor
-    obs.append(box("Kestrel_CabinFloor", (-0.45, 0, 0.27), (1.35, 0.78, 0.01), mats["interior"], coll))
-    obs.append(box("Kestrel_Tunnel", (-0.3, 0, 0.33), (1.2, 0.11, 0.07), mats["interior"], coll, bevel=0.03))
-    # dashboard
-    obs.append(box("Kestrel_Dash", (0.47, 0, 0.84), (0.17, 0.72, 0.09), mats["interior"], coll, bevel=0.04))
-    obs.append(box("Kestrel_DashTop", (0.52, 0, 0.925), (0.13, 0.70, 0.02), mats["interior"], coll, bevel=0.015))
-    obs.append(box("Kestrel_Console", (0.22, 0, 0.55), (0.30, 0.10, 0.18), mats["interior"], coll, bevel=0.02))
-    obs.append(box("Kestrel_Screen", (0.36, 0, 0.92), (0.01, 0.15, 0.065), mats["screen"], coll, bevel=0.004, rot=(0, -0.35, 0)))
-    obs.append(box("Kestrel_Cluster", (0.40, 0.37, 0.94), (0.01, 0.14, 0.045), mats["screen"], coll, bevel=0.004, rot=(0, -0.35, 0)))
-    # steering wheel (left-hand drive)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.185, minor_radius=0.017, location=(0.22, 0.37, 0.80),
-                                     rotation=(0, math.radians(-68), 0), major_segments=40, minor_segments=10)
-    sw = bpy.context.active_object
-    sw.name = "Kestrel_SteeringWheel"
-    sw.data.materials.append(mats["seat"])
-    for c_ in sw.users_collection:
-        c_.objects.unlink(sw)
-    link(sw, coll)
-    obs.append(sw)
-    obs.append(box("Kestrel_SteeringHub", (0.23, 0.37, 0.80), (0.03, 0.07, 0.06), mats["interior"], coll, bevel=0.015, rot=(0, math.radians(22), 0)))
-    # seats: two front buckets, a rear bench
-    for s in (1, -1):
-        y = s * 0.37
-        obs.append(box(f"Kestrel_SeatBase_{s}", (-0.24, y, 0.40), (0.26, 0.25, 0.07), mats["seat"], coll, bevel=0.04))
-        obs.append(box(f"Kestrel_SeatBack_{s}", (-0.50, y, 0.72), (0.07, 0.25, 0.30), mats["seat"], coll, bevel=0.05, rot=(0, math.radians(-14), 0)))
-        obs.append(box(f"Kestrel_SeatStripe_{s}", (-0.43, y, 0.75), (0.006, 0.08, 0.24), mats["seat_accent"], coll, rot=(0, math.radians(-14), 0)))
-        obs.append(box(f"Kestrel_Headrest_{s}", (-0.57, y, 1.08), (0.05, 0.13, 0.09), mats["seat"], coll, bevel=0.03, rot=(0, math.radians(-10), 0)))
-    obs.append(box("Kestrel_RearBench", (-1.10, 0, 0.42), (0.26, 0.66, 0.08), mats["seat"], coll, bevel=0.04))
-    obs.append(box("Kestrel_RearBack", (-1.38, 0, 0.72), (0.08, 0.66, 0.28), mats["seat"], coll, bevel=0.05, rot=(0, math.radians(-20), 0)))
-    obs.append(box("Kestrel_ParcelShelf", (-1.70, 0, 1.03), (0.17, 0.62, 0.01), mats["interior"], coll))
     return obs
 
 
@@ -1218,6 +1214,15 @@ def build(plan):
     parts += mirrors_handles(L, bvh, mats, col_ext)
     parts += small_parts(L, bvh, mats, col_ext)
     cabin = rough_cabin(L, panels, mats, col_cab)
+    import layers_kestrel as LK
+    LK.H = sys.modules[__name__]
+    layer_colls = {}
+    for nm in ("Cabin", "EngineBay", "Chassis", "Trunk", "Structure"):
+        cc = col_cab if nm == "Cabin" else bpy.data.collections.new("Kestrel_" + nm)
+        if nm != "Cabin":
+            bpy.context.scene.collection.children.link(cc)
+        layer_colls[nm] = cc
+    cabin += LK.build_layers(L, panels, mats, layer_colls)
 
     root = empty("Car", coll=col_ext)
     body = empty("Car_Body", root, coll=col_ext)
@@ -1282,9 +1287,18 @@ def main():
         bpy.ops.wm.save_as_mainfile(filepath=blend)
         print("saved", blend)
     if glb:
-        bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", export_apply=True, export_yup=True)
+        # game file: the outside, the wheels and the cabin seen through the glass
+        keep = {"Kestrel_Exterior", "Kestrel_Wheels", "Kestrel_Cabin"}
+        for ob in bpy.data.objects:
+            ob.select_set(ob.users_collection[0].name in keep)
+        bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", use_selection=True, export_apply=True, export_yup=True)
         print("saved", glb)
-
+    full = argv[argv.index("--glb-full") + 1] if "--glb-full" in argv else None
+    if full:
+        for ob in bpy.data.objects:
+            ob.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=full, export_format="GLB", use_selection=True, export_apply=True, export_yup=True)
+        print("saved", full)
 
 if __name__ == "__main__":
     main()
