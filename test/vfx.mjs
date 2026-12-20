@@ -319,4 +319,22 @@ function slideOn(surface, T = 6) {
     `stability control off, full lock and throttle: with a handbrake tap ${tap.turns.toFixed(1)} turns in 10 s within ${tap.far.toFixed(0)} m, ${tap.smoke} smoke puffs, ${tap.black} black pieces; throttle alone ${mash.turns.toFixed(1)} turns, ${mash.far.toFixed(0)} m wide${awd ? ' (pushes wide, as owners say)' : ''}`);
 }
 
+// 20. Where a donut fits: the circle needs about 11.5 m of road (a WRX's turning circle is 11.2 m kerb to kerb), so it
+// fits on the 14 m mountain road and the 12 m river crossing started from one edge, not in the 10 m city streets
+{
+  const { SURFACES } = await import('../track.js');
+  const track = makeTrack(), P = track.points;
+  const tryAt = (pick, side) => {
+    const i0 = P.findIndex(pick), p = P[i0], car = createCar(spec), st = placeOnGrid(track, car, 0);
+    car.x = p.x - Math.sin(p.heading) * side; car.y = p.y + Math.cos(p.heading) * side; car.yaw = p.heading; st.hint = -1;
+    let t = 0, hit = 0, first = true;
+    while (t < 10) { trackStep(track, car, { throttle: 1, brake: 0, steer: 1, handbrake: t > 1 && t < 1.3, toggleDsc: first }, DT, st); first = false; t += DT; if (st.hitWall > 0.5) hit++; }
+    return { turns: (car.yaw - p.heading) / (2 * Math.PI), hit };
+  };
+  const m = tryAt((p, i) => p.section === 'mountain' && p.surface === 'asphalt' && i > 1600, -4), f = tryAt((p) => p.ford, -4);
+  const awd = spec.drive === 'awd';
+  check('donuts fit on the wide roads', !awd || (m.turns > 2 && m.hit < 20 && f.turns > 2 && f.hit < 20 && SURFACES.brick.width < 11.5),
+    `T off, full left lock and throttle, Space tapped, starting 4 m right of the middle: mountain asphalt (${SURFACES.asphalt.width} m) ${m.turns.toFixed(1)} turns, river crossing ${f.turns.toFixed(1)} turns, no wall; the city streets are ${SURFACES.brick.width} m, narrower than the circle`);
+}
+
 if (fails) process.exit(1);
