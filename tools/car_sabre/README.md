@@ -40,3 +40,29 @@ Sabre_Wheels. Interior, engine bay, trunk and crash structure come as the next l
 - Normals are copied back from an uncut copy of the shell (`transfer_normals`), otherwise the thin faces beside each
   cut shade as jagged streaks.
 - Each panel's folded-in edge (the dark gap) is its own `_Edge` object, so the normal copy does not smooth it away.
+
+## v1.1 (Dec 20, remodel pass)
+
+- Cuts are now exact: the crossing point on each edge is found by bisection, not a straight-line guess. The guess
+  missed the soft-max fields by up to a centimetre, so faces on the line were left out of their region and the
+  window frames and roof edges came out stepped (the "white streaks" and the roof gap).
+- Each panel's folded-in edge now follows the smooth shell's normal (nearest point on the uncut shell). A cut
+  edge's own normal could point outward, so the dark gap strip stood out of the body at the roof rails.
+- Body lines read off the reference photos and drawn our way (`sculpt` in the plan): bulging front fenders, a wide
+  rear haunch, a crisp lower door crease that rises toward the back, low ridges either side of the hood scoop.
+  The body side has more section points so the crease stays sharp.
+- Front: taller trapezoid intake, open corner intakes with mesh, headlamps swept further back; thicker arch cladding.
+
+## v1.2 (Dec 20, front, rear, crease, inner parts)
+
+- Front: upright face (flatter nose cap), tapered shield grille with four bars, black lower bumper rising at the
+  corners, angled corner intakes and a low slot (open, with mesh), headlamps riding the grille's top corners.
+- Rear: upright tail, black lower bumper that rises toward the corners and wraps to the arches, upright slit
+  reflectors, plate raised above the black.
+- Door crease: deeper step with a soft lip above it, so the edge catches daylight.
+- Inner parts: flat-four with four opposed cylinders, heads, ribbed cam covers, coil packs, oil pan, belt; finned
+  intercooler with end tanks, finned radiator, hoses and intake pipe as smooth tubes, turbo volute, headers; shaped
+  seats and dash from side profiles; curved crash beams and round crash boxes; trunk tie-downs, tool tray, lid ribs.
+- Inner skins (headliner, door cards, hood and lid insides) are one-sided now. Double-sided, they sat 2.5 cm under
+  the roof and won the depth test from far or high cameras, so the roof seemed to vanish into the cabin.
+- Offsets (glass, lenses, lamp insides, inner skins) follow the smooth shell's normal, not a cut piece's own normal.
