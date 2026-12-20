@@ -23,7 +23,14 @@ import { createMiniMap } from './minimap.js';
 import { loadHouses } from './housemat.js';
 import { houseLookup } from './houses.js';
 import { loadWater } from './watermat.js';
-import { createSpray } from './spray.js';
+import { createWind, updateWind, windAt } from './wind.js';
+import { createEnvFx } from './envfx.js';
+import { createParticles } from './particles.js';
+import { createMarks } from './marks.js';
+import { createCarFx, stepCarFx } from './carfx.js';
+import { makeSignals, readSignals } from './vfxsignals.js';
+import { createCarLook } from './carlook.js';
+import { locate, groundAt } from './track.js';
 import { buildWorldMap, blocksFromHouses, crownsFromTrees } from './worldmap.js';
 import { createWorldLight, wlUniforms } from './worldlight.js';
 const hazeUniformsDebug = (n) => { wlUniforms.wlDebug.value = n; };
@@ -96,10 +103,9 @@ for (const p of world.parts) {
 }
 const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? houses.plan.cover : null }) : null;
 window.__road = road5;
-// layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js), and spray from the
-// tyres (spray.js); ?water=grey shows the old grey ribbon
+// layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js); the spray from the
+// tyres is now an effect (carfx.js, particles.js); ?water=grey shows the old grey ribbon
 const water = ROAD5 && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt }) : null;
-const spray = water && !SHOT ? createSpray(scene) : null;
 window.__water = water;
 // curve signboards before the turns (signs.js), just outside the walls: nothing the car can hit; ?signs=off hides them
 const signs = computeSigns(track);
@@ -107,6 +113,32 @@ if (params.get('signs') !== 'off') scene.add(buildSignMeshes(THREE, signs, BASE)
 // a wide plain floor under everything, out to the horizon
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(120000, 120000), new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 1 }));
 floor.rotation.x = -Math.PI / 2; floor.position.y = -60; scene.add(floor); // (below the deepest river bed)
+
+// ---------- visual effects (game-map/vfx/PLAN.md): every car effect from the physics' own numbers per tyre
+// (vfxsignals.js -> carfx.js), drawn by particles.js (smoke, dust, spray, sparks, flames, stones, bits) and marks.js
+// (rubber, ruts, wet prints); the car's own look (carlook.js: the dark patch under it, flat tyre bottoms, dirt, wet,
+// brake glow); the shared wind (wind.js) and the environment (envfx.js: prayer flags, pigeons, birds, leaves, rock
+// slides). Only looks: the physics never reads any of it. ?fx=off leaves it all out.
+const FX = params.get('fx') !== 'off' && !SHOT;
+const wind = createWind();
+const parts = FX ? createParticles({ BASE }) : null;
+if (parts) scene.add(parts.bits);
+const marks = FX ? createMarks({ scene, BASE }) : null;
+const carFx = createCarFx(7), fxSig = makeSignals(), carLook = createCarLook();
+const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind, seed: 1,
+  puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 3, grow: o.grow || 0.8,
+    life: o.life || 4, col: o.color || [0.6, 0.54, 0.46], alpha: o.opacity ?? 0.5, drag: 0.6, wind: 1 }) : null }) : null;
+window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
+// the road's surface height under a point (marks lie on it, stones bounce on it)
+let fxHint = -1;
+const roadZ = (x, y) => { const l = locate(track, x, y, fxHint); fxHint = l.i; return groundAt(track, l).height; };
+const fxOut = {
+  spawn: (p) => { if (!parts) return; if ((p.gravity || p.layer === 2) && p.floor == null) p.floor = roadZ(p.x, p.y); parts.spawn(p); },
+  mark: (i, piece) => { if (!marks) return; piece.z = roadZ(piece.x, piece.y); marks.add(i, piece); },
+};
+// river mist (his pick of the coordinator's, Dec 20): a few faint slow cards low over the river near the crossing
+const mistSpots = water ? track.points.filter((p) => p.ford).filter((p, k) => k % 18 === 0) : [];
+let mistT = 0;
 
 // ---------- polish, lighting (worldlight.js, ssao.js, reflect.js): soft and far shadows, bounce light and sky blocking
 // from a height map of the land, houses and tree crowns (worldmap.js), AO, reflections of the world; ?light=base turns
@@ -131,11 +163,11 @@ if (POLISH) {
   const t2 = performance.now();
   worldLight = createWorldLight({ renderer, light, map });
   ssao = createSSAO(renderer);
-  ssao.setSkip(scene.children.filter((o) => o === light.sky || /^tree-.*(leaves|far|card)|^tree-grass|^water-/.test(o.name)));
+  ssao.setSkip(scene.children.filter((o) => o === light.sky || /^tree-.*(leaves|far|card)|^tree-grass|^water-|^fx-|^envfx-/.test(o.name)));
   if (['depth', 'ground', 'road', 'houses'].includes(params.get('pass'))) ssao.state.on = false;
   if (params.get('carfaces')) REFLECT.carFaces = Math.max(1, Math.min(6, +params.get('carfaces')));
   reflections = createReflections({ renderer, scene, light });
-  reflections.setSkip(scene.children.filter((o) => /^tree-grass|^water-spray/.test(o.name)));
+  reflections.setSkip(scene.children.filter((o) => /^tree-grass|^water-spray|^fx-|^envfx-/.test(o.name)));
   if (water) {   // the river's reflection, captured at the middle of the crossing (trees there loaded first)
     const ford = track.points.filter((p) => p.ford), mid = ford[Math.floor(ford.length / 2)] || track.points[0];
     if (veg) veg.update(mid.x, mid.y, true);
@@ -147,6 +179,7 @@ if (params.get('ldebug')) hazeUniformsDebug(+params.get('ldebug'));
 window.__worldLight = worldLight; window.__ssao = ssao; window.__reflections = reflections;
 // ---------- polish, post-processing (post.js): bloom, sun glare, motion blur, AgX, colour grade, vignette, grain ----------
 const post = POST_ON ? createPost(renderer, { light }) : null;
+if (post && parts) post.setParticles(parts);
 if (params.get('grade') != null) POST.grade = Math.max(0, Math.min(GRADES.length - 1, +params.get('grade')));
 if (['long', 'short', 'off'].includes(params.get('blur'))) setBlurMode(params.get('blur'));
 if (params.get('shake') != null) FEEL.shake = Math.max(0, +params.get('shake'));
@@ -274,6 +307,7 @@ new GLTFLoader().load(CAR_MODEL, (gltf) => {
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
   if (post) post.attachCar(model);   // the car mask: motion blur keeps the car sharp
+  if (FX) carLook.attach(model);      // the patch under the car, flat tyre bottoms, dirt, wet, brake glow
   if (['ground', 'road', 'houses'].includes(params.get('pass'))) model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
   body = model.getObjectByName('Car_Body');
   for (const tag of ['FL', 'FR', 'RL', 'RR']) {
@@ -410,7 +444,10 @@ function drawFrame() {
   if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) worldLight.adapt(camera, dt);
   if (ssao) { const om = scene.overrideMaterial; ssao.render(scene, camera); scene.overrideMaterial = om; }
   if (post) { if (SHOT) post.cut(); post.render(scene, camera, dt); }
-  else renderer.render(scene, camera);
+  else {
+    renderer.render(scene, camera);
+    if (parts) { parts.setTarget({ depth: null, width: 1, height: 1, softOn: false }); renderer.autoClear = false; renderer.render(parts.scene, camera); renderer.autoClear = true; }
+  }
   if (reflections) reflections.updateCar();
 }
 
@@ -439,8 +476,48 @@ function lapHud(dt) {
   else if (lapFlash.t > 0) { el.style.display = 'block'; el.innerHTML = `<div class="flash">${lapFlash.text}</div>`; }
 }
 
+// ---------- visual effects, once a frame (from the drawn car, so they sit where the car is drawn) ----------
+const exhaustNodes = [];
+const fxV = new THREE.Vector3();
+function updateEffects(dt) {
+  const t0 = performance.now();
+  const cy = Math.cos(pose.yaw), sy = Math.sin(pose.yaw);
+  const vxW = car.vx * cy - car.vy * sy, vyW = car.vx * sy + car.vy * cy;
+  updateWind(wind, dt, [{ x: pose.x, y: pose.y, z: pose.z, vx: vxW, vy: vyW, length: 2 * SPEC.bodyHalf.length, width: 2 * SPEC.bodyHalf.width }]);
+  if (!FX) return;
+  const g = trackState.ground || {};
+  readSignals(fxSig, { ...car, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw }, SPEC, fxInput || {}, g.grip ?? 1);
+  // where the body scrapes: the corner towards the wall, or the nose on a trunk or stone
+  let scrape = null;
+  if (fxHit > 0.3 && trackState.loc) {
+    const side = Math.sign(trackState.loc.d) || 1, nx = -trackState.loc.ty * side, ny = trackState.loc.tx * side;
+    scrape = { x: pose.x + nx * SPEC.bodyHalf.width, y: pose.y + ny * SPEC.bodyHalf.width, z: pose.z, vx: vxW, vy: vyW };
+  } else if (fxSolid > 0.3) scrape = { x: pose.x + cy * SPEC.bodyHalf.length, y: pose.y + sy * SPEC.bodyHalf.length, z: pose.z, vx: vxW, vy: vyW };
+  if (model && !exhaustNodes.length) model.traverse((o) => { if (/Exhaust/.test(o.name) && o.isMesh) exhaustNodes.push(o); });
+  const exhaust = exhaustNodes.map((o) => { o.getWorldPosition(fxV); return { x: fxV.x, y: -fxV.z, z: fxV.y + BASE, vx: vxW, vy: vyW }; });
+  stepCarFx(carFx, fxSig, { surface: trackState.surface, water: g.water || 0, car, spec: SPEC, input: fxInput, hitWall: fxHit, hitSolid: fxSolid,
+    scrape, exhaust, back: { x: -cy, y: -sy } }, dt, fxOut);
+  fxHit = 0; fxSolid = 0;
+  // river mist: a few faint cards drifting low over the water near the crossing, renewed as they fade
+  mistT -= dt;
+  if (mistT <= 0 && mistSpots.length) {
+    mistT = 0.5;
+    const q = mistSpots[Math.floor(Math.random() * mistSpots.length)];
+    if (Math.hypot(q.x - pose.x, q.y - pose.y) < 260) parts.spawn({ layer: 0, tex: 0, x: q.x + (Math.random() - 0.5) * 40, y: q.y + (Math.random() - 0.5) * 40,
+      z: q.h + 0.4 + Math.random() * 0.8, vx: 0, vy: 0, vz: 0, size: 6 + Math.random() * 6, grow: 0.15, life: 14 + Math.random() * 8,
+      col: [0.9, 0.92, 0.95], alpha: 0.07, drag: 0.15, wind: 1 });
+  }
+  parts.update(dt, (x, y, z) => windAt(wind, x, y, z), camera, light);
+  marks.update(dt);
+  carLook.update(model, carFx.body, carFx.disc, 0);
+  if (envfx) envfx.update(dt, 0, camera, { x: pose.x, y: pose.y, z: pose.z, vx: vxW, vy: vyW, speed: Math.abs(car.vx), yaw: pose.yaw });
+  fxCost = fxCost * 0.95 + (performance.now() - t0) * 0.05;
+}
+let fxCost = 0;
+window.__fxCost = () => fxCost;
+
 // ---------- main loop ----------
-let last = performance.now(), acc = 0, shotFrames = 0;
+let last = performance.now(), acc = 0, shotFrames = 0, fxHit = 0, fxSolid = 0, fxInput = null;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   if (!VIEW) countFrame(now, now - last);
@@ -462,10 +539,12 @@ function frame(now) {
   acc += dt;
   if (pressedOnce.lapMode) { pressedOnce.lapMode = false; toggleLapMode(); }
   let input = readInput();
+  fxInput = input;
   while (acc >= PHYSICS_DT) {
     capture(car, poseA);                        // the step before the newest one
     trackStep(track, car, input, PHYSICS_DT, trackState);
     frameHit = Math.max(frameHit, trackState.hitWall || 0);
+    fxHit = Math.max(fxHit, trackState.hitWall || 0); fxSolid = Math.max(fxSolid, trackState.hitSolid || 0);
     if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'lap') lapDone();
     input = { ...input, shiftUp: false, shiftDown: false, toggleMode: false, toggleDsc: false }; // presses count once
     acc -= PHYSICS_DT;
@@ -476,7 +555,7 @@ function frame(now) {
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   if (houses) houses.update(camera);
   if (water) water.update(now / 1000);
-  if (spray) spray.update(track, { ...car, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw }, trackState, dt);   // from the drawn car
+  updateEffects(dt);
   light.update(camera, now / 1000);
   postNote.t -= dt;
   hud();

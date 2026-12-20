@@ -23,6 +23,7 @@ export const POST = {
   blur: { on: true, mode: 'long', shutter: 1 / 50, samples: 14, maxShare: 0.06, wheelSamples: 16, wheelMaxAngle: 2.5 },
   vignette: 0.09,     // corner darkening
   grain: 0.012,       // noise strength (mostly to stop banding in the sky)
+  heat: 1.4,          // heat shimmer far down the road: pixels of wobble at most (0 = off)
   grade: 3,           // 0 neutral, 1 clear Himalayan day, 2 warm postcard, 3 soft film (his pick, Dec 20)
 };
 
@@ -120,7 +121,8 @@ const MASK_VERT = 'varying float vD; void main() { vec4 v = modelViewMatrix * ve
 const MASK_FRAG = 'uniform float wheelId; varying float vD; void main() { gl_FragColor = vec4( 1.0, vD, wheelId, 1.0 ); }';
 
 const FINAL = `
-uniform sampler2D tColor, tDepth, tBloom, tSunVis, tMask; uniform highp sampler3D tGrade;
+uniform sampler2D tColor, tDepth, tBloom, tSunVis, tMask, tParts; uniform highp sampler3D tGrade;
+uniform float partsOn, heatK, heatTime; uniform vec3 camPos;
 uniform mat4 invViewProj, prevViewProj; uniform vec2 texel, sunUv; uniform vec3 sunColor;
 uniform float near, far, aspect, blurScale, blurMax, bloomStrength, gradeOn, vignette, grain, frame;
 uniform float haloK, haloSize, wideK, wideSize, ghostK, sunFront;
@@ -133,9 +135,26 @@ bool isCar( vec2 uv, float d ) {
   return m.r > 0.5 && m.g < - viewZ( d ) + 0.6;
 }
 int wheelAt( vec2 uv ) { return int( texture2D( tMask, uv ).b + 0.5 ); }
+// heat shimmer (game-map/vfx/PLAN.md item 20): far down a long road the hot air bends the light, so the picture
+// wobbles by a pixel or two there, rising. Only far (45 m+), only where the view skims the ground, never on the car.
+vec2 heatUv( vec2 uv ) {
+  if ( heatK <= 0.0 ) return uv;
+  float d = texture2D( tDepth, uv ).r;
+  if ( d > 0.99999 ) return uv;
+  float z = - viewZ( d );
+  if ( z < 40.0 ) return uv;
+  vec4 w = invViewProj * vec4( uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); w /= w.w;
+  vec3 dir = normalize( w.xyz - camPos );
+  float graze = 1.0 - smoothstep( 0.015, 0.07, - dir.y );                     // looking along the ground, not down at it
+  float m = smoothstep( 45.0, 140.0, z ) * ( 1.0 - smoothstep( 500.0, 900.0, z ) ) * graze * step( 0.0, - dir.y ) * step( 0.6, camPos.y - w.y );
+  if ( m <= 0.0 || isCar( uv, d ) ) return uv;
+  vec2 n = vec2( sin( w.x * 1.9 + heatTime * 2.3 + sin( w.z * 1.1 + heatTime * 1.7 ) ), sin( w.z * 2.3 - heatTime * 3.1 + sin( w.x * 0.7 ) ) );
+  return uv + vec2( n.x, abs( n.y ) ) * texel * heatK * m;
+}
 void main() {
-  float d = texture2D( tDepth, vUv ).r;
-  vec3 col = texture2D( tColor, vUv ).rgb;
+  vec2 uv0 = heatUv( vUv );
+  float d = texture2D( tDepth, uv0 ).r;
+  vec3 col = texture2D( tColor, uv0 ).rgb;
   // wheel spin blur: this pixel's point on the wheel turned about the wheel's own axis through the angle the wheel
   // turns while the shutter is open (its real spin rate x shutter), each turned point looked up where it lands
   int wid = isCar( vUv, d ) ? wheelAt( vUv ) : 0;
@@ -177,6 +196,8 @@ void main() {
       col = sum / n;
     }
   }
+  // the effects' particles (particles.js), drawn after the blur so a puff never takes the road's streak
+  if ( partsOn > 0.5 ) { vec4 pp = texture2D( tParts, vUv ); col = col * ( 1.0 - pp.a ) + pp.rgb; }
   // bloom (built after exposure, so back to scene values) and the sun's glare
   col = mix( col, texture2D( tBloom, vUv ).rgb / ( float( LEVELS ) * toneMappingExposure ), bloomStrength );
   float vis = texture2D( tSunVis, vec2( 0.5 ) ).r * sunFront;
@@ -216,6 +237,8 @@ export function createPost(renderer, { light } = {}) {
   const down = [], up = [];
   for (let i = 0; i < POST.bloom.levels; i++) { down.push(rt(1, 1)); up.push(rt(1, 1)); }
   const sunRT = rt(1, 1);
+  const partsRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  let parts = null, heatTime = 0;
   const maskRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const maskMat = new THREE.ShaderMaterial({ vertexShader: MASK_VERT, fragmentShader: MASK_FRAG, uniforms: { wheelId: { value: 0 } } });
   const maskCam = new THREE.PerspectiveCamera();
@@ -243,6 +266,7 @@ export function createPost(renderer, { light } = {}) {
       viewProj: { value: new THREE.Matrix4() },
       wheelC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, wheelA: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 1)) },
       wheelAng: { value: [0, 0, 0, 0] },
+      tParts: { value: null }, partsOn: { value: 0 }, heatK: { value: 0 }, heatTime: { value: 0 }, camPos: { value: new THREE.Vector3() },
       frame: { value: 0 }, haloK: { value: 0 }, haloSize: { value: 0 }, wideK: { value: 0 }, wideSize: { value: 0 }, ghostK: { value: 0 }, sunFront: { value: 0 },
     },
   });
@@ -259,6 +283,7 @@ export function createPost(renderer, { light } = {}) {
     let w = size.x, h = size.y;
     for (let i = 0; i < POST.bloom.levels; i++) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); down[i].setSize(w, h); up[i].setSize(w, h); }
     maskRT.setSize(size.x, size.y);
+    partsRT.setSize(Math.max(1, size.x >> 1), Math.max(1, size.y >> 1));
   }
 
   // the car's meshes go on layer 5 too, so the mask can draw them alone
@@ -288,6 +313,14 @@ export function createPost(renderer, { light } = {}) {
     // 1. the scene, in real light values (three tone-maps only when drawing to the screen)
     renderer.setRenderTarget(hdr); renderer.clear(); renderer.render(scene, camera);
     const exposure = renderer.toneMappingExposure;
+    // 1b. the effects' particles (particles.js) into their own half-size picture, faded against the scene's depth
+    if (parts) {
+      parts.setTarget({ depth: hdr.depthTexture, width: partsRT.width, height: partsRT.height, softOn: true });
+      const ca = renderer.getClearAlpha(); renderer.getClearColor(clearCol);
+      renderer.setRenderTarget(partsRT); renderer.setClearColor(0x000000, 0); renderer.clear();
+      renderer.render(parts.scene, camera);
+      renderer.setClearColor(clearCol, ca);
+    }
     // 2. bloom
     let src = hdr.texture;
     for (let i = 0; i < POST.bloom.levels; i++) {
@@ -349,6 +382,8 @@ export function createPost(renderer, { light } = {}) {
     fu.wideSize.value = POST.glare.wideSize; fu.ghostK.value = POST.glare.ghosts;
     fu.near.value = camera.near; fu.far.value = camera.far; fu.aspect.value = camera.aspect;
     fu.tGrade.value = grades[POST.grade] || grades[0]; fu.gradeOn.value = POST.grade > 0 ? 1 : 0;
+    fu.tParts.value = partsRT.texture; fu.partsOn.value = parts ? 1 : 0;
+    heatTime += dt || 0; fu.heatTime.value = heatTime; fu.heatK.value = POST.heat; fu.camPos.value.copy(camera.position);
     fu.vignette.value = POST.vignette; fu.grain.value = POST.grain; fu.frame.value = frame++ % 64;
     draw(finalMat, null);
     renderer.setRenderTarget(prevTarget);
@@ -356,7 +391,9 @@ export function createPost(renderer, { light } = {}) {
   }
   // a jump (snapshot, reset): no blur on the next frame
   function cut() { havePrev = false; }
-  return { render, attachCar, setWheelSpin, cut, hdr, gradeName: () => GRADES[POST.grade].name };
+  // the effects' particles (particles.js): drawn by post into their own picture
+  function setParticles(p) { parts = p; }
+  return { render, attachCar, setWheelSpin, cut, hdr, setParticles, gradeName: () => GRADES[POST.grade].name };
 }
 
 // leaves, grass and signs: smooth their cut-out edges with the picture's MSAA
