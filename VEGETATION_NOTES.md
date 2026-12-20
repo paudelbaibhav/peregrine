@@ -133,3 +133,13 @@ His yes at 02:05: stones and pebbles, not crowded, not toy-like, near the camera
   runs it and measures the tint from the filled picture.
 - **Stone eye (`tools/stone_eye.py`):** against the same view with `?rocks=off`: colour (grey-brown, not red or white),
   brightness against the ground under them, spread (scattered, not a rubble field), nothing on the road.
+
+| Spot | Stone eye | Notes |
+|---|---|---|
+| 03b ford from the bank | 100 | stones as bright as the ground under them (109 %), 0.2 % of the land |
+| 04 ridge climb | 100 | 0.6 % of the land, grey-brown |
+| 05 switchbacks | 100 | a few stones on the bank, none on the road |
+| 07 valley hairpin | 100 | stones darker than the pale dry bank (69 %), still in range |
+
+The stone eye is new and lenient (it checks colour, brightness, spread and the road, not shape); the close-ups were
+judged by eye. Not done yet: stones are not solid for the car; on the palest steep banks the stones read dark.
