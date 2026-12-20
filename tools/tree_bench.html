@@ -56,7 +56,7 @@ const times = [], cards = [];
 const frames = Math.round(L / SPEED * FPS);
 for (let f = 1; f <= frames; f++) {
   place(f * SPEED / FPS);
-  const a = performance.now(); veg.update(camera.position.x, -camera.position.z, false, camera); times.push(performance.now() - a);
+  const a = performance.now(); veg.update(camera.position.x, -camera.position.z, false, camera, 1 / FPS); times.push(performance.now() - a);
   if (f % 15 === 0) cards.push({ s: Math.round(f * SPEED / FPS), d: closestCard() });
 }
 times.sort((x, y) => x - y);
@@ -64,7 +64,7 @@ const pct = (p) => times[Math.min(times.length - 1, Math.floor(times.length * p)
 const spots = [];
 for (const s of [1000, 1300, 1800, 2200, 2600, 3000, 3300, 3550]) {
   place(s); veg.update(camera.position.x, -camera.position.z, true, camera);
-  for (let k = 0; k < 3; k++) veg.update(camera.position.x, -camera.position.z, false, camera);
+  for (let k = 0; k < 3; k++) veg.update(camera.position.x, -camera.position.z, false, camera, 1 / FPS);
   light.update(camera, 100);
   renderer.info.reset(); renderer.render(scene, camera);
   let treeTris = 0;

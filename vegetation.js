@@ -6,8 +6,8 @@
 // Where trees stand comes from vegplace.js, cell by cell, only for cells near the car; which cells are worked out
 // when, and which tree is drawn how, comes from vegstream.js (the Dec 20 loading fix).
 //   0 .. NEAR m               full trees, instanced; those within SHADOW_R cast shadows; skipped out of view
-//   NEAR .. NEAR + FADE m     full tree and card dissolve into each other (a screen dither), so nothing pops
-//   NEAR + FADE .. FAR m      imposter cards, instanced, no shadows, thinning out over the last FAR_FADE metres
+//   crossing NEAR             card and full tree dissolve into each other over a third of a second (a screen dither), so nothing pops
+//   NEAR .. FAR m             imposter cards, instanced, no shadows, thinning out over the last FAR_FADE metres
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { roadIndex, splatSampler, vistas } from './vegplace.js';
@@ -236,10 +236,13 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
 
   const COL = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3();
   // (x, y): the camera in plan metres (east, north). camera: for skipping trees out of view (left out: draw all).
-  function update(x, y, force = false, camera = null) {
+  // dt: seconds since the last frame (left out: the real time; the bench passes its own)
+  let lastT = null;
+  function update(x, y, force = false, camera = null, dtGiven = null) {
+    const t = performance.now(), dt = dtGiven ?? (lastT == null ? 1 / 60 : (t - lastT) / 1000); lastT = t;
     if (grass) grass.update(STILL ? 0 : performance.now() / 1000);
     if (camera) { camera.updateMatrixWorld(); PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(PV); }
-    const st = stream.frame(x, y, { force, inView: camera ? inView : null, sun: camera ? sunNow() : null });
+    const st = stream.frame(x, y, { force, inView: camera ? inView : null, sun: camera ? sunNow() : null, dt });
     for (const B of bufs) {
       if (st.rebuilt) { const im = B.far.im; im.count = B.far.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
       { const im = B.card.im; im.count = B.card.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }

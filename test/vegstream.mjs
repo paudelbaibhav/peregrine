@@ -4,7 +4,7 @@
 //   node test/vegstream.mjs        (part of node test/all.mjs)
 import { makeTrack } from '../track.js';
 import { CELL, cellTrees } from '../vegplace.js';
-import { createStream, NEAR, FADE, FAR, DYN_R, SHADOW_R, SHADOW_KEEP, fullShare, farShare } from '../vegstream.js';
+import { createStream, NEAR, HYST, FADE_T, FAR, DYN_R, SHADOW_R, SHADOW_KEEP, target, farShare } from '../vegstream.js';
 import { loadWorld } from './world.mjs';
 
 let fails = 0;
@@ -36,56 +36,81 @@ function truth(x, y) {
 }
 const key = (x, y) => Math.fround(x) + ',' + Math.fround(y);   // positions go through the float32 instance buffers
 
-// 1. same trees: after a full load, every tree from the placement rules is drawn, once as a card or a full tree
-// (twice only in the dissolve band, where it's both), and nothing else is drawn
+// 1. same trees: after a full load, every tree from the placement rules is drawn once, as a card or a full tree,
+// and nothing else is drawn
 {
   const p = at(3000), bufs = newBufs(), S = createStream({ world, seed: man.seed || 1, variants: man.variants, base: BASE, bufs, rocks: false });
   S.frame(p.x, p.y, { force: true });
   const T = truth(p.x, p.y), D = drawn(bufs), seen = new Map();
   for (const d of D) seen.set(key(d.x, d.y), (seen.get(key(d.x, d.y)) || 0) + 1);
   let missing = 0, wrongCount = 0;
-  for (const t of T) { const n = seen.get(key(t.x, t.y)) || 0; const band = t.d > NEAR && t.d < NEAR + FADE; if (!n) missing++; else if (n !== (band ? 2 : 1)) wrongCount++; }
+  for (const t of T) { const n = seen.get(key(t.x, t.y)) || 0; if (!n) missing++; else if (n !== 1) wrongCount++; }
   const tkeys = new Set(T.map((t) => key(t.x, t.y)));
   const extra = D.filter((d) => !tkeys.has(key(d.x, d.y))).length;
   check('same trees as the placement rules (mountain, full load)', missing === 0 && wrongCount === 0 && extra === 0, `${T.length} trees, ${missing} missing, ${wrongCount} drawn the wrong number of times, ${extra} extra`);
 }
 
-// 2-5. drive the lap at 108 and 220 km/h, 60 frames a second, looking ahead along the road
+// only the trees near the camera (cards and full trees checked every frame), keyed by place: { share, dist, set }
+function nearDrawn(bufs, p) {
+  const out = new Map();
+  bufs.forEach((b) => { for (const set of ['card', 'close', 'mid']) { const B = b[set];
+    for (let m = 0; m < B.count; m++) { const x = B.mat[16 * m + 12], y = -B.mat[16 * m + 14], k = key(x, y);
+      const e = out.get(k) || { share: B.fade[2 * m], dist: Math.hypot(x - p.x, y - p.y), sets: [] }; e.sets.push(set); out.set(k, e); } } });
+  return out;
+}
+
+// 2-5. drive the lap at 108 and 220 km/h, 60 frames a second
 for (const kmh of [108, 220]) {
   const bufs = newBufs(), S = createStream({ world, seed: man.seed || 1, variants: man.variants, base: BASE, bufs });
-  const v = kmh / 3.6, frames = Math.round(L / v * 60);
-  let shareBad = 0, cardTooClose = 0, missingNear = 0, worstCells = 0, mustFrames = 0, closeTooFar = 0, firstForced = false;
-  let maxQueue = 0;
+  const v = kmh / 3.6, frames = Math.round(L / v * 60), dt = 1 / 60, lag = v * FADE_T;
+  let jumps = 0, cardTooClose = 0, fullTooFar = 0, missingNear = 0, worstCells = 0, mustFrames = 0, closeTooFar = 0, firstForced = false, setBad = 0;
+  let prev = new Map();
   for (let f = 0; f <= frames; f++) {
     const p = at(f * v / 60);
-    const st = S.frame(p.x, p.y);
-    if (f === 0) { firstForced = st.cellsMade > 100; continue; }
+    const st = S.frame(p.x, p.y, { dt });
+    if (f === 0) { firstForced = st.cellsMade > 100; prev = nearDrawn(bufs, p); continue; }
     worstCells = Math.max(worstCells, st.cellsMade); if (st.mustMade) mustFrames++;
-    maxQueue = Math.max(maxQueue, st.queued);
-    if (f % 20) continue;                     // the slow checks every 20th frame
-    const D = drawn(bufs);
-    for (const d of D) {
-      const dist = Math.hypot(d.x - p.x, d.y - p.y);
-      if (d.set === 'close' || d.set === 'mid') { if (Math.abs(d.fx - fullShare(dist)) > 1e-4 || d.fy !== 1) shareBad++; if (d.set === 'close' && dist >= SHADOW_R) closeTooFar++; }
-      if (d.set === 'card') { if (Math.abs(d.fx - fullShare(dist)) > 1e-4) shareBad++; }
-      if ((d.set === 'card' || d.set === 'far') && dist < NEAR) cardTooClose++;
+    const D = nearDrawn(bufs, p);
+    for (const [k, e] of D) {
+      const q = prev.get(k); if (q && Math.abs(e.share - q.share) > dt / FADE_T + 1e-5) jumps++;
+      if (e.share < 0.5 && e.dist < NEAR - lag / 2 - 1) cardTooClose++;
+      if (e.share > 0.5 && e.dist > NEAR + HYST + lag / 2 + 1) fullTooFar++;
+      if (e.sets.includes('close') && e.dist >= SHADOW_R) closeTooFar++;
+      const full = e.sets.some((x) => x !== 'card'), card = e.sets.includes('card');
+      if (full !== e.share > 0 || card !== e.share < 1) setBad++;
     }
-    // every tree that should be a full tree right now is one (no cell missing near the car)
-    const full = new Set(D.filter((d) => d.set === 'close' || d.set === 'mid').map((d) => key(d.x, d.y)));
-    if (f % 200 === 0) for (const t of truth(p.x, p.y)) if (t.d < NEAR && !full.has(key(t.x, t.y))) missingNear++;
+    prev = D;
+    // far cards never come inside the trees checked every frame
+    if (f % 200 === 0) {
+      for (const b of bufs) for (let m = 0; m < b.far.count; m++) if (Math.hypot(b.far.mat[16 * m + 12] - p.x, -b.far.mat[16 * m + 14] - p.y) < NEAR + HYST + 10) cardTooClose++;
+      for (const t of truth(p.x, p.y)) if (t.d < NEAR - lag - 1 && !(D.get(key(t.x, t.y))?.share === 1)) missingNear++;
+    }
   }
   check(`${kmh} km/h: first frame works the whole area out at once`, firstForced);
-  check(`${kmh} km/h: full share follows the real distance every frame (dissolve, never a jump)`, shareBad === 0, `${shareBad} off`);
-  check(`${kmh} km/h: no card closer than NEAR (${NEAR} m)`, cardTooClose === 0, `${cardTooClose} found`);
-  check(`${kmh} km/h: no full tree missing near the car`, missingNear === 0, `${missingNear} missing`);
+  check(`${kmh} km/h: a tree changes between card and full tree by a dissolve, never a jump (${FADE_T} s)`, jumps === 0, `${jumps} jumps`);
+  check(`${kmh} km/h: trees inside ${NEAR} m are full trees (allowing the dissolve time at this speed)`, cardTooClose === 0 && missingNear === 0, `${cardTooClose} cards too close, ${missingNear} full trees missing`);
+  check(`${kmh} km/h: trees past ${NEAR + HYST} m go back to cards`, fullTooFar === 0, `${fullTooFar} too far`);
+  check(`${kmh} km/h: a tree is drawn as full tree, card or both exactly as its share says`, setBad === 0, `${setBad} off`);
   check(`${kmh} km/h: new cells spread over frames (at most 12 in one frame, none forced by need)`, worstCells <= 12 && mustFrames === 0, `worst ${worstCells} cells in a frame, ${mustFrames} frames forced`);
   check(`${kmh} km/h: only full trees within ${SHADOW_R} m cast shadows`, closeTooFar === 0, `${closeTooFar} too far`);
 }
 
-// 6. far cards thin out at the edge of their range; the dissolve band adds up to one tree
+// stopping anywhere: within a second no tree is left half-dissolved (the eyes saw the dither on standing trees)
+{
+  const bufs = newBufs(), S = createStream({ world, seed: man.seed || 1, variants: man.variants, base: BASE, bufs, rocks: false });
+  let half = 0, spots = 0;
+  for (let s = 0, f = 0; s < L; s += 1.5, f++) {           // drive at 90 km/h, stop for a second every 300 m
+    const p = at(s); S.frame(p.x, p.y, { dt: 1 / 60 });
+    if (f % 200 === 199) { for (let k = 0; k < 60; k++) S.frame(p.x, p.y, { dt: 1 / 60 }); spots++;
+      for (const e of nearDrawn(bufs, p).values()) if (e.share > 0 && e.share < 1) half++; }
+  }
+  check('stopped for a second: no tree left half-dissolved', half === 0 && spots > 5, `${half} half-dissolved at ${spots} stops`);
+}
+
+// 6. far cards thin out at the edge of their range; which way a tree heads
 check('far cards thin out over the last part of their range', farShare(FAR - 1) < 0.02 && farShare(FAR - 200) === 1 && farShare(FAR + 10) === 0);
-check('full share: 1 inside NEAR, 0 past the band, halfway in the middle', fullShare(NEAR - 1) === 1 && fullShare(NEAR + FADE + 1) === 0 && Math.abs(fullShare(NEAR + FADE / 2) - 0.5) < 1e-9);
-check('trees checked every frame reach past the band by a full rebuild step', DYN_R > NEAR + FADE + 20);
+check('a tree heads for full inside NEAR, card past NEAR + HYST, and keeps its way in between', target(NEAR - 1, 0) === 1 && target(NEAR + HYST + 1, 1) === 0 && target(NEAR + 5, 1) === 1 && target(NEAR + 5, 0) === 0);
+check('trees checked every frame reach past the band by a full rebuild step and a dissolve at top speed', DYN_R > NEAR + HYST + 24 + 61 * FADE_T);
 
 // 7. out of view: looking along the road, trees behind the camera are skipped, but not those whose shadow falls into
 // the view

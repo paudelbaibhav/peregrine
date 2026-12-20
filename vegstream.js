@@ -12,19 +12,23 @@
 //  - new cells are worked out a few per frame, nearest first, within a small time budget (a cell the car is
 //    about to need is always done at once);
 //  - trees are split once every STEP metres of travel into a FAR set (flat cards, rebuilt then) and a small
-//    set round the camera that is checked every frame by its real distance: full tree inside NEAR, full tree
-//    and card dissolving into each other between NEAR and NEAR + FADE (a screen dither, no pop), card beyond;
+//    set round the camera that is checked every frame by its real distance: a tree coming inside NEAR turns from
+//    card into full tree, and back when it leaves past NEAR + HYST, dissolving over FADE_T seconds (a screen
+//    dither, no pop). Timed rather than by distance, so a tree never stays half-dissolved when the car is slow
+//    or stopped (the eyes saw the dither pattern on standing trees with a distance band);
 //  - full trees outside the view are skipped, unless the shadow they throw (worked out from the sun's height
 //    and the tree's own height) falls into the view; only full trees within SHADOW_R cast sun shadows;
 //  - cards thin out over the last FAR_FADE metres, so cells coming into range don't pop in either.
 import { CELL, cellTrees, cellRocks, cellPebbles } from './vegplace.js';
 
 export const NEAR = 90;           // m, full trees inside this (as before the fix)
-export const FADE = 20;           // m, full tree and card dissolve into each other over this band
+export const HYST = 10;           // m, a full tree turns back into a card only past NEAR + HYST (no flicker on the line)
+export const FADE_T = 0.35;       // s, how long a tree takes to dissolve from card to full tree or back
+export const FADE = HYST;         // m, the band where a tree can be either
 export const FAR = 650;           // m, no tree drawn past this
 export const FAR_FADE = 60;       // m, cards thin out over the last part of their range (short, so the woods keep their density)
 export const STEP = 24;           // m of travel between rebuilds of the far set
-export const DYN_R = NEAR + FADE + STEP + 6;   // m from the last rebuild: trees checked every frame
+export const DYN_R = NEAR + HYST + STEP + 30;  // m from the last rebuild: trees checked every frame (room to finish a dissolve)
 export const SHADOW_R = 70;       // m, full trees nearer than this cast sun shadows
 export const SHADOW_KEEP = 12;    // m, full trees this close are always kept
 export const SHADOW_MAX = 60;     // m, longest tree shadow looked for (a low sun)
@@ -34,8 +38,8 @@ export const JUMP = 200;          // m: a camera jump this big (a snapshot spot,
 
 const now = () => (globalThis.performance ? performance.now() : Date.now());
 
-// Full share of a tree (how much of it is drawn as the full tree; the card shows the rest), by distance.
-export function fullShare(d) { return d <= NEAR ? 1 : d >= NEAR + FADE ? 0 : 1 - (d - NEAR) / FADE; }
+// Which way a tree is heading: 1 full tree, 0 card (inside the HYST band it keeps what it was).
+export function target(d, was) { return d < NEAR ? 1 : d > NEAR + HYST ? 0 : was; }
 // How much of a far card is drawn (thins out over the last FAR_FADE metres).
 export function farShare(d) { return Math.max(0, Math.min(1, (FAR - d) / FAR_FADE)); }
 
@@ -57,7 +61,7 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
   function treeCell(i, j) {
     const L = cellTrees(world, i, j, seed), n = L.length;
     const c = { n, g: new Uint16Array(n), x: new Float32Array(n), y: new Float32Array(n), hc: new Float32Array(n),
-      r: new Float32Array(n), h: new Float32Array(n), mat: new Float32Array(16 * n), col: new Float32Array(3 * n) };
+      r: new Float32Array(n), h: new Float32Array(n), share: new Float32Array(n), tgt: new Uint8Array(n), fresh: true, mat: new Float32Array(16 * n), col: new Float32Array(3 * n) };
     for (let k = 0; k < n; k++) {
       const t = L[k], g = byKind[t.kind][t.v], v = variants[g], s = t.scale * (v.scale || 1);
       const co = Math.cos(t.yaw) * s, si = Math.sin(t.yaw) * s, py = t.z - base - 0.1;
@@ -151,12 +155,18 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     return inView(hx, hy, c.hc[k] - c.h[k] / 2, L / 2 + c.r[k]);
   }
 
-  function near(x, y, inView, sun) {
+  // full share of a tree (1 full tree, 0 card), moving towards its target by dt / FADE_T a frame
+  function near(x, y, inView, sun, dt, snap) {
     for (const b of bufs) { b.card.count = 0; b.close.count = 0; b.mid.count = 0; }
     let nNear = 0, nCards = 0, nClose = 0, nMid = 0, culled = 0;
+    const stepF = dt / FADE_T;
     for (let a = 0; a < dyn.length; a += 2) {
       const c = dyn[a], k = dyn[a + 1], B = bufs[c.g[k]];
-      const d = Math.hypot(c.x[k] - x, c.y[k] - y), f = fullShare(d);
+      const d = Math.hypot(c.x[k] - x, c.y[k] - y);
+      const tg = target(d, c.tgt[k]); c.tgt[k] = tg;
+      if (snap || c.fresh) c.share[k] = tg;            // a jump, or a cell seen for the first time: the right state at once
+      else c.share[k] += Math.max(-stepF, Math.min(stepF, tg - c.share[k]));
+      const f = c.share[k];
       if (f > 0) {
         const close = d < SHADOW_R;
         if (inView && d > SHADOW_KEEP && !inView(c.x[k], c.y[k], c.hc[k], c.r[k] + 2) && !(close && shadowInView(inView, sun, c, k))) { culled++; continue; }
@@ -167,12 +177,13 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
         if (put(B.card, c, k, f, 1)) nCards++;
       }
     }
+    for (let a = 0; a < dyn.length; a += 2) dyn[a].fresh = false;
     st.near = nNear; st.cards = nCards; st.close = nClose; st.mid = nMid; st.culled = culled;
   }
 
   // one frame. inView(x, y, h, r): is that sphere (plan x, y; height h in the scene) in the camera's view; null = draw all.
   // sun: where the shadows fall (see shadowInView), so trees just out of view still throw theirs into it
-  function frame(x, y, { force = false, inView = null, sun = null } = {}) {
+  function frame(x, y, { force = false, inView = null, sun = null, dt = 1 / 60 } = {}) {
     const jump = !camPrev || Math.hypot(x - camPrev[0], y - camPrev[1]) > JUMP;
     camPrev = [x, y];
     force = force || jump;
@@ -183,7 +194,7 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     st.rebuilt = false;
     if (force || madeTrees || !p0 || Math.hypot(x - p0[0], y - p0[1]) >= STEP) { rebuild(x, y); st.rebuilt = true; }
     st.rocksDirty = !!layers.rocks && (force || moved || madeRocks);
-    near(x, y, inView, sun);
+    near(x, y, inView, sun, Math.min(0.1, Math.max(0, dt)), force);
     st.queued = queue.length;
     return st;
   }

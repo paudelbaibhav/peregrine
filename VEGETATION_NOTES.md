@@ -170,28 +170,32 @@ His words after playing: trees "don't render fast enough, not well optimized." P
 ## Now (`vegstream.js`, pure logic shared with the tests; `vegetation.js` draws)
 - New cells (trees, stones, pebbles) are worked out nearest first within 1.5 ms a frame; a cell about to be needed
   is always done at once; a big camera jump (snapshot spot, reset) works everything out in one go.
-- The far cards are rebuilt once every 24 m of travel. Trees within ~160 m are checked every frame by their real
-  distance: full tree inside 90 m, full tree and card dissolving into each other from 90 to 110 m (a fixed screen
-  dither: each pixel shows one or the other, so nothing doubles up or pops), card beyond. Cards thin out over the
-  last 60 m of their 650 m range, so cells coming into range don't pop either.
+- The far cards are rebuilt once every 24 m of travel. Trees within ~190 m are checked every frame by their real
+  distance: a tree coming inside 90 m turns from card into full tree, and back when it leaves past 100 m, dissolving
+  over 0.35 s (a fixed screen dither: each pixel shows one or the other, so nothing doubles up or pops). First tried
+  as a 90-110 m distance band; the eyes showed the dither pattern on trees standing in that band, so it is timed
+  now and no tree stays half-dissolved. Cards thin out over the last 60 m of their 650 m range, so cells coming
+  into range don't pop either.
 - Full trees out of view are skipped, unless their shadow (from the sun's height and the tree's own height) falls
   into the view. Only full trees within 70 m cast sun shadows.
 - Only the used part of each instance buffer is uploaded. Tree and stone files load all at once; every shader is
   built before the first frame (`renderer.compileAsync` in main.js).
 - Where trees stand is unchanged (vegplace.js), so the solid trunks and the physics are untouched.
 
-## Before / after (bench, 108 km/h lap, 8 spots)
+## Before / after (bench, 108 km/h lap, 8 spots; `node tools/tree_bench.mjs`)
 | | Before | After |
 |---|---|---|
 | Frames over 8 ms (tree update) | 88 | 0 |
-| Worst tree update | 29 ms | 6.3 ms |
-| Closest flat card | 43 m, instant swap | 100 m, dissolving |
-| Tree triangles, 8 spots summed (shadow passes included) | 6.44 M | 2.08 M |
-| Busiest spot (s 3000): all triangles | 4.55 M | 3.05 M |
-| Draw calls, busiest spot | 88 | 100 |
+| Worst tree update | 29 ms | 4.4 ms |
+| Closest flat card at more than half strength | 43 m, instant swap | 85 m, mid-dissolve |
+| Tree triangles, 8 spots summed (shadow passes included) | 6.44 M | 1.53 M |
+| Busiest spot (s 3000): all triangles | 4.55 M | 2.92 M |
+| Draw calls, busiest spot | 88 | 97 |
 Grass (~360k triangles) and the terrain's shadow passes are now the biggest costs; not touched here.
+Tree eye: 05 switchbacks 98.9 before, 98.0 after; 06 The Drop 100 and 100.
 
 ## Checks (`test/vegstream.mjs`, in the bundle)
-Same trees as the placement rules; full share follows the real distance every frame at 108 and 220 km/h; no card
-closer than 90 m; no full tree missing near the car; new cells spread over frames; only trees within 70 m cast
-shadows; trees behind the camera skipped, trees whose shadow falls into the view kept.
+Same trees as the placement rules; at 108 and 220 km/h a tree changes by a dissolve, never a jump; trees inside
+90 m are full trees (allowing the dissolve time), back to cards past 100 m; no full tree missing near the car; new
+cells spread over frames; only trees within 70 m cast shadows; stopped for a second, no tree is half-dissolved;
+trees behind the camera skipped, trees whose shadow falls into the view kept.
