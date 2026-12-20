@@ -1,6 +1,7 @@
 // What the car's own look does with the effects (game-map/vfx/PLAN.md section 2 and items 8-10):
 //   grounding  a dark patch under the car where the sky light can't reach, darker under each tyre (games fake this
-//              with a baked patch: "how 99% of games do shadows under cars"), and each tyre's bottom flattened where it
+//              with a baked patch: "how 99% of games do shadows under cars"; ACC draws a contact shadow under every car),
+//              the lowest body panels a little darker (less sky reaches them), and each tyre's bottom flattened where it
 //              meets the road with a slight sidewall bulge, as a loaded tyre sits (exaggerated a little to read).
 //   dirt       dust builds up low on the body, round the arches and at the back, broken up by a noise pattern; on
 //              gravel and off the road, washed by the river (carfx.js keeps the amounts).
@@ -10,7 +11,7 @@
 import * as THREE from 'three';
 import { glowOf } from './carfx.js';
 
-export const LOOK = { patch: 0.62, spot: 0.82, sag: 0.016, bulge: 0.35, dirt: 0.9, wetDark: 0.3, wetGloss: 0.65, glow: 9 };
+export const LOOK = { lowAO: 0.6, patch: 0.68, spot: 0.88, sag: 0.016, bulge: 0.35, dirt: 0.9, wetDark: 0.3, wetGloss: 0.65, glow: 9 };
 
 function patchTexture(W = 128, H = 256, wheel = { x: 1.336, z: 0.78 }, size = { x: 5.0, z: 2.3 }) {
   // the car seen from below: long axis down the texture. Dark core under the floor, soft falloff past the sills,
@@ -76,6 +77,7 @@ export function createCarLook() {
         .replace('#include <project_vertex>', '#include <project_vertex>\n vCarP = ( uCarInv * modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
       sh.fragmentShader = 'uniform vec4 uDirt; uniform vec3 uDirtCol;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + NOISE + '\n' + sh.fragmentShader;
       const dirt = kind === 'disc' ? '' : `
+        ${kind === 'body' ? `diffuseColor.rgb *= mix( ${LOOK.lowAO.toFixed(2)}, 1.0, smoothstep( 0.14, 0.5, vCarP.y ) );   // less sky reaches the low panels (the baked grey gradient car artists add)` : ''}
         {
           float low = 1.0 - smoothstep( 0.22, ${kind === 'tyre' || kind === 'rim' ? '0.9' : '0.78'}, vCarP.y );
           float arch = 0.0;

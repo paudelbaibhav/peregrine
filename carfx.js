@@ -38,8 +38,8 @@ export const CARFX = {
   // water: the ford's water on the road is a few millimetres deep (track.js points[].water, up to about 7 mm), and a
   // tyre through even a thin sheet throws plenty: the water it pushes aside per second is width x depth x speed
   wetFrom: 0.0005,            // m: more than half a millimetre of water counts as wet
-  sprayPerCubicMetre: 3200,   // drops per cubic metre pushed aside (each drop stands for many)
-  sheetPerCubicMetre: 650,    // soft white sheets of spray per cubic metre
+  sprayPerCubicMetre: 7000,   // small drops per cubic metre pushed aside (each drop stands for many)
+  sheetPerCubicMetre: 1600,    // soft white sheets of spray per cubic metre
   sprayLife: 0.7,
   // body
   wetDry: 90,                 // s for the body to dry (half way about a third of this)
@@ -53,13 +53,32 @@ export const CARFX = {
   sparkPerHit: 14, bitsFrom: 7,     // m/s into the wall for crash bits
   // exhaust (mild road tune)
   popFromRpm: 4500, popChance: 0.35,
+  // driving straight (RESEARCH-straight-and-water.md): road dust lifted by the wake (grows with speed^1.5 and the
+  // road's dust), faint dust tracks where the tyres roll through dusty patches, short chirps on full-throttle upshifts
+  // (Edmunds' WRX test: "the tires chirped on the 1-2 and 2-3 upshifts"), faint ABS marks under hard braking
+  wakeDustPerSec: 9, wakeDustRef: 25, wakeAlpha: 0.06,
+  chirpTime: 0.22, chirpStrength: 0.3, absMark: 0.14, launchChirp: 0.35,
+  printStrength: 0.35,
 };
+
+// dusty patches on the paving: a fixed pattern over the map (about one road stretch in five), plus the road's edges
+// where dust gathers (roadmat.js draws dust blown in at the edges). Same everywhere every lap.
+function cellHash(i, j) { const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return h - Math.floor(h); }
+export function dustPatch(x, y) {
+  const c = 14, fx = x / c, fy = y / c, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+  const s = (t) => t * t * (3 - 2 * t);
+  const a = cellHash(i, j), b = cellHash(i + 1, j), cc = cellHash(i, j + 1), d = cellHash(i + 1, j + 1);
+  const n = a + (b - a) * s(u) + (cc - a) * s(v) + (a - b - cc + d) * s(u) * s(v);
+  return Math.max(0, Math.min(1, (n - 0.62) / 0.15));
+}
 
 // what each surface shows (a new surface is one new line)
 export const SURF_FX = {
-  asphalt: { smoke: 1.0, rubber: 1.0, dust: 0, stones: 0, rut: 0, sparks: 1, dirt: 0 },
-  brick:   { smoke: 0.8, rubber: 0.7, dust: 0, stones: 0, rut: 0, sparks: 1, dirt: 0 },
-  slabs:   { smoke: 0.8, rubber: 0.75, dust: 0, stones: 0, rut: 0, sparks: 1, dirt: 0 },
+  // roadDust: how much loose dust lies on the surface (RESEARCH-straight-and-water.md: every road has some, lifted by
+  // the car's wake more the faster it goes; quiet, old paving carries far more than a swept asphalt road)
+  asphalt: { smoke: 1.0, rubber: 1.0, dust: 0, stones: 0, rut: 0, sparks: 1, dirt: 0, roadDust: 0.15 },
+  brick:   { smoke: 0.8, rubber: 0.7, dust: 0, stones: 0, rut: 0, sparks: 1, dirt: 0, roadDust: 0.6 },
+  slabs:   { smoke: 0.8, rubber: 0.75, dust: 0, stones: 0, rut: 0, sparks: 1, dirt: 0, roadDust: 0.5 },
   gravel:  { smoke: 0, rubber: 0, dust: 1.2, stones: 1.0, rut: 1.0, sparks: 0, dirt: 1.0, dustCol: [0.62, 0.55, 0.46] },
   verge:   { smoke: 0, rubber: 0, dust: 1.3, stones: 0.7, rut: 1.0, sparks: 0, dirt: 1.3, dustCol: [0.55, 0.47, 0.36] },
 };
@@ -118,6 +137,22 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
         col: [0.82, 0.82, 0.84], alpha: 0.55 * (0.5 + 0.5 * hot), drag: 1.6, buoy: 0.35, wind: 1 });
       st.counts.smoke++;
     }
+    // ---- road dust lifted by the wake on paving (very faint, low, behind the car)
+    if (S.roadDust && water <= CARFX.wetFrom && !w.front) {
+      const ground = Math.hypot(w.vx, w.vy), edge = ctx.edgeGap != null ? Math.max(0, 1 - ctx.edgeGap / 1.2) : 0;
+      const dusty = Math.min(1, S.roadDust + 0.8 * edge + 0.5 * dustPatch(w.x, w.y));
+      st.owed.wake = st.owed.wake || [0, 0, 0, 0];
+      st.owed.wake[i] += CARFX.wakeDustPerSec * dusty * Math.pow(Math.min(2, ground / CARFX.wakeDustRef), 1.5) * dt;
+      while (st.owed.wake[i] >= 1) {
+        st.owed.wake[i] -= 1;
+        const col = [0.66, 0.6, 0.52], v = 0.92 + 0.16 * rand();
+        fx.spawn({ layer: 0, tex: 1, x: w.x - w.hx * (0.5 + rand()), y: w.y - w.hy * (0.5 + rand()), z: w.z + 0.08 + rand() * 0.15,
+          vx: w.vx * (0.3 + 0.3 * rand()) + (rand() - 0.5), vy: w.vy * (0.3 + 0.3 * rand()) + (rand() - 0.5), vz: 0.15 + rand() * 0.35,
+          size: 0.7 + rand() * 0.6, grow: 0.9 + rand() * 0.5, life: 1.8 + rand() * 1.4, col: [col[0] * v, col[1] * v, col[2] * v],
+          alpha: CARFX.wakeAlpha * (0.6 + 0.8 * rand()), drag: 1.4, buoy: 0.05, wind: 1, wake: 1 });
+        st.counts.wake = (st.counts.wake || 0) + 1;
+      }
+    }
     // ---- dust and stones (gravel, verge)
     if (S.dust > 0 && water <= CARFX.wetFrom) {
       const ground = Math.hypot(w.vx, w.vy);
@@ -149,45 +184,58 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
     // ---- water: spray by the water pushed aside, drops falling back, sheets of white spray, rings
     if (water > CARFX.wetFrom) {
       const ground = Math.hypot(w.vx, w.vy), width = (spec.tyreWidth || 0.245);
-      const pushed = width * Math.min(water, spec.wheelRadius) * (ground + w.slide) * dt * (w.front ? 1 : 0.6);   // m^3 this frame
+      const pushed = width * Math.min(water, spec.wheelRadius) * (ground + w.slide) * dt * (w.front ? 1 : 0.85);   // m^3 this frame
       st.owed.spray[i] += pushed * CARFX.sprayPerCubicMetre;
       st.owed.sheet = st.owed.sheet || [0, 0, 0, 0];
       st.owed.sheet[i] += pushed * CARFX.sheetPerCubicMetre;
       const sideOf = () => (w.left ? 1 : -1);
-      while (st.owed.spray[i] >= 1) {
+      // a splash is a thin sheet that tears into strands and then into many small drops in milliseconds, with fine mist
+      // off the top of the tyre (RESEARCH-straight-and-water.md): so three thin layers, not round blobs
+      while (st.owed.spray[i] >= 1) {   // drops: tiny streaks stretched along their flight, falling back
         st.owed.spray[i] -= 1;
         const out = sideOf() * (0.6 + rand() * 2.0), sp = 0.4 + ground * (0.12 + 0.2 * rand());
         const sx = -w.hy * out, sy = w.hx * out;   // out to the tyre's side
-        fx.spawn({ layer: 1, tex: 2, x: w.x + (rand() - 0.5) * 0.3, y: w.y + (rand() - 0.5) * 0.3, z: w.z + 0.03 + rand() * 0.2,
+        fx.spawn({ layer: 1, tex: 2, x: w.x + (rand() - 0.5) * 0.3, y: w.y + (rand() - 0.5) * 0.3, z: w.z + 0.03 + rand() * 0.25,
           vx: w.vx * (0.3 + 0.4 * rand()) + sx, vy: w.vy * (0.3 + 0.4 * rand()) + sy, vz: 0.8 + sp * (0.5 + 0.6 * rand()),
-          size: 0.05 + rand() * 0.09, life: CARFX.sprayLife * (0.6 + 0.8 * rand()), col: [0.95, 0.97, 1.0], alpha: 0.85,
+          size: 0.016 + rand() * 0.02, life: CARFX.sprayLife * (0.6 + 0.8 * rand()), col: [0.92, 0.95, 1.0], alpha: 0.9,
           gravity: 1, killBelow: w.z - 0.02, stretch: 1 });
         st.counts.spray++;
       }
-      while (st.owed.sheet[i] >= 1) {   // the white sheet: fine water flung up and out, hanging a moment, falling
+      while (st.owed.sheet[i] >= 1) {   // the sheet: a torn, mostly see-through fan flung up and out, gone in a moment
         st.owed.sheet[i] -= 1;
         const out = sideOf() * (0.8 + rand() * 1.6), sx = -w.hy * out, sy = w.hx * out;
-        fx.spawn({ layer: 0, tex: 0, x: w.x - w.hx * 0.15, y: w.y - w.hy * 0.15, z: w.z + 0.15 + rand() * 0.2,
-          vx: w.vx * (0.35 + 0.3 * rand()) + sx, vy: w.vy * (0.35 + 0.3 * rand()) + sy, vz: 1.2 + ground * 0.12 * rand(),
-          size: 0.25 + rand() * 0.25, grow: 0.9 + ground * 0.05, life: 0.9 + rand() * 0.6, col: [0.96, 0.97, 0.99], alpha: 0.5,
-          drag: 1.8, gravity: 0.35, floor: w.z });
+        fx.spawn({ layer: 0, tex: 6, x: w.x - w.hx * 0.15, y: w.y - w.hy * 0.15, z: w.z + 0.12 + rand() * 0.15,
+          vx: w.vx * (0.35 + 0.3 * rand()) + sx, vy: w.vy * (0.35 + 0.3 * rand()) + sy, vz: 1.0 + ground * 0.1 * rand(),
+          size: 0.3 + rand() * 0.25, grow: 0.8 + ground * 0.05, life: 0.5 + rand() * 0.4, col: [0.95, 0.97, 1.0], alpha: 0.75,
+          drag: 1.2, gravity: 0.6, stretch: 1, water: 1 });
+        if (rand() < 0.6) fx.spawn({ layer: 0, tex: 7, x: w.x - w.hx * 0.3, y: w.y - w.hy * 0.3, z: w.z + 0.35 + rand() * 0.3,   // fine mist
+          vx: w.vx * 0.3 + sx * 0.4, vy: w.vy * 0.3 + sy * 0.4, vz: 0.4, size: 0.5 + rand() * 0.4, grow: 0.9, life: 0.9 + rand() * 0.6,
+          col: [0.96, 0.97, 1.0], alpha: 0.2, drag: 2.2, wind: 1, water: 1 });
         st.counts.spray++;
       }
       if (rand() < dt * 8 * Math.min(1, ground / 3)) fx.spawn({ layer: 0, tex: 3, flat: 1, x: w.x, y: w.y, z: w.z + water + 0.01,
-        vx: 0, vy: 0, vz: 0, size: 0.4, grow: 1.6, life: 1.6, col: [0.95, 0.97, 1.0], alpha: 0.45, drag: 0 });
+        vx: 0, vy: 0, vz: 0, size: 0.4, grow: 1.6, life: 1.6, col: [0.95, 0.97, 1.0], alpha: 0.22, drag: 0 });
     }
     // ---- marks: one piece every markStep metres of the contact point's travel
     const last = st.lastMark[i];
     const moved = last ? Math.hypot(w.x - last.x, w.y - last.y) : Infinity;
     let kind = -1, strength = 0;
     if (water <= CARFX.wetFrom) {
+      const driven = w.front ? spec.drive !== 'rwd' : spec.drive !== 'fwd';
+      const chirp = st.chirpT > 0 && driven ? CARFX.chirpStrength * Math.min(1, st.chirpT / CARFX.chirpTime * 2) : 0;
+      const abs = ctx.input && ctx.input.brake > 0.7 && car.gear !== -1 && sig.speed > 8 ? CARFX.absMark * ctx.input.brake : 0;
       if (S.rubber > 0 && w.slide > CARFX.rubberFrom) {
         kind = 0; strength = S.rubber * Math.min(1, (w.slide - CARFX.rubberFrom) / (CARFX.rubberFull - CARFX.rubberFrom)) * (1 - 0.5 * st.wet[i]);
       } else if (S.rut > 0 && (w.load > CARFX.rutLoad || w.slide > 0.5)) {
         kind = 1; strength = S.rut * Math.min(1, 0.25 + w.slide / 5);
+      } else if (S.rubber > 0 && (chirp > 0 || abs > 0)) {
+        kind = 0; strength = S.rubber * Math.max(chirp, abs);          // a short faint scuff
+      } else if (S.roadDust && Math.hypot(w.vx, w.vy) > 1) {
+        const p = dustPatch(w.x, w.y);
+        if (p > 0.05) { kind = 3; strength = CARFX.printStrength * p; }   // tyre tracks through a dusty patch
       }
-      if (st.wet[i] > 0.05 && (kind < 0 || kind === 0)) {      // wet print (a rubber mark on a wet tyre stays rubber)
-        if (kind < 0) { kind = 2; strength = st.wet[i]; }
+      if (st.wet[i] > 0.05 && (kind < 0 || kind === 3)) {      // wet print (a rubber mark on a wet tyre stays rubber)
+        if (kind < 0 || kind === 3) { kind = 2; strength = st.wet[i]; }
       }
     }
     if (kind < 0 || strength < 0.03) { st.lastMark[i] = null; continue; }
@@ -269,6 +317,22 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
     for (const e of ctx.exhaust) fx.spawn({ layer: 0, tex: 0, x: e.x, y: e.y, z: e.z, vx: ctx.back.x * 2 + (e.vx || 0), vy: ctx.back.y * 2 + (e.vy || 0), vz: 0.2,
       size: 0.12, grow: 0.5, life: 0.9, col: [0.55, 0.55, 0.56], alpha: 0.18, drag: 2, buoy: 0.2, wind: 1 });
   }
+  // a launch from high revs (held at the start line, throttle down, clutch dropped at about 5,000 rpm as in Edmunds'
+  // WRX test): a short chirp from the driven tyres and a small puff of smoke on a hard surface, dust on loose ground
+  if (ctx.launch) {
+    st.chirpT = CARFX.launchChirp;
+    for (const w of sig.wheels) {
+      const driven = w.front ? spec.drive !== 'rwd' : spec.drive !== 'fwd';
+      if (!driven) continue;
+      for (let k = 0; k < 4; k++) fx.spawn({ layer: 0, tex: S.smoke > 0 ? 0 : 1, x: w.x - w.hx * 0.2, y: w.y - w.hy * 0.2, z: w.z + 0.15,
+        vx: (rand() - 0.5) * 1.2, vy: (rand() - 0.5) * 1.2, vz: 0.4 + rand() * 0.4, size: 0.35, grow: 0.8, life: 1.4 + rand(),
+        col: S.smoke > 0 ? [0.82, 0.82, 0.84] : (S.dustCol || [0.6, 0.53, 0.44]), alpha: 0.3, drag: 1.6, buoy: 0.3, wind: 1 });
+    }
+  }
+  // a full-throttle upshift in the low gears: the tyres chirp (all four on an AWD car)
+  st.chirpT = Math.max(0, (st.chirpT || 0) - dt);
+  if (st.prevGear != null && car.gear > st.prevGear && car.gear <= 3 && thr > 0.9 && sig.speed < 30) st.chirpT = CARFX.chirpTime;
+  st.prevGear = car.gear;
   st.prevThrottle = thr; st.prevRpm = car.rpm || 0;
   return st;
 }

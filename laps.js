@@ -54,3 +54,13 @@ export function fmtLap(t) {
 export function startLaps(lp) { lp.mode = true; lp.running = false; lp.t = 0; lp.next = 0; lp.valid = true; lp.u = 0; lp.countdown = LAPS.countdown; }
 // true while the car must stay still (the countdown)
 export const holding = (lp) => lp.mode && lp.countdown > 0;
+
+// held at the line (the countdown) the engine revs freely with the throttle, as in neutral (physics.js' own free-rev
+// numbers), and bounces off the limiter at the redline (RESEARCH-donuts-and-launch.md: the WRX "slams into the
+// 6100-rpm limiter"). Returns true when a GO now would be a high-rev launch.
+export function revHeld(car, spec, throttle, dt) {
+  const free = spec.idleRpm + throttle * (spec.redline - spec.idleRpm);
+  car.rpm += (free - car.rpm) * Math.min(1, dt * (throttle > 0 ? 6 : 3));
+  if (car.rpm >= spec.redline - 30) car.rpm = spec.redline - 200;
+  return throttle > 0.8 && car.rpm > 4000;
+}
