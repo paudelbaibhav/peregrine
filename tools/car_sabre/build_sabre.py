@@ -60,6 +60,12 @@ def smax(*ds, k=0.01):
     return -smin(*[-np.asarray(v, float) for v in ds], k=k)
 
 
+def head_lohi(ay):
+    """Headlamp band (bottom, top heights) across the lamp: low and slim inside, rising and widening outward."""
+    t = np.clip((ay - 0.45) / 0.42, 0, 1)
+    return 0.612 + 0.058 * t ** 1.3, 0.674 + 0.082 * t
+
+
 def link(ob, coll=None):
     (coll or bpy.context.scene.collection).objects.link(ob)
     return ob
@@ -126,7 +132,7 @@ def shell_object(L, levels):
     def cap(ring, sign):
         cz = np.mean([p[2] for p in ring])
         return [[(p[0] + sign * dx, p[1] * s, cz + (p[2] - cz) * s) for p in ring]
-                for s, dx in ((0.93, 0.024), (0.78, 0.045), (0.55, 0.060), (0.28, 0.068))]
+                for s, dx in ((0.94, 0.010), (0.82, 0.018), (0.60, 0.024), (0.30, 0.027))]
 
     allrings = cap(rings[0], -1)[::-1] + rings + cap(rings[-1], +1)
     bm = bmesh.new()
@@ -190,9 +196,10 @@ def sculpt(ob, L):
     t = np.clip((x - x0) / (x1 - x0), 0, 1)
     zc = z0 + (z1 - z0) * t
     d = zc - z                                   # > 0 below the crease
-    step = np.clip(d / 0.008, 0, 1) * np.exp(-np.clip(d, 0, None) / 0.13)
+    step = np.clip(d / 0.005, 0, 1) * np.exp(-np.clip(d, 0, None) / 0.14)
+    lip = np.exp(-np.clip(-d, 0, None) / 0.05) * (d < 0)          # a soft rise just above, so the edge catches light
     span = np.clip((x0 + 0.1 - x) / 0.25, 0, 1) * np.clip((x - (x1 - 0.1)) / 0.25, 0, 1)
-    dy -= S.get("crease_depth", 0.014) * step * span * (z > 0.26)
+    dy += (-S.get("crease_depth", 0.022) * step + S.get("crease_lip", 0.006) * lip) * span * (z > 0.26)
     # hood ridges either side of the scoop
     h = c["hood"]
     hx = np.clip((x - (h["rear"] - 0.05)) / 0.25, 0, 1) * np.clip(((h["front"] - 0.05) - x) / 0.25, 0, 1)
@@ -456,31 +463,40 @@ class Fields:
         b = c["bumper_r"]
         return smax(x - b["x"], z - b["z"], k=0.02)
 
-    # lamps and openings (our own design)
+    # lamps and openings (our own design): an upright face, a tapered shield grille with bars, twin-blade
+    # headlamps riding its top corners, a black lower bumper with angled corner intakes and a low slot
     def headlamp(self, P):
         x, y, z = self.xyz(P)
         ay = np.abs(y)
-        t = np.clip((ay - 0.37) / 0.50, 0, 1)
-        lo = 0.588 + 0.052 * t ** 1.4
-        hi = 0.648 + 0.062 * t ** 1.2
-        tip = (ay - 0.37) - 0.55 * (z - lo)     # angled inner end, sloping out at the top
-        return smax(lo - z, z - hi, -tip, 1.91 - x, k=0.006)
-
-    def upper_slot(self, P):
-        x, y, z = self.xyz(P)
-        return smax(0.604 - z, z - 0.642, np.abs(y) - 0.36, 2.10 - x, k=0.005)
+        lo, hi = head_lohi(ay)
+        tip = (ay - 0.45) - 0.6 * (z - lo)       # angled inner end, sloping out at the top
+        return smax(lo - z, z - hi, -tip, 2.02 - x, k=0.006)
 
     def intake(self, P):
+        """The grille: a shield, wider at the top, chamfered corners."""
         x, y, z = self.xyz(P)
         ay = np.abs(y)
-        zl, zh = 0.245, 0.50
-        half = 0.40 + 0.17 * (zh - z) / (zh - zl)
-        return smax(zl - z, z - zh, ay - half, 2.12 - x, k=0.025)
+        zl, zh = 0.385, 0.665
+        half = 0.355 + 0.115 * (z - zl) / (zh - zl)
+        cham = (ay + (z - zh)) - (half - 0.05)
+        return smax(zl - z, z - zh, ay - half, cham, 2.12 - x, k=0.012)
+
+    def lower_slot(self, P):
+        x, y, z = self.xyz(P)
+        return smax(0.205 - z, z - 0.305, np.abs(y) - 0.40, 2.10 - x, k=0.015)
 
     def corner_intake(self, P):
         x, y, z = self.xyz(P)
         ay = np.abs(y)
-        return smax(0.27 - z, z - 0.45, 0.64 - ay, ay - (0.80 - 0.25 * (z - 0.27)), 2.0 - x, k=0.02)
+        inner = 0.50 + 0.30 * (z - 0.21)
+        outer = 0.79 - 0.20 * (z - 0.21)
+        return smax(0.21 - z, z - 0.355, inner - ay, ay - outer, 1.95 - x, k=0.012)
+
+    def front_black(self, P):
+        x, y, z = self.xyz(P)
+        ay = np.abs(y)
+        top = 0.37 + 0.09 * np.clip((ay - 0.50) / 0.35, 0, 1)
+        return smax(z - top, 1.74 - x, k=0.01)
 
     def lip_f(self, P):
         x, y, z = self.xyz(P)
@@ -490,8 +506,8 @@ class Fields:
         x, y, z = self.xyz(P)
         ay = np.abs(y)
         bar = smax(0.925 - z, z - 0.950, ay - 0.62, x + 2.33, k=0.004)
-        corner_h = smax(0.905 - z, z - 1.002, 0.46 - ay, x + 2.04, k=0.008)
-        corner_v = smax(0.80 - z, z - 1.002, 0.66 - ay, x + 2.16, k=0.008)
+        corner_h = smax(0.905 - z, z - 1.002, 0.46 - ay, x + 2.20, k=0.008)
+        corner_v = smax(0.80 - z, z - 1.002, 0.66 - ay, x + 2.27, k=0.008)
         corner = np.minimum(corner_h, corner_v)
         return np.minimum(bar, corner)
 
@@ -501,12 +517,15 @@ class Fields:
         return smax(0.895 - z, z - 0.975, np.abs(y) - 0.56, x + 2.25, k=0.006)
 
     def diffuser(self, P):
+        """The black lower rear bumper, rising toward the corners and wrapping to the rear arches."""
         x, y, z = self.xyz(P)
-        return smax(z - 0.40, x + 2.02, np.abs(y) - 0.78, k=0.02)
+        ay = np.abs(y)
+        top = 0.45 + 0.09 * np.clip((ay - 0.50) / 0.38, 0, 1)
+        return smax(z - top, x + 1.90, k=0.01)
 
     def plate_r(self, P):
         x, y, z = self.xyz(P)
-        return smax(0.42 - z, z - 0.545, np.abs(y) - 0.26, x + 2.33, k=0.01)
+        return smax(0.495 - z, z - 0.625, np.abs(y) - 0.26, x + 2.30, k=0.01)
 
     def sill(self, P):
         c, L = self.c, self.L
@@ -516,7 +535,7 @@ class Fields:
 
 # ------------------------------------------------------------------ materials
 
-def principled(name, col, rough, metal=0.0, coat=0.0, alpha=1.0, emit=None, emit_strength=0.0, transmission=0.0):
+def principled(name, col, rough, metal=0.0, coat=0.0, alpha=1.0, emit=None, emit_strength=0.0, transmission=0.0, one_sided=False):
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -536,6 +555,7 @@ def principled(name, col, rough, metal=0.0, coat=0.0, alpha=1.0, emit=None, emit
     if alpha < 1:
         m.surface_render_method = "BLENDED"
         m.use_backface_culling = False
+    m.use_backface_culling = one_sided     # exported as glTF doubleSided = not one_sided
     m.diffuse_color = srgb(col) if isinstance(col, str) else col
     return m
 
@@ -549,8 +569,8 @@ def materials(spec):
         "glass": principled("Sabre_Glass", "#0e1215", 0.02, alpha=0.38),
         "lens": principled("Sabre_LensClear", "#cfd6dc", 0.03, alpha=0.22),
         "lens_red": principled("Sabre_LensRed", "#6a0408", 0.05, alpha=0.75),
-        "housing": principled("Sabre_LampHousing", "#3a3c40", 0.2, metal=1.0),
-        "led": principled("Sabre_LED", "#f4f6ff", 0.2, emit="#eef3ff", emit_strength=4.0),
+        "housing": principled("Sabre_LampHousing", "#6a6d72", 0.12, metal=1.0),
+        "led": principled("Sabre_LED", "#f4f6ff", 0.2, emit="#eef3ff", emit_strength=8.0),
         "amber": principled("Sabre_Amber", "#b8620c", 0.2, emit="#ff8a10", emit_strength=0.0),
         "red_led": principled("Sabre_RedLED", "#7a0306", 0.2, emit="#ff1010", emit_strength=1.5),
         "chrome": principled("Sabre_Chrome", "#d9d9db", 0.07, metal=1.0),
@@ -560,7 +580,8 @@ def materials(spec):
         "disc": principled("Sabre_Disc", "#6d6d6d", 0.42, metal=1.0),
         "caliper": principled("Sabre_Caliper", spec["caliper"], 0.3, metal=0.6, coat=0.6),
         "liner": principled("Sabre_Liner", "#0d0d0d", 0.9),
-        "interior": principled("Sabre_Interior", "#1b1b1c", 0.75),
+        "interior": principled("Sabre_Interior", "#1b1b1c", 0.75, one_sided=True),
+        "inner_panel": principled("Sabre_InnerPanel", "#2a070c", 0.55, one_sided=True),
         "seat": principled("Sabre_Seat", "#232325", 0.85),
         "seat_accent": principled("Sabre_SeatAccent", "#6e1a22", 0.8),
         "badge": principled("Sabre_BadgeBlank", "#a9acb1", 0.35, metal=1.0),
@@ -572,7 +593,7 @@ def materials(spec):
 
 
 MAT_ORDER = ["paint", "jamb", "trim", "plastic", "glass", "lens", "lens_red", "housing", "led", "amber",
-             "red_led", "chrome", "dark_chrome", "liner", "interior", "badge", "mesh", "plate"]
+             "red_led", "chrome", "dark_chrome", "liner", "interior", "badge", "mesh", "plate", "inner_panel"]
 MI = {k: i for i, k in enumerate(MAT_ORDER)}
 
 
@@ -637,9 +658,21 @@ def flange_mesh(bm, depth, mat_index, src_bvh=None):
     return out
 
 
+SRC_BVH = None     # the uncut smooth shell; its normals are the true surface normals
+
+
+def surface_normal(v):
+    if SRC_BVH is not None:
+        hit = SRC_BVH.find_nearest(v.co)
+        if hit[1] is not None:
+            return hit[1].copy()
+    return v.normal.copy()
+
+
 def offset_along_normals(bm, dist):
+    """Push a piece in or out along the smooth shell's normal (a cut piece's own edge normals can point anywhere)."""
     bm.normal_update()
-    moves = [(v, v.normal.copy()) for v in bm.verts]
+    moves = [(v, surface_normal(v) if SRC_BVH is not None and abs(dist) < 0.06 else v.normal.copy()) for v in bm.verts]
     for v, n in moves:
         v.co += n * dist
 
@@ -767,12 +800,13 @@ def build_body(L, mats, coll):
     take_region(bm, part, F.headlamp, 8, allowed=(0, 6, 4))
     take_region(bm, part, F.taillamp, 9, allowed=(0, 5, 7))
     delete_region(bm, part, F.intake, allowed=(6,))
+    delete_region(bm, part, F.lower_slot, allowed=(6,))
     # 5 black areas
     paint_region(bm, F.dlo_surround, MI["trim"], part, (0, 2, 3))
-    paint_region(bm, F.upper_slot, MI["trim"], part, (6,))
+    paint_region(bm, F.front_black, MI["plastic"], part, (6, 0))
     delete_region(bm, part, F.corner_intake, allowed=(6,))
     paint_region(bm, F.lip_f, MI["plastic"], part, (6,))
-    paint_region(bm, F.diffuser, MI["plastic"], part, (7,))
+    paint_region(bm, F.diffuser, MI["plastic"], part, (7, 0))
     paint_region(bm, F.tail_band, MI["trim"], part, (0, 5))
     paint_region(bm, F.sill, MI["plastic"], part, (0, 2, 3))
     paint_region(bm, F.plate_r, MI["trim"], part, (7,))
@@ -836,6 +870,8 @@ def build_body(L, mats, coll):
     sbm.from_mesh(src.data)
     src_bvh = BVHTree.FromBMesh(sbm)
     sbm.free()
+    global SRC_BVH
+    SRC_BVH = src_bvh
     out = {}
     for name, pbm in objs.items():
         flange = None
@@ -884,12 +920,10 @@ def lamp_internals(objs, mats, coll, F):
             def blade(P, k):
                 x, y, z = P[:, 0], P[:, 1], P[:, 2]
                 ay = np.abs(y)
-                t = np.clip((ay - 0.37) / 0.48, 0, 1)
-                lo = 0.588 + 0.052 * t ** 1.4
-                hi = 0.648 + 0.062 * t ** 1.2
+                lo, hi = head_lohi(ay)
                 h = hi - lo
                 a, b = (0.62, 0.74) if k == 0 else (0.22, 0.30)
-                return smax(lo + a * h - z, z - (lo + b * h), 0.42 - ay, ay - 0.84, k=0.003)
+                return smax(lo + a * h - z, z - (lo + b * h), 0.52 - ay, ay - 0.84, k=0.003)
             paint_region(bm, lambda P: blade(P, 0), MI["led"])
             paint_region(bm, lambda P: blade(P, 1), MI["led"])
             paint_region(bm, lambda P: smax(0.80 - np.abs(P[:, 1]), k=0.01), MI["amber"])
@@ -1124,19 +1158,22 @@ def small_parts(L, bvh, mats, coll):
     for k, yy in enumerate((-0.30, -0.10, 0.10, 0.30)):
         obs.append(box(f"Sabre_DiffuserFin_{k}", (xt + 0.11, yy, 0.27), (0.12, 0.006, 0.035), mats["plastic"], coll))
     # front lip (splitter)
-    xn = xs_at(0.62, 0.36, True)
-    lip = box("Sabre_FrontLip", (xn - 0.06, 0, 0.165), (0.07, 0.70, 0.010), mats["plastic"], coll, bevel=0.008)
+    xn = xs_at(0.0, 0.34, True)
+    lip = box("Sabre_FrontLip", (xn - 0.07, 0, 0.165), (0.07, 0.72, 0.010), mats["plastic"], coll, bevel=0.008)
     obs.append(lip)
-    # intake: tunnel walls are the hole's edge pushed back, slats and mesh behind
-    for k, z in enumerate(np.linspace(0.28, 0.47, 6)):
-        half = 0.40 + 0.17 * (0.50 - z) / 0.255 - 0.02
-        obs.append(box(f"Sabre_IntakeSlat_{k}", (xn - 0.035, 0, z), (0.02, half, 0.006), mats["trim"], coll, bevel=0.003))
+    # grille: four thick horizontal bars in the shield, a dark mesh behind them
+    xg = xs_at(0.0, 0.70, True)
+    for k, z in enumerate(np.linspace(0.425, 0.625, 4)):
+        half = 0.355 + 0.115 * (z - 0.385) / 0.28 - 0.035
+        obs.append(box(f"Sabre_GrilleBar_{k}", (xg - 0.03, 0, z), (0.015, half, 0.012), mats["trim"], coll, bevel=0.005))
+    obs.append(box("Sabre_GrilleMesh", (xg - 0.07, 0, 0.525), (0.004, 0.47, 0.15), mats["mesh"], coll))
+    obs.append(box("Sabre_LowerSlotMesh", (xn - 0.06, 0, 0.255), (0.004, 0.42, 0.06), mats["mesh"], coll))
+    obs.append(box("Sabre_LowerSlotBar", (xn - 0.025, 0, 0.255), (0.012, 0.38, 0.008), mats["trim"], coll, bevel=0.004))
     for sgn in (1, -1):
-        xc = xs_at(sgn * 0.70, 0.52, True)   # just above the opening; through it the ray finds nothing near
-        obs.append(box(f"Sabre_CornerMesh_{'L' if sgn > 0 else 'R'}", (xc - 0.08, sgn * 0.68, 0.36), (0.004, 0.065, 0.095), mats["mesh"], coll))
-    obs.append(box("Sabre_IntakeMesh", (xn - 0.055, 0, 0.365), (0.004, 0.58, 0.13), mats["mesh"], coll))
+        xc = xs_at(sgn * 0.66, 0.40, True)   # just above the opening; through it the ray finds nothing near
+        obs.append(box(f"Sabre_CornerMesh_{'L' if sgn > 0 else 'R'}", (xc - 0.07, sgn * 0.645, 0.285), (0.004, 0.10, 0.075), mats["mesh"], coll))
     # badge blanks (our own logo comes later): front in the upper slot, back on the lid
-    for nm, loc, rot in (("Front", (xs_at(0, 0.623, True) + 0.004, 0, 0.623), (0, math.pi / 2, 0)), ("Rear", (xs_at(0, 1.0, False) - 0.004, 0, 1.0), (0, -math.pi / 2, 0))):
+    for nm, loc, rot in (("Front", (xg - 0.008, 0, 0.525), (0, math.pi / 2, 0)), ("Rear", (xs_at(0, 1.0, False) - 0.004, 0, 1.0), (0, -math.pi / 2, 0))):
         bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=1.0, depth=1.0, location=loc, rotation=rot)
         b = bpy.context.active_object
         b.name = f"Sabre_BadgeBlank_{nm}"
@@ -1148,12 +1185,12 @@ def small_parts(L, bvh, mats, coll):
             c_.objects.unlink(b)
         link(b, coll)
         obs.append(b)
-    # rear reflectors low on the bumper corners
+    # rear reflectors: upright slits in the black corners
     for sgn in (1, -1):
-        xr = xs_at(sgn * 0.55, 0.47, False)
-        obs.append(box(f"Sabre_Reflector_{'L' if sgn > 0 else 'R'}", (xr - 0.002, sgn * 0.55, 0.47), (0.006, 0.07, 0.012), mats["lens_red"], coll, bevel=0.004))
+        xr = xs_at(sgn * 0.74, 0.47, False)
+        obs.append(box(f"Sabre_Reflector_{'L' if sgn > 0 else 'R'}", (xr - 0.003, sgn * 0.74, 0.47), (0.006, 0.012, 0.045), mats["lens_red"], coll, bevel=0.003))
     # plate (blank, rear)
-    obs.append(box("Sabre_Plate_Rear", (xs_at(0, 0.483, False) - 0.004, 0, 0.483), (0.004, 0.24, 0.055), mats["plate"], coll))
+    obs.append(box("Sabre_Plate_Rear", (xs_at(0, 0.56, False) - 0.004, 0, 0.56), (0.004, 0.24, 0.055), mats["plate"], coll))
     return obs
 
 
@@ -1256,10 +1293,10 @@ def rough_cabin(L, shell_obs, mats, coll):
                 continue
             keep.append(f)
         sub = bm_from_faces(bm, keep)
-        offset_along_normals(sub, -0.025)
+        offset_along_normals(sub, -0.03)
         bmesh.ops.reverse_faces(sub, faces=sub.faces)
         for f in sub.faces:
-            f.material_index = MI["jamb"] if name.startswith(("Hood", "Trunk")) else MI["interior"]
+            f.material_index = MI["inner_panel"] if name.startswith(("Hood", "Trunk")) else MI["interior"]
         obs.append(bm_to_object(sub, f"Sabre_InnerSkin_{name}", mats, coll))
         sub.free()
         bm.free()

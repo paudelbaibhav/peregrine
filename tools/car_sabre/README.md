@@ -52,3 +52,17 @@ Sabre_Wheels. Interior, engine bay, trunk and crash structure come as the next l
   rear haunch, a crisp lower door crease that rises toward the back, low ridges either side of the hood scoop.
   The body side has more section points so the crease stays sharp.
 - Front: taller trapezoid intake, open corner intakes with mesh, headlamps swept further back; thicker arch cladding.
+
+## v1.2 (Dec 20, front, rear, crease, inner parts)
+
+- Front: upright face (flatter nose cap), tapered shield grille with four bars, black lower bumper rising at the
+  corners, angled corner intakes and a low slot (open, with mesh), headlamps riding the grille's top corners.
+- Rear: upright tail, black lower bumper that rises toward the corners and wraps to the arches, upright slit
+  reflectors, plate raised above the black.
+- Door crease: deeper step with a soft lip above it, so the edge catches daylight.
+- Inner parts: flat-four with four opposed cylinders, heads, ribbed cam covers, coil packs, oil pan, belt; finned
+  intercooler with end tanks, finned radiator, hoses and intake pipe as smooth tubes, turbo volute, headers; shaped
+  seats and dash from side profiles; curved crash beams and round crash boxes; trunk tie-downs, tool tray, lid ribs.
+- Inner skins (headliner, door cards, hood and lid insides) are one-sided now. Double-sided, they sat 2.5 cm under
+  the roof and won the depth test from far or high cameras, so the roof seemed to vanish into the cabin.
+- Offsets (glass, lenses, lamp insides, inner skins) follow the smooth shell's normal, not a cut piece's own normal.
