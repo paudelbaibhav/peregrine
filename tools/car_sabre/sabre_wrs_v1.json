@@ -356,6 +356,21 @@
   "c_divider": [
    -1.215,
    -1.155
-  ]
+  ],
+  "sculpt": {
+   "front_flare": 0.022,
+   "rear_flare": 0.03,
+   "crease_x": [
+    1.05,
+    -1.05
+   ],
+   "crease_z": [
+    0.4,
+    0.53
+   ],
+   "crease_depth": 0.014,
+   "hood_ridge": 0.012,
+   "note": "body lines read off the reference photos (Dec 20): bulging front fenders, wide rear haunch, rising lower door crease, hood ridges either side of the scoop"
+  }
  }
 }

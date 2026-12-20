@@ -33,8 +33,8 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-K = 13
-SHOULDER = 6
+K = 16
+SHOULDER = 9
 
 
 # ------------------------------------------------------------------ small helpers
@@ -94,8 +94,10 @@ def section(L, x):
     c = c * c * (3 - 2 * c)
     rhw = float(L.rhw(x))
     bi = L.c.get("belt_inset", 0.86)
-    lower = [(0.0, zb), (0.50 * w, zb), (0.82 * w, zb + 0.004), (0.945 * w, zb + 0.050),
-             (w, zb + 0.55 * (zs - zb)), (0.992 * w, zs - 0.07 * (zs - zb)), (0.955 * w, zs)]
+    h = zs - zb
+    lower = [(0.0, zb), (0.50 * w, zb), (0.82 * w, zb + 0.004), (0.945 * w, zb + 0.050), (0.975 * w, zb + 0.16 * h),
+             (0.993 * w, zb + 0.32 * h), (w, zb + 0.50 * h), (0.999 * w, zb + 0.66 * h), (0.992 * w, zb + 0.82 * h),
+             (0.955 * w, zs)]
     ys = 0.955 * w
     hood = [(f * w, zt + (zs - zt) * (f * w / ys) ** 2) for f in (0.80, 0.63, 0.46, 0.30, 0.15, 0.0)]
     zr = max(zt, zs + 0.06)
@@ -150,7 +152,55 @@ def shell_object(L, levels):
     m.levels = m.render_levels = levels
     m.use_creases = True
     apply_all(ob)
+    sculpt(ob, L)
     return ob
+
+
+def sculpt(ob, L):
+    """The body's character, read off the real car's photos and redrawn our way: bulging front fenders and a
+    wide rear haunch over the wheels, a crisp lower door crease that rises toward the back with a hollow under
+    it, and two low ridges along the hood. Small displacements of the smooth shell (metres)."""
+    c = L.c
+    me = ob.data
+    n = len(me.vertices)
+    P = np.empty(n * 3)
+    me.vertices.foreach_get("co", P)
+    P = P.reshape(n, 3)
+    me.calc_normals_split() if hasattr(me, "calc_normals_split") else None
+    N = np.empty(n * 3)
+    me.vertices.foreach_get("normal", N)
+    N = N.reshape(n, 3)
+    x, y, z = P[:, 0], P[:, 1], P[:, 2]
+    ay = np.abs(y)
+    sgn = np.sign(y)
+    side = np.clip((np.abs(N[:, 1]) - 0.35) / 0.4, 0, 1)
+    top = np.clip((N[:, 2] - 0.55) / 0.3, 0, 1)
+    zs = L.sh(x)
+    S = c.get("sculpt", {})
+    dy = np.zeros(n)
+    dz = np.zeros(n)
+    # fender bulges: strongest at mid wheel height, fading up to the shoulder and down to the sill
+    for ax, amp, rx in ((c["WB"] / 2, S.get("front_flare", 0.022), 0.62), (-c["WB"] / 2, S.get("rear_flare", 0.03), 0.70)):
+        gx = np.exp(-((x - ax) / rx) ** 2)
+        gz = np.exp(-((z - 0.60) / 0.24) ** 2) * (z < zs)
+        dy += amp * gx * gz
+    # lower door crease: a line rising toward the back; below it the surface steps in and slowly returns
+    x0, x1 = S.get("crease_x", [1.05, -1.05])
+    z0, z1 = S.get("crease_z", [0.40, 0.53])
+    t = np.clip((x - x0) / (x1 - x0), 0, 1)
+    zc = z0 + (z1 - z0) * t
+    d = zc - z                                   # > 0 below the crease
+    step = np.clip(d / 0.008, 0, 1) * np.exp(-np.clip(d, 0, None) / 0.13)
+    span = np.clip((x0 + 0.1 - x) / 0.25, 0, 1) * np.clip((x - (x1 - 0.1)) / 0.25, 0, 1)
+    dy -= S.get("crease_depth", 0.014) * step * span * (z > 0.26)
+    # hood ridges either side of the scoop
+    h = c["hood"]
+    hx = np.clip((x - (h["rear"] - 0.05)) / 0.25, 0, 1) * np.clip(((h["front"] - 0.05) - x) / 0.25, 0, 1)
+    dz += S.get("hood_ridge", 0.012) * np.exp(-((ay - 0.47) / 0.10) ** 2) * hx * top
+    P[:, 1] += sgn * dy * side
+    P[:, 2] += dz
+    me.vertices.foreach_set("co", P.ravel())
+    me.update()
 
 
 def apply_all(ob):
@@ -187,10 +237,23 @@ def levelset_cut(bm, fn, level=0.0):
     then each face with two such vertices is split between them."""
     fv = vert_values(bm, fn)
     sg = {v: (0 if abs(f - level) < TOL else (1 if f > level else -1)) for v, f in fv.items()}
-    for e in list(bm.edges):
-        a, b = e.verts
-        if sg[a] * sg[b] == -1:
-            t = (level - fv[a]) / (fv[b] - fv[a])
+    cross = [e for e in bm.edges if sg[e.verts[0]] * sg[e.verts[1]] == -1]
+    if cross:
+        # the field is not linear along an edge (soft min/max of several terms), so find the crossing
+        # point by bisection, all edges at once; a linear guess left the cut off the level set
+        A = np.array([e.verts[0].co[:] for e in cross])
+        Bp = np.array([e.verts[1].co[:] for e in cross])
+        sa = np.array([sg[e.verts[0]] for e in cross], dtype=float)
+        lo, hi = np.zeros(len(cross)), np.ones(len(cross))
+        for _ in range(28):
+            mid = 0.5 * (lo + hi)
+            fm = fn(A + (Bp - A) * mid[:, None]) - level
+            same = np.sign(fm) == sa
+            lo = np.where(same, mid, lo)
+            hi = np.where(same, hi, mid)
+        ts = 0.5 * (lo + hi)
+        for e, t in zip(cross, ts):
+            a = e.verts[0]
             _, nv = bmesh.utils.edge_split(e, a, float(t))
             sg[nv] = 0
             fv[nv] = level
@@ -397,11 +460,11 @@ class Fields:
     def headlamp(self, P):
         x, y, z = self.xyz(P)
         ay = np.abs(y)
-        t = np.clip((ay - 0.37) / 0.48, 0, 1)
+        t = np.clip((ay - 0.37) / 0.50, 0, 1)
         lo = 0.588 + 0.052 * t ** 1.4
         hi = 0.648 + 0.062 * t ** 1.2
         tip = (ay - 0.37) - 0.55 * (z - lo)     # angled inner end, sloping out at the top
-        return smax(lo - z, z - hi, -tip, 1.97 - x, k=0.006)
+        return smax(lo - z, z - hi, -tip, 1.91 - x, k=0.006)
 
     def upper_slot(self, P):
         x, y, z = self.xyz(P)
@@ -410,7 +473,7 @@ class Fields:
     def intake(self, P):
         x, y, z = self.xyz(P)
         ay = np.abs(y)
-        zl, zh = 0.25, 0.48
+        zl, zh = 0.245, 0.50
         half = 0.40 + 0.17 * (zh - z) / (zh - zl)
         return smax(zl - z, z - zh, ay - half, 2.12 - x, k=0.025)
 
@@ -544,7 +607,7 @@ def bm_to_object(bm, name, mats, coll=None, smooth=True):
     return ob
 
 
-def flange_mesh(bm, depth, mat_index):
+def flange_mesh(bm, depth, mat_index, src_bvh=None):
     """The panel's open edge folded inward by `depth` (against the surface normal), as its own mesh,
     so the panel keeps the smooth shell's normals and the gap reads dark."""
     bm.normal_update()
@@ -553,7 +616,12 @@ def flange_mesh(bm, depth, mat_index):
 
     def pair(v):
         if v not in vm:
-            vm[v] = (out.verts.new(v.co), out.verts.new(v.co - v.normal * depth))
+            n = v.normal
+            if src_bvh is not None:      # the smooth shell's normal; a cut edge's own normal can point anywhere
+                hit = src_bvh.find_nearest(v.co)
+                if hit[1] is not None:
+                    n = hit[1]
+            vm[v] = (out.verts.new(v.co), out.verts.new(v.co - n * depth))
         return vm[v]
     for e in bm.edges:
         if not e.is_boundary:
@@ -702,7 +770,7 @@ def build_body(L, mats, coll):
     # 5 black areas
     paint_region(bm, F.dlo_surround, MI["trim"], part, (0, 2, 3))
     paint_region(bm, F.upper_slot, MI["trim"], part, (6,))
-    paint_region(bm, F.corner_intake, MI["plastic"], part, (6,))
+    delete_region(bm, part, F.corner_intake, allowed=(6,))
     paint_region(bm, F.lip_f, MI["plastic"], part, (6,))
     paint_region(bm, F.diffuser, MI["plastic"], part, (7,))
     paint_region(bm, F.tail_band, MI["trim"], part, (0, 5))
@@ -764,13 +832,17 @@ def build_body(L, mats, coll):
     bpy.data.objects.remove(shell, do_unlink=True)
     link(src)
 
+    sbm = bmesh.new()
+    sbm.from_mesh(src.data)
+    src_bvh = BVHTree.FromBMesh(sbm)
+    sbm.free()
     out = {}
     for name, pbm in objs.items():
         flange = None
         if name.startswith(("Door", "Hood", "Trunk", "Bumper")):
-            flange = flange_mesh(pbm, 0.018, MI["jamb"])
+            flange = flange_mesh(pbm, 0.018, MI["jamb"], src_bvh)
         elif name == "Body_Shell":
-            flange = flange_mesh(pbm, 0.03, MI["jamb"])
+            flange = flange_mesh(pbm, 0.03, MI["jamb"], src_bvh)
         elif name.startswith("Glass"):
             for f in pbm.faces:
                 f.material_index = MI["glass"]
@@ -882,9 +954,9 @@ def arch_cladding(L, bvh, mats, coll):
             for i in range(n):
                 a = a1 + (a0 - a1) * i / (n - 1)
                 top = math.sin(a)
-                wband = 0.068 + 0.022 * max(0.0, top)
+                wband = 0.085 + 0.02 * max(0.0, top)
                 ring = []
-                for r, lift, inset in ((R - 0.004, 0.006, 0.0), (R + 0.012, 0.021, 0.0), (R + wband, 0.016, 0.0),
+                for r, lift, inset in ((R - 0.004, 0.008, 0.0), (R + 0.012, 0.027, 0.0), (R + wband, 0.02, 0.0),
                                        (R + wband + 0.014, 0.0, 0.0)):
                     x = ax + r * math.cos(a)
                     z = zc + r * math.sin(a)
@@ -1056,9 +1128,12 @@ def small_parts(L, bvh, mats, coll):
     lip = box("Sabre_FrontLip", (xn - 0.06, 0, 0.165), (0.07, 0.70, 0.010), mats["plastic"], coll, bevel=0.008)
     obs.append(lip)
     # intake: tunnel walls are the hole's edge pushed back, slats and mesh behind
-    for k, z in enumerate(np.linspace(0.285, 0.45, 5)):
-        half = 0.40 + 0.17 * (0.48 - z) / 0.23 - 0.02
+    for k, z in enumerate(np.linspace(0.28, 0.47, 6)):
+        half = 0.40 + 0.17 * (0.50 - z) / 0.255 - 0.02
         obs.append(box(f"Sabre_IntakeSlat_{k}", (xn - 0.035, 0, z), (0.02, half, 0.006), mats["trim"], coll, bevel=0.003))
+    for sgn in (1, -1):
+        xc = xs_at(sgn * 0.70, 0.52, True)   # just above the opening; through it the ray finds nothing near
+        obs.append(box(f"Sabre_CornerMesh_{'L' if sgn > 0 else 'R'}", (xc - 0.08, sgn * 0.68, 0.36), (0.004, 0.065, 0.095), mats["mesh"], coll))
     obs.append(box("Sabre_IntakeMesh", (xn - 0.055, 0, 0.365), (0.004, 0.58, 0.13), mats["mesh"], coll))
     # badge blanks (our own logo comes later): front in the upper slot, back on the lid
     for nm, loc, rot in (("Front", (xs_at(0, 0.623, True) + 0.004, 0, 0.623), (0, math.pi / 2, 0)), ("Rear", (xs_at(0, 1.0, False) - 0.004, 0, 1.0), (0, -math.pi / 2, 0))):
