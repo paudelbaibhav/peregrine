@@ -20,6 +20,12 @@ import { loadHouses } from './housemat.js';
 import { houseLookup } from './houses.js';
 import { loadWater } from './watermat.js';
 import { createSpray } from './spray.js';
+import { buildWorldMap, blocksFromHouses, crownsFromTrees } from './worldmap.js';
+import { createWorldLight, wlUniforms } from './worldlight.js';
+const hazeUniformsDebug = (n) => { wlUniforms.wlDebug.value = n; };
+import { createSSAO } from './ssao.js';
+import { createReflections } from './reflect.js';
+import { CELL, cellTrees } from './vegplace.js';
 
 const SPEC = MX5_ND2;
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
@@ -93,6 +99,35 @@ if (params.get('signs') !== 'off') scene.add(buildSignMeshes(THREE, signs, BASE)
 // a wide plain floor under everything, out to the horizon
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(120000, 120000), new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 1 }));
 floor.rotation.x = -Math.PI / 2; floor.position.y = -60; scene.add(floor); // (below the deepest river bed)
+
+// ---------- polish, lighting (worldlight.js, ssao.js, reflect.js): soft and far shadows, bounce light and sky blocking
+// from a height map of the land, houses and tree crowns (worldmap.js), AO, reflections of the world; ?light=base turns
+// it all off (the light layer alone, as before)
+const POLISH = baked && params.get('light') !== 'base';
+let worldLight = null, ssao = null, reflections = null;
+if (POLISH) {
+  const t0 = performance.now();
+  const B = baked.meta.bounds, trees = [];
+  if (veg) for (let i = Math.floor(B.minX / CELL); i <= Math.floor(B.maxX / CELL); i++)
+    for (let j = Math.floor(B.minY / CELL); j <= Math.floor(B.maxY / CELL); j++) trees.push(...cellTrees(veg.world, i, j, veg.seed));
+  const map = buildWorldMap({ bounds: B, BASE, heightAt: baked.heightAt, road: track.points,
+    blocks: houses ? blocksFromHouses(houses.plan, houses.kit, BASE) : [],
+    crowns: veg ? crownsFromTrees(trees, veg.world.variants) : [], ground: veg ? veg.world.ground : null });
+  worldLight = createWorldLight({ renderer, light, map });
+  ssao = createSSAO(renderer);
+  ssao.setSkip(scene.children.filter((o) => o === light.sky || /^tree-.*(leaves|far|card)|^tree-grass|^water-/.test(o.name)));
+  if (['depth', 'ground', 'road', 'houses'].includes(params.get('pass'))) ssao.state.on = false;
+  reflections = createReflections({ renderer, scene, light });
+  reflections.setSkip(scene.children.filter((o) => /^tree-grass|^water-spray/.test(o.name)));
+  if (water) {   // the river's reflection, captured at the middle of the crossing (trees there loaded first)
+    const ford = track.points.filter((p) => p.ford), mid = ford[Math.floor(ford.length / 2)] || track.points[0];
+    if (veg) veg.update(mid.x, mid.y, true);
+    reflections.attachWater(water.material, new THREE.Vector3(mid.x, mid.h - BASE + 1.2, -mid.y));
+  }
+  console.log(`polish lighting: world map ${map.nx} x ${map.ny}, ${trees.length} trees, ready in ${Math.round(performance.now() - t0)} ms`);
+}
+if (params.get('ldebug')) hazeUniformsDebug(+params.get('ldebug'));
+window.__worldLight = worldLight; window.__ssao = ssao; window.__reflections = reflections;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
@@ -201,6 +236,7 @@ const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 new GLTFLoader().load('./car_v3.glb', (gltf) => {
   model = gltf.scene;
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
   if (['ground', 'road', 'houses'].includes(params.get('pass'))) model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
   body = model.getObjectByName('Car_Body');
   for (const tag of ['FL', 'FR', 'RL', 'RR']) {
@@ -312,6 +348,13 @@ function countFrame(now, dtMs) {
   fpsMeter.frames = 0; fpsMeter.since = now; fpsMeter.worst = 0;
 }
 
+// ---------- one frame's drawing: AO first (it needs this frame's depth), then the picture, then the car's reflection
+function drawFrame() {
+  if (ssao) { const om = scene.overrideMaterial; ssao.render(scene, camera); scene.overrideMaterial = om; }
+  renderer.render(scene, camera);
+  if (reflections) reflections.updateCar();
+}
+
 // ---------- main loop ----------
 let last = performance.now(), acc = 0, shotFrames = 0;
 function frame(now) {
@@ -326,7 +369,7 @@ function frame(now) {
     if (houses) houses.update(camera);
     if (water) water.update(100);
     light.update(camera, 100);
-    renderer.render(scene, camera);
+    drawFrame();
     if (model && ++shotFrames === 4) window.__shotReady = true;
     requestAnimationFrame(frame);
     return;
@@ -347,7 +390,7 @@ function frame(now) {
   light.update(camera, now / 1000);
   hud();
   if (miniMap) miniMap.draw(car, trackState.loc.s, dt);
-  renderer.render(scene, camera);
+  drawFrame();
   requestAnimationFrame(frame);
 }
 // build every shader (trees, cards, stones, grass) before the first frame, so the first wood the car meets doesn't freeze it
@@ -355,7 +398,7 @@ if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() =
 requestAnimationFrame(frame);
 
 // for testing from the console / a headless browser
-window.__car = car;
+window.__car = car; window.__trackPoints = track.points;
 window.__track = trackState;
-window.__light = light;
+window.__light = light; window.__renderer = renderer;
 window.__miniMap = miniMap;

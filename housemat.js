@@ -199,5 +199,5 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
   }
   const stats = { houses: plan.houses.length, behind: plan.back.length, temples: plan.temples.length, blocks: meshes.length, tris, trisFar };
   console.log('houses:', stats);
-  return { update, plan, boxes, group, stats, solid: houseSolid(plan, info) };
+  return { update, plan, kit: info, boxes, group, stats, solid: houseSolid(plan, info) };
 }

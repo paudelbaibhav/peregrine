@@ -36,7 +36,7 @@ export const LOOK = {
 
 // ---------- haze in every material: one shader change for all of them ----------
 // The haze is applied before tone mapping, in linear light, like real air. It replaces three.js' flat fog.
-const hazeUniforms = {
+export const hazeUniforms = {
   hazeSky: { value: null },
   hazeDensity: { value: LOOK.haze.density },
   hazeFalloff: { value: LOOK.haze.falloff },
@@ -108,11 +108,17 @@ function sunThroughAir(dir) {
   return t.map((v) => v * fade);
 }
 
+// the sky dome can be dimmed to the sky light's strength (worldlight.js: in the car's and the river's reflections)
+function skyScaled(s) {
+  s.material.defines = { ...(s.material.defines || {}), WL_SKY: '' };
+  s.material.fragmentShader = 'uniform float wlSkyScale;\n' + s.material.fragmentShader;
+}
+
 export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}) {
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = LOOK.exposure;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.BasicShadowMap;   // plain depths: worldlight.js reads them for contact-hardening soft shadows
 
   // the sky dome, always centred on the camera
   const sky = new Sky();
@@ -120,6 +126,7 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
   sky.frustumCulled = false;
   sky.renderOrder = -1;
   scene.add(sky);
+  skyScaled(sky);
   const U = sky.material.uniforms;
   Object.assign(U.turbidity, { value: LOOK.sky.turbidity }); U.rayleigh.value = LOOK.sky.rayleigh;
   U.mieCoefficient.value = LOOK.sky.mieCoefficient; U.mieDirectionalG.value = LOOK.sky.mieDirectionalG;
@@ -129,6 +136,7 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
   // a copy of the sky with no sun disc and no clouds: the source of the sky light and of the haze colour
   const plainSky = new Sky();
   plainSky.scale.setScalar(1000);
+  skyScaled(plainSky);
   const PU = plainSky.material.uniforms;
   for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) PU[k].value = U[k].value;
   PU.showSunDisc.value = 0; PU.cloudCoverage.value = 0;
@@ -137,7 +145,7 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
   const envScene = new THREE.Scene();
   envScene.add(plainSky, ground);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  let envRT = null;
+  let envRT = null, skyEnvRT = null;
 
   // the haze colour source: the plain sky in a small cube, blurred by its mipmaps
   const hazeRT = new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
@@ -194,7 +202,18 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
     envScene.remove(plainSky); skyOnly.add(plainSky);
     hazeCam.update(renderer, skyOnly);
     skyOnly.remove(plainSky); envScene.add(plainSky);
+    // the sky alone (black below the horizon), prefiltered the same way: worldlight.js lights each point from the
+    // part of the sky it can see, and works out what the ground and the houses throw back itself
+    if (skyEnvRT) skyEnvRT.dispose();
+    const groundColor = ground.material.color.clone();
+    ground.material.color.setRGB(0, 0, 0);
+    skyEnvRT = pmrem.fromScene(envScene, 0, 0.1, 2000);
+    ground.material.color.copy(groundColor);
+    result.skyEnv = skyEnvRT.texture; result.skyEnvLod = (skyEnvRT.texture.mipmaps || []).length - 1;
+    if (!(result.skyEnvLod > 0)) result.skyEnvLod = Math.log2(skyEnvRT.texture.image.width || 256);
+    if (result.onTime) result.onTime();
   }
+  const result = { sky, sun, setTime, update, state, LOOK, haze: hazeUniforms, scene, skyEnv: null, skyEnvLod: 8, onTime: null };
   setTime(state.time);
 
   // each frame: keep the sky round the camera and let the clouds drift
@@ -203,5 +222,5 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
     U.time.value = seconds;
   }
 
-  return { sky, sun, setTime, update, state, LOOK, haze: hazeUniforms, scene };
+  return result;
 }

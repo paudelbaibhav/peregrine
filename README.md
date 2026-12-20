@@ -30,6 +30,11 @@ Stones (6 Infinigen boulders) within 400 m and pebbles within 60 m, also round t
 **Review fixes (Dec 20):** tree trunks and big stones are solid (`solids.js`, physics cases 78-89), an fps counter
 top right (frames a second and the slowest frame), a new rock ground without tile outlines, and more sky light in shade.
 
+**Polish, part 1 (lighting):** soft shadows that harden where things touch, hill and house shadows to the horizon,
+bounce light and sky blocking from a height map of the land, houses and trees (a shaded street is lit warm by its
+sunlit walls), ambient occlusion, and reflections of the world on the car, the river and the road. What and why:
+`LIGHTING_NOTES.md`. `?light=base` shows the light layer alone to compare.
+
 ## Play it on your laptop
 
 The page loads a 3D model file, which browsers only allow from a web server (not by double-clicking
@@ -63,6 +68,7 @@ for another car). GitHub runs it on every push.
 | `trackmesh.js` | The grey shapes of track v1 (road, verges, walls, terrain, river, distant mountains) as plain arrays. |
 | `sun.js` | Where the sun is for a real place, date and time (checked by `test/sun.mjs`). |
 | `light.js` | Layer 2: sky, sunlight and shadows, sky light, haze, grade. Every number in `LOOK` at the top. |
+| `worldmap.js`, `worldlight.js`, `ssao.js`, `reflect.js` | Polish lighting: the world height map, then shadows, bounce light, AO and reflections (`LIGHTING_NOTES.md`). |
 | `views.js` | Fixed spots along the loop for snapshots (`index.html?view=06_the_drop`). |
 | `tools/shoot.mjs`, `tools/light_eye.py` | Real-browser snapshots on a machine with no graphics card, and the light eye that scores them. |
 | `index.html` | The page. |
