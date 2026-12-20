@@ -3,7 +3,7 @@
 // The road layer only paints and dresses the road; these cases make sure it never disagrees with track.js.
 import { makeTrack, locate, groundAt } from '../track.js';
 import { BASE } from '../trackmesh.js';
-import { roadPlan, buildRoadSurface, buildEdges, PROFILES, POST, HAIRPINS, wallFacePoint } from '../road.js';
+import { roadPlan, buildRoadSurface, buildEdges, PROFILES, POST, HAIRPINS, BANNER_FOR, wallFacePoint } from '../road.js';
 import { loadWorld } from './world.mjs';
 
 let fails = 0;
@@ -72,20 +72,32 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
   const bad = [];
   for (const name of HAIRPINS) {
     const pts = P.map((q, i) => i).filter((i) => P[i].turn === name);
-    const out = P[pts[0]].k > 0 ? plan.right : plan.left;
+    const out = P[pts[0]].k > 0 ? plan.rightWas : plan.leftWas;
     if (!pts.every((i) => out[i] === 'parapet')) bad.push(name + ' outside');
   }
   const kindsBy = { city: new Set(['brickwall']), river: new Set(['drystone', 'gabion']), mountain: new Set(['rail', 'retain', 'parapet', 'gabion']) };
-  for (let i = 0; i < n; i++) for (const side of [plan.left, plan.right]) if (!kindsBy[P[i].section].has(side[i])) { bad.push(`${side[i]} in the ${P[i].section} at ${i}`); break; }
+  for (let i = 0; i < n; i++) for (const side of [plan.leftWas, plan.rightWas]) if (!kindsBy[P[i].section].has(side[i])) { bad.push(`${side[i]} in the ${P[i].section} at ${i}`); break; }
   let wallOverDrop = 0;
   if (heightAt) for (let i = 0; i < n; i++) for (const sgn of [1, -1]) {
     const q = P[i]; if (q.section !== 'mountain') continue;
     const d = sgn * (q.wall + 25), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d;
     const fall = q.h - sgn * q.wall * Math.tan(q.bank) - heightAt(x, y);
-    if (fall > 5 && (sgn > 0 ? plan.left : plan.right)[i] === 'retain') wallOverDrop++;
+    if (fall > 5 && (sgn > 0 ? plan.leftWas : plan.rightWas)[i] === 'retain') wallOverDrop++;
   }
   check('hairpin parapets outside, rails on the drop side, walls where the hill rises', bad.length === 0 && wallOverDrop === 0,
     bad.length ? bad.slice(0, 3).join('; ') : `parapets round ${HAIRPINS.length} hairpins, ${wallOverDrop} retaining walls over a drop${heightAt ? '' : ' (no terrain bake: drop check skipped)'}`);
+}
+// 96b. his Dec 20 call: banners in place of the plain walls, metal rails and city walls kept, same wall line
+{
+  let wrong = 0, banners = 0;
+  for (let i = 0; i < n; i++) for (const [now, was] of [[plan.left, plan.leftWas], [plan.right, plan.rightWas]]) {
+    const want = BANNER_FOR.has(was[i]) ? 'banner' : was[i];
+    if (now[i] !== want) wrong++;
+    if (now[i] === 'banner') banners++;
+  }
+  const kinds = new Set(E.kind);
+  check('plain walls are now Peregrine banners, rails and city walls stay', wrong === 0 && banners > 1000 && kinds.has(6) && kinds.has(8) && !kinds.has(1) && !kinds.has(3),
+    `${banners} edge points with banners, ${wrong} wrong; the car hits the same wall line as before (track.js unchanged)`);
 }
 // 97. the road layer changes nothing about how the road drives
 check('painting the road changes nothing in the physics', JSON.stringify(P.map((p) => KEYS.map((k) => p[k]))) === before, 'track.js numbers identical before and after');

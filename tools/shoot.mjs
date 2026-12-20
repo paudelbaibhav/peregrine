@@ -15,7 +15,7 @@ const OUT = path.resolve(process.argv[2] || 'shots');
 const ONLY = process.argv[3] || '';
 const EXTRA = process.argv[4] ? '&' + process.argv[4] : '';
 const W = +(process.env.W || 960), H = +(process.env.H || 540);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.glb': 'model/gltf-binary', '.json': 'application/json' };
+const TYPES = { '.webp': 'image/webp', '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.glb': 'model/gltf-binary', '.json': 'application/json' };
 
 const server = http.createServer((req, res) => {
   const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));

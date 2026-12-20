@@ -7,6 +7,7 @@
 #   herringbone  <- herringbone_pavement_02, re-coloured from grey pavers with a red stripe to Bhaktapur brick
 #   gravel       <- ganges_river_pebbles over sandy_gravel_02, paled and greyed to the Kali Gandaki gravel (R3)
 #   stones       <- ganges_river_pebbles, for stone-set walls, dry-stone walls, parapets and gabions
+#   and his Dec 20 variant sets (VARIANTS below), mixed into each surface in random patches
 #
 #   python -I tools/road/make_road_textures.py -- [--src /mnt/project-files/game-map/textures-2k] [--only a,b]
 #   (Blender as a Python module: pip install bpy)
@@ -56,11 +57,14 @@ def ao_from(h):
     return np.clip(1 - np.clip(b - h, 0, 1) * 3.5, 0.3, 1)
 
 
-def save(name, lin_col, rough, nrm, h):
+def save(name, lin_col, rough, nrm, h, ext='png'):
     albedo = np.dstack([to_srgb(lin_col), np.clip(rough, 0, 1)])
     normal = np.dstack([nrm[..., 0], nrm[..., 1], h, ao_from(h)])
     for arr, nm in ((albedo, 'albedo'), (normal, 'normal')):
-        Image.fromarray((np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA').save(os.path.join(OUT, f'{name}_{nm}.png'))
+        im = Image.fromarray((np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA')
+        # the variant sets go out as WebP (about a third of the size: his rule, keep the repo light)
+        if ext == 'webp': im.save(os.path.join(OUT, f'{name}_{nm}.webp'), quality=90 if nm == 'albedo' else 92, method=6)
+        else: im.save(os.path.join(OUT, f'{name}_{nm}.png'))
     print(f'{name}: mean colour (linear) {lin_col.reshape(-1, 3).mean(0).round(3)}, roughness {rough.mean():.2f}')
 
 
@@ -121,8 +125,40 @@ def blender(names):
         print(f'{n}: baked in Blender, mean colour (linear) {res["linear"].reshape(-1, 3).mean(0).round(3)}')
 
 
+# ---------------------------------------------------------------- his variant sets (Dec 20), mixed in patches
+# Each surface is drawn from several sets that the shader blends in random patches (roadmat.js), so no stretch of
+# road repeats. A variant keeps its own look, but its overall colour is pulled part of the way toward its surface's
+# first set, so a patch reads as the same road worn differently, not as a different road.
+#   name: (Poly Haven set, surface it belongs to, pull toward that surface's colour 0..1, tint)
+VARIANTS = {
+    'asphalt_02': ('asphalt_02', 'asphalt', 0.35, None),          # fresh, a few cracks
+    'asphalt_04': ('asphalt_04', 'asphalt', 0.45, None),          # sun-faded, whitish
+    'worn_asphalt': ('worn_asphalt', 'asphalt', 0.45, None),      # old, dark, stones showing
+    'klinkers': ('floor_klinkers_01', 'herringbone', 0.55, (1.05, 0.82, 0.72)),   # stretcher-bond bricks, warmed to the city's brick
+    'setts': ('recycled_brick_floor', 'herringbone', 0.35, None), # small square brick setts
+    'slate': ('slate_floor_03', 'slabs', 0.4, None),              # irregular flagstones in the alley
+    'coral_gravel': ('coral_gravel', 'gravel', 0.4, None),        # rocky, broken stone: the edges
+    'gravel_floor': ('gravel_floor', 'gravel', 0.5, None),        # fine, packed: the tyre tracks
+    'gravel_ground': ('gravel_ground_01', 'gravel', 0.45, None),  # dusty ground
+}
+SIZES.update({k: 1024 for k in VARIANTS})
+
+
+def variant(name):
+    src, base, pull, tint = VARIANTS[name]
+    s = SIZES[name]
+    col = to_lin(load(src, 'diff', s)); nrm = load(src, 'nor_gl', s); rough = load(src, 'rough', s).mean(-1)
+    if tint is not None: col = col * np.array(tint)
+    ref = to_lin(np.asarray(Image.open(os.path.join(OUT, f'{base}_albedo.png')).convert('RGB'), np.float32) / 255).reshape(-1, 3).mean(0)
+    mean = col.reshape(-1, 3).mean(0)
+    col = col * (ref / np.maximum(mean, 1e-6)) ** pull       # part of the way toward the surface's own colour
+    save(name, np.clip(col, 0, 0.8), rough, nrm, height_from(col, s, 2), 'webp')
+
+
 if want('herringbone'): herringbone()
 if want('gravel'): gravel()
 if want('stones'): stones()
 bl = [n for n in ('asphalt', 'slabs', 'brickwall') if want(n)]
 if bl: blender(bl)
+for n in VARIANTS:
+    if want(n): variant(n)

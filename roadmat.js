@@ -9,7 +9,7 @@
 // - a ragged edge where asphalt turns to gravel (T3), wet dark stones at the ford.
 // No new collision: road.js puts every edge face exactly on the wall line track.js already drives on.
 import * as THREE from 'three';
-import { ROAD_TEX, TILE, EDGE_KINDS, POST, roadPlan, buildRoadSurface, buildEdges } from './road.js';
+import { ROAD_TEX, VARIANT_OF, TEX_EXT, TILE, EDGE_KINDS, POST, BANNER, roadPlan, buildRoadSurface, buildEdges } from './road.js';
 
 async function loadPixels(url, size) {
   const img = new Image();
@@ -77,7 +77,8 @@ vRdUv = rdUv; vRdRoad = rdRoad; vRdSurf = rdSurf; vRdTan = rdTan;`);
       .replace('#include <common>', `#include <common>
 varying vec2 vRdUv; varying vec4 vRdRoad; varying vec4 vRdSurf; varying vec3 vRdTan;
 uniform highp sampler2DArray rdAlb, rdNrm;
-uniform float rdTile[4];
+uniform float rdTile[13];
+const int rdVar[13] = int[13](0, 1, 2, 3, 0, 0, 0, 1, 1, 2, 3, 3, 3);
 uniform vec4 rdLook;
 float rdRough; vec3 rdN;
 ${COMMON}`)
@@ -91,12 +92,28 @@ ${COMMON}`)
   float ag = w.x / max(w.x + w.w, 1e-3);
   float agR = smoothstep(0.35, 0.65, ag + rag * 0.7);
   if (w.x + w.w > 0.02) { float t = w.x + w.w; w.x = t * agR; w.w = t * (1.0 - agR); }
-  // the shoulders: city kerb and gutter are stone slabs, elsewhere loose gravel
+  // the shoulders: city kerb and gutter are stone slabs; elsewhere the road's own surface runs on to the rail
+  // (his call, Dec 20: the pale loose-gravel strip beside the asphalt looked bad)
   float city = w.y + w.z;
-  if (onRoad < 0.5) { w = vec4(0.0, 0.0, city, 1.0 - city); }
+  if (onRoad < 0.5) { w = vec4(w.x, 0.0, city, w.w); }
+  // Each surface is drawn from several sets (his Dec 20 downloads) in random patches that fade into each other:
+  // every set has its own slow noise field, raised to a high power so one set holds a patch and gives way softly
+  // at its edges. Patches are a few metres to about 20 m, never bands, never the same twice.
+  // On gravel the rocky set gathers at the road's edges and the fine packed set in the tyre tracks.
+  float pw[13]; float pSum[4] = float[4](0.0, 0.0, 0.0, 0.0);
+  float edgeM = smoothstep(hw - 2.5, hw - 0.4, ad), rutM = 1.0 - smoothstep(0.15, 0.45, abs(ad - 0.8));
+  for (int i = 0; i < 13; i++) {
+    float fi = float(i);
+    float f = 0.65 * pgNoise(vec2(d, s) * 0.045 + vec2(17.3, 5.1) * fi) + 0.35 * pgNoise(vec2(d, s) * 0.14 + vec2(3.7, 11.9) * fi);
+    if (i == 10) f += 0.3 * edgeM;
+    if (i == 11) f += 0.3 * rutM;
+    pw[i] = pow(clamp(f, 0.0, 1.0), 8.0);
+    pSum[rdVar[i]] += pw[i];
+  }
   vec3 alb = vec3(0.0), nt = vec3(0.0); float rough = 0.0, ao = 0.0, ws = 0.0;
-  for (int i = 0; i < 4; i++) {
-    float wi = w[i];
+  for (int i = 0; i < 13; i++) {
+    int sf = rdVar[i];
+    float wi = w[sf] * pw[i] / max(pSum[sf], 1e-6);
     if (wi < 0.01) continue;
     vec2 uv = vec2(d, s) / rdTile[i];
     vec4 A = pgRead(rdAlb, uv, float(i), k), N = pgRead(rdNrm, uv, float(i), k);
@@ -119,11 +136,11 @@ ${COMMON}`)
   vec3 yellow = vec3(0.62, 0.38, 0.03) * rdLook.y;
   alb = mix(alb, yellow, paint); rough = mix(rough, 0.62, paint); nt.xy *= 1.0 - paint * 0.8;
   // gravel: two flattened ruts, darker and smoother
-  float rut = (pgBand(d, 0.9, 0.7) + pgBand(d, -0.9, 0.7)) * w.w * onRoad;
+  float rut = (pgBand(d, 0.8, 0.7) + pgBand(d, -0.8, 0.7)) * w.w * onRoad;   // where ride.js has them
   alb *= 1.0 - 0.14 * rut; nt.xy *= 1.0 - 0.6 * rut;
   // dust from the shoulders blown onto the last half metre of road (not in the city)
   float dust = (1.0 - smoothstep(0.0, 0.6, hw - ad)) * onRoad * (1.0 - city);
-  alb = mix(alb, vec3(0.30, 0.26, 0.21), 0.35 * dust * (0.6 + 0.4 * pgNoise(vec2(d, s) * 2.0)));
+  alb = mix(alb, vec3(0.20, 0.19, 0.17), 0.15 * dust * (0.6 + 0.4 * pgNoise(vec2(d, s) * 2.0)));
   // city kerb: a slightly raised-looking stone strip at the road edge, then a darker gutter
   float kerb = pgBand(ad, hw + 0.125, 0.25) * city;
   float gutter = pgBand(ad, hw + 0.42, 0.34) * city;
@@ -154,7 +171,7 @@ ${COMMON}`)
 // ---------------------------------------------------------------- the edges
 // kinds (road.js EDGE_KINDS): 0 rail, 1 retain, 2 parapet, 3 drystone, 4 gabion, 5 brickwall
 function edgeMaterial(tex) {
-  const uniforms = { edAlb: { value: tex.alb }, edNrm: { value: tex.nrm }, edTile: { value: [TILE.stones, TILE.brickwall] } };
+  const uniforms = { edAlb: { value: tex.alb }, edNrm: { value: tex.nrm }, edTile: { value: [TILE.stones, TILE.brickwall] }, edText: { value: tex.text } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);
@@ -169,6 +186,7 @@ vEdUv = edUv; vEdKind = edKind; vEdObjN = normal;`);
 varying vec2 vEdUv; varying float vEdKind; varying vec3 vEdObjN;
 uniform highp sampler2DArray edAlb, edNrm;
 uniform float edTile[2];
+uniform sampler2D edText;
 float edRough; float edMetal; vec3 edN;
 ${COMMON}`)
       .replace('#include <map_fragment>', `
@@ -198,6 +216,22 @@ ${COMMON}`)
   } else if (kind == 4) {     // gabion: river stones behind a 10 cm wire grid
     float wire = max(pgBand(fract(s * 10.0), 0.5, 0.08), pgBand(fract(v * 10.0), 0.5, 0.08));
     alb = mix(stone, vec3(0.38, 0.38, 0.37), wire); metal = 0.6 * wire; rough = mix(rough, 0.45, wire);
+  } else if (kind >= 6 && kind <= 8) {   // racing banner (his call, Dec 20): printed panels with the game's name
+    float P = ${BANNER.panel.toFixed(1)}, H = ${BANNER.height.toFixed(2)};
+    float idx = floor(s / P), u = fract(s / P), vv = clamp(v / H, 0.0, 1.0);
+    if (kind == 8) u = 1.0 - u;                         // the right side's print runs the other way, so it reads from the road
+    float h = fract(sin(idx * 12.9898) * 43758.5453);
+    vec3 bg = h < 0.3 ? vec3(0.42, 0.02, 0.02) : h < 0.55 ? vec3(0.015, 0.03, 0.12) : h < 0.8 ? vec3(0.012) : vec3(0.70, 0.70, 0.68);
+    vec3 ink = h < 0.8 ? vec3(0.82, 0.82, 0.80) : vec3(0.42, 0.02, 0.02);
+    float txt = texture2D(edText, vec2(u, vv)).r;
+    // a chequered racing strip along the top and bottom
+    float edge = step(vv, 0.09) + step(0.91, vv);
+    float cheq = mod(floor(s / 0.09) + floor(vv / 0.045), 2.0);
+    alb = mix(bg, ink, txt);
+    alb = mix(alb, mix(vec3(0.012), vec3(0.75), cheq), edge);
+    if (v < 0.0) alb = vec3(0.02);                       // below the road edge: the board's dark foot
+    if (kind == 7 || top > 0.5) alb = vec3(0.05, 0.05, 0.055);   // plain back and top
+    rough = 0.55; nt = vec2(0.0); metal = 0.0;
   } else {                    // city wall: red brick, stone plinth up to 40 cm, stone cap
     vec4 Br = pgRead(edAlb, uv / edTile[1], 1.0, k), BrN = pgRead(edNrm, uv / edTile[1], 1.0, k);
     alb = pgLinear(Br.rgb); rough = Br.a; nt = BrN.rg * 2.0 - 1.0;
@@ -220,12 +254,29 @@ ${COMMON}`)
   return m;
 }
 
+// The banners' print: the game's name, white on black (the shader colours it), drawn once on a canvas.
+function bannerText() {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 270;   // 8 m x 1.05 m panel
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'italic 900 170px "Arial Black", "Helvetica Neue", Arial, sans-serif';
+  g.fillText('PEREGRINE', c.width / 2, c.height / 2 + 6);
+  // two speed slashes either side of the name
+  g.save(); g.transform(1, 0, -0.35, 1, 0, 0);
+  for (const x of [250, 300, 1850, 1900]) g.fillRect(x + 50, 95, 22, 90);
+  g.restore();
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  return t;
+}
+
 // ---------------------------------------------------------------- build and add to the scene
 export async function loadRoad({ scene, track, heightAt, dir = './road/' }) {
   const plan = roadPlan(track, heightAt);
   const [ra, rn, ea, en] = await Promise.all([
-    arrayTexture(ROAD_TEX.map((t) => `${dir}${t}_albedo.png`), 1024),
-    arrayTexture(ROAD_TEX.map((t) => `${dir}${t}_normal.png`), 1024),
+    arrayTexture(ROAD_TEX.map((t) => `${dir}${t}_albedo.${TEX_EXT(t)}`), 1024),
+    arrayTexture(ROAD_TEX.map((t) => `${dir}${t}_normal.${TEX_EXT(t)}`), 1024),
     arrayTexture(['stones', 'brickwall'].map((t) => `${dir}${t}_albedo.png`), 512),
     arrayTexture(['stones', 'brickwall'].map((t) => `${dir}${t}_normal.png`), 512),
   ]);
@@ -250,7 +301,7 @@ export async function loadRoad({ scene, track, heightAt, dir = './road/' }) {
   ge.setAttribute('edUv', new THREE.Float32BufferAttribute(Ed.uv, 2));
   ge.setAttribute('edKind', new THREE.Float32BufferAttribute(Ed.kind, 1));
   ge.setIndex(Ed.idx);
-  const edges = new THREE.Mesh(ge, edgeMaterial({ alb: ea, nrm: en }));
+  const edges = new THREE.Mesh(ge, edgeMaterial({ alb: ea, nrm: en, text: bannerText() }));
   edges.name = 'wall-layer5'; edges.castShadow = true; edges.receiveShadow = true;
   scene.add(edges);
 

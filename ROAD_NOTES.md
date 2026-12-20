@@ -25,3 +25,18 @@ wall compared with the road edge (more than 2.5 m higher = hill side), runs shor
 - Poly Haven is still blocked from my cloud machine; everything photo-based came from the packs he downloaded.
 - 3 draw calls for the whole lap's road, edges and posts; about 217k triangles in all (only part is on screen).
 - Not done (later layers, on purpose): car-made skid marks, signs, knock-over props, rumble strips (his call), texture compression (an install).
+
+## Dec 20 changes (his drive feedback and his new sets)
+- **Patches, not bands:** each surface is now drawn from several sets that blend in random patches (a few metres to
+  about 20 m) and fade into each other, so no stretch repeats. Asphalt: our baked asphalt, asphalt_02 (fresh, a few
+  cracks), asphalt_04 (sun-faded), worn_asphalt. City brick: herringbone, floor_klinkers_01, recycled_brick_floor.
+  Alley: our slabs, slate_floor_03. River gravel: our packed gravel, coral_gravel (rocky, gathers at the edges),
+  gravel_floor (fine, gathers in the tyre tracks), gravel_ground_01. Each set keeps its look, but its colour is
+  pulled part of the way toward its surface's own, so a patch reads as the same road worn differently.
+  Packed by `tools/road/make_road_textures.py` (VARIANTS) as WebP; the zips are out of the repo, the 2K sources
+  are in the project folder (game-map/textures-2k).
+- **No pale strip:** the shoulders beside the asphalt and the gravel are now the road's own surface up to the rail.
+- **Banners:** retaining walls, hairpin parapets, dry-stone walls and gabions are drawn as racing banners with the
+  game's name (8 m printed panels, chequered strips). Same wall line, so the collision is the one the car always had.
+  The metal crash rails and the city's walls stay.
+- **Ruts** painted where the physics has them (0.8 m either side of the centre), see SURFACE_NOTES.md.

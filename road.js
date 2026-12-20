@@ -7,8 +7,14 @@ import { BASE } from './trackmesh.js';
 import { ALLEY } from './track.js';
 
 // what each surface is painted with (texture layers in roadmat.js) and how big one texture tile is, in metres
-export const ROAD_TEX = ['asphalt', 'herringbone', 'slabs', 'gravel'];
-export const TILE = { asphalt: 4.0, herringbone: 3.0, slabs: 4.0, gravel: 2.5, stones: 1.2, brickwall: 2.0 };
+// The first four are the surfaces; the rest are his Dec 20 sets, each a variant of one surface, mixed in random patches
+// that fade into each other (roadmat.js), so no stretch of road repeats. VARIANT_OF: layer -> the surface it belongs to.
+export const ROAD_TEX = ['asphalt', 'herringbone', 'slabs', 'gravel',
+  'asphalt_02', 'asphalt_04', 'worn_asphalt', 'klinkers', 'setts', 'slate', 'coral_gravel', 'gravel_floor', 'gravel_ground'];
+export const VARIANT_OF = [0, 1, 2, 3, 0, 0, 0, 1, 1, 2, 3, 3, 3];
+export const TEX_EXT = (name) => (ROAD_TEX.indexOf(name) >= 4 ? 'webp' : 'png');
+export const TILE = { asphalt: 4.0, herringbone: 3.0, slabs: 4.0, gravel: 2.5, stones: 1.2, brickwall: 2.0,
+  asphalt_02: 3.5, asphalt_04: 3.5, worn_asphalt: 3.0, klinkers: 2.0, setts: 1.6, slate: 2.4, coral_gravel: 2.5, gravel_floor: 1.8, gravel_ground: 2.5 };
 // the narrow alley of the city (C1): stone slabs; the rest of the city: herringbone brick (C2-C4).
 // track.js decides which is which (its 'slabs' and 'brick' surfaces), so the paint and the grip always agree.
 export { ALLEY };
@@ -17,7 +23,12 @@ export const HAIRPINS = ['T7 Switchback 1', 'T8 Switchback 2', 'T14 Valley hairp
 // Edge kinds. Each is a cross-section swept along the side's wall line. The face toward the road always stands
 // exactly on the wall line the physics uses (out = 0), so what you hit is what you see.
 //   out: metres away from the road, up: metres above the road edge. Pairs of points make faces.
-export const EDGE_KINDS = ['rail', 'retain', 'parapet', 'drystone', 'gabion', 'brickwall'];
+export const EDGE_KINDS = ['rail', 'retain', 'parapet', 'drystone', 'gabion', 'brickwall', 'banner'];
+// His call (Dec 20): the plain roadside walls (retaining walls, hairpin parapets, dry-stone walls, gabions) become
+// racing banners with the game's name. Same place, same wall line, so the car still can't leave the road there.
+// The metal crash rails and the city's walls (stand-ins for houses) stay.
+export const BANNER_FOR = new Set(['retain', 'parapet', 'drystone', 'gabion']);
+export const BANNER = { panel: 8.0, height: 1.05 };   // m: one printed panel's length, and its height
 const E = (out, up) => [out, up];
 export const PROFILES = {
   // galvanised W-beam on its posts (posts drawn separately, behind the beam)
@@ -32,6 +43,8 @@ export const PROFILES = {
   gabion: [[E(0, -0.3), E(0, 1.0)], [E(0, 1.0), E(1.0, 1.0)], [E(1.0, 1.0), E(1.0, -0.3)]],
   // the city's walls stand in for houses until the buildings layer: brick on a stone plinth, stone cap
   brickwall: [[E(0, -0.3), E(0, 3.0)], [E(0, 3.0), E(-0.04, 3.06)], [E(-0.04, 3.06), E(-0.04, 3.16)], [E(-0.04, 3.16), E(0.44, 3.16)], [E(0.44, 3.16), E(0.44, -0.3)]],
+  // printed banner on a thin board: the printed face toward the road, a plain top and back
+  banner: [[E(0, -0.3), E(0, 1.05)], [E(0, 1.05), E(0.05, 1.05)], [E(0.05, 1.05), E(0.05, -0.3)]],
 };
 export const POST_EVERY = 2.0;          // m between rail posts
 export const POST = { size: 0.16, height: 0.95, out: 0.17 };   // white concrete post with a black band (M1, M2)
@@ -102,7 +115,9 @@ export function roadPlan(track, heightAt) {
     for (let i = 0; i < n; i++) if (P[i].ford) for (let k = -25; k <= 25; k++) kinds[(i + k + n) % n] = 'gabion';
     return kinds;
   };
-  return { w, left: side(1), right: side(-1) };
+  // where each barrier stands is decided by the old kinds (leftWas/rightWas); the plain walls among them are drawn as banners
+  const L = side(1), R = side(-1), toBanner = (k) => (BANNER_FOR.has(k) ? 'banner' : k);
+  return { w, left: L.map(toBanner), right: R.map(toBanner), leftWas: L, rightWas: R };
 }
 
 // ---------------------------------------------------------------- the road and its shoulders, as one painted ribbon
@@ -159,8 +174,10 @@ export function buildEdges(track, plan) {
       const k = kinds[i0], prof = PROFILES[k], kid = EDGE_KINDS.indexOf(k);
       const last = len === n ? len : len + 1 > n ? n : len;   // reach into the next run's first point: no gap
       for (let r = 0; r <= last; r++) cover[sgn][(i0 + r) % n] = 1;
-      const segs = prof.flatMap((line) => line.slice(1).map((b, j) => [line[j], b]));
-      for (const [a, b] of segs) {
+      const segs = prof.flatMap((line, li) => line.slice(1).map((b, j) => [line[j], b, li]));
+      for (const [a, b, li] of segs) {
+        // banners: 6 printed face on the left, 8 printed face on the right (its print runs the other way), 7 top and back
+        const kidSeg = k !== 'banner' ? kid : li > 0 ? 7 : sgn > 0 ? 6 : 8;
         // the face's normal in the cross-section: the profile runs clockwise (up the road face, over, down the back)
         const dO = b[0] - a[0], dU = b[1] - a[1], L = Math.hypot(dO, dU) || 1;
         const nOut = -dU / L, nUp = dO / L;
@@ -174,7 +191,7 @@ export function buildEdges(track, plan) {
             pos.push(...at(i, p[0], p[1]));
             nrm.push(...wn);
             uv.push(s, isTop ? p[0] + 5 : p[1]);           // tops get v > 5 so the painter can tell a cap from a face
-            kind.push(kid);
+            kind.push(kidSeg);
           }
           rowIdx.push(pos.length / 3 - 2);
         }

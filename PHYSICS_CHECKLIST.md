@@ -8,7 +8,7 @@ breaks an old case shows up at once.
 to check a different car. GitHub runs it on every push (`.github/workflows/physics.yml`).
 
 **Scope:** the physics behind our keys (throttle, brake, steering, handbrake, gears, clutch), and since track v1
-the ground under the car: the three surfaces, hills, banking and walls (`track.js`). Cases 1 to 45 run on flat
+the ground under the car: the four surfaces, hills, banking and walls (`track.js`). Cases 1 to 45 run on flat
 asphalt, as before.
 
 Each line: the case, then what a real car does.
@@ -81,13 +81,13 @@ Each line: the case, then what a real car does.
 52. **Every metre has a part (city, river, mountain) and a surface (stone, gravel, asphalt)**: later layers paint by these
 53. **Never plain flat**: banked turns (up to 7 deg on the mountain) and rolling crests and dips everywhere
 54. **No steps in the road surface**: the height changes smoothly everywhere, across the whole width
-55. **Cornering grip: asphalt > stone > gravel**: like real roads: dry asphalt grips best, smooth stone setts a little less, loose gravel noticeably less
-56. **The differences stay gentle**: gravel keeps about 80% of asphalt's grip, stone nearly all of it (his rule: ground physics "should not disturb the driving too much")
-57. **Braking 100-0 by surface**: longest on gravel, but never more than 45% longer than asphalt
+55. **Cornering grip: asphalt > brick > slabs > gravel**: like real roads: dry asphalt grips best, brick paving a little less, worn stone slabs a little less again, loose gravel noticeably less *(changed Dec 20: the city split into brick and slabs)*
+56. **The differences stay gentle**: gravel keeps about 80% of asphalt's grip, brick and slabs nearly all of it (his rule: ground physics "should not disturb the driving too much")
+57. **Braking 100-0 by surface**: asphalt shortest, then brick, slabs, gravel longest, but never more than 45% longer than asphalt
 58. **Gravel lane change at 80 km/h**: a quick lane change on gravel stays under control (loose surfaces grip more progressively, so the car slides more gently)
 59. **Crests never launch the car, dips never slam it**: at flat-out pace the tyres always carry at least half their normal weight, at most 1.5 times
 60. **No jitter**: over crests, dips, banking and surface changes, tyre load, body height and yaw rate change smoothly from one physics step to the next
-61. **Every surface in one lap**: a robot lap crosses gravel, stone and asphalt
+61. **Every surface in one lap**: a robot lap crosses gravel, brick, slabs and asphalt
 62. **The car sits on the ground**: it follows the road surface's height and slope at every step
 63. **Walls hold** (5 cases): city walls, mountain rails, river barriers, a head-on hit and a handbrake spin into a hairpin rail: the car never gets through, loses speed and stays sane
 64. **Brakes hold on the steepest slope (17%)**: a real car's brakes hold it easily
@@ -104,7 +104,7 @@ Keys are all or nothing here, as on a keyboard. Each case is one thing he felt w
 70. **Plain W + full A at low speed (pulling away, and at 30 km/h)**: with traction control on, the car pulls round the bend and never spins round, on every surface
 71. **W from a stop in automatic**: shifts out of D1 and up the gears; only a short chirp of wheelspin
 72. **Full W + full A in a bend at 50 and 80 km/h**: wheelspin never takes over; the rear grips and the engine does not sit on the limiter
-73. **Hard braking from 100 km/h on each surface**: 36 to 38 m on dry asphalt for an MX-5; a little longer on stone, longer on gravel
+73. **Hard braking from 100 km/h on each surface**: 36 to 38 m on dry asphalt for an MX-5; a little longer on brick and slabs, longer on gravel
 74. **A handbrake slide ends by itself** (no drift helps, his call on Dec 20: "just work on actual physics"): tap Space at 60 km/h, let go, then lift, countersteer, hold W or keep A held: on every surface the slide is over within 3 s, within 2 s when you countersteer
 75. **Steering keys at speed**: full lock is never more than 1.6x the angle the tyres can use, and takes the same ~0.2 s at any speed
 76. **Reverse with S, then W**: R and backing up within a second; W brakes, then D1 straight away and the car pulls forward
@@ -134,12 +134,28 @@ Today every trunk and stone stands outside the walls and rails, so these matter 
 Added Dec 20 2026 with layer 5 (road.js, roadmat.js). The road layer only paints and dresses the road: surfaces per
 part, yellow lines, shoulders, kerbs, crash rails and walls. Grip, width and the wall line still come from track.js.
 
-90. **The painted surface is the surface you drive on**: asphalt looks like asphalt where the grip is asphalt's, and so on (away from the 15 m blends)
-91. **No road lines on stone or gravel**: the yellow lines are painted only where the road is asphalt
+90. **The painted surface is the surface you drive on**: asphalt looks like asphalt where the grip is asphalt's, brick like brick, slabs like slabs, and so on (away from the 15 m blends)
+91. **No road lines on brick, slabs or gravel**: the yellow lines are painted only where the road is asphalt
 92. **The painted road sits exactly on the driven road**: same height, same lean, to the centimetre
 93. **What you hit is what you see**: every rail and wall face stands on the wall line the car collides with (under 2 cm), and nothing pokes toward the road below 1.5 m
 94. **No gap in the edges**: wherever the wall line runs there is a rail or a wall to see, both sides, whole lap (no invisible walls)
 95. **Rail posts stand behind the rail**: never on the road side of the line
-96. **The right barrier in the right place**: stone parapets on the outside of the three hairpins, rails where the land falls away, retaining walls only where the hill rises, brick walls in the city, dry-stone walls and gabions by the river
+96. **The right barrier in the right place**: the outside of the three hairpins, rails where the land falls away, walls only where the hill rises, brick walls in the city, the river's barriers by the river
+96b. **Plain walls are Peregrine banners** (his call, Dec 20): the retaining walls, hairpin parapets, dry-stone walls and gabions are drawn as racing banners on the same wall line, so the car still can't leave the road; the metal rails and the city's walls stay
 97. **Painting the road changes nothing in the physics**: every track.js number is the same before and after
 98. **Light enough for a laptop**: the whole lap's road, edges and posts in 3 draw calls and well under 350k triangles
+
+## How each surface feels: road shape and suspension (test/ride.mjs)
+
+Added Dec 20 2026 (his yes on the call, research in SURFACE_NOTES.md). Every surface has its own fine shape, made
+from the ISO 8608 road roughness spectrum (asphalt class A, brick class B, slabs between A and B plus their joints,
+gravel between B and C plus two tyre ruts). A four-corner suspension (`ride.js`, MX-5 numbers in the car file) rides
+over it, so each axle's load goes up and down for real and the body moves on its springs. No made-up shake.
+
+99. **Ride by surface**: at 50 and 80 km/h the body's vertical vibration is least on asphalt, more on brick and slabs, most on gravel, and inside the ISO 2631-1 comfort bands: asphalt "not uncomfortable" (under 0.315 m/s^2), paving under 0.63, gravel under 1.0
+100. **Stone slab joints**: the knock comes once per slab (0.8 m), so at 40 km/h about 14 times a second
+101. **Gravel ruts**: a car in the ruts stays in them (tramlining); driving across them moves the heading less than 1 degree
+102. **Coasting 80 to 40 km/h**: asphalt rolls furthest, then brick, slabs, gravel least (rolling resistance 0.013 / 0.015 / 0.016 / 0.025)
+103. **Wheels never leave the ground**: on a flat-out robot lap no tyre lifts and the lightest still carries half its weight
+104. **The rough road stays gentle on a lap**: lap time within 2% of a perfectly smooth road, no wall hits, always on the road
+105. **No jitter from the suspension**: the load changes curve smoothly from step to step (a wheel bounce, ~13 Hz), never a zig-zag
