@@ -85,15 +85,23 @@ function result(name, ok, real, ours) {
     `largest speed seen ${maxV.toExponential(1)} m/s, moved ${Math.hypot(c.x, c.y).toExponential(1)} m`);
 }
 { // frame rate: the screen's frame rate must not change the driving
-  const drive = (fps) => {
-    const c = car(1); let acc = 0, t = 0;
-    while (t < 20) {
+  // The keys are read once per screen frame, so at 30 fps a press can land up to 1/30 s later than at
+  // 144 fps. That lateness is the player's timing, not the physics: so (a) with the presses landing on the
+  // same physics step, the two must match exactly, and (b) with the presses landing on each screen's own
+  // frames, they may differ only by about what one 1/30 s of lateness makes (a few metres after 20 s).
+  const drive = (fps, sameStep) => {
+    const c = car(1); let acc = 0, t = 0, n = 0;
+    while (n < 4800) {                                   // 20 s of physics for both
       const frame = 1 / fps; acc += frame; t += frame;
       const inp = { ...NONE, throttle: 1, steer: t > 5 && t < 9 ? 0.6 : 0 };
-      while (acc >= DT) { step(c, inp, DT); acc -= DT; }
+      while (acc >= DT && n < 4800) {
+        const tp = n * DT;
+        step(c, sameStep ? { ...inp, steer: tp > 5 && tp < 9 ? 0.6 : 0 } : inp, DT); acc -= DT; n++;
+      }
     }
     return c;
   };
+  const exact = Math.hypot(drive(30, true).x - drive(144, true).x, drive(30, true).y - drive(144, true).y);
   const a = drive(30), b = drive(144);
   const gap = Math.hypot(a.x - b.x, a.y - b.y);
   // and a smaller physics step should give almost the same answer (the step is small enough)
@@ -101,9 +109,9 @@ function result(name, ok, real, ours) {
   for (let i = 0; i < 960 * 15; i++) step(fine, { ...NONE, throttle: 1, steer: i > 960 * 5 && i < 960 * 9 ? 0.6 : 0 }, 1 / 960);
   for (let i = 0; i < 240 * 15; i++) step(coarse, { ...NONE, throttle: 1, steer: i > 240 * 5 && i < 240 * 9 ? 0.6 : 0 }, DT);
   const stepGap = Math.hypot(fine.x - coarse.x, fine.y - coarse.y) / Math.hypot(fine.x, fine.y);
-  result('Same drive at 30 and 144 frames a second', gap < 1.0 && stepGap < 0.02,
+  result('Same drive at 30 and 144 frames a second', exact < 0.01 && gap < 3.0 && stepGap < 0.02,
     'the same driving gives the same result on a slow or a fast computer',
-    `the two ended ${gap.toFixed(2)} m apart after 20 s (key presses land on different frames); a 4x finer physics step changes the path by ${(stepGap * 100).toFixed(2)}%`);
+    `same key timing: ${exact.toFixed(3)} m apart after 20 s; key presses on each screen's own frames (up to 1/30 s late): ${gap.toFixed(2)} m apart; a 4x finer physics step changes the path by ${(stepGap * 100).toFixed(2)}%`);
 }
 { // top speed for 10 minutes, then a long mixed run
   const c = car(1); let bad = false, minV = Infinity, maxV = 0;

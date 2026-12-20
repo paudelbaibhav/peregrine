@@ -1,6 +1,6 @@
 // A simple robot driver for the tests: follows the track's centre line (pure pursuit) at a speed that
 // respects the grip of the ground ahead. Shared by test/lap.mjs and test/track.mjs.
-import { createCar } from '../physics.js';
+import { createCar, steerLock } from '../physics.js';
 import { trackStep, placeOnGrid } from '../track.js';
 
 export const DT = 1 / 240;
@@ -18,7 +18,7 @@ export function robotLap(track, spec, cornerG, topKmh, onStep = () => {}) {
     const dx = a.x - car.x, dy = a.y - car.y;
     const ly = -Math.sin(car.yaw) * dx + Math.cos(car.yaw) * dy;     // target's sideways offset, left +
     const want = Math.atan(2 * spec.wheelbase * ly / (dx * dx + dy * dy));
-    const lock = (spec.maxSteerDeg * Math.PI / 180) / (1 + Math.hypot(car.vx, car.vy) / spec.steerSpeedRef);
+    const lock = steerLock(spec, Math.hypot(car.vx, car.vy));
     let target = topKmh / 3.6;
     const ahead = Math.round(v * v / (2 * 0.7 * 9.81) + 30);
     for (let k = 0; k < ahead; k++) {

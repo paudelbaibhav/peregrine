@@ -40,7 +40,7 @@ Each line: the case, then what a real car does.
 20. **Lift off at 120 km/h**: slows smoothly from engine braking and air; slower to slow down in neutral
 21. **Let go of every key at 60 km/h**: coasts down and stops; a manual (and this automated gearbox) does not creep
 22. **Switch to manual and back while accelerating**: the gear you are in stays; no jolt
-23. **Full throttle in the middle of a 50 km/h corner (2nd gear)**: a rear-drive car's rear steps out (power oversteer); lift off and it grips again
+23. **Full throttle in the middle of a 50 km/h corner (2nd gear)**: with traction control on, the rear stays in line; with it off a rear-drive car's rear steps out (power oversteer), and lifting off it grips again *(changed Dec 20: traction control added)*
 24. **Handbrake on at a stop, full throttle**: holding the handbrake a driver also presses the clutch: the engine revs, the car stays put
 25. **Clutch mode: change gear without pressing the clutch**: the gear lever won't go in (it grinds) unless the clutch is down
 26. **Clutch mode: clean start in 1st with revs**: revs up, clutch comes up, the car pulls away (some wheelspin at full throttle)
@@ -63,7 +63,7 @@ Each line: the case, then what a real car does.
 40. **J-turn: 35 km/h in reverse, full steering, off the throttle**: the nose swings round; the car ends up facing the other way, ready to drive forward
 41. **Scandinavian flick at 70 km/h: steer away, then hard into the turn**: the weight swings across and the rear slides out into the turn, more than a normal turn-in would
 42. **Parked for 60 s (and 30 s on the handbrake with some throttle)**: does not move or shiver
-43. **Same drive at 30 and 144 frames a second**: the same driving gives the same result on a slow or a fast computer
+43. **Same drive at 30 and 144 frames a second**: the same driving gives the same result on a slow or a fast computer *(Dec 20: now checked two ways: key presses on the same physics step must match exactly; presses up to 1/30 s late may move the end by under 3 m, since a quicker car made the old 1 m bound measure the player's timing, not the physics)*
 44. **10 minutes flat out, then 30 minutes of mixed driving**: holds top speed steadily; nothing breaks however long you drive
 45. **Weight transfer: hard braking, and accelerating in 1st**: a 50:50 car under 1 g braking puts about 70% of its weight on the front; accelerating puts more on the rear
 
@@ -97,21 +97,34 @@ Each line: the case, then what a real car does.
 68. **Gravity**: coasting slows the car uphill and speeds it up downhill
 69. **Banked turns lean the right way**: gravity helps pull the car into the turn
 
+## Driving feel on keys (test/feel.mjs), from his test drive on Dec 20 2026
+
+Keys are all or nothing here, as on a keyboard. Each case is one thing he felt wrong.
+
+70. **Plain W + full A at low speed (pulling away, and at 30 km/h)**: with traction control on, the car pulls round the bend and never spins round, on every surface
+71. **W from a stop in automatic**: shifts out of D1 and up the gears; only a short chirp of wheelspin
+72. **Full W + full A in a bend at 50 and 80 km/h**: wheelspin never takes over; the rear grips and the engine does not sit on the limiter
+73. **Hard braking from 100 km/h on each surface**: 36 to 38 m on dry asphalt for an MX-5; a little longer on stone, longer on gravel
+74. **Handbrake drift**: tap Space at 60 km/h, then W and countersteer: a big slide (25 to 50 deg) held on the throttle, no spin, speed kept
+75. **Steering keys at speed**: full lock is never more than 1.6x the angle the tyres can use, and takes the same ~0.2 s at any speed
+76. **Reverse with S, then W**: R and backing up within a second; W brakes, then D1 straight away and the car pulls forward
+77. **A lap of track v1 on keys**: a steady keyboard driver gets round with no spin-outs and no wall hits
+
 ## Tree trunks and big stones are solid (test/solids.mjs)
 
 Added Dec 20 2026. The car is its body box; trunks and stones are circles worked out from the same placement the
 trees and stones are drawn from (`solids.js`), with sizes measured from the models (`tools/vegetation/solid_sizes.mjs`).
 Today every trunk and stone stands outside the walls and rails, so these matter once the walls open (open world).
 
-70. **Head-on into a tree at 100 km/h**: a tree does not give; the car stops at it and never passes through
-71. **Top speed into a tree, full throttle**: no passing through even at 200 km/h (240 physics steps a second)
-72. **Full throttle against a tree for 5 s**: the car stays in front of it, wheels spinning
-73. **Clipping a tree with one corner**: an off-centre hit swings the car round, as a real car spins off a post
-74. **Reversing into a big stone**: the car stops at it
-75. **Scraping along a row of trees**: costs speed, but the car keeps going (not a dead stop)
-76. **Every tree model and stone model has its solid size**: trunk radius at the foot, stone footprint
-77. **Every tree trunk you see is solid; bushes are not** (they bend)
-78. **Stones standing 0.4 m or more out of the ground are solid**: smaller stones and pebbles the car rolls over
-79. **No trunk or stone stands inside the walls**: nothing solid on the road or its verge
-80. **A real trunk from the map stops the car**: the real placement and sizes, hit for real
-81. **Looking up solids is cheap**: well under a millisecond, 240 times a second
+78. **Head-on into a tree at 100 km/h**: a tree does not give; the car stops at it and never passes through
+79. **Top speed into a tree, full throttle**: no passing through even at 200 km/h (240 physics steps a second)
+80. **Full throttle against a tree for 5 s**: the car stays in front of it, wheels spinning
+81. **Clipping a tree with one corner**: an off-centre hit swings the car round, as a real car spins off a post
+82. **Reversing into a big stone**: the car stops at it
+83. **Scraping along a row of trees**: costs speed, but the car keeps going (not a dead stop)
+84. **Every tree model and stone model has its solid size**: trunk radius at the foot, stone footprint
+85. **Every tree trunk you see is solid; bushes are not** (they bend)
+86. **Stones standing 0.4 m or more out of the ground are solid**: smaller stones and pebbles the car rolls over
+87. **No trunk or stone stands inside the walls**: nothing solid on the road or its verge
+88. **A real trunk from the map stops the car**: the real placement and sizes, hit for real
+89. **Looking up solids is cheap**: well under a millisecond, 240 times a second
