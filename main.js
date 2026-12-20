@@ -427,7 +427,7 @@ function toggleLapMode() {
   startLaps(laps); lapFlash.t = 0;
 }
 function lapDone() {
-  lapFlash.text = laps.newBest ? `new best ${fmtLap(laps.best)}` : `lap ${fmtLap(laps.last)}`; lapFlash.t = 4;
+  lapFlash.text = laps.newBest ? `lap ${fmtLap(laps.last)}, new best!` : `lap ${fmtLap(laps.last)}`; lapFlash.t = 6;   // the run ends; Enter for another
   if (laps.newBest) try { localStorage.setItem(BEST_KEY, String(laps.best)); } catch (e) { /* storage blocked */ }
 }
 function lapHud(dt) {
@@ -437,7 +437,10 @@ function lapHud(dt) {
   if (holding(laps)) el.innerHTML = `<div class="count">${Math.ceil(laps.countdown)}</div><div class="row"><span>BEST ${fmtLap(laps.best)}</span></div>`;
   else if (laps.mode) el.innerHTML = `<div class="cur">${fmtLap(laps.t)}</div><div class="row"><span>LAST ${fmtLap(laps.last)}</span><span>BEST ${fmtLap(laps.best)}</span></div>`
     + `<div class="flash">${lapFlash.t > 0 ? lapFlash.text : ''}</div>`;
-  else if (lapFlash.t > 0) { el.style.display = 'block'; el.innerHTML = `<div class="flash">${lapFlash.text}</div>`; }
+  else {   // free driving: the best lap stays on screen, small
+    el.style.display = laps.best != null || lapFlash.t > 0 ? 'block' : 'none';
+    el.innerHTML = (lapFlash.t > 0 ? `<div class="done">${lapFlash.text}</div>` : '') + (laps.best != null ? `<div class="row"><span>BEST ${fmtLap(laps.best)}</span></div>` : '');
+  }
 }
 
 // ---------- main loop ----------

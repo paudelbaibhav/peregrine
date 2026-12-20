@@ -19,6 +19,8 @@ function drive(lp, s0, dist, v) { let s = s0, n = 0; const steps = Math.round(Ma
   const want = L / 40;
   result('one full lap at 40 m/s is timed exactly from the physics steps', r.n === 1 && Math.abs(lp.last - want) < 2 * DT,
     'lap time = line to line', `${fmtLap(lp.last)} (expected ${fmtLap(want)})`);
+  result('the run ends after one lap (no second lap starts by itself)', !lp.mode && !lp.running && drive(lp, r.s, L + 5, 40).n === 0,
+    'one lap per Enter', `mode after the lap: ${lp.mode}`);
 }
 // 2. cutting: cross the line, turn round, cross it again backwards then forwards: no lap
 {
@@ -36,19 +38,18 @@ function drive(lp, s0, dist, v) { let s = s0, n = 0; const steps = Math.round(Ma
   r = drive(lp, LINE - 30, 60, 30);
   result('a lap that misses the checkpoints is not counted', r.n === 0, `${LAPS.checkpoints} checkpoints in order`, `laps ${r.n}`);
 }
-// 4. best lap kept, last lap shown
+// 4. best lap kept, last lap shown (three runs, each started with Enter and its countdown)
 {
-  const lp = createLaps(L, LINE);
-  let r = drive(lp, LINE - 20, 20 + L, 40);      // lap 1 at 40 m/s
-  r = drive(lp, r.s, L, 50);                     // lap 2 faster
-  r = drive(lp, r.s, L + 5, 35);                 // lap 3 slower
+  const lp = make(L, LINE);
+  const run = (v) => { startLaps(lp); for (let i = 0; i < Math.round(LAPS.countdown / DT) + 2; i++) stepLaps(lp, LINE, DT); return drive(lp, LINE, L + 2, v); };
+  run(40); run(50); run(35);
   result('best lap kept, last lap shown', lp.laps === 3 && Math.abs(lp.best - L / 50) < 0.05 && Math.abs(lp.last - L / 35) < 0.05,
     'best and last on screen', `best ${fmtLap(lp.best)}, last ${fmtLap(lp.last)}, laps ${lp.laps}`);
 }
 // 5. Enter again cancels the mode: no clock while driving freely, best kept; free driving over the line times nothing
 {
   const lp = createLaps(L, LINE);
-  let r = drive(lp, LINE - 20, 20 + L, 40); r = drive(lp, r.s, 1000, 40);
+  let r = drive(lp, LINE - 20, 20 + L, 40); lp.mode = true; r = drive(lp, r.s, 1000, 40);
   const best = lp.best; cancelLaps(lp);
   r = drive(lp, r.s, L, 40);
   result('Enter in time lap mode cancels it: no clock, best kept', !lp.mode && !lp.running && lp.t === 0 && lp.best === best && r.n === 0,

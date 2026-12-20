@@ -36,9 +36,10 @@ export function stepLaps(lp, s, dt) {
     lp.last = time; lp.laps++;
     lp.newBest = lp.best == null || time < lp.best;
     if (lp.newBest) lp.best = time;
-    done = 'lap';
+    lp.mode = false; lp.running = false; lp.t = 0;             // one lap is one run: Enter for another
+    return 'lap';
   }
-  lp.running = true; lp.t = 0; lp.next = 0; lp.valid = true;  // a new lap starts at the line
+  lp.running = true; lp.t = 0; lp.next = 0; lp.valid = true;  // (a flying start: the lap starts at the line)
   return done;
 }
 // Enter while in time lap mode: the mode ends (the running lap is dropped; best and last stay)
