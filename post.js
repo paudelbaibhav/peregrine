@@ -12,6 +12,7 @@
 //      colour grade (a 32^3 table made here from a few numbers), vignette and grain, then sRGB to the screen.
 // No library: about the size of one, and every step can be tuned here. ?post=off draws the old way.
 import * as THREE from 'three';
+import { wheelBlurAngle } from './wheelblur.js';
 
 export const POST = {
   msaa: 4,
@@ -19,7 +20,7 @@ export const POST = {
   glare: { halo: 0.35, haloSize: 0.01, wide: 0.03, wideSize: 0.06, ghosts: 0.035 },   // after exposure: 1 = white
   // motion blur: shutter time (s), samples, longest streak (share of screen width). Like Forza Horizon 6's Short / Long
   // setting: long = 1/50 s, the film look (movie cameras shoot 1/48-1/50 s); short = 1/120 s, the sharper video look
-  blur: { on: true, mode: 'long', shutter: 1 / 50, samples: 14, maxShare: 0.06 },
+  blur: { on: true, mode: 'long', shutter: 1 / 50, samples: 14, maxShare: 0.06, wheelSamples: 16, wheelMaxAngle: 2.5 },
   vignette: 0.09,     // corner darkening
   grain: 0.012,       // noise strength (mostly to stop banding in the sky)
   grade: 3,           // 0 neutral, 1 clear Himalayan day, 2 warm postcard, 3 soft film (his pick, Dec 20)
@@ -116,13 +117,14 @@ void main() {
 }`;
 // the car mask: its distance from the camera (m), so a tree in front of the car still counts as tree
 const MASK_VERT = 'varying float vD; void main() { vec4 v = modelViewMatrix * vec4( position, 1.0 ); vD = -v.z; gl_Position = projectionMatrix * v; }';
-const MASK_FRAG = 'varying float vD; void main() { gl_FragColor = vec4( 1.0, vD, 0.0, 1.0 ); }';
+const MASK_FRAG = 'uniform float wheelId; varying float vD; void main() { gl_FragColor = vec4( 1.0, vD, wheelId, 1.0 ); }';
 
 const FINAL = `
 uniform sampler2D tColor, tDepth, tBloom, tSunVis, tMask; uniform highp sampler3D tGrade;
 uniform mat4 invViewProj, prevViewProj; uniform vec2 texel, sunUv; uniform vec3 sunColor;
 uniform float near, far, aspect, blurScale, blurMax, bloomStrength, gradeOn, vignette, grain, frame;
 uniform float haloK, haloSize, wideK, wideSize, ghostK, sunFront;
+uniform mat4 viewProj; uniform vec3 wheelC[ 4 ], wheelA[ 4 ]; uniform float wheelAng[ 4 ];
 varying vec2 vUv;
 float viewZ( float d ) { return ( near * far ) / ( ( far - near ) * d - far ); }   // negative, metres
 float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
@@ -130,9 +132,32 @@ bool isCar( vec2 uv, float d ) {
   vec2 m = texture2D( tMask, uv ).rg;
   return m.r > 0.5 && m.g < - viewZ( d ) + 0.6;
 }
+int wheelAt( vec2 uv ) { return int( texture2D( tMask, uv ).b + 0.5 ); }
 void main() {
   float d = texture2D( tDepth, vUv ).r;
   vec3 col = texture2D( tColor, vUv ).rgb;
+  // wheel spin blur: this pixel's point on the wheel turned about the wheel's own axis through the angle the wheel
+  // turns while the shutter is open (its real spin rate x shutter), each turned point looked up where it lands
+  int wid = isCar( vUv, d ) ? wheelAt( vUv ) : 0;
+  if ( wid > 0 ) {
+    int k = wid - 1;
+    float ang = wheelAng[ k ];
+    if ( ang > 0.02 ) {
+      vec4 w = invViewProj * vec4( vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); w /= w.w;
+      vec3 a = wheelA[ k ], r = w.xyz - wheelC[ k ];
+      vec3 sum = col; float n = 1.0, j = ign( gl_FragCoord.xy + frame * 3.17 ) - 0.5;
+      for ( int i = 0; i < WHEEL_SAMPLES; i ++ ) {
+        float th = ( ( float( i ) + 0.5 + j ) / float( WHEEL_SAMPLES ) - 0.5 ) * ang;
+        float c = cos( th ), s = sin( th );
+        vec3 q = r * c + cross( a, r ) * s + a * dot( a, r ) * ( 1.0 - c );     // Rodrigues: r turned by th about a
+        vec4 p = viewProj * vec4( wheelC[ k ] + q, 1.0 );
+        vec2 uv = p.xy / p.w * 0.5 + 0.5;
+        if ( wheelAt( uv ) != wid ) continue;          // that part of the wheel is hidden (behind the arch, the body)
+        sum += texture2D( tColor, uv ).rgb; n += 1.0;
+      }
+      col = sum / n;
+    }
+  }
   // motion blur: where this pixel's world point was on screen one frame ago, scaled to the shutter
   if ( blurScale > 0.0 && ! isCar( vUv, d ) ) {
     vec4 w = invViewProj * vec4( vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); w /= w.w;
@@ -191,8 +216,8 @@ export function createPost(renderer, { light } = {}) {
   const down = [], up = [];
   for (let i = 0; i < POST.bloom.levels; i++) { down.push(rt(1, 1)); up.push(rt(1, 1)); }
   const sunRT = rt(1, 1);
-  const maskRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true });
-  const maskMat = new THREE.ShaderMaterial({ vertexShader: MASK_VERT, fragmentShader: MASK_FRAG });
+  const maskRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const maskMat = new THREE.ShaderMaterial({ vertexShader: MASK_VERT, fragmentShader: MASK_FRAG, uniforms: { wheelId: { value: 0 } } });
   const maskCam = new THREE.PerspectiveCamera();
 
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -207,7 +232,7 @@ export function createPost(renderer, { light } = {}) {
   const finalMat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FINAL, depthTest: false, depthWrite: false,
     toneMapped: true,                // three then supplies AgXToneMapping and toneMappingExposure (we call it ourselves)
-    defines: { SAMPLES: POST.blur.samples, LEVELS: POST.bloom.levels },
+    defines: { SAMPLES: POST.blur.samples, LEVELS: POST.bloom.levels, WHEEL_SAMPLES: POST.blur.wheelSamples },
     uniforms: {
       tColor: { value: hdr.texture }, tDepth: { value: hdr.depthTexture }, tBloom: { value: null }, tSunVis: { value: sunRT.texture },
       tMask: { value: maskRT.texture }, tGrade: { value: grades[POST.grade] },
@@ -215,6 +240,9 @@ export function createPost(renderer, { light } = {}) {
       texel: { value: new THREE.Vector2() }, sunUv: { value: new THREE.Vector2() }, sunColor: { value: new THREE.Color(1, 1, 1) },
       near: { value: 0.1 }, far: { value: 1000 }, aspect: { value: 1 }, blurScale: { value: 0 }, blurMax: { value: POST.blur.maxShare },
       bloomStrength: { value: POST.bloom.strength }, gradeOn: { value: 1 }, vignette: { value: POST.vignette }, grain: { value: POST.grain },
+      viewProj: { value: new THREE.Matrix4() },
+      wheelC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, wheelA: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 1)) },
+      wheelAng: { value: [0, 0, 0, 0] },
       frame: { value: 0 }, haloK: { value: 0 }, haloSize: { value: 0 }, wideK: { value: 0 }, wideSize: { value: 0 }, ghostK: { value: 0 }, sunFront: { value: 0 },
     },
   });
@@ -230,14 +258,29 @@ export function createPost(renderer, { light } = {}) {
     hdr.setSize(size.x, size.y);
     let w = size.x, h = size.y;
     for (let i = 0; i < POST.bloom.levels; i++) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); down[i].setSize(w, h); up[i].setSize(w, h); }
-    maskRT.setSize(Math.max(1, size.x >> 1), Math.max(1, size.y >> 1));
+    maskRT.setSize(size.x, size.y);
   }
 
   // the car's meshes go on layer 5 too, so the mask can draw them alone
+  // and each wheel's spinning part (Wheel_FL_Spin, ...: any car model with those nodes) is tagged 1-4 in the mask
+  const WHEELS = ['FL', 'FR', 'RL', 'RR'], wheelNodes = [null, null, null, null], omega = [0, 0, 0, 0];
   function attachCar(model) {
     car = model;
-    model.traverse((o) => o.layers.enable(5));
+    WHEELS.forEach((tag, i) => { wheelNodes[i] = model.getObjectByName(`Wheel_${tag}_Spin`) || null; });
+    model.traverse((o) => {
+      o.layers.enable(5);
+      if (!o.isMesh) return;
+      let id = 0;
+      for (let p = o; p && p !== model; p = p.parent) { const i = wheelNodes.indexOf(p); if (i >= 0) { id = i + 1; break; } }
+      const before = o.onBeforeRender;
+      o.onBeforeRender = function (...args) {
+        if (args[4] === maskMat) { maskMat.uniforms.wheelId.value = id; maskMat.uniformsNeedUpdate = true; }
+        return before.apply(this, args);
+      };
+    });
   }
+  // each wheel's spin rate this frame (rad/s, from the physics: rolling, wheelspin or locked)
+  function setWheelSpin(i, w) { omega[i] = w; }
 
   function render(scene, camera, dt) {
     resize();
@@ -290,6 +333,15 @@ export function createPost(renderer, { light } = {}) {
     fu.prevViewProj.value.copy(havePrev ? prevViewProj : viewProj);
     fu.blurScale.value = POST.blur.on && havePrev && dt > 0 ? Math.min(4, POST.blur.shutter / dt) : 0;   // frame's motion -> shutter's motion
     fu.blurMax.value = POST.blur.maxShare;
+    fu.viewProj.value.copy(viewProj);
+    for (let i = 0; i < 4; i++) {
+      const nd = wheelNodes[i];
+      fu.wheelAng.value[i] = nd ? wheelBlurAngle(omega[i], POST.blur.shutter, POST.blur.wheelMaxAngle, POST.blur.on) : 0;
+      if (!nd) continue;
+      nd.updateWorldMatrix(true, false);
+      fu.wheelC.value[i].setFromMatrixPosition(nd.matrixWorld);
+      fu.wheelA.value[i].setFromMatrixColumn(nd.matrixWorld, 2).normalize();   // it spins about its own z (main.js)
+    }
     fu.tBloom.value = acc; fu.bloomStrength.value = POST.bloom.strength;
     fu.texel.value.set(1 / size.x, 1 / size.y);
     fu.sunUv.value.copy(sunMat.uniforms.sunUv.value); fu.sunFront.value = sunFront;
@@ -304,7 +356,7 @@ export function createPost(renderer, { light } = {}) {
   }
   // a jump (snapshot, reset): no blur on the next frame
   function cut() { havePrev = false; }
-  return { render, attachCar, cut, hdr, gradeName: () => GRADES[POST.grade].name };
+  return { render, attachCar, setWheelSpin, cut, hdr, gradeName: () => GRADES[POST.grade].name };
 }
 
 // leaves, grass and signs: smooth their cut-out edges with the picture's MSAA

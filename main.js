@@ -150,6 +150,7 @@ if (params.get('grade') != null) POST.grade = Math.max(0, Math.min(GRADES.length
 if (['long', 'short', 'off'].includes(params.get('blur'))) setBlurMode(params.get('blur'));
 if (params.get('shake') != null) FEEL.shake = Math.max(0, +params.get('shake'));
 const postNote = { text: '', t: 0 };
+const FORCE_SPIN = params.get('wheelspin') != null ? +params.get('wheelspin') : null;
 window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
@@ -317,6 +318,7 @@ function placeModel(dt) {
     w.steer.position.y = w.y0 + (ride ? ride.zu[i] : 0);
     if (tag[0] === 'F') w.steer.rotation.y = pose.steer;
     w.spin.rotation.z -= (tag[0] === 'F' ? front : rear) * dt;
+    if (post) post.setWheelSpin(i, FORCE_SPIN ?? (tag[0] === 'F' ? front : rear));   // wheel spin blur (post.js); ?wheelspin=rad/s to check it in a snapshot
   });
 }
 
