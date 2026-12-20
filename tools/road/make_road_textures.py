@@ -96,7 +96,7 @@ def gravel():
     sand_g = sand.mean(-1, keepdims=True) * np.array([1.0, 0.97, 0.92]) * 0.9 + sand * 0.1   # greyed: R3 dust is grey-tan
     peb_g = peb * 0.75 + peb.mean(-1, keepdims=True) * 0.25          # river stones, a little greyed by dust
     col = sand_g * (1 - m) + peb_g * m
-    col = col / max(col.mean(), 1e-6) * to_lin(np.array([0.56, 0.54, 0.50])).mean() * np.array([1.02, 1.0, 0.96])
+    col = col / max(col.mean(), 1e-6) * to_lin(np.array([0.50, 0.48, 0.45])).mean() * np.array([1.02, 1.0, 0.96])
     nrm = sn * (1 - m) + pn * m
     rough = sr * (1 - m[..., 0]) + pr * m[..., 0]
     save('gravel', np.clip(col, 0, 0.8), rough, nrm, np.clip(hp * 0.7 + m[..., 0] * 0.3, 0, 1))

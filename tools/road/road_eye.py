@@ -57,7 +57,8 @@ def check(base):
     res['seams'] = band(gap, 0.0, 0.08, 0.2)
     if any(k in os.path.basename(base) for k in ASPHALT_VIEWS):
         r, g, b = c[..., 0], c[..., 1], c[..., 2]
-        yellow = (r > 0.35) & (r > b * 1.6) & (g > b * 1.25) & (r - g < 0.35)
+        mx = c.max(-1); sat = (mx - c.min(-1)) / np.maximum(mx, 1e-6)
+        yellow = (sat > 0.22) & (r >= g) & (g > b) & ((g - b) > (r - g) * 0.5)    # yellow to amber, clearly coloured
         res['lines'] = band(float((yellow & m).sum() / m.sum()) * 100, 0.4, 8.0, 0.4)
     res['score'] = round(float(np.mean([v for v in res.values()])), 1)
     res = {k: (round(v, 1) if isinstance(v, float) else v) for k, v in res.items()}

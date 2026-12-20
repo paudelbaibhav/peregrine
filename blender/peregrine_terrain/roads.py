@@ -91,7 +91,7 @@ def _brickish(name, tile, cols, rows, stagger, joint, colours, joint_col, chip, 
 
 def build_slabs():
     _brickish('slabs', 4.0, 4, 8, 'random', 0.008, [(0.0, (0.13, 0.125, 0.12)), (0.35, (0.17, 0.165, 0.155)), (0.7, (0.115, 0.11, 0.10)), (1.0, (0.20, 0.19, 0.175))],
-              (0.030, 0.034, 0.024), 0.016, 9.0)
+              (0.030, 0.034, 0.024), 0.016, 30.0)
 
 
 def build_brickwall():

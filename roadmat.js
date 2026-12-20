@@ -116,7 +116,7 @@ ${COMMON}`)
   float edgeL = pgBand(ad, hw - 0.30, 0.15);
   float dash = pgBand(d, 0.0, 0.15) * smoothstep(0.40, 0.38, fract(s / 8.0)) * smoothstep(0.0, 0.02, fract(s / 8.0));   // 3 m dash, 5 m gap
   float paint = clamp(edgeL + dash, 0.0, 1.0) * w.x * wear;
-  vec3 yellow = vec3(0.62, 0.38, 0.03) * rdLook.y;
+  vec3 yellow = vec3(0.32, 0.17, 0.005) * rdLook.y;      // deep yellow: at this exposure a brighter paint blows out to cream in full sun
   alb = mix(alb, yellow, paint); rough = mix(rough, 0.62, paint); nt.xy *= 1.0 - paint * 0.8;
   // gravel: two flattened ruts, darker and smoother
   float rut = (pgBand(d, 0.9, 0.7) + pgBand(d, -0.9, 0.7)) * w.w * onRoad;

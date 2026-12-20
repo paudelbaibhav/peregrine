@@ -25,3 +25,10 @@ wall compared with the road edge (more than 2.5 m higher = hill side), runs shor
 - Poly Haven is still blocked from my cloud machine; everything photo-based came from the packs he downloaded.
 - 3 draw calls for the whole lap's road, edges and posts; about 217k triangles in all (only part is on screen).
 - Not done (later layers, on purpose): car-made skid marks, signs, knock-over props, rumble strips (his call), texture compression (an install).
+
+## Eyes (final shots)
+Road eye (`tools/road/road_eye.py`): river ford 97, alley 91, valley hairpin 85, the drop 80; mean 88.
+What it caught and what I changed: yellow lines washed out to cream in full sun (paint made a deeper yellow),
+gravel too bright (darkened), alley slabs too plain (finer grain), wheel paths showing as hard stripes (softened).
+Still open: the yellow lines read faint from the chase camera, worst looking into the sun (line check 25 and 0);
+the alley slabs could use more detail (69). Tone, seams and shimmer score 89-100 everywhere.
