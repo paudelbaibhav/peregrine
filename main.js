@@ -9,7 +9,7 @@ import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
 import { makePose, capture, blend } from './drawpose.js';
 import { createPost, useAlphaToCoverage, POST, GRADES, setBlurMode } from './post.js';
 import { createFeel, stepFeel, FEEL } from './camfeel.js';
-import { createLaps, stepLaps, startLaps, cancelLaps, fmtLap } from './laps.js';
+import { createLaps, stepLaps, startLaps, cancelLaps, holding, fmtLap } from './laps.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight } from './light.js';
 import { TIME } from './sun.js';
@@ -461,19 +461,23 @@ function toggleLapMode() {
   camYaw = car.yaw;                                              // camera straight behind, no blur across the jump
   camPos.set(car.x - 6.8 * Math.cos(camYaw), car.z - BASE + 2.3, -car.y + 6.8 * Math.sin(camYaw));
   if (post) post.cut();
-  startLaps(laps); lapFlash.text = 'time lap mode: go!'; lapFlash.t = 2;
+  startLaps(laps); lapFlash.t = 0;
 }
 function lapDone() {
-  lapFlash.text = laps.newBest ? `new best ${fmtLap(laps.best)}` : `lap ${fmtLap(laps.last)}`; lapFlash.t = 4;
+  lapFlash.text = laps.newBest ? `lap ${fmtLap(laps.last)}, new best!` : `lap ${fmtLap(laps.last)}`; lapFlash.t = 6;   // the run ends; Enter for another
   if (laps.newBest) try { localStorage.setItem(BEST_KEY, String(laps.best)); } catch (e) { /* storage blocked */ }
 }
 function lapHud(dt) {
   const el = $('laps');
   lapFlash.t -= dt;
   el.style.display = laps.mode ? 'block' : 'none';
-  if (laps.mode) el.innerHTML = `<div class="cur">${fmtLap(laps.t)}</div><div class="row"><span>LAST ${fmtLap(laps.last)}</span><span>BEST ${fmtLap(laps.best)}</span></div>`
+  if (holding(laps)) el.innerHTML = `<div class="count">${Math.ceil(laps.countdown)}</div><div class="row"><span>BEST ${fmtLap(laps.best)}</span></div>`;
+  else if (laps.mode) el.innerHTML = `<div class="cur">${fmtLap(laps.t)}</div><div class="row"><span>LAST ${fmtLap(laps.last)}</span><span>BEST ${fmtLap(laps.best)}</span></div>`
     + `<div class="flash">${lapFlash.t > 0 ? lapFlash.text : ''}</div>`;
-  else if (lapFlash.t > 0) { el.style.display = 'block'; el.innerHTML = `<div class="flash">${lapFlash.text}</div>`; }
+  else {   // free driving: the best lap stays on screen, small
+    el.style.display = laps.best != null || lapFlash.t > 0 ? 'block' : 'none';
+    el.innerHTML = (lapFlash.t > 0 ? `<div class="done">${lapFlash.text}</div>` : '') + (laps.best != null ? `<div class="row"><span>BEST ${fmtLap(laps.best)}</span></div>` : '');
+  }
 }
 
 // ---------- visual effects, once a frame (from the drawn car, so they sit where the car is drawn) ----------
@@ -542,6 +546,10 @@ function frame(now) {
   fxInput = input;
   while (acc >= PHYSICS_DT) {
     capture(car, poseA);                        // the step before the newest one
+    if (holding(laps)) {                        // 3, 2, 1: the car stays on the line (no physics step)
+      if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'go') { lapFlash.text = 'GO!'; lapFlash.t = 1; }
+      acc -= PHYSICS_DT; continue;
+    }
     trackStep(track, car, input, PHYSICS_DT, trackState);
     frameHit = Math.max(frameHit, trackState.hitWall || 0);
     fxHit = Math.max(fxHit, trackState.hitWall || 0); fxSolid = Math.max(fxSolid, trackState.hitSolid || 0);
