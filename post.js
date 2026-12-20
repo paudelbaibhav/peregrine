@@ -16,14 +16,23 @@ import * as THREE from 'three';
 export const POST = {
   msaa: 4,
   bloom: { levels: 6, strength: 0.045, clamp: 16 },   // strength: share mixed in; clamp: brightest value it takes (after exposure)
-  glare: { halo: 0.55, haloSize: 0.018, wide: 0.12, wideSize: 0.11, ghosts: 0.035 },   // after exposure: 1 = white
-  blur: { on: true, shutter: 1 / 120, samples: 10, maxShare: 0.045 },  // s; most a streak may be, share of screen width
+  glare: { halo: 0.35, haloSize: 0.01, wide: 0.03, wideSize: 0.06, ghosts: 0.035 },   // after exposure: 1 = white
+  // motion blur: shutter time (s), samples, longest streak (share of screen width). Like Forza Horizon 6's Short / Long
+  // setting: long = 1/50 s, the film look (movie cameras shoot 1/48-1/50 s); short = 1/120 s, the sharper video look
+  blur: { on: true, mode: 'long', shutter: 1 / 50, samples: 14, maxShare: 0.06 },
   vignette: 0.09,     // corner darkening
   grain: 0.012,       // noise strength (mostly to stop banding in the sky)
   grade: 3,           // 0 neutral, 1 clear Himalayan day, 2 warm postcard, 3 soft film (his pick, Dec 20)
 };
 
 // ---------- colour grades: each a few numbers, turned into a 32^3 table (applied after AgX, in display values) ----------
+// B cycles these
+export const BLUR_MODES = { long: 1 / 50, short: 1 / 120 };
+export function setBlurMode(mode) {
+  POST.blur.mode = mode; POST.blur.on = mode !== 'off';
+  if (POST.blur.on) POST.blur.shutter = BLUR_MODES[mode];
+}
+
 export const GRADES = [
   { name: 'neutral (AgX only)', contrast: 1, sat: 1, warm: 0, cool: 0, lift: 0, gain: 1 },
   { name: 'clear Himalayan day', contrast: 1.08, sat: 1.12, warm: 0.025, cool: 0.02, lift: 0.0, gain: 1.02 },
@@ -279,7 +288,7 @@ export function createPost(renderer, { light } = {}) {
     viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     fu.invViewProj.value.copy(viewProj).invert();
     fu.prevViewProj.value.copy(havePrev ? prevViewProj : viewProj);
-    fu.blurScale.value = POST.blur.on && havePrev && dt > 0 ? Math.min(1.5, POST.blur.shutter / dt) : 0;
+    fu.blurScale.value = POST.blur.on && havePrev && dt > 0 ? Math.min(4, POST.blur.shutter / dt) : 0;   // frame's motion -> shutter's motion
     fu.blurMax.value = POST.blur.maxShare;
     fu.tBloom.value = acc; fu.bloomStrength.value = POST.bloom.strength;
     fu.texel.value.set(1 / size.x, 1 / size.y);

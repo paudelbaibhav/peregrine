@@ -10,8 +10,8 @@ stutter fix that came first). `?post=off` draws the old way (canvas MSAA, AgX in
 | Picture | Half-float, 4x MSAA, depth kept. Tone mapping moved from every material to one final pass | Bloom, glare and blur need real light values, not finished screen colours |
 | Anti-aliasing | MSAA 4x on that picture; alpha-to-coverage on every cut-out material (leaves, grass, signs) | Same sharpness as before; cut-out edges no longer shimmer. FH5 uses MSAA too; TAA would need velocities for every instanced house and tree and ghosts at speed |
 | Bloom | Jimenez (Call of Duty: AW): 6 halvings, 13-tap down (Karis average on the first), tent up, 4.5 % mixed in, input capped at 16 after exposure | Only things far brighter than white glow; no grey haze |
-| Sun glare | 24 depth taps on the sun's disc = how much is uncovered; a tight halo, a wide glow, 3 faint ghosts on the line through the centre | Real lens behaviour; gone when a house or hill covers the sun |
-| Motion blur | Each pixel's world point (from depth) re-projected with last frame's camera; 10 samples; shutter fixed at 1/120 s (180 deg at 60 fps), so the look is the same at 70 or 190 fps; streak at most 4.5 % of the screen; the car masked (drawn alone at half size with its distance), so it stays sharp and isn't smeared into the road | A real shutter; the car stays sharp as in chase footage. B turns it off |
+| Sun glare | 24 depth taps on the sun's disc = how much is uncovered; a tight halo, a faint wide glow, 3 faint ghosts on the line through the centre | Real lens behaviour; gone when a house or hill covers the sun. Toned down after the first check (view 19_into_the_sun): the big bright patch round the sun is the sky's own haze (light layer), so the glare adds only a little |
+| Motion blur | Each pixel's world point (from depth) re-projected with last frame's camera; 14 samples; shutter fixed in time so the look is the same at 70 or 190 fps: long = 1/50 s (the film look, default since his "a little less" on Dec 20), short = 1/120 s; streak at most 6 % of the screen; the car masked (drawn alone at half size with its distance), so it stays sharp and isn't smeared into the road | A real shutter; the car stays sharp as in chase footage. B cycles long / short / off (as Forza Horizon 6's Short / Long setting) |
 | Tone map | Exposure (with the eye adaptation from worldlight.js) + AgX, three's own code | Unchanged look |
 | Colour grade | A 32^3 table made at start from a few numbers (contrast, saturation, warm highlights, cool shade, lift, gain); 4 looks, G cycles, `?grade=0..3`; soft film is the default (his pick after a lap with each) | No image files to keep; the look is a few numbers to tune |
 | Vignette, grain | 9 % darker corners; grain 1.2 %, more in the dark | Lens fall-off; grain mainly stops banding in the sky |
@@ -25,9 +25,10 @@ stutter fix that came first). `?post=off` draws the old way (canvas MSAA, AgX in
   jolt sized by the hit, gone within a second. `?shake=0` turns it all off.
 
 ## Keys and switches
-B motion blur, G colour look; `?post=off`, `?blur=off`, `?grade=N`, `?shake=N`.
+B motion blur long / short / off, G colour look; `?post=off`, `?blur=long|short|off`, `?grade=N`, `?shake=N`.
 
 ## Checking it
+- `?view=19_into_the_sun`: the stretch heading most toward the sun, camera tilted up so the sun is in the picture.
 `node test/camfeel.mjs` (8 cases), `node test/drawpose.mjs` (4), both in `node test/all.mjs`.
 `node tools/stutter_probe.mjs`: the car-to-camera wobble with and without the stutter fix.
 
