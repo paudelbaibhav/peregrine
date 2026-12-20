@@ -74,7 +74,7 @@ export function createCarLook() {
         }`;
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + flat)
         .replace('#include <project_vertex>', '#include <project_vertex>\n vCarP = ( uCarInv * modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-      sh.fragmentShader = 'uniform vec4 uDirt; uniform vec3 uDirtCol;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + NOISE + sh.fragmentShader;
+      sh.fragmentShader = 'uniform vec4 uDirt; uniform vec3 uDirtCol;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + NOISE + '\n' + sh.fragmentShader;
       const dirt = kind === 'disc' ? '' : `
         {
           float low = 1.0 - smoothstep( 0.22, ${kind === 'tyre' || kind === 'rim' ? '0.9' : '0.78'}, vCarP.y );

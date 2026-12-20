@@ -40,8 +40,9 @@ export const CARFX = {
   // body
   wetDry: 90,                 // s for the body to dry (half way about a third of this)
   dirtRate: 0.012,            // dirt a second at full dust
-  // brakes (a 315 mm vented iron disc, ~8.5 kg front, 6.5 kg rear) [estimates, SOURCES-car.md section 7]
-  discMass: [8.5, 8.5, 6.5, 6.5], discC: 480, discArea: 0.17, coolBase: 25, coolPerMs: 6,
+  // brakes (a 315 mm vented iron disc, ~8.5 kg front, 6.5 kg rear on a 1,550 kg car; a lighter car has lighter discs,
+  // scaled by its mass) [estimates, SOURCES-car.md section 7]
+  discMass: [8.5, 8.5, 6.5, 6.5], discRefMass: 1550, discC: 480, discArea: 0.17, coolBase: 25, coolPerMs: 6,
   glowFrom: 500, glowFull: 800,
   // sparks and bits
   sparkPerHit: 14, bitsFrom: 7,     // m/s into the wall for crash bits
@@ -207,7 +208,7 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
     const h = CARFX.coolBase + CARFX.coolPerMs * sig.speed;
     const T = st.disc[i];
     const out = h * CARFX.discArea * (T - CARFX.air) + 5.67e-8 * 0.6 * CARFX.discArea * ((T + 273) ** 4 - (CARFX.air + 273) ** 4);
-    st.disc[i] = Math.max(CARFX.air, T + (P * 0.92 - out) * dt / (CARFX.discMass[i] * CARFX.discC));
+    st.disc[i] = Math.max(CARFX.air, T + (P * 0.92 - out) * dt / (CARFX.discMass[i] * spec.mass / CARFX.discRefMass * CARFX.discC));
   }
   // ---- sparks: the body scraping a wall, a rail, a trunk or a stone
   const hit = Math.max(ctx.hitWall || 0, ctx.hitSolid || 0);

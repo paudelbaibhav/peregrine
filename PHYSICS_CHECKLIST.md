@@ -251,3 +251,26 @@ estimate (sources: `game-car-wrx/PHYSICS_RESEARCH.md`).
 166. **Each car's own body box hits walls, trees and stones** (spec.bodyHalf; the Sabre WRS 4.52 x 1.83 m body without mirrors, its box set back 0.27 m from the centre of gravity because the heavy engine sits up front; the old roadster 3.9 x 1.74 m): the solids and houses cases place their obstacles from the car's own size, so both cars pass the same scrape, crash and wall cases
 
 The game now loads the Sabre WRS only (his call on Dec 20: "right now that one is the main car we have"; a car picker comes later). The roadster's file, model and every one of its checks stay, and GitHub runs the bundle on both cars.
+
+## Visual effects (test/vfx.mjs, test/envfx.mjs), Dec 20 2026 (his call: "do all eight at once"; plan: game-map/vfx/PLAN.md)
+Effects only: they read the physics' own numbers per tyre (vfxsignals.js) and never change the driving.
+
+167. **Effects never change the driving**: a robot lap with every car effect running ends in exactly the same car state
+168. **Steady cruise**: on asphalt no smoke, marks or dust; on gravel dust and light ruts, no black rubber, no smoke
+169. **The surface decides the effect**: a sliding tyre on asphalt makes smoke and black marks (no dust); on gravel dust and thrown stones (no smoke, no black)
+170. **Smoke comes from a HOT tyre**: none in the first second of a slide; the tread heats past the smoke point in a long slide and cools with its 5.5 s time constant
+171. **Handbrake stop marks**: straight rear marks the length of the slide (within 0.5 m), none from the front
+172. **Marks lie at each tyre's contact point and on the road** (a hard robot lap, banking included): within 5 cm
+173. **Wet prints after the river**: the tyre's wetness halves every 25 m rolled; dry within 150 m
+174. **Splash**: grows with speed and with water depth; none out of the water
+175. **Brake discs**: heat on repeated hard stops (glow only above about 500 C), cool when cruising; disc mass scaled by the car's mass
+176. **Sparks only from body contact**, never from tyres alone
+177. **Caps never exceeded**: particles (1,500 soft, 500 bright, 300 bits) and the mark buffer (6,000 pieces)
+178. **Stones bounce and settle on the ground; puffs drift with the wind and go**
+179. **Same drive, same effects** (seeded randomness)
+180. **Dirt builds on gravel, the river washes it, the body dries**
+181. **Prayer flags** hang across the city streets only, at least 4 m above the road, in the Tibetan colour order; none without houses
+182. **A passing car's gust**: none when the car is far, strongest as it passes, gone 40 m behind; flags swing gently in the breeze, strongly but capped in a gust
+183. **Pigeons**: take off earlier for a faster car (time to reach them), only from closer than 6 m for a parked car, wheel at rooftop height, land again once the car has gone
+184. **Leaves and litter**: never more than the pool, only near the camera, kicked up by the car's air (speeds capped), settle back, a slow trickle from near trees
+185. **Rock slides**: 4-6 spots on steep far slopes, rare, never on the road, never out of view or next to the camera
