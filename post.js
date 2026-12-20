@@ -1,0 +1,307 @@
+// Polish, part 2: post-processing. What a camera does to the finished picture. Research and plan:
+// game-map/post/PLAN.md in the project files; notes: POST_NOTES.md.
+//
+// The chain (order matters):
+//   1. the scene is drawn into a half-float picture with 4x MSAA (light kept in real values, not yet tone-mapped);
+//      leaves, grass and signs use alpha-to-coverage there, so their cut-out edges are smoothed too
+//   2. bloom: the picture halved 6 times and blurred back up (Jimenez, Call of Duty: Advanced Warfare), mixed in
+//      at a few percent: only things far brighter than white visibly glow
+//   3. sun glare: how much of the sun is uncovered (24 depth taps round it), then a soft halo and faint lens ghosts
+//   4. one final pass: motion blur (each pixel's world point re-projected with last frame's camera, shutter fixed at
+//      1/120 s, the car kept sharp by a car mask), + bloom + glare, then exposure and AgX (three's own), then the
+//      colour grade (a 32^3 table made here from a few numbers), vignette and grain, then sRGB to the screen.
+// No library: about the size of one, and every step can be tuned here. ?post=off draws the old way.
+import * as THREE from 'three';
+
+export const POST = {
+  msaa: 4,
+  bloom: { levels: 6, strength: 0.045, clamp: 16 },   // strength: share mixed in; clamp: brightest value it takes (after exposure)
+  glare: { halo: 0.55, haloSize: 0.018, wide: 0.12, wideSize: 0.11, ghosts: 0.035 },   // after exposure: 1 = white
+  blur: { on: true, shutter: 1 / 120, samples: 10, maxShare: 0.045 },  // s; most a streak may be, share of screen width
+  vignette: 0.09,     // corner darkening
+  grain: 0.012,       // noise strength (mostly to stop banding in the sky)
+  grade: 1,           // 0 neutral, 1 clear Himalayan day, 2 warm postcard, 3 soft film
+};
+
+// ---------- colour grades: each a few numbers, turned into a 32^3 table (applied after AgX, in display values) ----------
+export const GRADES = [
+  { name: 'neutral (AgX only)', contrast: 1, sat: 1, warm: 0, cool: 0, lift: 0, gain: 1 },
+  { name: 'clear Himalayan day', contrast: 1.08, sat: 1.12, warm: 0.025, cool: 0.02, lift: 0.0, gain: 1.02 },
+  { name: 'warm postcard', contrast: 1.12, sat: 1.2, warm: 0.05, cool: 0.01, lift: 0.005, gain: 1.03 },
+  { name: 'soft film', contrast: 0.96, sat: 0.95, warm: 0.03, cool: 0.03, lift: 0.025, gain: 0.99 },
+];
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// one colour (display values 0..1) through a grade: contrast round mid-grey, saturation, warm highlights / cool shade
+export function gradeColour(g, r, gr, b) {
+  let c = [r, gr, b];
+  c = c.map((v) => (v - 0.5) * g.contrast + 0.5);                                  // contrast round mid-grey
+  const y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  c = c.map((v) => y + (v - y) * g.sat);                                           // saturation
+  const hi = smooth(0.45, 0.95, y), lo = 1 - smooth(0.05, 0.45, y);
+  c[0] += g.warm * hi - g.cool * lo * 0.5; c[1] += g.warm * hi * 0.45; c[2] += -g.warm * hi * 0.6 + g.cool * lo;
+  c = c.map((v) => g.lift + v * (g.gain - g.lift));                                // lift blacks, gain whites
+  return c.map((v) => Math.min(1, Math.max(0, v)));
+}
+export function makeGradeTable(g, n = 32) {
+  const data = new Uint8Array(n * n * n * 4);
+  for (let bz = 0; bz < n; bz++) for (let gy = 0; gy < n; gy++) for (let rx = 0; rx < n; rx++) {
+    const c = gradeColour(g, rx / (n - 1), gy / (n - 1), bz / (n - 1)), i = 4 * (rx + n * (gy + n * bz));
+    data[i] = Math.round(c[0] * 255); data[i + 1] = Math.round(c[1] * 255); data[i + 2] = Math.round(c[2] * 255); data[i + 3] = 255;
+  }
+  const t = new THREE.Data3DTexture(data, n, n, n);
+  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
+  t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping;
+  t.unpackAlignment = 1; t.needsUpdate = true;
+  return t;
+}
+
+const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
+
+// 13-tap downsample (Jimenez 2014); the first level uses the Karis average so one bright glint can't flicker
+const DOWN = `
+uniform sampler2D src; uniform vec2 texel; uniform float first, exposure, clampMax;
+varying vec2 vUv;
+vec3 tap( vec2 o ) {
+  vec3 c = texture2D( src, vUv + o * texel ).rgb;
+  if ( first > 0.5 ) { c *= exposure; float l = max( max( c.r, c.g ), c.b ); if ( l > clampMax ) c *= clampMax / l; }
+  return c;
+}
+float kw( vec3 c ) { return 1.0 / ( 1.0 + dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ); }
+void main() {
+  vec3 a = tap( vec2( -2, 2 ) ), b = tap( vec2( 0, 2 ) ), c = tap( vec2( 2, 2 ) );
+  vec3 d = tap( vec2( -2, 0 ) ), e = tap( vec2( 0, 0 ) ), f = tap( vec2( 2, 0 ) );
+  vec3 g = tap( vec2( -2, -2 ) ), h = tap( vec2( 0, -2 ) ), i = tap( vec2( 2, -2 ) );
+  vec3 j = tap( vec2( -1, 1 ) ), k = tap( vec2( 1, 1 ) ), l = tap( vec2( -1, -1 ) ), m = tap( vec2( 1, -1 ) );
+  vec3 g0 = ( j + k + l + m ) * 0.25, g1 = ( a + b + d + e ) * 0.25, g2 = ( b + c + e + f ) * 0.25;
+  vec3 g3 = ( d + e + g + h ) * 0.25, g4 = ( e + f + h + i ) * 0.25;
+  if ( first > 0.5 ) {
+    float w0 = kw( g0 ) * 0.5, w1 = kw( g1 ) * 0.125, w2 = kw( g2 ) * 0.125, w3 = kw( g3 ) * 0.125, w4 = kw( g4 ) * 0.125;
+    gl_FragColor = vec4( ( g0 * w0 + g1 * w1 + g2 * w2 + g3 * w3 + g4 * w4 ) / ( w0 + w1 + w2 + w3 + w4 ), 1.0 );
+  } else gl_FragColor = vec4( g0 * 0.5 + ( g1 + g2 + g3 + g4 ) * 0.125, 1.0 );
+}`;
+// 3x3 tent upsample, added onto the level above
+const UP = `
+uniform sampler2D src, add; uniform vec2 texel;
+varying vec2 vUv;
+void main() {
+  vec3 s = texture2D( src, vUv + vec2( -1, 1 ) * texel ).rgb + texture2D( src, vUv + vec2( 1, 1 ) * texel ).rgb
+         + texture2D( src, vUv + vec2( -1, -1 ) * texel ).rgb + texture2D( src, vUv + vec2( 1, -1 ) * texel ).rgb
+         + 2.0 * ( texture2D( src, vUv + vec2( 0, 1 ) * texel ).rgb + texture2D( src, vUv + vec2( 0, -1 ) * texel ).rgb
+                 + texture2D( src, vUv + vec2( -1, 0 ) * texel ).rgb + texture2D( src, vUv + vec2( 1, 0 ) * texel ).rgb )
+         + 4.0 * texture2D( src, vUv ).rgb;
+  gl_FragColor = vec4( s / 16.0 + texture2D( add, vUv ).rgb, 1.0 );
+}`;
+// how much of the sun's disc is uncovered: 24 depth taps on its disc, 1x1 result
+const SUNVIS = `
+uniform sampler2D tDepth; uniform vec2 sunUv, radius;
+varying vec2 vUv;
+void main() {
+  float v = 0.0;
+  for ( int i = 0; i < 24; i ++ ) {
+    float a = float( i ) * 2.39996, r = sqrt( ( float( i ) + 0.5 ) / 24.0 );
+    vec2 p = sunUv + vec2( cos( a ), sin( a ) ) * r * radius;
+    float inside = step( 0.0, p.x ) * step( p.x, 1.0 ) * step( 0.0, p.y ) * step( p.y, 1.0 );
+    v += inside * step( 0.99999, texture2D( tDepth, clamp( p, 0.0, 1.0 ) ).r );
+  }
+  gl_FragColor = vec4( v / 24.0, 0.0, 0.0, 1.0 );
+}`;
+// the car mask: its distance from the camera (m), so a tree in front of the car still counts as tree
+const MASK_VERT = 'varying float vD; void main() { vec4 v = modelViewMatrix * vec4( position, 1.0 ); vD = -v.z; gl_Position = projectionMatrix * v; }';
+const MASK_FRAG = 'varying float vD; void main() { gl_FragColor = vec4( 1.0, vD, 0.0, 1.0 ); }';
+
+const FINAL = `
+uniform sampler2D tColor, tDepth, tBloom, tSunVis, tMask; uniform highp sampler3D tGrade;
+uniform mat4 invViewProj, prevViewProj; uniform vec2 texel, sunUv; uniform vec3 sunColor;
+uniform float near, far, aspect, blurScale, blurMax, bloomStrength, gradeOn, vignette, grain, frame;
+uniform float haloK, haloSize, wideK, wideSize, ghostK, sunFront;
+varying vec2 vUv;
+float viewZ( float d ) { return ( near * far ) / ( ( far - near ) * d - far ); }   // negative, metres
+float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
+bool isCar( vec2 uv, float d ) {
+  vec2 m = texture2D( tMask, uv ).rg;
+  return m.r > 0.5 && m.g < - viewZ( d ) + 0.6;
+}
+void main() {
+  float d = texture2D( tDepth, vUv ).r;
+  vec3 col = texture2D( tColor, vUv ).rgb;
+  // motion blur: where this pixel's world point was on screen one frame ago, scaled to the shutter
+  if ( blurScale > 0.0 && ! isCar( vUv, d ) ) {
+    vec4 w = invViewProj * vec4( vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); w /= w.w;
+    vec4 pc = prevViewProj * w;
+    vec2 vel = ( vUv - ( pc.xy / pc.w * 0.5 + 0.5 ) ) * blurScale;
+    float len = length( vel * vec2( aspect, 1.0 ) );
+    if ( pc.w > 0.0 && len > 0.0005 ) {
+      if ( len > blurMax ) vel *= blurMax / len;
+      vec3 sum = col; float n = 1.0, j = ign( gl_FragCoord.xy + frame * 5.588238 ) - 0.5;
+      for ( int i = 0; i < SAMPLES; i ++ ) {
+        float t = ( float( i ) + 0.5 + j ) / float( SAMPLES ) - 0.5;
+        vec2 uv = vUv + vel * t;
+        float ds = texture2D( tDepth, uv ).r;
+        if ( isCar( uv, ds ) ) continue;              // don't smear the car into the road behind it
+        sum += texture2D( tColor, uv ).rgb; n += 1.0;
+      }
+      col = sum / n;
+    }
+  }
+  // bloom (built after exposure, so back to scene values) and the sun's glare
+  col = mix( col, texture2D( tBloom, vUv ).rgb / ( float( LEVELS ) * toneMappingExposure ), bloomStrength );
+  float vis = texture2D( tSunVis, vec2( 0.5 ) ).r * sunFront;
+  if ( vis > 0.0 ) {
+    vec2 q = ( vUv - sunUv ) * vec2( aspect, 1.0 );
+    float r = length( q );
+    vec3 g = sunColor * ( haloK * exp( - r / haloSize ) + wideK * exp( - r / wideSize ) );
+    vec2 axis = vec2( 0.5 ) - sunUv;                 // ghosts along the line through the middle of the lens
+    for ( int i = 0; i < 3; i ++ ) {
+      float k = float( i ) == 0.0 ? 0.55 : float( i ) == 1.0 ? 1.25 : 1.8;
+      float sz = float( i ) == 0.0 ? 0.035 : float( i ) == 1.0 ? 0.06 : 0.022;
+      float rr = length( ( vUv - ( sunUv + axis * k ) ) * vec2( aspect, 1.0 ) );
+      vec3 tint = float( i ) == 1.0 ? vec3( 0.55, 0.8, 1.0 ) : vec3( 1.0, 0.85, 0.6 );
+      g += tint * ghostK * smoothstep( sz, sz * 0.7, rr );
+    }
+    col += g * vis / toneMappingExposure;
+  }
+  // exposure + AgX (three's), then display values, the grade, vignette, grain
+  col = AgXToneMapping( col );
+  col = sRGBTransferOETF( vec4( col, 1.0 ) ).rgb;
+  if ( gradeOn > 0.5 ) col = texture( tGrade, col * ( 31.0 / 32.0 ) + 0.5 / 32.0 ).rgb;
+  vec2 v = ( vUv - 0.5 ) * vec2( aspect, 1.0 ) / length( vec2( aspect, 1.0 ) * 0.5 );
+  float c2 = 1.0 / ( 1.0 + dot( v, v ) * 0.6 );
+  col *= 1.0 - vignette * ( 1.0 - c2 * c2 ) / 0.61;          // exactly vignette darker in the corners
+  float nz = ign( gl_FragCoord.xy + vec2( frame * 7.13, frame * 3.71 ) ) + ign( gl_FragCoord.yx * 1.31 + frame * 11.3 ) - 1.0;
+  col += nz * grain * ( 0.35 + 0.65 * ( 1.0 - dot( col, vec3( 0.3333 ) ) ) );
+  gl_FragColor = vec4( clamp( col, 0.0, 1.0 ), 1.0 );
+}`;
+
+export function createPost(renderer, { light } = {}) {
+  const size = new THREE.Vector2();
+  const hdr = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType, samples: POST.msaa, depthBuffer: true,
+    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
+  });
+  const rt = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  const down = [], up = [];
+  for (let i = 0; i < POST.bloom.levels; i++) { down.push(rt(1, 1)); up.push(rt(1, 1)); }
+  const sunRT = rt(1, 1);
+  const maskRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true });
+  const maskMat = new THREE.ShaderMaterial({ vertexShader: MASK_VERT, fragmentShader: MASK_FRAG });
+  const maskCam = new THREE.PerspectiveCamera();
+
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  quad.frustumCulled = false;
+  const qScene = new THREE.Scene(); qScene.add(quad);
+  const qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const mat = (frag, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false });
+  const downMat = mat(DOWN, { src: { value: null }, texel: { value: new THREE.Vector2() }, first: { value: 0 }, exposure: { value: 1 }, clampMax: { value: POST.bloom.clamp } });
+  const upMat = mat(UP, { src: { value: null }, add: { value: null }, texel: { value: new THREE.Vector2() } });
+  const sunMat = mat(SUNVIS, { tDepth: { value: hdr.depthTexture }, sunUv: { value: new THREE.Vector2() }, radius: { value: new THREE.Vector2() } });
+  const grades = GRADES.map((g) => makeGradeTable(g));
+  const finalMat = new THREE.ShaderMaterial({
+    vertexShader: VERT, fragmentShader: FINAL, depthTest: false, depthWrite: false,
+    toneMapped: true,                // three then supplies AgXToneMapping and toneMappingExposure (we call it ourselves)
+    defines: { SAMPLES: POST.blur.samples, LEVELS: POST.bloom.levels },
+    uniforms: {
+      tColor: { value: hdr.texture }, tDepth: { value: hdr.depthTexture }, tBloom: { value: null }, tSunVis: { value: sunRT.texture },
+      tMask: { value: maskRT.texture }, tGrade: { value: grades[POST.grade] },
+      invViewProj: { value: new THREE.Matrix4() }, prevViewProj: { value: new THREE.Matrix4() },
+      texel: { value: new THREE.Vector2() }, sunUv: { value: new THREE.Vector2() }, sunColor: { value: new THREE.Color(1, 1, 1) },
+      near: { value: 0.1 }, far: { value: 1000 }, aspect: { value: 1 }, blurScale: { value: 0 }, blurMax: { value: POST.blur.maxShare },
+      bloomStrength: { value: POST.bloom.strength }, gradeOn: { value: 1 }, vignette: { value: POST.vignette }, grain: { value: POST.grain },
+      frame: { value: 0 }, haloK: { value: 0 }, haloSize: { value: 0 }, wideK: { value: 0 }, wideSize: { value: 0 }, ghostK: { value: 0 }, sunFront: { value: 0 },
+    },
+  });
+  const draw = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(qScene, qCam); };
+
+  let car = null, frame = 0, havePrev = false;
+  const viewProj = new THREE.Matrix4(), prevViewProj = new THREE.Matrix4(), sunP = new THREE.Vector3(), sunDir = new THREE.Vector3(), camDir = new THREE.Vector3();
+  const clearCol = new THREE.Color();
+
+  function resize() {
+    renderer.getDrawingBufferSize(size);
+    if (hdr.width === size.x && hdr.height === size.y) return;
+    hdr.setSize(size.x, size.y);
+    let w = size.x, h = size.y;
+    for (let i = 0; i < POST.bloom.levels; i++) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); down[i].setSize(w, h); up[i].setSize(w, h); }
+    maskRT.setSize(Math.max(1, size.x >> 1), Math.max(1, size.y >> 1));
+  }
+
+  // the car's meshes go on layer 5 too, so the mask can draw them alone
+  function attachCar(model) {
+    car = model;
+    model.traverse((o) => o.layers.enable(5));
+  }
+
+  function render(scene, camera, dt) {
+    resize();
+    const prevTarget = renderer.getRenderTarget();
+    // 1. the scene, in real light values (three tone-maps only when drawing to the screen)
+    renderer.setRenderTarget(hdr); renderer.clear(); renderer.render(scene, camera);
+    const exposure = renderer.toneMappingExposure;
+    // 2. bloom
+    let src = hdr.texture;
+    for (let i = 0; i < POST.bloom.levels; i++) {
+      const u = downMat.uniforms;
+      u.src.value = src; u.texel.value.set(1 / (i === 0 ? size.x : down[i - 1].width), 1 / (i === 0 ? size.y : down[i - 1].height));
+      u.first.value = i === 0 ? 1 : 0; u.exposure.value = exposure; u.clampMax.value = POST.bloom.clamp;
+      draw(downMat, down[i]); src = down[i].texture;
+    }
+    let acc = down[POST.bloom.levels - 1].texture;
+    for (let i = POST.bloom.levels - 2; i >= 0; i--) {
+      const u = upMat.uniforms, from = i + 1 === POST.bloom.levels - 1 ? down[i + 1] : up[i + 1];
+      u.src.value = acc; u.add.value = down[i].texture; u.texel.value.set(1 / from.width, 1 / from.height);
+      draw(upMat, up[i]); acc = up[i].texture;
+    }
+    // 3. the sun: where it is on screen, how much of it is uncovered
+    const fu = finalMat.uniforms;
+    let sunFront = 0;
+    if (light && light.state) {
+      sunDir.fromArray(light.state.dir).normalize();
+      sunP.copy(sunDir).multiplyScalar(50000).add(camera.position).project(camera);
+      const toSun = sunDir.dot(camera.getWorldDirection(camDir));
+      sunFront = toSun > 0 ? Math.min(1, toSun * 4) : 0;
+      sunMat.uniforms.sunUv.value.set(sunP.x * 0.5 + 0.5, sunP.y * 0.5 + 0.5);
+      const rad = Math.tan(0.0047) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.5;   // sun disc radius, share of screen height
+      sunMat.uniforms.radius.value.set(rad / camera.aspect * 1.5, rad * 1.5);
+      if (sunFront > 0) draw(sunMat, sunRT);
+      fu.sunColor.value.copy(light.sun.color);
+    }
+    // 4. the car mask (half size)
+    if (car && POST.blur.on) {
+      maskCam.copy(camera); maskCam.layers.set(5);
+      const bg = scene.background, om = scene.overrideMaterial, sh = renderer.shadowMap.autoUpdate, fog = scene.fog;
+      scene.background = null; scene.overrideMaterial = maskMat; scene.fog = null; renderer.shadowMap.autoUpdate = false;
+      const ca = renderer.getClearAlpha(); renderer.getClearColor(clearCol);
+      renderer.setRenderTarget(maskRT); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, maskCam);
+      renderer.setClearColor(clearCol, ca);
+      scene.background = bg; scene.overrideMaterial = om; scene.fog = fog; renderer.shadowMap.autoUpdate = sh;
+    }
+    // 5. the final pass to the screen
+    camera.updateMatrixWorld();
+    viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    fu.invViewProj.value.copy(viewProj).invert();
+    fu.prevViewProj.value.copy(havePrev ? prevViewProj : viewProj);
+    fu.blurScale.value = POST.blur.on && havePrev && dt > 0 ? Math.min(1.5, POST.blur.shutter / dt) : 0;
+    fu.blurMax.value = POST.blur.maxShare;
+    fu.tBloom.value = acc; fu.bloomStrength.value = POST.bloom.strength;
+    fu.texel.value.set(1 / size.x, 1 / size.y);
+    fu.sunUv.value.copy(sunMat.uniforms.sunUv.value); fu.sunFront.value = sunFront;
+    fu.haloK.value = POST.glare.halo; fu.haloSize.value = POST.glare.haloSize; fu.wideK.value = POST.glare.wide;
+    fu.wideSize.value = POST.glare.wideSize; fu.ghostK.value = POST.glare.ghosts;
+    fu.near.value = camera.near; fu.far.value = camera.far; fu.aspect.value = camera.aspect;
+    fu.tGrade.value = grades[POST.grade] || grades[0]; fu.gradeOn.value = POST.grade > 0 ? 1 : 0;
+    fu.vignette.value = POST.vignette; fu.grain.value = POST.grain; fu.frame.value = frame++ % 64;
+    draw(finalMat, null);
+    renderer.setRenderTarget(prevTarget);
+    prevViewProj.copy(viewProj); havePrev = true;
+  }
+  // a jump (snapshot, reset): no blur on the next frame
+  function cut() { havePrev = false; }
+  return { render, attachCar, cut, hdr, gradeName: () => GRADES[POST.grade].name };
+}
+
+// leaves, grass and signs: smooth their cut-out edges with the picture's MSAA
+export function useAlphaToCoverage(scene) {
+  scene.traverse((o) => {
+    if (!o.material) return;
+    for (const m of [].concat(o.material)) if (m.alphaTest > 0 && !m.alphaToCoverage) { m.alphaToCoverage = true; m.needsUpdate = true; }
+  });
+}

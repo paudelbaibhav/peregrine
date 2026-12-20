@@ -7,6 +7,8 @@ import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { makeTrack, trackStep, placeOnGrid, START_FINISH_AT } from './track.js';
 import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
 import { makePose, capture, blend } from './drawpose.js';
+import { createPost, useAlphaToCoverage, POST, GRADES } from './post.js';
+import { createFeel, stepFeel, FEEL } from './camfeel.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight } from './light.js';
 import { TIME } from './sun.js';
@@ -34,7 +36,9 @@ const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the 
 // ---------- renderer, sky, light (light.js: the sun for Bhaktapur at the chosen time, the sky, the haze) ----------
 const params = new URLSearchParams(location.search);
 const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!SHOT });
+// post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
+const POST_ON = params.get('post') !== 'off' && !params.get('pass');
+const renderer = new THREE.WebGLRenderer({ antialias: !POST_ON, preserveDrawingBuffer: !!SHOT });
 renderer.setPixelRatio(SHOT ? 1 : Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
@@ -138,10 +142,17 @@ if (POLISH) {
 }
 if (params.get('ldebug')) hazeUniformsDebug(+params.get('ldebug'));
 window.__worldLight = worldLight; window.__ssao = ssao; window.__reflections = reflections;
+// ---------- polish, post-processing (post.js): bloom, sun glare, motion blur, AgX, colour grade, vignette, grain ----------
+const post = POST_ON ? createPost(renderer, { light }) : null;
+if (params.get('grade') != null) POST.grade = Math.max(0, Math.min(GRADES.length - 1, +params.get('grade')));
+if (params.get('blur') === 'off') POST.blur.on = false;
+if (params.get('shake') != null) FEEL.shake = Math.max(0, +params.get('shake'));
+const postNote = { text: '', t: 0 };
+window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'ShiftLeft',
+const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
@@ -156,6 +167,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') pressedOnce.dsc = true;
   if (e.code === 'KeyF') toggleGameMode();
   if (e.code === 'KeyN' && miniMap) miniMap.toggle();
+  if (e.code === 'KeyB' && post) { POST.blur.on = !POST.blur.on; postNote.text = `motion blur ${POST.blur.on ? 'on' : 'off'}`; postNote.t = 2; }
+  if (e.code === 'KeyG' && post) { POST.grade = (POST.grade + 1) % GRADES.length; postNote.text = `colour: ${GRADES[POST.grade].name}`; postNote.t = 2.5; }
 });
 addEventListener('keyup', (e) => held.delete(e.code));
 // Tabbing away hides key releases from the page, so let go of everything: no stuck W.
@@ -250,6 +263,7 @@ new GLTFLoader().load('./car_v3.glb', (gltf) => {
   model = gltf.scene;
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
+  if (post) post.attachCar(model);   // the car mask: motion blur keeps the car sharp
   if (['ground', 'road', 'houses'].includes(params.get('pass'))) model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
   body = model.getObjectByName('Car_Body');
   for (const tag of ['FL', 'FR', 'RL', 'RR']) {
@@ -304,10 +318,17 @@ function placeModel(dt) {
 let camYaw = pose.yaw;
 const camPos = new THREE.Vector3(pose.x - 7 * Math.cos(camYaw), pose.z - BASE + 2.5, -pose.y + 7 * Math.sin(camYaw));
 let camShare = 1;   // how much of its full distance the camera may use (camera.js: walls, hills, houses)
+const feel = createFeel();   // camfeel.js: wider view at speed, springy arm, shake from the road, engine, wind, hits
+let frameHit = 0;            // the hardest wall hit since the last frame (m/s)
 function moveCamera(dt) {
   camYaw += (pose.yaw - camYaw) * Math.min(1, dt * 3);
   const target = new THREE.Vector3(pose.x, pose.z - BASE + (pose.ride ? pose.ride.z : 0), -pose.y);   // the camera rides with the body
   const behind = new THREE.Vector3(-Math.cos(camYaw), 0, Math.sin(camYaw)).multiplyScalar(6.8);
+  const zu = pose.ride ? (pose.ride.zu[0] + pose.ride.zu[1] + pose.ride.zu[2] + pose.ride.zu[3]) / 4 : 0;
+  const f = stepFeel(feel, { v: car.vx, ax: car.ax, ay: car.ay, rpm: car.rpm, redline: SPEC.redline, zu, hit: frameHit }, dt);
+  frameHit = 0;
+  // the springy arm: further back when accelerating, closer when braking, out to the side in corners
+  behind.multiplyScalar(1 - f.long / 6.8).add(new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)).multiplyScalar(f.lat));
   const want = target.clone().add(behind);
   want.y = target.y + 2.3;
   // never let the camera sink into a hill behind the car
@@ -320,6 +341,9 @@ function moveCamera(dt) {
   camShare = nextShare(camShare, clearShare(track, heightAt, eye, spot, trackState.hint), dt);
   camera.position.set(eye.x + (spot.x - eye.x) * camShare, eye.z - BASE + (spot.z - eye.z) * camShare, -(eye.y + (spot.y - eye.y) * camShare));
   camera.lookAt(target.x, target.y + 0.9, target.z);
+  // shake (after the walls check, a few millimetres to centimetres) and the view widening with speed
+  camera.translateX(f.x); camera.translateY(f.y); camera.rotateZ(f.roll);
+  if (Math.abs(camera.fov - f.fov) > 1e-3) { camera.fov = f.fov; camera.updateProjectionMatrix(); }
 }
 
 // ---------- readout ----------
@@ -343,6 +367,7 @@ function hud() {
   if (car.dscActive) flags.push('stability control');
   if (car.tcsActive) flags.push('traction control');
   if (trackState.hitWall > 1) flags.push('wall');
+  if (postNote.t > 0) flags.push(postNote.text);
   if (trackState.ground && trackState.ground.water > 0.001) flags.push(`in water, ${(trackState.ground.water * 1000).toFixed(0)} mm`);
   $('flags').textContent = flags.join(' · ');
   $('ground').textContent = `${SURFACE_NAMES[trackState.surface] || ''} · ${SECTION_NAMES[trackState.section] || ''}`;
@@ -367,7 +392,8 @@ function drawFrame() {
   const t = performance.now(), dt = SHOT ? 10 : Math.min(0.25, (t - lastDraw) / 1000); lastDraw = t;
   if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) worldLight.adapt(camera, dt);
   if (ssao) { const om = scene.overrideMaterial; ssao.render(scene, camera); scene.overrideMaterial = om; }
-  renderer.render(scene, camera);
+  if (post) { if (SHOT) post.cut(); post.render(scene, camera, dt); }
+  else renderer.render(scene, camera);
   if (reflections) reflections.updateCar();
 }
 
@@ -396,6 +422,7 @@ function frame(now) {
   while (acc >= PHYSICS_DT) {
     capture(car, poseA);                        // the step before the newest one
     trackStep(track, car, input, PHYSICS_DT, trackState);
+    frameHit = Math.max(frameHit, trackState.hitWall || 0);
     input = { ...input, shiftUp: false, shiftDown: false, toggleMode: false, toggleDsc: false }; // presses count once
     acc -= PHYSICS_DT;
   }
@@ -407,12 +434,14 @@ function frame(now) {
   if (water) water.update(now / 1000);
   if (spray) spray.update(track, { ...car, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw }, trackState, dt);   // from the drawn car
   light.update(camera, now / 1000);
+  postNote.t -= dt;
   hud();
   if (miniMap) miniMap.draw(car, trackState.loc.s, dt);
   drawFrame();
   requestAnimationFrame(frame);
 }
 // build every shader (trees, cards, stones, grass) before the first frame, so the first wood the car meets doesn't freeze it
+if (post) useAlphaToCoverage(scene);   // leaves, grass, signs: cut-out edges smoothed by the picture's MSAA
 if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => {});
 requestAnimationFrame(frame);
 
