@@ -46,25 +46,25 @@ function crash(car, st, secs = 3, input = NONE) {
 }
 const CITY = 300, RAIL = 2600, RIVER = 1250;
 
-// 193. head-on at 100 km/h into a city wall: almost all the speed is lost (restitution about 0.12 at speed)
+// 300. head-on at 100 km/h into a city wall: almost all the speed is lost (restitution about 0.12 at speed)
 {
   const { car, st } = aimed(CITY, 89, 100), r = crash(car, st);
   check('Head-on into a city wall at 100 km/h', r.hitStep >= 0 && r.later < 15 && r.past < 0.05,
     `${r.before.toFixed(0)} km/h before, ${r.later.toFixed(0)} km/h 0.1 s after (crash tests: restitution 0.12 at 65 km/h), never through the wall`);
 }
-// 194. a slow bump bounces: restitution about 0.45 at 18 km/h and below
+// 301. a slow bump bounces: restitution about 0.45 at 18 km/h and below
 {
   const { car, st } = aimed(CITY, 90, 12), r = crash(car, st, 2);
   const e = -r.vxAfter / r.hitVn;
   check('Slow bump at 12 km/h bounces back', e > 0.3 && e < 0.6, `bounces back at ${e.toFixed(2)} of its speed into the wall (crash tests: about 0.45)`);
 }
-// 195. glancing hit: keeps most of its speed and runs on along the wall
+// 302. glancing hit: keeps most of its speed and runs on along the wall
 {
   const { car, st } = aimed(CITY, 10, 120), r = crash(car, st);
   check('Glancing 10 deg at 120 km/h: slides on along the wall', r.later > 0.8 * r.before && Math.abs(r.angle1s) < Math.PI / 4,
     `${r.before.toFixed(0)} km/h before, ${r.later.toFixed(0)} km/h 0.1 s after, pointing ${(r.angle1s * 57.3).toFixed(0)} deg off the road 1 s later`);
 }
-// 196. a corner hit spins the car by itself; the same hit on the body's middle does not
+// 303. a corner hit spins the car by itself; the same hit on the body's middle does not
 {
   const car = createCar(spec); car.vx = 20;
   const H = carHalf(car), ah = carBoxAhead(car);
@@ -76,7 +76,7 @@ const CITY = 300, RAIL = 2600, RIVER = 1250;
     `corner hit at 72 km/h: turns at ${rCorner.toFixed(2)} rad/s; flat side hit: ${car2.r.toFixed(2)} rad/s; 30 deg into a city wall at 100 km/h: ${r.rAfter.toFixed(2)} rad/s right after`);
   void corner;
 }
-// 197. no hit ever adds energy
+// 304. no hit ever adds energy
 {
   let worst = 0;
   for (const [s, a, v] of [[CITY, 89, 100], [CITY, 30, 100], [CITY, 10, 150], [RAIL, 25, 100], [RAIL, 60, 80], [RIVER, 40, 90], [T(14) + 5, 20, 70]]) {
@@ -84,21 +84,21 @@ const CITY = 300, RAIL = 2600, RIVER = 1250;
   }
   check('No hit adds energy', worst < 1e-6, `most energy gained in any wall-hit step: ${(worst * 100).toFixed(4)}% (speed and spin after never exceed before)`);
 }
-// 198. cornering can never tip the car: SSF = half track / cg height = 1.51 g for the Sabre (NHTSA)
+// 305. cornering can never tip the car: SSF = half track / cg height = 1.51 g for the Sabre (NHTSA)
 {
   const ssf = spec.track / 2 / spec.cgHeight;
   const tipAt = (g) => { const car = createCar(spec); car.tip = createTip(); car.ay = -g * G; for (let k = 0; k < 240; k++) stepTip(car, DT); return Math.abs(car.tip.phi); };
   check('Hard cornering never tips it over', tipAt(1.2) === 0 && tipAt(ssf + 0.05) > 0.1,
     `SSF ${ssf.toFixed(2)} g: at 1.2 g sideways (more than its tyres give) the wheels stay down; at ${(ssf + 0.05).toFixed(2)} g it would tip`);
 }
-// 199. tripped rollover: sliding sideways into the river's low barrier
+// 306. tripped rollover: sliding sideways into the river's low barrier
 {
   const roll = (v) => { const { car, st } = sliding(RIVER, v); return crash(car, st, 4).maxRoll * 57.3; };
   const slow = roll(25), fast = roll(60);
   check('Sliding sideways into the low river barrier: slow lifts two wheels, fast rolls it over', slow > 5 && slow < 56 && fast > 90,
     `25 km/h: rolls ${slow.toFixed(0)} deg and lands back; 60 km/h: rolls ${fast.toFixed(0)} deg (tipping point ${(Math.atan2(spec.track / 2, spec.cgHeight) * 57.3).toFixed(0)} deg)`);
 }
-// 200. upside down: slides to a stop, the wheels do nothing
+// 307. upside down: slides to a stop, the wheels do nothing
 {
   const { car, st } = sliding(RIVER, 70);
   crash(car, st, 4);
@@ -107,7 +107,7 @@ const CITY = 300, RAIL = 2600, RIVER = 1250;
   check('On its roof: the body slides to a stop, throttle does nothing', onRoof && Math.hypot(car.x - x0, car.y - y0) < 0.05,
     `rolled to ${(Math.abs(car.tip.phi) * 57.3).toFixed(0)} deg, stopped; 2 s of full throttle and steering moved it ${(Math.hypot(car.x - x0, car.y - y0) * 100).toFixed(1)} cm`);
 }
-// 201. tall city walls meet the car at body height: no flips; a guardrail hit as it is tested (25 deg, 100 km/h,
+// 308. tall city walls meet the car at body height: no flips; a guardrail hit as it is tested (25 deg, 100 km/h,
 //      NASEM 28589) sends the car back along the road on its wheels
 {
   const { car: c1, st: s1 } = sliding(CITY, 120), wall = crash(c1, s1, 3).maxRoll;
@@ -115,7 +115,7 @@ const CITY = 300, RAIL = 2600, RIVER = 1250;
   check('City walls never flip it; a rail hit at 25 deg sends it back along the road', wall < 0.98 && r.maxRoll < 0.98 && r.past < 0.05 && Math.abs(r.angle1s) < Math.PI / 3,
     `sideways at 120 km/h into a city wall: rolls at most ${(wall * 57.3).toFixed(0)} deg; 25 deg into a rail at 100 km/h: rolls ${(r.maxRoll * 57.3).toFixed(0)} deg, ${(r.angle1s * 57.3).toFixed(0)} deg off the road 1 s later`);
 }
-// 202. R: back on the road 10 m behind, upright, standing, in 1st
+// 309. R: back on the road 10 m behind, upright, standing, in 1st
 {
   const { car, st } = sliding(RIVER, 70); crash(car, st, 3);
   const s0 = st.s; car.gear = 4;
@@ -124,7 +124,7 @@ const CITY = 300, RAIL = 2600, RIVER = 1250;
   check('R: back on the road behind, upright, standing still', Math.abs(back - CRASH.resetBack) < 1 && Math.abs(st.d) < 0.5 && car.tip.phi === 0 && kmh(car) === 0 && car.gear === 1,
     `${back.toFixed(1)} m behind, ${st.d.toFixed(2)} m off the middle, roll ${car.tip.phi}, ${kmh(car)} km/h, gear ${car.gear}`);
 }
-// 203. R in a timed lap: moving back never counts as progress, and never past the start line
+// 310. R in a timed lap: moving back never counts as progress, and never past the start line
 {
   const lp = createLaps(track.length, 150); startLaps(lp); lp.countdown = 0; lp.running = true; lp.u = 0;
   let s = 150; for (; s < 150 + track.length * 0.25; s += 1) stepLaps(lp, s % track.length, DT);
@@ -133,7 +133,7 @@ const CITY = 300, RAIL = 2600, RIVER = 1250;
   check('R in a timed lap: no checkpoint gained', after === before && again === before && lp.valid !== false,
     `checkpoints passed: ${before} before, ${after} after going 10 m back, ${again} after driving back up`);
 }
-// 204. the ghost: 2 s, passes through cars, still stopped by walls, stays while overlapping
+// 311. the ghost: 2 s, passes through cars, still stopped by walls, stays while overlapping
 {
   const { car, st } = aimed(CITY, 0, 0); resetCar(track, car, st, DT);
   const other = createCar(spec); Object.assign(other, { x: car.x, y: car.y, yaw: car.yaw });
@@ -146,7 +146,7 @@ const CITY = 300, RAIL = 2600, RIVER = 1250;
   check('Ghost after R: 2 s, through other cars, never through walls', !ghostAtStart && Math.abs(n - steps) <= 1 && r.hitStep >= 0 && r.past < 0.05 && stays && !isGhost(c3) && boxesOverlap(car, { ...other, x: car.x }),
     `ghost for ${(n * DT).toFixed(2)} s; a ghost hits the wall and stops (${r.past < 0.05 ? 'held' : 'went through'}); stays a ghost while on top of another car, ends once clear`);
 }
-// 205. same inputs, same result: a run with R on a set step, twice
+// 312. same inputs, same result: a run with R on a set step, twice
 {
   const run = () => {
     const { car, st } = aimed(CITY, 30, 110);
@@ -156,18 +156,18 @@ const CITY = 300, RAIL = 2600, RIVER = 1250;
   const a = run(), b = run();
   check('Same inputs, same result (ready for multiplayer)', a === b, 'two runs with R on step 400 end in exactly the same state');
 }
-// 206. cost: a wall contact step is cheap
+// 313. cost: a wall contact step is cheap
 {
   const { car, st } = sliding(CITY, 40); const t0 = performance.now(); let k = 0;
   for (; k < 2400; k++) trackStep(track, car, NONE, DT, st);
   const ms = (performance.now() - t0) / k;
   check('A step with wall contacts stays cheap', ms < 0.1, `${(ms * 1000).toFixed(1)} microseconds per step against the wall (240 a second)`);
 }
-// 207. restitution follows the crash data
+// 314. restitution follows the crash data
 check('Restitution follows the crash tests', Math.abs(restitution(5) - 0.45) < 1e-9 && Math.abs(restitution(18) - 0.12) < 1e-9 && restitution(30) === 0.12 && restitution(0.2) === 0,
   `0.45 at 18 km/h, 0.12 at 65 km/h (arXiv physics/0601168), 0.12 above, nothing below 1 km/h`);
 
-// 208. his case (Dec 20): a shallow hit at 120 km/h, then full throttle along the wall. Friction takes mu x how hard
+// 315. his case (Dec 20): a shallow hit at 120 km/h, then full throttle along the wall. Friction takes mu x how hard
 //      the car presses (crash models use 0.15 sliding, steel on steel 0.42-0.57; we use 0.5), so it never speeds the
 //      car up, and a light scrape costs little, as in real life (NASCAR Martinsville 2022)
 {
@@ -181,7 +181,7 @@ check('Restitution follows the crash tests', Math.abs(restitution(5) - 0.45) < 1
     `120 km/h at 8 deg into the city wall, then full throttle along it for 5 s: drops to ${scrape.low.toFixed(0)} km/h, ends at ${scrape.v.toFixed(0)} km/h (open road: ${open.v.toFixed(0)} km/h), touching the wall ${(scrape.touched / 240).toFixed(1)} s`);
 }
 
-// 209. up on two wheels: those two tyres carry the whole car (twice their load), so they grip less, by the tyres'
+// 316. up on two wheels: those two tyres carry the whole car (twice their load), so they grip less, by the tyres'
 //      own load sensitivity (the same rule the tyre model uses)
 {
   const side = (phi) => { const p = P[5], car = createCar(spec); car.x = p.x; car.y = p.y; car.yaw = p.heading; car.vx = 60 / 3.6; car.gear = 3;

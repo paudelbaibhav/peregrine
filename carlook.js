@@ -49,6 +49,7 @@ export function createCarLook() {
     uCarInv: { value: new THREE.Matrix4() },
     uDirt: { value: new THREE.Vector4(0, 0, 0, 0) },        // low, arch, rear, wet
     uDirtCol: { value: new THREE.Color(0.58, 0.5, 0.4) },
+    uDrops: { value: new THREE.Vector2(0, 0) },              // water drops left on the paint: low panels, upper body
   };
   const discs = [];
   let patch = null;
@@ -75,7 +76,7 @@ export function createCarLook() {
         }`;
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + flat)
         .replace('#include <project_vertex>', '#include <project_vertex>\n vCarP = ( uCarInv * modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-      sh.fragmentShader = 'uniform vec4 uDirt; uniform vec3 uDirtCol;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + NOISE + '\n' + sh.fragmentShader;
+      sh.fragmentShader = 'uniform vec4 uDirt; uniform vec3 uDirtCol; uniform vec2 uDrops;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + NOISE + '\n' + sh.fragmentShader;
       const dirt = kind === 'disc' ? '' : `
         ${kind === 'body' ? `diffuseColor.rgb *= mix( ${LOOK.lowAO.toFixed(2)}, 1.0, smoothstep( 0.14, 0.5, vCarP.y ) );   // less sky reaches the low panels (the baked grey gradient car artists add)` : ''}
         {
@@ -93,11 +94,23 @@ export function createCarLook() {
           float wet = uDirt.w * ( 1.0 - smoothstep( 0.35, 1.0, vCarP.y ) ) * ( 1.0 - d );
           diffuseColor.rgb *= 1.0 - ${LOOK.wetDark.toFixed(2)} * wet;
           vDirtD = d; vWetW = wet;
+          // water drops beading on the paint: one drop per little cell (car space, so they stay put on the panels), each
+          // with its own size and its own moment to dry, so they vanish one by one as the amount falls
+          float dropAmt = ${kind === 'body' ? 'uDrops.x * ( 1.0 - smoothstep( 0.45, 1.0, vCarP.y ) ) + uDrops.y * ( 1.0 - smoothstep( 1.1, 1.45, vCarP.y ) )' : '0.0'};
+          if ( dropAmt > 0.001 ) {
+            vec3 q = vCarP * 55.0, cell = floor( q ), f = fract( q );
+            vec3 c = vec3( clHash( cell ), clHash( cell + 17.3 ), clHash( cell + 41.9 ) );
+            float r = 0.12 + 0.3 * clHash( cell + 7.7 );
+            float dd = length( f - ( 0.25 + 0.5 * c ) ) / r;
+            float on = step( clHash( cell + 3.1 ), dropAmt ) * ( 1.0 - smoothstep( 0.75, 1.0, dd ) );
+            vDropD = on * ( 1.0 - dd * dd );
+            diffuseColor.rgb *= 1.0 - 0.18 * on;                     // a drop darkens the paint under it a touch
+          }
         }`;
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'float vDirtD = 0.0, vWetW = 0.0;\nvoid main() {')
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'float vDirtD = 0.0, vWetW = 0.0, vDropD = 0.0;\nvoid main() {')
         .replace('#include <map_fragment>', '#include <map_fragment>' + dirt);
       if (kind !== 'disc') sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>',
-        `#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, 0.95, vDirtD ); roughnessFactor *= 1.0 - ${LOOK.wetGloss.toFixed(2)} * vWetW;`);
+        `#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, 0.95, vDirtD ); roughnessFactor *= 1.0 - ${LOOK.wetGloss.toFixed(2)} * vWetW; roughnessFactor = mix( roughnessFactor, 0.03, step( 0.01, vDropD ) );`);
       if (kind === 'disc') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>\n totalEmissiveRadiance += mix( vec3( 1.0, 0.05, 0.0 ), vec3( 1.0, 0.32, 0.04 ), uGlow ) * uGlow * uGlow * ${LOOK.glow.toFixed(1)};`);
     };
@@ -143,6 +156,7 @@ export function createCarLook() {
     U.uCarInv.value.copy(model.matrixWorld).invert();
     U.uDirt.value.set(body.dirtLow, body.dirtArch, body.dirtRear, body.wet);
     U.uDirtCol.value.setRGB(body.dirtCol[0], body.dirtCol[1], body.dirtCol[2]);
+    U.uDrops.value.set(body.dropsLow || 0, body.dropsHigh || 0);
     for (let i = 0; i < 4; i++) if (discs[i]) discs[i].value = glowOf(discT[i]);
     if (patch) patch.visible = air < 0.5;
   }

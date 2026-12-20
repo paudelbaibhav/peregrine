@@ -281,8 +281,11 @@ Effects only: they read the physics' own numbers per tyre (vfxsignals.js) and ne
 190. **Faint tracks now and then on a straight**: tyre tracks only through dusty patches of paving, short chirps on full-throttle upshifts in the low gears (Edmunds' WRX test), faint ABS marks under hard braking; none on a gentle drive
 191. **Held at the start line** (countdown): the engine revs with the throttle and bounces off the limiter; a GO from high revs gives a short chirp and a small puff (dust on loose ground), a GO from idle nothing (RESEARCH-donuts-and-launch.md: an all-wheel-drive car can't do a brake-stand burnout)
 192. **Donuts with stability control off**: a handbrake tap starts the rotation, then a smoky slide with black marks (over 2 turns in 10 s); throttle alone pushes the all-wheel-drive car wide, as owners say
+193. **Where a donut fits**: the circle needs about 11.5 m of road (the WRX turns in 11.2 m kerb to kerb), so with T off, full lock, full throttle and a Space tap it does over 2 turns on the 14 m mountain road and the 12 m river crossing (started 4 m from the middle), while the 10 m city streets are too narrow: the car meets the wall
+194. **Held car revving at a standstill stays in 1st** (automatic): with the drive cut (Space = clutch in) the gearbox reads the road, not the free-revving engine (it used to climb to 5th, so a donut from W + A + Space gave nothing); his inputs then give a donut
+195. **The river washes the car and leaves drops**: the spray rinses the body dust, more the deeper and faster you go; water drops bead on the paint (low panels, and higher after a fast run) and dry off in about 1.5 minutes standing, sooner at speed
 
-## Crashes (test/crash.mjs), Dec 20 2026
+## Crashes (test/crash.mjs), Dec 20 2026 (numbered from 300, so the effects list can grow without clashing)
 
 His calls (call, Dec 20): real crash physics, the only punishment is the time you lose (no power or handling
 damage), spins and flips come from the physics, R puts the car back on the road and it can drive at once, a blinking
@@ -290,21 +293,21 @@ ghost for 2 s so it can't hit other cars. Research and sources: CRASH_NOTES.md. 
 the point of contact, like the trees (`track.js` wallContacts, `crash.js` contact); the old line that calmed the
 car's spin on every knock (not physics) is gone. Case 63 (walls hold) and 81 (a trunk corner spins the car) still pass.
 
-193. **Head-on into a city wall at 100 km/h**: about 12 km/h left (crash tests: restitution 0.12 at 65 km/h, arXiv physics/0601168)
-194. **Slow bump at 12 km/h**: bounces back at about 0.45 of its speed (the same crash tests at 18 km/h)
-195. **Glancing 10 deg at 120 km/h**: keeps over 80% of its speed and runs on along the wall, no spin
-196. **A corner hit turns the car, a flat hit through the middle does not**: the impulse lands at the touching point
-197. **No hit ever adds energy**
-198. **Cornering never tips the car**: SSF (half track / cg height, NHTSA) is 1.51 g for the Sabre, its tyres give about 1 g
-199. **Tripped rollover**: sliding sideways into the river's low barrier lifts two wheels at 25 km/h and rolls the car over at 60 km/h
-200. **Upside down**: the body slides to a stop on the ground; throttle and steering do nothing
-201. **Tall city walls never flip it; a guardrail hit as tested (25 deg, 100 km/h) sends it back along the road on its wheels**
-202. **R**: back on the road 10 m behind, in the middle, upright, standing, in 1st
-203. **R in a timed lap**: going back never gains a checkpoint (and the game never puts it back over the start line)
-204. **Ghost after R**: 2 s, other cars pass through it, walls still stop it, it stays a ghost while still on top of another car
-205. **Same inputs, same result**: a run with R on a set step ends identical twice (ready for multiplayer)
-206. **Cheap**: a step against a wall costs well under 0.1 ms
-207. **Restitution follows the crash tests**: 0.45 up to 18 km/h, 0.12 from 65 km/h
-208. **Scraping a wall at full throttle never beats the open road** (his case: 120 km/h at 8 deg, then flat out along the wall): the hit costs speed, friction takes 0.5 x how hard the car presses (crash models use 0.15, steel on steel 0.42-0.57), so a light scrape costs little, as in real life (his call Dec 20: keep real friction)
-209. **Up on two wheels: less grip**: the two tyres still down carry the whole car, twice their load, so they grip less by the tyres' own load sensitivity
-210. **The ghost after R is see-through** (pulsing between a quarter and half seen), not switched on and off (drawn only, main.js)
+300. **Head-on into a city wall at 100 km/h**: about 12 km/h left (crash tests: restitution 0.12 at 65 km/h, arXiv physics/0601168)
+301. **Slow bump at 12 km/h**: bounces back at about 0.45 of its speed (the same crash tests at 18 km/h)
+302. **Glancing 10 deg at 120 km/h**: keeps over 80% of its speed and runs on along the wall, no spin
+303. **A corner hit turns the car, a flat hit through the middle does not**: the impulse lands at the touching point
+304. **No hit ever adds energy**
+305. **Cornering never tips the car**: SSF (half track / cg height, NHTSA) is 1.51 g for the Sabre, its tyres give about 1 g
+306. **Tripped rollover**: sliding sideways into the river's low barrier lifts two wheels at 25 km/h and rolls the car over at 60 km/h
+307. **Upside down**: the body slides to a stop on the ground; throttle and steering do nothing
+308. **Tall city walls never flip it; a guardrail hit as tested (25 deg, 100 km/h) sends it back along the road on its wheels**
+309. **R**: back on the road 10 m behind, in the middle, upright, standing, in 1st
+310. **R in a timed lap**: going back never gains a checkpoint (and the game never puts it back over the start line)
+311. **Ghost after R**: 2 s, other cars pass through it, walls still stop it, it stays a ghost while still on top of another car
+312. **Same inputs, same result**: a run with R on a set step ends identical twice (ready for multiplayer)
+313. **Cheap**: a step against a wall costs well under 0.1 ms
+314. **Restitution follows the crash tests**: 0.45 up to 18 km/h, 0.12 from 65 km/h
+315. **Scraping a wall at full throttle never beats the open road** (his case: 120 km/h at 8 deg, then flat out along the wall): the hit costs speed, friction takes 0.5 x how hard the car presses (crash models use 0.15, steel on steel 0.42-0.57), so a light scrape costs little, as in real life (his call Dec 20: keep real friction)
+316. **Up on two wheels: less grip**: the two tyres still down carry the whole car, twice their load, so they grip less by the tyres' own load sensitivity
+317. **The ghost after R is see-through** (pulsing between a quarter and half seen), not switched on and off (drawn only, main.js)

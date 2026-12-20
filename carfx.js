@@ -43,6 +43,7 @@ export const CARFX = {
   sprayLife: 0.7,
   // body
   wetDry: 90,                 // s for the body to dry (half way about a third of this)
+  dropsDry: 110,              // s for the last water drops on the paint to dry standing still (sooner at speed)
   dirtRate: 0.012,            // dirt a second at full dust
   dirtOffHalf: 40,            // s: on a hard road at speed the airflow and the shaking take half the dust off in this time
   // brakes (a 315 mm vented iron disc, ~8.5 kg front, 6.5 kg rear on a 1,550 kg car; a lighter car has lighter discs,
@@ -98,7 +99,7 @@ export function createCarFx(seed = 7) {
     wet: [0, 0, 0, 0],            // each tyre's wetness 0-1
     owed: { smoke: [0, 0, 0, 0], dust: [0, 0, 0, 0], stone: [0, 0, 0, 0], spray: [0, 0, 0, 0] },
     lastMark: [null, null, null, null],   // where each tyre's last mark piece was put
-    body: { wet: 0, dirtLow: 0, dirtArch: 0, dirtRear: 0, dirtCol: [0.58, 0.5, 0.4] },
+    body: { wet: 0, dirtLow: 0, dirtArch: 0, dirtRear: 0, dirtCol: [0.58, 0.5, 0.4], dropsLow: 0, dropsHigh: 0 },
     prevThrottle: 0, prevRpm: 0, popT: 0,
     counts: { smoke: 0, dust: 0, stones: 0, spray: 0, sparks: 0, bits: 0, pops: 0, marks: 0 },
   };
@@ -248,11 +249,21 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
   }
   // ---- the body: wet in the river, dusty off the tarmac, washed by water
   const B = st.body;
+  // the river washes the body: the spray rinses the low panels, faster the deeper and the quicker you go (more water
+  // thrown at the body); water drops are left on the paint and dry off over a minute or two, quicker at speed as the
+  // air blows them off, and the wet sheen dries shine first (Lagarde, SOURCES-car.md section 4)
   if (water > CARFX.wetFrom) {
     B.wet = Math.min(1, B.wet + dt * (0.6 + water * 4));
-    const wash = Math.min(1, dt * 0.35 * Math.min(1, sig.speed / 5));   // the spray washes the low body
+    const thrown = Math.min(2, water / 0.006) * Math.min(2, sig.speed / 8);       // 1 = the ford's 6 mm at 30 km/h
+    const wash = Math.min(1, dt * 0.45 * thrown);
+    B.dropsLow = Math.min(1, B.dropsLow + dt * 1.5 * Math.min(1, thrown + 0.2));
+    B.dropsHigh = Math.min(1, B.dropsHigh + dt * 0.35 * Math.max(0, thrown - 0.6));   // a fast run splashes the doors and up
     B.dirtLow *= 1 - wash; B.dirtArch *= 1 - wash; B.dirtRear *= 1 - wash * 0.5;
-  } else B.wet = Math.max(0, B.wet - dt / CARFX.wetDry);
+  } else {
+    B.wet = Math.max(0, B.wet - dt / CARFX.wetDry);
+    const dry = dt / CARFX.dropsDry * (1 + sig.speed / 15);
+    B.dropsLow = Math.max(0, B.dropsLow - dry); B.dropsHigh = Math.max(0, B.dropsHigh - dry * 1.3);
+  }
   if (S.dirt === 0 && water <= CARFX.wetFrom) {   // a hard road: the dust blows and shakes off, faster at speed
     const off = 1 - Math.pow(0.5, dt * Math.min(1, sig.speed / 22) / CARFX.dirtOffHalf);
     B.dirtLow *= 1 - off; B.dirtArch *= 1 - off * 0.8; B.dirtRear *= 1 - off * 0.7;

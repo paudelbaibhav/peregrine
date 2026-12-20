@@ -319,4 +319,48 @@ function slideOn(surface, T = 6) {
     `stability control off, full lock and throttle: with a handbrake tap ${tap.turns.toFixed(1)} turns in 10 s within ${tap.far.toFixed(0)} m, ${tap.smoke} smoke puffs, ${tap.black} black pieces; throttle alone ${mash.turns.toFixed(1)} turns, ${mash.far.toFixed(0)} m wide${awd ? ' (pushes wide, as owners say)' : ''}`);
 }
 
+// 20. Where a donut fits: the circle needs about 11.5 m of road (a WRX's turning circle is 11.2 m kerb to kerb), so it
+// fits on the 14 m mountain road and the 12 m river crossing started from one edge, not in the 10 m city streets
+{
+  const { SURFACES } = await import('../track.js');
+  const track = makeTrack(), P = track.points;
+  const tryAt = (pick, side) => {
+    const i0 = P.findIndex(pick), p = P[i0], car = createCar(spec), st = placeOnGrid(track, car, 0);
+    car.x = p.x - Math.sin(p.heading) * side; car.y = p.y + Math.cos(p.heading) * side; car.yaw = p.heading; st.hint = -1;
+    let t = 0, hit = 0, first = true;
+    while (t < 10) { trackStep(track, car, { throttle: 1, brake: 0, steer: 1, handbrake: t > 1 && t < 1.3, toggleDsc: first }, DT, st); first = false; t += DT; if (st.hitWall > 0.5) hit++; }
+    return { turns: (car.yaw - p.heading) / (2 * Math.PI), hit };
+  };
+  const m = tryAt((p, i) => p.section === 'mountain' && p.surface === 'asphalt' && i > 1600, -4), f = tryAt((p) => p.ford, -4);
+  const awd = spec.drive === 'awd';
+  check('donuts fit on the wide roads', !awd || (m.turns > 2 && m.hit < 20 && f.turns > 2 && f.hit < 20 && SURFACES.brick.width < 11.5),
+    `T off, full left lock and throttle, Space tapped, starting 4 m right of the middle: mountain asphalt (${SURFACES.asphalt.width} m) ${m.turns.toFixed(1)} turns, river crossing ${f.turns.toFixed(1)} turns, no wall; the city streets are ${SURFACES.brick.width} m, narrower than the circle`);
+}
+
+// 21. His own donut inputs from a standstill (automatic, stability control off): W, A and Space held together for 3 s,
+// then Space let go and tapped again a second later. Held, the drive is cut (handbrake = clutch in): the engine revs
+// but the automatic must stay in 1st (it used to climb to 5th on the free revs, so letting go gave nothing); then a donut
+{
+  const car = createCar(spec); car.dscOff = true; let t = 0, maxG = 1;
+  while (t < 12) { const tap = t > 4 && t < 4.3; step(car, { throttle: 1, brake: 0, steer: 1, handbrake: t < 3 || tap }, DT, FLAT); t += DT; if (t < 3) maxG = Math.max(maxG, car.gear); }
+  const turns = car.yaw / (2 * Math.PI);
+  check('donut from a standstill with W, A and Space held', maxG === 1 && turns > 2,
+    `held 3 s the gearbox stays in ${maxG}${maxG === 1 ? 'st' : ''}; let go, Space tapped a second later: ${turns.toFixed(1)} turns by 12 s`);
+}
+
+// 22. The river washes the body and leaves drops on the paint: more wash the deeper and faster; drops dry off over a minute
+// or two, sooner at speed
+{
+  const washAfter = (v, depth) => { const st = createCarFx(7); st.body.dirtLow = 1; st.body.dirtArch = 1;
+    drive({ v0: v, T: 2, input: (t, car) => ({ throttle: car.vx < v ? 0.6 : 0.05, brake: 0, steer: 0 }), surface: 'gravel', water: depth, fxState: st }); return st.body; };
+  const slow = washAfter(3, FORD), fast = washAfter(10, FORD), deep = washAfter(10, 2 * FORD);
+  const dryAt = (v) => { const st = createCarFx(7); st.body.dropsLow = 1; let t = 0;
+    drive({ v0: v, T: 400, input: (tt, car) => ({ throttle: car.vx < v ? 0.6 : 0.05, brake: 0, steer: 0 }), surface: 'asphalt', fxState: st,
+      onFrame: (c, g, x, tt) => { if (!t && x.body.dropsLow === 0) t = tt; } }); return t; };
+  const still = dryAt(0), quick = dryAt(25);
+  check('the river washes the car and leaves drops that dry', fast.dirtArch < slow.dirtArch && deep.dirtArch < fast.dirtArch && fast.dropsLow > 0.9 && deep.dropsHigh > fast.dropsHigh
+    && still > 60 && still < 180 && quick < still * 0.6,
+    `dust left on the arches after 2 s in the ford: ${slow.dirtArch.toFixed(2)} at 11 km/h, ${fast.dirtArch.toFixed(2)} at 36 km/h, ${deep.dirtArch.toFixed(2)} twice as deep; drops gone after ${still.toFixed(0)} s standing, ${quick.toFixed(0)} s at 90 km/h`);
+}
+
 if (fails) process.exit(1);
