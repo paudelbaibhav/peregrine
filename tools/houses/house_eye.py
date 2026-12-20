@@ -50,7 +50,7 @@ def check(base):
     res['detail'] = band(hf * 1000, 9, 60, 7)
     # skyline: per column the highest house pixel, over the columns that have houses
     cols = np.where(m.any(0))[0]
-    if len(cols) > 60:
+    if len(cols) > 60 and 'above' not in os.path.basename(base):   # (a street-level check)
         top = np.array([np.argmax(m[:, x]) for x in cols], np.float32)
         steps = int(np.sum(np.abs(np.diff(top)) >= 3))
         res['skyline'] = band(steps / (len(cols) / 60), 1.0, 99, 1.0)

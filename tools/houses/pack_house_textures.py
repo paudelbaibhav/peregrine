@@ -22,9 +22,9 @@ LAYERS = [
     ('plaster_rough', 'rough_plaster_brick_04', (1.45, 1.36, 1.18), 1.0, 2.5),   # 2000s rendered front, worn
     ('wood', 'rough_wood', (0.42, 0.27, 0.16), 1.6, 1.5),              # oiled dark sal wood: frames, beams, struts
     ('planks', 'worn_planks', (0.42, 0.3, 0.22), 1.0, 1.6),           # doors and shop shutters
-    ('roof_brown', 'clay_roof_tiles', (0.95, 0.9, 0.85), 1.0, 2.0),    # one brown roof ...
-    ('roof_red', 'clay_roof_tiles_02', (1.0, 0.9, 0.85), 1.0, 2.0),    # ... and two red
-    ('roof_red2', 'roof_3', (1.25, 0.72, 0.6), 1.0, 2.0),              # (mossy tiles, pulled to red)
+    ('roof_brown', 'clay_roof_tiles', (0.8, 0.74, 0.7), 1.0, 2.0),    # one brown roof ...
+    ('roof_red', 'clay_roof_tiles_02', (0.78, 0.62, 0.56), 1.0, 2.0),    # ... and two red
+    ('roof_red2', 'roof_3', (0.95, 0.5, 0.4), 1.0, 2.0),              # (mossy tiles, pulled to red)
     ('stone', 'wood_inlaid_stone_wall', (0.95, 0.92, 0.88), 1.0, 2.0), # steps, temple bases, the carved frieze band
 ]
 

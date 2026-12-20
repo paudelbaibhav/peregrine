@@ -43,7 +43,7 @@ function slotLayer(slot, L) {
 function houseMaterial(tex, tiles, L) {
   const uniforms = { hsAlb: { value: tex.alb }, hsNrm: { value: tex.nrm }, hsTile: { value: tiles } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
-  const nL = tiles.length, lat = L.indexOf('lattice').toFixed(1), plaster = L.indexOf('plaster').toFixed(1), plasterR = L.indexOf('plaster_rough').toFixed(1);
+  const nL = tiles.length, lat = L.indexOf('lattice').toFixed(1), dark = L.indexOf('dark').toFixed(1), plaster = L.indexOf('plaster').toFixed(1), plasterR = L.indexOf('plaster_rough').toFixed(1);
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);   // the haze uniforms (light.js)
     Object.assign(shader.uniforms, uniforms);
@@ -76,8 +76,10 @@ vec3 hsLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
     } else col *= 0.86 + 0.28 * t;                                 // brick: a little lighter or darker per house
   }
   if (vHsLook.w > 0.5) col *= 0.9 + 0.2 * fract(t * 7.3);
-  diffuseColor.rgb = col;
   hsRough = A.a; hsAo = N.a;
+  // a window's or a shop's dark inside gets almost no light: the sun and the sky stop at the opening
+  if (abs(layer - ${dark}) < 0.5) { col *= 0.3; hsAo = 0.12; hsRough = 1.0; }
+  diffuseColor.rgb = col;
   hsN = normalize(vec3(N.rg * 2.0 - 1.0, 1.0));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = hsRough;')
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
