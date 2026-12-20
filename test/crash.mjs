@@ -167,4 +167,18 @@ const CITY = 300, RAIL = 2600, RIVER = 1250;
 check('Restitution follows the crash tests', Math.abs(restitution(5) - 0.45) < 1e-9 && Math.abs(restitution(18) - 0.12) < 1e-9 && restitution(30) === 0.12 && restitution(0.2) === 0,
   `0.45 at 18 km/h, 0.12 at 65 km/h (arXiv physics/0601168), 0.12 above, nothing below 1 km/h`);
 
+// 208. his case (Dec 20): a shallow hit at 120 km/h, then full throttle along the wall. Friction takes mu x how hard
+//      the car presses (crash models use 0.15 sliding, steel on steel 0.42-0.57; we use 0.5), so it never speeds the
+//      car up, and a light scrape costs little, as in real life (NASCAR Martinsville 2022)
+{
+  const P0 = 5, full = { ...NONE, throttle: 1 };
+  const go = (yawDeg, steer) => { const p = P[P0], car = createCar(spec); car.x = p.x; car.y = p.y; car.yaw = p.heading - yawDeg * Math.PI / 180; car.vx = 120 / 3.6; car.gear = 4;
+    const st = { hint: P0 }; let touched = 0, low = 999;
+    for (let k = 0; k < 240 * 5; k++) { trackStep(track, car, { ...full, steer }, DT, st); if (st.hitWall > 0) touched++; low = Math.min(low, kmh(car)); }
+    return { v: kmh(car), touched, low }; };
+  const scrape = go(8, -0.05), open = go(0, 0);
+  check('Scraping a wall at full throttle never beats the open road', scrape.touched > 240 && scrape.low < 115 && scrape.v <= open.v + 0.5,
+    `120 km/h at 8 deg into the city wall, then full throttle along it for 5 s: drops to ${scrape.low.toFixed(0)} km/h, ends at ${scrape.v.toFixed(0)} km/h (open road: ${open.v.toFixed(0)} km/h), touching the wall ${(scrape.touched / 240).toFixed(1)} s`);
+}
+
 process.exit(fails ? 1 : 0);

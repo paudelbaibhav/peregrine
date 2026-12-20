@@ -305,3 +305,4 @@ car's spin on every knock (not physics) is gone. Case 63 (walls hold) and 81 (a 
 205. **Same inputs, same result**: a run with R on a set step ends identical twice (ready for multiplayer)
 206. **Cheap**: a step against a wall costs well under 0.1 ms
 207. **Restitution follows the crash tests**: 0.45 up to 18 km/h, 0.12 from 65 km/h
+208. **Scraping a wall at full throttle never beats the open road** (his case: 120 km/h at 8 deg, then flat out along the wall): the hit costs speed, friction takes 0.5 x how hard the car presses (crash models use 0.15, steel on steel 0.42-0.57), so a light scrape costs little, as in real life (his call Dec 20: keep real friction)
