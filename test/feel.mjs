@@ -184,6 +184,30 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
     'switching stability control off and on again changes nothing while the car is not sliding',
     `back on: ${!a.dscOff}; path moved ${gap.toFixed(3)} m; biggest jolt ${most.toFixed(2)} g`);
 }
+// 12. Stability control off (T), his test on Dec 20: "I'm hitting my gas, it does not go more than D1 on gear, and the car
+//     keep on spinning". The spinning wheels now have their own speed (engine and wheel inertia), so they come back to
+//     road speed and grip once the push no longer beats the tyre, and the automatic reads the spinning wheels' speed.
+{
+  const rows = each((env) => {
+    const a = createCar(spec); a.dscOff = true; let spinT = 0, leftD1 = null;
+    for (let t = 0; t < 8; t += DT) { step(a, { ...NONE, throttle: 1 }, DT, env); if (a.wheelSpin) spinT += DT; if (leftD1 === null && a.gear >= 2) leftD1 = t; }
+    // spin it up with W + A from rest, then countersteer and pulse W (keys at 60 fps)
+    const b = createCar(spec); b.dscOff = true; let f = 0, inp = NONE, prevB = 0, most = 0;
+    for (let t = 0; t < 8; t += DT) {
+      if (f++ % 4 === 0) {
+        const s = Math.atan2(b.vy, b.vx), growing = (Math.abs(s) - Math.abs(prevB)) * 60 > 0.4; prevB = s;
+        inp = t < 1.5 ? { ...NONE, throttle: 1, steer: 1 } : { ...NONE, steer: Math.abs(s) > 0.1 ? Math.sign(s) : 0, throttle: Math.abs(s) < 0.3 && !growing ? 1 : 0 };
+      }
+      step(b, inp, DT, env); most = Math.max(most, slideOf(b));
+    }
+    return { spinT, leftD1, most, v: b.vx * 3.6 };
+  });
+  // (on loose gravel the tyres keep spinning in 2nd too, as they would: only the paved surfaces must grip within 3.5 s)
+  const ok = rows.every((r) => r.leftD1 !== null && r.leftD1 < 4 && (r.name === 'gravel' || r.spinT < 3.5) && r.most < 45 && r.v > 25);
+  result('Stability control off: full W leaves D1, and a wheelspin slide can be caught', ok,
+    'with DSC off an MX-5 spins its tyres at a full-throttle launch, then grips and shifts up; countersteer and easing off catch the slide',
+    list(rows, (r) => `D2 at ${r.leftD1 === null ? 'never' : r.leftD1.toFixed(1) + ' s'}, spin ${r.spinT.toFixed(1)} s; caught at ${r.most.toFixed(0)} deg, ${r.v.toFixed(0)} km/h`));
+}
 // 8. A lap on keys: a keyboard driver (all-or-nothing keys, read once a frame) never spins or hits a wall
 {
   const track = makeTrack(), P = track.points, n = P.length;

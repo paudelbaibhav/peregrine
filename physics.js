@@ -119,18 +119,22 @@ function autoShift(car, input, throttle, dt) {
   if (car.liftHold > 0) car.liftHold = Math.max(0, car.liftHold - dt);
   car.sinceShift = (car.sinceShift ?? 9) + dt;
   if (car.shiftTimer > 0 || car.gear < 1) return;
-  const rpm = rpmFromSpeed(spec, car.vx, car.gear);
+  // A real automatic reads the speed of its output shaft, which turns with the driven wheels. With the rear
+  // tyres spinning, that is the engine's speed, not the road's: so it shifts up out of a wheelspin as the
+  // engine reaches the shift point, instead of sitting in 1st on the limiter.
+  const roadRpm = rpmFromSpeed(spec, car.vx, car.gear);
+  const rpm = Math.max(roadRpm, car.rpm);
   const up = 2600 + car.pedalMemory * (spec.redline - 250 - 2600);           // gentle foot = early shift
   const down = 1600 + throttle * 2200;                                       // pressing hard = kick down
   // only go up if the next gear still pushes as hard (or the limiter is close): no upshift into a weaker gear
   const pushNow = engineTorque(spec, rpm) * gearRatio(spec, car.gear);
-  const rpmNext = car.gear < 6 ? rpmFromSpeed(spec, car.vx, car.gear + 1) : 0;
+  const rpmNext = car.gear < 6 ? rpm * gearRatio(spec, car.gear + 1) / gearRatio(spec, car.gear) : 0;
   const pushNext = car.gear < 6 ? engineTorque(spec, rpmNext) * gearRatio(spec, car.gear + 1) : 0;
   const worthIt = throttle < 0.95 || pushNext >= pushNow || rpm > spec.redline - 150;
   const nearLimiter = rpm > spec.redline - 300;
   const mayUp = car.sinceShift > 0.8 && (!(car.liftHold > 0) || nearLimiter);
   if (rpm > up && car.gear < 6 && worthIt && mayUp) { shiftTo(car, car.gear + 1); car.sinceShift = 0; }
-  else if (rpm < down && car.gear > 1 && rpmFromSpeed(spec, car.vx, car.gear - 1) < spec.redline - 400) { shiftTo(car, car.gear - 1); car.sinceShift = 0; }
+  else if (rpm < down && car.gear > 1 && rpm * gearRatio(spec, car.gear - 1) / gearRatio(spec, car.gear) < spec.redline - 400) { shiftTo(car, car.gear - 1); car.sinceShift = 0; }
 }
 
 // ---------- engine with your own clutch (mode 'clutch') ----------
@@ -301,8 +305,6 @@ export function step(car, input, dt, env = FLAT) {
     if (throttle < 0.05 && !clutchSlipping) torque = -engineDrag(spec, rpm); // engine braking
     driveForce = torque * ratio * spec.drivetrainEfficiency / spec.wheelRadius;
     car.rpm += (rpm - car.rpm) * Math.min(1, dt * 20);
-    // spinning tyres: little holds the engine back, so it revs up toward the limiter
-    if (car.wheelSpin && car.spinFar && throttle > 0.5) car.rpm += (spec.redline - 300 - car.rpm) * Math.min(1, dt * 2.5) * throttle;
     car.rpm = Math.min(car.rpm, spec.redline);
   } else {
     const free = spec.idleRpm + throttle * (spec.redline - spec.idleRpm);   // neutral or clutch in: free revving
@@ -336,6 +338,7 @@ export function step(car, input, dt, env = FLAT) {
   // --- 8. tyre forces, rear axle (driven, braked, handbrake) ---
   let FxR, FyR;
   car.rearLocked = false;
+  const wasSpinning = car.wheelSpin;
   car.wheelSpin = false;
   car.spinFar = false;
   if (input.handbrake && Math.abs(car.vx) > 0.5) {
@@ -364,7 +367,13 @@ export function step(car, input, dt, env = FLAT) {
     }
     FxR = driveForce - dir * brakeR;
     const ask = Math.hypot(FxR, FyR);
-    if (throttle > 0.05 && driveForce * FxR > 0 && ask > capR) {
+    // Still spinning from the last step: the wheels turn faster than the road (they slow down only as fast as
+    // their inertia lets them), so the tyre is still sliding even if the push alone would now fit the grip.
+    const grSpin = Math.abs(gearRatio(spec, car.gear) * spec.finalDrive) || 1;
+    const roadRpmNow = Math.abs(car.vx) / spec.wheelRadius * grSpin * 60 / (2 * Math.PI);
+    // (traction control, when on and rolling, holds the wheels to road speed itself, so this is for DSC off)
+    const stillSpinning = wasSpinning && inGear && car.mode !== 'clutch' && car.rpm > roadRpmNow + 250 && !(assists && Math.abs(car.vx) > 2);
+    if (throttle > 0.05 && driveForce * FxR > 0 && (ask > capR || stillSpinning)) {
       // The engine asks for more than the tyre can hold on top of cornering: the tyres spin and slide.
       car.wheelSpin = true;
       // (a) Just over the limit: sliding grip, shared between push and cornering in the same proportion
@@ -383,10 +392,21 @@ export function step(car, input, dt, env = FLAT) {
       const sl = Math.hypot(sx, sy);
       const f = slideGrip * FzR;
       const surplus = Math.abs(driveForce) / capR;             // how far past the grip the engine pushes
-      const w = Math.max(0, Math.min(1, (surplus - 1) / 0.3));
+      // how far the tyre is past its grip: by the push, or by how much faster the wheel turns than the road
+      const w = Math.max(0, Math.min(1, Math.max((surplus - 1) / 0.3, (car.rpm - roadRpmNow) / 1500)));
       car.spinFar = w > 0.5;
       FxR = pX * (1 - w) + (-f * sx / sl) * w;
       FyR = pY * (1 - w) + (-f * sy / sl) * w;
+      // How fast the spinning wheels (and the engine with them) turn: the engine's push on them minus what
+      // the tyre passes to the road speeds them up or slows them down, through the engine's and wheels'
+      // inertia (seen at the tyre as about 380 kg in 1st, 130 kg in 2nd). So a big surplus revs them to the
+      // limiter, and a small one lets them come back to road speed and grip again.
+      if (car.mode !== 'clutch') {
+        const meff = spec.engineInertia * (gr / spec.wheelRadius) ** 2 + 26;
+        const push = Math.abs(driveForce) - Math.abs(FxR);
+        const roadRpm = Math.abs(car.vx) / spec.wheelRadius * gr * 60 / (2 * Math.PI);
+        car.rpm = Math.max(roadRpm, Math.min(spec.redline, car.rpm + push / meff * dt / spec.wheelRadius * gr * 60 / (2 * Math.PI)));
+      }
     } else {
       FxR = Math.sign(FxR) * Math.min(Math.abs(FxR), capR);
       FyR = Math.sign(FyR) * Math.min(Math.abs(FyR), Math.sqrt(Math.max(0, capR * capR - FxR * FxR)));
