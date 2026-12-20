@@ -173,11 +173,9 @@ function grip(spec, Fz, Fz0, env) {
 // Full lock (A or D held) as a front-wheel angle, rad. A key is all or nothing, so full lock at speed is
 // set to about what the tyres can actually use there (the angle for ~1 g on a bend: wheelbase x g / v^2),
 // times steerGripMargin, never more than the real full lock. More would only scrub the front tyres and
-// make one tap of A twitch the car (at 90 km/h the old lock was 4x the useful angle). In a handbrake
-// drift you need room to countersteer, so the wider lock comes back there.
-export function steerLock(spec, speed, drifting = false) {
+// make one tap of A twitch the car (at 90 km/h the old lock was 4x the useful angle).
+export function steerLock(spec, speed) {
   const full = spec.maxSteerDeg * Math.PI / 180;
-  if (drifting) return full / (1 + speed / 12);
   const v2 = Math.max(speed * speed, 1);
   return Math.min(full, Math.atan(spec.wheelbase * G / v2) * spec.steerGripMargin);
 }
@@ -224,18 +222,15 @@ export function step(car, input, dt, env = FLAT) {
   // --- 2. steering: wheels turn at a set rate toward the key's target ---
   const speed = Math.hypot(car.vx, car.vy);
 
-  // --- 2b. drift window: pulling the handbrake tells the car you want to slide. Stability and traction
-  // control stand back while the handbrake is held, and after you let go for as long as the car is still
-  // sliding (plus a moment), so a handbrake drift can be held on the throttle. Plain W never slides.
-  // (spinning on the spot with the wheels spinning is a donut, which keeps the window open too)
-  const bodySlide = speed > 1 ? Math.abs(Math.atan2(car.vy, Math.abs(car.vx))) : 0;
-  const stillSliding = bodySlide > 8 * Math.PI / 180 || (car.wheelSpin && Math.abs(car.r) > 0.5);
-  if (input.handbrake) car.driftTimer = 0.8;
-  else if (stillSliding && car.driftTimer > 0) car.driftTimer = 0.8;
-  else car.driftTimer = Math.max(0, (car.driftTimer || 0) - dt);
-  const assists = spec.stabilityControl && !(car.driftTimer > 0);
+  // Stability and traction control stand back only while the handbrake is held (as before); let go of
+  // Space and they are back. There are no drift helps: a slide comes and goes with the tyres alone.
+  const assists = spec.stabilityControl && !input.handbrake;
 
-  const lock = steerLock(spec, speed, car.driftTimer > 0);
+  // Countersteer: when a key turns the wheels against a slide, they may also turn through the slide angle
+  // (so they can point down the road the car is travelling), as a driver's hands would.
+  const beta = speed > 2 ? Math.atan2(car.vy, Math.abs(car.vx)) : 0;
+  const counter = input.steer * beta > 0 ? Math.abs(beta) : 0;   // (car travelling to the right of where it points = steer right)
+  const lock = Math.min(spec.maxSteerDeg * Math.PI / 180, steerLock(spec, speed) + counter);
   const target = input.steer * lock;
   // Keyboard keys are all or nothing, so the wheels must not snap to full lock: full lock always takes
   // steerTimeToLock seconds at any speed, and letting go brings the wheels back to centre 1.5x as fast.
@@ -329,18 +324,12 @@ export function step(car, input, dt, env = FLAT) {
     const brakeR = Math.min(brakeAskR, Math.max(Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.2 * capR));
     // Traction control (part of the MX-5's DSC): once rolling, the engine is held back to what the rear
     // tyres can take on top of cornering, so a full-throttle W in 1st or 2nd pulls hard without spinning
-    // the tyres or the car. It stands back in the drift window (handbrake) and below a walking pace
+    // the tyres or the car. It stands back while the handbrake is held and below a walking pace
     // (a launch still chirps the tyres, and W + S at a stop still does a burnout).
     car.tcsActive = false;
     if (assists && throttle > 0.05 && Math.abs(car.vx) > 2 && driveForce * (car.gear === -1 ? -1 : 1) > 0) {
       const room = Math.max(Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.12 * capR);
       if (Math.abs(driveForce) > room) { driveForce = Math.sign(driveForce) * room; car.tcsActive = true; }
-    } else if (car.driftTimer > 0 && !input.handbrake && Math.abs(car.vx) > 5 && spec.stabilityControl) {
-      // In a drift at speed the keyboard's all-or-nothing W would spin the rear tyres far past their grip
-      // and swing the car round. Drift assist lets them spin only a little past it: the rear slides and
-      // pushes the car along its slide, and a countersteer can hold the angle.
-      const most = spec.driftAssist * capR;
-      if (Math.abs(driveForce) > most) driveForce = Math.sign(driveForce) * most;
     }
     FxR = driveForce - dir * brakeR;
     const ask = Math.hypot(FxR, FyR);
@@ -407,18 +396,6 @@ export function step(car, input, dt, env = FLAT) {
       torqueZ -= Math.sign(extra) * wheelBrake * halfTrack;
       dscForce = wheelBrake;
       car.dscActive = true;
-    }
-  }
-
-  // --- 10c. drift assist (like the drift help in racing games): with a keyboard you can't feather the
-  // throttle or the steering, so in the drift window the car is held below a set slide angle. Past it, a
-  // turning push brings the nose back toward where the car is going; under it, nothing changes.
-  // (Not while the handbrake is held, and not at donut speeds.)
-  if (car.driftTimer > 0 && !input.handbrake && car.vx > 5 && spec.driftMaxDeg) {
-    const beta = Math.atan2(car.vy, car.vx), over = Math.abs(beta) - spec.driftMaxDeg * Math.PI / 180;
-    if (over > 0) {
-      const k = car.Iz * 25;                                   // stiff: 10 deg past the limit turns the car back at ~4 rad/s^2
-      torqueZ += Math.sign(beta) * k * over - (Math.sign(car.r) === -Math.sign(beta) ? car.Iz * 4 * car.r : 0);
     }
   }
 

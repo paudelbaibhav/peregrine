@@ -57,9 +57,6 @@ export const MX5_ND2 = {
 
   stabilityControl: true,  // DSC, standard on the MX-5; see PHYSICS_NOTES.md
   stabilityMinKmh: 25,
-  // the drive force allowed in a handbrake drift, as a share of the rear tyres' grip (see physics.js, drift assist) [my choice, tuned by feel]
-  driftAssist: 1.15,
-  driftMaxDeg: 35,         // drift assist holds a handbrake slide under this angle (see physics.js) [my choice, tuned by feel]     // below this speed DSC lets the car be (so donuts work) [my choice, see notes]
 
   // ---- air and road ----
   dragArea: 0.78,          // m^2, drag coefficient x frontal area [tuned: top speed 219 km/h, auto-data]

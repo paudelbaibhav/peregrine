@@ -312,7 +312,8 @@ function clutchCar(gear = 1, v = 0) { const c = createCar(spec); press(c, { togg
 
 // 27. Donuts: from a stop, full throttle and full steering (automatic, 1st gear)
 {
-  const c = autoCar(1); let far = 0; const slides = []; const w = {};
+  // stability and traction control switched off first, as a real MX-5 driver does (with them on, it won't do donuts)
+  const c = autoCar(1); c.spec = { ...c.spec, stabilityControl: false }; let far = 0; const slides = []; const w = {};
   for (let i = 0; i < 240 * 10; i++) {
     const t = i / 240;
     step(c, { ...NONE, throttle: 1, steer: 1, handbrake: t > 1 && t < 1.3 }, DT); // with a quick handbrake tap
@@ -323,7 +324,7 @@ function clutchCar(gear = 1, v = 0) { const c = createCar(spec); press(c, { togg
   const mid = slides[slides.length >> 1] || 0, turns = c.yaw / (2 * Math.PI);
   const ok = turns > 2 && far < 20 && mid > 30 && Number.isFinite(c.x);
   if (!ok) fails++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  Donuts: full throttle + full steering from a stop (handbrake tap to start)
+  console.log(`${ok ? 'PASS' : 'FAIL'}  Donuts: full throttle + full steering from a stop (stability control off, handbrake tap to start)
       real car: a rear-drive car spins its rear tyres and circles round a spot, sliding sideways (stability control off)
       ours:     ${turns.toFixed(1)} turns in 10 s, never more than ${far.toFixed(0)} m from the start, sliding about ${mid.toFixed(0)} deg, engine ${c.rpm.toFixed(0)} rpm`);
 }
