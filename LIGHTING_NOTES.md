@@ -15,12 +15,18 @@ reflections). Research and the plan he approved: `game-map/lighting/PLAN.md` in 
 | Bounce light + sky blocking | "World AO", the height-map method of Far Cry 4 / Assassin's Creed Unity: one height map of land + houses + temples (2 m), tree crowns (2 m) and a colour map (4 m, average colour of each surface measured from our own textures). Each point within 220-320 m walks 6 compass directions over it: the sky light is cut by what stands in the way (exact cos-weighted slice integral, `sliceIntegral` in worldmap.js and its GLSL twin), and what stands in the way throws its own light back: sunlit walls (lit if they face the sun), sunlit or shaded ground, roofs, leaves. Hills past 30 m and tree crowns come from per-cell maps. Further away, and for leaves and grass, the per-cell maps alone. | Light probes baked offline would need hours of software rendering on the cloud machine; screen-space GI is WebGPU-only in three.js and too slow for open land; Blender lightmaps can't be used on 1000+ instanced houses. The height map is live, cheap (about 60 texture reads a point), and right where it matters: a street between houses, a valley, under trees. |
 | Ambient occlusion | Screen-space, half size: depth pre-pass of the solid world, McGuire's Alchemy estimator (12 samples, 1.1 m), depth-aware blur. Applied inside the materials to sky light and reflections only. | Small-scale contact (car on the road, wall feet, eaves) that the 2 m height map can't see. A pass over the finished picture would darken sunlight too, which real AO never does. |
 | Reflections | Car: live cube map round the car, one side redrawn a frame, prefiltered for roughness; it also lights the car. River: a cube map captured at the crossing. Everything else: height-map reflections (a reflection pointing into a house or hillside sees that, not open sky). The sky in captured reflections is dimmed to the sky light's strength. | Planar mirrors render the whole city again; screen-space reflections mainly matter for wet roads (rain, later). |
-| Tone mapping, exposure | Kept: AgX, exposure 0.5, linear light, sRGB out. Checked with the light eye after the rest. | |
+| Tone mapping, exposure | AgX, exposure 0.5, linear light, sRGB out (kept). New: eye adaptation from the world maps: how walled-in the camera stands (sky open near and far at its spot) opens the exposure by up to 0.8 stops over about a second, deep in a street in shade; none in the open. | Measured, not guessed: the light eye put the main street at 11:1 sun to shade and a mean of 0.19 (dark) with one fixed exposure, while open land scored 92-100. Eyes and cameras adapt walking into a street; reading the world maps costs nothing (no read-back of each frame). |
 | Haze | Kept (layer 2). | |
 
 Not lighting (camera effects, a later polish item): bloom, sun glare, lens flare, colour grading, motion blur, depth of
 field, grain, anti-aliasing choice, god rays. Lighting would only come back for night (lamps, headlights), rain (wet
 roads) and a moving time of day (everything here already follows `light.setTime`).
+
+## Light bounced more than once
+One bounce left a street's shade too dark (11:1). Two additions, both standard: the ground map gets the light thrown
+down by the walls around it (second bounce: average wall colour 0.15, half the walls facing the sun, two thirds of a
+sunlit wall above the street's shade), and the per-point bounce is raised by a geometric series on the walled-in part
+(average colour 0.2), as GTAO's multi-bounce does for AO.
 
 ## Numbers
 - `worldlight.js` `WL`: sun width 1 degree, blocker reach 25 m, least softening 1.2 texels, full bounce within 220-320 m.
@@ -33,6 +39,14 @@ roads) and a moving time of day (everything here already follows `light.setTime`
 - `?ldebug=1` AO only, `2` the light from around (sky + bounce, x0.25), `3` the bounce-source map (x8), `4` the sun /
   sky maps (r sun, g far sky, b near sky).
 - `?light=base`: the light layer alone, for side-by-side pictures.
+- `?carfaces=6`: redraw all six sides of the car's reflection every frame (default one a frame), to test whether the
+  reflection catching up causes the back-and-forth feel he saw while driving.
+
+## Known, for the optimization step (his call, Dec 20: fps work comes later)
+- He saw about 60 fps in places, 80-90 on the mountain, 70 driving fast, up to 190 elsewhere.
+- A back-and-forth feel while driving. Likely the physics' fixed 240 steps a second drawn without interpolation at a
+  frame rate that now varies more (3 or 4 steps a frame), or the car's reflection catching up one side a frame
+  (`?carfaces=6` tells which).
 
 ## Cost (estimate; the cloud machine has no graphics card to time it)
 Per pixel near the camera: about 60 texture reads for bounce + reflections, 28 for soft shadows, 4 for AO. Per frame:

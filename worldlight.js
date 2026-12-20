@@ -22,6 +22,8 @@ export const WL = {
   blockerReach: 25,     // m: the furthest a shadow-casting object is looked for, for the softness
   minSoft: 1.2,         // shadow-map texels: the least softening, so edges never stair-step
   nearGI: [220, 320],   // m from the camera: the full per-point bounce light fades into the per-cell maps over this band
+  adaptEV: 0.8,         // eye adaptation: up to this many stops brighter deep in a walled-in street (none in the open)
+  adaptTime: 1.2,       // s for the eye to settle (about two thirds of the way)
 };
 
 // ---------------------------------------------------------------- shared uniforms (every material: light.js' hook)
@@ -162,7 +164,8 @@ vec3 wlL( vec2 xz, vec2 facing, float skyK ) {
   vec4 al = texture( wlAlbedo, uv );
   if ( al.a > 0.01 ) {
     vec3 n = vec3( facing.x, 0.0, facing.y );
-    float sunOn = max( dot( n, wlSunDir ), 0.0 ) * mix( 0.35, 1.0, texture( wlVis, wlUV( xz + facing * 3.0 ) ).r );
+    // (a street's shade covers only the foot of the wall across: at 31 degrees of sun over a 10 m street, a third of it)
+    float sunOn = max( dot( n, wlSunDir ), 0.0 ) * mix( 0.6, 1.0, texture( wlVis, wlUV( xz + facing * 3.0 ) ).r );
     vec3 sky = PI * textureLod( wlSkyEnv, normalize( n + vec3( 0.0, 0.35, 0.0 ) ), wlSkyLod ).rgb * skyK * 0.5;
     L = mix( L, al.rgb * al.rgb * ( wlSunE * sunOn + sky ) / PI, al.a );
   }
@@ -204,6 +207,9 @@ vec3 wlIndirect( vec3 P, vec3 N, vec3 envIrr, float skyK, float viewDist ) {
   }
   float skyR = openW > 1e-4 ? clamp( skyW / openW, 0.0, 1.0 ) : 1.0;
   float farSky = vis.g * crownK;                      // hills past 30 m, and tree crowns
+  // light bounces more than once between walls and ground: a geometric series on the part that is walled in
+  // (average surface colour 0.2), as GTAO's multi-bounce does for AO
+  bounce *= 1.0 / ( 1.0 - 0.2 * ( 1.0 - skyR ) );
   vec3 full = skyN * skyR * farSky + bounce * ( PI2 / 6.0 ) + PI * Lhere * open * skyR * ( 1.0 - farSky );
   return mix( cheap, full, near );
 }
@@ -361,6 +367,10 @@ void main() {
     E = uSunE * max( uSun.y, 0.0 ) * v.r + skyIrr( vec3( 0, 1, 0 ) ) * v.g;
   } else {
     E = uSunE * max( dot( n, uSun ), 0.0 ) * v.r + skyIrr( n ) * sky;
+    // the second bounce: where houses or banks close in (1 - a), they light the ground back. Their walls, on average:
+    // a dull colour (0.15), half of them facing the sun, two thirds of each sunlit wall above the street's shade
+    vec3 wall = 0.15 * ( uSunE * sqrt( max( 0.0, 1.0 - uSun.y * uSun.y ) ) * 0.5 * 0.67 + 0.5 * skyIrr( vec3( 0.0, 1.0, 0.0 ) ) );
+    E += wall * ( 1.0 - v.a );
   }
   gl_FragColor = vec4( a * E / 3.14159265, 1.0 );
 }`;
@@ -419,7 +429,28 @@ export function createWorldLight({ renderer, light, map }) {
     wlUniforms.wlSunE.value.copy(g.uSunE.value);
     wlUniforms.wlOn.value = 1;
   }
+  // eye adaptation, from the world maps rather than from the picture (no read-back of each frame): how walled-in the
+  // camera stands (near and far sky open at its spot) opens the exposure up by up to WL.adaptEV stops, as eyes and
+  // cameras do walking from open land into a street in shade
+  let visCPU = null, ev = 0;
+  function readVis() {
+    visCPU = new Uint8Array(map.cnx * map.cny * 4);
+    renderer.readRenderTargetPixels(visRT, 0, 0, map.cnx, map.cny, visCPU);
+  }
+  function openAt(x, z) {
+    const i = Math.floor((x - map.minX) / map.coarse), j = Math.floor((-z - map.minY) / map.coarse);
+    if (!visCPU || i < 0 || j < 0 || i >= map.cnx || j >= map.cny) return 1;
+    const k = (j * map.cnx + i) * 4;
+    return (visCPU[k + 3] / 255) * (visCPU[k + 1] / 255) * (0.5 + 0.5 * visCPU[k + 2] / 255);
+  }
+  function adapt(camera, dt) {
+    const want = WL.adaptEV * Math.min(1, Math.max(0, (0.85 - openAt(camera.position.x, camera.position.z)) / 0.5));
+    ev += (want - ev) * (1 - Math.exp(-dt / WL.adaptTime));
+    renderer.toneMappingExposure = light.LOOK.exposure * Math.pow(2, ev);
+    return ev;
+  }
   refresh();
-  light.onTime = refresh;
-  return { refresh, visRT, groundRT, map, textures: { height: hTex, crown: cTex, albedo: aTex } };
+  readVis();
+  light.onTime = () => { refresh(); readVis(); };
+  return { refresh, adapt, visRT, groundRT, map, textures: { height: hTex, crown: cTex, albedo: aTex } };
 }

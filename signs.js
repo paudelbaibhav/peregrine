@@ -116,7 +116,11 @@ export function buildSignMeshes(THREE, signs, base = 0) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return (textures[key] = t);
   };
-  const postGeo = new THREE.CylinderGeometry(0.06, 0.06, 6.4, 8);
+  // the post runs from 3.1 m into the bank up to just past the board's bottom edge, behind the board (it holds the
+  // board from behind; nothing of it shows above the triangle's base or in front of the face)
+  const POST = { below: 3.1, overlap: 0.1, behind: 0.09 };
+  const postLen = POST.below + BOARD.bottom + POST.overlap;
+  const postGeo = new THREE.CylinderGeometry(0.06, 0.06, postLen, 8);
   const postMat = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.6, metalness: 0.6 });
   const shape = boardShape(), lowY = Math.min(...shape.pos.map((q) => q[1]));
   const boardGeo = new THREE.BufferGeometry();
@@ -126,7 +130,8 @@ export function buildSignMeshes(THREE, signs, base = 0) {
   const backMat = new THREE.MeshStandardMaterial({ color: 0x9a9da0, roughness: 0.7, metalness: 0.4, side: THREE.BackSide });
   for (const sg of signs) {
     const post = new THREE.Mesh(postGeo, postMat);
-    post.position.set(sg.x, sg.h - base + 0.1, -sg.y);       // up to 3.3 m above the road, 3.1 m into the bank below
+    const turn = boardTurn(sg.heading);                      // the board faces (sin a, 0, cos a): the post stands behind it
+    post.position.set(sg.x - Math.sin(turn) * POST.behind, sg.h - base - POST.below + postLen / 2, -sg.y - Math.cos(turn) * POST.behind);
     post.castShadow = true; post.receiveShadow = true;
     group.add(post);
     const face = new THREE.Mesh(boardGeo, new THREE.MeshStandardMaterial({ map: tex(sg.kind, sg.dir), roughness: 0.45, alphaTest: 0.5 }));

@@ -24,8 +24,8 @@ import { buildWorldMap, blocksFromHouses, crownsFromTrees } from './worldmap.js'
 import { createWorldLight, wlUniforms } from './worldlight.js';
 const hazeUniformsDebug = (n) => { wlUniforms.wlDebug.value = n; };
 import { createSSAO } from './ssao.js';
-import { createReflections } from './reflect.js';
-import { CELL, cellTrees } from './vegplace.js';
+import { createReflections, REFLECT } from './reflect.js';
+import { CELL, FAR_LIMIT, cellTrees } from './vegplace.js';
 
 const SPEC = MX5_ND2;
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
@@ -108,15 +108,24 @@ let worldLight = null, ssao = null, reflections = null;
 if (POLISH) {
   const t0 = performance.now();
   const B = baked.meta.bounds, trees = [];
-  if (veg) for (let i = Math.floor(B.minX / CELL); i <= Math.floor(B.maxX / CELL); i++)
-    for (let j = Math.floor(B.minY / CELL); j <= Math.floor(B.maxY / CELL); j++) trees.push(...cellTrees(veg.world, i, j, veg.seed));
+  // every tree of the map (the same cell-by-cell placement the trees are drawn from), only in cells near the track:
+  // nothing grows further than vegplace.js' FAR_LIMIT from the road
+  const near = new Set(), R = Math.ceil((FAR_LIMIT + CELL) / CELL);
+  for (let k = 0; k < track.points.length; k += 24) {
+    const ci = Math.floor(track.points[k].x / CELL), cj = Math.floor(track.points[k].y / CELL);
+    for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) if ((i - ci) ** 2 + (j - cj) ** 2 <= R * R) near.add(i * 4096 + j);
+  }
+  if (veg) for (const key of near) { const i = Math.round(key / 4096), j = key - i * 4096; trees.push(...cellTrees(veg.world, i, j, veg.seed)); }
+  const t1 = performance.now();
   const map = buildWorldMap({ bounds: B, BASE, heightAt: baked.heightAt, road: track.points,
     blocks: houses ? blocksFromHouses(houses.plan, houses.kit, BASE) : [],
     crowns: veg ? crownsFromTrees(trees, veg.world.variants) : [], ground: veg ? veg.world.ground : null });
+  const t2 = performance.now();
   worldLight = createWorldLight({ renderer, light, map });
   ssao = createSSAO(renderer);
   ssao.setSkip(scene.children.filter((o) => o === light.sky || /^tree-.*(leaves|far|card)|^tree-grass|^water-/.test(o.name)));
   if (['depth', 'ground', 'road', 'houses'].includes(params.get('pass'))) ssao.state.on = false;
+  if (params.get('carfaces')) REFLECT.carFaces = Math.max(1, Math.min(6, +params.get('carfaces')));
   reflections = createReflections({ renderer, scene, light });
   reflections.setSkip(scene.children.filter((o) => /^tree-grass|^water-spray/.test(o.name)));
   if (water) {   // the river's reflection, captured at the middle of the crossing (trees there loaded first)
@@ -124,7 +133,7 @@ if (POLISH) {
     if (veg) veg.update(mid.x, mid.y, true);
     reflections.attachWater(water.material, new THREE.Vector3(mid.x, mid.h - BASE + 1.2, -mid.y));
   }
-  console.log(`polish lighting: world map ${map.nx} x ${map.ny}, ${trees.length} trees, ready in ${Math.round(performance.now() - t0)} ms`);
+  console.log(`polish lighting: world map ${map.nx} x ${map.ny}, ${trees.length} trees, ready in ${Math.round(performance.now() - t0)} ms (trees ${Math.round(t1 - t0)}, maps ${Math.round(t2 - t1)})`);
 }
 if (params.get('ldebug')) hazeUniformsDebug(+params.get('ldebug'));
 window.__worldLight = worldLight; window.__ssao = ssao; window.__reflections = reflections;
@@ -349,7 +358,10 @@ function countFrame(now, dtMs) {
 }
 
 // ---------- one frame's drawing: AO first (it needs this frame's depth), then the picture, then the car's reflection
+let lastDraw = performance.now();
 function drawFrame() {
+  const t = performance.now(), dt = SHOT ? 10 : Math.min(0.25, (t - lastDraw) / 1000); lastDraw = t;
+  if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) worldLight.adapt(camera, dt);
   if (ssao) { const om = scene.overrideMaterial; ssao.render(scene, camera); scene.overrideMaterial = om; }
   renderer.render(scene, camera);
   if (reflections) reflections.updateCar();
