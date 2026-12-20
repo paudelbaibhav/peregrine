@@ -1,0 +1,85 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>tree bench</title>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script>
+</head><body style="margin:0">
+<script type="module">
+// Tree loading bench (tools/tree_bench.mjs opens this page): drives a camera round the lap at a set speed,
+// times every tree update, finds how close a flat tree card gets before it turns into a full tree, and
+// counts what the GPU is asked to draw (triangles, draw calls, shadow passes included) at fixed spots.
+// Hardware-free numbers, so a before/after comparison holds on any machine.
+import * as THREE from 'three';
+import { createLight } from '../light.js';
+import { makeTrack } from '../track.js';
+import { loadBakedTerrain } from '../terrain.js';
+import { loadVegetation } from '../vegetation.js';
+import { BASE } from '../trackmesh.js';
+const q = new URLSearchParams(location.search);
+const SPEED = +(q.get('kmh') || 108) / 3.6, FPS = 60;
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setPixelRatio(1); renderer.setSize(480, 270); document.body.appendChild(renderer.domElement);
+renderer.info.autoReset = false;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 480 / 270, 0.1, 80000);
+const light = createLight(renderer, scene);
+const track = makeTrack();
+const baked = await loadBakedTerrain('../terrain/');
+for (const m of baked.meshes) scene.add(m);
+const tLoad = performance.now();
+// the page's own folder is tools/, so point the tree and terrain files one level up
+const veg = await loadVegetation({ scene, track, baked, dir: './vegetation/' });
+const loadMs = performance.now() - tLoad;
+const P = track.points, n = P.length, L = track.length || P[n - 1].s;
+const at = (s) => { const k = Math.floor(((s % L) + L) % L / L * n) % n; return P[k]; };
+function place(s) {           // the chase camera: 6.8 m behind the car, 2.3 m up, looking at it
+  const p = at(s), c = Math.cos(p.heading), sn = Math.sin(p.heading);
+  const cx = p.x, cy = p.y, h = p.h - BASE;
+  camera.position.set(cx - c * 6.8, h + 2.3, -(cy - sn * 6.8));
+  const gh = baked.heightAt(camera.position.x, -camera.position.z) - BASE + 1;
+  if (camera.position.y < gh) camera.position.y = gh;
+  camera.lookAt(cx, h + 0.9, -cy); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+}
+// the closest tree that is drawn as a flat card (at more than half strength) to the camera
+function closestCard() {
+  let best = Infinity; const cx = camera.position.x, cz = camera.position.z;
+  for (const k of veg.kinds) for (const im of (k.cards || [k.far])) {
+    const a = im.instanceMatrix.array, f = im.geometry.getAttribute('pgFade');
+    for (let i = 0; i < im.count; i++) {
+      if (f && f.getY(i) - f.getX(i) < 0.5) continue;
+      const d = Math.hypot(a[i * 16 + 12] - cx, a[i * 16 + 14] - cz); if (d < best) best = d;
+    }
+  }
+  return best;
+}
+const t0 = performance.now(); place(0); veg.update(camera.position.x, -camera.position.z, true, camera);
+const firstMs = performance.now() - t0;
+const times = [], cards = [];
+const frames = Math.round(L / SPEED * FPS);
+for (let f = 1; f <= frames; f++) {
+  place(f * SPEED / FPS);
+  const a = performance.now(); veg.update(camera.position.x, -camera.position.z, false, camera); times.push(performance.now() - a);
+  if (f % 15 === 0) cards.push({ s: Math.round(f * SPEED / FPS), d: closestCard() });
+}
+times.sort((x, y) => x - y);
+const pct = (p) => times[Math.min(times.length - 1, Math.floor(times.length * p))];
+const spots = [];
+for (const s of [1000, 1300, 1800, 2200, 2600, 3000, 3300, 3550]) {
+  place(s); veg.update(camera.position.x, -camera.position.z, true, camera);
+  for (let k = 0; k < 3; k++) veg.update(camera.position.x, -camera.position.z, false, camera);
+  light.update(camera, 100);
+  renderer.info.reset(); renderer.render(scene, camera);
+  let treeTris = 0;
+  scene.traverse((o) => { if (o.isInstancedMesh && o.visible && /^tree-(?!rock|grass)/.test(o.name) && !/-far$|-card/.test(o.name))
+    treeTris += o.count * (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  const tris = renderer.info.render.triangles, calls = renderer.info.render.calls;
+  // the same frame without the trees (full and cards), then without the grass: what each costs
+  const without = (re) => { const hid = []; scene.traverse((o) => { if (o.isMesh && re.test(o.name) && o.visible) { o.visible = false; hid.push(o); } });
+    renderer.info.reset(); renderer.render(scene, camera); for (const o of hid) o.visible = true; return renderer.info.render.triangles; };
+  spots.push({ s, section: at(s).section, tris, calls, treeTris: tris - without(/^tree-(?!rock|grass)/), grassTris: tris - without(/^tree-grass/),
+    fullTreeTrisListed: Math.round(treeTris) });
+}
+cards.sort((a, b) => a.d - b.d);
+window.__bench = { loadMs: Math.round(loadMs), firstUpdateMs: Math.round(firstMs), frames,
+  updateMs: { median: +pct(0.5).toFixed(2), p99: +pct(0.99).toFixed(2), max: +times[times.length - 1].toFixed(2),
+    over4: times.filter((t) => t > 4).length, over8: times.filter((t) => t > 8).length },
+  closestCard: cards.slice(0, 5), spots };
+</script></body></html>

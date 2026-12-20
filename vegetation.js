@@ -3,20 +3,49 @@
 // Each tree kind was made in Blender by Infinigen and cut down for the browser (tools/vegetation/bake_tree.py):
 // a light trunk and leaf cards (about 9k triangles) for trees close by, and 8 pictures of the full tree from
 // round about (an "imposter") for trees far away, drawn as one flat card turned to face the camera.
-// Where trees stand comes from vegplace.js, cell by cell, only for cells near the car.
-//   near:  0 .. NEAR m   full trees, instanced, casting shadows
-//   far:   NEAR .. FAR m imposter cards, instanced, no shadows
+// Where trees stand comes from vegplace.js, cell by cell, only for cells near the car; which cells are worked out
+// when, and which tree is drawn how, comes from vegstream.js (the Dec 20 loading fix).
+//   0 .. NEAR m               full trees, instanced; those within SHADOW_R cast shadows; skipped out of view
+//   NEAR .. NEAR + FADE m     full tree and card dissolve into each other (a screen dither), so nothing pops
+//   NEAR + FADE .. FAR m      imposter cards, instanced, no shadows, thinning out over the last FAR_FADE metres
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CELL, roadIndex, splatSampler, cellTrees, vistas, cellRocks, cellPebbles } from './vegplace.js';
+import { roadIndex, splatSampler, vistas } from './vegplace.js';
+import { createStream, NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R } from './vegstream.js';
 import { BASE } from './trackmesh.js';
 import { readPNG, inflateBrowser } from './pngread.js';
 import { LOOK } from './light.js';
 import { makeGrass } from './grass.js';
 
-export const NEAR = 90, FAR = 650;
-export const ROCK_NEAR = 120, ROCK_FAR = 400, PEBBLE_R = 60;   // m: full stones, light stones, pebbles
-const MAXN = { near: 1500, far: 6000 };     // per tree variant
+export { NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R };
+const MAXN = { close: 600, mid: 900, card: 1200, far: 6000 };     // per tree variant
+
+// The dissolve between a full tree and its card: each instance carries pgFade = (full share, card limit).
+// A full tree keeps a pixel where a fixed screen pattern is below its full share; a card keeps the pixels where
+// the pattern is at or above the full share (and below its limit, which thins far cards out). The two together
+// cover each pixel once, so a tree never doubles up or blinks while it changes over.
+const DITHER = 'float pgDither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));';
+function addDither(sh, card) {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec2 pgFade;\nvarying vec2 vPgFade;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vPgFade = pgFade;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec2 vPgFade;')
+    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  { ${DITHER}
+    ${card ? 'if (pgDither < vPgFade.x || pgDither >= vPgFade.y) discard;' : 'if (pgDither >= vPgFade.x) discard;'} }`);
+}
+// an instanced mesh's own per-instance pgFade, sharing the source geometry's vertex data (one copy on the GPU)
+function withFade(src, n, fade) {
+  const g = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(src.attributes)) g.setAttribute(k, a);
+  if (src.index) g.setIndex(src.index);
+  g.setAttribute('pgFade', fade || new THREE.InstancedBufferAttribute(new Float32Array(2 * n), 2));
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
+  return g;
+}
+// upload only the part of an instance buffer in use (the buffers are sized for the busiest spot)
+function used(attr, count) { attr.clearUpdateRanges(); attr.addUpdateRange(0, Math.max(1, count) * attr.itemSize); attr.needsUpdate = true; }
 
 async function pixelsOf(url) {
   const r = await fetch(url);
@@ -56,6 +85,7 @@ function imposterMaterial(tex, views, tint = [1, 1, 1]) {
   m.onBeforeCompile = (sh) => {
     THREE.Material.prototype.onBeforeCompile.call(m, sh);     // keeps the haze (light.js) on these cards
     addLeafLight(sh);
+    addDither(sh, true);
     sh.uniforms.pgViews = { value: views };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float pgViews;')
@@ -78,7 +108,7 @@ function imposterMaterial(tex, views, tint = [1, 1, 1]) {
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
   transformedNormal = normalize((viewMatrix * vec4(normalize(vec3(cameraPosition.x - (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).x, 0.0, cameraPosition.z - (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).z)) * 0.6 + vec3(0.0, 0.8, 0.0), 0.0)).xyz);`);
   };
-  m.customProgramCacheKey = () => 'pg-imposter';
+  m.customProgramCacheKey = () => 'pg-imposter-dither';
   return m;
 }
 
@@ -95,19 +125,32 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
     grass = await makeGrass({ scene, meta: baked.meta, near, splatA: pa, splatB: pb, road: world.road, dir });
   }
   const loader = new GLTFLoader(), texLoader = new THREE.TextureLoader();
-  const kinds = [];
-  for (const v of man.variants) {
-    const [gltf, imp] = await Promise.all([loader.loadAsync(dir + v.glb), texLoader.loadAsync(dir + v.imposter)]);
+  // every tree file at once (they used to load one after another), kept in the list's order
+  const rocksOn = new URLSearchParams(globalThis.location?.search || '').get('rocks') !== 'off';   // ?rocks=off: no stones (the stone eye compares)
+  const [treeFiles, rman] = await Promise.all([
+    Promise.all(man.variants.map((v) => Promise.all([loader.loadAsync(dir + v.glb), texLoader.loadAsync(dir + v.imposter)]))),
+    rocksOn ? fetch(dir + 'rocks.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null,
+  ]);
+  const rockFiles = rman ? Promise.all(rman.variants.map((v) => loader.loadAsync(dir + v.glb))) : null;   // the stones load while the trees are set up
+  const kinds = [], bufs = [];
+  man.variants.forEach((v, g) => {
+    const [gltf, imp] = treeFiles[g];
     imp.colorSpace = THREE.SRGBColorSpace; imp.anisotropy = 4;
-    const parts = [];
+    // full trees come in two sets that share one material per part: close ones (cast shadows) and the rest
+    const band = (n, shadow, label) => ({ n, shadow, label, mat: new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16),
+      col: new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3), fade: new THREE.InstancedBufferAttribute(new Float32Array(2 * n), 2), meshes: [] });
+    const bands = { close: band(MAXN.close, true, 'near'), mid: band(MAXN.mid, false, 'mid') };
     gltf.scene.traverse((o) => {
       if (!o.isMesh) return;
       const leaf = /leaves/.test(o.name) || o.material.alphaTest > 0 || o.material.transparent;
       const m = o.material;
       if (leaf) {
         m.alphaTest = 0.5; m.transparent = false; m.side = THREE.DoubleSide; m.color.setRGB(...(v.tint || [1, 1, 1]));
-        m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addLeafLight(sh); };
-        m.customProgramCacheKey = () => 'pg-leaf';
+        m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addLeafLight(sh); addDither(sh, false); };
+        m.customProgramCacheKey = () => 'pg-leaf-dither';
+      } else {
+        m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addDither(sh, false); };
+        m.customProgramCacheKey = () => 'pg-trunk-dither';
       }
       m.roughness = 0.85; m.metalness = 0;
       o.updateWorldMatrix(true, false);
@@ -120,28 +163,36 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
         for (let i = 0; i < P.count; i++) { t.set(P.getX(i) - c.x, (P.getY(i) - c.y) * 0.8 + 0.3, P.getZ(i) - c.z).normalize(); N.setXYZ(i, t.x, t.y, t.z); }
         N.needsUpdate = true;
       }
-      const im = new THREE.InstancedMesh(geo, m, MAXN.near);
-      im.userData.leaf = leaf; if (leaf) im.setColorAt(0, new THREE.Color(1, 1, 1));
-      im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'tree-' + v.id + (leaf ? '-leaves' : '-trunk');
-      scene.add(im); parts.push(im);
+      for (const b of Object.values(bands)) {
+        const im = new THREE.InstancedMesh(withFade(geo, b.n, b.fade), m, b.n);
+        im.instanceMatrix = b.mat; if (leaf) im.instanceColor = b.col;   // all parts of a tree share one matrix (one upload)
+        im.userData.leaf = leaf; im.count = 0; im.castShadow = b.shadow; im.receiveShadow = true; im.frustumCulled = false;   // (vegstream.js skips trees out of view itself)
+        im.name = 'tree-' + v.id + (leaf ? '-leaves' : '-trunk') + (b.label === 'near' ? '' : '-' + b.label);
+        scene.add(im); b.meshes.push(im);
+      }
     });
     const card = new THREE.PlaneGeometry(v.side, v.side); card.translate(0, v.centerZ, 0);
-    const far = new THREE.InstancedMesh(card, imposterMaterial(imp, v.views, v.tint), MAXN.far);
-    far.setColorAt(0, new THREE.Color(1, 1, 1));
-    far.count = 0; far.frustumCulled = false; far.castShadow = false; far.receiveShadow = false; far.name = 'tree-' + v.id + '-far';
-    scene.add(far);
-    const k = { ...v, parts, far };
+    const cardMat = imposterMaterial(imp, v.views, v.tint);
+    const makeCards = (n, name) => {
+      const im = new THREE.InstancedMesh(withFade(card, n), cardMat, n);
+      im.setColorAt(0, new THREE.Color(1, 1, 1));
+      im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.name = name;
+      scene.add(im); return im;
+    };
+    const far = makeCards(MAXN.far, 'tree-' + v.id + '-far'), dcard = makeCards(MAXN.card, 'tree-' + v.id + '-card');
+    const view = (im, max) => ({ mat: im.instanceMatrix.array, col: im.instanceColor.array, fade: im.geometry.attributes.pgFade.array, max, count: 0, im });
+    const bview = (b) => ({ mat: b.mat.array, col: b.col.array, fade: b.fade.array, max: b.n, count: 0, band: b });
+    bufs.push({ far: view(far, MAXN.far), card: view(dcard, MAXN.card), close: bview(bands.close), mid: bview(bands.mid) });
+    const k = { ...v, parts: bands.close.meshes, mid: bands.mid.meshes, far, cards: [far, dcard] };
     (world.variants[v.kind] ||= []).push(k); kinds.push(k);
-  }
+  });
 
   // layer 4c: stones (rocks.json, Infinigen boulders cut down by tools/vegetation/bake_rock.py). Each rock file
   // holds a ~500-triangle stone and a ~100-triangle one; the light one serves far stones and the pebbles.
   const rockKinds = [];
-  let rman = null;
-  if (new URLSearchParams(globalThis.location?.search || '').get('rocks') !== 'off')   // ?rocks=off: no stones (the stone eye compares)
-    try { const r = await fetch(dir + 'rocks.json'); if (r.ok) rman = await r.json(); } catch { rman = null; }
-  for (const v of (rman ? rman.variants : [])) {
-    const gltf = await loader.loadAsync(dir + v.glb);
+  const rockGltfs = rockFiles ? await rockFiles : [];
+  for (const [ri, v] of (rman ? rman.variants : []).entries()) {
+    const gltf = rockGltfs[ri];
     const meshes = {};
     gltf.scene.traverse((o) => { if (o.isMesh) { o.updateWorldMatrix(true, false); meshes[/pebble/.test(o.name) ? 'small' : 'big'] = o; } });
     const make = (o, n, shadow, label, shade = 1) => {
@@ -167,41 +218,40 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
   }
   world.rocks = rockKinds;
   const STILL = new URLSearchParams(globalThis.location?.search || '').has('view');   // snapshots: no wind, so two shots of a spot match
-  const rcache = new Map(), pcache = new Map(), EU = new THREE.Euler();
+  const EU = new THREE.Euler();
+  const stream = createStream({ world, seed: man.seed || 1, variants: man.variants, base: BASE, bufs, rocks: rockKinds.length > 0 });
 
-  // cells near the car, cached so a cell is worked out once while it stays in range
-  const cache = new Map();
-  let lastCell = null;
-  const COL = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  function update(x, y, force = false) {
+  // is a sphere (plan x, y; height h in the scene; radius r) in the camera's view
+  const frustum = new THREE.Frustum(), PV = new THREE.Matrix4(), SPH = new THREE.Sphere();
+  const inView = (x, y, h, r) => { SPH.center.set(x, h, -y); SPH.radius = r; return frustum.intersectsSphere(SPH); };
+  // the sun (light.js), for where tree shadows fall
+  let sunLight = null; scene.traverse((o) => { if ((o.isSunLight || o.isDirectionalLight) && o.castShadow) sunLight = o; });
+  const SUN = { dx: 0, dy: 0, len: 0 }, SD = new THREE.Vector3();
+  function sunNow() {
+    if (!sunLight) return null;
+    SD.copy(sunLight.position); if (sunLight.target) SD.sub(sunLight.target.position); SD.normalize();   // towards the sun (scene axes: x east, z south)
+    const g = Math.hypot(SD.x, SD.z); if (SD.y <= 0.05) return null;
+    SUN.dx = -SD.x / g; SUN.dy = SD.z / g; SUN.len = Math.min(3, g / SD.y); return SUN;   // shadows fall away from the sun
+  }
+
+  const COL = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3();
+  // (x, y): the camera in plan metres (east, north). camera: for skipping trees out of view (left out: draw all).
+  function update(x, y, force = false, camera = null) {
     if (grass) grass.update(STILL ? 0 : performance.now() / 1000);
-    const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), key = ci + ',' + cj;
-    if (!force && key === lastCell) return; lastCell = key;
-    const R = Math.ceil(FAR / CELL) + 1, keep = new Set();
-    for (const k of kinds) { for (const p of k.parts) p.count = 0; k.far.count = 0; }
-    let nNear = 0, nFar = 0;
-    for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
-      const dx = (i + 0.5) * CELL - x, dy = (j + 0.5) * CELL - y, dc = Math.hypot(dx, dy);
-      if (dc > FAR + CELL) continue;
-      const kk = i + ',' + j; keep.add(kk);
-      let L = cache.get(kk); if (!L) { L = cellTrees(world, i, j, man.seed || 1); cache.set(kk, L); }
-      for (const t of L) {
-        const d = Math.hypot(t.x - x, t.y - y); if (d > FAR) continue;
-        const k = world.variants[t.kind][t.v];
-        Q.setFromAxisAngle(UP, t.yaw); P.set(t.x, t.z - BASE - 0.1, -t.y); SC.setScalar(t.scale * (k.scale || 1));
-        M.compose(P, Q, SC);
-        // each tree a little different in leaf colour (age, light, dust), fixed by its place
-        const vr = ((Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1 + 1) % 1;
-        COL.setRGB(0.82 + 0.3 * vr, 0.86 + 0.22 * vr, 0.8 + 0.3 * ((vr * 7.3) % 1));
-        if (d < NEAR) { if (k.parts[0].count < MAXN.near) { for (const p of k.parts) { p.setMatrixAt(p.count, M); if (p.userData.leaf) p.setColorAt(p.count, COL); p.count++; } nNear++; } }
-        else if (k.far.count < MAXN.far) { k.far.setMatrixAt(k.far.count, M); k.far.setColorAt(k.far.count, COL); k.far.count++; nFar++; }
+    if (camera) { camera.updateMatrixWorld(); PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(PV); }
+    const st = stream.frame(x, y, { force, inView: camera ? inView : null, sun: camera ? sunNow() : null });
+    for (const B of bufs) {
+      if (st.rebuilt) { const im = B.far.im; im.count = B.far.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
+      { const im = B.card.im; im.count = B.card.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
+      for (const V of [B.close, B.mid]) {
+        const b = V.band; for (const im of b.meshes) im.count = V.count;
+        used(b.mat, V.count); used(b.col, V.count); used(b.fade, V.count);
       }
     }
-    for (const kk of cache.keys()) if (!keep.has(kk)) cache.delete(kk);
-    // stones and pebbles, the same way
-    if (rockKinds.length) {
+    stats.near = st.near; stats.far = st.far + st.cards; stats.queued = st.queued; stats.culled = st.culled;
+    // stones and pebbles: refilled when the camera enters a new cell or new stone cells are ready (only the part in use is uploaded)
+    if (rockKinds.length && st.rocksDirty) {
       for (const k of rockKinds) { k.near.count = 0; k.far.count = 0; k.pebbles.count = 0; }
-      const RR = Math.ceil(ROCK_FAR / CELL) + 1, rkeep = new Set(), pkeep = new Set();
       const put = (im, t, sink) => {
         EU.set(t.tilt, t.yaw, t.tilt * 0.6); Q.setFromEuler(EU);
         P.set(t.x, t.z - BASE - sink, -t.y); SC.setScalar(t.scale); M.compose(P, Q, SC);
@@ -209,37 +259,23 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
         COL.setRGB(0.8 + 0.35 * vr, 0.8 + 0.33 * vr, 0.8 + 0.3 * vr);
         im.setMatrixAt(im.count, M); im.setColorAt(im.count, COL); im.count++;
       };
-      for (let i = ci - RR; i <= ci + RR; i++) for (let j = cj - RR; j <= cj + RR; j++) {
-        const dc = Math.hypot((i + 0.5) * CELL - x, (j + 0.5) * CELL - y);
-        if (dc > ROCK_FAR + CELL) continue;
-        const kk = i + ',' + j; rkeep.add(kk);
-        let L = rcache.get(kk); if (!L) { L = cellRocks(world, i, j, man.seed || 1); rcache.set(kk, L); }
-        for (const t of L) {
-          const d = Math.hypot(t.x - x, t.y - y); if (d > ROCK_FAR) continue;
-          const k = rockKinds[t.v], sink = 0.12 * t.scale * (k.size ? k.size[2] : 1.5);   // bury the stone's foot a little, so it sits in the ground
-          if (d < ROCK_NEAR) { if (k.near.count < 800) put(k.near, t, sink); } else if (k.far.count < 2500) put(k.far, t, sink);
-        }
-        if (dc > PEBBLE_R + CELL) continue;
-        pkeep.add(kk);
-        let Lp = pcache.get(kk); if (!Lp) { Lp = cellPebbles(world, i, j, man.seed || 1); pcache.set(kk, Lp); }
-        for (const t of Lp) {
-          if (Math.hypot(t.x - x, t.y - y) > PEBBLE_R) continue;
-          const k = rockKinds[t.v]; if (k.pebbles.count < 4000) put(k.pebbles, t, 0.2 * t.scale * (k.size ? k.size[2] : 1.5));
-        }
+      for (const L of stream.cells('rocks').values()) for (const t of L) {
+        const d = Math.hypot(t.x - x, t.y - y); if (d > ROCK_FAR) continue;
+        const k = rockKinds[t.v], sink = 0.12 * t.scale * (k.size ? k.size[2] : 1.5);   // bury the stone's foot a little, so it sits in the ground
+        if (d < ROCK_NEAR) { if (k.near.count < 800) put(k.near, t, sink); } else if (k.far.count < 2500) put(k.far, t, sink);
       }
-      for (const kk of rcache.keys()) if (!rkeep.has(kk)) rcache.delete(kk);
-      for (const kk of pcache.keys()) if (!pkeep.has(kk)) pcache.delete(kk);
+      for (const Lp of stream.cells('pebbles').values()) for (const t of Lp) {
+        if (Math.hypot(t.x - x, t.y - y) > PEBBLE_R) continue;
+        const k = rockKinds[t.v]; if (k.pebbles.count < 4000) put(k.pebbles, t, 0.2 * t.scale * (k.size ? k.size[2] : 1.5));
+      }
       let nr = 0, np = 0;
       for (const k of rockKinds) for (const im of [k.near, k.far, k.pebbles]) {
-        im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+        used(im.instanceMatrix, im.count); used(im.instanceColor, im.count);
         if (im === k.pebbles) np += im.count; else nr += im.count;
       }
       stats.rocks = nr; stats.pebbles = np;
     }
-    for (const k of kinds) { for (const p of k.parts) { p.instanceMatrix.needsUpdate = true; if (p.instanceColor) p.instanceColor.needsUpdate = true; }
-      k.far.instanceMatrix.needsUpdate = true; k.far.instanceColor.needsUpdate = true; }
-    stats.near = nNear; stats.far = nFar;
   }
   const stats = { near: 0, far: 0 };
-  return { update, stats, world, kinds, grass, seed: man.seed || 1 };
+  return { update, stats, world, kinds, grass, stream, seed: man.seed || 1 };
 }
