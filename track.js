@@ -326,13 +326,59 @@ export function trackStep(track, car, input, dt, state) {
       state.hitWall = vn;
     }
   }
-  const loc3 = over > 0 ? locate(track, car.x, car.y, loc2.i) : loc2;
-  const g3 = over > 0 ? groundAt(track, loc3) : g;
+  // tree trunks and big stones (track.solids, set by the game once the trees are loaded; see solids.js)
+  state.hitSolid = track.solids ? hitSolids(car, track.solids) : 0;
+  const moved = over > 0 || !!track.solids;          // (a push off a trunk moves the car too)
+  const loc3 = moved ? locate(track, car.x, car.y, loc2.i) : loc2;
+  const g3 = moved ? groundAt(track, loc3) : g;
   state.hint = loc3.i; state.s = loc3.s; state.d = loc3.d;
   state.z = g3.height; state.load = env.load; state.surface = Math.abs(loc3.d) > g3.width / 2 ? 'verge' : g3.surface;
   state.section = g3.section; state.ground = g3; state.loc = loc3;
   car.z = g3.height;
   return state;
+}
+
+// ---------------------------------------------------------------- solid things: tree trunks and big stones
+// track.solids, when set, is a function (x, y, reach) -> [{x, y, r}]: the circles of every trunk and big stone within
+// `reach` metres (solids.js works them out from the same placement the trees and stones are drawn from).
+// The car is its body box (CAR_HALF). Where the box overlaps a circle, the car is pushed back out, and the motion of
+// the touching corner into the obstacle is stopped by an impulse on the car as a rigid body: a hit square on stops
+// the car (a tree doesn't give), a hit on one corner also turns it, and scraping past costs speed (friction).
+export const SOLID_HIT = { bounce: 0.1, friction: 0.5 };
+export function hitSolids(car, solids) {
+  const L = CAR_HALF.length, W = CAR_HALF.width, m = car.spec.mass, Iz = car.Iz;
+  let worst = 0;
+  for (const o of solids(car.x, car.y, L + 1.5)) {
+    const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
+    const dx = o.x - car.x, dy = o.y - car.y;
+    const lx = dx * c + dy * s, ly = -dx * s + dy * c;             // the obstacle's centre in the car's frame (forward, left)
+    const qx = Math.max(-L, Math.min(L, lx)), qy = Math.max(-W, Math.min(W, ly));   // nearest point of the body
+    let nx, ny, pen;                                               // normal (car frame) from the obstacle to the car
+    const ex = qx - lx, ey = qy - ly, d = Math.hypot(ex, ey);
+    if (d > 1e-6) { if (d >= o.r) continue; nx = ex / d; ny = ey / d; pen = o.r - d; }
+    else {                                                         // centre inside the body: out the nearest side
+      const px = L - Math.abs(lx), py = W - Math.abs(ly);
+      if (px < py) { nx = -Math.sign(lx) || -1; ny = 0; pen = px + o.r; } else { nx = 0; ny = -Math.sign(ly) || -1; pen = py + o.r; }
+    }
+    const wx = nx * c - ny * s, wy = nx * s + ny * c;             // the normal in the world
+    car.x += wx * pen; car.y += wy * pen;
+    // velocity of the touching point, world frame: the body's motion plus its turning
+    const ax = qx * c - qy * s, ay = qx * s + qy * c;             // arm from the centre of the car to the touching point
+    let vx = car.vx * c - car.vy * s, vy = car.vx * s + car.vy * c, w = car.r;
+    const pvx = vx - w * ay, pvy = vy + w * ax, vn = pvx * wx + pvy * wy;
+    if (vn >= 0) continue;                                         // already moving apart
+    const an = ax * wy - ay * wx;
+    const jn = -(1 + SOLID_HIT.bounce) * vn / (1 / m + an * an / Iz);
+    // friction along the obstacle, up to friction x the push, never reversing the slide
+    let tx = pvx - vn * wx, ty = pvy - vn * wy; const tl = Math.hypot(tx, ty);
+    let jt = 0;
+    if (tl > 1e-6) { tx /= tl; ty /= tl; const at = ax * ty - ay * tx; jt = Math.min(SOLID_HIT.friction * jn, tl / (1 / m + at * at / Iz)); }
+    const jx = jn * wx - jt * tx, jy = jn * wy - jt * ty;
+    vx += jx / m; vy += jy / m; w += (ax * jy - ay * jx) / Iz;
+    car.vx = vx * c + vy * s; car.vy = -vx * s + vy * c; car.r = w;
+    worst = Math.max(worst, -vn);
+  }
+  return worst;
 }
 
 // Place a car on the grid: `back` metres behind the start/finish line, `side` metres left of centre.
@@ -342,5 +388,5 @@ export function placeOnGrid(track, car, back = 20, side = 0) {
   car.x = p.x - Math.sin(p.heading) * side; car.y = p.y + Math.cos(p.heading) * side; car.yaw = p.heading;
   const loc = locate(track, car.x, car.y, i), g = groundAt(track, loc);
   car.z = g.height;
-  return { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, loc, hitWall: 0 };
+  return { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, loc, hitWall: 0, hitSolid: 0 };
 }

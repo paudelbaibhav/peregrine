@@ -96,3 +96,22 @@ Each line: the case, then what a real car does.
 67. **Hill start**: full throttle pulls the car away uphill from a stop
 68. **Gravity**: coasting slows the car uphill and speeds it up downhill
 69. **Banked turns lean the right way**: gravity helps pull the car into the turn
+
+## Tree trunks and big stones are solid (test/solids.mjs)
+
+Added Dec 20 2026. The car is its body box; trunks and stones are circles worked out from the same placement the
+trees and stones are drawn from (`solids.js`), with sizes measured from the models (`tools/vegetation/solid_sizes.mjs`).
+Today every trunk and stone stands outside the walls and rails, so these matter once the walls open (open world).
+
+70. **Head-on into a tree at 100 km/h**: a tree does not give; the car stops at it and never passes through
+71. **Top speed into a tree, full throttle**: no passing through even at 200 km/h (240 physics steps a second)
+72. **Full throttle against a tree for 5 s**: the car stays in front of it, wheels spinning
+73. **Clipping a tree with one corner**: an off-centre hit swings the car round, as a real car spins off a post
+74. **Reversing into a big stone**: the car stops at it
+75. **Scraping along a row of trees**: costs speed, but the car keeps going (not a dead stop)
+76. **Every tree model and stone model has its solid size**: trunk radius at the foot, stone footprint
+77. **Every tree trunk you see is solid; bushes are not** (they bend)
+78. **Stones standing 0.4 m or more out of the ground are solid**: smaller stones and pebbles the car rolls over
+79. **No trunk or stone stands inside the walls**: nothing solid on the road or its verge
+80. **A real trunk from the map stops the car**: the real placement and sizes, hit for real
+81. **Looking up solids is cheap**: well under a millisecond, 240 times a second

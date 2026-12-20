@@ -13,6 +13,13 @@ checks (each 0-100)
             brown soil, grey rock; never bright green, never blue or purple (hue 25-95 degrees, low to middle saturation).
 
   python3 tools/ground_eye.py shots/
+  python3 tools/ground_eye.py --textures terrain/     the baked ground textures themselves (cells check)
+
+- cells:    (textures) a ground that should be natural (rock, grass) must not be cut up by closed outlines: cracks
+            that join into cells read as drawn tiles (the Dec 20 review of the old Voronoi rock). Dark thin lines are
+            found (black top-hat), short specks dropped, gaps along a crack bridged, then the closed cells counted
+            per texture tile: 0-1 is 100, 6 or more is 0. Gravel, soil and city ground are made of stones, clods and
+            setts, so they are listed but not scored.
 Needs numpy, Pillow, OpenCV.
 """
 import json, os, sys
@@ -56,6 +63,38 @@ def check(base):
         out['repeat'] = 100 - ramp(peak, 0.15, 0.5)
     return out, raw
 
+
+def cells(path):
+    """closed cells per tile in a ground texture (albedo PNG), and the share of it that is crack lines"""
+    from PIL import Image
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    L = a @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    n = L.shape[0]; k = max(5, n // 110) | 1
+    T = np.tile(L, (2, 2))                                   # the texture tiles: look across its edges too
+    hat = cv2.morphologyEx(T, cv2.MORPH_BLACKHAT, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    line = (hat > max(0.02, hat.mean() + 2.5 * hat.std())).astype(np.uint8)
+    num, lab, st, _ = cv2.connectedComponentsWithStats(line, connectivity=8)
+    keep = np.zeros(num, np.uint8); keep[1:] = st[1:, 4] > n * 0.03; line = keep[lab]
+    line = cv2.dilate(line, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3 * k, 3 * k)))
+    num, lab, st, _ = cv2.connectedComponentsWithStats((1 - line).astype(np.uint8), connectivity=4)
+    c = sum(1 for i in range(1, num) if st[i, 0] > 0 and st[i, 1] > 0 and st[i, 0] + st[i, 2] < 2 * n
+            and st[i, 1] + st[i, 3] < 2 * n and 0.002 * n * n < st[i, 4] < 0.3 * n * n)
+    return c / 4, float(line.mean())
+
+
+if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--textures':
+    folder = sys.argv[2] if len(sys.argv) > 2 else 'terrain'
+    tot = []
+    for g in ['grass', 'soil', 'rock', 'gravel', 'city']:
+        f = os.path.join(folder, g + '_albedo.png')
+        if not os.path.exists(f): continue
+        c, cover = cells(f)
+        scored = g in ('rock', 'grass')
+        s = 100 - ramp(c, 1, 6)
+        if scored: tot.append(s)
+        print(g, round(s) if scored else '(not scored)', {'cells_per_tile': c, 'line_cover': round(cover, 3)})
+    print('texture cells mean', round(sum(tot) / max(len(tot), 1), 1))
+    sys.exit(0)
 
 if __name__ == '__main__':
     folder = sys.argv[1] if len(sys.argv) > 1 else 'shots'

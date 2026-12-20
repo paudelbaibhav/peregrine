@@ -17,6 +17,7 @@
   #flags { font-size: 14px; margin-top: 4px; min-height: 18px; color: #ffd166; }
   #ground { font-size: 13px; opacity: .85; margin-top: 2px; }
   #help { position: fixed; left: 20px; top: 16px; color: #fff; font-size: 13px; line-height: 1.6; text-shadow: 0 1px 3px #0009; pointer-events: none; }
+  #fps { position: fixed; right: 16px; top: 12px; color: #fff; font: 600 14px ui-monospace, monospace; text-shadow: 0 1px 3px #0009; pointer-events: none; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font-size: 18px; text-shadow: 0 1px 3px #0009; }
 </style>
 <script type="importmap">
@@ -32,6 +33,7 @@
   <b>Left Shift</b> clutch (in manual + clutch)<br>
   <span id="gamemode">F: game mode (fullscreen, browser keys blocked)</span>
 </div>
+<div id="fps">-- fps</div>
 <div id="hud">
   <div id="speed">0<small>km/h</small></div>
   <div id="gear">D1</div>
