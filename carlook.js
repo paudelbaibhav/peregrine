@@ -10,6 +10,7 @@
 // Only looks; nothing here touches the physics.
 import * as THREE from 'three';
 import { glowOf } from './carfx.js';
+import { SCREEN, dropShape, DROPS } from './waterdrops.js';
 
 export const LOOK = { lowAO: 0.6, patch: 0.68, spot: 0.88, sag: 0.016, bulge: 0.35, dirt: 0.9, wetDark: 0.3, wetGloss: 0.65, glow: 9 };
 
@@ -50,6 +51,7 @@ export function createCarLook() {
     uDirt: { value: new THREE.Vector4(0, 0, 0, 0) },        // low, arch, rear, wet
     uDirtCol: { value: new THREE.Color(0.58, 0.5, 0.4) },
     uDrops: { value: new THREE.Vector2(0, 0) },              // water drops left on the paint: low panels, upper body
+    uDropShift: { value: new THREE.Vector2(0, 0) },          // how far the beads have been blown back (m): low, upper
   };
   const discs = [];
   let patch = null;
@@ -76,7 +78,7 @@ export function createCarLook() {
         }`;
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + flat)
         .replace('#include <project_vertex>', '#include <project_vertex>\n vCarP = ( uCarInv * modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-      sh.fragmentShader = 'uniform vec4 uDirt; uniform vec3 uDirtCol; uniform vec2 uDrops;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + NOISE + '\n' + sh.fragmentShader;
+      sh.fragmentShader = 'uniform vec4 uDirt; uniform vec3 uDirtCol; uniform vec2 uDrops, uDropShift;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + NOISE + '\n' + sh.fragmentShader;
       const dirt = kind === 'disc' ? '' : `
         ${kind === 'body' ? `diffuseColor.rgb *= mix( ${LOOK.lowAO.toFixed(2)}, 1.0, smoothstep( 0.14, 0.5, vCarP.y ) );   // less sky reaches the low panels (the baked grey gradient car artists add)` : ''}
         {
@@ -98,7 +100,8 @@ export function createCarLook() {
           // with its own size and its own moment to dry, so they vanish one by one as the amount falls
           float dropAmt = ${kind === 'body' ? 'uDrops.x * ( 1.0 - smoothstep( 0.45, 1.0, vCarP.y ) ) + uDrops.y * ( 1.0 - smoothstep( 1.1, 1.45, vCarP.y ) )' : '0.0'};
           if ( dropAmt > 0.001 ) {
-            vec3 q = vCarP * 55.0, cell = floor( q ), f = fract( q );
+            float lowW = 1.0 - smoothstep( 0.45, 1.0, vCarP.y );   // beads blown back by the air slide along the panel
+            vec3 q = ( vCarP + vec3( mix( uDropShift.y, uDropShift.x, lowW ), 0.0, 0.0 ) ) * 55.0, cell = floor( q ), f = fract( q );
             vec3 c = vec3( clHash( cell ), clHash( cell + 17.3 ), clHash( cell + 41.9 ) );
             float r = 0.12 + 0.3 * clHash( cell + 7.7 );
             float dd = length( f - ( 0.25 + 0.5 * c ) ) / r;
@@ -117,11 +120,103 @@ export function createCarLook() {
     m.customProgramCacheKey = () => 'carlook-' + kind;
     m.needsUpdate = true;
   }
+  // ---- drops on the windscreen (waterdrops.js moves them; here they are drawn). The drop physics works on the glass
+  // as a flat strip (s up the glass from its base, u across); the real glass is curved, so a grid of points on it is
+  // found once by casting rays at the windscreen mesh, and each drop sits on the glass at its (s, u).
+  let screenFx = null;
+  function buildScreen(glass) {
+    const geo = glass.geometry; geo.computeBoundingBox();
+    const tmp = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const base = new THREE.Vector3(0.73, 0.94, 0), top = new THREE.Vector3(0.08, 1.39, 0);
+    const t = top.clone().sub(base).normalize(), n = new THREE.Vector3(t.y, -t.x, 0);   // out of the glass: forward and up
+    const NS = 12, NU = 13, pts = [], nrm = [], ray = new THREE.Raycaster();
+    for (let i = 0; i <= NS; i++) for (let j = 0; j <= NU; j++) {
+      const s = i / NS * SCREEN.length, u = (j / NU * 2 - 1) * 0.6;
+      const o = base.clone().addScaledVector(t, s).add(new THREE.Vector3(0, 0, u)).addScaledVector(n, 0.4);
+      ray.set(o, n.clone().negate()); ray.far = 0.8;
+      const hit = ray.intersectObject(tmp, false)[0];
+      if (hit) { pts.push(hit.point.clone()); nrm.push(hit.face.normal.clone().multiplyScalar(hit.face.normal.dot(n) < 0 ? -1 : 1)); }
+      else { pts.push(null); nrm.push(null); }
+    }
+    // rays that missed (past the glass's edges): borrow the nearest hit in the same row (then the nearest row), keeping
+    // their own place across
+    const at = (i, j) => i * (NU + 1) + j;
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i <= NS; i++) for (let j = 0; j <= NU; j++) {
+      if (pts[at(i, j)]) continue;
+      let best = -1, bd = 1e9;
+      for (let jj = 0; jj <= NU; jj++) if (pts[at(i, jj)] && Math.abs(jj - j) < bd) { bd = Math.abs(jj - j); best = at(i, jj); }
+      if (best < 0 && pass === 1) for (let ii = 0; ii <= NS; ii++) if (pts[at(ii, j)] && Math.abs(ii - i) < bd) { bd = Math.abs(ii - i); best = at(ii, j); }
+      if (best >= 0) { const q = pts[best].clone(); q.z = (j / NU * 2 - 1) * 0.6; if (pass === 1) q.addScaledVector(t, (i - Math.floor(best / (NU + 1))) * SCREEN.length / NS); pts[at(i, j)] = q; nrm[at(i, j)] = nrm[best].clone(); }
+    }
+    for (let k = 0; k < pts.length; k++) if (!pts[k]) { pts[k] = base.clone(); nrm[k] = n.clone(); }
+    const qg = new THREE.PlaneGeometry(1, 1);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      uniforms: { uSun: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() } },
+      vertexShader: /* glsl */`
+        varying vec2 vUv; varying vec3 vN; varying vec3 vView;
+        void main() {
+          vUv = uv * 2.0 - 1.0;
+          vec4 wp = modelMatrix * instanceMatrix * vec4( position, 1.0 );
+          vN = normalize( mat3( modelMatrix ) * mat3( instanceMatrix ) * vec3( 0.0, 0.0, 1.0 ) );
+          vView = normalize( cameraPosition - wp.xyz );
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: /* glsl */`
+        uniform vec3 uSun; varying vec2 vUv; varying vec3 vN; varying vec3 vView;
+        void main() {
+          float r = length( vUv );
+          if ( r > 1.0 ) discard;
+          // a water lens: the dome's normal, a bright sun glint, a dark rim where the drop bends the view the most,
+          // a lighter centre (the sky seen through it, upside down)
+          vec3 side = normalize( cross( vN, vec3( 0.0, 1.0, 0.0 ) ) + 1e-4 ), up = cross( side, vN );
+          vec3 dn = normalize( vN * sqrt( max( 0.0, 1.0 - r * r ) ) + ( side * vUv.x + up * vUv.y ) * 0.9 );
+          float glint = pow( max( 0.0, dot( reflect( - vView, dn ), uSun ) ), 60.0 );
+          float rim = smoothstep( 0.55, 0.95, r );
+          float fres = pow( 1.0 - abs( dot( dn, vView ) ), 3.0 );
+          vec3 col = mix( vec3( 0.75, 0.8, 0.85 ), vec3( 0.04 ), rim ) + glint * 6.0 + fres * 0.4;
+          float a = ( 0.22 + 0.55 * rim + glint ) * ( 1.0 - smoothstep( 0.9, 1.0, r ) );
+          gl_FragColor = vec4( col, clamp( a, 0.0, 1.0 ) );
+        }`,
+    });
+    const mesh = new THREE.InstancedMesh(qg, mat, SCREEN.maxDrops);
+    mesh.name = 'fx-screen-drops'; mesh.frustumCulled = false; mesh.renderOrder = 10; mesh.count = 0;
+    mesh.layers.mask = glass.layers.mask;
+    glass.add(mesh);
+    screenFx = { mesh, pts, nrm, NS, NU };
+  }
+  const _p = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _sc = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1);
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _xs = new THREE.Vector3(), _ys = new THREE.Vector3(), _rot = new THREE.Matrix4();
+  function drawScreen(screen) {
+    const { mesh, pts, nrm, NS, NU } = screenFx;
+    let k = 0;
+    for (const d of screen.drops) {
+      if (k >= SCREEN.maxDrops) break;
+      const fs = Math.max(0, Math.min(NS - 1e-4, d.s / SCREEN.length * NS)), fu = Math.max(0, Math.min(NU - 1e-4, (d.u / 0.6 + 1) / 2 * NU));
+      const i = Math.floor(fs), j = Math.floor(fu), ts = fs - i, tu = fu - j, at = (a, b) => a * (NU + 1) + b;
+      _a.copy(pts[at(i, j)]).lerp(pts[at(i, j + 1)], tu); _b.copy(pts[at(i + 1, j)]).lerp(pts[at(i + 1, j + 1)], tu); _p.copy(_a).lerp(_b, ts);
+      _c.copy(nrm[at(i, j)]).lerp(nrm[at(i, j + 1)], tu); _d.copy(nrm[at(i + 1, j)]).lerp(nrm[at(i + 1, j + 1)], tu); _n.copy(_c).lerp(_d, ts).normalize();
+      _p.addScaledVector(_n, 0.002);
+      const sh = dropShape(d.vol, DROPS.glass), w = 2 * sh.a, sp = Math.hypot(d.vs, d.vu);
+      // the drop's own frame on the glass: y up the glass, z out of it; a moving drop stretches along its path
+      _ys.copy(pts[at(i + 1, j)]).sub(pts[at(i, j)]); _ys.addScaledVector(_n, -_ys.dot(_n)).normalize();
+      _xs.crossVectors(_ys, _n);
+      const ang = sp > 0.01 ? Math.atan2(d.vu, d.vs) : 0, ca = Math.cos(ang), sa = Math.sin(ang);
+      _a.copy(_ys).multiplyScalar(ca).addScaledVector(_xs, -sa);     // along the path
+      _b.crossVectors(_a, _n);
+      _rot.makeBasis(_b, _a, _n); _q.setFromRotationMatrix(_rot);
+      _sc.set(w, w * (1 + Math.min(2.5, sp * 6)), 1);
+      _m.compose(_p, _q, _sc);
+      mesh.setMatrixAt(k++, _m);
+    }
+    mesh.count = k; mesh.instanceMatrix.needsUpdate = true;
+  }
   // model: the car (main.js); faces +X, wheel bottoms at y = 0
   function attach(model) {
     const done = new Map();
     model.traverse((o) => {
       if (!o.isMesh) return;
+      if (o.name === 'Sabre_Glass_Windscreen' && !screenFx) buildScreen(o);
       const mats = [].concat(o.material), name = (mats[0] && mats[0].name) || '';
       let wheel = -1;
       for (let p = o; p; p = p.parent) { const m = /^Wheel_(FL|FR|RL|RR)$/.exec(p.name); if (m) { wheel = ['FL', 'FR', 'RL', 'RR'].indexOf(m[1]); break; } }
@@ -150,13 +245,15 @@ export function createCarLook() {
     return patch;
   }
   // body: carfx body state; disc: carfx disc temperatures; model: to read its world matrix; air: height of the car above the road (m)
-  function update(model, body, discT, air = 0) {
+  function update(model, body, discT, air = 0, screen = null) {
     if (!model) return;
     model.updateMatrixWorld();
     U.uCarInv.value.copy(model.matrixWorld).invert();
     U.uDirt.value.set(body.dirtLow, body.dirtArch, body.dirtRear, body.wet);
     U.uDirtCol.value.setRGB(body.dirtCol[0], body.dirtCol[1], body.dirtCol[2]);
     U.uDrops.value.set(body.dropsLow || 0, body.dropsHigh || 0);
+    U.uDropShift.value.set(body.shiftLow || 0, body.shiftHigh || 0);
+    if (screen && screenFx) drawScreen(screen);
     for (let i = 0; i < 4; i++) if (discs[i]) discs[i].value = glowOf(discT[i]);
     if (patch) patch.visible = air < 0.5;
   }

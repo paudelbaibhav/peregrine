@@ -574,7 +574,7 @@ function updateEffects(dt) {
   }
   parts.update(dt, (x, y, z) => windAt(wind, x, y, z), camera, light);
   marks.update(dt);
-  carLook.update(model, carFx.body, carFx.disc, 0);
+  carLook.update(model, carFx.body, carFx.disc, 0, carFx.screen);
   if (envfx) envfx.update(dt, 0, camera, { x: pose.x, y: pose.y, z: pose.z, vx: vxW, vy: vyW, speed: Math.abs(car.vx), yaw: pose.yaw });
   fxCost = fxCost * 0.95 + (performance.now() - t0) * 0.05;
 }

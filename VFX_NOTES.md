@@ -26,3 +26,9 @@ was looked at and kept as plan B (PLAN.md).
 ## Not in this first version (for the check pass)
 - A tight car-only shadow map (PLAN.md section 2, fix 3): the patch and contact spots do the grounding for now.
 - Sparks and flames don't feed the bloom (they are drawn after it).
+
+## Water drops (Dec 20, check 196-203)
+waterdrops.js: every drop on the windscreen and the body sides is a real drop: held by the surface, pushed by the air and
+the car's g-forces, run down by gravity, merged when touching, dried by evaporation. carfx.js steps them; carlook.js
+draws the windscreen drops (a grid on the real curved glass, found by rays) and shifts the paint's bead pattern back as
+the beads slide. Research: game-map/vfx/RESEARCH-water-drops.md.
