@@ -105,12 +105,11 @@ spinning tyres kept the engine on the limiter so the automatic stayed in D1 (it 
 A launch from a stop still chirps the tyres (traction control starts at walking pace), and W + S at a stop still
 does a burnout.
 
-**Drift window:** pulling the handbrake means "I want to slide". While it is held, and afterwards for as long
-as the car is still sliding (or spinning donuts), stability and traction control stand back, the steering gets
-its wide lock back for countersteering, and two drift helps work, as racing games do for keys: the rear tyres
-may spin only a little past their grip (`driftAssist`), and the slide is held under `driftMaxDeg` (35°).
-A short tap of Space drifts; a long pull still spins the car right round (handbrake 180).
-Plain W never slides on its own.
+**No drift helps** (Dec 20 2026, his call: "just work on actual physics"): Space is a plain rear handbrake.
+Stability and traction control stand back only while it is held. A slide then comes and goes with the tyres
+alone: countersteer and it is over in about a second, lift and let go and it swings round and stops. A short-lived
+drift help (holding the slide angle) was tried and removed the same morning, because its slides never ended.
+Donuts need stability control switched off (`stabilityControl: false`), as on the real car.
 
 Both pedals together: modern cars cut the throttle when you brake while moving (brake override). At a
 standstill the brakes hold the car, because they are stronger than the engine.
@@ -155,7 +154,8 @@ A key is all or nothing, but a real driver turns the wheel only as far as the gr
 bend, wheelbase × g / speed², times 1.3): about 6° at 60 km/h, 2.7° at 90, 1.5° at 120. Before Dec 20 2026 it
 was 3 to 5 times that at speed, so one tap of A scrubbed the front tyres and twitched the car, and a keyboard
 driver weaved into the walls. The wheels reach full lock in 0.22 s at any speed and come back to centre 1.5×
-as fast. In a handbrake drift the old wider lock comes back, for countersteering.
+as fast. When a key turns the wheels against a slide (countersteer), they may also turn through the slide
+angle, so they can point down the road the car is travelling, as a driver's hands would.
 This is a driving aid for keys, not part of the car. A steering wheel or controller would skip it.
 
 ## How close is it to the real car? (`node test/check.mjs`)

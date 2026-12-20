@@ -1,9 +1,11 @@
 // Driving feel on a keyboard: one case for each thing Baibhav felt wrong on Dec 20 2026 (plain W spun the
 // car, the automatic stuck in D1, wheelspin took over, drifts didn't hold, steering twitched, he kept hitting
-// walls, reverse to D1 felt off). Keys are all or nothing here, like W/A/S/D. Run: node test/feel.mjs
+// walls, reverse to D1 felt off; then the drift help's slides never ended, so the helps were removed). Keys are all or nothing here, like W/A/S/D. Run: node test/feel.mjs
 import { spec } from './spec.mjs';
 import { createCar, step, steerLock, FLAT } from '../physics.js';
 import { makeTrack, trackStep, placeOnGrid } from '../track.js';
+import { makeSolids } from '../solids.js';
+import { loadWorld } from './world.mjs';
 
 const DT = 1 / 240, G = 9.81;
 const NONE = { throttle: 0, brake: 0, steer: 0, handbrake: false, clutch: false };
@@ -65,20 +67,35 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
     'an MX-5 stops from 100 km/h in about 36 to 38 m on dry asphalt; a little longer on stone, longer on gravel',
     `${list(rows, (r) => r.x.toFixed(1) + ' m')}`);
 }
-// 5. Handbrake drift: a short pull at 60 km/h, then W and countersteer (keys only)
+// 5. A handbrake slide ends by itself: no drift helps, the tyres alone. Tap Space at 60 km/h with A held,
+//    then four ways to carry on. However you drive after letting go of Space, the slide is over within 3 s,
+//    and countersteering ends it fastest.
 {
-  const rows = each((env) => {
-    const d = drive(env, { vx: 60 / 3.6, gear: 2, rpm: 5000 }, (t, c) => {
-      if (t < 0.2) return { steer: 1 };
-      if (t < 0.5) return { steer: 1, handbrake: true };
-      const b = Math.atan2(c.vy, c.vx);
-      return { throttle: 1, steer: Math.abs(b) > 0.5 ? Math.sign(b) : Math.abs(b) > 0.2 ? 0 : 1 };
-    }, 5);
-    return { slide: d.maxSlide, v: d.c.vx * 3.6 };
-  });
-  result('Handbrake drift: tap Space at 60 km/h, then W and countersteer', rows.every((r) => r.slide > 25 && r.slide < 50 && r.v > 30),
-    'the rear swings out to a big slide angle and the car keeps going sideways on the throttle, not spinning round',
-    `biggest slide / speed after 5 s: ${list(rows, (r) => r.slide.toFixed(0) + ' deg / ' + r.v.toFixed(0) + ' km/h')}`);
+  const cs = (c) => { const b = Math.atan2(c.vy, c.vx); return Math.abs(b) > 0.12 ? Math.sign(b) : 0; };
+  const ways = {
+    'lift and let go of A': () => ({}),
+    'lift and countersteer': (c) => ({ steer: cs(c) }),
+    'hold W and countersteer': (c) => ({ throttle: 1, steer: cs(c) }),
+    'hold W and keep A held': () => ({ throttle: 1, steer: 1 }),
+  };
+  const rows = []; let ok = true;
+  for (const [envName, env] of Object.entries(GROUNDS)) for (const [way, after] of Object.entries(ways)) {
+    const c = createCar(spec); c.vx = 60 / 3.6; c.gear = 2; c.rpm = 5000;
+    let end = null, most = 0;
+    for (let t = 0; t < 8; t += DT) {
+      const inp = t < 0.2 ? { steer: 1 } : t < 0.5 ? { steer: 1, handbrake: true } : after(c);
+      step(c, { ...NONE, ...inp }, DT, env);
+      const sl = slideOf(c); most = Math.max(most, sl);
+      if (t > 0.6 && sl < 5 && end === null) end = t - 0.5;
+      if (end !== null && sl > 10) end = null;            // it must stay over, not come back
+    }
+    if (end === null || end > 3) ok = false;
+    if (way.includes('countersteer') && (end === null || end > 2)) ok = false;
+    if (envName === 'asphalt') rows.push(`${way}: over in ${end === null ? 'never' : end.toFixed(1) + ' s'} (most ${most.toFixed(0)} deg)`);
+  }
+  result('Handbrake slide ends by itself when you let go of Space (no drift helps)', ok,
+    'a handbrake tap swings the rear out; let go and the tyres grip again: countersteer and it straightens in a second or two, or it swings round and stops',
+    'asphalt: ' + rows.join('; ') + ' (stone and gravel checked too)');
 }
 // 6. Steering on keys: full lock at speed is about what the tyres can use, reached in the same time at any speed
 {
@@ -109,8 +126,10 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
 // 8. A lap on keys: a keyboard driver (all-or-nothing keys, read once a frame) never spins or hits a wall
 {
   const track = makeTrack(), P = track.points, n = P.length;
+  const W = await loadWorld(track);                 // the real trees and big stones, solid, as in the game
+  if (W) track.solids = makeSolids(W.world, W.man.seed);
   const car = createCar(spec), st = placeOnGrid(track, car, 0);
-  let t = 0, travelled = 0, prev = st.hint, spins = 0, inSpin = false, walls = 0, wallT = -9, frameT = 1, inp = NONE;
+  let t = 0, travelled = 0, mostSlide = 0, prev = st.hint, spins = 0, inSpin = false, walls = 0, wallT = -9, frameT = 1, inp = NONE;
   while (travelled < n && t < 400) {
     frameT += DT;
     if (frameT >= 1 / 60) {
@@ -124,13 +143,13 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
       inp = { ...NONE, throttle: err > 0.5 ? 1 : 0, brake: err < -2 ? 1 : 0, steer: s > 0.25 ? 1 : s < -0.25 ? -1 : 0 };
     }
     trackStep(track, car, inp, DT, st);
-    const sl = slideOf(car); if (sl > 45 && !inSpin) { spins++; inSpin = true; } if (sl < 15) inSpin = false;
-    if (st.hitWall > 0.3) { if (t - wallT > 0.5) walls++; wallT = t; }
+    const sl = slideOf(car); mostSlide = Math.max(mostSlide, sl); if (sl > 45 && !inSpin) { spins++; inSpin = true; } if (sl < 15) inSpin = false;
+    if (st.hitWall > 0.3 || (st.hitSolid || 0) > 0.3) { if (t - wallT > 0.5) walls++; wallT = t; }   // walls, trunks and big stones
     const d = (st.hint - prev + n) % n; if (d < n / 2) travelled += d; prev = st.hint; t += DT;
   }
-  result('A lap of track v1 on keys (W/S/A/D all or nothing)', travelled >= n && spins === 0 && walls === 0,
-    'a steady driver on a keyboard gets round without spinning or touching the walls',
-    `${travelled >= n ? 'lap ' + t.toFixed(1) + ' s' : 'did not finish'}, ${spins} spin-outs, ${walls} wall hits`);
+  result('A lap of track v1 on keys (W/S/A/D all or nothing)', travelled >= n && spins === 0 && walls === 0 && mostSlide < 15,
+    'a steady driver on a keyboard gets round without spinning or touching the walls, and without Space the car never slides',
+    `${travelled >= n ? 'lap ' + t.toFixed(1) + ' s' : 'did not finish'}${track.solids ? ' (trees and big stones solid)' : ' (no tree list: walls only)'}, ${spins} spin-outs, ${walls} hits on walls, trees or stones, biggest slide ${mostSlide.toFixed(0)} deg`);
 }
 
 console.log(fails ? `\n${fails} feel case(s) failed` : '\nAll feel cases passed');

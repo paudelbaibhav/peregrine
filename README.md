@@ -27,6 +27,9 @@ the whole map. Full trees within 90 m, flat pictures of them out to 650 m. See `
 hides them. Grass (grass.js) is made by the graphics card round the camera out to 80 m; `?grass=off` hides it.
 Stones (6 Infinigen boulders) within 400 m and pebbles within 60 m, also round the camera only; `?rocks=off` hides them.
 
+**Review fixes (Dec 20):** tree trunks and big stones are solid (`solids.js`, physics cases 78-89), an fps counter
+top right (frames a second and the slowest frame), a new rock ground without tile outlines, and more sky light in shade.
+
 ## Play it on your laptop
 
 The page loads a 3D model file, which browsers only allow from a web server (not by double-clicking

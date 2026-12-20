@@ -52,7 +52,7 @@ Each line: the case, then what a real car does.
 32. **One press of Q = one gear, and it stays after letting go**: (complaints: "needs two shifts to change gear", shifts that drop back to neutral when the key is released)
 33. **Rolling backwards at 20 km/h in D1, throttle held**: the engine fights the backward roll (clutch slips), the car stops and drives forward; nothing odd with revs (complaint: engine sound and revs going wrong when moving backwards in auto)
 34. **Automatic at a steady part throttle: no shifting up and down**: a good automatic picks a gear and stays (complaint: gearboxes "hunting" up and down)
-35. **Donuts: full throttle + full steering from a stop (handbrake tap to start)**: a rear-drive car spins its rear tyres and circles round a spot, sliding sideways (stability control off)
+35. **Donuts: full throttle + full steering from a stop (handbrake tap to start)**: *(Dec 20: with stability control switched off first, as on a real MX-5)* a rear-drive car spins its rear tyres and circles round a spot, sliding sideways (stability control off)
 
 ## Physics moves and simulation health (test/physics_edge.mjs)
 
@@ -105,10 +105,10 @@ Keys are all or nothing here, as on a keyboard. Each case is one thing he felt w
 71. **W from a stop in automatic**: shifts out of D1 and up the gears; only a short chirp of wheelspin
 72. **Full W + full A in a bend at 50 and 80 km/h**: wheelspin never takes over; the rear grips and the engine does not sit on the limiter
 73. **Hard braking from 100 km/h on each surface**: 36 to 38 m on dry asphalt for an MX-5; a little longer on stone, longer on gravel
-74. **Handbrake drift**: tap Space at 60 km/h, then W and countersteer: a big slide (25 to 50 deg) held on the throttle, no spin, speed kept
+74. **A handbrake slide ends by itself** (no drift helps, his call on Dec 20: "just work on actual physics"): tap Space at 60 km/h, let go, then lift, countersteer, hold W or keep A held: on every surface the slide is over within 3 s, within 2 s when you countersteer
 75. **Steering keys at speed**: full lock is never more than 1.6x the angle the tyres can use, and takes the same ~0.2 s at any speed
 76. **Reverse with S, then W**: R and backing up within a second; W brakes, then D1 straight away and the car pulls forward
-77. **A lap of track v1 on keys**: a steady keyboard driver gets round with no spin-outs and no wall hits
+77. **A lap of track v1 on keys**: a steady keyboard driver gets round with no spin-outs and no wall hits, and without Space the car never slides (under 15 deg)
 
 ## Tree trunks and big stones are solid (test/solids.mjs)
 

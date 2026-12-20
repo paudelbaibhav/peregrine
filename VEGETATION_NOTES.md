@@ -61,7 +61,6 @@ telling a tree from a shadow is unsure on dark trees against the sky (07 still r
 shows green trees). Pictures: `game-map/trees/` in the project folder.
 
 ## Not done yet (on purpose, later steps)
-- Trees are not solid for the car yet (a physics case is needed before they are).
 - Grass (next), then stones and pebbles.
 - The light eye's depth pass draws far tree cards as squares (no cut-out in that pass).
 - Frame rate on a real laptop GPU is still unmeasured (this machine renders on the CPU).
@@ -142,4 +141,13 @@ His yes at 02:05: stones and pebbles, not crowded, not toy-like, near the camera
 | 07 valley hairpin | 100 | stones darker than the pale dry bank (69 %), still in range |
 
 The stone eye is new and lenient (it checks colour, brightness, spread and the road, not shape); the close-ups were
-judged by eye. Not done yet: stones are not solid for the car; on the palest steep banks the stones read dark.
+judged by eye. Not done yet: on the palest steep banks the stones read dark.
+
+## Solid trunks and stones (Dec 20, review fix)
+`solids.js` turns the same cell-by-cell placement into circles the car hits: tree trunks (radius of the stem's foot,
+0.33-0.6 m in the game) and stones standing 0.4 m or more out of the ground (their body's footprint). Bushes, leaves,
+smaller stones and pebbles stay passable. Sizes are measured from the models by `tools/vegetation/solid_sizes.mjs`
+(written into trees.json and rocks.json). `track.js` hitSolids: the car's body box against each circle, pushed out,
+with an impulse on the car as a rigid body (a square hit stops it, a corner hit spins it, scraping costs speed).
+12 cases in the physics bundle (`test/solids.mjs`). Note: today every trunk and stone stands at least 2.3 m past the
+walls and rails, so the car can't reach one yet; the collisions are ready for when the walls open.
