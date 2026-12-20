@@ -9,6 +9,7 @@ import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
 import { makePose, capture, blend } from './drawpose.js';
 import { createPost, useAlphaToCoverage, POST, GRADES, setBlurMode } from './post.js';
 import { createFeel, stepFeel, FEEL } from './camfeel.js';
+import { createLaps, stepLaps, startLaps, cancelLaps, fmtLap } from './laps.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight } from './light.js';
 import { TIME } from './sun.js';
@@ -155,11 +156,11 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'ShiftLeft',
+const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'Enter', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
-const pressedOnce = { up: false, down: false, mode: false, dsc: false };
+const pressedOnce = { up: false, down: false, mode: false, dsc: false, lapMode: false };
 addEventListener('keydown', (e) => {
   if (GAME_KEYS.includes(e.code) || (gameMode && (e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
   if (e.repeat) return;
@@ -170,6 +171,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') pressedOnce.dsc = true;
   if (e.code === 'KeyF') toggleGameMode();
   if (e.code === 'KeyN' && miniMap) miniMap.toggle();
+  if (e.code === 'Enter' || e.code === 'NumpadEnter') pressedOnce.lapMode = true;   // time lap mode on / off (laps.js)
   if (e.code === 'KeyB' && post) { setBlurMode({ long: 'short', short: 'off', off: 'long' }[POST.blur.mode]); postNote.text = `motion blur ${POST.blur.mode}`; postNote.t = 2; }
   if (e.code === 'KeyG' && post) { POST.grade = (POST.grade + 1) % GRADES.length; postNote.text = `colour: ${GRADES[POST.grade].name}`; postNote.t = 2.5; }
 });
@@ -229,6 +231,11 @@ if (VIEW && params.get('look')) { const [lx, ly] = params.get('look').split(',')
 // 20 m behind the start/finish line (or, for a snapshot, at the view's spot on the lap)
 const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FINISH_AT - VIEW.carS) : placeOnGrid(track, car, 20);
 capture(car, pose); capture(car, poseA);
+// ---------- time lap mode (laps.js): Enter takes the car to the start line and starts the clock; Enter again ends it
+const laps = createLaps(track.length, START_FINISH_AT);
+const BEST_KEY = `peregrine.bestLap.track1.${SPEC.name || 'car'}`;
+try { const b = parseFloat(localStorage.getItem(BEST_KEY)); if (b > 0) laps.best = b; } catch (e) { /* storage blocked */ }
+const lapFlash = { text: '', t: 0 };
 if (SHOT) for (const id of ['help', 'hud', 'fps']) document.getElementById(id).style.display = 'none';
 // extra snapshot passes for the light eye (tools/light_eye.py): distance to every pixel, and the same view without sun
 const depthMat = new THREE.ShaderMaterial({ // distance from the camera in metres, log scale, packed into 24 bits
@@ -407,6 +414,31 @@ function drawFrame() {
   if (reflections) reflections.updateCar();
 }
 
+// ---------- time lap mode: on = the car to the start line, stopped, facing along the track, clock running ----------
+function toggleLapMode() {
+  if (laps.mode) { cancelLaps(laps); lapFlash.text = 'time lap mode off'; lapFlash.t = 2; return; }
+  const keep = { mode: car.mode, dscOff: car.dscOff };
+  Object.assign(car, createCar(SPEC), keep);
+  Object.assign(trackState, placeOnGrid(track, car, 0));        // on the line itself
+  capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
+  camYaw = car.yaw;                                              // camera straight behind, no blur across the jump
+  camPos.set(car.x - 6.8 * Math.cos(camYaw), car.z - BASE + 2.3, -car.y + 6.8 * Math.sin(camYaw));
+  if (post) post.cut();
+  startLaps(laps); lapFlash.text = 'time lap mode: go!'; lapFlash.t = 2;
+}
+function lapDone() {
+  lapFlash.text = laps.newBest ? `new best ${fmtLap(laps.best)}` : `lap ${fmtLap(laps.last)}`; lapFlash.t = 4;
+  if (laps.newBest) try { localStorage.setItem(BEST_KEY, String(laps.best)); } catch (e) { /* storage blocked */ }
+}
+function lapHud(dt) {
+  const el = $('laps');
+  lapFlash.t -= dt;
+  el.style.display = laps.mode ? 'block' : 'none';
+  if (laps.mode) el.innerHTML = `<div class="cur">${fmtLap(laps.t)}</div><div class="row"><span>LAST ${fmtLap(laps.last)}</span><span>BEST ${fmtLap(laps.best)}</span></div>`
+    + `<div class="flash">${lapFlash.t > 0 ? lapFlash.text : ''}</div>`;
+  else if (lapFlash.t > 0) { el.style.display = 'block'; el.innerHTML = `<div class="flash">${lapFlash.text}</div>`; }
+}
+
 // ---------- main loop ----------
 let last = performance.now(), acc = 0, shotFrames = 0;
 function frame(now) {
@@ -428,11 +460,13 @@ function frame(now) {
     return;
   }
   acc += dt;
+  if (pressedOnce.lapMode) { pressedOnce.lapMode = false; toggleLapMode(); }
   let input = readInput();
   while (acc >= PHYSICS_DT) {
     capture(car, poseA);                        // the step before the newest one
     trackStep(track, car, input, PHYSICS_DT, trackState);
     frameHit = Math.max(frameHit, trackState.hitWall || 0);
+    if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'lap') lapDone();
     input = { ...input, shiftUp: false, shiftDown: false, toggleMode: false, toggleDsc: false }; // presses count once
     acc -= PHYSICS_DT;
   }
@@ -446,6 +480,7 @@ function frame(now) {
   light.update(camera, now / 1000);
   postNote.t -= dt;
   hud();
+  lapHud(dt);
   if (miniMap) miniMap.draw(car, trackState.loc.s, dt);
   drawFrame();
   requestAnimationFrame(frame);
