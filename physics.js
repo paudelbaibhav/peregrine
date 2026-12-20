@@ -122,8 +122,13 @@ function autoShift(car, input, throttle, dt) {
   // A real automatic reads the speed of its output shaft, which turns with the driven wheels. With the rear
   // tyres spinning, that is the engine's speed, not the road's: so it shifts up out of a wheelspin as the
   // engine reaches the shift point, instead of sitting in 1st on the limiter.
+  // But with the drive cut (handbrake held = clutch pressed, or your own clutch down), and for half a second after it
+  // reconnects, the engine's free revs aren't the output shaft's: a car revved at a standstill mustn't climb the gears.
   const roadRpm = rpmFromSpeed(spec, car.vx, car.gear);
-  const rpm = Math.max(roadRpm, car.rpm);
+  const driveCut = input.handbrake || (car.mode === 'clutch' && car.clutch > 0.5);
+  car.sinceCut = driveCut ? 0 : (car.sinceCut ?? 9) + dt;            // (the engine needs a moment to come down to the clutch)
+  const heldStill = (driveCut || car.sinceCut < 0.5) && Math.abs(car.vx) < 3;   // held at (or just let go from) a standstill
+  const rpm = heldStill ? roadRpm : Math.max(roadRpm, car.rpm);
   const up = 2600 + car.pedalMemory * (spec.redline - 250 - 2600);           // gentle foot = early shift
   const down = 1600 + throttle * spec.redline * 0.2933;                     // pressing hard = kick down (2,200 rpm of reach on a 7,500 rpm engine)
   // only go up if the next gear still pushes as hard (or the limiter is close): no upshift into a weaker gear

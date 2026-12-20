@@ -337,4 +337,15 @@ function slideOn(surface, T = 6) {
     `T off, full left lock and throttle, Space tapped, starting 4 m right of the middle: mountain asphalt (${SURFACES.asphalt.width} m) ${m.turns.toFixed(1)} turns, river crossing ${f.turns.toFixed(1)} turns, no wall; the city streets are ${SURFACES.brick.width} m, narrower than the circle`);
 }
 
+// 21. His own donut inputs from a standstill (automatic, stability control off): W, A and Space held together for 3 s,
+// then Space let go and tapped again a second later. Held, the drive is cut (handbrake = clutch in): the engine revs
+// but the automatic must stay in 1st (it used to climb to 5th on the free revs, so letting go gave nothing); then a donut
+{
+  const car = createCar(spec); car.dscOff = true; let t = 0, maxG = 1;
+  while (t < 12) { const tap = t > 4 && t < 4.3; step(car, { throttle: 1, brake: 0, steer: 1, handbrake: t < 3 || tap }, DT, FLAT); t += DT; if (t < 3) maxG = Math.max(maxG, car.gear); }
+  const turns = car.yaw / (2 * Math.PI);
+  check('donut from a standstill with W, A and Space held', maxG === 1 && turns > 2,
+    `held 3 s the gearbox stays in ${maxG}${maxG === 1 ? 'st' : ''}; let go, Space tapped a second later: ${turns.toFixed(1)} turns by 12 s`);
+}
+
 if (fails) process.exit(1);
