@@ -319,21 +319,66 @@ export function step(car, input, dt, env = FLAT) {
 
   // At (almost) a standstill the brakes simply hold the car, if they are stronger than the engine's push.
   // (on a hill they must also beat gravity pulling the car down the slope)
-  const holdStill = Math.abs(car.vx) < 0.05 && brake > 0 && brakeTotal >= Math.abs(driveForce + m * env.gx);
+  const holdStill = Math.abs(car.vx) < 0.05 && brake > 0 && brakeTotal >= Math.abs(driveForce + m * env.gx);   // (all of the push: before the AWD split)
 
   // --- 6. slip angles: the angle between where each tyre points and where it is moving ---
   const vxSafe = Math.max(Math.abs(car.vx), 1.0);
   const slipF = Math.atan2(car.vy + car.a * car.r, vxSafe) - car.steer * dir;
   const slipR = Math.atan2(car.vy - car.b * car.r, vxSafe);
 
-  // --- 7. tyre forces, front axle (steered, braked) ---
+  // --- 6b. all-wheel drive (spec.drive 'awd'): the centre differential sends spec.frontDriveShare of the push
+  // to the front axle and the rest to the rear. A viscous centre coupling (the WRX's) passes part of an axle's
+  // extra push to the other axle once that axle can't take it on top of its cornering (it starts to spin).
+  // From here on driveForce is the rear axle's push and driveF the front's; driveTotal is both.
+  const Fz0 = m * G / 2; // one axle's share at rest
+  const driveTotal = driveForce;
+  let driveF = 0;
+  car.frontSpin = false;
+  car.tcsActive = false;
+  if (spec.drive === 'awd' && driveForce !== 0) {
+    // With open axle diffs (spec.axleDiffs 'open'), an axle can only push twice what its inside wheel holds: in a
+    // bend the inside wheel is lighter (weight moves to the outside), so it spins first. Stability control's
+    // brake-based torque vectoring brakes that wheel, so with it on the axle drives to its full grip.
+    const openDiff = spec.axleDiffs === 'open' && !assists;
+    const roomOf = (Fz, slip) => {
+      const cap = grip(spec, Fz, Fz0, env) * Fz, fy = lateralForce(spec, slip, Fz, Fz0, env);
+      let room = Math.sqrt(Math.max(0, cap * cap - fy * fy));
+      if (openDiff) {
+        const inner = Math.max(0, Fz / 2 - Math.abs(car.ay) * spec.cgHeight / (spec.track || 1.5) * Fz / G);   // the inside wheel's load
+        room = Math.min(room, 2 * grip(spec, Fz, Fz0, env) * inner);
+      }
+      return room;
+    };
+    const roomF = roomOf(FzF, slipF), roomR = roomOf(FzR, slipR), sgn = Math.sign(driveForce);
+    let dF = Math.abs(driveForce) * spec.frontDriveShare, dR = Math.abs(driveForce) - dF;
+    const k = spec.viscousTransfer ?? 0;
+    if (dF > roomF && dR < roomR) { const move = Math.min((dF - roomF) * k, roomR - dR); dF -= move; dR += move; }
+    else if (dR > roomR && dF < roomF) { const move = Math.min((dR - roomR) * k, roomF - dF); dR -= move; dF += move; }
+    driveF = sgn * dF; driveForce = sgn * dR;
+  }
+
+  // --- 7. tyre forces, front axle (steered, braked, and driven on an AWD car) ---
   // ABS: the brake never uses all of the grip while the tyre is also cornering. It keeps the wheel
   // rolling so it can still steer (it always allows at least 60% of the grip for braking).
-  const Fz0 = m * G / 2; // one axle's share at rest
+  // A tyre can push or brake a little harder than it can corner (spec.longGripFactor, 1 = the same): the friction
+  // circle becomes an ellipse, longer along the wheel.
+  const kx = spec.longGripFactor ?? 1;
   const capF = grip(spec, FzF, Fz0, env) * FzF;
   let FyF = lateralForce(spec, slipF, FzF, Fz0, env);
-  const FxF = -dir * Math.min(brakeAskF, Math.max(Math.sqrt(Math.max(0, capF * capF - FyF * FyF)), 0.6 * capF));
-  FyF = Math.sign(FyF) * Math.min(Math.abs(FyF), Math.sqrt(Math.max(0, capF * capF - FxF * FxF))); // friction circle
+  let FxF = -dir * Math.min(brakeAskF, kx * Math.max(Math.sqrt(Math.max(0, capF * capF - FyF * FyF)), 0.6 * capF));
+  if (driveF !== 0) {
+    const roomF = Math.sqrt(Math.max(0, capF * capF - FyF * FyF));
+    // traction control trims the front's push to what the front tyres can take, as it does the rear's
+    if (assists && throttle > 0.05 && Math.abs(car.vx) > 2 && Math.abs(driveF) > Math.max(roomF, 0.12 * capF)) { driveF = Math.sign(driveF) * Math.max(roomF, 0.12 * capF); car.tcsActive = true; }
+    FxF += driveF;
+    const askF = Math.hypot(FxF, FyF);
+    if (throttle > 0.05 && askF > capF) {
+      // the front tyres spin: sliding grip, shared between push and cornering as asked (the nose runs wide)
+      car.frontSpin = true;
+      const kF = slideGrip * FzF / askF; FxF *= kF; FyF *= kF;
+    }
+  }
+  FyF = Math.sign(FyF) * Math.min(Math.abs(FyF), Math.sqrt(Math.max(0, capF * capF - (FxF / kx) ** 2))); // friction circle (ellipse)
 
   // --- 8. tyre forces, rear axle (driven, braked, handbrake) ---
   let FxR, FyR;
@@ -355,12 +400,11 @@ export function step(car, input, dt, env = FLAT) {
     FyR = lateralForce(spec, slipR, FzR, Fz0, env);
     // ABS with brake distribution (EBD): the rear brake backs off even more, so the rear keeps its
     // cornering grip and the car stays straight under hard braking (only 20% of grip is guaranteed to braking).
-    const brakeR = Math.min(brakeAskR, Math.max(Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.2 * capR));
+    const brakeR = Math.min(brakeAskR, kx * Math.max(Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.2 * capR));
     // Traction control (part of the MX-5's DSC): once rolling, the engine is held back to what the rear
     // tyres can take on top of cornering, so a full-throttle W in 1st or 2nd pulls hard without spinning
     // the tyres or the car. It stands back while the handbrake is held and below a walking pace
     // (a launch still chirps the tyres, and W + S at a stop still does a burnout).
-    car.tcsActive = false;
     if (assists && throttle > 0.05 && Math.abs(car.vx) > 2 && driveForce * (car.gear === -1 ? -1 : 1) > 0) {
       const room = Math.max(Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.12 * capR);
       if (Math.abs(driveForce) > room) { driveForce = Math.sign(driveForce) * room; car.tcsActive = true; }
@@ -408,8 +452,8 @@ export function step(car, input, dt, env = FLAT) {
         car.rpm = Math.max(roadRpm, Math.min(spec.redline, car.rpm + push / meff * dt / spec.wheelRadius * gr * 60 / (2 * Math.PI)));
       }
     } else {
-      FxR = Math.sign(FxR) * Math.min(Math.abs(FxR), capR);
-      FyR = Math.sign(FyR) * Math.min(Math.abs(FyR), Math.sqrt(Math.max(0, capR * capR - FxR * FxR)));
+      FxR = Math.sign(FxR) * Math.min(Math.abs(FxR), kx * capR);
+      FyR = Math.sign(FyR) * Math.min(Math.abs(FyR), Math.sqrt(Math.max(0, capR * capR - (FxR / kx) ** 2)));
     }
   }
   const parked = input.handbrake && Math.hypot(car.vx, car.vy) <= 0.5; // handbrake on and (almost) still
@@ -464,7 +508,7 @@ export function step(car, input, dt, env = FLAT) {
   // brakes and rolling resistance stop the car; they must not push it backwards
   // (but on a slope steeper than they can hold, gravity does roll it back)
   const resists = brakeTotal + Math.abs(roll) >= m * Math.abs(env.gx);
-  car.vx = (dir !== 0 && Math.sign(newVx) !== dir && Math.abs(driveForce) < 1 && Math.abs(car.vy) < 1 && resists) ? 0 : newVx;
+  car.vx = (dir !== 0 && Math.sign(newVx) !== dir && Math.abs(driveTotal) < 1 && Math.abs(car.vy) < 1 && resists) ? 0 : newVx;
   if (holdStill || parked) car.vx = 0;
   if (parked) { car.vy = 0; car.r = 0; }
   car.vy += (car.ay + env.gy - car.r * car.vx) * dt;

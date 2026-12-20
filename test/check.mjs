@@ -22,8 +22,12 @@ function report(name, value, unit, lo, hi, note = '') {
     t += DT;
     if (t100 === null && kmh(car) >= 100) t100 = t;
   }
-  report('0-100 km/h', t100, 's', 5.9, 7.2, `(published ${spec.published.zeroTo100s} s)`);
-  report('Top speed', kmh(car), 'km/h', 212, 226, `(published ${spec.published.topSpeedKmh} km/h, in gear ${car.gear} at ${car.rpm.toFixed(0)} rpm)`);
+  // within about 10% of the car's published 0-100, and 3% of its published top speed (when one is published;
+  // otherwise a sane road-car range)
+  const p100 = spec.published.zeroTo100s, pTop = spec.published.topSpeedKmh;
+  report('0-100 km/h', t100, 's', +(p100 * 0.9).toFixed(1), +(p100 * 1.1).toFixed(1), `(published ${p100} s)`);
+  if (pTop) report('Top speed', kmh(car), 'km/h', Math.round(pTop * 0.97), Math.round(pTop * 1.03), `(published ${pTop} km/h, in gear ${car.gear} at ${car.rpm.toFixed(0)} rpm)`);
+  else report('Top speed', kmh(car), 'km/h', 190, 270, `(none published; in gear ${car.gear} at ${car.rpm.toFixed(0)} rpm)`);
 }
 
 // 2. Full braking from 100 km/h.
@@ -32,7 +36,9 @@ function report(name, value, unit, lo, hi, note = '') {
   car.vx = 100 / 3.6; car.gear = 4;
   let d = 0;
   while (car.vx > 0.01) { const x0 = car.x; step(car, { ...idle, brake: 1 }, DT); d += Math.abs(car.x - x0); }
-  report('Braking 100-0', d, 'm', 33, 42, '(typical modern road car on summer tyres)');
+  const pb = spec.published.brake100m;   // a measured figure for this car, if there is one: within 5% of it
+  if (pb) report('Braking 100-0', d, 'm', +(pb * 0.95).toFixed(1), +(pb * 1.05).toFixed(1), `(measured on the real car: ${pb} m)`);
+  else report('Braking 100-0', d, 'm', 33, 42, '(typical modern road car on summer tyres)');
 }
 
 // 3. Steady circle at about 50 m radius: most sideways g before the car slides wide.
@@ -46,7 +52,9 @@ function report(name, value, unit, lo, hi, note = '') {
     const g = Math.abs(car.ay) / 9.81; // sideways acceleration from the tyres
     if (Math.abs(car.vy) < 3) best = Math.max(best, g);
   }
-  report('Most cornering grip', best, 'g', 0.8, 1.0, '(road car on summer tyres)');
+  const sk = spec.published.skidpadG;   // measured skidpad figures for this car, if any: within 0.03 g of them
+  if (sk) report('Most cornering grip', best, 'g', +(sk[0] - 0.03).toFixed(2), +(sk[1] + 0.03).toFixed(2), `(measured on the real car: ${sk.join(' and ')} g)`);
+  else report('Most cornering grip', best, 'g', 0.8, 1.0, '(road car on summer tyres)');
 }
 
 // 4. Handbrake turn at 60 km/h: the rear should slide out.
@@ -80,7 +88,9 @@ function report(name, value, unit, lo, hi, note = '') {
 {
   const car = createCar(spec);
   for (let i = 0; i < 240 * 3; i++) step(car, { ...idle, brake: 1 }, DT);
-  report('Reverse speed after 3 s of S', -kmh(car), 'km/h', 5, 40, `(gear ${car.gear})`);
+  // (it backs up, and never faster than the engine's redline in reverse allows; a torquey car reaches that in 3 s)
+  const revTop = spec.redline / (spec.reverse * spec.finalDrive) * 2 * Math.PI / 60 * spec.wheelRadius * 3.6;
+  report('Reverse speed after 3 s of S', -kmh(car), 'km/h', 5, Math.round(revTop + 1), `(gear ${car.gear}; reverse tops out at ${revTop.toFixed(0)} km/h on the limiter)`);
 }
 
 // 7. Manual: start in 1st, shift up to 3rd with Q, stay there and hit the limiter.
