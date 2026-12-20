@@ -1,0 +1,137 @@
+// Driving feel on a keyboard: one case for each thing Baibhav felt wrong on Dec 20 2026 (plain W spun the
+// car, the automatic stuck in D1, wheelspin took over, drifts didn't hold, steering twitched, he kept hitting
+// walls, reverse to D1 felt off). Keys are all or nothing here, like W/A/S/D. Run: node test/feel.mjs
+import { spec } from './spec.mjs';
+import { createCar, step, steerLock, FLAT } from '../physics.js';
+import { makeTrack, trackStep, placeOnGrid } from '../track.js';
+
+const DT = 1 / 240, G = 9.81;
+const NONE = { throttle: 0, brake: 0, steer: 0, handbrake: false, clutch: false };
+const deg = (r) => r * 180 / Math.PI;
+const slideOf = (c) => Math.hypot(c.vx, c.vy) > 2 ? Math.abs(deg(Math.atan2(c.vy, Math.abs(c.vx)))) : 0;
+// the three road surfaces, as track.js gives them to the physics
+const GROUNDS = { asphalt: FLAT, stone: { ...FLAT, grip: 0.93, slip: 1.05, roll: 0.003 }, gravel: { ...FLAT, grip: 0.78, slip: 1.35, slide: 1.06, roll: 0.012 } };
+let fails = 0;
+function result(name, ok, real, ours) {
+  if (!ok) fails++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}\n      real car: ${real}\n      ours:     ${ours}`);
+}
+function drive(env, start, plan, seconds) {
+  const c = createCar(spec); Object.assign(c, start);
+  const w = { maxSlide: 0, spinT: 0, maxGear: c.gear };
+  for (let t = 0; t < seconds; t += DT) {
+    step(c, { ...NONE, ...plan(t, c) }, DT, env);
+    w.maxSlide = Math.max(w.maxSlide, slideOf(c)); if (c.wheelSpin) w.spinT += DT; w.maxGear = Math.max(w.maxGear, c.gear);
+  }
+  return { c, ...w };
+}
+const each = (f) => Object.entries(GROUNDS).map(([name, env]) => ({ name, ...f(env) }));
+const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
+
+// 1. Plain W with full A, from a stop and at 30 km/h: grips, never spins round
+{
+  const rows = each((env) => {
+    const a = drive(env, {}, (t) => ({ throttle: 1, steer: t > 1 ? 1 : 0 }), 6);
+    const b = drive(env, { vx: 30 / 3.6, gear: 2, rpm: 3000 }, () => ({ throttle: 1, steer: 1 }), 4);
+    return { slide: Math.max(a.maxSlide, b.maxSlide) };
+  });
+  result('Plain W + full A at low speed (pulling away, and at 30 km/h)', rows.every((r) => r.slide < 15),
+    'with traction control on (standard on the MX-5) the car pulls round the bend; it does not spin round',
+    `biggest slide: ${list(rows, (r) => r.slide.toFixed(0) + ' deg')}`);
+}
+// 2. Automatic gets out of D1, and the tyres only chirp
+{
+  const rows = each((env) => { const d = drive(env, {}, () => ({ throttle: 1 }), 10); return { spin: d.spinT, gear: d.maxGear }; });
+  result('W from a stop in automatic: shifts out of D1, wheelspin only a chirp', rows.every((r) => r.gear >= 3 && r.spin < 1),
+    'shifts up through the gears; a short chirp of wheelspin at the start',
+    `wheelspin / top gear in 10 s: ${list(rows, (r) => r.spin.toFixed(2) + ' s / D' + r.gear)}`);
+}
+// 3. Wheelspin never takes over: full W in a bend at 50 and 80 km/h
+{
+  const rows = each((env) => {
+    const a = drive(env, { vx: 50 / 3.6, gear: 2, rpm: 4000 }, () => ({ throttle: 1, steer: 1 }), 4);
+    const b = drive(env, { vx: 80 / 3.6, gear: 3, rpm: 4500 }, () => ({ throttle: 1, steer: 1 }), 4);
+    return { spin: Math.max(a.spinT, b.spinT), slide: Math.max(a.maxSlide, b.maxSlide) };
+  });
+  result('Full W + full A in a bend at 50 and 80 km/h: wheelspin does not take over', rows.every((r) => r.spin < 1.5 && r.slide < 15),
+    'traction control trims the engine; the rear tyres grip and the car does not rev on the limiter',
+    `wheelspin / biggest slide in 4 s: ${list(rows, (r) => r.spin.toFixed(2) + ' s / ' + r.slide.toFixed(0) + ' deg')}`);
+}
+// 4. Brakes: 100 to 0
+{
+  const rows = each((env) => { const c = createCar(spec); c.vx = 100 / 3.6; c.gear = 4; let x = 0, t = 0; while (c.vx > 0.05 && t < 20) { step(c, { ...NONE, brake: 1 }, DT, env); x += c.vx * DT; t += DT; } return { x }; });
+  const [a, s, g] = rows.map((r) => r.x);
+  result('Hard braking from 100 km/h on each surface', a > 34 && a < 41 && s > a && s < 45 && g > s && g < 52,
+    'an MX-5 stops from 100 km/h in about 36 to 38 m on dry asphalt; a little longer on stone, longer on gravel',
+    `${list(rows, (r) => r.x.toFixed(1) + ' m')}`);
+}
+// 5. Handbrake drift: a short pull at 60 km/h, then W and countersteer (keys only)
+{
+  const rows = each((env) => {
+    const d = drive(env, { vx: 60 / 3.6, gear: 2, rpm: 5000 }, (t, c) => {
+      if (t < 0.2) return { steer: 1 };
+      if (t < 0.5) return { steer: 1, handbrake: true };
+      const b = Math.atan2(c.vy, c.vx);
+      return { throttle: 1, steer: Math.abs(b) > 0.5 ? Math.sign(b) : Math.abs(b) > 0.2 ? 0 : 1 };
+    }, 5);
+    return { slide: d.maxSlide, v: d.c.vx * 3.6 };
+  });
+  result('Handbrake drift: tap Space at 60 km/h, then W and countersteer', rows.every((r) => r.slide > 25 && r.slide < 50 && r.v > 30),
+    'the rear swings out to a big slide angle and the car keeps going sideways on the throttle, not spinning round',
+    `biggest slide / speed after 5 s: ${list(rows, (r) => r.slide.toFixed(0) + ' deg / ' + r.v.toFixed(0) + ' km/h')}`);
+}
+// 6. Steering on keys: full lock at speed is about what the tyres can use, reached in the same time at any speed
+{
+  const out = [];
+  let ok = true;
+  for (const kmh of [60, 90, 120]) {
+    const v = kmh / 3.6, lock = steerLock(spec, v), useful = Math.atan(spec.wheelbase * G / (v * v));
+    const c = createCar(spec); c.vx = v; c.gear = 3; let t = 0;
+    while (Math.abs(c.steer) < steerLock(spec, Math.hypot(c.vx, c.vy)) * 0.98 && t < 2) { step(c, { ...NONE, steer: 1, throttle: 0.3 }, DT); t += DT; }
+    out.push(`${kmh} km/h: lock ${deg(lock).toFixed(1)} deg (${(lock / useful).toFixed(1)}x the angle for 1 g), reached in ${(t * 1000).toFixed(0)} ms`);
+    if (lock / useful > 1.6 || t < 0.15 || t > 0.35) ok = false;
+  }
+  result('Steering keys at speed: one tap never asks far more than the tyres can give', ok,
+    'a driver turns the wheel only as far as the grip allows; on keys the game does that for you',
+    out.join('; '));
+}
+// 7. Reverse and back to D1 (automatic)
+{
+  const c = createCar(spec); let t = 0, tR = null, tBack = null;
+  for (; t < 4; t += DT) { step(c, { ...NONE, brake: 1 }, DT); if (tR === null && c.gear === -1) tR = t; if (tBack === null && c.vx < -0.5) tBack = t; }
+  const vBack = c.vx * 3.6;
+  let t2 = 0, tStop = null, tD = null, tFwd = null;
+  for (; t2 < 6; t2 += DT) { step(c, { ...NONE, throttle: 1 }, DT); if (tStop === null && c.vx > -0.05) tStop = t2; if (tD === null && c.gear === 1) tD = t2; if (tFwd === null && c.vx > 0.5) tFwd = t2; }
+  result('Reverse with S, then W: stops, goes to D1 and drives forward', tR < 0.5 && tBack < 1 && tD - tStop < 0.3 && tFwd - tStop < 0.6,
+    'S at a stop selects R and backs up; W brakes, and once stopped selects D1 at once and pulls away',
+    `R after ${tR.toFixed(2)} s, backing up after ${tBack.toFixed(2)} s (${vBack.toFixed(0)} km/h after 4 s); W: stopped in ${tStop.toFixed(2)} s, D1 ${(tD - tStop).toFixed(2)} s later, moving forward ${(tFwd - tStop).toFixed(2)} s after stopping`);
+}
+// 8. A lap on keys: a keyboard driver (all-or-nothing keys, read once a frame) never spins or hits a wall
+{
+  const track = makeTrack(), P = track.points, n = P.length;
+  const car = createCar(spec), st = placeOnGrid(track, car, 0);
+  let t = 0, travelled = 0, prev = st.hint, spins = 0, inSpin = false, walls = 0, wallT = -9, frameT = 1, inp = NONE;
+  while (travelled < n && t < 400) {
+    frameT += DT;
+    if (frameT >= 1 / 60) {
+      frameT = 0; const v = Math.max(car.vx, 1), idx = st.hint;
+      const a = P[(idx + Math.round(6 + 0.9 * v)) % n], dx = a.x - car.x, dy = a.y - car.y;
+      const ly = -Math.sin(car.yaw) * dx + Math.cos(car.yaw) * dy;
+      const s = Math.atan(2 * spec.wheelbase * ly / (dx * dx + dy * dy)) / steerLock(spec, Math.hypot(car.vx, car.vy));
+      let target = 300 / 3.6; const ahead = Math.round(v * v / (2 * 0.7 * G) + 30);
+      for (let k = 0; k < ahead; k++) { const p = P[(idx + k) % n]; const vc = Math.sqrt(0.85 * p.grip * G * p.radius); target = Math.min(target, Math.sqrt(vc * vc + 2 * 0.7 * p.grip * G * k)); }
+      const err = target - car.vx;
+      inp = { ...NONE, throttle: err > 0.5 ? 1 : 0, brake: err < -2 ? 1 : 0, steer: s > 0.25 ? 1 : s < -0.25 ? -1 : 0 };
+    }
+    trackStep(track, car, inp, DT, st);
+    const sl = slideOf(car); if (sl > 45 && !inSpin) { spins++; inSpin = true; } if (sl < 15) inSpin = false;
+    if (st.hitWall > 0.3) { if (t - wallT > 0.5) walls++; wallT = t; }
+    const d = (st.hint - prev + n) % n; if (d < n / 2) travelled += d; prev = st.hint; t += DT;
+  }
+  result('A lap of track v1 on keys (W/S/A/D all or nothing)', travelled >= n && spins === 0 && walls === 0,
+    'a steady driver on a keyboard gets round without spinning or touching the walls',
+    `${travelled >= n ? 'lap ' + t.toFixed(1) + ' s' : 'did not finish'}, ${spins} spin-outs, ${walls} wall hits`);
+}
+
+console.log(fails ? `\n${fails} feel case(s) failed` : '\nAll feel cases passed');
+process.exit(fails ? 1 : 0);

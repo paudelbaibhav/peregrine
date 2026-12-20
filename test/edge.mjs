@@ -176,13 +176,18 @@ const sane = (w) => { const bad = []; if (w.nan) bad.push('NaN'); if (w.maxRpm >
 
 // 15. Full throttle mid-corner
 {
-  const c = autoCar(2, 50 / 3.6); run(c, { ...NONE, steer: 0.6, throttle: 0.3 }, 2);
-  const w = run(c, { ...NONE, steer: 0.6, throttle: 1 }, 1.5);
-  const spun = w.maxSlide;
-  run(c, NONE, 4);
-  result('Full throttle in the middle of a 50 km/h corner (2nd gear)', sane(w) && spun > 3 && slide(c) < 5,
-    'a rear-drive car\'s rear steps out (power oversteer); lift off and it grips again',
-    `slide rose to ${spun.toFixed(0)} deg${c.wheelSpin ? ' with wheelspin' : ''}; after lifting off it settled to ${slide(c).toFixed(0)} deg`);
+  // with traction control (on as standard) the rear stays in line; with it off the rear steps out
+  const go = (assists) => {
+    const c = autoCar(2, 50 / 3.6); c.spec = { ...c.spec, stabilityControl: assists };
+    run(c, { ...NONE, steer: 0.6, throttle: 0.3 }, 2);
+    const w = run(c, { ...NONE, steer: 0.6, throttle: 1 }, 1.5);
+    run(c, NONE, 4);
+    return { w, spun: w.maxSlide, after: slide(c) };
+  };
+  const on = go(true), off = go(false);
+  result('Full throttle in the middle of a 50 km/h corner (2nd gear)', sane(on.w) && sane(off.w) && on.spun < 5 && off.spun > 3 && off.spun > on.spun && off.after < 5,
+    'traction control holds the rear in line; with it off a rear-drive car\'s rear steps out (power oversteer), and lifting off it grips again',
+    `traction control on: slide ${on.spun.toFixed(1)} deg. Off: slide rose to ${off.spun.toFixed(0)} deg, after lifting off it settled to ${off.after.toFixed(0)} deg`);
 }
 
 // 16. Handbrake held at a standstill with throttle

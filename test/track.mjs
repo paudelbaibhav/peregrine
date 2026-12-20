@@ -1,7 +1,7 @@
 // Track v1 and its ground physics: the shape, the three surfaces, hills, banking and walls.
 // Run from the game folder:  node test/track.mjs      (part of node test/all.mjs)
 import { spec } from './spec.mjs';
-import { createCar, step } from '../physics.js';
+import { createCar, step, steerLock } from '../physics.js';
 import { makeTrack, locate, groundAt, envFor, trackStep, SURFACES, CAR_HALF } from '../track.js';
 import { robotLap, DT } from './robot.mjs';
 
@@ -66,7 +66,7 @@ function skidpad(env, R = 40) {
     const ax = R * Math.cos(look) - car.x, ay = R * Math.sin(look) - car.y;
     const ly = -Math.sin(car.yaw) * ax + Math.cos(car.yaw) * ay;
     const want = Math.atan(2 * spec.wheelbase * ly / (ax * ax + ay * ay));
-    const lock = (spec.maxSteerDeg * Math.PI / 180) / (1 + Math.hypot(car.vx, car.vy) / spec.steerSpeedRef);
+    const lock = steerLock(spec, Math.hypot(car.vx, car.vy));
     target += 0.12 * DT;          // very slowly faster
     const err = target - car.vx;
     step(car, { throttle: err > 0 ? Math.min(1, err / 2) : 0, brake: 0, steer: Math.max(-1, Math.min(1, want / lock)), handbrake: false }, DT, env);
@@ -101,7 +101,7 @@ function stopFrom100(env) {
     const lookX = car.x + 8 + 0.6 * car.vx, dx = lookX - car.x, dy = pathY(lookX) - car.y;
     const ly = -Math.sin(car.yaw) * dx + Math.cos(car.yaw) * dy;
     const want = Math.atan(2 * spec.wheelbase * ly / (dx * dx + dy * dy));
-    const lock = (spec.maxSteerDeg * Math.PI / 180) / (1 + Math.hypot(car.vx, car.vy) / spec.steerSpeedRef);
+    const lock = steerLock(spec, Math.hypot(car.vx, car.vy));
     const err = 80 / 3.6 - car.vx;
     step(car, { throttle: err > 0 ? Math.min(1, err / 3) : 0, brake: 0, steer: Math.max(-1, Math.min(1, want / lock)), handbrake: false }, DT, env);
     maxBeta = Math.max(maxBeta, Math.abs(Math.atan2(car.vy, car.vx)) * 180 / Math.PI); maxR = Math.max(maxR, Math.abs(car.r));

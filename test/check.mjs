@@ -1,7 +1,7 @@
 // Drives the car in Node, no browser, and compares it with the real car's published figures.
 // Run from the game folder:  node test/check.mjs
 import { spec } from './spec.mjs';
-import { createCar, step } from '../physics.js';
+import { createCar, step, steerLock } from '../physics.js';
 
 const DT = 1 / 240;
 const idle = { throttle: 0, brake: 0, steer: 0, handbrake: false, shiftUp: false, shiftDown: false, toggleMode: false };
@@ -41,7 +41,7 @@ function report(name, value, unit, lo, hi, note = '') {
   for (let v = 10; v <= 30; v += 0.5) {
     const car = createCar(spec);
     car.vx = v; car.gear = 3;
-    const steer = Math.atan(spec.wheelbase / 50) / ((spec.maxSteerDeg * Math.PI / 180) / (1 + v / spec.steerSpeedRef));
+    const steer = Math.atan(spec.wheelbase / 50) / steerLock(spec, v);
     for (let i = 0; i < 240 * 6; i++) { step(car, { ...idle, steer: Math.min(1, steer * 1.3), throttle: 0 }, DT); car.vx = v; }
     const g = Math.abs(car.ay) / 9.81; // sideways acceleration from the tyres
     if (Math.abs(car.vy) < 3) best = Math.max(best, g);

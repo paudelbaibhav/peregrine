@@ -245,6 +245,8 @@ function hud() {
   if (car.mode === 'clutch' && car.clutch > 0.05) flags.push(`clutch ${Math.round(car.clutch * 100)}%`);
   if (car.stalled) flags.push('STALLED');
   if (car.dscActive) flags.push('stability control');
+  if (car.tcsActive) flags.push('traction control');
+  if (car.driftTimer > 0) flags.push('drift');
   if (trackState.hitWall > 1) flags.push('wall');
   $('flags').textContent = flags.join(' · ');
   $('ground').textContent = `${SURFACE_NAMES[trackState.surface] || ''} · ${SECTION_NAMES[trackState.section] || ''}`;

@@ -56,7 +56,10 @@ export const MX5_ND2 = {
   brakeFront: 0.68,        // share of brake force on the front axle [estimate]
 
   stabilityControl: true,  // DSC, standard on the MX-5; see PHYSICS_NOTES.md
-  stabilityMinKmh: 25,     // below this speed DSC lets the car be (so donuts work) [my choice, see notes]
+  stabilityMinKmh: 25,
+  // the drive force allowed in a handbrake drift, as a share of the rear tyres' grip (see physics.js, drift assist) [my choice, tuned by feel]
+  driftAssist: 1.15,
+  driftMaxDeg: 35,         // drift assist holds a handbrake slide under this angle (see physics.js) [my choice, tuned by feel]     // below this speed DSC lets the car be (so donuts work) [my choice, see notes]
 
   // ---- air and road ----
   dragArea: 0.78,          // m^2, drag coefficient x frontal area [tuned: top speed 219 km/h, auto-data]
@@ -64,8 +67,8 @@ export const MX5_ND2 = {
 
   // ---- steering (the driver's hands) ----
   maxSteerDeg: 33,         // front wheel angle at full lock [estimate]
-  steerSpeedRef: 12,       // m/s. Keyboard aid: full lock shrinks as speed rises, see PHYSICS_NOTES.md
-  steerRateDeg: 140,       // how fast the wheels turn while a key is held, deg/s [estimate]
+  steerGripMargin: 1.3,    // keyboard aid: full lock at speed = 1.3 x the angle the tyres can use (see steerLock in physics.js) [my choice]
+  steerTimeToLock: 0.22,   // s for the wheels to reach full lock while a key is held, at any speed [my choice, typical of driving games]
 
   // Published results to check the simulation against (test/check.mjs)
   published: { topSpeedKmh: 219, zeroTo100s: 6.5 }, // [auto-data]

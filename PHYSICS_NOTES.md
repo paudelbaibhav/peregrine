@@ -98,6 +98,20 @@ throttle ("stability control" shows on screen). It does not act while you hold t
 donuts work. A real MX-5's DSC would try to stop them at any speed, so real drivers switch it off first.
 Both can be changed in `cars/mx5_nd2.js` (`stabilityControl`, `stabilityMinKmh`).
 
+**Traction control** (added Dec 20 2026, part of the MX-5's DSC): once the car is rolling, the engine is held
+back to what the rear tyres can take on top of cornering. On a keyboard W is always full throttle, and in 1st
+or 2nd that is far more push than the rear tyres hold; before this, plain W + A spun the car round, and the
+spinning tyres kept the engine on the limiter so the automatic stayed in D1 (it shifts by road speed).
+A launch from a stop still chirps the tyres (traction control starts at walking pace), and W + S at a stop still
+does a burnout.
+
+**Drift window:** pulling the handbrake means "I want to slide". While it is held, and afterwards for as long
+as the car is still sliding (or spinning donuts), stability and traction control stand back, the steering gets
+its wide lock back for countersteering, and two drift helps work, as racing games do for keys: the rear tyres
+may spin only a little past their grip (`driftAssist`), and the slide is held under `driftMaxDeg` (35°).
+A short tap of Space drifts; a long pull still spins the car right round (handbrake 180).
+Plain W never slides on its own.
+
 Both pedals together: modern cars cut the throttle when you brake while moving (brake override). At a
 standstill the brakes hold the car, because they are stronger than the engine.
 
@@ -136,8 +150,12 @@ Below about 15 km/h the tyre maths gets jumpy, so we blend into simple "wheels r
 
 ## 9. Steering with a keyboard
 
-A key is all or nothing, but a real driver turns the wheel less at speed. So full lock (33° at the wheels)
-shrinks as speed rises (about 9° at 100 km/h), and the wheels turn at a set rate while the key is held.
+A key is all or nothing, but a real driver turns the wheel only as far as the grip allows. So full lock
+(33° at the wheels) shrinks as speed rises to about the angle the tyres can use there (the angle for 1 g on a
+bend, wheelbase × g / speed², times 1.3): about 6° at 60 km/h, 2.7° at 90, 1.5° at 120. Before Dec 20 2026 it
+was 3 to 5 times that at speed, so one tap of A scrubbed the front tyres and twitched the car, and a keyboard
+driver weaved into the walls. The wheels reach full lock in 0.22 s at any speed and come back to centre 1.5×
+as fast. In a handbrake drift the old wider lock comes back, for countersteering.
 This is a driving aid for keys, not part of the car. A steering wheel or controller would skip it.
 
 ## How close is it to the real car? (`node test/check.mjs`)
