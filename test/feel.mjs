@@ -124,6 +124,26 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
     'S at a stop selects R and backs up; W brakes, and once stopped selects D1 at once and pulls away',
     `R after ${tR.toFixed(2)} s, backing up after ${tBack.toFixed(2)} s (${vBack.toFixed(0)} km/h after 4 s); W: stopped in ${tStop.toFixed(2)} s, D1 ${(tD - tStop).toFixed(2)} s later, moving forward ${(tFwd - tStop).toFixed(2)} s after stopping`);
 }
+// 9. Lifting off in automatic does not jump gears (his test on Dec 20: D4, let go of W, D6)
+{
+  const out = []; let ok = true;
+  for (const g of [3, 4]) {
+    const c = createCar(spec); let t = 0;
+    while (!(c.gear === g && c.rpm > 5000) && t < 30) { step(c, { ...NONE, throttle: 1 }, DT); t += DT; }
+    const g0 = c.gear, v0 = c.vx * 3.6; let afterHalf = null, most = g0, lastShift = -9, quick = false, prevGear = g0;
+    for (let k = 0; k < 240 * 4; k++) {
+      step(c, { ...NONE }, DT);
+      if (c.gear !== prevGear) { if ((k - lastShift) / 240 < 0.7) quick = true; lastShift = k; prevGear = c.gear; }
+      if (k === 240 * 1.5) afterHalf = c.gear;
+      most = Math.max(most, c.gear);
+    }
+    out.push(`D${g0} at ${v0.toFixed(0)} km/h: still D${afterHalf} 1.5 s after lifting, D${most} after 4 s of coasting`);
+    if (afterHalf !== g0 || quick || most > g0 + 2) ok = false;
+  }
+  result('Lift off W at high revs in automatic: holds the gear', ok,
+    'a real automatic holds the gear after a quick lift (so it is ready when you press again); coasting on, it shifts up one gear at a time, never in a jump',
+    out.join('; '));
+}
 // 8. A lap on keys: a keyboard driver (all-or-nothing keys, read once a frame) never spins or hits a wall
 {
   const track = makeTrack(), P = track.points, n = P.length;

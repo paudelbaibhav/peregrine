@@ -101,19 +101,35 @@ function manualShift(car, input) {
   }
 }
 
-function autoShift(car, input, throttle) {
+// How a real automatic decides (the shift schedule of a torque-converter gearbox):
+//  - it shifts by road speed and how hard you are pressing, but it reads the pedal through a slow
+//    memory: pressing in counts at once, lifting off fades over about a second and a half. So a quick
+//    lift at 5,000 rpm in 3rd does not look like "cruising" and does not set off a chain of upshifts;
+//  - right after a lift it holds the gear for a moment (a "lift-foot hold"), unless the engine is near
+//    the limiter;
+//  - after any shift it waits a moment before the next one, so it never skips gears in a burst;
+//  - pressing hard still kicks down at once (that reads the pedal itself, not the memory).
+function autoShift(car, input, throttle, dt) {
   const spec = car.spec;
+  const mem = car.pedalMemory ?? throttle;
+  car.pedalMemory = throttle >= mem ? mem + (throttle - mem) * Math.min(1, dt / 0.1) : mem + (throttle - mem) * Math.min(1, dt / 1.5);
+  if (car.lastThrottle > 0.5 && throttle < 0.1) car.liftHold = 2.0;           // a quick lift: hold this gear
+  car.lastThrottle = throttle;
+  if (car.liftHold > 0) car.liftHold = Math.max(0, car.liftHold - dt);
+  car.sinceShift = (car.sinceShift ?? 9) + dt;
   if (car.shiftTimer > 0 || car.gear < 1) return;
-  const up = 2600 + throttle * (spec.redline - 250 - 2600);   // gentle foot = early shift
-  const down = 1600 + throttle * 2200;                         // pressing hard = kick down
   const rpm = rpmFromSpeed(spec, car.vx, car.gear);
+  const up = 2600 + car.pedalMemory * (spec.redline - 250 - 2600);           // gentle foot = early shift
+  const down = 1600 + throttle * 2200;                                       // pressing hard = kick down
   // only go up if the next gear still pushes as hard (or the limiter is close): no upshift into a weaker gear
   const pushNow = engineTorque(spec, rpm) * gearRatio(spec, car.gear);
   const rpmNext = car.gear < 6 ? rpmFromSpeed(spec, car.vx, car.gear + 1) : 0;
   const pushNext = car.gear < 6 ? engineTorque(spec, rpmNext) * gearRatio(spec, car.gear + 1) : 0;
   const worthIt = throttle < 0.95 || pushNext >= pushNow || rpm > spec.redline - 150;
-  if (rpm > up && car.gear < 6 && worthIt) shiftTo(car, car.gear + 1);
-  else if (rpm < down && car.gear > 1 && rpmFromSpeed(spec, car.vx, car.gear - 1) < spec.redline - 400) shiftTo(car, car.gear - 1);
+  const nearLimiter = rpm > spec.redline - 300;
+  const mayUp = car.sinceShift > 0.8 && (!(car.liftHold > 0) || nearLimiter);
+  if (rpm > up && car.gear < 6 && worthIt && mayUp) { shiftTo(car, car.gear + 1); car.sinceShift = 0; }
+  else if (rpm < down && car.gear > 1 && rpmFromSpeed(spec, car.vx, car.gear - 1) < spec.redline - 400) { shiftTo(car, car.gear - 1); car.sinceShift = 0; }
 }
 
 // ---------- engine with your own clutch (mode 'clutch') ----------
@@ -211,7 +227,7 @@ export function step(car, input, dt, env = FLAT) {
     if (car.stoppedTime > 0.35 && input.brake > 0 && input.throttle === 0 && car.gear >= 0) shiftTo(car, -1);
     if (car.stoppedTime > 0.15 && input.throttle > 0 && car.gear === -1) shiftTo(car, 1);
     if (car.gear === -1) { throttle = input.brake; brake = input.throttle; } // in reverse, S drives and W brakes
-    autoShift(car, input, throttle);
+    autoShift(car, input, throttle, dt);
   } else {
     manualShift(car, input);
   }

@@ -52,6 +52,12 @@ The same gears work backwards: from road speed we know how fast the engine must 
   weaker gear, so at top speed it stays in 5th, like the real car. Kick-down happens because pressing hard
   raises the rpm it wants.
 
+**How the automatic decides** (Dec 20 2026): like a real torque-converter automatic it shifts by road speed
+and how hard you press, but it reads the pedal through a slow memory: pressing counts at once, lifting fades
+over about 1.5 s. After a quick lift it holds the gear for 2 s (unless the engine is near the limiter), and after
+any shift it waits 0.8 s before the next. Before this, letting go of W at 5,000 rpm in D4 looked like "cruising"
+and it jumped straight to D6. Kick-down still reads the pedal directly, so pressing hard drops gears at once.
+
 ## 3. Tyres: where everything really happens
 
 A tyre can only push on the road so hard: about **1.0 × the weight on it** (grip, μ = 1.0) for a road tyre.

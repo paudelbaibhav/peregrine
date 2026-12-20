@@ -159,3 +159,4 @@ over it, so each axle's load goes up and down for real and the body moves on its
 103. **Wheels never leave the ground**: on a flat-out robot lap no tyre lifts and the lightest still carries half its weight
 104. **The rough road stays gentle on a lap**: lap time within 2% of a perfectly smooth road, no wall hits, always on the road
 105. **No jitter from the suspension**: the load changes curve smoothly from step to step (a wheel bounce, ~13 Hz), never a zig-zag
+106. **Lift off W at high revs in automatic** (test/feel.mjs; Dec 20, his test: D4, let go, D6): holds the gear for 1.5 s and more after a quick lift; coasting on, up one gear at a time, never two within 0.7 s
