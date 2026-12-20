@@ -20,6 +20,8 @@ export const SABRE_WRS = {
   frontWeight: 0.58,       // 58:42 front:rear. Subaru doesn't publish it; one spec site gives 58:42 without a source [research: unsourced]
   cgHeight: 0.52,          // m [estimate: no source found; saloon with a low boxer engine]
   yawInertiaFactor: 1.05,  // [estimate: a longer car carries more of its mass at the ends]
+  height: 1.468,           // m: 1,468 mm (game-car-wrx/SPECS.md); with clearance, the body's outline for rolling over (crash.js)
+  clearance: 0.137,        // m ground clearance: 137 mm (SPECS.md)
   track: 1.566,            // m, 1,562 front, 1,570 rear [soa]
   // the box that hits walls and trees: half the body's 4,669 x 1,826 mm [soa]; length 2.26 m is half the model's
   // nose-to-tail 4.52 m without the mirrors, its middle 0.05 m behind halfway between the axles (sabre_wrs_v1.json)

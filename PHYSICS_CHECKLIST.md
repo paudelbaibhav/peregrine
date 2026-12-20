@@ -277,3 +277,27 @@ Effects only: they read the physics' own numbers per tyre (vfxsignals.js) and ne
 186. **Splash at the ford's real depth** (about 7 mm of water on the road): plenty of drops and white sheets at 36 km/h, more with speed and depth; the ford wets the tyres and the body (first version only counted water over 1 cm, so nothing showed)
 187. **Dust on the body fades on the road**: half of it blows and shakes off in about 40 s at speed on a hard surface
 188. **First person (V)**: the eye sits in the driver's seat behind the wheel (70 cm above the cushion, inside the body), looks ahead with the car 4 deg down; V is used by nothing else
+
+## Crashes (test/crash.mjs), Dec 20 2026
+
+His calls (call, Dec 20): real crash physics, the only punishment is the time you lose (no power or handling
+damage), spins and flips come from the physics, R puts the car back on the road and it can drive at once, a blinking
+ghost for 2 s so it can't hit other cars. Research and sources: CRASH_NOTES.md. Walls, rails and barriers now hit at
+the point of contact, like the trees (`track.js` wallContacts, `crash.js` contact); the old line that calmed the
+car's spin on every knock (not physics) is gone. Case 63 (walls hold) and 81 (a trunk corner spins the car) still pass.
+
+189. **Head-on into a city wall at 100 km/h**: about 12 km/h left (crash tests: restitution 0.12 at 65 km/h, arXiv physics/0601168)
+190. **Slow bump at 12 km/h**: bounces back at about 0.45 of its speed (the same crash tests at 18 km/h)
+191. **Glancing 10 deg at 120 km/h**: keeps over 80% of its speed and runs on along the wall, no spin
+192. **A corner hit turns the car, a flat hit through the middle does not**: the impulse lands at the touching point
+193. **No hit ever adds energy**
+194. **Cornering never tips the car**: SSF (half track / cg height, NHTSA) is 1.51 g for the Sabre, its tyres give about 1 g
+195. **Tripped rollover**: sliding sideways into the river's low barrier lifts two wheels at 25 km/h and rolls the car over at 60 km/h
+196. **Upside down**: the body slides to a stop on the ground; throttle and steering do nothing
+197. **Tall city walls never flip it; a guardrail hit as tested (25 deg, 100 km/h) sends it back along the road on its wheels**
+198. **R**: back on the road 10 m behind, in the middle, upright, standing, in 1st
+199. **R in a timed lap**: going back never gains a checkpoint (and the game never puts it back over the start line)
+200. **Ghost after R**: 2 s, other cars pass through it, walls still stop it, it stays a ghost while still on top of another car
+201. **Same inputs, same result**: a run with R on a set step ends identical twice (ready for multiplayer)
+202. **Cheap**: a step against a wall costs well under 0.1 ms
+203. **Restitution follows the crash tests**: 0.45 up to 18 km/h, 0.12 from 65 km/h

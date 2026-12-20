@@ -19,6 +19,7 @@ export const MX5_ND2 = {
   frontWeight: 0.50,       // share of weight on the front axle. 50:50 is Mazda's own claim [estimate: not checked]
   cgHeight: 0.46,          // m, centre of gravity height [estimate]
   yawInertiaFactor: 1.0,   // yaw inertia = mass * a * b * this [estimate, usual rule of thumb]
+  height: 1.235,           // m, for rolling over (crash.js) [estimate: published ND height about 1,235 mm, not checked]
   track: 1.50,             // m, distance between left and right tyres (1,495 front, 1,505 rear) [auto-data]
 
   // ---- suspension (rides over the road's fine shape: ride.js) ----

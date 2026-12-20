@@ -23,9 +23,10 @@ export function treeSolid(t, kind) {
 export function rockSolid(t, kind) {
   if (!kind || !kind.foot) return null;
   const sink = 0.12 * (kind.size ? kind.size[2] : 1.5);          // as vegetation.js buries the stone's foot
-  if ((kind.foot.height - sink) * t.scale < BIG_ROCK) return null;
+  const top = (kind.foot.height - sink) * t.scale;                // how tall it stands out of the ground (m)
+  if (top < BIG_ROCK) return null;
   const [x, y] = place(t, kind.foot.cx, kind.foot.cz, t.scale);
-  return { x, y, r: kind.foot.r * t.scale, what: 'stone' };
+  return { x, y, r: kind.foot.r * t.scale, what: 'stone', top };
 }
 
 // world: as for vegplace.js (heightAt, road, ground, vistas, variants with .trunk, rocks with .foot).

@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SABRE_WRS } from './cars/sabre_wrs.js';
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
-import { makeTrack, trackStep, placeOnGrid, START_FINISH_AT } from './track.js';
+import { makeTrack, trackStep, placeOnGrid, resetCar, START_FINISH_AT } from './track.js';
+import { cgHeightAt, isGhost, createWatch, stepWatch, CRASH } from './crash.js';
 import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
 import { cockpitView } from './cockpit.js';
 import { makePose, capture, blend } from './drawpose.js';
@@ -190,15 +191,16 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
+const GAME_KEYS = ['KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
-const pressedOnce = { up: false, down: false, mode: false, dsc: false, lapMode: false };
+const pressedOnce = { up: false, down: false, mode: false, dsc: false, lapMode: false, reset: false };
 addEventListener('keydown', (e) => {
   if (GAME_KEYS.includes(e.code) || (gameMode && (e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
   if (e.repeat) return;
   held.add(e.code);
+  if (e.code === 'KeyR') pressedOnce.reset = true;   // R: back on the road behind, as a ghost for 2 s (crash.js)
   if (e.code === 'KeyQ') pressedOnce.up = true;
   if (e.code === 'KeyE') pressedOnce.down = true;
   if (e.code === 'KeyM') pressedOnce.mode = true;
@@ -326,6 +328,7 @@ new GLTFLoader().load(CAR_MODEL, (gltf) => {
 // On the track the car sits on the road surface and tilts with it (hills, banking).
 const upN = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), basis = new THREE.Matrix4(), tilt = new THREE.Quaternion();
 let leanZ = 0, leanX = 0, bodyY0 = null;
+const rollQ = new THREE.Quaternion(), tilt0 = new THREE.Quaternion(), xAxis = new THREE.Vector3(1, 0, 0), rollOff = new THREE.Vector3(), cgL = new THREE.Vector3();
 function placeModel(dt) {
   if (!model) return;
   const g = trackState.ground, loc = trackState.loc;
@@ -336,7 +339,11 @@ function placeModel(dt) {
   fwd.set(c, hx * c + hy * s, -s); fwd.addScaledVector(upN, -fwd.dot(upN)).normalize();
   side.crossVectors(fwd, upN);
   tilt.setFromRotationMatrix(basis.makeBasis(fwd, upN, side));
-  model.quaternion.slerp(tilt, Math.min(1, dt * 12));
+  // rolled over (crash.js): the car turns about its long axis through its centre of gravity, lifted so its lowest
+  // corner sits on the ground (the physics keeps the cg's place on the ground and its height from the car's outline)
+  const rolled = Math.abs(pose.roll || 0) > 1e-4;
+  if (rolled) { tilt0.copy(tilt); tilt.multiply(rollQ.setFromAxisAngle(xAxis, pose.roll)); }
+  model.quaternion.slerp(tilt, rolled ? 1 : Math.min(1, dt * 12));
   // The suspension riding the road's fine shape (ride.js, in the physics): the body heaves, pitches and rolls on
   // its springs and each wheel follows the road under it. No made-up shake: this is the physics' own motion.
   const ride = pose.ride;
@@ -344,6 +351,14 @@ function placeModel(dt) {
   // the model's centre is halfway between the axles; the physics' (and the drawn pose's) x, y is the centre of gravity
   const mid = (car.a - car.b) / 2;
   model.position.set(pose.x + Math.cos(pose.yaw) * mid, pose.z - BASE, -(pose.y + Math.sin(pose.yaw) * mid));
+  if (rolled) {   // turn about the cg (mid behind the model's centre, cgHeight up), then lift to the outline's height
+    const h = SPEC.cgHeight;
+    cgL.set(-mid, h, 0); rollOff.copy(cgL).applyQuaternion(rollQ);
+    rollOff.subVectors(cgL, rollOff).applyQuaternion(tilt0);
+    model.position.add(rollOff).addScaledVector(upN, cgHeightAt(SPEC, pose.roll) - h);
+  }
+  // the ghost after R blinks: half the time drawn, 5 times a second
+  model.visible = !isGhost(car) || (Math.floor(performance.now() / 100) % 2 === 0);
   // the body dips under braking and leans out in corners (weight transfer you can see), plus the ride's motion
   leanZ += (pose.ax * 0.004 - leanZ) * Math.min(1, dt * 8);
   leanX += (pose.ay * 0.004 - leanX) * Math.min(1, dt * 8);
@@ -428,6 +443,8 @@ function hud() {
   if (car.dscActive) flags.push('stability control');
   if (car.tcsActive) flags.push('traction control');
   if (trackState.hitWall > 1) flags.push('wall');
+  if (isGhost(car)) flags.push('ghost');
+  else if (crashWatch.crashed) flags.push('R: back on the road');
   if (postNote.t > 0) flags.push(postNote.text);
   if (trackState.ground && trackState.ground.water > 0.001) flags.push(`in water, ${(trackState.ground.water * 1000).toFixed(0)} mm`);
   $('flags').textContent = flags.join(' · ');
@@ -459,6 +476,23 @@ function drawFrame() {
     if (parts) { parts.setTarget({ depth: null, width: 1, height: 1, softOn: false }); renderer.autoClear = false; renderer.render(parts.scene, camera); renderer.autoClear = true; }
   }
   if (reflections) reflections.updateCar();
+}
+
+// ---------- R (crash.js, track.js resetCar): back on the road 10 m behind, standing, upright, a ghost for 2 s.
+// Drive at once. In a timed lap it never goes back over the start line (that would restart the clock).
+const crashWatch = createWatch();
+function resetHere() {
+  let sTarget = null;
+  if (laps.mode) {
+    const u = (((trackState.loc.s - laps.sLine) % laps.L) + laps.L) % laps.L;
+    if (u < CRASH.resetBack) sTarget = laps.sLine + 0.5;
+  }
+  resetCar(track, car, trackState, PHYSICS_DT, sTarget);
+  capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
+  camYaw = car.yaw;                                              // camera straight behind, no blur across the jump
+  camPos.set(car.x - 6.8 * Math.cos(camYaw), car.z - BASE + 2.3, -car.y + 6.8 * Math.sin(camYaw));
+  if (post) post.cut();
+  crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false;
 }
 
 // ---------- time lap mode: on = the car to the start line, stopped, facing along the track, clock running ----------
@@ -552,6 +586,7 @@ function frame(now) {
   }
   acc += dt;
   if (pressedOnce.lapMode) { pressedOnce.lapMode = false; toggleLapMode(); }
+  if (pressedOnce.reset) { pressedOnce.reset = false; if (!holding(laps)) resetHere(); }
   let input = readInput();
   fxInput = input;
   while (acc >= PHYSICS_DT) {
@@ -561,6 +596,7 @@ function frame(now) {
       acc -= PHYSICS_DT; continue;
     }
     trackStep(track, car, input, PHYSICS_DT, trackState);
+    stepWatch(crashWatch, car, trackState, PHYSICS_DT);
     frameHit = Math.max(frameHit, trackState.hitWall || 0);
     fxHit = Math.max(fxHit, trackState.hitWall || 0); fxSolid = Math.max(fxSolid, trackState.hitSolid || 0);
     if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'lap') lapDone();

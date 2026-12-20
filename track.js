@@ -5,7 +5,8 @@
 // Plain data and maths, no graphics, so the browser, the tests and the snapshot tool all use the same track.
 // Directions match physics.js: ground plane (x, y) with y to the LEFT of east... i.e. normal maths axes,
 // heading 0 = +x, turning left is positive. Height is metres above sea level.
-import { step, FLAT } from './physics.js';
+import { contact, restitution, rollKick, sideways, stepTip, slideBody, onWheels, stepGhost, createTip, ghostSteps, hitHeight, CRASH } from './crash.js';
+import { step, FLAT, createCar } from './physics.js';
 import { makeProfile, tyreBump, createRide, rideStep } from './ride.js';
 
 const G = 9.81;
@@ -356,37 +357,23 @@ export function trackStep(track, car, input, dt, state) {
   const loc = locate(track, car.x, car.y, state.hint ?? -1);
   const env = envFor(track, car, loc);
   if (track.profile && car.spec.ride) rideOn(track, car, loc, env, dt);
-  step(car, input, dt, env);
-  // walls and rails: the car's corner nearest the wall may not go past it
-  const ahead = carBoxAhead(car), bx = car.x + Math.cos(car.yaw) * ahead, by = car.y + Math.sin(car.yaw) * ahead;
-  const loc2 = locate(track, bx, by, loc.i);
-  const g = groundAt(track, loc2);
-  const rel = car.yaw - Math.atan2(loc2.ty, loc2.tx);
-  const H = carHalf(car), ext = Math.abs(H.length * Math.sin(rel)) + Math.abs(H.width * Math.cos(rel));
-  const over = Math.abs(loc2.d) + ext - g.wall;
-  state.hitWall = 0;
-  if (over > 0) {
-    const side = Math.sign(loc2.d);                    // +1 = wall on the left
-    const nx = -loc2.ty * side, ny = loc2.tx * side;   // pointing from the road into the wall
-    car.x -= nx * over; car.y -= ny * over;
-    const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
-    let vx = car.vx * c - car.vy * s, vy = car.vx * s + car.vy * c;
-    const vn = vx * nx + vy * ny;                      // speed into the wall
-    if (vn > 0) {
-      const e = 0.15;                                  // a little bounce
-      vx -= (1 + e) * vn * nx; vy -= (1 + e) * vn * ny;
-      // scraping along the wall costs speed (friction against the wall)
-      const tx = vx - (vx * nx + vy * ny) * nx, ty = vy - (vx * nx + vy * ny) * ny;
-      const tl = Math.hypot(tx, ty);
-      if (tl > 0) { const cut = Math.min(tl, 0.35 * (1 + e) * vn); vx -= tx / tl * cut; vy -= ty / tl * cut; }
-      car.vx = vx * c + vy * s; car.vy = -vx * s + vy * c;
-      car.r *= Math.max(0.3, 1 - vn * 0.08);           // a knock calms the spin
-      state.hitWall = vn;
-    }
-  }
+  if (onWheels(car)) step(car, input, dt, env);
+  else slideBody(car, env, dt);                         // on its side or roof: the body slides (crash.js)
+  // the roll: tipping onto two wheels, over onto the side or roof, rolling on (crash.js)
+  const shift = stepTip(car, dt);
+  if (shift) { car.x -= Math.sin(car.yaw) * shift; car.y += Math.cos(car.yaw) * shift; }
+  if (car.ghost) stepGhost(car, track.cars || []);
+  // walls and rails: each corner of the body box that is past the wall line is pushed back, and the corner's
+  // motion into the wall is stopped by an impulse at that corner (crash.js contact): a square hit stops the car,
+  // a corner hit turns it, a glancing hit slides along with friction. Hits below the centre of gravity start a roll.
+  const ahead = carBoxAhead(car), H = carHalf(car);
+  let loc2 = locate(track, car.x + Math.cos(car.yaw) * ahead, car.y + Math.sin(car.yaw) * ahead, loc.i);
+  let g = groundAt(track, loc2);
+  const over = wallContacts(track, car, loc2, g, ahead, H, state);
+  if (over) { loc2 = locate(track, car.x + Math.cos(car.yaw) * ahead, car.y + Math.sin(car.yaw) * ahead, loc2.i); g = groundAt(track, loc2); }
   // tree trunks and big stones (track.solids, set by the game once the trees are loaded; see solids.js)
   state.hitSolid = track.solids ? hitSolids(car, track.solids) : 0;
-  const moved = over > 0 || !!track.solids || ahead !== 0;   // (a push off a trunk moves the car too; the walls were found from the box's centre)
+  const moved = true;   // (a push off a trunk moves the car too; the walls were found from the box's centre)
   const loc3 = moved ? locate(track, car.x, car.y, loc2.i) : loc2;
   const g3 = moved ? groundAt(track, loc3) : g;
   state.hint = loc3.i; state.s = loc3.s; state.d = loc3.d;
@@ -394,6 +381,45 @@ export function trackStep(track, car, input, dt, state) {
   state.section = g3.section; state.ground = g3; state.loc = loc3;
   car.z = g3.height;
   return state;
+}
+
+// Walls, rails and barriers. The body box's four corners, measured across the road from the box's centre spot
+// (the wall line is the same over the box's length). Per side, the deepest corner past the wall gets the contact;
+// twice, so a car flat against the wall (front and rear corners both in) settles. Returns true if anything touched.
+export function wallContacts(track, car, loc2, g, ahead, H, state) {
+  state.hitWall = 0;
+  let touched = false;
+  const lx = -loc2.ty, ly = loc2.tx;                              // the road's left, world
+  const kind = EDGES[g.section]?.kind || 'wall';
+  for (let pass = 0; pass < 2; pass++) {
+    const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
+    const bx = car.x + c * ahead, by = car.y + s * ahead;
+    for (const side of [1, -1]) {                                 // +1: the wall on the left
+      // every corner past the wall; the contact lands at their middle, weighted by how deep each is: one corner in
+      // is a corner hit, a whole side flat against the wall is a hit at the side's middle (no false spin)
+      let best = 0, sum = 0, ax = 0, ay = 0, nx = 0, ny = 0;
+      for (const [fx, fy] of [[H.length, H.width], [H.length, -H.width], [-H.length, H.width], [-H.length, -H.width]]) {
+        const wx = fx * c - fy * s, wy = fx * s + fy * c;         // the corner from the box's centre, world
+        if (side * (loc2.d + wx * lx + wy * ly) - g.wall < -0.5) continue;   // far from the wall (rough, from the box's centre)
+        // near it: measured at the corner itself, so the wall line is right on a bend too
+        const lc = locate(track, bx + wx, by + wy, loc2.i), gc = groundAt(track, lc);
+        const over = side * lc.d - gc.wall;
+        if (over <= 0) continue;
+        best = Math.max(best, over); sum += over; ax += over * (bx + wx - car.x); ay += over * (by + wy - car.y);
+        nx += over * side * lc.ty; ny -= over * side * lc.tx;     // from the wall into the road, at that corner
+      }
+      if (best <= 0) continue;
+      ax /= sum; ay /= sum;
+      const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+      car.x += nx * best; car.y += ny * best;
+      const r = contact(car, ax, ay, nx, ny, restitution, CRASH.wallFriction);
+      if (r.vn > 0) {
+        rollKick(car, sideways(car, r.jx, r.jy), hitHeight(car.spec, kind));
+        state.hitWall = Math.max(state.hitWall, r.vn);
+      }
+    }
+  }
+  return touched;
 }
 
 // The suspension rides the road's fine shape under the four tyres (ride.js): each axle's load goes up and down,
@@ -443,20 +469,12 @@ export function hitSolids(car, solids) {
     }
     const wx = nx * c - ny * s, wy = nx * s + ny * c;             // the normal in the world
     car.x += wx * pen; car.y += wy * pen;
-    // velocity of the touching point, world frame: the body's motion plus its turning
     const ax = qx * c - qy * s, ay = qx * s + qy * c;             // arm from the centre of the car to the touching point
-    let vx = car.vx * c - car.vy * s, vy = car.vx * s + car.vy * c, w = car.r;
-    const pvx = vx - w * ay, pvy = vy + w * ax, vn = pvx * wx + pvy * wy;
-    if (vn >= 0) continue;                                         // already moving apart
-    const an = ax * wy - ay * wx;
-    const jn = -(1 + SOLID_HIT.bounce) * vn / (1 / m + an * an / Iz);
-    // friction along the obstacle, up to friction x the push, never reversing the slide
-    let tx = pvx - vn * wx, ty = pvy - vn * wy; const tl = Math.hypot(tx, ty);
-    let jt = 0;
-    if (tl > 1e-6) { tx /= tl; ty /= tl; const at = ax * ty - ay * tx; jt = Math.min(SOLID_HIT.friction * jn, tl / (1 / m + at * at / Iz)); }
-    const jx = jn * wx - jt * tx, jy = jn * wy - jt * ty;
-    vx += jx / m; vy += jy / m; w += (ax * jy - ay * jx) / Iz;
-    car.vx = vx * c + vy * s; car.vy = -vx * s + vy * c; car.r = w;
+    const hit = contact(car, ax, ay, wx, wy, SOLID_HIT.bounce, SOLID_HIT.friction);
+    if (!hit.vn) continue;                                         // already moving apart
+    // a trunk meets the car at bumper height; a stone lower down, by how tall it stands (crash.js)
+    rollKick(car, sideways(car, hit.jx, hit.jy), o.top != null ? Math.min(hitHeight(car.spec, 'trunk'), 0.7 * o.top) : hitHeight(car.spec, 'trunk'));
+    const vn = -hit.vn;
     worst = Math.max(worst, -vn);
   }
   return worst;
@@ -470,4 +488,23 @@ export function placeOnGrid(track, car, back = 20, side = 0) {
   const loc = locate(track, car.x, car.y, i), g = groundAt(track, loc);
   car.z = g.height; car.ride = null;   // (the suspension settles again where the car is put)
   return { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, loc, hitWall: 0, hitSolid: 0 };
+}
+
+// R: the car back on the road. CRASH.resetBack (10 m) behind where it is along the lap (or at sTarget if given:
+// the game keeps it from going back over the start line during a timed lap), in the middle of the road, facing
+// along it, upright, standing still, in 1st. Drive at once. For CRASH.ghostSeconds it is a ghost: other cars pass
+// through it (crash.js carsCollide), walls, trees and stones still stop it. Same inputs, same result on every
+// machine: it depends only on the car's own place on the lap.
+export function resetCar(track, car, state, dt = 1 / 240, sTarget = null) {
+  const P = track.points, n = P.length, L = track.length;
+  const s = (((sTarget ?? (state.s ?? 0) - CRASH.resetBack) % L) + L) % L;
+  let i = Math.min(n - 1, Math.max(0, Math.round(s / L * n)));
+  while (i > 0 && P[i].s > s) i--;
+  while (i < n - 1 && P[i + 1].s <= s) i++;
+  const p = P[i], keep = { mode: car.mode, dscOff: car.dscOff };
+  Object.assign(car, createCar(car.spec), keep);
+  car.x = p.x; car.y = p.y; car.yaw = p.heading;
+  const loc = locate(track, car.x, car.y, i), g = groundAt(track, loc);
+  car.z = g.height; car.ride = null; car.tip = createTip(); car.ghost = ghostSteps(dt);
+  return Object.assign(state, { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, loc, hitWall: 0, hitSolid: 0 });
 }
