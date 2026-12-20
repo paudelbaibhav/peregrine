@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { wlUniforms } from './worldlight.js';
 
-export const REFLECT = { carSize: 128, carNear: 0.25, carFar: 3000, carLift: 0.9, waterSize: 256 };
+export const REFLECT = { carFaces: 1, carSize: 128, carNear: 0.25, carFar: 3000, carLift: 0.9, waterSize: 256 };
 
 // materials that bring their own reflection: no height-map light on them (worldlight.js WL_OWN_ENV)
 function ownEnv(m, env, extra = {}) {
@@ -46,9 +46,11 @@ export function createReflections({ renderer, scene, light }) {
       if (!primed) { carCam.update(renderer, scene); primed = true; return; }
       if (carCam.coordinateSystem !== renderer.coordinateSystem) { carCam.coordinateSystem = renderer.coordinateSystem; carCam.updateCoordinateSystem(); }
       const prev = renderer.getRenderTarget();
-      renderer.setRenderTarget(carRT, face); renderer.render(scene, carCam.children[face]);
+      for (let n = 0; n < REFLECT.carFaces; n++) {      // sides redrawn a frame (?carfaces=6: all, every frame)
+        renderer.setRenderTarget(carRT, face); renderer.render(scene, carCam.children[face]);
+        face = (face + 1) % 6;
+      }
       renderer.setRenderTarget(prev);
-      face = (face + 1) % 6;
       carRT.texture.needsPMREMUpdate = true;
     });
   }
