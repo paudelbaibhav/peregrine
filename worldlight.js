@@ -27,7 +27,7 @@ export const WL = {
 // ---------------------------------------------------------------- shared uniforms (every material: light.js' hook)
 export const wlUniforms = {
   wlOn: { value: 0 },
-  wlHeight: { value: null }, wlVis: { value: null }, wlGround: { value: null },
+  wlHeight: { value: null }, wlVis: { value: null }, wlVisBare: { value: null }, wlGround: { value: null },
   wlMap: { value: new THREE.Vector4(0, 0, 1, 1) },
   wlSkyEnv: { value: null }, wlSkyLod: { value: 8 },
   wlAO: { value: null }, wlAOOn: { value: 0 }, wlScreen: { value: new THREE.Vector2(1, 1) }, wlAOTexel: { value: new THREE.Vector2(1, 1) },
@@ -45,6 +45,12 @@ uniform float wlOn;
 uniform sampler2D wlHeight;   // m above BASE: the land, raised to the roofs where houses stand (2 m cells)
 uniform sampler2D wlVis;      // r sun reaches the ground, g open sky past 30 m, b sky left by tree crowns, a open sky within 30 m
 uniform sampler2D wlGround;   // rgb: the light each spot throws back (radiance), 4 m cells
+uniform sampler2D wlVisBare;  // the same as wlVis without trees: far away, where no trees are drawn
+const float WL_TREES_TO = 900.0, WL_TREES_FROM = 650.0;   // m: trees are drawn out to 650 m (vegetation.js)
+vec4 wlVisAt( vec2 uv, float dist ) {
+  vec4 v = texture( wlVis, uv );
+  return dist > WL_TREES_FROM ? mix( v, texture( wlVisBare, uv ), smoothstep( WL_TREES_FROM, WL_TREES_TO, dist ) ) : v;
+}
 uniform vec4 wlMap;           // west edge, south edge, 1 / width, 1 / height (m)
 uniform samplerCube wlSkyEnv; // the sky alone (no ground), prefiltered
 uniform float wlSkyLod;
@@ -114,7 +120,7 @@ vec2 wlDisk( int i, int n, float phi ) {
 			float wFar = smoothstep( lastFar * 0.7, lastFar * 0.95, viewDepth );
 			if ( wFar > 0.0 && wlOn > 0.5 ) {
 				vec2 fuv = wlUV( vSunShadowWorldPosition.xz );
-				if ( wlInMap( fuv ) ) shadow = min( shadow, mix( 1.0, texture( wlVis, fuv ).r, wFar ) );
+				if ( wlInMap( fuv ) ) shadow = min( shadow, mix( 1.0, wlVisAt( fuv, viewDepth ).r, wFar ) );
 			}
 			return shadow;
 		}`);
@@ -168,12 +174,14 @@ vec3 wlL( vec2 xz, vec2 facing, float skyK ) {
 vec3 wlIndirect( vec3 P, vec3 N, vec3 envIrr, float skyK, float viewDist ) {
   vec2 uv = wlUV( P.xz );
   if ( wlOn < 0.5 || ! wlInMap( uv ) ) return envIrr;
-  vec4 vis = texture( wlVis, uv );
+  vec4 vis = wlVisAt( uv, viewDist );
   vec2 front = length( N.xz ) > 0.05 ? normalize( N.xz ) : vec2( 0.0 );
   vec3 Lhere = wlL( P.xz + N.xz * 3.0, front, skyK );          // the ground in front of us
   vec3 skyN = PI * textureLod( wlSkyEnv, N, wlSkyLod ).rgb * skyK;
   float open = 0.5 + 0.5 * N.y;                       // the share of what a surface sees that lies above the horizontal
-  float skyCell = vis.g * vis.a * vis.b;
+  // (a leaf up in a crown is not "under the crown": only things near the ground get the crown map's full shade)
+  float crownK = mix( vis.b, 1.0, 0.7 * smoothstep( 1.5, 4.0, P.y - wlH( P.xz ) ) );
+  float skyCell = vis.g * vis.a * crownK;
   vec3 cheap = skyN * skyCell + PI * Lhere * ( 1.0 - open * skyCell );
   float near = 1.0 - smoothstep( ${WL.nearGI[0].toFixed(1)}, ${WL.nearGI[1].toFixed(1)}, viewDist );
   #ifdef USE_ALPHATEST
@@ -195,7 +203,7 @@ vec3 wlIndirect( vec3 P, vec3 N, vec3 envIrr, float skyK, float viewDist ) {
     bounce += Lhere * wlSlice( - WL_HPI, min( h, 0.0 ), A, B ) + Lhit * wlSlice( min( h, 0.0 ), max( h, 0.0 ), A, B );
   }
   float skyR = openW > 1e-4 ? clamp( skyW / openW, 0.0, 1.0 ) : 1.0;
-  float farSky = vis.g * vis.b;                       // hills past 30 m, and tree crowns
+  float farSky = vis.g * crownK;                      // hills past 30 m, and tree crowns
   vec3 full = skyN * skyR * farSky + bounce * ( PI2 / 6.0 ) + PI * Lhere * open * skyR * ( 1.0 - farSky );
   return mix( cheap, full, near );
 }
@@ -286,7 +294,7 @@ vec2 here() { return vec2( wlMap.x + vUv.x / wlMap.z, - ( wlMap.y + vUv.y / wlMa
 // r: does the sun reach the ground here (hills, houses, and tree crowns at 75 % shade); g: open sky past 30 m;
 // a: open sky within 30 m (houses, banks); b: share of the sky the tree crowns leave
 const VIS_FRAG = MAP_GLSL + `
-uniform vec3 uSun;
+uniform vec3 uSun; uniform float uTrees;
 float skyVis( vec3 P, float t0, float grow, int steps, float crowns ) {
   float v = 0.0;
   for ( int i = 0; i < 12; i ++ ) {
@@ -317,7 +325,7 @@ void main() {
     float ray = P.y + t * tanEl, hq = H( q );
     float edge = max( t * 0.0175, 0.6 );               // ~1 degree of the sun's width, and the 2 m cells
     hard = min( hard, smoothstep( - edge, edge, ray - hq ) );
-    float c = C( q );
+    float c = C( q ) * uTrees;
     if ( c > 0.5 ) leaf = max( leaf, 0.75 * ( 1.0 - smoothstep( - edge, edge, ray - hq - c ) ) );
     t = t * 1.12 + 1.0;
     if ( t > 3000.0 || ray > 2600.0 ) break;
@@ -325,8 +333,8 @@ void main() {
   float sun = hard * ( 1.0 - leaf );
   float far = skyVis( P, 30.0, 1.25, 18, 0.0 );
   float nearOpen = skyVis( P, 2.0, 1.5, 7, 0.0 );
-  float nearCrowns = skyVis( P, 2.0, 1.5, 6, 1.0 );
-  float under = 1.0 - 0.7 * smoothstep( 1.0, 3.0, C( xz ) );   // right under a crown: most of the sky is leaves
+  float nearCrowns = skyVis( P, 2.0, 1.5, 6, uTrees );
+  float under = 1.0 - 0.7 * smoothstep( 1.0, 3.0, C( xz ) * uTrees );   // right under a crown: most of the sky is leaves
   float crowns = clamp( nearCrowns / max( nearOpen, 1e-3 ), 0.0, 1.0 ) * under;
   gl_FragColor = vec4( sun, far, crowns, nearOpen );
 }`;
@@ -372,10 +380,10 @@ export function createWorldLight({ renderer, light, map }) {
 
   const rt = (type) => new THREE.WebGLRenderTarget(map.cnx, map.cny, { type, format: THREE.RGBAFormat, depthBuffer: false,
     minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
-  const visRT = rt(THREE.UnsignedByteType), groundRT = rt(THREE.HalfFloatType);
+  const visRT = rt(THREE.UnsignedByteType), bareRT = rt(THREE.UnsignedByteType), groundRT = rt(THREE.HalfFloatType);
   const common = { wlHeight: { value: hTex }, wlCrown: { value: cTex }, wlMap: { value: mapV } };
   const visMat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: VIS_FRAG, depthTest: false, depthWrite: false,
-    uniforms: { ...common, uSun: { value: new THREE.Vector3() } } });
+    uniforms: { ...common, uSun: { value: new THREE.Vector3() }, uTrees: { value: 1 } } });
   const groundMat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: GROUND_FRAG, depthTest: false, depthWrite: false,
     uniforms: { ...common, wlVis: { value: visRT.texture }, wlAlbedo: { value: aTex }, uSun: { value: new THREE.Vector3() },
       uSunE: { value: new THREE.Vector3() }, wlSkyEnv: { value: null }, wlSkyLod: { value: 8 }, uSkyK: { value: 1 } } });
@@ -397,11 +405,13 @@ export function createWorldLight({ renderer, light, map }) {
     g.wlSkyEnv.value = light.skyEnv; g.wlSkyLod.value = light.skyEnvLod; g.uSkyK.value = light.LOOK.skyLight;
     const prev = renderer.getRenderTarget(), tm = renderer.toneMapping;
     renderer.toneMapping = THREE.NoToneMapping;
-    quad.material = visMat; renderer.setRenderTarget(visRT); renderer.render(qScene, qCam);
+    quad.material = visMat;
+    visMat.uniforms.uTrees.value = 1; renderer.setRenderTarget(visRT); renderer.render(qScene, qCam);
+    visMat.uniforms.uTrees.value = 0; renderer.setRenderTarget(bareRT); renderer.render(qScene, qCam);
     quad.material = groundMat; renderer.setRenderTarget(groundRT); renderer.render(qScene, qCam);
     renderer.setRenderTarget(prev); renderer.toneMapping = tm;
     Object.assign(wlUniforms.wlHeight, { value: hTex });
-    wlUniforms.wlVis.value = visRT.texture; wlUniforms.wlGround.value = groundRT.texture;
+    wlUniforms.wlVis.value = visRT.texture; wlUniforms.wlVisBare.value = bareRT.texture; wlUniforms.wlGround.value = groundRT.texture;
     wlUniforms.wlMap.value.copy(mapV);
     wlUniforms.wlSkyEnv.value = light.skyEnv; wlUniforms.wlSkyLod.value = light.skyEnvLod;
     wlUniforms.wlAlbedo.value = aTex;
