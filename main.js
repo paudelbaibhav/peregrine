@@ -6,6 +6,7 @@ import { MX5_ND2 } from './cars/mx5_nd2.js';
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { makeTrack, trackStep, placeOnGrid, START_FINISH_AT } from './track.js';
 import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
+import { makePose, capture, blend } from './drawpose.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight } from './light.js';
 import { TIME } from './sun.js';
@@ -202,6 +203,8 @@ function readInput() {
 
 // ---------- the car ----------
 const car = createCar(SPEC);
+// what is drawn: the car between its last two physics steps (drawpose.js), so it never jumps a whole step on screen
+const pose = makePose(), poseA = makePose(), poseB = makePose();
 const VIEW = SHOT ? makeViews(track, heightAt)[SHOT] : null;
 if (SHOT && !VIEW) console.error('No such view:', SHOT);
 // ?look=x,y (metres east, north): for checking small things up close, put the snapshot camera 6 m from that spot at eye height, looking at it
@@ -209,6 +212,7 @@ if (VIEW && params.get('look')) { const [lx, ly] = params.get('look').split(',')
   VIEW.cam = { pos: [lx + 4.5, heightAt(lx + 4.5, ly - 3.5) - BASE + 1.6, -(ly - 3.5)], target: [lx, gz + 0.4, -ly], fov: 60 }; }
 // 20 m behind the start/finish line (or, for a snapshot, at the view's spot on the lap)
 const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FINISH_AT - VIEW.carS) : placeOnGrid(track, car, 20);
+capture(car, pose); capture(car, poseA);
 if (SHOT) for (const id of ['help', 'hud', 'fps']) document.getElementById(id).style.display = 'none';
 // extra snapshot passes for the light eye (tools/light_eye.py): distance to every pixel, and the same view without sun
 const depthMat = new THREE.ShaderMaterial({ // distance from the camera in metres, log scale, packed into 24 bits
@@ -268,19 +272,19 @@ function placeModel(dt) {
   // the ground's slope in the world, then the surface normal and the car's heading laid on the surface
   const hx = g.slopeAlong * loc.tx - g.slopeSide * loc.ty, hy = g.slopeAlong * loc.ty + g.slopeSide * loc.tx;
   upN.set(-hx, 1, hy).normalize();
-  const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
+  const c = Math.cos(pose.yaw), s = Math.sin(pose.yaw);
   fwd.set(c, hx * c + hy * s, -s); fwd.addScaledVector(upN, -fwd.dot(upN)).normalize();
   side.crossVectors(fwd, upN);
   tilt.setFromRotationMatrix(basis.makeBasis(fwd, upN, side));
   model.quaternion.slerp(tilt, Math.min(1, dt * 12));
   // The suspension riding the road's fine shape (ride.js, in the physics): the body heaves, pitches and rolls on
   // its springs and each wheel follows the road under it. No made-up shake: this is the physics' own motion.
-  const ride = car.ride;
+  const ride = pose.ride;
   if (bodyY0 == null) bodyY0 = body.position.y;
-  model.position.set(car.x, car.z - BASE, -car.y);
+  model.position.set(pose.x, pose.z - BASE, -pose.y);
   // the body dips under braking and leans out in corners (weight transfer you can see), plus the ride's motion
-  leanZ += (car.ax * 0.004 - leanZ) * Math.min(1, dt * 8);
-  leanX += (car.ay * 0.004 - leanX) * Math.min(1, dt * 8);
+  leanZ += (pose.ax * 0.004 - leanZ) * Math.min(1, dt * 8);
+  leanX += (pose.ay * 0.004 - leanX) * Math.min(1, dt * 8);
   body.rotation.z = leanZ + (ride ? ride.th : 0);
   body.rotation.x = leanX + (ride ? ride.ph : 0);
   body.position.y = bodyY0 + (ride ? ride.z : 0);
@@ -291,18 +295,18 @@ function placeModel(dt) {
     const w = wheels[tag];
     if (w.y0 == null) w.y0 = w.steer.position.y;
     w.steer.position.y = w.y0 + (ride ? ride.zu[i] : 0);
-    if (tag[0] === 'F') w.steer.rotation.y = car.steer;
+    if (tag[0] === 'F') w.steer.rotation.y = pose.steer;
     w.spin.rotation.z -= (tag[0] === 'F' ? roll : rear) * dt;
   });
 }
 
 // ---------- chase camera: lags behind the car's heading, so a slide shows the car sideways ----------
-let camYaw = car.yaw;
-const camPos = new THREE.Vector3(car.x - 7 * Math.cos(camYaw), car.z - BASE + 2.5, -car.y + 7 * Math.sin(camYaw));
+let camYaw = pose.yaw;
+const camPos = new THREE.Vector3(pose.x - 7 * Math.cos(camYaw), pose.z - BASE + 2.5, -pose.y + 7 * Math.sin(camYaw));
 let camShare = 1;   // how much of its full distance the camera may use (camera.js: walls, hills, houses)
 function moveCamera(dt) {
-  camYaw += (car.yaw - camYaw) * Math.min(1, dt * 3);
-  const target = new THREE.Vector3(car.x, car.z - BASE + (car.ride ? car.ride.z : 0), -car.y);   // the camera rides with the body
+  camYaw += (pose.yaw - camYaw) * Math.min(1, dt * 3);
+  const target = new THREE.Vector3(pose.x, pose.z - BASE + (pose.ride ? pose.ride.z : 0), -pose.y);   // the camera rides with the body
   const behind = new THREE.Vector3(-Math.cos(camYaw), 0, Math.sin(camYaw)).multiplyScalar(6.8);
   const want = target.clone().add(behind);
   want.y = target.y + 2.3;
@@ -374,6 +378,7 @@ function frame(now) {
   if (!VIEW) countFrame(now, now - last);
   last = now;
   if (VIEW) {                                   // snapshot: everything still, camera at the view's spot
+    capture(car, pose);
     placeModel(1);
     camera.position.set(...VIEW.cam.pos); camera.fov = VIEW.cam.fov; camera.updateProjectionMatrix();
     camera.lookAt(...VIEW.cam.target);
@@ -389,16 +394,18 @@ function frame(now) {
   acc += dt;
   let input = readInput();
   while (acc >= PHYSICS_DT) {
+    capture(car, poseA);                        // the step before the newest one
     trackStep(track, car, input, PHYSICS_DT, trackState);
     input = { ...input, shiftUp: false, shiftDown: false, toggleMode: false, toggleDsc: false }; // presses count once
     acc -= PHYSICS_DT;
   }
+  blend(poseA, capture(car, poseB), acc / PHYSICS_DT, pose);   // the car at this frame's exact moment
   placeModel(dt);
   moveCamera(dt);
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   if (houses) houses.update(camera);
   if (water) water.update(now / 1000);
-  if (spray) spray.update(track, car, trackState, dt);
+  if (spray) spray.update(track, { ...car, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw }, trackState, dt);   // from the drawn car
   light.update(camera, now / 1000);
   hud();
   if (miniMap) miniMap.draw(car, trackState.loc.s, dt);
