@@ -19,7 +19,8 @@ import { PLACE, TIME, sunDirection } from './sun.js';
 export const LOOK = {
   exposure: 0.5,           // AgX exposure (sunlit grey road lands mid-grey)
   sunLux: 18,              // sun strength above the air (three.js light units); the air takes its share
-  skyLight: 0.4,           // how strongly the sky lights the world: sun about 4x the sky in the open, as on a clear day
+  skyLight: 0.6,           // how strongly the sky lights the world: sun about 4x the sky on open flat ground, as on a clear day
+                           // (0.4 until Dec 20: measured on the flat road, that gave 6:1, so shade on dark steep ground went black-blue)
   sky: { turbidity: 3.2, rayleigh: 1.6, mieCoefficient: 0.006, mieDirectionalG: 0.82 },
   clouds: { coverage: 0.22, density: 0.5, elevation: 0.55, scale: 0.00022 },
   haze: {
@@ -30,6 +31,7 @@ export const LOOK = {
   },
   shadow: { range: 380, mapSize: 2048, radius: 1.5, bias: -0.0004, normalBias: 0.12 },
   groundAlbedo: 0.18,      // what the world below the horizon looks like to the sky light (dull ground)
+  skyShare: 0.25,          // sky light on open flat ground, as a share of the sun's (the 4:1 above)
 };
 
 // ---------- haze in every material: one shader change for all of them ----------
@@ -176,8 +178,13 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
     sun.intensity = LOOK.sunLux * peak;
     hazeUniforms.hazeSunDir.value.copy(v);
     hazeUniforms.hazeSunColor.value.setRGB(...air).multiplyScalar(LOOK.haze.sunGlow * LOOK.sunLux);
-    // the ground below the horizon, as the sky light sees it: dull ground lit by the sun and the sky
-    const g = LOOK.groundAlbedo * (sun.intensity * Math.max(0, d[1]) / Math.PI + 0.08);
+    // the ground below the horizon, as the sky light sees it: the sunlit valley floor, which throws light back up
+    // into the shade (bounce light). Its brightness is what a dull ground in this sun and sky really sends back:
+    // albedo x (sun + sky on flat ground) / pi. The whole sky light is scaled by skyLight, so the ground is set
+    // 1/skyLight brighter here to come out right after that scale. (Until Dec 20 it was scaled down with the sky,
+    // so too dark: slopes turned away from the sun went near black-blue, e.g. the hill at the valley hairpin.)
+    const eFlat = sun.intensity * Math.max(0, d[1]) * (1 + LOOK.skyShare);
+    const g = LOOK.groundAlbedo * eFlat / Math.PI / LOOK.skyLight;
     ground.material.color.setRGB(g * sun.color.r, g * sun.color.g, g * sun.color.b);
     // rebuild the sky light and the haze colour (only when the time of day changes, not every frame)
     if (envRT) envRT.dispose();

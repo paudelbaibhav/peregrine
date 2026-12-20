@@ -241,5 +241,5 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
     stats.near = nNear; stats.far = nFar;
   }
   const stats = { near: 0, far: 0 };
-  return { update, stats, world, kinds, grass };
+  return { update, stats, world, kinds, grass, seed: man.seed || 1 };
 }

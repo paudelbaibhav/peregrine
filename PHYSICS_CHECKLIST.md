@@ -109,3 +109,22 @@ Keys are all or nothing here, as on a keyboard. Each case is one thing he felt w
 75. **Steering keys at speed**: full lock is never more than 1.6x the angle the tyres can use, and takes the same ~0.2 s at any speed
 76. **Reverse with S, then W**: R and backing up within a second; W brakes, then D1 straight away and the car pulls forward
 77. **A lap of track v1 on keys**: a steady keyboard driver gets round with no spin-outs and no wall hits, and without Space the car never slides (under 15 deg)
+
+## Tree trunks and big stones are solid (test/solids.mjs)
+
+Added Dec 20 2026. The car is its body box; trunks and stones are circles worked out from the same placement the
+trees and stones are drawn from (`solids.js`), with sizes measured from the models (`tools/vegetation/solid_sizes.mjs`).
+Today every trunk and stone stands outside the walls and rails, so these matter once the walls open (open world).
+
+78. **Head-on into a tree at 100 km/h**: a tree does not give; the car stops at it and never passes through
+79. **Top speed into a tree, full throttle**: no passing through even at 200 km/h (240 physics steps a second)
+80. **Full throttle against a tree for 5 s**: the car stays in front of it, wheels spinning
+81. **Clipping a tree with one corner**: an off-centre hit swings the car round, as a real car spins off a post
+82. **Reversing into a big stone**: the car stops at it
+83. **Scraping along a row of trees**: costs speed, but the car keeps going (not a dead stop)
+84. **Every tree model and stone model has its solid size**: trunk radius at the foot, stone footprint
+85. **Every tree trunk you see is solid; bushes are not** (they bend)
+86. **Stones standing 0.4 m or more out of the ground are solid**: smaller stones and pebbles the car rolls over
+87. **No trunk or stone stands inside the walls**: nothing solid on the road or its verge
+88. **A real trunk from the map stops the car**: the real placement and sizes, hit for real
+89. **Looking up solids is cheap**: well under a millisecond, 240 times a second

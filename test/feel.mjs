@@ -4,6 +4,8 @@
 import { spec } from './spec.mjs';
 import { createCar, step, steerLock, FLAT } from '../physics.js';
 import { makeTrack, trackStep, placeOnGrid } from '../track.js';
+import { makeSolids } from '../solids.js';
+import { loadWorld } from './world.mjs';
 
 const DT = 1 / 240, G = 9.81;
 const NONE = { throttle: 0, brake: 0, steer: 0, handbrake: false, clutch: false };
@@ -124,6 +126,8 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
 // 8. A lap on keys: a keyboard driver (all-or-nothing keys, read once a frame) never spins or hits a wall
 {
   const track = makeTrack(), P = track.points, n = P.length;
+  const W = await loadWorld(track);                 // the real trees and big stones, solid, as in the game
+  if (W) track.solids = makeSolids(W.world, W.man.seed);
   const car = createCar(spec), st = placeOnGrid(track, car, 0);
   let t = 0, travelled = 0, mostSlide = 0, prev = st.hint, spins = 0, inSpin = false, walls = 0, wallT = -9, frameT = 1, inp = NONE;
   while (travelled < n && t < 400) {
@@ -140,12 +144,12 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
     }
     trackStep(track, car, inp, DT, st);
     const sl = slideOf(car); mostSlide = Math.max(mostSlide, sl); if (sl > 45 && !inSpin) { spins++; inSpin = true; } if (sl < 15) inSpin = false;
-    if (st.hitWall > 0.3) { if (t - wallT > 0.5) walls++; wallT = t; }
+    if (st.hitWall > 0.3 || (st.hitSolid || 0) > 0.3) { if (t - wallT > 0.5) walls++; wallT = t; }   // walls, trunks and big stones
     const d = (st.hint - prev + n) % n; if (d < n / 2) travelled += d; prev = st.hint; t += DT;
   }
   result('A lap of track v1 on keys (W/S/A/D all or nothing)', travelled >= n && spins === 0 && walls === 0 && mostSlide < 15,
     'a steady driver on a keyboard gets round without spinning or touching the walls, and without Space the car never slides',
-    `${travelled >= n ? 'lap ' + t.toFixed(1) + ' s' : 'did not finish'}, ${spins} spin-outs, ${walls} wall hits, biggest slide ${mostSlide.toFixed(0)} deg`);
+    `${travelled >= n ? 'lap ' + t.toFixed(1) + ' s' : 'did not finish'}${track.solids ? ' (trees and big stones solid)' : ' (no tree list: walls only)'}, ${spins} spin-outs, ${walls} hits on walls, trees or stones, biggest slide ${mostSlide.toFixed(0)} deg`);
 }
 
 console.log(fails ? `\n${fails} feel case(s) failed` : '\nAll feel cases passed');

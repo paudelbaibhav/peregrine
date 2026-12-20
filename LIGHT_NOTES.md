@@ -23,6 +23,9 @@ gets hard to read at speed. 2:15 has shape and a clear road.
 ## The balance the eyes caught
 - First try: sky light far too strong next to the sun (sun only 1.6x the shade), everything washed blue-white.
   Cut the sky light to 0.4: sun now about 4x the shade, like a clear day. Light eye on The Drop: 63 -> 97.
+- Dec 20: measured on the flat road (sky-only light against sun), 0.4 gave about 6:1, not 4:1; dark steep ground in
+  shade went black-blue. Sky light now 0.6, and the ground below the horizon (the bounce light) is no longer scaled
+  down with the sky.
 - Stripes across the road in low sun: the ground faces were wound facing down, so the shadow test nudged the road
   into its own shadow. Turned them up (`main.js`). Gone.
 

@@ -98,17 +98,38 @@ def build_soil():
     g.link(h, out.inputs['Height'])
 
 def build_rock():
+    # weathered grey gneiss as it shows through thin soil on the valley's hillsides. No Voronoi cells: their closed
+    # outlines read as drawn tiles (Dec 20 review). Real outcrops crack along a few long joints that wander, branch
+    # and die out, and are mottled by weathering, iron stains, dust and lichen; that is what this builds, from noise.
+    # (A crack is where a warped noise crosses its middle value: an open, wandering line, not the outline of a cell.)
     t, g, v, w, out = _group('PG Ground rock')
-    ridged = g.noise(v, w, 0.45, 8, 0.6, kind='RIDGED_MULTIFRACTAL'); fine = g.noise(v, w, 6.0, 8, 0.6, 0.3)
-    crack = g.voronoi(v, w, 0.7, 'DISTANCE_TO_EDGE', 1.0)
-    base = g.ramp(fine.outputs['Fac'], [(0.3, (0.07, 0.062, 0.055)), (0.55, (0.115, 0.10, 0.085)), (0.75, (0.16, 0.14, 0.115))])
-    col = g.mix(g.math('MULTIPLY', ridged.outputs['Fac'], 0.55), base.outputs['Color'], (0.22, 0.19, 0.16), 'OVERLAY')
-    edge = g.math('SUBTRACT', 1.0, g.math('MULTIPLY', crack.outputs['Distance'], 35.0), True)
-    col = g.mix(g.math('MULTIPLY', edge, 0.5), col, (0.03, 0.028, 0.025))
-    lich = g.ramp(g.noise(v, w, 3.0, 4, 0.5).outputs['Fac'], [(0.66, (0, 0, 0)), (0.72, (1, 1, 1))])
-    col = g.mix(g.math('MULTIPLY', lich.outputs['Color'], 0.35), col, (0.17, 0.165, 0.11))
-    h = g.math('SUBTRACT', g.math('ADD', g.math('MULTIPLY', ridged.outputs['Fac'], 0.6), g.math('MULTIPLY', fine.outputs['Fac'], 0.4)),
-               g.math('MULTIPLY', edge, 0.35))
+    warp = g.noise(v, w, 0.35, 3, 0.5)                                    # warp everything a little: no straight lines
+    wv = g.node('ShaderNodeVectorMath', operation='MULTIPLY_ADD')
+    g.link(warp.outputs['Color'], wv.inputs[0]); wv.inputs[1].default_value = (1.2, 1.2, 1.2); g.link(v, wv.inputs[2])
+    vw = wv.outputs[0]
+    body = g.noise(vw, w, 0.3, 6, 0.6)                                     # lighter and darker faces of the slabs
+    fine = g.noise(vw, w, 6.0, 8, 0.65, 0.3)                               # grain of the stone
+    stain = g.noise(v, w, 1.1, 4, 0.6)
+    def crack(scale, width, gate_lo, gate_hi, gate_scale):
+        n = g.noise(vw, w, scale, 3, 0.55, 0.4)
+        d = g.math('ABSOLUTE', g.math('SUBTRACT', n.outputs['Fac'], 0.5))
+        line = g.ramp(d, [(0.0, (1, 1, 1)), (width, (0, 0, 0))])
+        gate = g.ramp(g.noise(v, w, gate_scale, 2, 0.5).outputs['Fac'], [(gate_lo, (0, 0, 0)), (gate_hi, (1, 1, 1))])
+        return g.math('MULTIPLY', line.outputs['Color'], gate.outputs['Color'])   # lines that fade out here and there
+    joints = crack(0.45, 0.012, 0.42, 0.55, 0.5)
+    hair = crack(1.8, 0.006, 0.5, 0.62, 1.3)
+    base = g.ramp(body.outputs['Fac'], [(0.38, (0.058, 0.054, 0.049)), (0.5, (0.092, 0.085, 0.076)), (0.63, (0.145, 0.135, 0.12))])
+    grain = g.ramp(fine.outputs['Fac'], [(0.38, (0.72, 0.72, 0.72)), (0.5, (1.0, 1.0, 1.0)), (0.62, (1.25, 1.24, 1.2))])
+    col = g.mix(1.0, base.outputs['Color'], grain.outputs['Color'], 'MULTIPLY')
+    rust = g.ramp(stain.outputs['Fac'], [(0.55, (0, 0, 0)), (0.66, (1, 1, 1))])        # iron staining (gneiss weathers brown)
+    col = g.mix(g.math('MULTIPLY', rust.outputs['Color'], 0.3), col, (0.12, 0.08, 0.052))
+    lich = g.ramp(g.noise(v, w, 2.6, 5, 0.6).outputs['Fac'], [(0.6, (0, 0, 0)), (0.66, (1, 1, 1))])
+    col = g.mix(g.math('MULTIPLY', lich.outputs['Color'], 0.35), col, (0.13, 0.13, 0.09))
+    col = g.mix(g.math('MULTIPLY', joints, 0.7), col, (0.03, 0.028, 0.025))
+    col = g.mix(g.math('MULTIPLY', hair, 0.4), col, (0.05, 0.046, 0.042))
+    # height: broad lumps of the slabs and the grain, joints sunk in, hairlines barely
+    h = g.math('ADD', g.math('MULTIPLY', body.outputs['Fac'], 1.4), g.math('MULTIPLY', fine.outputs['Fac'], 0.35))
+    h = g.math('SUBTRACT', h, g.math('ADD', g.math('MULTIPLY', joints, 0.12), g.math('MULTIPLY', hair, 0.03)))
     g.link(col, out.inputs['Color']); g.link(g.math('ADD', 0.62, g.math('MULTIPLY', fine.outputs['Fac'], 0.3)), out.inputs['Roughness'])
     g.link(h, out.inputs['Height'])
 

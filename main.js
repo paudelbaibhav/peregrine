@@ -11,6 +11,7 @@ import { TIME } from './sun.js';
 import { makeViews } from './views.js';
 import { loadBakedTerrain } from './terrain.js';
 import { loadVegetation } from './vegetation.js';
+import { makeSolids } from './solids.js';
 
 const SPEC = MX5_ND2;
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
@@ -41,6 +42,8 @@ const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
 const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, track, baked }) : null;
 window.__veg = veg;
+// tree trunks and big stones are solid for the car (solids.js: the same placement the trees and stones are drawn from)
+if (veg) track.solids = makeSolids(veg.world, veg.seed);
 const greyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
 const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
 for (const p of world.parts) {
@@ -133,7 +136,7 @@ if (VIEW && params.get('look')) { const [lx, ly] = params.get('look').split(',')
   VIEW.cam = { pos: [lx + 4.5, heightAt(lx + 4.5, ly - 3.5) - BASE + 1.6, -(ly - 3.5)], target: [lx, gz + 0.4, -ly], fov: 60 }; }
 // 20 m behind the start/finish line (or, for a snapshot, at the view's spot on the lap)
 const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FINISH_AT - VIEW.carS) : placeOnGrid(track, car, 20);
-if (SHOT) for (const id of ['help', 'hud']) document.getElementById(id).style.display = 'none';
+if (SHOT) for (const id of ['help', 'hud', 'fps']) document.getElementById(id).style.display = 'none';
 // extra snapshot passes for the light eye (tools/light_eye.py): distance to every pixel, and the same view without sun
 const depthMat = new THREE.ShaderMaterial({ // distance from the camera in metres, log scale, packed into 24 bits
   vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -251,10 +254,21 @@ function hud() {
   $('ground').textContent = `${SURFACE_NAMES[trackState.surface] || ''} · ${SECTION_NAMES[trackState.section] || ''}`;
 }
 
+// ---------- frame-rate counter (top right): frames drawn per second, and the slowest frame in that second ----------
+const fpsMeter = { frames: 0, since: performance.now(), worst: 0 };
+function countFrame(now, dtMs) {
+  fpsMeter.frames++; fpsMeter.worst = Math.max(fpsMeter.worst, dtMs);
+  const span = now - fpsMeter.since;
+  if (span < 500) return;
+  $('fps').textContent = `${Math.round(fpsMeter.frames * 1000 / span)} fps · slowest ${Math.round(fpsMeter.worst)} ms`;
+  fpsMeter.frames = 0; fpsMeter.since = now; fpsMeter.worst = 0;
+}
+
 // ---------- main loop ----------
 let last = performance.now(), acc = 0, shotFrames = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
+  if (!VIEW) countFrame(now, now - last);
   last = now;
   if (VIEW) {                                   // snapshot: everything still, camera at the view's spot
     placeModel(1);
