@@ -358,7 +358,10 @@ function countFrame(now, dtMs) {
 }
 
 // ---------- one frame's drawing: AO first (it needs this frame's depth), then the picture, then the car's reflection
+let lastDraw = performance.now();
 function drawFrame() {
+  const t = performance.now(), dt = SHOT ? 10 : Math.min(0.25, (t - lastDraw) / 1000); lastDraw = t;
+  if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) worldLight.adapt(camera, dt);
   if (ssao) { const om = scene.overrideMaterial; ssao.render(scene, camera); scene.overrideMaterial = om; }
   renderer.render(scene, camera);
   if (reflections) reflections.updateCar();
