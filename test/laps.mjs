@@ -1,6 +1,6 @@
 // Time lap mode (laps.js): a lap counts only when the whole loop is driven, crossing the line the right way; the best
 // lap is kept; the clock is the physics' fixed steps. Run: node test/laps.mjs
-import { createLaps as make, stepLaps, cancelLaps, startLaps, fmtLap, LAPS } from '../laps.js';
+import { createLaps as make, stepLaps, cancelLaps, startLaps, holding, fmtLap, LAPS } from '../laps.js';
 const createLaps = (L, line) => Object.assign(make(L, line), { mode: true });   // in time lap mode, flying start
 let fails = 0;
 function result(name, ok, real, ours) {
@@ -60,12 +60,25 @@ function drive(lp, s0, dist, v) { let s = s0, n = 0; const steps = Math.round(Ma
   const r = drive(lp, LINE - 20, 2 * L, 40);
   result('free driving (mode off) times nothing', r.n === 0 && lp.last == null, 'the mode starts only with Enter', `laps ${r.n}`);
 }
-// 6. Enter: standing start on the line; the clock runs from the press, one full loop is a lap
+// 6. Enter: 3, 2, 1 with the car held at the line, the clock starts on GO, one full loop is a lap
 {
   const lp = make(L, LINE);
   drive(lp, 2000, 300, 30);                      // free driving somewhere mid-lap
   startLaps(lp);                                 // put on the line: s = LINE
+  let heldSteps = 0, go = -1, ev, n = 0;
+  for (let i = 0; i < Math.round(LAPS.countdown / DT) + 10; i++) {
+    const held = holding(lp); if (held) heldSteps++;
+    ev = stepLaps(lp, LINE, DT);                 // the car doesn't move while held
+    if (ev === 'go' && go < 0) go = i;
+  }
+  result('countdown: car held for 3 s, then GO starts the clock', Math.abs(heldSteps * DT - LAPS.countdown) < 2 * DT && go >= 0 && lp.running && lp.t < 0.05,
+    '3, 2, 1, GO with the car still', `held ${(heldSteps * DT).toFixed(3)} s, clock ${lp.t.toFixed(3)} s after GO`);
   const r = drive(lp, LINE, L + 2, 40);
-  result('Enter: standing start at the line, timed from the press', r.n === 1 && Math.abs(lp.last - L / 40) < 0.1, 'time lap mode from the start line', `${fmtLap(lp.last)}`);
+  result('lap timed from GO', r.n === 1 && Math.abs(lp.last - L / 40 - 10 * DT) < 0.1, 'time lap from the start line', `${fmtLap(lp.last)}`);
+}
+// 7. Enter during the countdown cancels it
+{
+  const lp = make(L, LINE); startLaps(lp); stepLaps(lp, LINE, 1); cancelLaps(lp);
+  result('Enter during the countdown cancels it', !lp.mode && !holding(lp) && !lp.running, 'Enter toggles', `mode ${lp.mode}`);
 }
 process.exit(fails ? 1 : 0);
