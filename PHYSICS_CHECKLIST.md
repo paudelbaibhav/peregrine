@@ -224,3 +224,27 @@ Plan and research: game-map/river/PLAN.md.
 147. **Robot laps still pass with the water**: under 1.5 s slower a lap than dry
 148. **What you see is what you drive in**: the drawn water on the road is the physics' depth to the centimetre
 149. **Light, and nowhere else**: river and road water under 20k triangles in 2 draw calls; no water in the physics away from the river
+
+## A second car: the WRX-style all-wheel-drive car (cars/wrx_vb.js), Dec 20 2026 (his ask: "make a good research before making physics... I don't want anyone imaginary AI slop car")
+
+The whole bundle now runs on both cars: `node test/all.mjs` (MX-5) and `node test/all.mjs cars/wrx_vb.js`.
+Where a real rear-drive car and a real all-wheel-drive car behave differently, the case says what each does,
+and checks each car against its own. Every number in the car file is from a named source or marked as an
+estimate (sources: `game-car-wrx/PHYSICS_RESEARCH.md`).
+
+150. **Real-car figures per car** (test/check.mjs): each car's own published 0-100, braking and skidpad (WRX: 6.3 s, 36.8 m, 0.95 to 0.98 g measured by CarExpert, Car and Driver, Edmunds); without a published figure, the old general bounds
+151. **The centre diff's split** (test/awd.mjs): in a straight line on full throttle the front axle gets the spec's share (WRX 50%)
+152. **The viscous centre passes push to the axle that grips**: front wheels light over a crest, full throttle in 1st: the front's share drops well under 50%
+153. **All-wheel-drive launch**: full throttle from rest, wheels spin under 0.3 s (they don't spin at all on the WRX)
+154. **Open axle diffs, stability control off**: full throttle in a tight 2nd-gear bend spins the unloaded inside wheel and its push is lost; with stability control on (it brakes that wheel) no wheel spins
+155. **Lift-off mid-corner on the all-wheel-drive car**: tucks the nose in, the tail stays in line (under 8 deg)
+156. **Full throttle mid-corner, all-wheel drive** (edge case 15 for AWD): the nose runs wide (turn radius grows over 10%), the tail stays in line, assists on or off. A rear-drive car's rear still steps out with them off
+157. **Burnout, all-wheel drive** (W + S): every wheel is driven and braked, the brakes win, nothing spins, the car stays put. A rear-drive car still does its burnout
+158. **Donuts, all-wheel drive**: still circles (over 2 turns in 10 s, within 30 m; rear drive within 20 m). With open axle diffs the unloaded inside wheels spin and take the push (the engine revs), so there is no big slide; a rear-drive car still slides over 30 deg
+159. **Launch 0-60 km/h, per car**: a share of the car's own 0-100 time (rear drive 46 to 74%, all-wheel drive 40 to 74%, as it loses less to wheelspin)
+160. **10 minutes flat out**: the top-speed bound is the car's own (3% over its published figure, else 270 km/h)
+161. **Weight transfer, per car**: the load on each axle matches height/wheelbase x g within 4 points, from the car's own static split (a 58:42 car carries about 79% on the front at 1 g braking)
+162. **Stability control lets the rear brakes off while it catches a slide**: full brake and full steering at 100 km/h stays under 25 deg on the nose-heavy WRX too (was 34 deg). Real ESP lowers brake pressure at wheels that add to the spin
+163. **T key on the all-wheel-drive car**: stability control off, a handbrake slide at 60 km/h is caught with countersteer in under 2.5 s on every surface without spinning (an AWD car pulls itself straight; the rear-drive car's held-drift case 132 stays for rear drive)
+164. **Handbrake slide ends by itself** (feel case 5): measured by the rear tyres' slide angle, which a tight slow circle doesn't fool, on both cars
+165. **An open diff's spinning inside wheel revs the engine**: the push it can't hold spins the wheel up and the engine with it (donuts on the WRX with stability control off: about 5,000 rpm and the automatic shifts up, not stuck at 3,000)

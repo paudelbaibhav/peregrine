@@ -184,10 +184,27 @@ const sane = (w) => { const bad = []; if (w.nan) bad.push('NaN'); if (w.maxRpm >
     run(c, NONE, 4);
     return { w, spun: w.maxSlide, after: slide(c) };
   };
+  if (spec.drive === 'awd') {
+    // an all-wheel-drive car with half its push on the front: full throttle mid-corner pushes the nose wide
+    // (power understeer) rather than kicking the tail out, with or without the assists
+    const goA = (assists) => {
+      const c = autoCar(2, 50 / 3.6); c.spec = { ...c.spec, stabilityControl: assists };
+      run(c, { ...NONE, steer: 0.6, throttle: 0.3 }, 2);
+      const before = Math.hypot(c.vx, c.vy) / Math.max(Math.abs(c.r), 1e-3);
+      const w = run(c, { ...NONE, steer: 0.6, throttle: 1 }, 1.5);
+      const after = Math.hypot(c.vx, c.vy) / Math.max(Math.abs(c.r), 1e-3);
+      return { w, spun: w.maxSlide, before, after };
+    };
+    const onA = goA(true), offA = goA(false);
+    result('Full throttle in the middle of a 50 km/h corner (2nd gear)', sane(onA.w) && sane(offA.w) && onA.spun < 6 && offA.spun < 8 && offA.after > offA.before * 1.1,
+      'an all-wheel-drive car pushes its nose wide on full throttle mid-corner (power understeer); the tail stays in line',
+      `assists off: turn radius ${offA.before.toFixed(0)} m -> ${offA.after.toFixed(0)} m, slide at most ${offA.spun.toFixed(1)} deg. On: slide ${onA.spun.toFixed(1)} deg`);
+  } else {
   const on = go(true), off = go(false);
   result('Full throttle in the middle of a 50 km/h corner (2nd gear)', sane(on.w) && sane(off.w) && on.spun < 5 && off.spun > 3 && off.spun > on.spun && off.after < 5,
     'traction control holds the rear in line; with it off a rear-drive car\'s rear steps out (power oversteer), and lifting off it grips again',
     `traction control on: slide ${on.spun.toFixed(1)} deg. Off: slide rose to ${off.spun.toFixed(0)} deg, after lifting off it settled to ${off.after.toFixed(0)} deg`);
+  }
 }
 
 // 16. Handbrake held at a standstill with throttle
@@ -322,10 +339,13 @@ function clutchCar(gear = 1, v = 0) { const c = createCar(spec); press(c, { togg
   }
   slides.sort((a, b) => a - b);
   const mid = slides[slides.length >> 1] || 0, turns = c.yaw / (2 * Math.PI);
-  const ok = turns > 2 && far < 20 && mid > 30 && Number.isFinite(c.x);
+  // An all-wheel-drive car circles too, but its front wheels pull it round. With open axle diffs (the WRX has no
+  // limited-slip diffs) the unloaded inside wheels spin and take the push, so it circles with little slide.
+  const awd = spec.drive === 'awd';
+  const ok = turns > 2 && far < (awd ? 30 : 20) && (awd || mid > 30) && Number.isFinite(c.x);
   if (!ok) fails++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  Donuts: full throttle + full steering from a stop (stability control off, handbrake tap to start)
-      real car: a rear-drive car spins its rear tyres and circles round a spot, sliding sideways (stability control off)
+      real car: ${spec.drive === 'awd' ? 'an all-wheel-drive car with open diffs spins its inside wheels and circles, the front wheels pulling (within 30 m), without a big slide' : 'a rear-drive car spins its rear tyres and circles round a spot, sliding sideways'} (stability control off)
       ours:     ${turns.toFixed(1)} turns in 10 s, never more than ${far.toFixed(0)} m from the start, sliding about ${mid.toFixed(0)} deg, engine ${c.rpm.toFixed(0)} rpm`);
 }
 

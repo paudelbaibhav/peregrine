@@ -125,7 +125,7 @@ function autoShift(car, input, throttle, dt) {
   const roadRpm = rpmFromSpeed(spec, car.vx, car.gear);
   const rpm = Math.max(roadRpm, car.rpm);
   const up = 2600 + car.pedalMemory * (spec.redline - 250 - 2600);           // gentle foot = early shift
-  const down = 1600 + throttle * 2200;                                       // pressing hard = kick down
+  const down = 1600 + throttle * spec.redline * 0.2933;                     // pressing hard = kick down (2,200 rpm of reach on a 7,500 rpm engine)
   // only go up if the next gear still pushes as hard (or the limiter is close): no upshift into a weaker gear
   const pushNow = engineTorque(spec, rpm) * gearRatio(spec, car.gear);
   const rpmNext = car.gear < 6 ? rpm * gearRatio(spec, car.gear + 1) / gearRatio(spec, car.gear) : 0;
@@ -299,7 +299,10 @@ export function step(car, input, dt, env = FLAT) {
     const slipRpm = spec.idleRpm + (launchGear ? throttle * 2200 : 0);
     const clutchSlipping = wheelRpm < slipRpm;
     let rpm = clutchSlipping ? slipRpm : wheelRpm;
-    if (car.wheelSpin) rpm = Math.min(spec.redline, Math.max(rpm, car.rpm)); // spinning tyres let the engine rev on
+    if (car.wheelSpin || car.innerSpin) rpm = Math.min(spec.redline, Math.max(rpm, car.rpm)); // spinning tyres let the engine rev on
+    // an open diff's inside wheel spinning: the push it can't hold spins it up, and the engine with it
+    // (engine side: torque = lost push x wheel radius / gearing, against the engine's inertia)
+    if (car.innerSpin && car.lostPush > 0 && ratio) rpm = Math.min(spec.redline, rpm + car.lostPush * spec.wheelRadius / Math.abs(ratio) / (spec.engineInertia || 0.2) * dt * 60 / (2 * Math.PI));
     let torque = throttle * engineTorque(spec, rpm);
     if (rpm >= spec.redline) torque = 0;                                  // rev limiter cuts fuel
     if (throttle < 0.05 && !clutchSlipping) torque = -engineDrag(spec, rpm); // engine braking
@@ -335,27 +338,36 @@ export function step(car, input, dt, env = FLAT) {
   let driveF = 0;
   car.frontSpin = false;
   car.tcsActive = false;
+  car.innerSpin = false;
+  car.lostPush = 0;
   if (spec.drive === 'awd' && driveForce !== 0) {
     // With open axle diffs (spec.axleDiffs 'open'), an axle can only push twice what its inside wheel holds: in a
     // bend the inside wheel is lighter (weight moves to the outside), so it spins first. Stability control's
     // brake-based torque vectoring brakes that wheel, so with it on the axle drives to its full grip.
     const openDiff = spec.axleDiffs === 'open' && !assists;
+    // the inside wheel's grip on one axle (an open diff gives both wheels the same push, so the axle
+    // can push at most twice what the lighter, inside wheel holds)
+    const innerRoom = (Fz) => 2 * grip(spec, Fz, Fz0, env) * Math.max(0, Fz / 2 - Math.abs(car.ay) * spec.cgHeight / (spec.track || 1.5) * Fz / G);
     const roomOf = (Fz, slip) => {
       const cap = grip(spec, Fz, Fz0, env) * Fz, fy = lateralForce(spec, slip, Fz, Fz0, env);
-      let room = Math.sqrt(Math.max(0, cap * cap - fy * fy));
-      if (openDiff) {
-        const inner = Math.max(0, Fz / 2 - Math.abs(car.ay) * spec.cgHeight / (spec.track || 1.5) * Fz / G);   // the inside wheel's load
-        room = Math.min(room, 2 * grip(spec, Fz, Fz0, env) * inner);
-      }
-      return room;
+      const room = Math.sqrt(Math.max(0, cap * cap - fy * fy));
+      return openDiff ? Math.min(room, innerRoom(Fz)) : room;
     };
     const roomF = roomOf(FzF, slipF), roomR = roomOf(FzR, slipR), sgn = Math.sign(driveForce);
     let dF = Math.abs(driveForce) * spec.frontDriveShare, dR = Math.abs(driveForce) - dF;
     const k = spec.viscousTransfer ?? 0;
     if (dF > roomF && dR < roomR) { const move = Math.min((dF - roomF) * k, roomR - dR); dF -= move; dR += move; }
     else if (dR > roomR && dF < roomF) { const move = Math.min((dR - roomR) * k, roomF - dF); dR -= move; dF += move; }
+    // What an open diff can't pass on is lost: the inside wheel spins up and the push it can't hold goes into
+    // spinning it (the engine revs, the car doesn't go faster).
+    if (openDiff && throttle > 0.05) {
+      const iF = innerRoom(FzF), iR = innerRoom(FzR);
+      if (dF > iF) { car.lostPush += dF - iF; dF = iF; car.innerSpin = 'front'; }
+      if (dR > iR) { car.lostPush += dR - iR; dR = iR; car.innerSpin = car.innerSpin ? 'both' : 'rear'; }
+    }
     driveF = sgn * dF; driveForce = sgn * dR;
   }
+  car.driveFront = driveF; car.driveRear = driveForce; // the push each axle gets, for the tests and the screen
 
   // --- 7. tyre forces, front axle (steered, braked, and driven on an AWD car) ---
   // ABS: the brake never uses all of the grip while the tyre is also cornering. It keeps the wheel
@@ -400,7 +412,9 @@ export function step(car, input, dt, env = FLAT) {
     FyR = lateralForce(spec, slipR, FzR, Fz0, env);
     // ABS with brake distribution (EBD): the rear brake backs off even more, so the rear keeps its
     // cornering grip and the car stays straight under hard braking (only 20% of grip is guaranteed to braking).
-    const brakeR = Math.min(brakeAskR, kx * Math.max(Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.2 * capR));
+    // While stability control is catching a slide it lets the rear brakes off, so the rear tyres give all
+    // their grip to cornering (Bosch ESP: brake pressure is lowered at the wheels that would add to the spin).
+    const brakeR = assists && car.dscActive ? 0 : Math.min(brakeAskR, kx * Math.max(Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.2 * capR));
     // Traction control (part of the MX-5's DSC): once rolling, the engine is held back to what the rear
     // tyres can take on top of cornering, so a full-throttle W in 1st or 2nd pulls hard without spinning
     // the tyres or the car. It stands back while the handbrake is held and below a walking pace
@@ -447,7 +461,7 @@ export function step(car, input, dt, env = FLAT) {
       // limiter, and a small one lets them come back to road speed and grip again.
       if (car.mode !== 'clutch') {
         const meff = spec.engineInertia * (gr / spec.wheelRadius) ** 2 + 26;
-        const push = Math.abs(driveForce) - Math.abs(FxR);
+        const push = Math.abs(driveForce) - Math.abs(FxR) + (car.lostPush || 0); // (+ what an open diff's spinning inside wheel takes)
         const roadRpm = Math.abs(car.vx) / spec.wheelRadius * gr * 60 / (2 * Math.PI);
         car.rpm = Math.max(roadRpm, Math.min(spec.redline, car.rpm + push / meff * dt / spec.wheelRadius * gr * 60 / (2 * Math.PI)));
       }

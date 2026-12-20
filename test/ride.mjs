@@ -118,7 +118,8 @@ const rms = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
   });
   const smoothTrack = { ...track, profile: null };
   const smooth = robotLap(smoothTrack, spec, 0.85, 230);
-  check('Wheels never leave the ground', air === 0 && minShare > 0.5,
+  // (40%: a nose-heavy car's rear tyres drop to under half their weight under hard braking and stay planted)
+  check('Wheels never leave the ground', air === 0 && minShare > 0.4,
     'on a road in normal repair a road car\'s tyres stay planted at road speeds',
     `flat-out robot lap (top ${rough.top.toFixed(0)} km/h): the lightest tyre still carries ${(minShare * 100).toFixed(0)}% of its weight, ${air} steps with a wheel in the air`);
   const dt = (rough.t - smooth.t) / smooth.t;

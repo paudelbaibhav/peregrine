@@ -11,6 +11,8 @@ const DT = 1 / 240, G = 9.81;
 const NONE = { throttle: 0, brake: 0, steer: 0, handbrake: false, clutch: false };
 const deg = (r) => r * 180 / Math.PI;
 const slideOf = (c) => Math.hypot(c.vx, c.vy) > 2 ? Math.abs(deg(Math.atan2(c.vy, Math.abs(c.vx)))) : 0;
+// how far the tail is out: the rear tyres' slip angle (a car turning tightly and slowly has a body angle that is no slide)
+const tailOut = (c) => Math.hypot(c.vx, c.vy) > 2 ? Math.abs(deg(Math.atan2(c.vy - c.b * c.r, Math.abs(c.vx)))) : 0;
 // the three road surfaces, as track.js gives them to the physics
 import { SURFACES } from '../track.js';
 const GROUNDS = Object.fromEntries(Object.entries(SURFACES).map(([k, v]) => [k, { ...FLAT, grip: v.grip, slip: v.slip, slide: v.slide, roll: v.roll }]));
@@ -72,7 +74,8 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
 //    then four ways to carry on. However you drive after letting go of Space, the slide is over within 3 s,
 //    and countersteering ends it fastest.
 {
-  const cs = (c) => { const b = Math.atan2(c.vy, c.vx); return Math.abs(b) > 0.12 ? Math.sign(b) : 0; };
+  // countersteer: steer toward where the car is going while the tail is out (slide and turn opposite ways), else straight
+  const cs = (c) => { const b = Math.atan2(c.vy, c.vx); return Math.abs(b) > 0.12 && b * c.r < 0 ? Math.sign(b) : 0; };
   const ways = {
     'lift and let go of A': () => ({}),
     'lift and countersteer': (c) => ({ steer: cs(c) }),
@@ -86,13 +89,16 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
     for (let t = 0; t < 8; t += DT) {
       const inp = t < 0.2 ? { steer: 1 } : t < 0.5 ? { steer: 1, handbrake: true } : after(c);
       step(c, { ...NONE, ...inp }, DT, env);
-      const sl = slideOf(c); most = Math.max(most, sl);
-      if (t > 0.6 && sl < 5 && end === null) end = t - 0.5;
-      if (end !== null && sl > 10) end = null;            // it must stay over, not come back
+      const sl = tailOut(c); most = Math.max(most, slideOf(c));
+      // over: the tail back in line (under 5 deg). Keeping A held at the grip limit, the rear tyres keep a cornering
+      // slip angle of their own (up to their peak, 7 deg or so): there, over means back under 12 deg.
+      const done = way === 'hold W and keep A held' ? 12 : 5;
+      if (t > 0.6 && sl < done && end === null) end = t - 0.5;
+      if (end !== null && sl > done + 5) end = null;      // it must stay over, not come back
     }
     if (end === null || end > 3) ok = false;
     if (way.includes('countersteer') && (end === null || end > 2)) ok = false;
-    if (envName === 'asphalt') rows.push(`${way}: over in ${end === null ? 'never' : end.toFixed(1) + ' s'} (most ${most.toFixed(0)} deg)`);
+    if (process.env.ALLROWS || envName === 'asphalt') rows.push(`${envName} ${way}: over in ${end === null ? 'never' : end.toFixed(1) + ' s'} (most ${most.toFixed(0)} deg)`);
   }
   result('Handbrake slide ends by itself when you let go of Space (no drift helps)', ok,
     'a handbrake tap swings the rear out; let go and the tyres grip again: countersteer and it straightens in a second or two, or it swings round and stops',
@@ -163,11 +169,30 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
     }
     return { held, spun, off: c.dscOff };
   };
+  if (spec.drive !== 'awd') {
   const rows = each((env) => ({ off: drift(true, env), on: drift(false, env) }));
   const ok = rows.every((r) => r.off.off && r.off.held > 3 && !r.off.spun && r.on.held < 1.5);
   result('T: stability control off, a handbrake drift holds on keys', ok,
     'with DSC off a rear-drive car holds a drift on countersteer and throttle; with DSC on it pulls the car straight',
     list(rows, (r) => `off: held ${r.off.held.toFixed(1)} s${r.off.spun ? ', spun' : ''}; on: ${r.on.held.toFixed(1)} s`));
+  } else {
+    // An all-wheel-drive car pulls itself out of a slide: the front wheels drive where they point. With stability
+    // control off, a handbrake tap at 60 km/h, then countersteer and lift: back in line without spinning.
+    const rows = each((env) => {
+      const c = createCar(spec); c.vx = 60 / 3.6; c.gear = 2; c.rpm = 5000; c.dscOff = true;
+      let end = null, spun = false, most = 0;
+      for (let t = 0; t < 5; t += DT) {
+        const b = Math.atan2(c.vy, c.vx), counter = Math.abs(b) > 0.12 && b * c.r < 0 ? Math.sign(b) : 0;
+        step(c, t < 0.2 ? { ...NONE, steer: 1 } : t < 0.45 ? { ...NONE, steer: 1, handbrake: true } : { ...NONE, steer: counter }, DT, env);
+        const sl = tailOut(c); most = Math.max(most, slideOf(c)); if (slideOf(c) > 80) spun = true;
+        if (t > 0.5 && sl < 5 && end === null) end = t - 0.45; if (end !== null && sl > 10) end = null;
+      }
+      return { end, spun, most };
+    });
+    result('T: stability control off on the all-wheel-drive car, a handbrake slide is caught', rows.every((r) => !r.spun && r.end !== null && r.end < 2.5),
+      'an AWD car swings out on the handbrake, and countersteer with the front wheels pulling brings it back in line',
+      list(rows, (r) => `${r.spun ? 'spun' : 'caught'} at ${r.most.toFixed(0)} deg, in line after ${r.end === null ? 'never' : r.end.toFixed(1) + ' s'}`));
+  }
 }
 // 11. Pressing T while driving is clean: no jolt, and pressing it again turns it back on
 {
