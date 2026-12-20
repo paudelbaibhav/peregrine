@@ -348,4 +348,19 @@ function slideOn(surface, T = 6) {
     `held 3 s the gearbox stays in ${maxG}${maxG === 1 ? 'st' : ''}; let go, Space tapped a second later: ${turns.toFixed(1)} turns by 12 s`);
 }
 
+// 22. The river washes the body and leaves drops on the paint: more wash the deeper and faster; drops dry off over a minute
+// or two, sooner at speed
+{
+  const washAfter = (v, depth) => { const st = createCarFx(7); st.body.dirtLow = 1; st.body.dirtArch = 1;
+    drive({ v0: v, T: 2, input: (t, car) => ({ throttle: car.vx < v ? 0.6 : 0.05, brake: 0, steer: 0 }), surface: 'gravel', water: depth, fxState: st }); return st.body; };
+  const slow = washAfter(3, FORD), fast = washAfter(10, FORD), deep = washAfter(10, 2 * FORD);
+  const dryAt = (v) => { const st = createCarFx(7); st.body.dropsLow = 1; let t = 0;
+    drive({ v0: v, T: 400, input: (tt, car) => ({ throttle: car.vx < v ? 0.6 : 0.05, brake: 0, steer: 0 }), surface: 'asphalt', fxState: st,
+      onFrame: (c, g, x, tt) => { if (!t && x.body.dropsLow === 0) t = tt; } }); return t; };
+  const still = dryAt(0), quick = dryAt(25);
+  check('the river washes the car and leaves drops that dry', fast.dirtArch < slow.dirtArch && deep.dirtArch < fast.dirtArch && fast.dropsLow > 0.9 && deep.dropsHigh > fast.dropsHigh
+    && still > 60 && still < 180 && quick < still * 0.6,
+    `dust left on the arches after 2 s in the ford: ${slow.dirtArch.toFixed(2)} at 11 km/h, ${fast.dirtArch.toFixed(2)} at 36 km/h, ${deep.dirtArch.toFixed(2)} twice as deep; drops gone after ${still.toFixed(0)} s standing, ${quick.toFixed(0)} s at 90 km/h`);
+}
+
 if (fails) process.exit(1);
