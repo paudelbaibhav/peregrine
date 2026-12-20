@@ -128,3 +128,18 @@ Today every trunk and stone stands outside the walls and rails, so these matter 
 87. **No trunk or stone stands inside the walls**: nothing solid on the road or its verge
 88. **A real trunk from the map stops the car**: the real placement and sizes, hit for real
 89. **Looking up solids is cheap**: well under a millisecond, 240 times a second
+
+## The road's look matches the road you drive (test/road.mjs)
+
+Added Dec 20 2026 with layer 5 (road.js, roadmat.js). The road layer only paints and dresses the road: surfaces per
+part, yellow lines, shoulders, kerbs, crash rails and walls. Grip, width and the wall line still come from track.js.
+
+90. **The painted surface is the surface you drive on**: asphalt looks like asphalt where the grip is asphalt's, and so on (away from the 15 m blends)
+91. **No road lines on stone or gravel**: the yellow lines are painted only where the road is asphalt
+92. **The painted road sits exactly on the driven road**: same height, same lean, to the centimetre
+93. **What you hit is what you see**: every rail and wall face stands on the wall line the car collides with (under 2 cm), and nothing pokes toward the road below 1.5 m
+94. **No gap in the edges**: wherever the wall line runs there is a rail or a wall to see, both sides, whole lap (no invisible walls)
+95. **Rail posts stand behind the rail**: never on the road side of the line
+96. **The right barrier in the right place**: stone parapets on the outside of the three hairpins, rails where the land falls away, retaining walls only where the hill rises, brick walls in the city, dry-stone walls and gabions by the river
+97. **Painting the road changes nothing in the physics**: every track.js number is the same before and after
+98. **Light enough for a laptop**: the whole lap's road, edges and posts in 3 draw calls and well under 350k triangles

@@ -4,7 +4,7 @@
 // Exit code 0 = every case passed. GitHub runs this on every push (.github/workflows/physics.yml).
 import { spawnSync } from 'child_process';
 const car = process.argv[2] || 'cars/mx5_nd2.js';
-const files = ['test/check.mjs', 'test/edge.mjs', 'test/physics_edge.mjs', 'test/feel.mjs', 'test/lap.mjs', 'test/track.mjs', 'test/terrain.mjs', 'test/vegetation.mjs', 'test/solids.mjs'];
+const files = ['test/check.mjs', 'test/edge.mjs', 'test/physics_edge.mjs', 'test/feel.mjs', 'test/lap.mjs', 'test/track.mjs', 'test/terrain.mjs', 'test/vegetation.mjs', 'test/solids.mjs', 'test/road.mjs'];
 let pass = 0, fail = 0;
 for (const f of files) {
   const r = spawnSync(process.execPath, [f], { env: { ...process.env, CAR: car }, encoding: 'utf8' });

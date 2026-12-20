@@ -12,6 +12,7 @@ import { makeViews } from './views.js';
 import { loadBakedTerrain } from './terrain.js';
 import { loadVegetation } from './vegetation.js';
 import { makeSolids } from './solids.js';
+import { loadRoad } from './roadmat.js';
 
 const SPEC = MX5_ND2;
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
@@ -46,8 +47,11 @@ window.__veg = veg;
 if (veg) track.solids = makeSolids(veg.world, veg.seed);
 const greyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
 const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
+// layer 5: the road's surfaces, lines, shoulders and edges (road.js, roadmat.js); ?road=grey shows the grey road and walls
+const ROAD5 = baked && params.get('road') !== 'grey';
 for (const p of world.parts) {
   if (baked && /^terrain/.test(p.name)) continue;      // the baked land replaces the grey hills
+  if (ROAD5 && /^(road|verge-|wall-)/.test(p.name)) continue;   // layer 5 draws these (same shapes, same wall line)
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(p.col.map((g) => g * g), 3)); // shades are sRGB-ish greys
@@ -64,6 +68,8 @@ for (const p of world.parts) {
   mesh.receiveShadow = !p.noFog; mesh.castShadow = !p.noFog && !/^(road|verge|start|water)/.test(p.name);
   scene.add(mesh);
 }
+const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt }) : null;
+window.__road = road5;
 // a wide plain floor under everything, out to the horizon
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(120000, 120000), new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 1 }));
 floor.rotation.x = -Math.PI / 2; floor.position.y = -60; scene.add(floor); // (below the deepest river bed)
@@ -149,11 +155,12 @@ function setPass(pass) {           // '' normal, 'nosun' the sun switched off, '
   light.setTime({});               // (puts the sun's strength back)
   // trees' leaf cards and far cards need their own cut-out shaders, which the depth and ground passes replace:
   // leave the trees out of those two passes (the eyes measure the light and the land there, not the trees)
-  scene.traverse((o) => { if (/^tree-/.test(o.name)) o.visible = !(pass === 'depth' || pass === 'ground'); });
+  scene.traverse((o) => { if (/^tree-/.test(o.name)) o.visible = !(pass === 'depth' || pass === 'ground' || pass === 'road'); });
   if (pass === 'nosun') light.sun.intensity = 0;
   scene.overrideMaterial = pass === 'depth' ? depthMat : null;
-  if (pass === 'ground') {          // for tools/ground_eye.py: which pixels are the land (not the road, walls, car or sky)
-    scene.traverse((o) => { if (o.isMesh && o !== light.sky) o.material = /^terrain/.test(o.name) ? groundMask.on : groundMask.off; });
+  if (pass === 'ground' || pass === 'road') {   // the land (tools/ground_eye.py) or the road (tools/road/road_eye.py) white, all else black
+    const want = pass === 'ground' ? /^terrain/ : /^road-layer5$/;
+    scene.traverse((o) => { if (o.isMesh && o !== light.sky) o.material = want.test(o.name) ? groundMask.on : groundMask.off; });
     light.sky.visible = false; scene.background = new THREE.Color(0, 0, 0); renderer.toneMapping = THREE.NoToneMapping;
     return;
   }
@@ -169,7 +176,7 @@ const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 new GLTFLoader().load('./car_v3.glb', (gltf) => {
   model = gltf.scene;
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  if (params.get('pass') === 'ground') model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
+  if (params.get('pass') === 'ground' || params.get('pass') === 'road') model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
   body = model.getObjectByName('Car_Body');
   for (const tag of ['FL', 'FR', 'RL', 'RR']) {
     wheels[tag] = { steer: model.getObjectByName(`Wheel_${tag}_Steer`), spin: model.getObjectByName(`Wheel_${tag}_Spin`) };

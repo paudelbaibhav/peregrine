@@ -8,6 +8,8 @@ import numpy as np
 
 # ground: (tile size in metres for the game, recipe)
 TILE_M = {'grass': 3.0, 'soil': 3.0, 'rock': 6.0, 'gravel': 2.0, 'city': 3.0}
+# bump depth (texels at 1024) used when turning the baked height into a normal map
+DEPTH = {'grass': 2.0, 'soil': 3.0, 'rock': 6.0, 'gravel': 5.0, 'city': 2.5}
 
 class G:
     """Tiny helper for writing node trees in code."""
@@ -220,7 +222,7 @@ def bake_ground(name, size, out_dir):
     rough = np.clip(res['Roughness'][:, :, 0], 0, 1)
     h = res['Height'][:, :, 0]; h = (h - h.min()) / max(h.max() - h.min(), 1e-6)
     # normal from the height, wrapping round the edges (the texture tiles); bump depth in texels
-    depth = {'grass': 2.0, 'soil': 3.0, 'rock': 6.0, 'gravel': 5.0, 'city': 2.5}[name] * size / 1024
+    depth = DEPTH.get(name, 3.0) * size / 1024
     dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5 * depth
     dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5 * depth
     n = np.stack([-dx, -dy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
