@@ -1,33 +1,35 @@
-# Kestrel (car 2): AWD sports sedan, inspired by the current Subaru WRX
+# Sabre WRS (car 2): AWD sports sedan, inspired by the current Subaru WRX
 
-Our own car: real WRX (VB) outside sizes (see `kestrel_v1.json`), our own design (twin-blade headlights,
+Sabre WRS, based on the Subaru WRX (VB, 2022+). The real name stays in internal files only, never on the car or in game text; the logo plates stay blank.
+
+Our own car: real WRX (VB) outside sizes (see `sabre_wrs_v1.json`), our own design (twin-blade headlights,
 trapezoid intake, full-width rear light bar, split hood scoop, round clad arches, Rhododendron Red, blank
 badge plates for our logo later). No maker name, badge or logo.
 
 Build (Blender 5.3.1 as a Python module, `pip install bpy==5.3.1`):
 
-    python build_kestrel.py kestrel_v1.json --blend kestrel_v1.blend --glb ../../kestrel_v1.glb
+    python build_sabre.py sabre_wrs_v1.json --blend sabre_wrs_v1.blend --glb ../../sabre_wrs_v1.glb
 
 Look through open-blend-eye's car eye (renders a contact sheet):
 
-    python look_kestrel.py <open-blend-eye repo> kestrel_v1.blend out_dir --views front34,side,rear34,front,rear,top
+    python look_sabre.py <open-blend-eye repo> sabre_wrs_v1.blend out_dir --views front34,side,rear34,front,rear,top
 
 Same node names as `car_v3.glb`, so the game can load it the same way: `Car` > `Car_Body` (all body parts)
 and `Wheel_FL|FR|RL|RR` > `_Steer` > `_Spin`. Faces +X, ground at z = 0 (y = 0 in the GLB), axles at x = +-1.336 m.
 
 Parts are separate objects: body shell, 4 doors, hood (with scoop), trunk lid, both bumpers, every glass
 pane, head and tail lamps (lens + inner parts), mirrors, handles, arch and sill cladding, wheel liners,
-wheels (tyre, rim, disc), calipers, and a rough cabin. Collections: Kestrel_Exterior, Kestrel_Cabin,
-Kestrel_Wheels. Interior, engine bay, trunk and crash structure come as the next layers.
+wheels (tyre, rim, disc), calipers, and a rough cabin. Collections: Sabre_Exterior, Sabre_Cabin,
+Sabre_Wheels. Interior, engine bay, trunk and crash structure come as the next layers.
 
 ## Layers (collections) and files
 
-- `kestrel_v1.glb` (game file, about 5 MB): Kestrel_Exterior, Kestrel_Wheels, Kestrel_Cabin.
-- `kestrel_v1_full.glb` (not in the repo, in the project files under game-car-wrx/model-v1/): every layer, also
-  Kestrel_EngineBay (turbo flat-four ahead of the front axle, gearbox with front diff, top-mount intercooler under the
-  scoop, radiator and fans, battery, booster, tanks), Kestrel_Chassis (struts, double wishbones, springs, dampers,
-  half shafts, driveshaft, rear diff, subframes, fuel tank, full exhaust to four tips), Kestrel_Trunk (floor, spare
-  wheel well and spare, trims, hinges, rear crash beam and boxes) and Kestrel_Structure (rockers, door beams, floor
+- `sabre_wrs_v1.glb` (game file, about 5 MB): Sabre_Exterior, Sabre_Wheels, Sabre_Cabin.
+- `sabre_wrs_v1_full.glb` (not in the repo, in the project files under game-car-wrx/model-v1/): every layer, also
+  Sabre_EngineBay (turbo flat-four ahead of the front axle, gearbox with front diff, top-mount intercooler under the
+  scoop, radiator and fans, battery, booster, tanks), Sabre_Chassis (struts, double wishbones, springs, dampers,
+  half shafts, driveshaft, rear diff, subframes, fuel tank, full exhaust to four tips), Sabre_Trunk (floor, spare
+  wheel well and spare, trims, hinges, rear crash beam and boxes) and Sabre_Structure (rockers, door beams, floor
   cross members). Inner sizes are estimates for this class of car.
 
 ## How the body is cut (lesson, also for open-blend-eye's car-realism skill)

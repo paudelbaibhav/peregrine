@@ -1,5 +1,5 @@
-"""Quick looks at the Kestrel through open-blend-eye's car_look eye (same studio, sun and lens),
-with a straight rear view added.  python look_kestrel.py <obe_repo> car.blend out_dir [--size 480] [--samples 16] [--views a,b]"""
+"""Quick looks at the Sabre WRS through open-blend-eye's car_look eye (same studio, sun and lens),
+with a straight rear view added.  python look_sabre.py <obe_repo> car.blend out_dir [--size 480] [--samples 16] [--views a,b]"""
 import os, sys
 argv = sys.argv[1:]
 sys.path.insert(0, argv[0])
@@ -29,7 +29,7 @@ views = (arg("--views") or "front34,side,rear34,front,rear,top").split(",")
 bpy.ops.wm.open_mainfile(filepath=blend)
 if "--xray" in argv:     # the inner layers: hide the outside panels, glass and inner skins
     for ob in bpy.data.objects:
-        if ob.type == "MESH" and (ob.users_collection[0].name == "Kestrel_Exterior" or "InnerSkin" in ob.name):
+        if ob.type == "MESH" and (ob.users_collection[0].name == "Sabre_Exterior" or "InnerSkin" in ob.name):
             ob.hide_render = True
 if "--hide" in argv:
     for key in arg("--hide").split(","):

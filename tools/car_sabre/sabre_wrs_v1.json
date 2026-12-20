@@ -1,5 +1,6 @@
 {
- "name": "kestrel_v1",
+ "name": "sabre_wrs_v1",
+ "based_on": "Sabre WRS, based on the Subaru WRX (VB, 2022+). The real name stays in internal files only: never on the car or in game text.",
  "about": "Peregrine's second car: an AWD four-door sports sedan inspired by the current Subaru WRX (VB, 2022+). Real outside sizes from game-car-wrx/SPECS.md; our own lights, grille, scoop, arches, colour and no maker badge or name. Metres, +x forward, ground at z = 0, axles at x = +-WB/2 (same frame as car_v3).",
  "real": {
   "L": 4.669,
