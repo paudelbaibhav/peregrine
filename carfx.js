@@ -22,6 +22,7 @@
 //   exhaust     a mild road car: small pops and a flick of flame when the throttle shuts from high revs (overrun),
 //               a faint puff on a hard blip.
 
+import { createPanel, createScreen, stepPanel, stepScreen, panelCover } from './waterdrops.js';
 export const CARFX = {
   // tread heat (C): slide power in (W) x heat, out by air; smoke from smokeOn to smokeFull
   air: 25, treadTau: 5.5, treadHeat: 2.1e-3, smokeOn: 120, smokeFull: 260,
@@ -43,7 +44,9 @@ export const CARFX = {
   sprayLife: 0.7,
   // body
   wetDry: 90,                 // s for the body to dry (half way about a third of this)
-  dropsDry: 110,              // s for the last water drops on the paint to dry standing still (sooner at speed)
+  dropsLowRate: 40,           // splash drops a second landing on the low panels in the ford (waterdrops.js moves and dries them)
+  dropsHighRate: 25,          // on the upper doors after a fast run
+  dropsScreenRate: 30,        // on the windscreen once the bow wave reaches it
   dirtRate: 0.012,            // dirt a second at full dust
   dirtOffHalf: 40,            // s: on a hard road at speed the airflow and the shaking take half the dust off in this time
   // brakes (a 315 mm vented iron disc, ~8.5 kg front, 6.5 kg rear on a 1,550 kg car; a lighter car has lighter discs,
@@ -99,7 +102,9 @@ export function createCarFx(seed = 7) {
     wet: [0, 0, 0, 0],            // each tyre's wetness 0-1
     owed: { smoke: [0, 0, 0, 0], dust: [0, 0, 0, 0], stone: [0, 0, 0, 0], spray: [0, 0, 0, 0] },
     lastMark: [null, null, null, null],   // where each tyre's last mark piece was put
-    body: { wet: 0, dirtLow: 0, dirtArch: 0, dirtRear: 0, dirtCol: [0.58, 0.5, 0.4], dropsLow: 0, dropsHigh: 0 },
+    body: { wet: 0, dirtLow: 0, dirtArch: 0, dirtRear: 0, dirtCol: [0.58, 0.5, 0.4], dropsLow: 0, dropsHigh: 0, shiftLow: 0, shiftHigh: 0 },
+    panels: { low: createPanel(), high: createPanel() },   // real water drops on the body sides (waterdrops.js)
+    screen: createScreen(),                                 // and on the windscreen
     prevThrottle: 0, prevRpm: 0, popT: 0,
     counts: { smoke: 0, dust: 0, stones: 0, spray: 0, sparks: 0, bits: 0, pops: 0, marks: 0 },
   };
@@ -252,17 +257,24 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
   // the river washes the body: the spray rinses the low panels, faster the deeper and the quicker you go (more water
   // thrown at the body); water drops are left on the paint and dry off over a minute or two, quicker at speed as the
   // air blows them off, and the wet sheen dries shine first (Lagarde, SOURCES-car.md section 4)
+  const splash = { low: 0, high: 0, screen: 0 };
   if (water > CARFX.wetFrom) {
     B.wet = Math.min(1, B.wet + dt * (0.6 + water * 4));
     const thrown = Math.min(2, water / 0.006) * Math.min(2, sig.speed / 8);       // 1 = the ford's 6 mm at 30 km/h
     const wash = Math.min(1, dt * 0.45 * thrown);
-    B.dropsLow = Math.min(1, B.dropsLow + dt * 1.5 * Math.min(1, thrown + 0.2));
-    B.dropsHigh = Math.min(1, B.dropsHigh + dt * 0.35 * Math.max(0, thrown - 0.6));   // a fast run splashes the doors and up
+    splash.low = CARFX.dropsLowRate * Math.min(1, thrown + 0.2);
+    splash.high = CARFX.dropsHighRate * Math.max(0, thrown - 0.6);   // a fast run splashes the doors and up
+    splash.screen = CARFX.dropsScreenRate * Math.max(0, thrown - 0.3);   // the bow wave reaches the windscreen at speed
     B.dirtLow *= 1 - wash; B.dirtArch *= 1 - wash; B.dirtRear *= 1 - wash * 0.5;
   } else {
     B.wet = Math.max(0, B.wet - dt / CARFX.wetDry);
-    const dry = dt / CARFX.dropsDry * (1 + sig.speed / 15);
-    B.dropsLow = Math.max(0, B.dropsLow - dry); B.dropsHigh = Math.max(0, B.dropsHigh - dry * 1.3);
+  }
+  {   // the drops themselves: held by the surface, pushed by the air and the car's g-forces, run down, merge, dry
+    const dc = { v: ctx.car ? ctx.car.vx : sig.speed, ax: ctx.car ? ctx.car.ax || 0 : 0, ay: ctx.car ? ctx.car.ay || 0 : 0 };
+    stepPanel(st.panels.low, 'low', dc, dt, splash.low, st.rand); stepPanel(st.panels.high, 'high', dc, dt, splash.high, st.rand);
+    stepScreen(st.screen, dc, dt, splash.screen, st.rand);
+    B.dropsLow = panelCover(st.panels.low, 'low'); B.dropsHigh = panelCover(st.panels.high, 'high');
+    B.shiftLow = st.panels.low.shift; B.shiftHigh = st.panels.high.shift;
   }
   if (S.dirt === 0 && water <= CARFX.wetFrom) {   // a hard road: the dust blows and shakes off, faster at speed
     const off = 1 - Math.pow(0.5, dt * Math.min(1, sig.speed / 22) / CARFX.dirtOffHalf);

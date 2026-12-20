@@ -283,4 +283,12 @@ Effects only: they read the physics' own numbers per tyre (vfxsignals.js) and ne
 192. **Donuts with stability control off**: a handbrake tap starts the rotation, then a smoky slide with black marks (over 2 turns in 10 s); throttle alone pushes the all-wheel-drive car wide, as owners say
 193. **Where a donut fits**: the circle needs about 11.5 m of road (the WRX turns in 11.2 m kerb to kerb), so with T off, full lock, full throttle and a Space tap it does over 2 turns on the 14 m mountain road and the 12 m river crossing (started 4 m from the middle), while the 10 m city streets are too narrow: the car meets the wall
 194. **Held car revving at a standstill stays in 1st** (automatic): with the drive cut (Space = clutch in) the gearbox reads the road, not the free-revving engine (it used to climb to 5th, so a donut from W + A + Space gave nothing); his inputs then give a donut
-195. **The river washes the car and leaves drops**: the spray rinses the body dust, more the deeper and faster you go; water drops bead on the paint (low panels, and higher after a fast run) and dry off in about 1.5 minutes standing, sooner at speed
+195. **The river washes the car and leaves drops**: the spray rinses the body dust, more the deeper and faster you go; water drops bead on the paint (low panels, and higher after a fast run); the drops stay on a parked car and the air takes them off at speed (real drops from check 196 on)
+196. **Water drops: the air needed to move one matches the wind tunnel**: 125 uL drops start moving below 9.9 m/s, 200 uL below 7.9 m/s (Simon & White); small drops need more air (game-map/vfx/RESEARCH-water-drops.md)
+197. **Parked windscreen**: small drops are held, big ones run down (Hooshanginejad & Lee 2022)
+198. **Driving**: drops hold at town speed and go up the windscreen at speed, the top of the glass first and the base last
+199. **The seat's forces move drops**: braking sends them down the glass, a corner to the outside
+200. **Touching drops merge** (water kept) and a merged drop heavy enough runs down as a stream
+201. **Drying** (Hu & Larson, Ranz-Marshall): tens of minutes in still air, a few minutes in fast air
+202. **A whole windscreen after the ford**: parked keeps its drops; at 110 km/h the air clears the upper glass over the roof; never more than 160 drops
+203. **Body beads** stay on a parked car and are blown back at speed, the upper doors before the low sills
