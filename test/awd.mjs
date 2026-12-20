@@ -1,5 +1,5 @@
 // All-wheel-drive cases: how the push is shared between the axles. Run from the game folder:
-//   CAR=cars/wrx_vb.js node test/awd.mjs     (a rear-drive car has none of these, and the file passes by saying so)
+//   CAR=cars/sabre_wrs.js node test/awd.mjs     (a rear-drive car has none of these, and the file passes by saying so)
 import { spec } from './spec.mjs';
 import { createCar, step, FLAT } from '../physics.js';
 

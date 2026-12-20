@@ -4,7 +4,8 @@
 import fs from 'node:fs';
 import { spec } from './spec.mjs';
 import { createCar } from '../physics.js';
-import { makeTrack, trackStep, groundAt, CAR_HALF } from '../track.js';
+import { makeTrack, trackStep, groundAt, CAR_HALF as MX5_HALF, carBoxAhead } from '../track.js';
+const CAR_HALF = spec.bodyHalf ?? MX5_HALF; // this car's body box (half length, half width)
 import { housePlan, footprint, houseLookup, intoCity, TAPER, houseSolid } from '../houses.js';
 import { roadPlan, buildEdges } from '../road.js';
 import { computeSigns } from '../signs.js';
@@ -103,7 +104,7 @@ const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
       // the car body's corners: how deep inside any house
       const c = Math.cos(car.yaw), sn = Math.sin(car.yaw);
       for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        const x = car.x + c * a * CAR_HALF.length - sn * b * CAR_HALF.width, y = car.y + sn * a * CAR_HALF.length + c * b * CAR_HALF.width;
+        const fx = carBoxAhead(car) + a * CAR_HALF.length, x = car.x + c * fx - sn * b * CAR_HALF.width, y = car.y + sn * fx + c * b * CAR_HALF.width;
         for (const hh of houses) {
           const dx = x - hh.x, dy = y - hh.y; if (dx * dx + dy * dy > 200) continue;
           const t = dx * hh.nx + dy * hh.ny, u = -dx * hh.ny + dy * hh.nx;

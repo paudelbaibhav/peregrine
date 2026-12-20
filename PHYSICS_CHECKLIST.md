@@ -225,9 +225,9 @@ Plan and research: game-map/river/PLAN.md.
 148. **What you see is what you drive in**: the drawn water on the road is the physics' depth to the centimetre
 149. **Light, and nowhere else**: river and road water under 20k triangles in 2 draw calls; no water in the physics away from the river
 
-## A second car: the WRX-style all-wheel-drive car (cars/wrx_vb.js), Dec 20 2026 (his ask: "make a good research before making physics... I don't want anyone imaginary AI slop car")
+## A second car: the Sabre WRS, all-wheel drive (cars/sabre_wrs.js), Dec 20 2026 (his ask: "make a good research before making physics... I don't want anyone imaginary AI slop car")
 
-The whole bundle now runs on both cars: `node test/all.mjs` (MX-5) and `node test/all.mjs cars/wrx_vb.js`.
+The whole bundle now runs on both cars: `node test/all.mjs` (MX-5) and `node test/all.mjs cars/sabre_wrs.js`.
 Where a real rear-drive car and a real all-wheel-drive car behave differently, the case says what each does,
 and checks each car against its own. Every number in the car file is from a named source or marked as an
 estimate (sources: `game-car-wrx/PHYSICS_RESEARCH.md`).
@@ -248,3 +248,6 @@ estimate (sources: `game-car-wrx/PHYSICS_RESEARCH.md`).
 163. **T key on the all-wheel-drive car**: stability control off, a handbrake slide at 60 km/h is caught with countersteer in under 2.5 s on every surface without spinning (an AWD car pulls itself straight; the rear-drive car's held-drift case 132 stays for rear drive)
 164. **Handbrake slide ends by itself** (feel case 5): measured by the rear tyres' slide angle, which a tight slow circle doesn't fool, on both cars
 165. **An open diff's spinning inside wheel revs the engine**: the push it can't hold spins the wheel up and the engine with it (donuts on the WRX with stability control off: about 5,000 rpm and the automatic shifts up, not stuck at 3,000)
+166. **Each car's own body box hits walls, trees and stones** (spec.bodyHalf; the Sabre WRS 4.52 x 1.83 m body without mirrors, its box set back 0.27 m from the centre of gravity because the heavy engine sits up front; the old roadster 3.9 x 1.74 m): the solids and houses cases place their obstacles from the car's own size, so both cars pass the same scrape, crash and wall cases
+
+The game now loads the Sabre WRS only (his call on Dec 20: "right now that one is the main car we have"; a car picker comes later). The roadster's file, model and every one of its checks stay, and GitHub runs the bundle on both cars.

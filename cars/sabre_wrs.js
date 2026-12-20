@@ -1,5 +1,5 @@
-// A WRX-style all-wheel-drive sports saloon. Physics numbers from the real car it is inspired by (Subaru WRX,
-// VB generation, 2022 on, 6-speed manual); in the game it has no real name or badge.
+// The Sabre WRS: our all-wheel-drive sports saloon. Internal note only: based on the Subaru WRX (VB, 2022+,
+// 6-speed manual); its physics numbers come from that real car. In the game it has no real maker's name or badge.
 // Sources (read 2026-12-20; full list in /mnt/project-files/game-car-wrx/SPECS.md):
 //   [soa]     Subaru of America 2025 WRX specifications sheet (official)
 //   [cd]      Car and Driver test, 2022 WRX Limited (0-60 mph 5.5 s, skidpad 0.95 g)
@@ -11,8 +11,8 @@
 //   [estimate] not published; my estimate for a car of this kind
 //   [tuned]   set so the simulation matches a published result (named next to it)
 
-export const WRX_VB = {
-  name: 'WRX-style AWD saloon (physics reference: Subaru WRX VB, 6-speed manual)',
+export const SABRE_WRS = {
+  name: 'Sabre WRS',
 
   // ---- body ----
   mass: 1595,              // kg. 1,520 kg kerb, Premium manual [soa] + 75 kg driver (Edmunds' test car weighed 1,542 kg)
@@ -21,6 +21,9 @@ export const WRX_VB = {
   cgHeight: 0.52,          // m [estimate: no source found; saloon with a low boxer engine]
   yawInertiaFactor: 1.05,  // [estimate: a longer car carries more of its mass at the ends]
   track: 1.566,            // m, 1,562 front, 1,570 rear [soa]
+  // the box that hits walls and trees: half the body's 4,669 x 1,826 mm [soa]; length 2.26 m is half the model's
+  // nose-to-tail 4.52 m without the mirrors, its middle 0.05 m behind halfway between the axles (sabre_wrs_v1.json)
+  bodyHalf: { length: 2.26, width: 0.913, centre: -0.05 },
 
   // ---- suspension (ride.js), scaled from the MX-5 for the heavier car: about 1.5 Hz body, 13 Hz wheel ----
   ride: {
