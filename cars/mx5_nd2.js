@@ -19,6 +19,21 @@ export const MX5_ND2 = {
   frontWeight: 0.50,       // share of weight on the front axle. 50:50 is Mazda's own claim [estimate: not checked]
   cgHeight: 0.46,          // m, centre of gravity height [estimate]
   yawInertiaFactor: 1.0,   // yaw inertia = mass * a * b * this [estimate, usual rule of thumb]
+  track: 1.50,             // m, distance between left and right tyres (1,495 front, 1,505 rear) [auto-data]
+
+  // ---- suspension (rides over the road's fine shape: ride.js) ----
+  // Per corner, at the wheel. Gives a body bounce near 1.5 Hz and a wheel hop near 13 Hz, like a road car.
+  ride: {
+    unsprung: 28,          // kg per corner: wheel, tyre, brake, hub, half the arms [estimate]
+    springF: 24000,        // N/m front spring at the wheel [estimate, from a 1.5 Hz front ride]
+    springR: 21000,        // N/m rear [estimate]
+    damperF: 1700,         // N s/m front (about 0.3 of critical on the body) [estimate]
+    damperR: 1500,         // N s/m rear [estimate]
+    tyre: 200000,          // N/m tyre vertical stiffness, 195/50 R16 at road pressure [estimate]
+    tyreDamp: 80,          // N s/m the tyre's own damping (small) [estimate]
+    pitchInertia: 1250,    // kg m^2 body pitch [estimate: mass x a x b, rule of thumb]
+    rollInertia: 330,      // kg m^2 body roll [estimate]
+  },
 
   // ---- engine ----
   idleRpm: 800,            // [estimate]

@@ -12,7 +12,8 @@ const NONE = { throttle: 0, brake: 0, steer: 0, handbrake: false, clutch: false 
 const deg = (r) => r * 180 / Math.PI;
 const slideOf = (c) => Math.hypot(c.vx, c.vy) > 2 ? Math.abs(deg(Math.atan2(c.vy, Math.abs(c.vx)))) : 0;
 // the three road surfaces, as track.js gives them to the physics
-const GROUNDS = { asphalt: FLAT, stone: { ...FLAT, grip: 0.93, slip: 1.05, roll: 0.003 }, gravel: { ...FLAT, grip: 0.78, slip: 1.35, slide: 1.06, roll: 0.012 } };
+import { SURFACES } from '../track.js';
+const GROUNDS = Object.fromEntries(Object.entries(SURFACES).map(([k, v]) => [k, { ...FLAT, grip: v.grip, slip: v.slip, slide: v.slide, roll: v.roll }]));
 let fails = 0;
 function result(name, ok, real, ours) {
   if (!ok) fails++;
@@ -64,7 +65,7 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
   const rows = each((env) => { const c = createCar(spec); c.vx = 100 / 3.6; c.gear = 4; let x = 0, t = 0; while (c.vx > 0.05 && t < 20) { step(c, { ...NONE, brake: 1 }, DT, env); x += c.vx * DT; t += DT; } return { x }; });
   const [a, s, g] = rows.map((r) => r.x);
   result('Hard braking from 100 km/h on each surface', a > 34 && a < 41 && s > a && s < 45 && g > s && g < 52,
-    'an MX-5 stops from 100 km/h in about 36 to 38 m on dry asphalt; a little longer on stone, longer on gravel',
+    'an MX-5 stops from 100 km/h in about 36 to 38 m on dry asphalt; a little longer on brick and slabs, longer on gravel',
     `${list(rows, (r) => r.x.toFixed(1) + ' m')}`);
 }
 // 5. A handbrake slide ends by itself: no drift helps, the tyres alone. Tap Space at 60 km/h with A held,
@@ -95,7 +96,7 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
   }
   result('Handbrake slide ends by itself when you let go of Space (no drift helps)', ok,
     'a handbrake tap swings the rear out; let go and the tyres grip again: countersteer and it straightens in a second or two, or it swings round and stops',
-    'asphalt: ' + rows.join('; ') + ' (stone and gravel checked too)');
+    'asphalt: ' + rows.join('; ') + ' (brick, slabs and gravel checked too)');
 }
 // 6. Steering on keys: full lock at speed is about what the tyres can use, reached in the same time at any speed
 {

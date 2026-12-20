@@ -191,7 +191,7 @@ new GLTFLoader().load('./car_v3.glb', (gltf) => {
 // The model faces +X. Physics' ground (x, y-left) maps to Three's (x, -z).
 // On the track the car sits on the road surface and tilts with it (hills, banking).
 const upN = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), basis = new THREE.Matrix4(), tilt = new THREE.Quaternion();
-let shakeT = 0;
+let leanZ = 0, leanX = 0, bodyY0 = null;
 function placeModel(dt) {
   if (!model) return;
   const g = trackState.ground, loc = trackState.loc;
@@ -203,21 +203,27 @@ function placeModel(dt) {
   side.crossVectors(fwd, upN);
   tilt.setFromRotationMatrix(basis.makeBasis(fwd, upN, side));
   model.quaternion.slerp(tilt, Math.min(1, dt * 12));
-  // stone setts: a faint buzz through the body at speed (looks only, physics feels it as grip ripple)
-  shakeT += dt;
-  const buzz = trackState.surface === 'stone' ? 0.004 * Math.min(1, Math.abs(car.vx) / 20) * Math.sin(shakeT * 70) * Math.sin(shakeT * 23) : 0;
-  model.position.set(car.x, car.z - BASE + buzz, -car.y);
-  // Visual only: the body dips under braking and leans out in corners (weight transfer you can see).
-  body.rotation.z += (car.ax * 0.004 - body.rotation.z) * Math.min(1, dt * 8);
-  body.rotation.x += (car.ay * 0.004 - body.rotation.x) * Math.min(1, dt * 8);
+  // The suspension riding the road's fine shape (ride.js, in the physics): the body heaves, pitches and rolls on
+  // its springs and each wheel follows the road under it. No made-up shake: this is the physics' own motion.
+  const ride = car.ride;
+  if (bodyY0 == null) bodyY0 = body.position.y;
+  model.position.set(car.x, car.z - BASE, -car.y);
+  // the body dips under braking and leans out in corners (weight transfer you can see), plus the ride's motion
+  leanZ += (car.ax * 0.004 - leanZ) * Math.min(1, dt * 8);
+  leanX += (car.ay * 0.004 - leanX) * Math.min(1, dt * 8);
+  body.rotation.z = leanZ + (ride ? ride.th : 0);
+  body.rotation.x = leanX + (ride ? ride.ph : 0);
+  body.position.y = bodyY0 + (ride ? ride.z : 0);
   const roll = car.vx / SPEC.wheelRadius;                       // free-rolling wheel speed, rad/s
   const ratio = (car.gear === -1 ? -SPEC.reverse : SPEC.gears[Math.max(0, car.gear - 1)]) * SPEC.finalDrive;
   const rear = car.rearLocked ? 0 : car.wheelSpin ? car.rpm * 2 * Math.PI / 60 / ratio : roll;
-  for (const tag of ['FL', 'FR', 'RL', 'RR']) {
+  ['FL', 'FR', 'RL', 'RR'].forEach((tag, i) => {
     const w = wheels[tag];
+    if (w.y0 == null) w.y0 = w.steer.position.y;
+    w.steer.position.y = w.y0 + (ride ? ride.zu[i] : 0);
     if (tag[0] === 'F') w.steer.rotation.y = car.steer;
     w.spin.rotation.z -= (tag[0] === 'F' ? roll : rear) * dt;
-  }
+  });
 }
 
 // ---------- chase camera: lags behind the car's heading, so a slide shows the car sideways ----------
@@ -225,7 +231,7 @@ let camYaw = car.yaw;
 const camPos = new THREE.Vector3(car.x - 7 * Math.cos(camYaw), car.z - BASE + 2.5, -car.y + 7 * Math.sin(camYaw));
 function moveCamera(dt) {
   camYaw += (car.yaw - camYaw) * Math.min(1, dt * 3);
-  const target = new THREE.Vector3(car.x, car.z - BASE, -car.y);
+  const target = new THREE.Vector3(car.x, car.z - BASE + (car.ride ? car.ride.z : 0), -car.y);   // the camera rides with the body
   const behind = new THREE.Vector3(-Math.cos(camYaw), 0, Math.sin(camYaw)).multiplyScalar(6.8);
   const want = target.clone().add(behind);
   want.y = target.y + 2.3;
@@ -237,7 +243,7 @@ function moveCamera(dt) {
 }
 
 // ---------- readout ----------
-const SURFACE_NAMES = { asphalt: 'asphalt', stone: 'stone paving', gravel: 'gravel', verge: 'off the road (loose verge)' };
+const SURFACE_NAMES = { asphalt: 'asphalt', brick: 'brick paving', slabs: 'stone slabs', gravel: 'gravel', verge: 'off the road (loose verge)' };
 const SECTION_NAMES = { city: 'City', river: 'River crossing', mountain: 'Mountain' };
 const $ = (id) => document.getElementById(id);
 function hud() {

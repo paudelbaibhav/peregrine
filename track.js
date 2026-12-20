@@ -6,6 +6,7 @@
 // Directions match physics.js: ground plane (x, y) with y to the LEFT of east... i.e. normal maths axes,
 // heading 0 = +x, turning left is positive. Height is metres above sea level.
 import { step, FLAT } from './physics.js';
+import { makeProfile, tyreBump, createRide, rideStep } from './ride.js';
 
 const G = 9.81;
 const RAD = Math.PI / 180;
@@ -76,13 +77,20 @@ export const SECTIONS = [
 export const START_FINISH_AT = 150; // metres along the first straight
 
 // How each surface drives. Differences kept gentle on purpose (his words: "should not disturb the driving too much").
+// Research and numbers: SURFACE_NOTES.md (Wong, Bosch Automotive Handbook, ISO 8608).
 //   grip   friction vs asphalt     slip   how slowly grip builds (loose = more progressive)
-//   slide  sliding friction kept   roll   extra rolling drag        bumps  grip ripple (stone setts)
+//   slide  sliding friction kept   roll   extra rolling drag (on top of the tyre's 0.013 on asphalt)
+//   rough  road roughness Gd(n0), 1e-6 m^3 (ISO 8608: A 16, B 64, C 256)
+//   joints stone slab joints (ride.js)   ruts   gravel tyre tracks (ride.js)
+// The city is paved two ways: the layout says 'stone', and makeTrack makes it 'slabs' in the alley, 'brick' elsewhere.
 export const SURFACES = {
-  asphalt: { grip: 1.00, slip: 1.00, slide: 1.00, roll: 0.000, bumps: 0.000, width: 14, maxBankDeg: 7 },
-  stone:   { grip: 0.93, slip: 1.05, slide: 1.00, roll: 0.003, bumps: 0.025, width: 10, maxBankDeg: 2 },
-  gravel:  { grip: 0.78, slip: 1.35, slide: 1.06, roll: 0.012, bumps: 0.000, width: 12, maxBankDeg: 3 },
+  asphalt: { grip: 1.00, slip: 1.00, slide: 1.00, roll: 0.000, rough: 16, joints: 0, ruts: 0, width: 14, maxBankDeg: 7 },
+  brick:   { grip: 0.95, slip: 1.05, slide: 1.00, roll: 0.002, rough: 64, joints: 0, ruts: 0, width: 10, maxBankDeg: 2 },
+  slabs:   { grip: 0.90, slip: 1.00, slide: 1.00, roll: 0.003, rough: 32, joints: 1, ruts: 0, width: 10, maxBankDeg: 2 },
+  gravel:  { grip: 0.78, slip: 1.40, slide: 1.06, roll: 0.012, rough: 160, joints: 0, ruts: 1, width: 12, maxBankDeg: 3 },
 };
+// the narrow alley of the city: stone slabs from the first alley turn to 70 m past the start of the second
+export const ALLEY = ['T16 The Alley', 'T17 The Alley'];
 // The strip between the road edge and the wall or rail: loose and slow, so leaving the road costs time.
 export const VERGE = { grip: 0.62, slip: 1.4, slide: 1.06, roll: 0.03 };
 // Edges per part: how far past the road edge the wall stands, and how tall it is.
@@ -185,6 +193,9 @@ export function makeTrack() {
     p.section = sectionAt(p.s);
   }
   const length = s;
+  // city paving: slabs in the alley, brick everywhere else
+  const a0 = P.find((p) => p.turn === ALLEY[0]), b0 = P.find((p) => p.turn === ALLEY[1]);
+  for (const p of P) if (p.surface === 'stone') p.surface = a0 && b0 && p.s >= a0.s && p.s < b0.s + 70 ? 'slabs' : 'brick';
 
   // --- height: the plan's profile + gentle rolling, smoothed so slopes change gradually ---
   let h = P.map((p) => interp(ELEV_PTS, p.s) + ROLL_WAVES.reduce((t, [a, wl, ph]) => t + a * Math.sin(2 * Math.PI * p.s / wl + ph), 0));
@@ -198,7 +209,7 @@ export function makeTrack() {
   const vc = smoothLoop(P.map((p) => p.vcurv), 9); for (let i = 0; i < n; i++) P[i].vcurv = vc[i];
 
   // --- surface numbers, blended over ~15 m so grip never changes in one step ---
-  for (const key of ['grip', 'slip', 'slide', 'roll', 'bumps', 'width', 'maxBankDeg']) {
+  for (const key of ['grip', 'slip', 'slide', 'roll', 'rough', 'joints', 'ruts', 'width', 'maxBankDeg']) {
     const v = smoothLoop(P.map((p) => SURFACES[p.surface][key] + (key === 'width' && p.ford ? 2 : 0)), key === 'width' ? 31 : 15);
     for (let i = 0; i < n; i++) P[i][key] = v[i];
   }
@@ -216,7 +227,7 @@ export function makeTrack() {
 
   const turns = [];
   for (let i = 0; i < n; i++) if (P[i].turn && P[(i - 1 + n) % n].turn !== P[i].turn) turns.push({ name: P[i].turn, s: P[i].s, i });
-  return { points: P, length, segs, turns, startIndex: START_FINISH_AT - 20 };
+  return { points: P, length, segs, turns, startIndex: START_FINISH_AT - 20, profile: makeProfile(length) };
 }
 
 // ---------------------------------------------------------------- finding the car on the track
@@ -259,7 +270,7 @@ const lerp = (a, b, f) => a + (b - a) * f;
 export function groundAt(track, loc) {
   const P = track.points, p = P[loc.a], q = P[(loc.a + 1) % P.length], f = loc.f;
   const g = {};
-  for (const k of ['h', 'grade', 'vcurv', 'bank', 'dbank', 'grip', 'slip', 'slide', 'roll', 'bumps', 'width', 'wall', 'wallH', 'kSmooth']) g[k] = lerp(p[k], q[k], f);
+  for (const k of ['h', 'grade', 'vcurv', 'bank', 'dbank', 'grip', 'slip', 'slide', 'roll', 'rough', 'joints', 'ruts', 'width', 'wall', 'wallH', 'kSmooth']) g[k] = lerp(p[k], q[k], f);
   g.surface = f < 0.5 ? p.surface : q.surface;
   g.section = f < 0.5 ? p.section : q.section;
   g.ford = p.ford;
@@ -275,10 +286,8 @@ export function envFor(track, car, loc) {
   const g = groundAt(track, loc);
   // on the road, or on the loose verge past its edge (blended over half a metre)
   const off = Math.max(0, Math.min(1, (Math.abs(loc.d) - g.width / 2) / 0.5 + 0.5));
-  let grip = lerp(g.grip, VERGE.grip, off);
+  const grip = lerp(g.grip, VERGE.grip, off);
   const slip = lerp(g.slip, VERGE.slip, off), slide = lerp(g.slide, VERGE.slide, off), roll = lerp(g.roll, VERGE.roll, off);
-  // stone setts: a faint ripple in grip you can feel through the wheel, never a jolt
-  if (g.bumps > 0) grip *= 1 + g.bumps * Math.sin(loc.s * 2 * Math.PI / 2.9) * Math.sin(loc.s * 2 * Math.PI / 7.3 + loc.d * 1.3);
   // gravity along the ground (world frame), from the slope under the car
   const gxw = -(g.slopeAlong * loc.tx - g.slopeSide * loc.ty), gyw = -(g.slopeAlong * loc.ty + g.slopeSide * loc.tx);
   const sl = Math.hypot(g.slopeAlong, g.slopeSide);
@@ -299,6 +308,7 @@ export function envFor(track, car, loc) {
 export function trackStep(track, car, input, dt, state) {
   const loc = locate(track, car.x, car.y, state.hint ?? -1);
   const env = envFor(track, car, loc);
+  if (track.profile && car.spec.ride) rideOn(track, car, loc, env, dt);
   step(car, input, dt, env);
   // walls and rails: the car's corner nearest the wall may not go past it
   const loc2 = locate(track, car.x, car.y, loc.i);
@@ -336,6 +346,28 @@ export function trackStep(track, car, input, dt, state) {
   state.section = g3.section; state.ground = g3; state.loc = loc3;
   car.z = g3.height;
   return state;
+}
+
+// The suspension rides the road's fine shape under the four tyres (ride.js): each axle's load goes up and down,
+// and a tyre on a sideways slope (a rut's wall) is pushed down it. The body's motion is kept in car.ride.
+const RIDE_DY = 0.03;
+const wheelPos = (car) => { const a = car.a, b = car.b, t = car.spec.track / 2; return [[a, t], [a, -t], [-b, t], [-b, -t]]; };
+export function rideOn(track, car, loc, env, dt) {
+  car.ride ??= createRide(car.spec);
+  const g = env.ground, prof = track.profile;
+  const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
+  const road = [], slope = [], v = Math.hypot(car.vx, car.vy);
+  for (const [fx, fy] of wheelPos(car)) {
+    const dx = fx * c - fy * s, dy = fx * s + fy * c;             // the tyre from the car's centre, world
+    const ws = loc.s + dx * loc.tx + dy * loc.ty, wd = loc.d - dx * loc.ty + dy * loc.tx;
+    road.push(tyreBump(prof, g, ws, wd, v));
+    slope.push((tyreBump(prof, g, ws, wd + RIDE_DY, v) - tyreBump(prof, g, ws, wd - RIDE_DY, v)) / (2 * RIDE_DY));
+  }
+  const r = rideStep(car, car.ride, road, slope, dt);
+  env.loadF = r.front; env.loadR = r.rear;
+  // the sideways push is along the road's left (-ty, tx); into the car's frame
+  const nx = -loc.ty, ny = loc.tx;
+  env.gx += r.lat * (nx * c + ny * s); env.gy += r.lat * (-nx * s + ny * c);
 }
 
 // ---------------------------------------------------------------- solid things: tree trunks and big stones
@@ -387,6 +419,6 @@ export function placeOnGrid(track, car, back = 20, side = 0) {
   const i = ((START_FINISH_AT - back) % n + n) % n, p = P[i];
   car.x = p.x - Math.sin(p.heading) * side; car.y = p.y + Math.cos(p.heading) * side; car.yaw = p.heading;
   const loc = locate(track, car.x, car.y, i), g = groundAt(track, loc);
-  car.z = g.height;
+  car.z = g.height; car.ride = null;   // (the suspension settles again where the car is put)
   return { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, loc, hitWall: 0, hitSolid: 0 };
 }

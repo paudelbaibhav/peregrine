@@ -21,16 +21,16 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
 
 // 90. the painted surface is the driven surface
 {
-  const paint = (i) => { const w = plan.w, v = { asphalt: w.asphalt[i], stone: w.herringbone[i] + w.slabs[i], gravel: w.gravel[i] }; return Object.keys(v).reduce((a, b) => (v[b] > v[a] ? b : a)); };
+  const paint = (i) => { const w = plan.w, v = { asphalt: w.asphalt[i], brick: w.herringbone[i], slabs: w.slabs[i], gravel: w.gravel[i] }; return Object.keys(v).reduce((a, b) => (v[b] > v[a] ? b : a)); };
   let bad = 0, tried = 0;
-  for (let i = 0; i < n; i++) if (steady(i)) { tried++; if (paint(i) !== P[i].surface || Math.max(plan.w.asphalt[i], plan.w.herringbone[i] + plan.w.slabs[i], plan.w.gravel[i]) < 0.98) bad++; }
-  check('the painted surface is the surface you drive on', bad === 0, `${tried} points away from changes, ${bad} wrong`);
+  for (let i = 0; i < n; i++) if (steady(i)) { tried++; if (paint(i) !== P[i].surface || Math.max(plan.w.asphalt[i], plan.w.herringbone[i], plan.w.slabs[i], plan.w.gravel[i]) < 0.98) bad++; }
+  check('the painted surface is the surface you drive on (brick, slabs, gravel and asphalt)', bad === 0, `${tried} points away from changes, ${bad} wrong`);
 }
 // 91. yellow lines only on asphalt (the painter multiplies the paint by the asphalt weight)
 {
   let bad = 0;
   for (let i = 0; i < n; i++) if (steady(i) && P[i].surface !== 'asphalt' && plan.w.asphalt[i] > 0.01) bad++;
-  check('no road lines on stone or gravel', bad === 0, `${bad} points with asphalt paint off the asphalt`);
+  check('no road lines on brick, slabs or gravel', bad === 0, `${bad} points with asphalt paint off the asphalt`);
 }
 // 92. the painted road is where the car drives: road columns at the road's own height
 {

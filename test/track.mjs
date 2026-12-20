@@ -27,10 +27,10 @@ const surfEnv = (name) => ({ grip: SURFACES[name].grip, slip: SURFACES[name].sli
     worst = Math.min(worst, Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y) - P[i].wall - P[j].wall);
   }
   check('No part of the road overlaps another', worst > 10, `closest walls of two different parts are ${worst.toFixed(0)} m apart`);
-  const len = { city: 0, river: 0, mountain: 0 }, surf = { asphalt: 0, stone: 0, gravel: 0 };
+  const len = { city: 0, river: 0, mountain: 0 }, surf = { asphalt: 0, brick: 0, slabs: 0, gravel: 0 };
   for (const p of P) { len[p.section] += p.ds; surf[p.surface] += p.ds; }
-  check('Every metre has a part and a surface (for later layers to paint)', len.city > 1200 && len.river > 700 && len.mountain > 2000 && surf.gravel > 500,
-    `city ${len.city.toFixed(0)} m, river ${len.river.toFixed(0)} m, mountain ${len.mountain.toFixed(0)} m; stone ${surf.stone.toFixed(0)}, gravel ${surf.gravel.toFixed(0)}, asphalt ${surf.asphalt.toFixed(0)} m`);
+  check('Every metre has a part and a surface (for later layers to paint)', len.city > 1200 && len.river > 700 && len.mountain > 2000 && surf.gravel > 500 && surf.brick > 1000 && surf.slabs > 100,
+    `city ${len.city.toFixed(0)} m, river ${len.river.toFixed(0)} m, mountain ${len.mountain.toFixed(0)} m; brick ${surf.brick.toFixed(0)}, slabs ${surf.slabs.toFixed(0)}, gravel ${surf.gravel.toFixed(0)}, asphalt ${surf.asphalt.toFixed(0)} m`);
   let bankMax = 0, flatRun = 0, longestFlat = 0;
   for (const p of P) { bankMax = Math.max(bankMax, Math.abs(p.bank)); if (Math.abs(p.grade) < 0.002) { flatRun += p.ds; longestFlat = Math.max(longestFlat, flatRun); } else flatRun = 0; }
   check('Never plain flat: banked turns and rolling crests/dips', bankMax * 180 / Math.PI > 5 && longestFlat < 60,
@@ -81,14 +81,15 @@ function stopFrom100(env) {
   return dist;
 }
 {
-  const g = Object.fromEntries(['asphalt', 'stone', 'gravel'].map((s) => [s, skidpad(surfEnv(s))]));
-  check('Cornering grip order asphalt > stone > gravel', g.asphalt > g.stone && g.stone > g.gravel,
-    `steady cornering on a 40 m circle: asphalt ${g.asphalt.toFixed(2)} g, stone ${g.stone.toFixed(2)} g, gravel ${g.gravel.toFixed(2)} g`);
-  check('Differences stay gentle', g.gravel > 0.6 && g.gravel / g.asphalt > 0.7 && g.stone / g.asphalt > 0.88,
-    `gravel keeps ${(100 * g.gravel / g.asphalt).toFixed(0)}% of asphalt's grip, stone ${(100 * g.stone / g.asphalt).toFixed(0)}%`);
-  const b = Object.fromEntries(['asphalt', 'stone', 'gravel'].map((s) => [s, stopFrom100(surfEnv(s))]));
-  check('Braking 100-0 by surface', b.asphalt < b.stone && b.stone < b.gravel && b.gravel < 1.45 * b.asphalt,
-    `asphalt ${b.asphalt.toFixed(1)} m, stone ${b.stone.toFixed(1)} m, gravel ${b.gravel.toFixed(1)} m`);
+  const NAMES = ['asphalt', 'brick', 'slabs', 'gravel'];
+  const g = Object.fromEntries(NAMES.map((s) => [s, skidpad(surfEnv(s))]));
+  check('Cornering grip order asphalt > brick > slabs > gravel', g.asphalt > g.brick && g.brick > g.slabs && g.slabs > g.gravel,
+    `steady cornering on a 40 m circle: ${NAMES.map((s) => `${s} ${g[s].toFixed(2)} g`).join(', ')}`);
+  check('Differences stay gentle', g.gravel > 0.6 && g.gravel / g.asphalt > 0.7 && g.slabs / g.asphalt > 0.86 && g.brick / g.asphalt > 0.9,
+    `gravel keeps ${(100 * g.gravel / g.asphalt).toFixed(0)}% of asphalt's grip, slabs ${(100 * g.slabs / g.asphalt).toFixed(0)}%, brick ${(100 * g.brick / g.asphalt).toFixed(0)}%`);
+  const b = Object.fromEntries(NAMES.map((s) => [s, stopFrom100(surfEnv(s))]));
+  check('Braking 100-0 by surface', b.asphalt < b.brick && b.brick < b.slabs && b.slabs < b.gravel && b.gravel < 1.45 * b.asphalt,
+    `${NAMES.map((s) => `${s} ${b[s].toFixed(1)} m`).join(', ')}`);
 }
 
 // ---------------------------------------------------------------- gravel stays controllable
@@ -114,7 +115,7 @@ function stopFrom100(env) {
 // ---------------------------------------------------------------- a robot lap: crests and dips, smoothness, surface changes
 {
   let minLoad = Infinity, maxLoad = 0, maxLoadStep = 0, lastLoad = null, zs = [], maxAz = 0, maxYawJerk = 0, lastR = null, nan = false;
-  const surfLaps = { asphalt: 0, stone: 0, gravel: 0 };
+  const surfLaps = { asphalt: 0, brick: 0, slabs: 0, gravel: 0 };
   const r = robotLap(track, spec, 0.85, 230, (car, st) => {
     minLoad = Math.min(minLoad, st.load); maxLoad = Math.max(maxLoad, st.load);
     if (lastLoad !== null) maxLoadStep = Math.max(maxLoadStep, Math.abs(st.load - lastLoad));
@@ -131,8 +132,8 @@ function stopFrom100(env) {
     `at the robot's flat-out pace (top ${r.top.toFixed(0)} km/h) the tyres carry ${(minLoad * 100).toFixed(0)}% to ${(maxLoad * 100).toFixed(0)}% of normal weight`);
   check('No jitter over crests, dips and surface changes', !nan && maxLoadStep < 0.01 && maxAz < 0.6 * 9.81 && maxYawJerk < 6,
     `biggest change per physics step: tyre load ${(maxLoadStep * 100).toFixed(2)}%, vertical acceleration ${(maxAz / 9.81).toFixed(2)} g, yaw-rate change ${maxYawJerk.toFixed(1)} rad/s^2`);
-  check('Car drives every surface in one lap', r.done && surfLaps.gravel > 500 && surfLaps.stone > 1000 && surfLaps.asphalt > 2000,
-    `gravel ${surfLaps.gravel.toFixed(0)} m, stone ${surfLaps.stone.toFixed(0)} m, asphalt ${surfLaps.asphalt.toFixed(0)} m`);
+  check('Car drives every surface in one lap', r.done && surfLaps.gravel > 500 && surfLaps.brick > 1000 && surfLaps.slabs > 100 && surfLaps.asphalt > 2000,
+    `gravel ${surfLaps.gravel.toFixed(0)} m, brick ${surfLaps.brick.toFixed(0)} m, slabs ${surfLaps.slabs.toFixed(0)} m, asphalt ${surfLaps.asphalt.toFixed(0)} m`);
 }
 
 // ---------------------------------------------------------------- the car stays on the road surface

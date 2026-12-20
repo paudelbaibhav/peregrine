@@ -4,12 +4,14 @@
 // same numbers. Nothing here changes how the road drives: grip, width and the wall line all come from track.js.
 // Plan and reasons: game-map/road/PLAN.md. Coordinates as trackmesh.js (x east, y up, z = -north, heights - BASE).
 import { BASE } from './trackmesh.js';
+import { ALLEY } from './track.js';
 
 // what each surface is painted with (texture layers in roadmat.js) and how big one texture tile is, in metres
 export const ROAD_TEX = ['asphalt', 'herringbone', 'slabs', 'gravel'];
 export const TILE = { asphalt: 4.0, herringbone: 3.0, slabs: 4.0, gravel: 2.5, stones: 1.2, brickwall: 2.0 };
-// the narrow alley of the city (C1): stone slabs; the rest of the city: herringbone brick (C2-C4)
-export const ALLEY = ['T16 The Alley', 'T17 The Alley'];
+// the narrow alley of the city (C1): stone slabs; the rest of the city: herringbone brick (C2-C4).
+// track.js decides which is which (its 'slabs' and 'brick' surfaces), so the paint and the grip always agree.
+export { ALLEY };
 export const HAIRPINS = ['T7 Switchback 1', 'T8 Switchback 2', 'T14 Valley hairpin'];
 
 // Edge kinds. Each is a cross-section swept along the side's wall line. The face toward the road always stands
@@ -73,15 +75,11 @@ export function roadPlan(track, heightAt) {
   const one = (f) => smoothLoop(P.map((p) => (f(p) ? 1 : 0)), 15);   // same 15 m blend as the grip in track.js
   const w = {
     asphalt: one((p) => p.surface === 'asphalt'),
-    herringbone: one((p) => p.surface === 'stone' && !ALLEY.includes(p.turn) && !nearAlley(p)),
-    slabs: one((p) => p.surface === 'stone' && (ALLEY.includes(p.turn) || nearAlley(p))),
+    herringbone: one((p) => p.surface === 'brick'),
+    slabs: one((p) => p.surface === 'slabs'),
     gravel: one((p) => p.surface === 'gravel'),
     ford: smoothLoop(P.map((p) => (p.ford ? 1 : 0)), 9),
   };
-  function nearAlley(p) {   // the straight between the two alley turns is alley too
-    const a = track.turns.find((t) => t.name === ALLEY[0]), b = track.turns.find((t) => t.name === ALLEY[1]);
-    return a && b && p.s > a.s && p.s < b.s + 70;
-  }
   // which side of a mountain road falls away: compare the land 25 m past the wall with the road edge
   const side = (sgn) => {
     const kinds = P.map((q) => {

@@ -15,6 +15,7 @@ const AIR = 1.225; // kg/m^3
 //   slide  multiplier on sliding friction (on loose ground a slide loses less grip than on asphalt)
 //   roll   extra rolling resistance (gravel drags a little)
 //   load   how hard the ground presses the tyres compared with flat ground (over a crest < 1, in a dip > 1)
+//   loadF, loadR  (optional) the same for each axle alone, from the suspension riding the road's fine shape (ride.js)
 //   gx, gy gravity along the ground in the car's own frame, m/s^2 (uphill ahead = negative gx)
 export const FLAT = Object.freeze({ grip: 1, slip: 1, slide: 1, roll: 0, load: 1, gx: 0, gy: 0 });
 
@@ -242,8 +243,9 @@ export function step(car, input, dt, env = FLAT) {
   // --- 3. weight on each axle (static share + transfer from braking/accelerating) ---
   const transfer = m * car.ax * spec.cgHeight / L;       // accelerating moves weight to the rear
   // env.load: a crest lifts the car a little off its tyres, a dip presses it down
-  const FzF = Math.max(0, m * G * env.load * car.b / L - transfer);
-  const FzR = Math.max(0, m * G * env.load * car.a / L + transfer);
+  // env.loadF/R: a bump presses one axle's tyres harder for a moment, a dip lightens them (ride.js)
+  const FzF = Math.max(0, m * G * env.load * (env.loadF ?? 1) * car.b / L - transfer);
+  const FzR = Math.max(0, m * G * env.load * (env.loadR ?? 1) * car.a / L + transfer);
   car.loadF = FzF; car.loadR = FzR; // kept for the readout and tests
 
   // --- 4. engine and clutch ---
