@@ -178,3 +178,8 @@ over it, so each axle's load goes up and down for real and the body moves on its
 116. **The map and the signs change nothing in the physics**: the same 12 s drive with the map drawn and switched on and off gives the same car to the last digit; the track's numbers are untouched
 117. **Light enough for a laptop**: under 1,200 points in the drawn loop, the road ahead worked out in well under a millisecond
 118. **Signs readable from the car** (his test drive: they faced away): every board's picture faces the coming car; boards 2.4 m wide with the border (a real one is ~0.9 m), lowest edge 2 m above the road, wholly past the wall line
+
+## Stability control on/off key (test/feel.mjs), Dec 20 2026 (his ask: an on/off like manual/automatic)
+
+112. **T: stability control off, a handbrake drift holds on keys**: tap Space at 60 km/h, countersteer and pulse W: with DSC off the drift holds over 3 s without spinning on every surface; with DSC on (the default) the slide is pulled straight within 1.5 s, as before
+113. **T pressed twice while driving straight at 100 km/h**: no jolt, the path doesn't change, and it is back on

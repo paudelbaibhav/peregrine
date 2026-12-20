@@ -82,11 +82,11 @@ floor.rotation.x = -Math.PI / 2; floor.position.y = -60; scene.add(floor); // (b
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'ShiftLeft',
+const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
-const pressedOnce = { up: false, down: false, mode: false };
+const pressedOnce = { up: false, down: false, mode: false, dsc: false };
 addEventListener('keydown', (e) => {
   if (GAME_KEYS.includes(e.code) || (gameMode && (e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
   if (e.repeat) return;
@@ -94,6 +94,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyQ') pressedOnce.up = true;
   if (e.code === 'KeyE') pressedOnce.down = true;
   if (e.code === 'KeyM') pressedOnce.mode = true;
+  if (e.code === 'KeyT') pressedOnce.dsc = true;
   if (e.code === 'KeyF') toggleGameMode();
   if (e.code === 'KeyN' && miniMap) miniMap.toggle();
 });
@@ -135,9 +136,9 @@ function readInput() {
     steer: (held.has('KeyA') ? 1 : 0) - (held.has('KeyD') ? 1 : 0),
     handbrake: held.has('Space'),
     clutch: held.has('ShiftLeft'),
-    shiftUp: pressedOnce.up, shiftDown: pressedOnce.down, toggleMode: pressedOnce.mode,
+    shiftUp: pressedOnce.up, shiftDown: pressedOnce.down, toggleMode: pressedOnce.mode, toggleDsc: pressedOnce.dsc,
   };
-  pressedOnce.up = pressedOnce.down = pressedOnce.mode = false; // one press = one shift
+  pressedOnce.up = pressedOnce.down = pressedOnce.mode = pressedOnce.dsc = false; // one press = one shift
   return input;
 }
 
@@ -263,7 +264,7 @@ const $ = (id) => document.getElementById(id);
 function hud() {
   $('speed').innerHTML = `${Math.round(Math.abs(car.vx) * 3.6)}<small>km/h</small>`;
   $('gear').textContent = gearLabel(car);
-  $('mode').textContent = modeLabel(car);
+  $('mode').textContent = modeLabel(car) + (car.dscOff ? ' · STABILITY CONTROL OFF' : '');
   $('rpmfill').style.width = `${Math.min(100, car.rpm / SPEC.redline * 100)}%`;
   $('rpmfill').style.background = car.rpm > SPEC.redline - 500 ? '#ff5a5a' : '#fff';
   $('rpmtext').textContent = `${Math.round(car.rpm / 50) * 50} rpm`;
@@ -315,7 +316,7 @@ function frame(now) {
   let input = readInput();
   while (acc >= PHYSICS_DT) {
     trackStep(track, car, input, PHYSICS_DT, trackState);
-    input = { ...input, shiftUp: false, shiftDown: false, toggleMode: false }; // presses count once
+    input = { ...input, shiftUp: false, shiftDown: false, toggleMode: false, toggleDsc: false }; // presses count once
     acc -= PHYSICS_DT;
   }
   placeModel(dt);

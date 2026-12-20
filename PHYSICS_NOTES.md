@@ -115,7 +115,7 @@ does a burnout.
 Stability and traction control stand back only while it is held. A slide then comes and goes with the tyres
 alone: countersteer and it is over in about a second, lift and let go and it swings round and stops. A short-lived
 drift help (holding the slide angle) was tried and removed the same morning, because its slides never ended.
-Donuts need stability control switched off (`stabilityControl: false`), as on the real car.
+Donuts and held drifts need stability control switched off: press **T** (like the MX-5's DSC OFF button; on by default, the screen shows when it is off).
 
 Both pedals together: modern cars cut the throttle when you brake while moving (brake override). At a
 standstill the brakes hold the car, because they are stronger than the engine.

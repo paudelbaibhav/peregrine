@@ -144,6 +144,46 @@ const list = (rows, f) => rows.map((r) => `${r.name} ${f(r)}`).join(', ');
     'a real automatic holds the gear after a quick lift (so it is ready when you press again); coasting on, it shifts up one gear at a time, never in a jump',
     out.join('; '));
 }
+// 10. T switches stability control off (like the MX-5's DSC OFF button): then a handbrake drift can be held
+//     with countersteer and W on keys. With it on (the default) the same drive stops the slide, as before.
+{
+  const drift = (dscOff, env) => {
+    const c = createCar(spec); c.vx = 60 / 3.6; c.gear = 2; c.rpm = 5000;
+    if (dscOff) step(c, { ...NONE, toggleDsc: true }, DT);
+    let held = 0, spun = false, inp = NONE, f = 0, prevB = 0;
+    for (let t = 0; t < 6; t += DT) {
+      if (f++ % 4 === 0) {                                 // keys change at 60 fps
+        const b = Math.atan2(c.vy, c.vx), growing = (Math.abs(b) - Math.abs(prevB)) * 60 > 0.4; prevB = b;
+        // a driver: countersteer, and W on while the slide is not too big and not growing fast (pulsing W)
+        inp = t < 0.2 ? { ...NONE, steer: 1 } : t < 0.45 ? { ...NONE, steer: 1, handbrake: true }
+          : { ...NONE, steer: Math.abs(b) > 0.15 ? Math.sign(b) : 1, throttle: Math.abs(b) < 0.45 && !growing ? 1 : 0 };
+      }
+      step(c, inp, DT, env);
+      const sl = slideOf(c); if (sl > 15 && t > 0.45) held += DT; if (sl > 80) spun = true;
+    }
+    return { held, spun, off: c.dscOff };
+  };
+  const rows = each((env) => ({ off: drift(true, env), on: drift(false, env) }));
+  const ok = rows.every((r) => r.off.off && r.off.held > 3 && !r.off.spun && r.on.held < 1.5);
+  result('T: stability control off, a handbrake drift holds on keys', ok,
+    'with DSC off a rear-drive car holds a drift on countersteer and throttle; with DSC on it pulls the car straight',
+    list(rows, (r) => `off: held ${r.off.held.toFixed(1)} s${r.off.spun ? ', spun' : ''}; on: ${r.on.held.toFixed(1)} s`));
+}
+// 11. Pressing T while driving is clean: no jolt, and pressing it again turns it back on
+{
+  const a = createCar(spec), b = createCar(spec); a.vx = b.vx = 100 / 3.6; a.gear = b.gear = 4;
+  let most = 0;
+  for (let i = 0; i < 240 * 3; i++) {
+    const t = i === 240 || i === 480;
+    const v0 = a.vx;
+    step(a, { ...NONE, throttle: 0.5, toggleDsc: t }, DT); step(b, { ...NONE, throttle: 0.5 }, DT);
+    most = Math.max(most, Math.abs(a.vx - v0) / DT / 9.81);
+  }
+  const gap = Math.hypot(a.x - b.x, a.y - b.y);
+  result('T pressed twice while driving straight at 100 km/h', !a.dscOff && gap < 0.01 && most < 0.5,
+    'switching stability control off and on again changes nothing while the car is not sliding',
+    `back on: ${!a.dscOff}; path moved ${gap.toFixed(3)} m; biggest jolt ${most.toFixed(2)} g`);
+}
 // 8. A lap on keys: a keyboard driver (all-or-nothing keys, read once a frame) never spins or hits a wall
 {
   const track = makeTrack(), P = track.points, n = P.length;

@@ -206,6 +206,9 @@ export function step(car, input, dt, env = FLAT) {
   const m = spec.mass;
   const L = spec.wheelbase;
 
+  // T: stability control (DSC, with its traction control) on or off, like the real MX-5's DSC OFF button.
+  // On by default. Off, the car does what its tyres do and nothing more: for drifting.
+  if (input.toggleDsc) { car.dscOff = !car.dscOff; say(car, car.dscOff ? 'Stability control OFF' : 'Stability control ON'); }
   if (input.toggleMode) {
     car.mode = { auto: 'manual', manual: 'clutch', clutch: 'auto' }[car.mode];
     car.stalled = false;
@@ -239,9 +242,9 @@ export function step(car, input, dt, env = FLAT) {
   // --- 2. steering: wheels turn at a set rate toward the key's target ---
   const speed = Math.hypot(car.vx, car.vy);
 
-  // Stability and traction control stand back only while the handbrake is held (as before); let go of
-  // Space and they are back. There are no drift helps: a slide comes and goes with the tyres alone.
-  const assists = spec.stabilityControl && !input.handbrake;
+  // Stability and traction control stand back while the handbrake is held, and whenever you have switched
+  // them off with T. There are no drift helps: a slide comes and goes with the tyres alone.
+  const assists = spec.stabilityControl && !car.dscOff && !input.handbrake;
 
   // Countersteer: when a key turns the wheels against a slide, they may also turn through the slide angle
   // (so they can point down the road the car is travelling), as a driver's hands would.
