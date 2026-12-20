@@ -7,7 +7,7 @@ import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { makeTrack, trackStep, placeOnGrid, START_FINISH_AT } from './track.js';
 import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
 import { makePose, capture, blend } from './drawpose.js';
-import { createPost, useAlphaToCoverage, POST, GRADES } from './post.js';
+import { createPost, useAlphaToCoverage, POST, GRADES, setBlurMode } from './post.js';
 import { createFeel, stepFeel, FEEL } from './camfeel.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight } from './light.js';
@@ -147,7 +147,7 @@ window.__worldLight = worldLight; window.__ssao = ssao; window.__reflections = r
 // ---------- polish, post-processing (post.js): bloom, sun glare, motion blur, AgX, colour grade, vignette, grain ----------
 const post = POST_ON ? createPost(renderer, { light }) : null;
 if (params.get('grade') != null) POST.grade = Math.max(0, Math.min(GRADES.length - 1, +params.get('grade')));
-if (params.get('blur') === 'off') POST.blur.on = false;
+if (['long', 'short', 'off'].includes(params.get('blur'))) setBlurMode(params.get('blur'));
 if (params.get('shake') != null) FEEL.shake = Math.max(0, +params.get('shake'));
 const postNote = { text: '', t: 0 };
 window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
@@ -169,7 +169,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') pressedOnce.dsc = true;
   if (e.code === 'KeyF') toggleGameMode();
   if (e.code === 'KeyN' && miniMap) miniMap.toggle();
-  if (e.code === 'KeyB' && post) { POST.blur.on = !POST.blur.on; postNote.text = `motion blur ${POST.blur.on ? 'on' : 'off'}`; postNote.t = 2; }
+  if (e.code === 'KeyB' && post) { setBlurMode({ long: 'short', short: 'off', off: 'long' }[POST.blur.mode]); postNote.text = `motion blur ${POST.blur.mode}`; postNote.t = 2; }
   if (e.code === 'KeyG' && post) { POST.grade = (POST.grade + 1) % GRADES.length; postNote.text = `colour: ${GRADES[POST.grade].name}`; postNote.t = 2.5; }
 });
 addEventListener('keyup', (e) => held.delete(e.code));

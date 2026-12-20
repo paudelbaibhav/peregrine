@@ -2,6 +2,7 @@
 // snapshots of the same spot can be compared. The game opens one with ?view=NAME (see tools/shoot.mjs).
 // Coordinates are Three.js style (x = east, y = up, z = -north), heights relative to BASE.
 import { BASE } from './trackmesh.js';
+import { sunDirection } from './sun.js';
 
 export function makeViews(track, heightAt) {
   const P = track.points, n = P.length;
@@ -45,6 +46,12 @@ export function makeViews(track, heightAt) {
     // new for layer 6: the houses. Down the main street, a close look at the fronts, the city from above, and the
     // thinning-out where the mountain road comes in (T15) and where the city ends (T1 Gate)
     '13_main_street': chase(330),
+    // post-processing: the stretch heading most toward the sun, camera tilted up so the sun sits in the top of the
+    // picture (sun glare, bloom). At 2:15 PM the sun is 31 deg up, above a level chase camera's view.
+    '19_into_the_sun': (() => { const d = sunDirection(), az = Math.atan2(-d[2], d[0]), el = Math.asin(d[1]);
+      let best = P[0], bd = 9; for (const q of P) { const e = Math.abs(Math.atan2(Math.sin(q.heading - az), Math.cos(q.heading - az))); if (e < bd) { bd = e; best = q; } }
+      const v = chase(best.s), pos = v.cam.pos, look = el - 0.33;
+      return { carS: v.carS, cam: { pos, target: [pos[0] + Math.cos(az) * Math.cos(look) * 100, pos[1] + Math.sin(look) * 100, pos[2] - Math.sin(az) * Math.cos(look) * 100], fov: 60 } }; })(),
     '14_house_fronts': (() => { const s0 = 260, pos = pointAt(s0, -2.5); pos[1] += 1.5;
       return { carS: Math.round(s0 - 12), cam: { pos, target: pointAt(s0 + 14, 6.5), fov: 60 } }; })(),
     '15_city_from_above': (() => { const pos = pointAt(250, -70); pos[1] += 45;
