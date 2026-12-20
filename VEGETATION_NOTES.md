@@ -151,3 +151,51 @@ smaller stones and pebbles stay passable. Sizes are measured from the models by 
 with an impulse on the car as a rigid body (a square hit stops it, a corner hit spins it, scraping costs speed).
 12 cases in the physics bundle (`test/solids.mjs`). Note: today every trunk and stone stands at least 2.3 m past the
 walls and rails, so the car can't reach one yet; the collisions are ready for when the walls open.
+
+# Tree loading fix (Dec 20, 2026)
+
+His words after playing: trees "don't render fast enough, not well optimized." Plan and causes:
+`game-map/next-layers/4_TREE_LOADING.md` in the project folder. His yes on the call, 08:22.
+
+## What was wrong (measured, `node tools/tree_bench.mjs`)
+1. A flat card turned into a full tree only when the camera crossed into the next 48 m cell, instantly:
+   cards came within 43 m before they popped.
+2. At every crossing every tree and stone buffer was emptied and refilled, all new cells were worked out in that
+   one frame, and the whole buffers (sized for the busiest spot, ~8 MB) were uploaded: 88 frames a lap over 8 ms,
+   worst 29 ms (on a fast cloud CPU; more on a laptop).
+3. Every full tree was drawn in all directions, and again into both sun shadow cascades: up to 2.2 million tree
+   triangles a frame on the mountain.
+4. Tree and stone files loaded one after another; shaders compiled the first time a tree came into view.
+
+## Now (`vegstream.js`, pure logic shared with the tests; `vegetation.js` draws)
+- New cells (trees, stones, pebbles) are worked out nearest first within 1.5 ms a frame; a cell about to be needed
+  is always done at once; a big camera jump (snapshot spot, reset) works everything out in one go.
+- The far cards are rebuilt once every 24 m of travel. Trees within ~190 m are checked every frame by their real
+  distance: a tree coming inside 90 m turns from card into full tree, and back when it leaves past 100 m, dissolving
+  over 0.35 s (a fixed screen dither: each pixel shows one or the other, so nothing doubles up or pops). First tried
+  as a 90-110 m distance band; the eyes showed the dither pattern on trees standing in that band, so it is timed
+  now and no tree stays half-dissolved. Cards thin out over the last 60 m of their 650 m range, so cells coming
+  into range don't pop either.
+- Full trees out of view are skipped, unless their shadow (from the sun's height and the tree's own height) falls
+  into the view. Only full trees within 70 m cast sun shadows.
+- Only the used part of each instance buffer is uploaded. Tree and stone files load all at once; every shader is
+  built before the first frame (`renderer.compileAsync` in main.js).
+- Where trees stand is unchanged (vegplace.js), so the solid trunks and the physics are untouched.
+
+## Before / after (bench, 108 km/h lap, 8 spots; `node tools/tree_bench.mjs`)
+| | Before | After |
+|---|---|---|
+| Frames over 8 ms (tree update) | 88 | 0 |
+| Worst tree update | 29 ms | 4.4 ms |
+| Closest flat card at more than half strength | 43 m, instant swap | 85 m, mid-dissolve |
+| Tree triangles, 8 spots summed (shadow passes included) | 6.44 M | 1.53 M |
+| Busiest spot (s 3000): all triangles | 4.55 M | 2.92 M |
+| Draw calls, busiest spot | 88 | 97 |
+Grass (~360k triangles) and the terrain's shadow passes are now the biggest costs; not touched here.
+Tree eye: 05 switchbacks 98.9 before, 98.0 after; 06 The Drop 100 and 100.
+
+## Checks (`test/vegstream.mjs`, in the bundle)
+Same trees as the placement rules; at 108 and 220 km/h a tree changes by a dissolve, never a jump; trees inside
+90 m are full trees (allowing the dissolve time), back to cards past 100 m; no full tree missing near the car; new
+cells spread over frames; only trees within 70 m cast shadows; stopped for a second, no tree is half-dissolved;
+trees behind the camera skipped, trees whose shadow falls into the view kept.

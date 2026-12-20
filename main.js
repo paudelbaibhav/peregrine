@@ -281,7 +281,7 @@ function frame(now) {
     placeModel(1);
     camera.position.set(...VIEW.cam.pos); camera.fov = VIEW.cam.fov; camera.updateProjectionMatrix();
     camera.lookAt(...VIEW.cam.target);
-    if (veg) veg.update(camera.position.x, -camera.position.z);
+    if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
     light.update(camera, 100);
     renderer.render(scene, camera);
     if (model && ++shotFrames === 4) window.__shotReady = true;
@@ -297,12 +297,14 @@ function frame(now) {
   }
   placeModel(dt);
   moveCamera(dt);
-  if (veg) veg.update(camera.position.x, -camera.position.z);
+  if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   light.update(camera, now / 1000);
   hud();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
+// build every shader (trees, cards, stones, grass) before the first frame, so the first wood the car meets doesn't freeze it
+if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => {});
 requestAnimationFrame(frame);
 
 // for testing from the console / a headless browser
