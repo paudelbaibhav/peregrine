@@ -331,10 +331,13 @@ function slideOn(surface, T = 6) {
     while (t < 10) { trackStep(track, car, { throttle: 1, brake: 0, steer: 1, handbrake: t > 1 && t < 1.3, toggleDsc: first }, DT, st); first = false; t += DT; if (st.hitWall > 0.5) hit++; }
     return { turns: (car.yaw - p.heading) / (2 * Math.PI), hit };
   };
-  const m = tryAt((p, i) => p.section === 'mountain' && p.surface === 'asphalt' && i > 1600, -4), f = tryAt((p) => p.ford, -4);
+  // (mountain from 2 m right of the middle since the crash build, Dec 20: walls now hit at the touching corner, so
+  // from 4 m the rear swinging wide in the first second taps the rail and the hit slows the rotation; from 2 m the
+  // circle runs clear)
+  const m = tryAt((p, i) => p.section === 'mountain' && p.surface === 'asphalt' && i > 1600, -2), f = tryAt((p) => p.ford, -4);
   const awd = spec.drive === 'awd';
   check('donuts fit on the wide roads', !awd || (m.turns > 2 && m.hit < 20 && f.turns > 2 && f.hit < 20 && SURFACES.brick.width < 11.5),
-    `T off, full left lock and throttle, Space tapped, starting 4 m right of the middle: mountain asphalt (${SURFACES.asphalt.width} m) ${m.turns.toFixed(1)} turns, river crossing ${f.turns.toFixed(1)} turns, no wall; the city streets are ${SURFACES.brick.width} m, narrower than the circle`);
+    `T off, full left lock and throttle, Space tapped, starting right of the middle (2 m on the mountain, 4 m at the river): mountain asphalt (${SURFACES.asphalt.width} m) ${m.turns.toFixed(1)} turns, river crossing ${f.turns.toFixed(1)} turns, no wall; the city streets are ${SURFACES.brick.width} m, narrower than the circle`);
 }
 
 // 21. His own donut inputs from a standstill (automatic, stability control off): W, A and Space held together for 3 s,
