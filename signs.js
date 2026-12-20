@@ -1,5 +1,6 @@
-// Curve warning signboards: one by the road before each turn, and the same picture on the mini map.
-// His ask on Dec 20 (call): "add the signboard as well", shown on the round mini map too.
+// Curve warning signboards: one by the road before each turn (on the road only; the mini map stays clean for
+// missions later). His asks on Dec 20 (call): "add the signboard as well"; then "make those sign big on the real
+// world and remove from the map", and they must face the car.
 //
 // The look follows Nepal's road signs (they use the Indian IRC:67 set): a white triangle with a red border and a
 // black symbol, on a post on the LEFT of the road (Nepal drives on the left), a set distance before the bend:
@@ -9,11 +10,12 @@
 //   double  an S arrow            (two bends close together; the first way is the one shown)
 // Advance distance: ~45 m in the city (slow streets), ~90 m elsewhere (IRC:67 asks 50 m urban, 90-120 m rural).
 //
-// The signs stand just outside the wall/rail line, so the car can never touch them: no physics changes, and the
+// Game-sized (2.2 m boards, a real one is 0.9 m) so they read from the chase camera at speed. They stand
+// outside the wall/rail line (board centre 1.4 m past it, its near edge still past the line), so the car can never touch them: no physics changes, and the
 // chase camera already treats everything past the wall as solid.
 // Plain data and canvas drawing; Three.js is passed in, so the tests can import this file in Node.
 
-const SIGN = { cityAdvance: 45, advance: 90, minAfterPrev: 15, minBeforeTurn: 12, doubleGap: 90, outside: 0.7 };
+const SIGN = { cityAdvance: 45, advance: 90, minAfterPrev: 15, minBeforeTurn: 12, doubleGap: 90, outside: 1.4 };
 
 // Where each sign goes: [{ turn, kind, dir (+1 left, -1 right), s, i, x, y, h, heading }]
 export function computeSigns(track) {
@@ -85,8 +87,23 @@ export function drawSignArt(ctx, kind, dir, cx, cy, size) {
   ctx.restore();
 }
 
+// The board's triangle: its picture's triangle (drawn at side 236 px, centre (128, 140) on a 256 px canvas that
+// spans BOARD.size), grown by the border's outer half so the board's outline is the red border itself.
+// Wound anticlockwise seen from +z, so the picture is on the side a plane turned by boardTurn() shows the car.
+// (Dec 20 fix: it was wound the other way, which showed the car the plain grey back.)
+// Returns { pos: [[x, y]] metres from the board's middle, uv: [[u, v]] }.
+export function boardShape() {
+  const m = BOARD.size / 256, side = 236 + 26 * Math.sqrt(3), th = 236 * Math.sqrt(3) / 2;
+  const px = [[128, 140 - th * 0.6 - 26], [128 - side / 2, 140 + th * 0.4 + 13], [128 + side / 2, 140 + th * 0.4 + 13]];
+  return { pos: px.map(([x, y]) => [(x - 128) * m, (128 - y) * m]), uv: px.map(([x, y]) => [x / 256, 1 - y / 256]) };
+}
+// The turn about the vertical that points the board's front (+z in Three.js) back down the road at the car:
+// a plane facing +z turned by a faces (sin a, 0, cos a); the road runs along (cos h, 0, -sin h) in Three.js.
+export const boardTurn = (heading) => heading - Math.PI / 2;
+
 // The signs in the 3D world: a grey post and a triangular board facing the coming car. One canvas texture per
-// picture (8 at most), two draw calls per sign; 15 signs on the loop.
+// picture (8 at most), three draw calls per sign; 17 signs on the loop.
+export const BOARD = { size: 2.2, bottom: 2.0 };   // metres: the board's width, and its lowest edge above the road
 export function buildSignMeshes(THREE, signs, base = 0) {
   const group = new THREE.Group(); group.name = 'signs';
   const textures = {};
@@ -99,26 +116,23 @@ export function buildSignMeshes(THREE, signs, base = 0) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return (textures[key] = t);
   };
-  const postGeo = new THREE.CylinderGeometry(0.04, 0.04, 5.2, 8);
+  const postGeo = new THREE.CylinderGeometry(0.06, 0.06, 6.4, 8);
   const postMat = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.6, metalness: 0.6 });
-  // the board: the picture's triangle (drawn at side 236 px, centre (128, 140) on 256 px = 1.1 m), grown by its
-  // border's outer half, so the board's outline is the red border itself
-  const m = 1.1 / 256, side = 236 + 26 * Math.sqrt(3);
-  const tri = [[128, 140 - (236 * Math.sqrt(3) / 2) * 0.6 - 13 * 2], [128 + side / 2, 140 + (236 * Math.sqrt(3) / 2) * 0.4 + 13], [128 - side / 2, 140 + (236 * Math.sqrt(3) / 2) * 0.4 + 13]];
+  const shape = boardShape(), lowY = Math.min(...shape.pos.map((q) => q[1]));
   const boardGeo = new THREE.BufferGeometry();
-  boardGeo.setAttribute('position', new THREE.Float32BufferAttribute(tri.flatMap(([px, py]) => [(px - 128) * m, (128 - py) * m, 0]), 3));
-  boardGeo.setAttribute('uv', new THREE.Float32BufferAttribute(tri.flatMap(([px, py]) => [px / 256, 1 - py / 256]), 2));
+  boardGeo.setAttribute('position', new THREE.Float32BufferAttribute(shape.pos.flatMap(([x, y]) => [x, y, 0]), 3));
+  boardGeo.setAttribute('uv', new THREE.Float32BufferAttribute(shape.uv.flat(), 2));
   boardGeo.computeVertexNormals();
   const backMat = new THREE.MeshStandardMaterial({ color: 0x9a9da0, roughness: 0.7, metalness: 0.4, side: THREE.BackSide });
   for (const sg of signs) {
     const post = new THREE.Mesh(postGeo, postMat);
-    post.position.set(sg.x, sg.h - base - 0.2, -sg.y);       // 2.4 m above the road, 2.8 m into the bank below
+    post.position.set(sg.x, sg.h - base + 0.1, -sg.y);       // up to 3.3 m above the road, 3.1 m into the bank below
     post.castShadow = true; post.receiveShadow = true;
     group.add(post);
     const face = new THREE.Mesh(boardGeo, new THREE.MeshStandardMaterial({ map: tex(sg.kind, sg.dir), roughness: 0.45, alphaTest: 0.5 }));
     // the board faces back down the road, toward the car coming at it (a plane faces +z; turned to (-cos h, 0, sin h))
-    face.position.set(sg.x, sg.h - base + 2.35, -sg.y);
-    face.rotation.y = sg.heading - Math.PI / 2;
+    face.position.set(sg.x, sg.h - base + BOARD.bottom - lowY, -sg.y);
+    face.rotation.y = boardTurn(sg.heading);
     face.castShadow = true; face.receiveShadow = true;
     face.name = `sign-${sg.turn}`;
     const back = new THREE.Mesh(boardGeo, backMat);

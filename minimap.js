@@ -1,7 +1,7 @@
 // The mini map: round, top right, turning with the car (the car's arrow always points up), a compass N on the
-// rim, the road ahead lit up so the coming curves show, and the curve signboards (signs.js) as small icons.
-// His choices on Dec 20 (call): "on right side top", "a round mini map", rotating with the car, "like GTA
-// compass", the signboards on it too. N switches it on and off (kept between visits).
+// rim, the road ahead lit up so the coming curves show. His choices on Dec 20 (call): "on right side top", "a round
+// mini map", rotating with the car, "like GTA compass". No signs on it (his words: the map will carry missions
+// later; the signs are on the real road, signs.js). N switches it on and off (kept between visits).
 //
 // How racing games do it (Forza Horizon, GTA V): heading-up by default, the player's arrow fixed, a little
 // below the centre in a driving game so more road ahead fits; the route ahead drawn in a bright colour; the map
@@ -9,8 +9,6 @@
 // the 3D scene, so it costs the frame rate almost nothing.
 //
 // Plain maths first (Node tests use it), then the canvas part (browser only). Never touches the car or physics.
-import { drawSignArt } from './signs.js';
-
 export const MAP = {
   size: 190,            // CSS pixels across
   carDown: 0.3,         // the car sits this share of the radius below the centre (more road ahead in view)
@@ -49,8 +47,8 @@ export function roadAhead(track, s, len = MAP.ahead, step = MAP.every) {
 }
 
 // ------------------------------------------------------------------------------------------- browser part
-// signs: from computeSigns(track); startAt: metres along the lap of the start/finish line.
-export function createMiniMap(track, signs, startAt) {
+// startAt: metres along the lap of the start/finish line.
+export function createMiniMap(track, startAt) {
   const dpr = Math.min(devicePixelRatio || 1, 2), S = MAP.size, R = S / 2;
   const canvas = document.createElement('canvas');
   canvas.id = 'minimap'; canvas.width = canvas.height = Math.round(S * dpr);
@@ -63,15 +61,6 @@ export function createMiniMap(track, signs, startAt) {
   loop.closePath();
   const width = P.reduce((t, p) => t + p.width, 0) / n;      // the road's average width, metres
   const start = P[Math.min(n - 1, Math.round(startAt))];
-  // the sign icons, drawn once each, small
-  const icons = {};
-  for (const sg of signs) {
-    const key = sg.kind + sg.dir;
-    if (icons[key]) continue;
-    const c = document.createElement('canvas'); c.width = c.height = Math.round(24 * dpr);
-    drawSignArt(c.getContext('2d'), sg.kind, sg.dir, c.width / 2, c.height * 0.55, c.width * 0.92);
-    icons[key] = c;
-  }
 
   let on = localStorage.getItem('peregrine.minimap') !== 'off', range = MAP.near;
   canvas.style.display = on ? '' : 'none';
@@ -107,13 +96,6 @@ export function createMiniMap(track, signs, startAt) {
     ctx.beginPath(); ctx.moveTo(start.x + hy * half, start.y - hx * half); ctx.lineTo(start.x - hy * half, start.y + hx * half);
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 / k; ctx.stroke();
     ctx.restore();
-    // the signboards, kept upright (as GTA keeps its icons upright)
-    const iw = 15;
-    for (const sg of signs) {
-      const m = toMap(sg.x, sg.y, cx, cy, yaw, R, range);
-      if (Math.hypot(m.x, m.y) > R - 8) continue;
-      ctx.drawImage(icons[sg.kind + sg.dir], R + m.x - iw / 2, R + m.y - iw / 2, iw, iw);
-    }
     // the car: an arrow pointing up, a little below the centre
     const ay = R + MAP.carDown * R;
     ctx.beginPath(); ctx.moveTo(R, ay - 9); ctx.lineTo(R + 6.5, ay + 7); ctx.lineTo(R, ay + 3.5); ctx.lineTo(R - 6.5, ay + 7); ctx.closePath();

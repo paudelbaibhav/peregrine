@@ -169,7 +169,7 @@ over it, so each axle's load goes up and down for real and the body moves on its
 110. **Eases back out, snaps in**: never hangs inside a wall, never jumps back out
 111. **Something else solid behind the car** (houses add themselves with addCameraBlocker): the camera stops in front of it
 
-## Mini map and curve signboards (test/minimap.mjs), Dec 20 2026 (his ask on a call: round, top right, turns with the car like GTA's, signboards on it)
+## Mini map and curve signboards (test/minimap.mjs), Dec 20 2026 (his asks on a call: round, top right, turns with the car like GTA's; signs big on the real road, not on the map)
 
 112. **Map turns with the car**: the car's arrow always points up, the map turns under it, the compass N sits on the rim where north is
 113. **The coming curves show**: 150 m before each of the 20 turns, the turn is inside the round map and on the lit road ahead (600 m lit)
@@ -177,3 +177,4 @@ over it, so each axle's load goes up and down for real and the body moves on its
 115. **A signboard before every turn**: Nepal-style warning triangles on the left, past the wall (nothing the car can hit), ~45 m before a bend in town and ~90 m out of town; hairpin signs on T7, T8 and T14; close S-bends share one sign
 116. **The map and the signs change nothing in the physics**: the same 12 s drive with the map drawn and switched on and off gives the same car to the last digit; the track's numbers are untouched
 117. **Light enough for a laptop**: under 1,200 points in the drawn loop, the road ahead worked out in well under a millisecond
+118. **Signs readable from the car** (his test drive: they faced away): every board's picture faces the coming car; boards 2.4 m wide with the border (a real one is ~0.9 m), lowest edge 2 m above the road, wholly past the wall line

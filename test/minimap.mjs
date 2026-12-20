@@ -1,9 +1,10 @@
-// The mini map (minimap.js) and the curve signboards (signs.js), Dec 20 2026. His ask on a call: a round mini
-// map, top right, turning with the car like GTA's, with the signboards on it. Run: node test/minimap.mjs
+// The mini map (minimap.js) and the curve signboards (signs.js), Dec 20 2026. His asks on a call: a round mini
+// map, top right, turning with the car like GTA's; signs big on the real road, facing the car, not on the map.
+// Run: node test/minimap.mjs
 import { makeTrack, trackStep, placeOnGrid, locate, groundAt, START_FINISH_AT } from '../track.js';
 import { createCar } from '../physics.js';
 import { spec } from './spec.mjs';
-import { computeSigns } from '../signs.js';
+import { computeSigns, boardShape, boardTurn, BOARD } from '../signs.js';
 import { MAP, toMap, northOnRim, roadAhead, viewRange, createMiniMap } from '../minimap.js';
 import { DT } from './robot.mjs';
 
@@ -76,7 +77,30 @@ const R = MAP.size / 2;
   if (hp !== 'T7, T8, T14') bad.push('hairpin signs on ' + hp);
   result('A signboard before every turn, past the wall on the left', bad.length === 0,
     "Nepal's signs (IRC:67): a warning triangle on the left, ~50 m before a bend in town and ~90 m out of town; hairpins get their own sign",
-    bad.length ? bad.join('; ') : `${signs.length} signs cover all ${track.turns.length} turns (${warned.size} own, the rest in S-bend signs); hairpins on ${hp}`);
+    bad.length ? bad.join('; ') : `${signs.length} signs cover all ${track.turns.length} turns (close S-bends share one); hairpins on ${hp}`);
+}
+
+// 4b. Readable from the car: the picture faces the coming car, the board is big, high and clear of the road
+{
+  const bad = [];
+  const [a, b, c] = boardShape().pos;
+  const boardWidth = Math.max(a[0], b[0], c[0]) - Math.min(a[0], b[0], c[0]);
+  const frontZ = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);   // > 0: the picture's side faces +z
+  if (!(frontZ > 0)) bad.push('the picture is on the back of the board');
+  const signs = computeSigns(track);
+  for (const sg of signs) {
+    const t = boardTurn(sg.heading), nx = Math.sin(t), nz = Math.cos(t);      // the front's direction, Three.js
+    const dot = nx * Math.cos(sg.heading) + nz * -Math.sin(sg.heading);       // with the direction of travel
+    if (!(dot < -0.999)) bad.push(`${sg.turn}: faces ${dot.toFixed(2)} along the road`);
+    const p = P[sg.i], dCentre = locate(track, sg.x, sg.y, sg.i).d;
+    if (dCentre - boardWidth / 2 < p.wall) bad.push(`${sg.turn}: board reaches over the wall line`);
+  }
+  const xs = boardShape().pos.map((q) => q[0]), width = Math.max(...xs) - Math.min(...xs);
+  if (width < 2) bad.push(`board only ${width.toFixed(2)} m wide`);
+  if (BOARD.bottom < 2) bad.push(`board's lowest edge ${BOARD.bottom} m above the road`);
+  result('Signs readable from the car: facing it, big, above the road, past the wall', bad.length === 0,
+    'a warning sign faces oncoming traffic; racing games make them big enough to read at speed (a real one is about 0.9 m)',
+    bad.length ? bad.join('; ') : `all ${signs.length} face the coming car; boards ${width.toFixed(1)} m wide, lowest edge ${BOARD.bottom} m up, wholly past the wall line`);
 }
 
 // 5. The map and the signs change nothing in the physics: the same drive with the map drawn and toggled every
@@ -95,7 +119,7 @@ const R = MAP.size / 2;
   const before = snap();
   const drive = (withMap) => {
     const car = createCar(spec), st = placeOnGrid(track, car, 20);
-    const map = withMap ? createMiniMap(track, computeSigns(track), START_FINISH_AT) : null;
+    const map = withMap ? createMiniMap(track, START_FINISH_AT) : null;
     let toggles = 0;
     for (let k = 0; k < 240 * 12; k++) {
       const input = { throttle: k < 240 * 8 ? 1 : 0, brake: k >= 240 * 8 ? 0.6 : 0, steer: Math.sin(k / 400) * 0.2, handbrake: false, clutch: false, shiftUp: false, shiftDown: false, toggleMode: false };

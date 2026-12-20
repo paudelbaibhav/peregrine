@@ -282,7 +282,7 @@ function hud() {
 }
 
 // ---------- mini map (minimap.js): round, top right, turns with the car; N shows or hides it ----------
-miniMap = SHOT || params.get('map') === 'off' ? null : createMiniMap(track, signs, START_FINISH_AT);
+miniMap = SHOT || params.get('map') === 'off' ? null : createMiniMap(track, START_FINISH_AT);
 
 // ---------- frame-rate counter (top right): frames drawn per second, and the slowest frame in that second ----------
 const fpsMeter = { frames: 0, since: performance.now(), worst: 0 };
