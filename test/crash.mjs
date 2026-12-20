@@ -181,4 +181,16 @@ check('Restitution follows the crash tests', Math.abs(restitution(5) - 0.45) < 1
     `120 km/h at 8 deg into the city wall, then full throttle along it for 5 s: drops to ${scrape.low.toFixed(0)} km/h, ends at ${scrape.v.toFixed(0)} km/h (open road: ${open.v.toFixed(0)} km/h), touching the wall ${(scrape.touched / 240).toFixed(1)} s`);
 }
 
+// 209. up on two wheels: those two tyres carry the whole car (twice their load), so they grip less, by the tyres'
+//      own load sensitivity (the same rule the tyre model uses)
+{
+  const side = (phi) => { const p = P[5], car = createCar(spec); car.x = p.x; car.y = p.y; car.yaw = p.heading; car.vx = 60 / 3.6; car.gear = 3;
+    car.tip = { ...createTip(), phi, piv: phi ? 0 : -1 };
+    const st = { hint: 5 }; let ay = 0; for (let k = 0; k < 48; k++) { trackStep(track, car, { ...NONE, steer: -1 }, DT, st); ay = Math.max(ay, Math.abs(car.ay)); }
+    return ay / G; };
+  const up = side(0), tipped = side(0.3);
+  check('Up on two wheels: less grip', tipped < up && tipped > 0.7 * up,
+    `most sideways grip in a hard turn at 60 km/h: ${up.toFixed(2)} g on four wheels, ${tipped.toFixed(2)} g tipped up on two (load sensitivity ${spec.loadSensitivity ?? 0.1})`);
+}
+
 process.exit(fails ? 1 : 0);

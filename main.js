@@ -328,6 +328,22 @@ new GLTFLoader().load(CAR_MODEL, (gltf) => {
 // On the track the car sits on the road surface and tilts with it (hills, banking).
 const upN = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), basis = new THREE.Matrix4(), tilt = new THREE.Quaternion();
 let leanZ = 0, leanX = 0, bodyY0 = null;
+// the ghost after R (crash.js): the whole car see-through, pulsing 4 times a second between a quarter and half
+// seen, then back to solid. Only opacity changes (no new shaders, so no hitch on the first reset).
+const ghostMats = [];
+let ghostShown = false;
+function ghostLook(on) {
+  if (!on && !ghostShown) return;
+  if (!ghostMats.length) model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!ghostMats.includes(m)) ghostMats.push(m); });
+  const a = 0.25 + 0.25 * (0.5 + 0.5 * Math.cos(performance.now() / 1000 * 2 * Math.PI * 4));
+  for (const m of ghostMats) {
+    m.userData.solid ??= { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite };
+    const g = m.userData.solid;
+    if (on) { m.transparent = true; m.opacity = g.opacity * a; m.depthWrite = false; }
+    else { m.transparent = g.transparent; m.opacity = g.opacity; m.depthWrite = g.depthWrite; }
+  }
+  ghostShown = on;
+}
 const rollQ = new THREE.Quaternion(), tilt0 = new THREE.Quaternion(), xAxis = new THREE.Vector3(1, 0, 0), rollOff = new THREE.Vector3(), cgL = new THREE.Vector3();
 function placeModel(dt) {
   if (!model) return;
@@ -357,8 +373,8 @@ function placeModel(dt) {
     rollOff.subVectors(cgL, rollOff).applyQuaternion(tilt0);
     model.position.add(rollOff).addScaledVector(upN, cgHeightAt(SPEC, pose.roll) - h);
   }
-  // the ghost after R blinks: half the time drawn, 5 times a second
-  model.visible = !isGhost(car) || (Math.floor(performance.now() / 100) % 2 === 0);
+  ghostLook(isGhost(car));
+
   // the body dips under braking and leans out in corners (weight transfer you can see), plus the ride's motion
   leanZ += (pose.ax * 0.004 - leanZ) * Math.min(1, dt * 8);
   leanX += (pose.ay * 0.004 - leanX) * Math.min(1, dt * 8);

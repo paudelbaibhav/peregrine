@@ -357,6 +357,9 @@ export function trackStep(track, car, input, dt, state) {
   const loc = locate(track, car.x, car.y, state.hint ?? -1);
   const env = envFor(track, car, loc);
   if (track.profile && car.spec.ride) rideOn(track, car, loc, env, dt);
+  // tipped up on one side's tyres: those two carry the whole car, twice their usual load, so by the tyres' own load
+  // sensitivity they grip less (the same rule the tyre model uses, physics.js grip())
+  if (car.tip && car.tip.phi !== 0 && onWheels(car)) env.grip *= Math.max(0.8, 1 - (car.spec.loadSensitivity ?? 0.1));
   if (onWheels(car)) step(car, input, dt, env);
   else slideBody(car, env, dt);                         // on its side or roof: the body slides (crash.js)
   // the roll: tipping onto two wheels, over onto the side or roof, rolling on (crash.js)
