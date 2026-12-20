@@ -98,7 +98,7 @@ result('Through the water, flat out and lifting off at 60, 90, 110 km/h: a bit s
 // 5. grip unchanged
 {
   const corner = (water) => { const c = createCar(spec); for (let t = 0; t < 30 && c.vx < 60 / KMH; t += DT) step(c, { ...NONE, throttle: 1 }, DT, FLAT);
-    let ay = 0; for (let t = 0; t < 3; t += DT) { step(c, { ...NONE, throttle: 0.4, steer: 1 }, DT, { ...FLAT, grip: SURFACES.gravel.grip, slip: SURFACES.gravel.slip, water }); ay = Math.max(ay, Math.abs(c.ay)); } return ay; };
+    let ay = 0; for (let t = 0; t < 3; t += DT) { step(c, { ...NONE, steer: 1 }, DT, { ...FLAT, grip: SURFACES.gravel.grip, slip: SURFACES.gravel.slip, water }); ay = Math.max(ay, Math.abs(c.ay)); } return ay; };
   const brakeTyres = (water) => { const c = createCar(spec); for (let t = 0; t < 30 && c.vx < 110 / KMH; t += DT) step(c, { ...NONE, throttle: 1 }, DT, FLAT);
     const env = { ...FLAT, grip: SURFACES.gravel.grip, water }; let tyre = 0;
     for (let t = 0; t < 0.6; t += DT) { const v = c.vx; step(c, { ...NONE, brake: 1 }, DT, env);

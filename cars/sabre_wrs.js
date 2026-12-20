@@ -1,0 +1,104 @@
+// The Sabre WRS: our all-wheel-drive sports saloon. Internal note only: based on the Subaru WRX (VB, 2022+,
+// 6-speed manual); its physics numbers come from that real car. In the game it has no real maker's name or badge.
+// Sources (read 2026-12-20; full list in /mnt/project-files/game-car-wrx/SPECS.md):
+//   [soa]     Subaru of America 2025 WRX specifications sheet (official)
+//   [cd]      Car and Driver test, 2022 WRX Limited (0-60 mph 5.5 s, skidpad 0.95 g)
+//   [edmunds] Edmunds test, 2022 WRX (0-60 mph 6.0 s, 60-0 mph 110 ft, skidpad 0.98 g)
+//   [subaru-awd] Subaru press release on its Symmetrical AWD versions (manual: viscous centre diff, 50:50)
+//   [carexpert] CarExpert performance review, 2022 WRX RS manual (measured 0-100 6.35 s, 100-0 36.8 m, limiter
+//             6,000 rpm, "50:50 ... viscous-coupling centre differential", "no front or rear limited-slip differentials")
+//   [research] /mnt/project-files/game-car-wrx/PHYSICS_RESEARCH.md: every number, its source, and what is estimated
+//   [estimate] not published; my estimate for a car of this kind
+//   [tuned]   set so the simulation matches a published result (named next to it)
+
+export const SABRE_WRS = {
+  name: 'Sabre WRS',
+
+  // ---- body ----
+  mass: 1595,              // kg. 1,520 kg kerb, Premium manual [soa] + 75 kg driver (Edmunds' test car weighed 1,542 kg)
+  wheelbase: 2.672,        // m [soa]
+  frontWeight: 0.58,       // 58:42 front:rear. Subaru doesn't publish it; one spec site gives 58:42 without a source [research: unsourced]
+  cgHeight: 0.52,          // m [estimate: no source found; saloon with a low boxer engine]
+  yawInertiaFactor: 1.05,  // [estimate: a longer car carries more of its mass at the ends]
+  track: 1.566,            // m, 1,562 front, 1,570 rear [soa]
+  // the box that hits walls and trees: half the body's 4,669 x 1,826 mm [soa]; length 2.26 m is half the model's
+  // nose-to-tail 4.52 m without the mirrors, its middle 0.05 m behind halfway between the axles (sabre_wrs_v1.json)
+  bodyHalf: { length: 2.26, width: 0.913, centre: -0.05 },
+
+  // ---- suspension (ride.js), scaled from the MX-5 for the heavier car: about 1.5 Hz body, 13 Hz wheel ----
+  ride: {
+    unsprung: 40,          // kg per corner: 18" wheel, bigger brakes [estimate]
+    springF: 38000, springR: 30000,   // N/m at the wheel [estimate]
+    damperF: 2600, damperR: 2200,     // N s/m [estimate]
+    tyre: 250000,          // N/m, 245/40 R18 [estimate]
+    tyreDamp: 100,
+    pitchInertia: 2700,    // kg m^2 [estimate: mass x a x b]
+    rollInertia: 520,      // kg m^2 [estimate]
+  },
+
+  // ---- engine: 2.4 L turbo flat-four [soa] ----
+  idleRpm: 800,            // [estimate]
+  redline: 6100,           // rpm: redline 6,100 (Car and Driver); the limiter cuts in about there (6,000, carexpert)
+  // Full-throttle torque (rpm, Nm). Published: 350 Nm flat 2,000-5,200 and 271 hp (202 kW) at 5,600 = 344 Nm [soa].
+  // That is with the turbo at full boost. Floored from low revs it isn't yet: Edmunds measured "a significant amount
+  // of turbo lag below about 3,000 rpm", so full torque arrives by ~3,000 here [estimate from that note]. Past
+  // 5,600 it falls toward the limiter [estimate].
+  torqueCurve: [
+    [800, 150], [1500, 210], [2000, 275], [2500, 325], [3000, 350], [5200, 350], [5600, 344], [6000, 320], [6100, 310],
+  ],
+  engineBrakeNm: 50,       // [estimate]
+  drivetrainEfficiency: 0.80, // AWD loses a little more than rear drive [estimate; with it 0-100 km/h lands near 6 s]
+
+  // ---- gearbox: 6-speed manual [soa] ----
+  gears: [3.455, 1.947, 1.367, 1.029, 0.825, 0.667],
+  reverse: 3.636,
+  finalDrive: 4.111,       // front 4.111 [soa]; the rear diff is 4.444 [soa] with a transfer ratio that evens them out
+  shiftTime: 0.25,
+  clutchMaxNm: 500,        // about 1.4 x the engine's peak [estimate]
+  clutchReleaseTime: 0.5,
+  engineInertia: 0.20,     // kg m^2 [estimate: bigger engine and flywheel]
+  stallRpm: 450,
+  idleControlNm: 50,
+
+  // ---- all-wheel drive [subaru-awd] ----
+  // Full time AWD with a viscous-coupling centre differential: 50:50 front to rear. When one axle can't take
+  // its half (it starts to spin), the viscous unit stiffens and passes part of the extra to the other axle.
+  drive: 'awd',
+  frontDriveShare: 0.50,
+  viscousTransfer: 0.6,    // share of one axle's extra push the centre coupling passes to the other [estimate]
+  // Front and rear diffs are open, "no front or rear limited-slip differentials" [carexpert], with brake-based torque
+  // vectoring: with stability control on it brakes a spinning inside wheel, so the axle still drives. With it off
+  // (T), an open diff lets the lightly loaded inside wheel spin first in a tight bend.
+  axleDiffs: 'open',
+
+  // ---- tyres: 245/40 R18 summer [soa] ----
+  wheelRadius: 0.327,      // m, from the size: 18" rim / 2 + 40% of 245 mm
+  tyreWidth: 0.245,
+  gripStatic: 0.99,        // [tuned: skidpad 0.95 g Car and Driver, 0.98 g Edmunds]
+  gripSliding: 0.86,
+  longGripFactor: 1.08,    // brakes and pushes 8% harder than it corners [estimate: typical of summer tyres; with it 100-0 lands near the measured 36.8 m]
+  peakSlipDeg: 6.5,        // wider, lower tyre: grip peaks a little sooner [estimate]
+  loadSensitivity: 0.10,
+
+  // ---- brakes: 315 mm front, 290 mm rear [soa] ----
+  brakeMaxG: 1.20,         // [estimate; tyres limit it: 60-0 mph in 110 ft, edmunds]
+  brakeFront: 0.66,
+
+
+  stabilityControl: true,  // VDC, standard on the car; T switches it off as on the MX-5
+  stabilityMinKmh: 10,      // works down to a crawl, as real stability control does (T turns it off for donuts)
+
+  // ---- air and road ----
+  dragArea: 0.74,          // m^2: Cd 0.33 [research: unsourced] x frontal area ~2.25 m^2 [estimate: 1.826 x 1.468 m x 0.84]
+  rollingResist: 0.013,
+
+  // ---- steering ----
+  maxSteerDeg: 29,         // front wheel angle at full lock, from the 11.2 m turning circle and the wheelbase [soa]
+  steerGripMargin: 1.3,    // keyboard aid, as the MX-5
+  steerTimeToLock: 0.22,
+
+  // Results to check against (test/check.mjs): 0-100 km/h 6.35 s measured [carexpert], 6.2 s (Guide Auto);
+  // 0-60 mph 5.5 s [cd], 6.0 s [edmunds]. Braking 100-0 36.8 m measured [carexpert]; 60-0 mph 110 ft [edmunds].
+  // Top speed: Subaru USA publishes none (Guide Auto lists 236 km/h), so the check only asks for a sane figure.
+  published: { zeroTo100s: 6.3, brake100m: 36.8, skidpadG: [0.95, 0.98] },
+};

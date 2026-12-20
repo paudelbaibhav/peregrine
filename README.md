@@ -73,6 +73,7 @@ for another car). GitHub runs it on every push.
 | `tools/shoot.mjs`, `tools/light_eye.py` | Real-browser snapshots on a machine with no graphics card, and the light eye that scores them. |
 | `index.html` | The page. |
 | `car_v3.glb` | The blue car from open-blend-eye (`car_v3`), exported from Blender. |
+| `sabre_wrs_v1.glb` | Car 2, the Sabre WRS: a WRX-inspired AWD sedan with our own design (`tools/car_sabre/`). Not in the game yet. |
 | `test/all.mjs` | Runs every test below against one car file. |
 | `test/edge.mjs`, `test/physics_edge.mjs`, `test/lap.mjs`, `test/track.mjs` | Rough driving and controls; physics moves and simulation health; a robot driver lapping track v1; the track and its ground (surfaces, hills, walls). |
 | `tools/snapshot.mjs` | `node tools/snapshot.mjs out/`: pictures of the grey track without a browser (a small software renderer drawing the same geometry; no shadows). |

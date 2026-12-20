@@ -10,6 +10,8 @@ jobs:
           node-version: 22
       - name: Every physics and control case (PHYSICS_CHECKLIST.md)
         run: node test/all.mjs
+      - name: The same cases on the game's car, the Sabre WRS (all-wheel drive)
+        run: node test/all.mjs cars/sabre_wrs.js
       - name: Light checks (the sun's position for the map's place and time)
         run: node test/sun.mjs
       - name: Light checks (the polish lighting's world map and sky integral)

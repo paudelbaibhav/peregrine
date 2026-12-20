@@ -101,6 +101,11 @@ export const EDGES = {
   river: { gap: 6.0, height: 0.7, kind: 'barrier' },
 };
 export const CAR_HALF = { length: 1.95, width: 0.87 }; // MX-5 body, for the walls
+// each car's own body box (spec.bodyHalf: half its length and width), the MX-5's if the car file has none
+export const carHalf = (car) => car.spec.bodyHalf ?? CAR_HALF;
+// the body box's centre, metres ahead of the centre of gravity: halfway between the axles, moved by bodyHalf.centre
+// (where the body's middle sits from there). On a nose-heavy car the box reaches further back than forward.
+export const carBoxAhead = (car) => (car.a - car.b) / 2 + (car.spec.bodyHalf?.centre ?? 0);
 
 // Water on the road at the river (his calls, Dec 20: "feel like we are on water, but it should not affect the
 // driving... a bit slower is good", and about 80 m of it). Plan and research: game-map/river/PLAN.md.
@@ -353,10 +358,11 @@ export function trackStep(track, car, input, dt, state) {
   if (track.profile && car.spec.ride) rideOn(track, car, loc, env, dt);
   step(car, input, dt, env);
   // walls and rails: the car's corner nearest the wall may not go past it
-  const loc2 = locate(track, car.x, car.y, loc.i);
+  const ahead = carBoxAhead(car), bx = car.x + Math.cos(car.yaw) * ahead, by = car.y + Math.sin(car.yaw) * ahead;
+  const loc2 = locate(track, bx, by, loc.i);
   const g = groundAt(track, loc2);
   const rel = car.yaw - Math.atan2(loc2.ty, loc2.tx);
-  const ext = Math.abs(CAR_HALF.length * Math.sin(rel)) + Math.abs(CAR_HALF.width * Math.cos(rel));
+  const H = carHalf(car), ext = Math.abs(H.length * Math.sin(rel)) + Math.abs(H.width * Math.cos(rel));
   const over = Math.abs(loc2.d) + ext - g.wall;
   state.hitWall = 0;
   if (over > 0) {
@@ -380,7 +386,7 @@ export function trackStep(track, car, input, dt, state) {
   }
   // tree trunks and big stones (track.solids, set by the game once the trees are loaded; see solids.js)
   state.hitSolid = track.solids ? hitSolids(car, track.solids) : 0;
-  const moved = over > 0 || !!track.solids;          // (a push off a trunk moves the car too)
+  const moved = over > 0 || !!track.solids || ahead !== 0;   // (a push off a trunk moves the car too; the walls were found from the box's centre)
   const loc3 = moved ? locate(track, car.x, car.y, loc2.i) : loc2;
   const g3 = moved ? groundAt(track, loc3) : g;
   state.hint = loc3.i; state.s = loc3.s; state.d = loc3.d;
@@ -420,15 +426,16 @@ export function rideOn(track, car, loc, env, dt) {
 // the car (a tree doesn't give), a hit on one corner also turns it, and scraping past costs speed (friction).
 export const SOLID_HIT = { bounce: 0.1, friction: 0.5 };
 export function hitSolids(car, solids) {
-  const L = CAR_HALF.length, W = CAR_HALF.width, m = car.spec.mass, Iz = car.Iz;
+  const L = carHalf(car).length, W = carHalf(car).width, m = car.spec.mass, Iz = car.Iz, ahead = carBoxAhead(car);
   let worst = 0;
-  for (const o of solids(car.x, car.y, L + 1.5)) {
+  for (const o of solids(car.x, car.y, L + Math.abs(ahead) + 1.5)) {
     const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
     const dx = o.x - car.x, dy = o.y - car.y;
-    const lx = dx * c + dy * s, ly = -dx * s + dy * c;             // the obstacle's centre in the car's frame (forward, left)
-    const qx = Math.max(-L, Math.min(L, lx)), qy = Math.max(-W, Math.min(W, ly));   // nearest point of the body
+    const lx = dx * c + dy * s - ahead, ly = -dx * s + dy * c;    // the obstacle's centre in the body box's frame (forward, left)
+    const qbx = Math.max(-L, Math.min(L, lx)), qy = Math.max(-W, Math.min(W, ly));   // nearest point of the body
+    const qx = qbx + ahead;                                        // (the same point, from the centre of gravity)
     let nx, ny, pen;                                               // normal (car frame) from the obstacle to the car
-    const ex = qx - lx, ey = qy - ly, d = Math.hypot(ex, ey);
+    const ex = qbx - lx, ey = qy - ly, d = Math.hypot(ex, ey);
     if (d > 1e-6) { if (d >= o.r) continue; nx = ex / d; ny = ey / d; pen = o.r - d; }
     else {                                                         // centre inside the body: out the nearest side
       const px = L - Math.abs(lx), py = W - Math.abs(ly);

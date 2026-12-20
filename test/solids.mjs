@@ -3,7 +3,9 @@
 // The crash cases use a made-up trunk on the real road, so they need no bake; the map cases read the real trees.
 import { spec } from './spec.mjs';
 import { createCar, step } from '../physics.js';
-import { makeTrack, trackStep, placeOnGrid, hitSolids, CAR_HALF, SURFACES } from '../track.js';
+import { makeTrack, trackStep, placeOnGrid, hitSolids, CAR_HALF as MX5_HALF, carBoxAhead, SURFACES } from '../track.js';
+const CAR_HALF = spec.bodyHalf ?? MX5_HALF; // this car's body box (half length, half width)
+const AHEAD = carBoxAhead(createCar(spec));  // the box's centre, metres ahead of the centre of gravity
 import { makeSolids, treeSolid, rockSolid, BIG_ROCK } from '../solids.js';
 import { CELL, cellTrees, cellRocks, cellPebbles, pastWall } from '../vegplace.js';
 import { loadWorld } from './world.mjs';
@@ -17,7 +19,7 @@ const kmh = (c) => Math.hypot(c.vx, c.vy) * 3.6;
 // how deep the car's body is inside a circle (0 = not touching)
 function overlap(c, o) {
   const co = Math.cos(c.yaw), s = Math.sin(c.yaw), dx = o.x - c.x, dy = o.y - c.y;
-  const lx = dx * co + dy * s, ly = -dx * s + dy * co;
+  const lx = dx * co + dy * s - AHEAD, ly = -dx * s + dy * co;
   const qx = Math.max(-CAR_HALF.length, Math.min(CAR_HALF.length, lx)), qy = Math.max(-CAR_HALF.width, Math.min(CAR_HALF.width, ly));
   const d = Math.hypot(qx - lx, qy - ly);
   return d < 1e-6 ? o.r + Math.min(CAR_HALF.length - Math.abs(lx), CAR_HALF.width - Math.abs(ly)) : Math.max(0, o.r - d);
@@ -68,11 +70,11 @@ function crash({ speed, input, seconds, place, gear = 3 }) {
   const c0 = createCar(spec); placeOnGrid(track, c0, 120);
   const r = crash({ speed: -12, input: NONE, seconds: 2, place: [[-6, 0, 0.6]], gear: -1 });
   const back = (r.c.x - c0.x) * Math.cos(c0.yaw) + (r.c.y - c0.y) * Math.sin(c0.yaw);
-  check('Reversing into a big stone stops the car', r.healthy && r.worst < 0.05 && back > -6 + 0.6 + CAR_HALF.length - 0.1,
-    `stopped ${(-back).toFixed(1)} m behind the start point, stone at 6 m (back bumper at ${(6 - 0.6 - CAR_HALF.length).toFixed(1)} m)`);
+  check('Reversing into a big stone stops the car', r.healthy && r.worst < 0.05 && back > -6 + 0.6 + CAR_HALF.length - AHEAD - 0.1,
+    `stopped ${(-back).toFixed(1)} m behind the start point, stone at 6 m (back bumper at ${(6 - 0.6 - CAR_HALF.length + AHEAD).toFixed(1)} m)`);
 }
 { // a row of trunks along the side: scraping past them costs speed but the car keeps going
-  const row = []; for (let a = 15; a < 60; a += 3) row.push([a, 1.1, 0.3]);   // the car's left side overlaps the trunks by 7 cm
+  const row = []; for (let a = 15; a < 60; a += 3) row.push([a, CAR_HALF.width + 0.3 - 0.07, 0.3]);   // the car's left side overlaps the trunks by 7 cm
   const r = crash({ speed: 80, input: NONE, seconds: 2.5, place: row, gear: 4 });
   check('Scraping along a row of trees costs speed, not a dead stop', r.healthy && r.worst < 0.05 && kmh(r.c) > 15 && kmh(r.c) < 78 && r.hits > 0,
     `${kmh(r.c).toFixed(0)} km/h after scraping (from 80), deepest ${(r.worst * 100).toFixed(1)} cm`);
@@ -115,7 +117,7 @@ else {
   const c = createCar(spec); c.gear = 3; c.yaw = 0.3; c.x = o.x - 30 * Math.cos(c.yaw); c.y = o.y - 30 * Math.sin(c.yaw); c.vx = 80 / 3.6;
   const env = { grip: SURFACES.asphalt.grip, slip: 1, slide: 1, roll: 0, load: 1, gx: 0, gy: 0 };
   let deep = 0;
-  for (let i = 0; i < 240 * 3; i++) { step(c, NONE, DT, env); hitSolids(c, solids); deep = Math.max(deep, Math.max(0, o.r - (Math.hypot(o.x - c.x, o.y - c.y) - CAR_HALF.length))); }
+  for (let i = 0; i < 240 * 3; i++) { step(c, NONE, DT, env); hitSolids(c, solids); deep = Math.max(deep, Math.max(0, o.r - (Math.hypot(o.x - c.x, o.y - c.y) - CAR_HALF.length - AHEAD))); }
   const front = (o.x - c.x) * Math.cos(c.yaw) + (o.y - c.y) * Math.sin(c.yaw);
   check('A real trunk from the map stops the car', finite(c) && kmh(c) < 15 && front > 0,
     `${o.r.toFixed(2)} m trunk: stopped at ${kmh(c).toFixed(0)} km/h with the tree still ahead (${front.toFixed(1)} m to its centre)`);

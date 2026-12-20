@@ -1,8 +1,8 @@
 // The browser side: draws the track and the car, reads the keys, runs physics.js on track.js, moves the camera.
-// No physics lives here. The car's numbers live in cars/mx5_nd2.js.
+// No physics lives here. The car's numbers live in cars/sabre_wrs.js (the Sabre WRS, the game's car).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MX5_ND2 } from './cars/mx5_nd2.js';
+import { SABRE_WRS } from './cars/sabre_wrs.js';
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { makeTrack, trackStep, placeOnGrid, START_FINISH_AT } from './track.js';
 import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
@@ -30,11 +30,13 @@ import { createSSAO } from './ssao.js';
 import { createReflections, REFLECT } from './reflect.js';
 import { CELL, FAR_LIMIT, cellTrees } from './vegplace.js';
 
-const SPEC = MX5_ND2;
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
 
 // ---------- renderer, sky, light (light.js: the sun for Bhaktapur at the chosen time, the sky, the haze) ----------
 const params = new URLSearchParams(location.search);
+// The car: the Sabre WRS, all-wheel drive (cars/sabre_wrs.js, model sabre_wrs_v1.glb). A car picker comes later;
+// the old roadster (cars/mx5_nd2.js, car_v3.glb) stays in the physics checks but is not loaded.
+const SPEC = SABRE_WRS, CAR_MODEL = './sabre_wrs_v1.glb';
 const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
 const POST_ON = params.get('post') !== 'off' && !params.get('pass');
@@ -259,7 +261,7 @@ window.__setPass = setPass;
 let model = null, body = null;
 const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 
-new GLTFLoader().load('./car_v3.glb', (gltf) => {
+new GLTFLoader().load(CAR_MODEL, (gltf) => {
   model = gltf.scene;
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
@@ -272,7 +274,7 @@ new GLTFLoader().load('./car_v3.glb', (gltf) => {
   if (!VIEW || VIEW.carS != null) scene.add(model);
   document.getElementById('loading').remove();
 }, undefined, (err) => {
-  document.getElementById('loading').textContent = 'Could not load car_v3.glb. Open this page through a local web server (see README.md).';
+  document.getElementById('loading').textContent = `Could not load ${CAR_MODEL}. Open this page through a local web server (see README.md).`;
   console.error(err);
 });
 
@@ -295,7 +297,9 @@ function placeModel(dt) {
   // its springs and each wheel follows the road under it. No made-up shake: this is the physics' own motion.
   const ride = pose.ride;
   if (bodyY0 == null) bodyY0 = body.position.y;
-  model.position.set(pose.x, pose.z - BASE, -pose.y);
+  // the model's centre is halfway between the axles; the physics' (and the drawn pose's) x, y is the centre of gravity
+  const mid = (car.a - car.b) / 2;
+  model.position.set(pose.x + Math.cos(pose.yaw) * mid, pose.z - BASE, -(pose.y + Math.sin(pose.yaw) * mid));
   // the body dips under braking and leans out in corners (weight transfer you can see), plus the ride's motion
   leanZ += (pose.ax * 0.004 - leanZ) * Math.min(1, dt * 8);
   leanX += (pose.ay * 0.004 - leanX) * Math.min(1, dt * 8);
@@ -304,13 +308,15 @@ function placeModel(dt) {
   body.position.y = bodyY0 + (ride ? ride.z : 0);
   const roll = car.vx / SPEC.wheelRadius;                       // free-rolling wheel speed, rad/s
   const ratio = (car.gear === -1 ? -SPEC.reverse : SPEC.gears[Math.max(0, car.gear - 1)]) * SPEC.finalDrive;
-  const rear = car.rearLocked ? 0 : car.wheelSpin ? car.rpm * 2 * Math.PI / 60 / ratio : roll;
+  const spinning = car.rpm * 2 * Math.PI / 60 / ratio;
+  const rear = car.rearLocked ? 0 : car.wheelSpin ? spinning : roll;
+  const front = SPEC.drive === 'awd' && (car.frontSpin || car.innerSpin) ? spinning : roll;
   ['FL', 'FR', 'RL', 'RR'].forEach((tag, i) => {
     const w = wheels[tag];
     if (w.y0 == null) w.y0 = w.steer.position.y;
     w.steer.position.y = w.y0 + (ride ? ride.zu[i] : 0);
     if (tag[0] === 'F') w.steer.rotation.y = pose.steer;
-    w.spin.rotation.z -= (tag[0] === 'F' ? roll : rear) * dt;
+    w.spin.rotation.z -= (tag[0] === 'F' ? front : rear) * dt;
   });
 }
 
@@ -360,6 +366,8 @@ function hud() {
   const flags = [];
   if (car.noteTimer > 0) flags.push(car.note);
   if (car.wheelSpin) flags.push('wheelspin');
+  if (car.frontSpin) flags.push('front wheelspin');
+  if (car.innerSpin) flags.push('inside wheel spinning');
   if (car.rearLocked) flags.push('handbrake: rear locked');
   if (car.shiftTimer > 0) flags.push('shifting');
   if (car.mode === 'clutch' && car.clutch > 0.05) flags.push(`clutch ${Math.round(car.clutch * 100)}%`);
