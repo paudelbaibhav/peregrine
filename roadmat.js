@@ -107,14 +107,16 @@ ${COMMON}`)
   alb *= 0.88 + 0.24 * macro;
   // asphalt: wheel paths darker and polished, a faint oil line in each lane, lines painted on top
   float lanes = abs(abs(d) - hw * 0.5);                      // distance from each lane's centre
-  float wheel = pgBand(lanes, 0.85, 0.7) * w.x * onRoad * rdLook.z;
-  alb *= 1.0 - 0.18 * wheel; rough -= 0.10 * wheel;
-  alb *= 1.0 - 0.10 * pgBand(lanes, 0.0, 0.5) * w.x * onRoad * rdLook.z;
+  // (soft-edged and broken up by noise: the first snapshots showed them as hard stripes)
+  float patchy = 0.55 + 0.45 * pgNoise(vec2(d * 0.7, s * 0.05));
+  float wheel = smoothstep(0.75, 0.15, abs(lanes - 0.85)) * w.x * onRoad * rdLook.z * patchy;
+  alb *= 1.0 - 0.08 * wheel; rough -= 0.06 * wheel;
+  alb *= 1.0 - 0.05 * smoothstep(0.5, 0.0, lanes) * w.x * onRoad * rdLook.z * patchy;
   float wear = 0.75 + 0.25 * pgNoise(vec2(d * 3.0, s * 0.7));          // paint worn in patches
-  float edgeL = pgBand(ad, hw - 0.30, 0.12);
-  float dash = pgBand(d, 0.0, 0.12) * step(fract(s / 8.0), 0.375);     // 3 m dash, 5 m gap
+  float edgeL = pgBand(ad, hw - 0.30, 0.15);
+  float dash = pgBand(d, 0.0, 0.15) * smoothstep(0.40, 0.38, fract(s / 8.0)) * smoothstep(0.0, 0.02, fract(s / 8.0));   // 3 m dash, 5 m gap
   float paint = clamp(edgeL + dash, 0.0, 1.0) * w.x * wear;
-  vec3 yellow = vec3(0.70, 0.43, 0.035) * rdLook.y;
+  vec3 yellow = vec3(0.62, 0.38, 0.03) * rdLook.y;
   alb = mix(alb, yellow, paint); rough = mix(rough, 0.62, paint); nt.xy *= 1.0 - paint * 0.8;
   // gravel: two flattened ruts, darker and smoother
   float rut = (pgBand(d, 0.9, 0.7) + pgBand(d, -0.9, 0.7)) * w.w * onRoad;

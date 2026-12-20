@@ -38,6 +38,10 @@ export function makeViews(track, heightAt) {
     // new for layer 2: from the highest point of the loop, looking north to the Himalayas
     '09_himalaya_view': (() => { const top = P.reduce((a, b) => (b.h > a.h ? b : a)); const pos = pointAt(top.s, 2); pos[1] += 3;
       return { carS: Math.round(top.s), cam: { pos, target: [pos[0], pos[1] + 25, pos[2] - 1000], fov: 50 } }; })(),
+    // new for layer 5: the narrow alley paved with stone slabs, and close beside a mountain crash rail
+    '11_alley': chase(T.T16 + 20),
+    '12_rail_close': (() => { const s0 = T.T13 + 60, pos = pointAt(s0, -3.5); pos[1] += 1.4;
+      return { carS: Math.round(s0 + 25), cam: { pos, target: pointAt(s0 + 30, -7.5), fov: 60 } }; })(),
     // new for layer 3: straight down on open ground beside the road (does a ground texture repeat in a grid?)
     '10_ground_from_above': (() => { const p = pointAt(140, -160); const g = heightAt(p[0], -p[2]) - BASE;
       return { carS: null, cam: { pos: [p[0], g + 45, p[2]], target: [p[0] + 0.01, g, p[2] - 0.5], fov: 60 } }; })(),
