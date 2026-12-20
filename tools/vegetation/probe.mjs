@@ -11,6 +11,9 @@ const errs = []; p.on('console', (m) => errs.push(m.type() + ': ' + m.text())); 
 await p.goto(`http://localhost:${server.address().port}/index.html?view=${process.argv[2] || '05_switchbacks'}`);
 try { await p.waitForFunction('window.__shotReady === true', { timeout: 300000 }); } catch { console.log('not ready'); }
 console.log(await p.evaluate(() => JSON.stringify({ veg: !!window.__veg, stats: window.__veg && window.__veg.stats,
-  kinds: window.__veg && window.__veg.kinds.map((k) => [k.id, k.parts.map((q) => q.count), k.far.count]) })));
+  kinds: window.__veg && window.__veg.kinds.map((k) => [k.id, k.parts.map((q) => q.count), k.far.count]),
+  rocks: window.__veg && window.__veg.world.rocks && window.__veg.world.rocks.map((k) => { const e = k.near.instanceMatrix.array; const g = k.near.geometry; g.computeBoundingBox();
+    return [k.id, k.near.count, k.far.count, k.pebbles.count, k.near.count ? [e[12], e[13], e[14], e[0]].map((v) => +v.toFixed(2)) : null, [g.boundingBox.min.toArray().map((v)=>+v.toFixed(2)), g.boundingBox.max.toArray().map((v)=>+v.toFixed(2))]]; }),
+ })));
 console.log(errs.slice(0, 12).join('\n'));
 await b.close(); server.close();

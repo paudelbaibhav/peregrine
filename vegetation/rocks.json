@@ -1,0 +1,101 @@
+{
+ "note": "Stones for layer 4c: Infinigen boulders cut down by tools/vegetation/bake_rock.py.",
+ "variants": [
+  {
+   "id": "boulder_1",
+   "glb": "boulder_1.glb",
+   "size": [
+    2.084,
+    1.94,
+    1.489
+   ],
+   "triangles": 514,
+   "small_triangles": 264,
+   "tint": [
+    4.177,
+    6.295,
+    5.879
+   ]
+  },
+  {
+   "id": "boulder_2",
+   "glb": "boulder_2.glb",
+   "size": [
+    1.387,
+    2.251,
+    1.207
+   ],
+   "triangles": 617,
+   "small_triangles": 369,
+   "tint": [
+    5.889,
+    9.747,
+    10.024
+   ]
+  },
+  {
+   "id": "boulder_3",
+   "glb": "boulder_3.glb",
+   "size": [
+    1.599,
+    1.22,
+    1.572
+   ],
+   "triangles": 620,
+   "small_triangles": 164,
+   "tint": [
+    3.788,
+    6.1,
+    6.01
+   ]
+  },
+  {
+   "id": "boulder_4",
+   "glb": "boulder_4.glb",
+   "size": [
+    1.191,
+    1.042,
+    0.924
+   ],
+   "triangles": 700,
+   "small_triangles": 120,
+   "tint": [
+    5.984,
+    4.982,
+    3.811
+   ]
+  },
+  {
+   "id": "boulder_5",
+   "glb": "boulder_5.glb",
+   "size": [
+    2.029,
+    1.928,
+    0.281
+   ],
+   "triangles": 683,
+   "small_triangles": 153,
+   "tint": [
+    3.793,
+    6.295,
+    6.47
+   ]
+  },
+  {
+   "id": "boulder_6",
+   "glb": "boulder_6.glb",
+   "size": [
+    1.845,
+    1.387,
+    1.239
+   ],
+   "triangles": 699,
+   "small_triangles": 119,
+   "tint": [
+    4.638,
+    4.136,
+    3.334
+   ]
+  }
+ ]
+}

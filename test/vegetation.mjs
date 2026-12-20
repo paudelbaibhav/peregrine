@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { makeTrack } from '../track.js';
 import { readPNG } from '../pngread.js';
-import { CELL, CLEAR, BUSH_CLEAR, roadIndex, splatSampler, cellTrees, treesAround, vistas, inVista } from '../vegplace.js';
+import { CELL, CLEAR, BUSH_CLEAR, roadIndex, splatSampler, cellTrees, treesAround, vistas, inVista,
+  ROCK_CLEAR, PEBBLE_CLEAR, cellRocks, cellPebbles, rocksAround, pastWall } from '../vegplace.js';
 
 const root = new URL('../', import.meta.url).pathname;
 let pass = 0, fail = 0;
@@ -54,6 +55,8 @@ for (const t of all) {
   worst = Math.min(worst, edge - need);
 }
 check('nothing on the road or in the clear band', bad === 0, `${bad} too close; closest ${worst.toFixed(1)} m past its band`);
+const onVerge = all.filter((t) => pastWall(world.road(t.x, t.y)) < 0).length;
+check('no trees or bushes between the road and its wall', onVerge === 0, `${onVerge} on the verge`);
 
 // standing on the ground, not in the river
 const inWater = all.filter((t) => { const g = world.ground(t.x, t.y); return !g || g.wet > 0.7 || g.gravel > 0.6; }).length;
@@ -88,6 +91,40 @@ const dens = Object.fromEntries(Object.keys(area).map((k) => [k, perHa[k] / Math
 check('mountain has woods but no jungle', dens.mountain > 20 && dens.mountain < 160, `${dens.mountain.toFixed(0)} trees/ha (dense forest is 400+)`);
 check('city is mostly open', dens.city < 30, `${dens.city.toFixed(0)} trees/ha`);
 check('river banks are in between', dens.river > 5 && dens.river < 120, `${dens.river.toFixed(0)} trees/ha`);
+
+// ---- stones and pebbles (layer 4c)
+if (fs.existsSync(root + 'vegetation/rocks.json')) {
+  world.rocks = JSON.parse(fs.readFileSync(root + 'vegetation/rocks.json')).variants;
+  const rs = new Map();
+  for (let s = 0; s < track.length; s += 200) {
+    const p = track.points[Math.floor(s / track.length * track.points.length)];
+    for (const t of rocksAround(world, p.x, p.y, 300, man.seed)) rs.set(t.x.toFixed(2) + ',' + t.y.toFixed(2), t);
+  }
+  const rocks = [...rs.values()];
+  check('stones were placed', rocks.length > 300, `${rocks.length} stones within 300 m of the road`);
+  const edgeOf = (t) => { let bd = Infinity, w = 0; for (const p of track.points) { const d = (p.x - t.x) ** 2 + (p.y - t.y) ** 2; if (d < bd) { bd = d; w = p.width; } } return Math.sqrt(bd) - w / 2; };
+  const close = rocks.filter((t) => edgeOf(t) < ROCK_CLEAR - 0.5).length;
+  check('no stones on the road or within 4 m of it', close === 0, `${close} too close`);
+  const inWall = rocks.filter((t) => pastWall(world.road(t.x, t.y)) < 1).length;
+  check('no stones between the road and its wall', inWall === 0, `${inWall} on the verge`);
+  const town = rocks.filter((t) => { const g = world.ground(t.x, t.y); return !g || g.city > 0.3; }).length;
+  check('no stones on town ground', town === 0, `${town} found`);
+  // its foot at the lowest ground under it, so no edge hangs in the air on a slope (and never more than a third buried)
+  check('every stone sits on the land', rocks.every((t) => t.z <= heightAt(t.x, t.y) + 0.01 && heightAt(t.x, t.y) - t.z <= 0.5 * t.scale + 0.01));
+  check('same stones every lap', JSON.stringify(cellRocks(world, 20, 10, man.seed)) === JSON.stringify(cellRocks(world, 20, 10, man.seed)));
+  // not a rubble field: stones per hectare in the band 6-150 m from the road, and mostly smallish
+  const band = rocks.filter((t) => { const r = world.road(t.x, t.y); return r.edge > 6 && r.edge < 150; });
+  let ha = 0;
+  for (let x = B.minX; x < B.maxX; x += 10) for (let y = B.minY; y < B.maxY; y += 10) { const r = world.road(x, y); if (r.section && r.edge > 6 && r.edge < 150) ha += 0.01; }
+  const big = rocks.filter((t) => t.scale > 0.9).length / rocks.length;
+  check('stones are scattered, not a rubble field', band.length / ha > 2 && band.length / ha < 60, `${(band.length / ha).toFixed(1)} stones/ha, ${(100 * big).toFixed(0)} % over about 2 m`);
+  // pebbles: off the road and its edge, near the camera only (the game asks for 60 m round the camera)
+  const pb = [];
+  for (let s = 0; s < track.length; s += 400) { const p = track.points[Math.floor(s / track.length * track.points.length)];
+    for (let i = Math.floor((p.x - 60) / CELL); i <= Math.floor((p.x + 60) / CELL); i++) for (let j = Math.floor((p.y - 60) / CELL); j <= Math.floor((p.y + 60) / CELL); j++) pb.push(...cellPebbles(world, i, j, man.seed)); }
+  const pclose = pb.filter((t) => { const r = world.road(t.x, t.y); return r.edge < PEBBLE_CLEAR || pastWall(r) < 0; }).length;
+  check('pebbles lie off the road', pb.length > 100 && pclose === 0, `${pb.length} pebbles near 12 spots, ${pclose} on the road or its verge`);
+}
 
 console.log(`\nvegetation: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

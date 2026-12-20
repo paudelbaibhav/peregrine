@@ -135,7 +135,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
     if (!world.variants[kind] || !world.variants[kind].length) continue;
     // the clear band by the road
     const clear = kind === 'bush' ? BUSH_CLEAR : CLEAR;
-    if (road.edge < clear) continue;
+    if (road.edge < clear || pastWall(road) < 0.5) continue;   // and never between the road and its wall
     const band = smooth(clear, clear + FADE, road.edge);
     const p = zone.density * fert * clump * band * (1 - smooth(MAX_SLOPE - 8, MAX_SLOPE, slope) * 0.7);
     if (roll >= p) continue;
@@ -154,5 +154,73 @@ export function treesAround(world, x, y, radius, seed = 1) {
     if (Math.hypot(cx, cy) > radius + CELL * 0.71) continue;
     for (const t of cellTrees(world, i, j, seed)) out.push(t);
   }
+  return out;
+}
+
+// ---------------------------------------------------------------- stones (layer 4c)
+// Boulders and stones: where rock shows through, at the foot of steep slopes (scree) and on the river's gravel,
+// in groups with bare stretches between, mostly small with a few big ones (a few big stones and many small ones is
+// how scree and riverbeds look). Never on the road or within ROCK_CLEAR m of its edge, never on town ground.
+// Pebbles: small stones scattered close to the camera only, on gravel, soil and rock, kept off the road.
+export const ROCK_SPACING = 5, ROCK_CLEAR = 4, PEBBLE_SPACING = 1.4, PEBBLE_CLEAR = 2;
+export const ROCK_DENSITY = { mountain: 1.0, river: 0.7, city: 0.0 };
+
+// metres past the road's wall (the verge runs from the road edge to the wall, up to 6 m out): stones and bushes stay outside it
+export function pastWall(road) { return road.p ? road.edge + road.p.width / 2 - road.p.wall : Infinity; }
+
+function slopeAt(h, x, y) {
+  const e = 2, sx = (h(x + e, y) - h(x - e, y)) / (2 * e), sy = (h(x, y + e) - h(x, y - e)) / (2 * e);
+  return Math.atan(Math.hypot(sx, sy)) * 180 / Math.PI;
+}
+
+// One cell's boulders and stones: [{x, y, z, yaw, tilt, scale, v}] (scale 1 = the baked rock's own size, about 2 m).
+export function cellRocks(world, ci, cj, seed = 1) {
+  const out = [], R = rng(hash2(ci, cj, seed + 101)), n = Math.round(CELL / ROCK_SPACING);
+  const nv = (world.rocks || []).length; if (!nv) return out;
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+    const x = ci * CELL + (a + 0.1 + 0.8 * R()) * ROCK_SPACING, y = cj * CELL + (b + 0.1 + 0.8 * R()) * ROCK_SPACING;
+    const roll = R(), size = R(), yaw = R() * Math.PI * 2, tilt = (R() - 0.5) * 0.5, vr = R();
+    const road = world.road(x, y);
+    if (!road.section || road.edge < ROCK_CLEAR || pastWall(road) < 1.5) continue;
+    const g = world.ground(x, y); if (!g || g.city > 0.3 || g.wet > 0.6) continue;
+    const slope = slopeAt(world.heightAt, x, y);
+    // where stones lie: rock outcrops, scree on and under steep earth banks, the river's gravel; a few in grass
+    let w = 1.0 * g.rock + 0.5 * g.soil * smooth(10, 28, slope) + 0.7 * g.gravel + g.grass * (0.06 + 0.3 * smooth(12, 30, slope));   // hillside pasture is stony, flat fields are cleared
+    w *= 1 - smooth(58, 70, slope);                      // stones lodge on steep rock, but nothing balances on a sheer face
+    const clump = smooth(0.38, 0.62, 0.6 * noise(x, y, 45, seed + 21) + 0.4 * noise(x, y, 14, seed + 22));
+    const p = (ROCK_DENSITY[road.section] || 0) * w * clump * smooth(ROCK_CLEAR, ROCK_CLEAR + 6, road.edge);
+    if (roll >= p) continue;
+    // stones of 0.5-1 m, some to 2.5 m (smaller ones vanish in the grass and from the road; pebbles cover the small end)
+    const scale = 0.25 + 1.0 * size * size;
+    // on a slope the downhill edge would hang in the air: sit the stone at the lowest ground under its footprint
+    const r = 0.8 * scale, h = world.heightAt;
+    const z = Math.max(h(x, y) - 0.5 * scale, Math.min(h(x, y), h(x + r, y), h(x - r, y), h(x, y + r), h(x, y - r)));   // (at most a third of it buried)
+    out.push({ x, y, z, yaw, tilt, scale, v: Math.floor(vr * nv) });
+  }
+  return out;
+}
+
+// One cell's pebbles (small stones, 6-24 cm): the caller keeps only those near the camera.
+export function cellPebbles(world, ci, cj, seed = 1) {
+  const out = [], R = rng(hash2(ci, cj, seed + 202)), n = Math.round(CELL / PEBBLE_SPACING);
+  const nv = (world.rocks || []).length; if (!nv) return out;
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+    const x = ci * CELL + (a + R()) * PEBBLE_SPACING, y = cj * CELL + (b + R()) * PEBBLE_SPACING;
+    const roll = R(), size = R(), yaw = R() * Math.PI * 2, vr = R();
+    const g = world.ground(x, y); if (!g || g.city > 0.3 || g.wet > 0.7) continue;
+    const w = 0.9 * g.gravel + 0.45 * g.soil + 0.6 * g.rock + 0.05 * g.grass;
+    const p = 0.5 * w * (0.4 + 0.6 * noise(x, y, 9, seed + 31));
+    if (roll >= p) continue;
+    const road = world.road(x, y);
+    if (!road.section || road.edge < PEBBLE_CLEAR || pastWall(road) < 0.3) continue;
+    out.push({ x, y, z: world.heightAt(x, y), yaw, tilt: (R() - 0.5) * 1.2, scale: 0.03 + 0.09 * size, v: Math.floor(vr * nv) });
+  }
+  return out;
+}
+
+export function rocksAround(world, x, y, radius, seed = 1) {
+  const out = [], c0 = Math.floor((x - radius) / CELL), c1 = Math.floor((x + radius) / CELL);
+  const r0 = Math.floor((y - radius) / CELL), r1 = Math.floor((y + radius) / CELL);
+  for (let i = c0; i <= c1; i++) for (let j = r0; j <= r1; j++) for (const t of cellRocks(world, i, j, seed)) out.push(t);
   return out;
 }

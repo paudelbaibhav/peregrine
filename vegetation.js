@@ -8,13 +8,14 @@
 //   far:   NEAR .. FAR m imposter cards, instanced, no shadows
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CELL, roadIndex, splatSampler, cellTrees, vistas } from './vegplace.js';
+import { CELL, roadIndex, splatSampler, cellTrees, vistas, cellRocks, cellPebbles } from './vegplace.js';
 import { BASE } from './trackmesh.js';
 import { readPNG, inflateBrowser } from './pngread.js';
 import { LOOK } from './light.js';
 import { makeGrass } from './grass.js';
 
 export const NEAR = 90, FAR = 650;
+export const ROCK_NEAR = 120, ROCK_FAR = 400, PEBBLE_R = 60;   // m: full stones, light stones, pebbles
 const MAXN = { near: 1500, far: 6000 };     // per tree variant
 
 async function pixelsOf(url) {
@@ -133,12 +134,47 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
     (world.variants[v.kind] ||= []).push(k); kinds.push(k);
   }
 
+  // layer 4c: stones (rocks.json, Infinigen boulders cut down by tools/vegetation/bake_rock.py). Each rock file
+  // holds a ~500-triangle stone and a ~100-triangle one; the light one serves far stones and the pebbles.
+  const rockKinds = [];
+  let rman = null;
+  if (new URLSearchParams(globalThis.location?.search || '').get('rocks') !== 'off')   // ?rocks=off: no stones (the stone eye compares)
+    try { const r = await fetch(dir + 'rocks.json'); if (r.ok) rman = await r.json(); } catch { rman = null; }
+  for (const v of (rman ? rman.variants : [])) {
+    const gltf = await loader.loadAsync(dir + v.glb);
+    const meshes = {};
+    gltf.scene.traverse((o) => { if (o.isMesh) { o.updateWorldMatrix(true, false); meshes[/pebble/.test(o.name) ? 'small' : 'big'] = o; } });
+    const make = (o, n, shadow, label, shade = 1) => {
+      const m = o.material.clone(); m.roughness = 0.9; m.metalness = 0;
+      // Infinigen's rock colours are random (often red sandstone): keep 30 % of the colour, grey the rest, then pull it
+      // to the valley's grey-brown gneiss with the rock's tint (make_rock_list.py works the tint out the same way)
+      const tint = new THREE.Vector3(...(v.tint || [1, 1, 1])).multiplyScalar(0.8 * shade);   // a shade darker than the bake's average: lit by the sun they read pale
+      m.onBeforeCompile = (sh) => {
+        THREE.Material.prototype.onBeforeCompile.call(m, sh);
+        sh.uniforms.pgRockTint = { value: tint };
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 pgRockTint;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+  { float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.3) * pgRockTint; }`);
+      };
+      m.customProgramCacheKey = () => 'pg-rock';   // (the tint is a uniform, so all stones share one program)
+      if (new URLSearchParams(globalThis.location?.search || '').get('rockdebug')) { m.emissive.setRGB(1, 0, 0); m.emissiveIntensity = 3; }   // ?rockdebug=1: stones glow red
+      const im = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), m, n);
+      im.setColorAt(0, new THREE.Color(1, 1, 1)); im.count = 0; im.castShadow = shadow; im.receiveShadow = true;
+      im.frustumCulled = false; im.name = 'tree-rock-' + v.id + '-' + label; scene.add(im); return im;
+    };
+    rockKinds.push({ ...v, near: make(meshes.big, 800, true, 'near'), far: make(meshes.small, 2500, false, 'far'),
+      pebbles: make(meshes.small, 4000, false, 'pebbles', 0.7) });   // pebbles darker still: small bright specks read as litter
+  }
+  world.rocks = rockKinds;
+  const STILL = new URLSearchParams(globalThis.location?.search || '').has('view');   // snapshots: no wind, so two shots of a spot match
+  const rcache = new Map(), pcache = new Map(), EU = new THREE.Euler();
+
   // cells near the car, cached so a cell is worked out once while it stays in range
   const cache = new Map();
   let lastCell = null;
   const COL = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   function update(x, y, force = false) {
-    if (grass) grass.update(performance.now() / 1000);
+    if (grass) grass.update(STILL ? 0 : performance.now() / 1000);
     const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), key = ci + ',' + cj;
     if (!force && key === lastCell) return; lastCell = key;
     const R = Math.ceil(FAR / CELL) + 1, keep = new Set();
@@ -162,6 +198,44 @@ export async function loadVegetation({ scene, track, baked, dir = './vegetation/
       }
     }
     for (const kk of cache.keys()) if (!keep.has(kk)) cache.delete(kk);
+    // stones and pebbles, the same way
+    if (rockKinds.length) {
+      for (const k of rockKinds) { k.near.count = 0; k.far.count = 0; k.pebbles.count = 0; }
+      const RR = Math.ceil(ROCK_FAR / CELL) + 1, rkeep = new Set(), pkeep = new Set();
+      const put = (im, t, sink) => {
+        EU.set(t.tilt, t.yaw, t.tilt * 0.6); Q.setFromEuler(EU);
+        P.set(t.x, t.z - BASE - sink, -t.y); SC.setScalar(t.scale); M.compose(P, Q, SC);
+        const vr = ((Math.sin(t.x * 91.17 + t.y * 47.71) * 43758.5453) % 1 + 1) % 1;   // each stone a little lighter or darker
+        COL.setRGB(0.8 + 0.35 * vr, 0.8 + 0.33 * vr, 0.8 + 0.3 * vr);
+        im.setMatrixAt(im.count, M); im.setColorAt(im.count, COL); im.count++;
+      };
+      for (let i = ci - RR; i <= ci + RR; i++) for (let j = cj - RR; j <= cj + RR; j++) {
+        const dc = Math.hypot((i + 0.5) * CELL - x, (j + 0.5) * CELL - y);
+        if (dc > ROCK_FAR + CELL) continue;
+        const kk = i + ',' + j; rkeep.add(kk);
+        let L = rcache.get(kk); if (!L) { L = cellRocks(world, i, j, man.seed || 1); rcache.set(kk, L); }
+        for (const t of L) {
+          const d = Math.hypot(t.x - x, t.y - y); if (d > ROCK_FAR) continue;
+          const k = rockKinds[t.v], sink = 0.12 * t.scale * (k.size ? k.size[2] : 1.5);   // bury the stone's foot a little, so it sits in the ground
+          if (d < ROCK_NEAR) { if (k.near.count < 800) put(k.near, t, sink); } else if (k.far.count < 2500) put(k.far, t, sink);
+        }
+        if (dc > PEBBLE_R + CELL) continue;
+        pkeep.add(kk);
+        let Lp = pcache.get(kk); if (!Lp) { Lp = cellPebbles(world, i, j, man.seed || 1); pcache.set(kk, Lp); }
+        for (const t of Lp) {
+          if (Math.hypot(t.x - x, t.y - y) > PEBBLE_R) continue;
+          const k = rockKinds[t.v]; if (k.pebbles.count < 4000) put(k.pebbles, t, 0.2 * t.scale * (k.size ? k.size[2] : 1.5));
+        }
+      }
+      for (const kk of rcache.keys()) if (!rkeep.has(kk)) rcache.delete(kk);
+      for (const kk of pcache.keys()) if (!pkeep.has(kk)) pcache.delete(kk);
+      let nr = 0, np = 0;
+      for (const k of rockKinds) for (const im of [k.near, k.far, k.pebbles]) {
+        im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+        if (im === k.pebbles) np += im.count; else nr += im.count;
+      }
+      stats.rocks = nr; stats.pebbles = np;
+    }
     for (const k of kinds) { for (const p of k.parts) { p.instanceMatrix.needsUpdate = true; if (p.instanceColor) p.instanceColor.needsUpdate = true; }
       k.far.instanceMatrix.needsUpdate = true; k.far.instanceColor.needsUpdate = true; }
     stats.near = nNear; stats.far = nFar;

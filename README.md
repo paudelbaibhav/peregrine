@@ -25,6 +25,7 @@ Rebuild: `node tools/export_terrain_fields.mjs`, then `blender -b -P tools/build
 and worked out only round the camera, so the same tree stands in the same place every lap but nothing is stored for
 the whole map. Full trees within 90 m, flat pictures of them out to 650 m. See `VEGETATION_NOTES.md`; `?trees=off`
 hides them. Grass (grass.js) is made by the graphics card round the camera out to 80 m; `?grass=off` hides it.
+Stones (6 Infinigen boulders) within 400 m and pebbles within 60 m, also round the camera only; `?rocks=off` hides them.
 
 ## Play it on your laptop
 

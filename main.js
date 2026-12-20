@@ -128,6 +128,9 @@ function readInput() {
 const car = createCar(SPEC);
 const VIEW = SHOT ? makeViews(track, heightAt)[SHOT] : null;
 if (SHOT && !VIEW) console.error('No such view:', SHOT);
+// ?look=x,y (metres east, north): for checking small things up close, put the snapshot camera 6 m from that spot at eye height, looking at it
+if (VIEW && params.get('look')) { const [lx, ly] = params.get('look').split(',').map(Number), gz = heightAt(lx, ly) - BASE;
+  VIEW.cam = { pos: [lx + 4.5, heightAt(lx + 4.5, ly - 3.5) - BASE + 1.6, -(ly - 3.5)], target: [lx, gz + 0.4, -ly], fov: 60 }; }
 // 20 m behind the start/finish line (or, for a snapshot, at the view's spot on the lap)
 const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FINISH_AT - VIEW.carS) : placeOnGrid(track, car, 20);
 if (SHOT) for (const id of ['help', 'hud']) document.getElementById(id).style.display = 'none';

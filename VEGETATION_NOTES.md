@@ -104,3 +104,32 @@ His yes at 17:22: grass next, only round the camera, natural and light on graphi
 
 Not done yet: grass is not flattened by the car; the grass edge at 80 m can show as a line on open slopes seen from
 above; frame rate on a laptop GPU still unmeasured (about 310,000 grass triangles, all alpha-tested cards).
+
+# Layer 4c: stones and pebbles (Dec 20, 2026)
+
+His yes at 02:05: stones and pebbles, not crowded, not toy-like, near the camera only, kept clear of the road.
+
+- **Stones:** Infinigen `BoulderFactory` (6 boulders, 3.3 million triangles each), cut down in Blender to about 500-600
+  triangles with their colour and bumps baked from the full stone into two pictures (`tools/vegetation/bake_rock.py`,
+  `vegetation/boulder_*.glb`, `rocks.json`). Each file also holds a 120-370 triangle copy for far stones and pebbles.
+  Infinigen's `BlenderRockFactory` needs an add-on from a site this computer can't reach, so it isn't used.
+  Infinigen colours its boulders at random (often red sandstone); the game keeps 30 % of that colour, greys the rest and
+  pulls it to grey-brown gneiss (tint worked out by `tools/vegetation/make_rock_list.py`).
+- **Where (`vegplace.js`):** one chance every 5 m, mostly where rock shows through, on steep earth banks (scree) and
+  river gravel, a few on hillside pasture, none on flat fields, sheer faces, town ground, in water, within 4 m of the
+  road edge or between the road and its wall. Groups with bare stretches between (two noise layers). Sizes 0.5-1 m,
+  some to 2.5 m. About 26 stones per hectare along the road (a rubble field is hundreds). Same stones every lap.
+- **Drawing (`vegetation.js`):** full stones within 120 m (cast shadows), light copies to 400 m, pebbles (6-24 cm) within
+  60 m on gravel, soil and rock. All worked out per 48 m cell round the camera only. `?rocks=off` hides them,
+  `?rockdebug=1` makes them glow red, `?look=x,y` puts a snapshot camera next to a spot.
+- **Bugs the snapshots caught:** (1) stones barely showed: only 7 per hectare, sunk 30 % deep and mostly under 0.5 m, so
+  the grass hid them (now 26 per hectare, sizes up, sunk 12 %); (2) pebbles read as white specks like litter (stones a shade
+  darker, pebbles darker still); (3) a boulder on the ford's verge: stones kept to the road edge only, but the wall can
+  stand up to 6 m past it; stones, pebbles and bushes now stay outside the wall, with checks; (4) grass swaying in the
+  wind made two snapshots of a spot differ, so snapshots now freeze the wind; (5) up close, a stone on a slope had its
+  downhill edge hanging in the air (now each stone sits at the lowest ground under it, at most a third buried).
+  (6) up close, black holes in the stones: the bake leaves texels black where its rays missed the full stone (11-38 % of
+  each picture); `tools/vegetation/fill_rock_holes.py` fills them from the rock round them, and `make_rock_list.py`
+  runs it and measures the tint from the filled picture.
+- **Stone eye (`tools/stone_eye.py`):** against the same view with `?rocks=off`: colour (grey-brown, not red or white),
+  brightness against the ground under them, spread (scattered, not a rubble field), nothing on the road.
