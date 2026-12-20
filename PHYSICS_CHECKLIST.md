@@ -201,3 +201,4 @@ The houses stand on the city's wall line, the line the car already collides with
 
 132. **T: stability control off, a handbrake drift holds on keys**: tap Space at 60 km/h, countersteer and pulse W: with DSC off the drift holds over 3 s without spinning on every surface; with DSC on (the default) the slide is pulled straight within 1.5 s, as before
 133. **T pressed twice while driving straight at 100 km/h**: no jolt, the path doesn't change, and it is back on
+134. **Stability control off: full W leaves D1, and a wheelspin slide can be caught** (his test on Dec 20: stuck in D1, spinning): full throttle from rest spins the tyres, then they grip and the automatic leaves D1 within 4 s (the spinning wheels have their own speed now, through the engine's and wheels' inertia, and the automatic reads that speed); spin W + A from rest, then countersteer and pulse W: caught under 45 deg and driving on. Donuts in 1st with stability control off still work (case 35)

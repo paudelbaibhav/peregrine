@@ -111,6 +111,13 @@ spinning tyres kept the engine on the limiter so the automatic stayed in D1 (it 
 A launch from a stop still chirps the tyres (traction control starts at walking pace), and W + S at a stop still
 does a burnout.
 
+**Spinning wheels have their own speed** (Dec 20 2026): once the rear tyres spin, the wheels (and the engine
+with them) speed up or slow down by what the engine pushes minus what the tyre passes to the road, through the
+engine's and wheels' inertia (about 380 kg at the tyre in 1st, 130 kg in 2nd). A big surplus revs them to the
+limiter; a small one lets them come back to road speed and grip. The automatic reads that wheel speed (a real
+automatic reads its output shaft, which turns with the driven wheels), so it shifts up out of a wheelspin instead
+of sitting in 1st. Before this, with stability control off, full W stayed in D1 on the limiter and kept spinning.
+
 **No drift helps** (Dec 20 2026, his call: "just work on actual physics"): Space is a plain rear handbrake.
 Stability and traction control stand back only while it is held. A slide then comes and goes with the tyres
 alone: countersteer and it is over in about a second, lift and let go and it swings round and stops. A short-lived
