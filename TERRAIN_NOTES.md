@@ -60,3 +60,24 @@ grid repeat, a slow colour drift, wet ground by the river and darker hollows. He
 ## Not done here (later layers, on purpose)
 Road and verge surfaces are still grey; river water is still a grey ribbon; no trees, grass blades, rocks or
 buildings; frame rate not measured on a real laptop GPU yet (this machine renders on the CPU).
+
+## Review fixes (Dec 20)
+- Rock ground read as drawn tiles: its cracks were Voronoi cell outlines. New recipe (grounds.py build_rock): warped
+  noise only, a few long joints and hairline cracks that wander and die out (where a noise crosses its middle value),
+  slab shading, iron stains, lichen. Re-bake just the grounds with `tools/bake_grounds.py -- rock` (no land rebuild).
+  New eye check: `python3 tools/ground_eye.py --textures terrain/` counts closed crack cells per tile (old rock 3 -> 60,
+  new rock 0 -> 100). He prefers real photo textures; Poly Haven and ambientCG are blocked from the cloud machine, so
+  he downloads them (Rocky Terrain 02 first).
+- The dark patch on the hill at the valley hairpin is not a shadow fault: a steep face of dark soil and rock turned
+  away from the sun, in a ridge's shadow (checked by tracing rays on the height map). Sky light raised 0.4 -> 0.6
+  (it gave 6:1 sun to shade on flat ground, meant 4:1) and the ground's bounce light set right (light.js); the patch
+  lightens a little but stays dark, because the soil and rock there are darker than real ground (about 0.1 against
+  0.2-0.3). Real photo textures, with real colours, are the fix for that.
+- Then his Poly Haven packs arrived (CC0). The five grounds are now photo textures, made by tools from the packs at 2K
+  and put in the game at 1024 like before: rock = Rocky Terrain 03, steep banks = Mountainside, grass = Aerial Grass
+  Rock, river gravel = Ganges River Pebbles, town ground = Herringbone Pavement 02 (tile sizes in terrain.json). The
+  2K colour, normal and roughness files are in the project folder (game-map/textures-2k), not in the repo; the 4K
+  packs are on the side branch claude/textures-raw. Aerial Rocks 02 and Sandy Gravel 02 have no slot yet (river
+  bank, river road: the road layer). Stone Alley 02 came as one .exr, which is a sky picture (HDRI), not a ground.
+  The hairpin hill now reads as a shaded hillside. Known: on near-vertical cut faces the rock stretches (the ground is
+  mapped from above; a three-way projection fixes that later).

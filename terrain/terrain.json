@@ -47,27 +47,32 @@
   "grass": {
    "albedo": "grass_albedo.png",
    "normal": "grass_normal.png",
-   "tile_m": 3.0
+   "tile_m": 4.0,
+   "source": "Poly Haven aerial_grass_rock (CC0), 2K source in game-map/textures-2k"
   },
   "soil": {
    "albedo": "soil_albedo.png",
    "normal": "soil_normal.png",
-   "tile_m": 3.0
+   "tile_m": 6.0,
+   "source": "Poly Haven mountainside (CC0), 2K source in game-map/textures-2k"
   },
   "rock": {
    "albedo": "rock_albedo.png",
    "normal": "rock_normal.png",
-   "tile_m": 6.0
+   "tile_m": 4.0,
+   "source": "Poly Haven rocky_terrain_03 (CC0), 2K source in game-map/textures-2k"
   },
   "gravel": {
    "albedo": "gravel_albedo.png",
    "normal": "gravel_normal.png",
-   "tile_m": 2.0
+   "tile_m": 2.0,
+   "source": "Poly Haven ganges_river_pebbles (CC0), 2K source in game-map/textures-2k"
   },
   "city": {
    "albedo": "city_albedo.png",
    "normal": "city_normal.png",
-   "tile_m": 3.0
+   "tile_m": 3.0,
+   "source": "Poly Haven herringbone_pavement_02 (CC0), 2K source in game-map/textures-2k"
   }
  },
  "zones": [
