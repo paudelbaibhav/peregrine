@@ -113,6 +113,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const x = ci * CELL + (a + 0.15 + 0.7 * R()) * SPACING, y = cj * CELL + (b + 0.15 + 0.7 * R()) * SPACING;
     const roll = R(), pick = R(), yaw = R() * Math.PI * 2, sc = 0.7 + 0.6 * R(), vr = R();
+    if (world.inHouse && world.inHouse(x, y)) continue;      // never inside a house (layer 6)
     const road = world.road(x, y);
     if (!road.section) continue;
     if (inVista(world.vistas, x, y)) continue;                       // too far from the track to matter
@@ -180,6 +181,7 @@ export function cellRocks(world, ci, cj, seed = 1) {
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const x = ci * CELL + (a + 0.1 + 0.8 * R()) * ROCK_SPACING, y = cj * CELL + (b + 0.1 + 0.8 * R()) * ROCK_SPACING;
     const roll = R(), size = R(), yaw = R() * Math.PI * 2, tilt = (R() - 0.5) * 0.5, vr = R();
+    if (world.inHouse && world.inHouse(x, y)) continue;      // never inside a house (layer 6)
     const road = world.road(x, y);
     if (!road.section || road.edge < ROCK_CLEAR || pastWall(road) < 1.5) continue;
     const g = world.ground(x, y); if (!g || g.city > 0.3 || g.wet > 0.6) continue;
@@ -211,6 +213,7 @@ export function cellPebbles(world, ci, cj, seed = 1) {
     const w = 0.9 * g.gravel + 0.45 * g.soil + 0.6 * g.rock + 0.05 * g.grass;
     const p = 0.5 * w * (0.4 + 0.6 * noise(x, y, 9, seed + 31));
     if (roll >= p) continue;
+    if (world.inHouse && world.inHouse(x, y)) continue;      // never inside a house (layer 6)
     const road = world.road(x, y);
     if (!road.section || road.edge < PEBBLE_CLEAR || pastWall(road) < 0.3) continue;
     out.push({ x, y, z: world.heightAt(x, y), yaw, tilt: (R() - 0.5) * 1.2, scale: 0.03 + 0.09 * size, v: Math.floor(vr * nv) });

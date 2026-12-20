@@ -29,7 +29,7 @@ const { makeTrack } = await import(path.join(root, 'track.js'));
 const { buildTrackMesh } = await import(path.join(root, 'trackmesh.js'));
 const { makeViews } = await import(path.join(root, 'views.js'));
 const track = makeTrack();
-const names = Object.keys(makeViews(track, buildTrackMesh(track).terrain.heightAt)).filter((n) => n.includes(ONLY));
+const names = Object.keys(makeViews(track, buildTrackMesh(track).terrain.heightAt)).filter((n) => ONLY.split(',').some((o) => n.includes(o)));   // several: a,b,c
 
 const browser = await puppeteer.launch({
   executablePath: await chromium.executablePath(), headless: true, protocolTimeout: 900000,

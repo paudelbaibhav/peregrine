@@ -179,7 +179,25 @@ over it, so each axle's load goes up and down for real and the body moves on its
 117. **Light enough for a laptop**: under 1,200 points in the drawn loop, the road ahead worked out in well under a millisecond
 118. **Signs readable from the car** (his test drive: they faced away): every board's picture faces the coming car; boards 2.4 m wide with the border (a real one is ~0.9 m), lowest edge 2 m above the road, wholly past the wall line
 
+## The city's houses (test/houses.mjs), Dec 20 2026 (his asks on calls: "there should not be any wall, completely house"; houses thinning out toward the mountain; "one brown and two red" roofs)
+
+The houses stand on the city's wall line, the line the car already collides with, so nothing about driving changes.
+
+119. **What you hit is the house you see**: no house front (its stone step) stands nearer the road than the wall line, and on the bends none stands more than 25 cm behind it
+120. **No house stands on a road**: every part of every house, street row and rows behind, is behind the wall line of every road
+121. **No invisible walls in the city**: every metre of the city's wall line is a house front or a barrier (a rail or banner where the houses thin out, the low brick platform at the temple square and the signs); the old stand-in walls are gone
+122. **Houses thin out toward the city's ends**: none in the first 25 m, about half the street built up, then most, then all of the core; lower houses at the ends
+123. **Roofs: one brown, two red**: a third of the roofs brown, never two brown side by side
+124. **The car can't drive into a house**: crashes at 100 km/h at 30 deg and 60 km/h at 80 deg stop at the front; no corner of the car gets inside a house (under 2 cm, the wall's own tolerance)
+125. **Houses change nothing in the driving**: every track.js number is the same after placing them
+126. **No tree or stone inside a house**: the trees and big stones round the city (the same placement the solids use) never land in one
+127. **The temple square**: a pagoda on a raised brick platform on the inside of each of the square's two bends; the platform's face is the wall line, the temples well behind it and clear of the houses
+128. **A town behind the street**: rows of houses behind the street's own (about two in the core, few toward the ends), none overlapping
+129. **Houses are solid for the chase camera**: inside a house is solid, above its roof is not, the road never is (camera.js addCameraBlocker)
+130. **Houses light enough for a laptop**: well under 600k triangles in full detail (rows behind use the simple version), under 70 blocks of street, one material
+131. **Room for the city's curve signs**: no house where a sign's post stands (a short low brick platform takes the wall line there)
+
 ## Stability control on/off key (test/feel.mjs), Dec 20 2026 (his ask: an on/off like manual/automatic)
 
-112. **T: stability control off, a handbrake drift holds on keys**: tap Space at 60 km/h, countersteer and pulse W: with DSC off the drift holds over 3 s without spinning on every surface; with DSC on (the default) the slide is pulled straight within 1.5 s, as before
-113. **T pressed twice while driving straight at 100 km/h**: no jolt, the path doesn't change, and it is back on
+132. **T: stability control off, a handbrake drift holds on keys**: tap Space at 60 km/h, countersteer and pulse W: with DSC off the drift holds over 3 s without spinning on every surface; with DSC on (the default) the slide is pulled straight within 1.5 s, as before
+133. **T pressed twice while driving straight at 100 km/h**: no jolt, the path doesn't change, and it is back on
