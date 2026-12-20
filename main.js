@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MX5_ND2 } from './cars/mx5_nd2.js';
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { makeTrack, trackStep, placeOnGrid, START_FINISH_AT } from './track.js';
+import { clearShare, nextShare, offWalls } from './camera.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight } from './light.js';
 import { TIME } from './sun.js';
@@ -229,6 +230,7 @@ function placeModel(dt) {
 // ---------- chase camera: lags behind the car's heading, so a slide shows the car sideways ----------
 let camYaw = car.yaw;
 const camPos = new THREE.Vector3(car.x - 7 * Math.cos(camYaw), car.z - BASE + 2.5, -car.y + 7 * Math.sin(camYaw));
+let camShare = 1;   // how much of its full distance the camera may use (camera.js: walls, hills, houses)
 function moveCamera(dt) {
   camYaw += (car.yaw - camYaw) * Math.min(1, dt * 3);
   const target = new THREE.Vector3(car.x, car.z - BASE + (car.ride ? car.ride.z : 0), -car.y);   // the camera rides with the body
@@ -238,7 +240,12 @@ function moveCamera(dt) {
   // never let the camera sink into a hill behind the car
   want.y = Math.max(want.y, heightAt(want.x, -want.z) - BASE + 1.0);
   camPos.lerp(want, Math.min(1, dt * 6));
-  camera.position.copy(camPos);
+  // nothing solid between the car and the camera: look from the car (a little above the roof) to the camera
+  // spot; if a wall, a hillside or a house is in the way, the camera comes in to just in front of it
+  const eye = { x: target.x, y: -target.z, z: target.y + 1.2 + BASE };
+  const spot = offWalls(track, { x: camPos.x, y: -camPos.z, z: camPos.y + BASE }, trackState.hint);
+  camShare = nextShare(camShare, clearShare(track, heightAt, eye, spot, trackState.hint), dt);
+  camera.position.set(eye.x + (spot.x - eye.x) * camShare, eye.z - BASE + (spot.z - eye.z) * camShare, -(eye.y + (spot.y - eye.y) * camShare));
   camera.lookAt(target.x, target.y + 0.9, target.z);
 }
 
