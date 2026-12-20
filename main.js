@@ -6,6 +6,7 @@ import { SABRE_WRS } from './cars/sabre_wrs.js';
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { makeTrack, trackStep, placeOnGrid, START_FINISH_AT } from './track.js';
 import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
+import { cockpitView } from './cockpit.js';
 import { makePose, capture, blend } from './drawpose.js';
 import { createPost, useAlphaToCoverage, POST, GRADES, setBlurMode } from './post.js';
 import { createFeel, stepFeel, FEEL } from './camfeel.js';
@@ -189,7 +190,7 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'Enter', 'ShiftLeft',
+const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
@@ -204,6 +205,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') pressedOnce.dsc = true;
   if (e.code === 'KeyF') toggleGameMode();
   if (e.code === 'KeyN' && miniMap) miniMap.toggle();
+  if (e.code === 'KeyV') { camMode = camMode === 'chase' ? 'cockpit' : 'chase'; if (post) post.cut(); postNote.text = camMode === 'chase' ? 'camera: chase' : 'camera: first person'; postNote.t = 2; }
   if (e.code === 'Enter' || e.code === 'NumpadEnter') pressedOnce.lapMode = true;   // time lap mode on / off (laps.js)
   if (e.code === 'KeyB' && post) { setBlurMode({ long: 'short', short: 'off', off: 'long' }[POST.blur.mode]); postNote.text = `motion blur ${POST.blur.mode}`; postNote.t = 2; }
   if (e.code === 'KeyG' && post) { POST.grade = (POST.grade + 1) % GRADES.length; postNote.text = `colour: ${GRADES[POST.grade].name}`; postNote.t = 2.5; }
@@ -366,6 +368,7 @@ function placeModel(dt) {
 // ---------- chase camera: lags behind the car's heading, so a slide shows the car sideways ----------
 let camYaw = pose.yaw;
 const camPos = new THREE.Vector3(pose.x - 7 * Math.cos(camYaw), pose.z - BASE + 2.5, -pose.y + 7 * Math.sin(camYaw));
+let camMode = 'chase';   // V: 'chase' or 'cockpit' (the driver's eye, cockpit.js)
 let camShare = 1;   // how much of its full distance the camera may use (camera.js: walls, hills, houses)
 const feel = createFeel();   // camfeel.js: wider view at speed, springy arm, shake from the road, engine, wind, hits
 let frameHit = 0;            // the hardest wall hit since the last frame (m/s)
@@ -393,6 +396,13 @@ function moveCamera(dt) {
   // shake (after the walls check, a few millimetres to centimetres) and the view widening with speed
   camera.translateX(f.x); camera.translateY(f.y); camera.rotateZ(f.roll);
   if (Math.abs(camera.fov - f.fov) > 1e-3) { camera.fov = f.fov; camera.updateProjectionMatrix(); }
+  // first person: the driver's eye, riding with the body (the chase camera above keeps following, so V back is smooth)
+  if (camMode === 'cockpit' && body) {
+    body.updateWorldMatrix(true, false);
+    const v = cockpitView(body.matrixWorld.elements);
+    camera.position.set(...v.pos); camera.up.set(...v.up); camera.lookAt(...v.target); camera.up.set(0, 1, 0);
+    if (Math.abs(camera.fov - v.fov) > 1e-3) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
+  }
 }
 
 // ---------- readout ----------

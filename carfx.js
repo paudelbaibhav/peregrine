@@ -33,13 +33,18 @@ export const CARFX = {
   rutLoad: 2500,              // N: a tyre this loaded leaves a faint rut just rolling on gravel
   wetHalf: 25,                // m rolled: a wet tyre's print halves
   // dust and stones
-  dustPerSec: 26, dustLife: 5.5, dustSize: 0.9, dustGrow: 1.1,
+  dustPerSec: 26, dustLife: 3.8, dustSize: 0.9, dustGrow: 1.1,
   stonePerSec: 40, stoneLife: 1.1,
-  // water
-  sprayPerCubicMetre: 320, sprayLife: 0.9,
+  // water: the ford's water on the road is a few millimetres deep (track.js points[].water, up to about 7 mm), and a
+  // tyre through even a thin sheet throws plenty: the water it pushes aside per second is width x depth x speed
+  wetFrom: 0.0005,            // m: more than half a millimetre of water counts as wet
+  sprayPerCubicMetre: 3200,   // drops per cubic metre pushed aside (each drop stands for many)
+  sheetPerCubicMetre: 650,    // soft white sheets of spray per cubic metre
+  sprayLife: 0.7,
   // body
   wetDry: 90,                 // s for the body to dry (half way about a third of this)
   dirtRate: 0.012,            // dirt a second at full dust
+  dirtOffHalf: 40,            // s: on a hard road at speed the airflow and the shaking take half the dust off in this time
   // brakes (a 315 mm vented iron disc, ~8.5 kg front, 6.5 kg rear on a 1,550 kg car; a lighter car has lighter discs,
   // scaled by its mass) [estimates, SOURCES-car.md section 7]
   discMass: [8.5, 8.5, 6.5, 6.5], discRefMass: 1550, discC: 480, discArea: 0.17, coolBase: 25, coolPerMs: 6,
@@ -55,7 +60,7 @@ export const SURF_FX = {
   asphalt: { smoke: 1.0, rubber: 1.0, dust: 0, stones: 0, rut: 0, sparks: 1, dirt: 0 },
   brick:   { smoke: 0.8, rubber: 0.7, dust: 0, stones: 0, rut: 0, sparks: 1, dirt: 0 },
   slabs:   { smoke: 0.8, rubber: 0.75, dust: 0, stones: 0, rut: 0, sparks: 1, dirt: 0 },
-  gravel:  { smoke: 0, rubber: 0, dust: 1.0, stones: 1.0, rut: 1.0, sparks: 0, dirt: 1.0, dustCol: [0.62, 0.55, 0.46] },
+  gravel:  { smoke: 0, rubber: 0, dust: 1.2, stones: 1.0, rut: 1.0, sparks: 0, dirt: 1.0, dustCol: [0.62, 0.55, 0.46] },
   verge:   { smoke: 0, rubber: 0, dust: 1.3, stones: 0.7, rut: 1.0, sparks: 0, dirt: 1.3, dustCol: [0.55, 0.47, 0.36] },
 };
 const surfFx = (k) => SURF_FX[k] || SURF_FX.asphalt;
@@ -95,14 +100,14 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
     // ---- tread heat: slide power in, air out
     const Teq = CARFX.air + w.power * CARFX.treadHeat * CARFX.treadTau;
     st.tread[i] += (Teq - st.tread[i]) * kTread;
-    if (water > 0.01) st.tread[i] += (CARFX.air - st.tread[i]) * Math.min(1, dt * 2);    // water cools fast
+    if (water > CARFX.wetFrom) st.tread[i] += (CARFX.air - st.tread[i]) * Math.min(1, dt * 2);    // water cools fast
     // ---- wetness: soaked in the river, dries by distance rolled
     const rolled = Math.hypot(w.vx, w.vy) * dt;
-    if (water > 0.01) st.wet[i] = 1; else st.wet[i] *= Math.pow(0.5, rolled / CARFX.wetHalf);
+    if (water > CARFX.wetFrom) st.wet[i] = 1; else st.wet[i] *= Math.pow(0.5, rolled / CARFX.wetHalf);
     if (st.wet[i] < 0.02) st.wet[i] = 0;
     // ---- smoke (hot rubber on a hard surface)
     const hot = Math.max(0, Math.min(1, (st.tread[i] - CARFX.smokeOn) / (CARFX.smokeFull - CARFX.smokeOn)));
-    const smokeRate = S.smoke * hot * Math.min(1, w.slide / 4) * CARFX.smokePerSec * (1 - 0.7 * st.wet[i]) * (water > 0.01 ? 0 : 1);
+    const smokeRate = S.smoke * hot * Math.min(1, w.slide / 4) * CARFX.smokePerSec * (1 - 0.7 * st.wet[i]) * (water > CARFX.wetFrom ? 0 : 1);
     st.owed.smoke[i] += smokeRate * dt;
     while (st.owed.smoke[i] >= 1) {
       st.owed.smoke[i] -= 1;
@@ -114,7 +119,7 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
       st.counts.smoke++;
     }
     // ---- dust and stones (gravel, verge)
-    if (S.dust > 0 && water < 0.01) {
+    if (S.dust > 0 && water <= CARFX.wetFrom) {
       const ground = Math.hypot(w.vx, w.vy);
       const dustRate = S.dust * CARFX.dustPerSec * Math.min(1, (ground / 25) * 0.6 + w.slide / 6) * (ground > 1.5 || w.slide > 1 ? 1 : 0);
       st.owed.dust[i] += dustRate * dt;
@@ -137,35 +142,45 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
         const g = 0.45 + 0.2 * rand();
         fx.spawn({ layer: 2, x: w.x - w.hx * 0.35, y: w.y - w.hy * 0.35, z: w.z + 0.05,
           vx: w.vx - w.hx * sp * (1 - up) + (rand() - 0.5) * 1.5, vy: w.vy - w.hy * sp * (1 - up) + (rand() - 0.5) * 1.5, vz: sp * up,
-          size: 0.025 + rand() * 0.04, life: CARFX.stoneLife * (0.6 + 0.8 * rand()), col: [g, g * 0.92, g * 0.82], gravity: 1, bounce: 0.3 });
+          size: 0.008 + rand() * 0.016, life: CARFX.stoneLife * (0.6 + 0.8 * rand()), col: [g * 1.6, g * 1.55, g * 1.5], gravity: 1, bounce: 0.3, stone: 1 });
         st.counts.stones++;
       }
     }
-    // ---- water: spray by the water pushed aside, drops falling back, rings
-    if (water > 0.01) {
-      const depth = Math.min(water, spec.wheelRadius), ground = Math.hypot(w.vx, w.vy);
-      const width = (spec.tyreWidth || 0.245);
-      st.owed.spray[i] += width * depth * (ground + w.slide) * CARFX.sprayPerCubicMetre * dt * (w.front ? 1 : 0.6);
+    // ---- water: spray by the water pushed aside, drops falling back, sheets of white spray, rings
+    if (water > CARFX.wetFrom) {
+      const ground = Math.hypot(w.vx, w.vy), width = (spec.tyreWidth || 0.245);
+      const pushed = width * Math.min(water, spec.wheelRadius) * (ground + w.slide) * dt * (w.front ? 1 : 0.6);   // m^3 this frame
+      st.owed.spray[i] += pushed * CARFX.sprayPerCubicMetre;
+      st.owed.sheet = st.owed.sheet || [0, 0, 0, 0];
+      st.owed.sheet[i] += pushed * CARFX.sheetPerCubicMetre;
+      const sideOf = () => (w.left ? 1 : -1);
       while (st.owed.spray[i] >= 1) {
         st.owed.spray[i] -= 1;
-        const out = (w.left ? 1 : -1) * (0.8 + rand() * 2.2), sp = 0.5 + ground * (0.25 + 0.35 * rand());
+        const out = sideOf() * (0.6 + rand() * 2.0), sp = 0.4 + ground * (0.12 + 0.2 * rand());
         const sx = -w.hy * out, sy = w.hx * out;   // out to the tyre's side
-        fx.spawn({ layer: 1, tex: 2, x: w.x + (rand() - 0.5) * 0.3, y: w.y + (rand() - 0.5) * 0.3, z: w.z + 0.05 + rand() * 0.25,
-          vx: w.vx * 0.6 + sx + (rand() - 0.5), vy: w.vy * 0.6 + sy + (rand() - 0.5), vz: 1 + sp * (0.4 + 0.5 * rand()),
-          size: 0.05 + rand() * 0.07, life: CARFX.sprayLife * (0.6 + 0.8 * rand()), col: [0.9, 0.93, 0.95], alpha: 0.5,
-          gravity: 1, killBelow: w.z - 0.05, stretch: 1 });
-        if (rand() < 0.15) fx.spawn({ layer: 0, tex: 0, x: w.x, y: w.y, z: w.z + 0.2, vx: w.vx * 0.4 + sx, vy: w.vy * 0.4 + sy, vz: 1.5,
-          size: 0.3, grow: 1.2 + ground * 0.05, life: 0.8, col: [0.95, 0.96, 0.97], alpha: 0.28, drag: 2.5, gravity: 0.4 });   // fine mist off the spray
+        fx.spawn({ layer: 1, tex: 2, x: w.x + (rand() - 0.5) * 0.3, y: w.y + (rand() - 0.5) * 0.3, z: w.z + 0.03 + rand() * 0.2,
+          vx: w.vx * (0.3 + 0.4 * rand()) + sx, vy: w.vy * (0.3 + 0.4 * rand()) + sy, vz: 0.8 + sp * (0.5 + 0.6 * rand()),
+          size: 0.05 + rand() * 0.09, life: CARFX.sprayLife * (0.6 + 0.8 * rand()), col: [0.95, 0.97, 1.0], alpha: 0.85,
+          gravity: 1, killBelow: w.z - 0.02, stretch: 1 });
         st.counts.spray++;
       }
-      if (rand() < dt * 6 * Math.min(1, ground / 3)) fx.spawn({ layer: 0, tex: 3, flat: 1, x: w.x, y: w.y, z: w.z + Math.min(water, 0.25) + 0.01,
-        vx: 0, vy: 0, vz: 0, size: 0.4, grow: 1.6, life: 1.6, col: [0.95, 0.97, 1.0], alpha: 0.35, drag: 0 });
+      while (st.owed.sheet[i] >= 1) {   // the white sheet: fine water flung up and out, hanging a moment, falling
+        st.owed.sheet[i] -= 1;
+        const out = sideOf() * (0.8 + rand() * 1.6), sx = -w.hy * out, sy = w.hx * out;
+        fx.spawn({ layer: 0, tex: 0, x: w.x - w.hx * 0.15, y: w.y - w.hy * 0.15, z: w.z + 0.15 + rand() * 0.2,
+          vx: w.vx * (0.35 + 0.3 * rand()) + sx, vy: w.vy * (0.35 + 0.3 * rand()) + sy, vz: 1.2 + ground * 0.12 * rand(),
+          size: 0.25 + rand() * 0.25, grow: 0.9 + ground * 0.05, life: 0.9 + rand() * 0.6, col: [0.96, 0.97, 0.99], alpha: 0.5,
+          drag: 1.8, gravity: 0.35, floor: w.z });
+        st.counts.spray++;
+      }
+      if (rand() < dt * 8 * Math.min(1, ground / 3)) fx.spawn({ layer: 0, tex: 3, flat: 1, x: w.x, y: w.y, z: w.z + water + 0.01,
+        vx: 0, vy: 0, vz: 0, size: 0.4, grow: 1.6, life: 1.6, col: [0.95, 0.97, 1.0], alpha: 0.45, drag: 0 });
     }
     // ---- marks: one piece every markStep metres of the contact point's travel
     const last = st.lastMark[i];
     const moved = last ? Math.hypot(w.x - last.x, w.y - last.y) : Infinity;
     let kind = -1, strength = 0;
-    if (water < 0.01) {
+    if (water <= CARFX.wetFrom) {
       if (S.rubber > 0 && w.slide > CARFX.rubberFrom) {
         kind = 0; strength = S.rubber * Math.min(1, (w.slide - CARFX.rubberFrom) / (CARFX.rubberFull - CARFX.rubberFrom)) * (1 - 0.5 * st.wet[i]);
       } else if (S.rut > 0 && (w.load > CARFX.rutLoad || w.slide > 0.5)) {
@@ -185,12 +200,16 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
   }
   // ---- the body: wet in the river, dusty off the tarmac, washed by water
   const B = st.body;
-  if (water > 0.01) {
+  if (water > CARFX.wetFrom) {
     B.wet = Math.min(1, B.wet + dt * (0.6 + water * 4));
-    const wash = Math.min(1, dt * water * 3 * Math.min(1, sig.speed / 5));
+    const wash = Math.min(1, dt * 0.35 * Math.min(1, sig.speed / 5));   // the spray washes the low body
     B.dirtLow *= 1 - wash; B.dirtArch *= 1 - wash; B.dirtRear *= 1 - wash * 0.5;
   } else B.wet = Math.max(0, B.wet - dt / CARFX.wetDry);
-  if (S.dirt > 0 && water < 0.01) {
+  if (S.dirt === 0 && water <= CARFX.wetFrom) {   // a hard road: the dust blows and shakes off, faster at speed
+    const off = 1 - Math.pow(0.5, dt * Math.min(1, sig.speed / 22) / CARFX.dirtOffHalf);
+    B.dirtLow *= 1 - off; B.dirtArch *= 1 - off * 0.8; B.dirtRear *= 1 - off * 0.7;
+  }
+  if (S.dirt > 0 && water <= CARFX.wetFrom) {
     const dust = S.dirt * Math.min(1, sig.speed / 20 + sig.wheels.reduce((m, w) => Math.max(m, w.slide), 0) / 6);
     B.dirtLow = Math.min(1, B.dirtLow + dust * CARFX.dirtRate * dt);
     B.dirtArch = Math.min(1, B.dirtArch + dust * CARFX.dirtRate * 1.6 * dt);

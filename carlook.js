@@ -126,10 +126,9 @@ export function createCarLook() {
     });
     // the patch under the car, lying on the road with the car (it tilts with the ground like the model's root)
     const geo = new THREE.PlaneGeometry(2.3, 5.0); geo.rotateX(-Math.PI / 2); geo.rotateY(Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({ map: patchTexture(), transparent: true, depthWrite: false, toneMapped: false,
+    const mat = new THREE.MeshBasicMaterial({ map: patchTexture(), transparent: true, depthWrite: false, toneMapped: false, fog: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
       blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-    mat.onBeforeCompile = () => {};    // no haze on the patch (it only darkens)
     patch = new THREE.Mesh(geo, mat);
     patch.name = 'fx-ground-patch'; patch.position.y = 0.012; patch.renderOrder = -2;
     model.add(patch);

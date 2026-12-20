@@ -186,8 +186,21 @@ export function createParticles({ BASE }) {
   }
   const soft = layer(PARTS.maxSoft, false), bright = layer(PARTS.maxBright, true);
   // solid bits: real little stones and shards in the world scene
-  const bitGeo = new THREE.IcosahedronGeometry(1, 0);
-  const bitMat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0 });
+  // a broken, uneven little stone (not a smooth ball): an icosahedron with its corners pushed in and out, then each
+  // stone squashed and turned its own way; the road's own stone photo texture on it, tinted per stone
+  const bitGeo = new THREE.IcosahedronGeometry(1, 1);
+  { const P = bitGeo.getAttribute('position'), v = new THREE.Vector3(), key = (x) => Math.round(x * 1000);
+    const bump = new Map();
+    for (let k = 0; k < P.count; k++) {
+      v.fromBufferAttribute(P, k);
+      const id = `${key(v.x)},${key(v.y)},${key(v.z)}`;
+      if (!bump.has(id)) bump.set(id, 0.62 + 0.55 * Math.abs(Math.sin(v.x * 12.9 + v.y * 78.2 + v.z * 37.7) * 43.7 % 1));
+      v.multiplyScalar(bump.get(id)); v.y *= 0.62;      // flatter than tall, as gravel is
+      P.setXYZ(k, v.x, v.y, v.z);
+    }
+    bitGeo.computeVertexNormals(); }
+  const bitMat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, flatShading: true });
+  new THREE.TextureLoader().load('./road/stones_albedo.png', (t) => { t.colorSpace = THREE.SRGBColorSpace; bitMat.map = t; bitMat.needsUpdate = true; });
   const bits = new THREE.InstancedMesh(bitGeo, bitMat, PARTS.maxBits);
   bits.instanceMatrix.setUsage(THREE.DynamicDrawUsage); bits.count = 0; bits.frustumCulled = false; bits.castShadow = false; bits.receiveShadow = true;
   bits.name = 'fx-bits';
@@ -221,7 +234,9 @@ export function createParticles({ BASE }) {
     for (const q of core.bits.p) {
       const s = q.size;
       E.set(q.rot * 3, q.rot * 2, q.rot); Q.setFromEuler(E);
-      M.compose(V.set(q.x, q.z - BASE + s * 0.6, -q.y), Q, S.set(s, s * (q.glass ? 0.25 : 0.7), s * (q.glass ? 1 : 0.85)));
+      const f = q.age / q.life, sink = q.stone && q.z <= q.floor + 0.002 ? Math.min(1, f * 1.5) : 0;   // a landed stone settles into the gravel
+      const k = q.stone ? 1 - 0.85 * sink : 1;
+      M.compose(V.set(q.x, q.z - BASE + s * 0.4 - sink * s, -q.y), Q, S.set(s * k, s * (q.glass ? 0.25 : 0.8) * k, s * (q.glass ? 1 : 0.9) * k));
       bits.setMatrixAt(n, M); bits.setColorAt(n, C.setRGB(q.col[0], q.col[1], q.col[2]));
       if (q.glass) q.rotv = q.z > q.floor + 0.01 ? q.rotv : 0;
       n++;

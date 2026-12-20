@@ -274,3 +274,6 @@ Effects only: they read the physics' own numbers per tyre (vfxsignals.js) and ne
 183. **Pigeons**: take off earlier for a faster car (time to reach them), only from closer than 6 m for a parked car, wheel at rooftop height, land again once the car has gone
 184. **Leaves and litter**: never more than the pool, only near the camera, kicked up by the car's air (speeds capped), settle back, a slow trickle from near trees
 185. **Rock slides**: 4-6 spots on steep far slopes, rare, never on the road, never out of view or next to the camera
+186. **Splash at the ford's real depth** (about 7 mm of water on the road): plenty of drops and white sheets at 36 km/h, more with speed and depth; the ford wets the tyres and the body (first version only counted water over 1 cm, so nothing showed)
+187. **Dust on the body fades on the road**: half of it blows and shakes off in about 40 s at speed on a hard surface
+188. **First person (V)**: the eye sits in the driver's seat behind the wheel (70 cm above the cushion, inside the body), looks ahead with the car 4 deg down; V is used by nothing else

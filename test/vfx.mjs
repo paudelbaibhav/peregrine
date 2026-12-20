@@ -16,6 +16,7 @@ const { CARFX, createCarFx, stepCarFx, glowOf } = await import('../carfx.js');
 const { PARTS, createParticleCore, spawn, stepParticles, counts } = await import('../particles.js');
 const { MARKS, createMarkCore, addMark } = await import('../marks.js');
 
+const FORD = Math.max(...makeTrack().points.filter((p) => p.ford).map((p) => p.water || 0));   // the deepest water on the road at the ford (m)
 let fails = 0;
 function check(name, ok, detail) { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}: ${detail}`); }
 
@@ -158,7 +159,7 @@ function slideOn(surface, T = 6) {
 // 7. Wet prints after the ford fade with distance rolled; none after the set distance
 {
   const st = createCarFx(7);
-  drive({ v0: 8, T: 1, input: cruise, surface: 'gravel', water: 0.15, fxState: st });
+  drive({ v0: 8, T: 1, input: cruise, surface: 'gravel', water: FORD, fxState: st });
   const wet0 = st.wet[0];
   let rolled = 0, at25 = null, prevX = null, lastWet = 0;
   const res = drive({ v0: 10, T: 25, input: (t, car) => ({ throttle: car.vx < 10 ? 0.4 : 0.1, brake: 0, steer: 0 }), surface: 'asphalt', fxState: st,
@@ -176,9 +177,9 @@ function slideOn(surface, T = 6) {
 {
   const hold = (v) => (t, car) => ({ throttle: car.vx < v ? 0.6 : 0.05, brake: 0, steer: 0 });
   const n = (v, depth) => drive({ v0: v, T: 2, input: hold(v), surface: 'gravel', water: depth }).r.count(isSpray);
-  const slow = n(3, 0.12), fast = n(10, 0.12), deep = n(10, 0.25), dry = n(10, 0);
-  check('splash grows with speed and depth, none out of the water', fast > slow * 2 && deep > fast * 1.4 && dry === 0,
-    `drops in 2 s: ${slow} at 11 km/h, ${fast} at 36 km/h, ${deep} at 36 km/h twice as deep, ${dry} out of the water`);
+  const slow = n(3, FORD), fast = n(10, FORD), deep = n(10, 2 * FORD), dry = n(10, 0);
+  check('splash at the ford\'s real depth, growing with speed and depth, none out of the water', fast > 150 && fast > slow * 2 && deep > fast * 1.4 && dry === 0,
+    `the ford is ${(FORD * 1000).toFixed(1)} mm deep on the road; drops in 2 s: ${slow} at 11 km/h, ${fast} at 36 km/h, ${deep} twice as deep, ${dry} out of the water`);
 }
 
 // 9. Brake heat: repeated hard stops down from speed heat the discs; cruising cools them; glow only when hot
@@ -240,11 +241,23 @@ function slideOn(surface, T = 6) {
   const st = createCarFx(7);
   drive({ v0: 19.4, T: 20, input: cruise, surface: 'gravel', fxState: st });
   const dirty = st.body.dirtArch;
-  drive({ v0: 6, T: 4, input: cruise, surface: 'gravel', water: 0.15, fxState: st });
+  drive({ v0: 6, T: 4, input: cruise, surface: 'gravel', water: FORD, fxState: st });
   const washed = st.body.dirtArch, wet = st.body.wet;
   drive({ v0: 19.4, T: CARFX.wetDry * 1.05, input: cruise, surface: 'asphalt', fxState: st });
   check('dirt builds on gravel, the river washes it, the body dries', dirty > 0.1 && washed < dirty * 0.6 && wet > 0.9 && st.body.wet === 0,
     `arches ${dirty.toFixed(2)} after 20 s of gravel, ${washed.toFixed(2)} after the ford; wet ${wet.toFixed(2)}, dry after ${CARFX.wetDry} s`);
+}
+
+// 15. Dust on the body doesn't stay for ever: on a hard road at speed half of it blows and shakes off in about 40 s
+{
+  const st = createCarFx(7);
+  drive({ v0: 19.4, T: 20, input: cruise, surface: 'gravel', fxState: st });
+  const dusty = st.body.dirtLow;
+  drive({ v0: 25, T: CARFX.dirtOffHalf, input: (t, car) => ({ throttle: car.vx < 25 ? 0.5 : 0.15, brake: 0, steer: 0 }), surface: 'asphalt', fxState: st });
+  const after = st.body.dirtLow;
+  drive({ v0: 25, T: 4 * CARFX.dirtOffHalf, input: (t, car) => ({ throttle: car.vx < 25 ? 0.5 : 0.15, brake: 0, steer: 0 }), surface: 'asphalt', fxState: st });
+  check('body dust fades on the road', dusty > 0.1 && Math.abs(after / dusty - 0.5) < 0.08 && st.body.dirtLow < dusty * 0.08,
+    `low body ${dusty.toFixed(2)} after 20 s of gravel, ${after.toFixed(2)} after ${CARFX.dirtOffHalf} s at 90 km/h on asphalt, ${st.body.dirtLow.toFixed(3)} after ${5 * CARFX.dirtOffHalf} s`);
 }
 
 if (fails) process.exit(1);
