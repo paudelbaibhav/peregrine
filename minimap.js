@@ -1,0 +1,139 @@
+// The mini map: round, top right, turning with the car (the car's arrow always points up), a compass N on the
+// rim, the road ahead lit up so the coming curves show, and the curve signboards (signs.js) as small icons.
+// His choices on Dec 20 (call): "on right side top", "a round mini map", rotating with the car, "like GTA
+// compass", the signboards on it too. N switches it on and off (kept between visits).
+//
+// How racing games do it (Forza Horizon, GTA V): heading-up by default, the player's arrow fixed, a little
+// below the centre in a driving game so more road ahead fits; the route ahead drawn in a bright colour; the map
+// zooms out with speed. Drawn on a plain 2D canvas (a few paths a frame, well under a millisecond), nothing in
+// the 3D scene, so it costs the frame rate almost nothing.
+//
+// Plain maths first (Node tests use it), then the canvas part (browser only). Never touches the car or physics.
+import { drawSignArt } from './signs.js';
+
+export const MAP = {
+  size: 190,            // CSS pixels across
+  carDown: 0.3,         // the car sits this share of the radius below the centre (more road ahead in view)
+  near: 170,            // metres from the centre to the rim when stopped ...
+  far: 380,             // ... and at most, at speed
+  perMps: 6,            // metres of view added per m/s of speed
+  zoomRate: 1.5,        // how quickly the zoom follows (per second)
+  ahead: 600,           // metres of road ahead lit up
+  every: 4,             // metres between the points of the drawn road
+};
+
+export function viewRange(speedMps) { return Math.min(MAP.far, MAP.near + Math.abs(speedMps) * MAP.perMps); }
+
+// World (x east, y north, metres) to the map's pixels, for a car at (cx, cy) heading `yaw` (0 = east, left +).
+// R = the map's radius in px, range = metres from the centre to the rim. The car is at (0, carDown*R) from the
+// centre; ahead of the car is up (-y on the screen).
+export function toMap(x, y, cx, cy, yaw, R, range) {
+  const dx = x - cx, dy = y - cy, k = R / range;
+  const fwd = dx * Math.cos(yaw) + dy * Math.sin(yaw);       // metres ahead of the car
+  const left = -dx * Math.sin(yaw) + dy * Math.cos(yaw);     // metres to its left
+  return { x: -left * k, y: -fwd * k + MAP.carDown * R };
+}
+
+// Where the compass N sits on the rim: the direction of north, turned like the map. Unit vector from the centre.
+export function northOnRim(yaw) { return { x: -Math.cos(yaw), y: -Math.sin(yaw) }; }
+
+// The road from distance s for `len` metres ahead, every `step` metres: [{x, y}] in world metres.
+export function roadAhead(track, s, len = MAP.ahead, step = MAP.every) {
+  const P = track.points, n = P.length, L = track.length;
+  let i = P.findIndex((p, m) => p.s <= s && (m === n - 1 || P[m + 1].s > s));
+  if (i < 0) i = 0;
+  const out = [];
+  let walked = 0, j = i;
+  while (walked <= len) { out.push({ x: P[j].x, y: P[j].y }); const before = P[j].s; j = (j + step) % n; walked += ((P[j].s - before) % L + L) % L || step; }
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------- browser part
+// signs: from computeSigns(track); startAt: metres along the lap of the start/finish line.
+export function createMiniMap(track, signs, startAt) {
+  const dpr = Math.min(devicePixelRatio || 1, 2), S = MAP.size, R = S / 2;
+  const canvas = document.createElement('canvas');
+  canvas.id = 'minimap'; canvas.width = canvas.height = Math.round(S * dpr);
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const P = track.points, n = P.length;
+  // the whole loop as one path in world metres, made once
+  const loop = new Path2D();
+  for (let i = 0; i < n; i += MAP.every) (i ? loop.lineTo(P[i].x, P[i].y) : loop.moveTo(P[i].x, P[i].y));
+  loop.closePath();
+  const width = P.reduce((t, p) => t + p.width, 0) / n;      // the road's average width, metres
+  const start = P[Math.min(n - 1, Math.round(startAt))];
+  // the sign icons, drawn once each, small
+  const icons = {};
+  for (const sg of signs) {
+    const key = sg.kind + sg.dir;
+    if (icons[key]) continue;
+    const c = document.createElement('canvas'); c.width = c.height = Math.round(24 * dpr);
+    drawSignArt(c.getContext('2d'), sg.kind, sg.dir, c.width / 2, c.height * 0.55, c.width * 0.92);
+    icons[key] = c;
+  }
+
+  let on = localStorage.getItem('peregrine.minimap') !== 'off', range = MAP.near;
+  canvas.style.display = on ? '' : 'none';
+
+  function draw(car, s, dt) {
+    if (!on) return;
+    range += (viewRange(car.vx) - range) * Math.min(1, dt * MAP.zoomRate);
+    const k = R / range, cx = car.x, cy = car.y, yaw = car.yaw;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, S, S);
+    // the disc
+    ctx.save();
+    ctx.beginPath(); ctx.arc(R, R, R - 2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(18, 26, 34, 0.62)'; ctx.fill();
+    ctx.clip();
+    // world -> map: centre, car below the centre, turn so the car's heading is up, metres to pixels, north up
+    const world = () => {
+      ctx.translate(R, R + MAP.carDown * R);
+      ctx.rotate(yaw - Math.PI / 2);
+      ctx.scale(k, -k);
+      ctx.translate(-cx, -cy);
+    };
+    ctx.save(); world();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)'; ctx.lineWidth = Math.max(width, 7 / k) + 3 / k; ctx.stroke(loop);
+    ctx.strokeStyle = 'rgba(215, 220, 226, 0.95)'; ctx.lineWidth = Math.max(width, 7 / k); ctx.stroke(loop);
+    // the road ahead, lit up
+    const ahead = roadAhead(track, s);
+    ctx.beginPath(); ahead.forEach((p, m) => (m ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.strokeStyle = '#3fb6ff'; ctx.lineWidth = Math.max(width * 0.45, 3.2 / k); ctx.stroke();
+    // the start/finish line: a short white bar across the road
+    const hx = Math.cos(start.heading), hy = Math.sin(start.heading), half = Math.max(width, 7 / k) * 0.75;
+    ctx.beginPath(); ctx.moveTo(start.x + hy * half, start.y - hx * half); ctx.lineTo(start.x - hy * half, start.y + hx * half);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 / k; ctx.stroke();
+    ctx.restore();
+    // the signboards, kept upright (as GTA keeps its icons upright)
+    const iw = 15;
+    for (const sg of signs) {
+      const m = toMap(sg.x, sg.y, cx, cy, yaw, R, range);
+      if (Math.hypot(m.x, m.y) > R - 8) continue;
+      ctx.drawImage(icons[sg.kind + sg.dir], R + m.x - iw / 2, R + m.y - iw / 2, iw, iw);
+    }
+    // the car: an arrow pointing up, a little below the centre
+    const ay = R + MAP.carDown * R;
+    ctx.beginPath(); ctx.moveTo(R, ay - 9); ctx.lineTo(R + 6.5, ay + 7); ctx.lineTo(R, ay + 3.5); ctx.lineTo(R - 6.5, ay + 7); ctx.closePath();
+    ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#0b1a2a'; ctx.stroke();
+    ctx.restore();
+    // the rim and the compass N on it, moving round as the car turns
+    ctx.beginPath(); ctx.arc(R, R, R - 2, 0, Math.PI * 2);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.stroke();
+    const nd = northOnRim(yaw), nx = R + nd.x * (R - 4), ny = R + nd.y * (R - 4);
+    ctx.beginPath(); ctx.arc(nx, ny, 9, 0, Math.PI * 2); ctx.fillStyle = '#16202a'; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '700 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('N', nx, ny + 0.5);
+  }
+
+  function toggle() {
+    on = !on;
+    canvas.style.display = on ? '' : 'none';
+    localStorage.setItem('peregrine.minimap', on ? 'on' : 'off');
+    return on;
+  }
+  return { draw, toggle, get on() { return on; }, canvas };
+}

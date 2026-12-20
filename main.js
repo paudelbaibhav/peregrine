@@ -14,6 +14,8 @@ import { loadBakedTerrain } from './terrain.js';
 import { loadVegetation } from './vegetation.js';
 import { makeSolids } from './solids.js';
 import { loadRoad } from './roadmat.js';
+import { computeSigns, buildSignMeshes } from './signs.js';
+import { createMiniMap } from './minimap.js';
 
 const SPEC = MX5_ND2;
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
@@ -71,15 +73,19 @@ for (const p of world.parts) {
 }
 const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt }) : null;
 window.__road = road5;
+// curve signboards before the turns (signs.js), just outside the walls: nothing the car can hit; ?signs=off hides them
+const signs = computeSigns(track);
+if (params.get('signs') !== 'off') scene.add(buildSignMeshes(THREE, signs, BASE));
 // a wide plain floor under everything, out to the horizon
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(120000, 120000), new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 1 }));
 floor.rotation.x = -Math.PI / 2; floor.position.y = -60; scene.add(floor); // (below the deepest river bed)
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'ShiftLeft',
+const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
+let miniMap = null;   // made below, once the track is drawn (minimap.js)
 const pressedOnce = { up: false, down: false, mode: false };
 addEventListener('keydown', (e) => {
   if (GAME_KEYS.includes(e.code) || (gameMode && (e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
@@ -89,6 +95,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') pressedOnce.down = true;
   if (e.code === 'KeyM') pressedOnce.mode = true;
   if (e.code === 'KeyF') toggleGameMode();
+  if (e.code === 'KeyN' && miniMap) miniMap.toggle();
 });
 addEventListener('keyup', (e) => held.delete(e.code));
 // Tabbing away hides key releases from the page, so let go of everything: no stuck W.
@@ -274,6 +281,9 @@ function hud() {
   $('ground').textContent = `${SURFACE_NAMES[trackState.surface] || ''} · ${SECTION_NAMES[trackState.section] || ''}`;
 }
 
+// ---------- mini map (minimap.js): round, top right, turns with the car; N shows or hides it ----------
+miniMap = SHOT || params.get('map') === 'off' ? null : createMiniMap(track, signs, START_FINISH_AT);
+
 // ---------- frame-rate counter (top right): frames drawn per second, and the slowest frame in that second ----------
 const fpsMeter = { frames: 0, since: performance.now(), worst: 0 };
 function countFrame(now, dtMs) {
@@ -313,6 +323,7 @@ function frame(now) {
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   light.update(camera, now / 1000);
   hud();
+  if (miniMap) miniMap.draw(car, trackState.loc.s, dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -324,3 +335,4 @@ requestAnimationFrame(frame);
 window.__car = car;
 window.__track = trackState;
 window.__light = light;
+window.__miniMap = miniMap;
