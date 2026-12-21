@@ -1,0 +1,46 @@
+# Peregrine: where we are and what's left (Dec 21 2026)
+
+For the next agent. What is already built is listed in [OUTLINE.md](OUTLINE.md) (same folder): read it first.
+This file says what is done and what is left, in Baibhav's order. Keep it up to date as each step finishes.
+
+## His working rules (read before anything else)
+- Research first, then his yes, then build. Discuss a step with him before research starts.
+- Real physics only, from real sources: no made-up values, no non-physical driving assists.
+- One step at a time. Don't add things he only thinks aloud about; wait for a clear ask to build.
+- He tests by driving and reports; you fix. Skip slow self-testing before pushing, but always run the physics
+  checklist and push only when it passes, with a short list of what to try.
+- Look and check with the eyes only while making 3D models (cars, houses).
+- Every new physics feature adds its checks to PHYSICS_CHECKLIST.md; CI runs them on every push.
+- Work on claude/... branches, never main. Keep the repo clean (only needed textures).
+- Cars are inspired by real ones, with our own names and no real logos.
+- On voice calls, keep answers very short. Give PowerShell commands one per line.
+
+## Done
+Everything in OUTLINE.md: setup and rules, the world (map and track, lighting, post-processing), the vehicle
+(Sabre WRS, its physics, cameras), gameplay (crashes and reset, HUD, timed lap) and all effects.
+Latest combined build: branch `claude/project-thread-zerpox` (crashes + effects), physics checks all passing on both cars.
+
+## Left, in order
+
+### 1. Environment polish (next)
+Make the environment look good at high quality (4K textures, looking right everywhere).
+Baibhav guides this himself, one item at a time; he has the whole plan. Do not start items on your own.
+Things he has named so far (his words, as a starting list, not the full plan):
+- Irregular houses: varied fronts, balconies and the like, not symmetric.
+- Houses must not clash with the real track and stay set back from it.
+- Mountains that look beautiful.
+- More trees, and better tree making.
+Track each finished item here (what was done, branch, commit).
+
+### 2. Cars
+- Car modelling: add more cars, each with its own physics.
+- Every car's physics tracked and labelled in the physics checklist, like the Sabre WRS and MX-5 today.
+- The crash mechanism and the other systems built so far must work on every car model.
+- Realistic crash models for the cars (dents, broken parts).
+
+### 3. Tracks
+- A template to add new tracks fast, built the same way the first track and its environment were built.
+- New tracks on the same map must not disturb each other in the world.
+
+### 4. Game modes (the final plan)
+- Different game modes on the same map, so the same map plays differently.
