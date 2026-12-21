@@ -174,6 +174,18 @@ function maniwall(b, p, down) {
   b.cyl(-5.4, 0, 0, 0.5, 1.3, 10, L.plaster, T.white); b.cone(-5.4, 0, 1.3, 0.5, 0.5, 10, L.plaster, T.white);
   b.cyl(5.4, 0, 0, 0.5, 1.3, 10, L.plaster, T.white); b.cone(5.4, 0, 1.3, 0.5, 0.5, 10, L.plaster, T.white);
 }
+// Dec 21: the chautari, the rest platform built round a big shade tree on a trail or at a pass, where porters set
+// down their loads: two square tiers of dry stone with flat slab caps, a step up on the road's side, the tree (the
+// vegetation layer's, vegplace.js) standing through a gap in the middle of the upper tier
+function chautari(b, p, down) {
+  plinth(b, -3.4, -3.4, 3.4, 3.4, down + 0.1, L.drystone);
+  b.box(-3.2, 0, -3.2, 3.2, 0.55, 3.2, L.drystone); b.box(-3.3, 0.55, -3.3, 3.3, 0.66, 3.3, L.stone, T.slate);   // lower tier, capped
+  // the upper tier round the trunk: four walls leaving a 1.4 m square for the tree's roots
+  for (const [x0, z0, x1, z1] of [[-2.2, -2.2, 2.2, -0.7], [-2.2, 0.7, 2.2, 2.2], [-2.2, -0.7, -0.7, 0.7], [0.7, -0.7, 2.2, 0.7]]) {
+    b.box(x0, 0.66, z0, x1, 1.1, z1, L.drystone); b.box(x0 - 0.06, 1.1, z0 - 0.06, x1 + 0.06, 1.18, z1 + 0.06, L.stone, T.slate); }
+  b.box(-1.0, 0, 3.2, 1.0, 0.3, 3.75, L.stone, T.slate);                       // the step, on the road's side (+z)
+  b.box(-0.7, 0.66, -0.7, 0.7, 0.8, 0.7, L.mud);                               // earth round the roots
+}
 function goatshed(b, p, down) {
   const W = 1.8, D = 1.4;
   plinth(b, -W - 0.1, -D - 0.1, W + 0.1, D + 0.1, down + 0.15, L.rustic);
@@ -309,7 +321,7 @@ export function fenceRun(b, pts, BASE, seed = 1) {
     }
   }
 }
-const BUILD = { farmhouse, shed, stack, teashop, mill, chorten, maniwall, goatshed, gate, stall, cottage };
+const BUILD = { farmhouse, shed, stack, teashop, mill, chorten, maniwall, goatshed, gate, stall, cottage, chautari };
 
 // the suspension bridge, built straight in world space (x east, y up = height above BASE, z south)
 function bridge(b, p) {

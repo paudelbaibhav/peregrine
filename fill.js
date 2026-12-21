@@ -17,10 +17,11 @@ export const FILL_KINDS = {
   maniwall: { r: 5.4, spread: 2.4 }, goatshed: { r: 2.8, spread: 1.8 }, bridge: { r: 0, spread: 99 },
   // Dec 21 (his drive): the gates at the city's two ends, the market stalls behind the fences, the village houses that
   // thin out past the gates and up the hillsides
-  gate: { r: 0, spread: 99 }, stall: { r: 1.6, spread: 1.2 }, cottage: { r: 5.0, spread: 3.2 },
+  gate: { r: 0, spread: 99 }, chautari: { r: 4.6, spread: 1.6 }, stall: { r: 1.6, spread: 1.2 }, cottage: { r: 5.0, spread: 3.2 },
 };
 // how the village thins out past each gate: a house about every `gap` m at the gate, every `gapFar` m `reach` m out,
 // none past it; on both sides, set back past the fence and the market, some up the hillside
+export const CHAUTARI = { at: [2560, 1540] };
 export const MOUNTAIN_HOUSES = { gap: 150, up: [16, 22, 30, 40, 52], down: [45, 60, 80], spread: 4.0 };
 export const VILLAGE = { gap: 26, gapFar: 120, reach: 420, offsets: [9, 13, 18, 25, 34, 46, 60, 78], hillShare: 0.35 };
 export const FILL_RULES = {
@@ -136,6 +137,9 @@ export function makeFillPlan(track, height, river) {
     break;
   }
   // 3. the pass: a chorten near the top of the summit stretch and a mani wall along the road before it
+  // (Dec 21) and the chautari, the porters' rest platform round a big tree: one on the pass, one on the climb out of
+  // the river (CHAUTARI.at, m round the lap), the front facing the road
+  for (const s0 of CHAUTARI.at) { const c = bestSpot(Math.round(s0), 'chautari', { offsets: [4, 6, 8, 11] }); if (c) add('chautari', c.x, c.y, faceRoad(c), c.f, { s: Math.round(s0), tree: true }); }
   {
     const [a, z] = STRETCHES.summit; let top = a; for (let i = a; i <= z; i++) if (P[i].h > P[top].h) top = i;
     const c = bestSpot(top, 'chorten', { offsets: [7, 10, 14] }); if (c) add('chorten', c.x, c.y, faceRoad(c), c.f, { s: top });

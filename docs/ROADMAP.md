@@ -42,13 +42,14 @@ Track each finished item here (what was done, branch, commit).
   5. Textures for the whole map at 2048: done. Road, ground, edge, fill and house sets packed at 2048 from his 4K
      zips and compressed on the card. Some 4K sets in the repo are not used yet (OUTLINE.md section 5).
   6. Rock and wall kit: done. edges/rocks (boulders), edgekit.js, and since Dec 21 rockwall.js for the mountain.
-  7. Valley and town-edge fill: partly done. Farmland, farmhouses with sheds and stacks, city gates, markets,
-     ditches and cottages are in (fill.js). Left: the chautari (rest platform under a tree); none is in the code.
+  7. Valley and town-edge fill: done. Farmland, farmhouses with sheds and stacks, city gates, markets, ditches,
+     cottages, and two chautaris (stone rest platforms round a big shade tree, on the climb and on the pass).
   8. River fill: done. Tea shop, water mill, suspension bridge, the waterfall, the ford and the pond.
   9. Mountain and summit fill: done. Chorten, mani wall, goat pens and sheds, outcrops and hillside houses.
-  10. Forest and plants: partly done. Shrubs, ferns and dry branches, the jungle, three tree detail levels with a
-      slow dissolve. Left: the dead tree trunk (dead_tree_trunk_02 is not in 4k/) and more tree species (7 trees
-      of 3 kinds today: broadleaf, pine, bush).
+  10. Forest and plants: done but for one asset. Shrubs, ferns and dry branches, the jungle with its undergrowth,
+      three tree detail levels with a slow dissolve, and the 7 tree models grown as 15 forms that read as separate
+      species (vegplace.js SPECIES: broadleaf, sal, peepal; chir and blue pine; shrubs), the same form at every
+      detail level. Left: the dead tree trunk; dead_tree_trunk_02 is on no branch of the repo (checked Dec 21).
   11. Sky and the far world: first version done (farworld.js: hills, villages, snow peaks; clouds.js). Being
       redone in the next round (sky, clouds, Himalayas, far views).
   12. Look pass (camera, grade, sun shafts): partly done. The tools are in (H light shafts, C long lens, the
@@ -61,7 +62,9 @@ Track each finished item here (what was done, branch, commit).
   you see from the climb. No road and no bridge at the river any more (his call): the car drives straight through
   shallow water over a riffled gravel bar a hand under the river's level, and the road frays into the gravel over
   its last 24 m on each bank. Big river boulders stand on the barrier line in the water, shallow round pools and wet
-  rocks lie beside the ford, and the falls throw spray and mist. Physics water at the ford stays 12 mm deep (his
+  rocks lie beside the ford, and the falls throw spray and mist. The pond is in view from the ford (looking down the
+  river); above it on the climb the ridge is gone, the land drops away behind open rails, but from the driver's seat
+  the road's own edge still hides water that far below (a lookout is an idea for later). Physics water at the ford stays 12 mm deep (his
   0.2 g rule). Land shaped by tools/edges/shape_land.mjs (waterway.js), ground maps by
   tools/water/paint_water_ground.mjs.
 

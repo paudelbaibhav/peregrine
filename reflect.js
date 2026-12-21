@@ -9,6 +9,15 @@
 import * as THREE from 'three';
 import { wlUniforms } from './worldlight.js';
 
+// Dec 21 (his report: the car goes black at the city's end): a single pixel that comes out as not-a-number or past
+// half-float range in any material (a sun glint on wet paving, a degenerate normal) used to reach the car's cube
+// map, where the prefilter spreads it over the whole picture before the guard below can drop it, leaving the car
+// with no reflection and no sky light. Every built-in material now writes a clean, finite colour instead (the same
+// cap the guard uses), so nothing bad reaches the capture in the first place.
+if (!THREE.ShaderChunk.opaque_fragment.includes('pgFinite')) THREE.ShaderChunk.opaque_fragment += `
+  { /* pgFinite */ vec3 pgC = gl_FragColor.rgb; if (any(isnan(pgC)) || any(isinf(pgC))) pgC = vec3(0.0); gl_FragColor.rgb = clamp(pgC, 0.0, 6e4); }`;
+
+
 export const REFLECT = { carFaces: 1, carSize: 128, carNear: 0.25, carFar: 3000, carLift: 0.9, waterSize: 256 };
 
 // materials that bring their own reflection: no height-map light on them (worldlight.js WL_OWN_ENV)

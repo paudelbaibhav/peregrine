@@ -13,6 +13,8 @@
 // - clumps and clearings, never an even spread: a slow noise sets the density;
 // - species by part of the lap: chir pine and broadleaf on the mountain, broadleaf and bushes by the river,
 //   a few broadleaf trees out in the fields round the city.
+import { makeFillPlan } from './fill.js';
+import { riverPath } from './trackmesh.js';
 import { makeWaterway, WATERWAY } from './waterway.js';
 
 export const CELL = 48;          // m, one cell of trees
@@ -26,6 +28,25 @@ export const FAR_LIMIT = 900;
 // close the view and stand as the barrier, right up to the river, where it thins out again before the mountain.
 // Metres round the lap: young trees from `from`, full jungle from `full`, thinning from `thin`, gone into the river's
 // own woods by `to`. In the jungle the trees come right up to the line of the forest edge (edges.js SETPIECES).
+// Dec 21 (more species, from the models in the repo): each tree model grows in a few forms that read as different
+// species of the Nepal mid-hills, chosen by where it stands (fixed by its place, so the same every lap):
+//   broadleaf: as modelled (a mixed broadleaf), tall and narrow with a dark crown (sal, in the jungle and by the
+//     river), low and wide with a fresh light crown (peepal and banyan, by villages and in clearings)
+//   pine: as modelled (chir pine), slender and blue-green (blue pine, higher on the mountain)
+//   bush: as modelled, or a taller, darker shrub
+// sy: height share, sxz: crown spread share, tint: leaf colour share (multiplied into each tree's own colour)
+export const SPECIES = {
+  broad: [{ name: 'broadleaf', w: 1 }, { name: 'sal', w: 1, sy: 1.32, sxz: 0.82, tint: [0.82, 0.92, 0.78], river: 2.2 }, { name: 'peepal', w: 0.6, sy: 0.88, sxz: 1.3, tint: [1.02, 1.06, 0.86], river: 1.2 }],
+  pine: [{ name: 'chir', w: 1 }, { name: 'blue pine', w: 0.8, sy: 1.18, sxz: 0.78, tint: [0.8, 0.9, 1.0], mountain: 1.6 }],
+  bush: [{ name: 'shrub', w: 1 }, { name: 'tall shrub', w: 0.6, sy: 1.35, sxz: 0.9, tint: [0.85, 0.9, 0.82] }],
+};
+export function speciesForm(kind, x, y, section, jg = 0) {
+  const L = SPECIES[kind]; if (!L) return {};
+  const ws = L.map((f) => f.w * (section === 'river' ? (f.river || 1) * (jg > 0.3 ? 1 : 0.8) : section === 'mountain' ? (f.mountain || 1) : 1));
+  let r = (hash2(Math.floor(x * 4), Math.floor(y * 4), 77) / 4294967296) * ws.reduce((a, b) => a + b, 0), k = 0;
+  while (k < L.length - 1 && r >= ws[k]) { r -= ws[k]; k++; }
+  const f = L[k]; return f.sy ? { sy: f.sy, sxz: f.sxz, tint: f.tint, species: f.name } : { species: f.name };
+}
 export const UNDER = { spacing: 2.6, density: 0.85, clear: 1.6 };   // the jungle's undergrowth (Dec 21)
 export const POND_VIEWS = [1672, 1702, 1732, 1762, 1792, 1822];   // lap points on the climb that look down on the pond
 export const JUNGLE = { from: 690, full: 905, thin: 1120, to: 1230, density: 1.6, clear: 2.4, young: 0.55 };
@@ -158,8 +179,26 @@ export function edgeRow(track) {
   }
   rowCache.set(track, byCell); return byCell;
 }
+// Dec 21: the big shade tree of each chautari (fill.js), standing through the middle of its platform, by cell
+const markCache = new WeakMap();
+function landmarkTrees(world) {
+  if (!world.track || !world.heightAt) return new Map();
+  if (markCache.has(world.track)) return markCache.get(world.track);
+  const by = new Map();
+  try {
+    for (const p of makeFillPlan(world.track, world.heightAt, riverPath(world.track))) if (p.tree) {
+      const key = Math.floor(p.x / CELL) + ',' + Math.floor(p.y / CELL);
+      (by.get(key) || by.set(key, []).get(key)).push(p);
+    }
+  } catch { /* no fill plan here (a test world without the land): no landmark trees */ }
+  markCache.set(world.track, by); return by;
+}
 export function cellTrees(world, ci, cj, seed = 1) {
   const out = [], R = rng(hash2(ci, cj, seed));
+  for (const p of landmarkTrees(world).get(ci + ',' + cj) || []) {
+    const list = world.variants.broad; if (!list || !list.length) continue;
+    out.push({ x: p.x, y: p.y, z: world.heightAt(p.x, p.y), yaw: p.yaw, scale: 1.75, kind: 'broad', v: Math.floor((p.x * 7 + p.y * 3) % list.length + list.length) % list.length, landmark: true });
+  }
   if (world.track) for (const t of edgeRow(world.track).get(ci + ',' + cj) || []) {
     if (world.inHouse && world.inHouse(t.x, t.y)) continue;
     const kind = t.h1 < 0.72 ? 'broad' : t.h1 < 0.9 ? 'pine' : 'bush', list = world.variants[kind]; if (!list || !list.length) continue;
@@ -206,7 +245,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
     const list = world.variants[kind];
     // past the gate the trees are young (smaller), growing to full size as the jungle closes in
     const young = road.section === 'river' && road.p && road.p.s < JUNGLE.full + 60 ? JUNGLE.young + (1 - JUNGLE.young) * smooth(JUNGLE.from, JUNGLE.full + 60, road.p.s) : 1;
-    out.push({ x, y, z: h(x, y), yaw, scale: (kind === 'bush' ? 0.7 + 0.5 * (sc - 0.7) / 0.6 : sc) * young, kind, v: Math.floor(vr * list.length) });
+    out.push({ x, y, z: h(x, y), yaw, scale: (kind === 'bush' ? 0.7 + 0.5 * (sc - 0.7) / 0.6 : sc) * young, kind, v: Math.floor(vr * list.length), ...speciesForm(kind, x, y, road.section, jg) });
   }
   // Dec 21 (his drive: "many trees, not a jungle; make it hard to see through"): in the jungle a second, crowded
   // storey under and between the trees: bushes and young trees on a grid twice as fine, of mixed sizes, packed
@@ -229,7 +268,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
         const kind = pick < 0.72 ? 'bush' : 'broad', list = world.variants[kind]; if (!list || !list.length) continue;
         if (road.edge < clearFor(road, kind)) continue;
         const scale = kind === 'bush' ? 0.75 + 0.9 * sc : 0.35 + 0.35 * sc;   // shrubs of every size, saplings under the canopy
-        out.push({ x, y, z: world.heightAt(x, y), yaw, scale, kind, v: Math.floor(vr * list.length), under: true });
+        out.push({ x, y, z: world.heightAt(x, y), yaw, scale, kind, v: Math.floor(vr * list.length), under: true, ...speciesForm(kind, x, y, 'river', jg) });
       }
     }
   }
