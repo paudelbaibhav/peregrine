@@ -51,3 +51,30 @@ shaping never feeds back). Only raised, only from 5.7 m behind the line (check i
 - Curve signs stand past the boundary (signs.js), far out where the ground is open: to move with the fill steps.
 - Lap check for cutting a corner across open ground: not added yet.
 - A rail on a curve shows up to 6 cm of overshoot in the wall-hold measure (it did before this step too).
+
+## Step 11: the far world and the sky (farworld.js, clouds.js)
+- The baked land is about 3 x 3 km. Past it the valley used to end on a flat grey floor. Now a ring of mid-hills
+  closes it in all round, out to 30 km: ridged, domain-warped noise, crests about 1.1 km over the valley floor at
+  6-15 km (as round the Kathmandu valley), 60 % lower to the north so the snow range shows over them. It starts 18 m
+  inside the land's edge, 1.5 m under it, and blends in over 1.4 km (test/farworld.mjs: no seam, no cliff).
+  Vertex colours: forest on shaded and steep slopes, harvested terraces and dry grass on the sunny ones, rock where
+  steep. 660 village houses in 22 clusters on the gentle spurs, 2-11 km out, standing on the mesh's own surface.
+- The snow range replaces the old sawtooth ridge: 160 km wide, 34-72 km north, a crest envelope with ridged peaks
+  and four great massifs (tops about 8400 m above the sea), snow above about 4800 m except on faces steeper than
+  about 30-45 degrees, south faces barer. From the loop's top the peaks stand at 7.9 degrees, the rim at 4.
+- Clouds: fair-weather cumulus in a layer 1.65-2.9 km over the valley, marched from the eye (the 2.5D form of the
+  Horizon Zero Dawn clouds: coverage map, height profile, detail erosion, Beer's law towards the sun, powder,
+  two-lobe phase, sky light from above), fading into the same haze colour as the land. A dome 30 km out drawn after
+  the solid world, so the land hides it for free. The sky's painted wisps are switched off when these are on.
+- ?far=old brings the old ridge back, ?clouds=off the old wisps, ?clouds=0.5 sets the coverage.
+- Not done: cloud shadows on the land; clouds don't block the sun shafts (they write no depth).
+
+## Step 13: quality settings (quality.js)
+- Four settings, Low, Medium, High (default) and Ultra: ?q=low or the O key (next setting, saved, the page reloads).
+  Each fixes at load the most pixels per CSS pixel, the shadow map, MSAA, cloud steps, ambient occlusion, sun shafts
+  and (Low) 1024 textures. Trees, houses and edges are the same in every setting: the resolution drops first.
+- While driving, the resolution moves between the setting's lowest and highest share to hold 60 fps: down 10 % after
+  a second of long frames, up 5 % after four seconds with room; a single hitch never moves it. ?adapt=off fixes it.
+  The fps line shows the setting and the resolution.
+- The laptop check (60 fps on High at the worst spot) has to be done on his laptop: the cloud machine has no
+  graphics card to time it.

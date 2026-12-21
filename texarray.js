@@ -69,7 +69,7 @@ function compressedArray(perLayer, size, format) {
 export async function packedArrays(albUrls, nrmUrls, size, renderer, label = 'textures') {
   const S = size, H = S >> 1;
   const can = renderer && renderer.extensions.has('WEBGL_compressed_texture_s3tc') && renderer.extensions.has('EXT_texture_compression_rgtc');
-  const plain = !can || S < 2048 || new URLSearchParams(location.search).get('tex') === '1024';
+  const plain = !can || S < 2048 || new URLSearchParams(location.search).get('tex') === '1024' || globalThis.PEREGRINE_TEX_1024 === true;
   const [albPx, nrmPx] = await Promise.all([Promise.all(albUrls.map((u) => loadPixels(u, S))), Promise.all(nrmUrls.map((u) => loadPixels(u, S)))]);
   const hao = arrayFrom(nrmPx.map((p) => halfTwo(p, S, 2, 3)), H, THREE.RGFormat, 2);
   if (plain) {

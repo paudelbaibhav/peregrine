@@ -4,7 +4,7 @@
 // Exit code 0 = every case passed. GitHub runs this on every push (.github/workflows/physics.yml).
 import { spawnSync } from 'child_process';
 const car = process.argv[2] || 'cars/mx5_nd2.js';
-const files = ['test/check.mjs', 'test/awd.mjs', 'test/edge.mjs', 'test/physics_edge.mjs', 'test/feel.mjs', 'test/lap.mjs', 'test/track.mjs', 'test/terrain.mjs', 'test/vegetation.mjs', 'test/vegstream.mjs', 'test/solids.mjs', 'test/road.mjs', 'test/ride.mjs', 'test/water.mjs', 'test/camera.mjs', 'test/minimap.mjs', 'test/houses.mjs', 'test/drawpose.mjs', 'test/camfeel.mjs', 'test/wheelblur.mjs', 'test/laps.mjs', 'test/vfx.mjs', 'test/envfx.mjs', 'test/cockpit.mjs', 'test/drops.mjs', 'test/crash.mjs', 'test/bcpack.mjs', 'test/props.mjs', 'test/edges.mjs'];
+const files = ['test/check.mjs', 'test/awd.mjs', 'test/edge.mjs', 'test/physics_edge.mjs', 'test/feel.mjs', 'test/lap.mjs', 'test/track.mjs', 'test/terrain.mjs', 'test/vegetation.mjs', 'test/vegstream.mjs', 'test/solids.mjs', 'test/road.mjs', 'test/ride.mjs', 'test/water.mjs', 'test/camera.mjs', 'test/minimap.mjs', 'test/houses.mjs', 'test/drawpose.mjs', 'test/camfeel.mjs', 'test/wheelblur.mjs', 'test/laps.mjs', 'test/vfx.mjs', 'test/envfx.mjs', 'test/cockpit.mjs', 'test/drops.mjs', 'test/crash.mjs', 'test/bcpack.mjs', 'test/props.mjs', 'test/edges.mjs', 'test/farworld.mjs'];
 let pass = 0, fail = 0;
 for (const f of files) {
   const r = spawnSync(process.execPath, [f], { env: { ...process.env, CAR: car }, encoding: 'utf8' });

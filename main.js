@@ -13,7 +13,7 @@ import { createPost, useAlphaToCoverage, POST, GRADES, setBlurMode } from './pos
 import { createFeel, stepFeel, FEEL } from './camfeel.js';
 import { createLaps, stepLaps, startLaps, cancelLaps, holding, revHeld, fmtLap } from './laps.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
-import { createLight } from './light.js';
+import { createLight, LOOK } from './light.js';
 import { TIME } from './sun.js';
 import { makeViews } from './views.js';
 import { loadBakedTerrain } from './terrain.js';
@@ -42,6 +42,9 @@ const hazeUniformsDebug = (n) => { wlUniforms.wlDebug.value = n; };
 import { createSSAO } from './ssao.js';
 import { createReflections, REFLECT } from './reflect.js';
 import { CELL, FAR_LIMIT, cellTrees } from './vegplace.js';
+import { buildFarWorld } from './farworld.js';
+import { createClouds, CLOUDS } from './clouds.js';
+import { QUALITY, pickQuality, nextQuality, makeAdapter } from './quality.js';
 
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
 
@@ -51,10 +54,14 @@ const params = new URLSearchParams(location.search);
 // the old roadster (cars/mx5_nd2.js, car_v3.glb) stays in the physics checks but is not loaded.
 const SPEC = SABRE_WRS, CAR_MODEL = './sabre_wrs_v1.glb';
 const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
+// step 13: the quality setting (quality.js): what is fixed at load comes from it; while driving only the resolution moves
+const QNAME = pickQuality(params), QP = QUALITY[QNAME];
+LOOK.shadow.mapSize = QP.shadow; POST.msaa = QP.msaa; CLOUDS.steps = QP.clouds; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
+const adapter = makeAdapter(QP, { dpr: devicePixelRatio, on: !SHOT && params.get('adapt') !== 'off' });
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
 const POST_ON = params.get('post') !== 'off' && !params.get('pass');
 const renderer = new THREE.WebGLRenderer({ antialias: !POST_ON, preserveDrawingBuffer: !!SHOT });
-renderer.setPixelRatio(SHOT ? 1 : Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(SHOT ? 1 : adapter.ratio());
 renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 
@@ -65,6 +72,8 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 const light = createLight(renderer, scene, params.get('hour') ? { time: { ...TIME, hour: +params.get('hour') } } : {});
+// step 11 of the whole-map plan: fair-weather cumulus in a real layer over the valley (clouds.js); ?clouds=off
+const clouds = createClouds({ scene, light, params });
 
 // ---------- track v1 in grey (track.js = the shape and the physics of the ground, trackmesh.js = its grey geometry) ----------
 const track = makeTrack();
@@ -75,6 +84,10 @@ if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 // step 3 of the whole-map plan: past the verge the car drives on the baked land itself (ground.js), not the road's lean
 if (baked) track.ground = baked.ground;
+// step 11 of the whole-map plan: the valley closed in by the mid-hills, villages on them, and the snow range to the north
+// (farworld.js); ?far=old keeps the old sawtooth ridge
+const farWorld = baked && params.get('far') !== 'old' ? buildFarWorld({ meta: baked.meta, heightAt: baked.heightAt, BASE }) : null;
+if (farWorld) scene.add(farWorld.group);
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
 // layer 6: the city's Newari houses (houses/, made in Blender), standing on the city's wall line; ?houses=off shows the old walls
 const houses = baked && params.get('road') !== 'grey' && params.get('houses') !== 'off' ? await loadHouses({ scene, track, heightAt: baked.heightAt, renderer }) : null;
@@ -90,6 +103,7 @@ const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1
 const ROAD5 = baked && params.get('road') !== 'grey';
 for (const p of world.parts) {
   if (baked && /^terrain/.test(p.name)) continue;      // the baked land replaces the grey hills
+  if (farWorld && p.name === 'himalayas') continue;    // farworld.js draws the snow range
   if (ROAD5 && /^(road|verge-|wall-)/.test(p.name)) continue;   // layer 5 draws these (same shapes, same wall line)
   if (ROAD5 && p.name === 'water' && params.get('water') !== 'grey') continue;   // layer 7 draws the river (watermat.js)
   const geo = new THREE.BufferGeometry();
@@ -181,7 +195,7 @@ if (POLISH) {
   worldLight = createWorldLight({ renderer, light, map });
   ssao = createSSAO(renderer);
   ssao.setSkip(scene.children.filter((o) => o === light.sky || /^tree-.*(leaves|far|card)|^tree-grass|^water-|^fx-|^envfx-/.test(o.name)));
-  if (['depth', 'ground', 'road', 'houses'].includes(params.get('pass'))) ssao.state.on = false;
+  if (!QP.ssao || ['depth', 'ground', 'road', 'houses'].includes(params.get('pass'))) ssao.state.on = false;
   if (params.get('carfaces')) REFLECT.carFaces = Math.max(1, Math.min(6, +params.get('carfaces')));
   reflections = createReflections({ renderer, scene, light });
   reflections.setSkip(scene.children.filter((o) => /^tree-grass|^water-spray|^fx-|^envfx-/.test(o.name)));
@@ -197,6 +211,7 @@ window.__worldLight = worldLight; window.__ssao = ssao; window.__reflections = r
 // ---------- polish, post-processing (post.js): bloom, sun glare, motion blur, AgX, colour grade, vignette, grain ----------
 const post = POST_ON ? createPost(renderer, { light }) : null;
 if (post && parts) post.setParticles(parts);
+if (!QP.shafts) POST.shafts.on = false;
 if (params.get('grade') != null) POST.grade = Math.max(0, Math.min(GRADES.length - 1, +params.get('grade')));
 if (['long', 'short', 'off'].includes(params.get('blur'))) setBlurMode(params.get('blur'));
 if (params.get('shake') != null) FEEL.shake = Math.max(0, +params.get('shake'));
@@ -206,7 +221,7 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
+const GAME_KEYS = ['KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
@@ -221,6 +236,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') pressedOnce.mode = true;
   if (e.code === 'KeyT') pressedOnce.dsc = true;
   if (e.code === 'KeyF') toggleGameMode();
+  if (e.code === 'KeyO') { const n = nextQuality(QNAME); postNote.text = `quality: ${n} (reloading)`; postNote.t = 3; setTimeout(() => location.reload(), 700); }
   if (e.code === 'KeyN' && miniMap) miniMap.toggle();
   if (e.code === 'KeyV') { camMode = camMode === 'chase' ? 'cockpit' : 'chase'; if (post) post.cut(); postNote.text = camMode === 'chase' ? 'camera: chase' : 'camera: first person'; postNote.t = 2; }
   if (e.code === 'Enter' || e.code === 'NumpadEnter') pressedOnce.lapMode = true;   // time lap mode on / off (laps.js)
@@ -495,10 +511,11 @@ miniMap = SHOT || params.get('map') === 'off' ? null : createMiniMap(track, STAR
 // ---------- frame-rate counter (top right): frames drawn per second, and the slowest frame in that second ----------
 const fpsMeter = { frames: 0, since: performance.now(), worst: 0 };
 function countFrame(now, dtMs) {
+  if (!SHOT) { const r = (adapter.tick(dtMs), adapter.ratio()); if (Math.abs(renderer.getPixelRatio() - r) > 1e-3) renderer.setPixelRatio(r); }
   fpsMeter.frames++; fpsMeter.worst = Math.max(fpsMeter.worst, dtMs);
   const span = now - fpsMeter.since;
   if (span < 500) return;
-  $('fps').textContent = `${Math.round(fpsMeter.frames * 1000 / span)} fps · slowest ${Math.round(fpsMeter.worst)} ms`;
+  $('fps').textContent = `${Math.round(fpsMeter.frames * 1000 / span)} fps · slowest ${Math.round(fpsMeter.worst)} ms · ${QNAME} · ${Math.round(adapter.st.scale * 100)}% res`;
   fpsMeter.frames = 0; fpsMeter.since = now; fpsMeter.worst = 0;
 }
 
@@ -619,7 +636,7 @@ function frame(now) {
     if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
     if (props) props.update(0, null, camera);
     if (water) water.update(100);
-    light.update(camera, 100);
+    light.update(camera, 100); if (clouds) clouds.update(camera, 100);
     drawFrame();
     if (model && ++shotFrames === 4) window.__shotReady = true;
     requestAnimationFrame(frame);
@@ -659,7 +676,7 @@ function frame(now) {
   if (props) props.update(dt, pose, camera);
   if (water) water.update(now / 1000);
   updateEffects(dt);
-  light.update(camera, now / 1000);
+  light.update(camera, now / 1000); if (clouds) clouds.update(camera, now / 1000);
   postNote.t -= dt;
   hud();
   lapHud(dt);

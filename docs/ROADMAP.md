@@ -37,8 +37,9 @@ Track each finished item here (what was done, branch, commit).
   the land (EDGES_NOTES.md), the car drives on the real land past the shoulder, ground and road textures are 2048
   webp compressed on the card (BC3/BC5), rock and wall kit and boulder lines are in, land is shaped behind walls.
   Also in: light shafts (H), a longer camera lens (C, or ?lens=long), a "mountain contrast" grade.
-  Left: steps 7-9 (farmhouses and set pieces, needs batch C), 10 (forest species), 11 (cloud sky and valley rim),
-  12-13 (quality settings and the laptop check).
+  Steps 11 (hills round the valley, far villages, snow range, cumulus sky) and 13 (four quality settings, O key,
+  adaptive resolution) are in too (EDGES_NOTES.md). Left: steps 7-9 (farmhouses and set pieces, needs batch C),
+  10 (forest species), 12 (look pass with him) and the laptop check of 13.
 
 ### 2. Cars
 - Car modelling: add more cars, each with its own physics.
