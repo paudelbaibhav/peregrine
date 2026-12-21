@@ -17,11 +17,12 @@ everything up to the combined crash and effects build).
 - **Track route:** 4.45 km, 20 turns: start straight, city, river ford, ridge climb, switchbacks, the drop, valley hairpin.
 - **Terrain and ground textures:** our Blender terrain add-on (land and erosion), five baked grounds, his Poly Haven
   photo textures mixed in random patches.
-- **Natural environment:** trees that swap smoothly from flat card to full tree, grass tufts out to 80 m, stones and pebbles.
+- **Natural environment:** trees that swap smoothly from flat card to full tree (full trees to 150 m since Dec 21), grass tufts
+  out to 140 m, stones and pebbles, a jungle from the city gate to the river (section 5).
 - **Track features:** road (surfaces per part, lines, kerbs, rails, banners, curve signs, road feel); city (Newari house
   kit, pagodas, temple square); river crossing (about 100 m of flowing water with ripples and reflections, water drag on the tyres); since Dec 21 a 10 m
-  waterfall upstream, the ford an old wooden bridge half drowned by the river, a 1.1 ha pond in a meadow downstream
-  (WATER_NOTES.md).
+  waterfall upstream on the right, a natural ford (no road or bridge: the car drives through shallow water over a
+  gravel bar), a pond downstream on the left, in view from the climb (WATER_NOTES.md, section 5).
 ### Lighting
 - **Sun and sky:** Bhaktapur sun at 2:15 PM, physical sky.
 - **Shadows:** soft near shadows, far hill and house shade.
@@ -62,3 +63,83 @@ everything up to the combined crash and effects build).
 - Spray, rings, mist, body wash, water drops; a bow and rooster tail in the deeper water; the waterfall's spray and mist.
 ### World effects
 - Prayer flags, pigeons, birds, leaves, rock slides, heat shimmer, one shared wind.
+
+## 5. Environment round, Dec 21: the recipe for the next track
+The whole map from the city gate over the river and the mountain, rebuilt from his drives in one day. Follow these
+steps in this order on a new track and it comes out right the first time. Everything named here is on
+`claude/project-thread-zerpox`; the notes files (EDGES_NOTES, WATER_NOTES, POST_NOTES, VEGETATION_NOTES) have the detail.
+
+### What he wants (his words, kept)
+- Hyper-real, the best version first: no rough first version, no placeholders. Frame rate comes later.
+- Nothing invisible: every place the car stops must show a real thing (trees, boulders, fences, walls, banks).
+- Natural, not straight: no straight water edges, no slabs, no square shapes, no ruler lines in the land.
+- Random and alive, never a loop you can learn: birds, leaves, plane, dust, gusts, at random times and places.
+- Small frequent pushes he can play while you build, each with the pull command and a one-line list of what's new.
+- He rejected (don't bring back): pointy rock pillars and box-shaped rock walls; stones in front of the jungle's
+  trees; rolling boulders and rock slides; the road and bridge at the river (he drives through the water); a thin
+  straight water sheet on the road; dark slopes; a pond you can't see from the road.
+
+### The steps, in order
+1. **Shimmer first** (post.js, specaa.js): TAA (Halton jitter, closest-depth reprojection, YCoCg variance clip,
+   feedback 0.9, 0.75 moving, sharpen 0.2), specular AA (variance added to roughness, sigma2 0.5, kappa 0.22), 16x
+   anisotropic filtering everywhere, water detail faded by pixel footprint. K toggles it.
+2. **The boundary plan from the land** (edges.js, tools/edges/make_edge_plan.mjs): uphill = rock wall close in,
+   downhill = rail or stone parapet turn about every 120 m, open ground only 4.5-7.5 m wide (wider read as an
+   invisible wall). No rock face where the land falls away behind it; no rock run shorter than 22 m; short rails
+   between rock runs on rising land become rock (no notches). Set pieces (fences, markets, ditches, jungle) by s.
+3. **Shape the land after the plan** (tools/edges/shape_land.mjs): raise behind walls (the hill keeps climbing,
+   capped at 38 m), cut valley drops behind rails starting 3.5 m past the deepest boundary within 10 m and never under
+   the drawn shoulder, ditches kept clear of the shoulder, a final guard that puts back anything in front of a
+   boundary. Then always re-run, in order: shape_land, tools/water/paint_water_ground.mjs, tools/fill/make_fields.mjs.
+4. **Rock walls as their own mesh** (rockwall.js): noise-displaced strata, joints and blocks, leaning back, the top
+   rounding into the hill, ends sinking into the land. Never a swept box profile.
+5. **Ground colour by the land's own rules** (terrain.js): height above the valley floor, sun-facing (south) dry
+   gold, shade-facing (north) darker green, wet and low lush, steep bare rock, scree high up, broad patches. Tints
+   change hue only, never brightness (darkening made the second half read black).
+6. **Trees and grass** (vegplace.js, vegetation.js, vegstream.js, grass.js): full trees out to 150 m, 30 m
+   hysteresis, 0.8 s dissolve (no pop); leaves flutter per card and branches nod on top of the trunk sway; gusts as
+   bands you see cross the grass into the trees; grass from 1.2 m past the road edge out to 140 m. Jungle = a
+   tree row right behind the boundary as its edge (no stones), a second storey of shrubs and saplings on a 2.6 m grid,
+   denser canopy; thinning toward water, never stopping dead. Keep sightlines (vistas) to the things he must see.
+7. **Water as one body** (waterway.js, water.js, watermat.js): one river strip from the falls to the pond with no
+   gap at the road; a ford is a riffled gravel bar a hand under the river's level, the road fraying into gravel over
+   its last 24 m, the channel cut right up to the bar with wandering banks; ripples and froth where it runs thin and
+   quick; round irregular pools; ragged thin-water edges. Physics water at the ford stays 12 mm (his 0.2 g rule).
+8. **Set dressing**: signs never inside rock (moved to the other side or earlier); poles at house corners, never
+   through a house; gates, markets, fences, cottages thinning out; outcrop clusters and small houses along the whole
+   mountain, not only its first half.
+9. **Ambient life** (envfx_sim.js, ambient.js): wandering birds, leaves lying and falling, a small plane now and
+   then, dust devils on dry ground, butterflies, sun glare; all at random (exponential waits), all reading the one
+   shared wind (wind.js).
+
+### The checks that keep it right (run `node test/all.mjs` and `node test/all.mjs cars/sabre_wrs.js`)
+- edges 340: something visible stands on every metre of every boundary (no invisible walls).
+- road 96c: no sign inside a rock wall. road 96: no cut face over a drop.
+- edges 333/335: open ground drivable, shoulder without a step. terrain: land only shaped behind boundaries.
+- vegetation, vegstream, solids: trees out of the clear band and the walls, streaming with no pop at speed.
+- water: the falls, pool, pond and flow; envfx: leaves, birds, slides off.
+
+### Pitfalls hit this round (and the fix)
+- Trees popping and changing colour: switch distance too near, dissolve too short. Fix: 150 m, 30 m hysteresis.
+- Invisible walls: boundaries 12-22 m out over bare ground, and the barrier line across the water after the bridge
+  went. Fix: 4.5-7.5 m open ground, river boulders on the line, test 340.
+- Straight water: separate road-water sheet and a gap in the river strip at the road; square pool grids. Fix: one
+  strip, ring-shaped pools, ragged thin-water edges, the bar under the river.
+- Signs inside rock after the rock walls came in. Fix: rock-aware sign placement and a test.
+- Boulders reaching the road (and he disliked the animation): removed altogether.
+- Dark slopes: colour tints that darkened. Fix: hue-only tints.
+- Renders: rebuild the land only when no screenshot batch is loading files, or the batch fails ("Failed to fetch").
+
+### Textures at the end of the round (Dec 21)
+- In use, packed at 2048 from his 4K sets and compressed on the card (4096 would cost about 4x the graphics memory):
+  batch A all 10 (clay_roof_tiles, asphalt_02, asphalt_04, worn_asphalt, floor_klinkers_01, recycled_brick_floor,
+  slate_floor_03, coral_gravel, gravel_floor, gravel_ground_01); batch C 11 of 12; the rock, wall and boulder sets
+  (rock_face_03, cliff_side, rock_wall_09, rock_pitted_mossy, stacked_stone_wall, rustic_stone_wall_02,
+  rock_embedded_concrete_wall, concrete_wall_008, withered_grass, the namaqualand boulders and the rest); the ground
+  packs from claude/textures-raw (mountainside, rocky_terrain_03, aerial_grass_rock, ganges_river_pebbles,
+  sandy_gravel_02, herringbone_pavement_02).
+- Missing: dead_tree_trunk_02 (batch C).
+- In the repo but not used yet (candidates for the next round, he approved the look as it is): bark_brown_02,
+  brown_mud_rocks_01, coast_sand_04, coast_sand_rocks_02, damp_sand, forest_ground_04 (a jungle floor),
+  marble_cliff_04, rock_wall_13, rocks_ground_02, rocks_ground_05, rocks_ground_06, rocky_trail in 4k/;
+  aerial_rocks_02 and stone_alley_02 on claude/textures-raw.

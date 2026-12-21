@@ -50,6 +50,10 @@ Track each finished item here (what was done, branch, commit).
   Left for his laptop look: the fall's height and width, the deck's water depth (12 mm, bounded by his 0.2 g), the
   pond's size, any 4K water textures he wants (WATER_NOTES.md lists the downloads).
 
+- Environment round, Dec 21 (his drives, one day, five pushes): the whole map from the city gate to the mountains
+  rebuilt to his notes; the recipe for the next track, his rejections and the pitfalls are in OUTLINE.md section 5.
+  Environment section closed by him; left for a later round: sky, Himalayas, far views, distant towns and clouds.
+
 ### 2. Cars
 - Car modelling: add more cars, each with its own physics.
 - Every car's physics tracked and labelled in the physics checklist, like the Sabre WRS and MX-5 today.
