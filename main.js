@@ -17,6 +17,7 @@ import { createLight } from './light.js';
 import { TIME } from './sun.js';
 import { makeViews } from './views.js';
 import { loadBakedTerrain } from './terrain.js';
+import { loadEdgeKit } from './edgekitmat.js';
 import { loadVegetation } from './vegetation.js';
 import { makeSolids } from './solids.js';
 import { loadRoad } from './roadmat.js';
@@ -69,9 +70,11 @@ const light = createLight(renderer, scene, params.get('hour') ? { time: { ...TIM
 const track = makeTrack();
 const world = buildTrackMesh(track);
 // layer 3: the land made in Blender (terrain/, from the Peregrine Terrain add-on); ?terrain=grey shows the old grey hills
-const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain('./terrain/');
+const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain('./terrain/', { renderer });
 if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
+// step 3 of the whole-map plan: past the verge the car drives on the baked land itself (ground.js), not the road's lean
+if (baked) track.ground = baked.ground;
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
 // layer 6: the city's Newari houses (houses/, made in Blender), standing on the city's wall line; ?houses=off shows the old walls
 const houses = baked && params.get('road') !== 'grey' && params.get('houses') !== 'off' ? await loadHouses({ scene, track, heightAt: baked.heightAt, renderer }) : null;
@@ -105,7 +108,10 @@ for (const p of world.parts) {
   mesh.receiveShadow = !p.noFog; mesh.castShadow = !p.noFog && !/^(road|verge|start|water)/.test(p.name);
   scene.add(mesh);
 }
-const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? houses.plan.cover : null }) : null;
+const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? houses.plan.cover : null, renderer }) : null;
+// step 6 of the whole-map plan: boulder lines from his scanned boulders where the boundary plan puts boulders, the forest
+// edge and the river's bank (edgekit.js, edgekitmat.js); ?kit=off leaves them out
+const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKit({ scene, track, renderer }) : null;
 window.__road = road5;
 // layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js); the spray from the
 // tyres is now an effect (carfx.js, particles.js); ?water=grey shows the old grey ribbon
@@ -200,7 +206,7 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
+const GAME_KEYS = ['KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
@@ -219,6 +225,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyV') { camMode = camMode === 'chase' ? 'cockpit' : 'chase'; if (post) post.cut(); postNote.text = camMode === 'chase' ? 'camera: chase' : 'camera: first person'; postNote.t = 2; }
   if (e.code === 'Enter' || e.code === 'NumpadEnter') pressedOnce.lapMode = true;   // time lap mode on / off (laps.js)
   if (e.code === 'KeyB' && post) { setBlurMode({ long: 'short', short: 'off', off: 'long' }[POST.blur.mode]); postNote.text = `motion blur ${POST.blur.mode}`; postNote.t = 2; }
+  if (e.code === 'KeyH' && post) { POST.shafts.on = !POST.shafts.on; postNote.text = `light shafts ${POST.shafts.on ? 'on' : 'off'}`; postNote.t = 2; }
+  if (e.code === 'KeyC') { camLens = camLens === 'classic' ? 'long' : 'classic'; postNote.text = camLens === 'long' ? 'camera: long lens (closer, lower)' : 'camera: classic'; postNote.t = 2; }
   if (e.code === 'KeyG' && post) { POST.grade = (POST.grade + 1) % GRADES.length; postNote.text = `colour: ${GRADES[POST.grade].name}`; postNote.t = 2.5; }
 });
 addEventListener('keyup', (e) => held.delete(e.code));
@@ -409,20 +417,24 @@ function placeModel(dt) {
 let camYaw = pose.yaw;
 const camPos = new THREE.Vector3(pose.x - 7 * Math.cos(camYaw), pose.z - BASE + 2.5, -pose.y + 7 * Math.sin(camYaw));
 let camMode = 'chase';   // V: 'chase' or 'cockpit' (the driver's eye, cockpit.js)
+// C: the classic chase camera (6.8 m back, 2.3 m up, 60-67 deg) or the look pass's long lens (the Strada study: 5.4 m back,
+// 2.1 m up, 11 degrees narrower: hills and trees look bigger, as through a longer lens); ?lens=long starts with it
+let camLens = params.get('lens') === 'long' ? 'long' : 'classic';
+const LENS = { classic: { back: 6.8, up: 2.3, fov: 0 }, long: { back: 5.4, up: 2.07, fov: -11 } };
 let camShare = 1;   // how much of its full distance the camera may use (camera.js: walls, hills, houses)
 const feel = createFeel();   // camfeel.js: wider view at speed, springy arm, shake from the road, engine, wind, hits
 let frameHit = 0;            // the hardest wall hit since the last frame (m/s)
 function moveCamera(dt) {
   camYaw += (pose.yaw - camYaw) * Math.min(1, dt * 3);
   const target = new THREE.Vector3(pose.x, pose.z - BASE + (pose.ride ? pose.ride.z : 0), -pose.y);   // the camera rides with the body
-  const behind = new THREE.Vector3(-Math.cos(camYaw), 0, Math.sin(camYaw)).multiplyScalar(6.8);
+  const behind = new THREE.Vector3(-Math.cos(camYaw), 0, Math.sin(camYaw)).multiplyScalar(LENS[camLens].back);
   const zu = pose.ride ? (pose.ride.zu[0] + pose.ride.zu[1] + pose.ride.zu[2] + pose.ride.zu[3]) / 4 : 0;
   const f = stepFeel(feel, { v: car.vx, ax: car.ax, ay: car.ay, rpm: car.rpm, redline: SPEC.redline, zu, hit: frameHit }, dt);
   frameHit = 0;
   // the springy arm: further back when accelerating, closer when braking, out to the side in corners
-  behind.multiplyScalar(1 - f.long / 6.8).add(new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)).multiplyScalar(f.lat));
+  behind.multiplyScalar(1 - f.long / LENS[camLens].back).add(new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)).multiplyScalar(f.lat));
   const want = target.clone().add(behind);
-  want.y = target.y + 2.3;
+  want.y = target.y + LENS[camLens].up;
   // never let the camera sink into a hill behind the car
   want.y = Math.max(want.y, heightAt(want.x, -want.z) - BASE + 1.0);
   camPos.lerp(want, Math.min(1, dt * 6));
@@ -435,7 +447,8 @@ function moveCamera(dt) {
   camera.lookAt(target.x, target.y + 0.9, target.z);
   // shake (after the walls check, a few millimetres to centimetres) and the view widening with speed
   camera.translateX(f.x); camera.translateY(f.y); camera.rotateZ(f.roll);
-  if (Math.abs(camera.fov - f.fov) > 1e-3) { camera.fov = f.fov; camera.updateProjectionMatrix(); }
+  const fov = f.fov + LENS[camLens].fov;
+  if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
   // first person: the driver's eye, riding with the body (the chase camera above keeps following, so V back is smooth)
   if (camMode === 'cockpit' && body) {
     body.updateWorldMatrix(true, false);
@@ -603,6 +616,7 @@ function frame(now) {
     camera.lookAt(...VIEW.cam.target);
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
     if (houses) houses.update(camera);
+    if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
     if (props) props.update(0, null, camera);
     if (water) water.update(100);
     light.update(camera, 100);
@@ -641,6 +655,7 @@ function frame(now) {
   moveCamera(dt);
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   if (houses) houses.update(camera);
+  if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
   if (props) props.update(dt, pose, camera);
   if (water) water.update(now / 1000);
   updateEffects(dt);

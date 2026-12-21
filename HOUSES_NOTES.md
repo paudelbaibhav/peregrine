@@ -30,8 +30,8 @@ wood for carved windows. Plan and research: `game-map/next-layers/1_CITY_BUILDIN
 
 ## Step 1 of the city plan: 4K textures (Dec 21, 2026)
 - His Poly Haven 4K sets are in `4k/` as zips (diff, nor_gl, rough). `pack_house_textures.py` reads them straight from
-  the zips and packs each layer at **2048** (was 1024 from the 2K sets). The brown roof's set (clay_roof_tiles) was
-  not in the push: that layer keeps its old 1024 set scaled up until the zip arrives, then rerun the script. The
+  the zips and packs each layer at **2048** (was 1024 from the 2K sets). The brown roof's set (clay_roof_tiles) came
+  with batch A of the whole-map plan and is now packed at 2048 too. The
   lattice keeps its 1024 Blender bake, scaled up.
 - Height is now integrated from each set's normal map (Frankot-Chellappa by FFT), not guessed from colour (light mortar
   used to read as raised). AO comes from that height. Download: about 38 MB of house textures (was 16 MB).

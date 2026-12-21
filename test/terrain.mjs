@@ -12,7 +12,9 @@ if (!fs.existsSync(dir + 'terrain.json')) { console.log('no baked terrain: skipp
 const meta = JSON.parse(fs.readFileSync(dir + 'terrain.json'));
 const f32 = (f) => new Float32Array(fs.readFileSync(dir + f).buffer.slice(0));
 const track = makeTrack(), T = makeTerrain(track);
-const N = meta.near, H = f32(N.file);
+// (step 4 of the whole-map plan: tools/edges/shape_land.mjs raises the land behind terrace walls and rock faces; the
+//  Blender bake as it came is kept as near.base, and that is what must match the game's road-owned ground)
+const N = meta.near, H = f32(N.base || N.file), shaped = f32(N.file);
 let worst = 0, cells = 0;
 for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
   const x = N.minX + i * N.step, y = N.minY + j * N.step, f = T.fieldsAt(x, y);
@@ -31,6 +33,23 @@ for (const q of track.points) for (const d of [-q.width / 2, 0, q.width / 2]) {
   over = Math.max(over, hb(x, y) - (q.h - d * Math.tan(q.bank) - BASE));
 }
 check('land stays under the road surface', over < 0.02, `highest ${(over * 100).toFixed(1)} cm above the road`);
+// shaping only ever raises land behind a boundary: never on the road, its verge or the open ground in front of it
+{
+  let bad = 0, up = 0;
+  for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
+    const k = j * N.nx + i; if (shaped[k] === H[k]) continue;
+    if (shaped[k] < H[k] - 1e-6) { bad++; continue; }
+    up++;
+    const x = N.minX + i * N.step, y = N.minY + j * N.step;
+    let worst = Infinity;
+    for (let m = 0; m < track.points.length; m += 2) { const q = track.points[m];
+      const d = -(x - q.x) * Math.sin(q.heading) + (y - q.y) * Math.cos(q.heading), al = (x - q.x) * Math.cos(q.heading) + (y - q.y) * Math.sin(q.heading);
+      if (Math.abs(al) > 2 || Math.abs(d) > 60) continue;
+      worst = Math.min(worst, Math.abs(d) - (d >= 0 ? q.wallL : q.wallR)); }
+    if (worst < 0) bad++;
+  }
+  check('shaped land only raised, and only behind a boundary', bad === 0, `${up} points raised, ${bad} out of place`);
+}
 const sum = meta.splat;
 check('ground maps cover the whole terrain', sum.minX <= meta.bounds.minX + 1e-6 && sum.minX + (sum.nx - 1) * sum.step >= meta.bounds.maxX - sum.step);
 console.log(`\nterrain: ${pass} passed, ${fail} failed`);

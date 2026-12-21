@@ -9,6 +9,8 @@
 // - a ragged edge where asphalt turns to gravel (T3), wet dark stones at the ford.
 // No new collision: road.js puts every edge face exactly on the wall line track.js already drives on.
 import * as THREE from 'three';
+import { packedArrays } from './texarray.js';
+import { loadEdgeTextures, EK_GLSL } from './edgekitmat.js';
 import { ROAD_TEX, VARIANT_OF, TEX_EXT, TILE, EDGE_KINDS, POST, BANNER, roadPlan, buildRoadSurface, buildEdges } from './road.js';
 
 async function loadPixels(url, size) {
@@ -59,7 +61,7 @@ float pgBand(float x, float c, float w) { float d = abs(x - c) - w * 0.5, fw = m
 // ---------------------------------------------------------------- the road and its shoulders
 function roadMaterial(tex, look) {
   const uniforms = {
-    rdAlb: { value: tex.alb }, rdNrm: { value: tex.nrm },
+    rdAlb: { value: tex.alb }, rdNrm: { value: tex.nrm }, rdHao: { value: tex.hao },
     rdTile: { value: ROAD_TEX.map((t) => TILE[t]) },
     rdLook: { value: look },     // x bump, y paint brightness, z wear, w debug
   };
@@ -76,7 +78,7 @@ vRdUv = rdUv; vRdRoad = rdRoad; vRdSurf = rdSurf; vRdTan = rdTan;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec2 vRdUv; varying vec4 vRdRoad; varying vec4 vRdSurf; varying vec3 vRdTan;
-uniform highp sampler2DArray rdAlb, rdNrm;
+uniform highp sampler2DArray rdAlb, rdNrm, rdHao;
 uniform float rdTile[13];
 const int rdVar[13] = int[13](0, 1, 2, 3, 0, 0, 0, 1, 1, 2, 3, 3, 3);
 uniform vec4 rdLook;
@@ -120,8 +122,8 @@ ${COMMON}`)
     float wi = w[sf] * pw[i] / max(pSum[sf], 1e-6);
     if (wi < 0.01) continue;
     vec2 uv = vec2(d, s) / rdTile[i];
-    vec4 A = pgRead(rdAlb, uv, float(i), k), N = pgRead(rdNrm, uv, float(i), k);
-    alb += pgLinear(A.rgb) * wi; rough += A.a * wi; ao += N.a * wi; nt += vec3(N.rg * 2.0 - 1.0, 0.0) * wi; ws += wi;
+    vec4 A = pgRead(rdAlb, uv, float(i), k), N = pgRead(rdNrm, uv, float(i), k), HA = pgRead(rdHao, uv, float(i), k);
+    alb += pgLinear(A.rgb) * wi; rough += A.a * wi; ao += HA.g * wi; nt += vec3(N.rg * 2.0 - 1.0, 0.0) * wi; ws += wi;
   }
   alb /= ws; rough /= ws; ao /= ws; nt /= ws;
   float macro = 0.6 * pgNoise(vec2(d, s) * 0.02) + 0.4 * pgNoise(vec2(d, s) * 0.11 + 3.0);
@@ -179,24 +181,29 @@ ${COMMON}`)
 // kinds (road.js EDGE_KINDS): 0 rail, 1 retain, 2 parapet, 3 drystone, 4 gabion, 5 brickwall
 function edgeMaterial(tex) {
   const uniforms = { edAlb: { value: tex.alb }, edNrm: { value: tex.nrm }, edTile: { value: [TILE.stones, TILE.brickwall] }, edText: { value: tex.text } };
+  const K = tex.kit;     // the rock and wall kit's textures (edgekitmat.js) for the boundary plan's shapes, kinds 10 and up
+  if (K) Object.assign(uniforms, { ekAlb: { value: K.alb }, ekNrm: { value: K.nrm }, ekHao: { value: K.hao }, ekTile: { value: K.tiles } });
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec2 edUv; attribute float edKind; varying vec2 vEdUv; varying float vEdKind; varying vec3 vEdObjN;`)
+attribute vec2 edUv; attribute float edKind; varying vec2 vEdUv; varying float vEdKind; varying vec3 vEdObjN; varying vec3 vEdW;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vEdUv = edUv; vEdKind = edKind; vEdObjN = normal;`);
+vEdUv = edUv; vEdKind = edKind; vEdObjN = normal; vEdW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec2 vEdUv; varying float vEdKind; varying vec3 vEdObjN;
+varying vec2 vEdUv; varying float vEdKind; varying vec3 vEdObjN; varying vec3 vEdW;
 uniform highp sampler2DArray edAlb, edNrm;
+${K ? EK_GLSL : ''}
+vec3 edWorldN; float edUseW;
 uniform float edTile[2];
 uniform sampler2D edText;
 float edRough; float edMetal; vec3 edN;
 ${COMMON}`)
       .replace('#include <map_fragment>', `
+  edUseW = 0.0; edWorldN = vec3(0.0, 1.0, 0.0);
   int kind = int(vEdKind + 0.5);
   float s = vEdUv.x, v = vEdUv.y, top = step(4.5, v); if (top > 0.5) v -= 5.0;
   vec2 uv = vec2(s, v);
@@ -243,6 +250,21 @@ ${COMMON}`)
     vec4 Br = pgRead(edAlb, uv / edTile[1], 1.0, k), BrN = pgRead(edNrm, uv / edTile[1], 1.0, k);
     alb = pgLinear(Br.rgb) * 0.85; rough = Br.a; nt = BrN.rg * 2.0 - 1.0;
     if (top > 0.5) { vec4 B = pgRead(edAlb, uv / (edTile[0] * 3.0), 0.0, k + 0.2); alb = mix(pgLinear(B.rgb), vec3(0.30, 0.27, 0.24), 0.55); nt *= 0.6; rough = 0.85; }
+  } else if (kind >= 10) {    // the boundary plan's shapes (steps 2 and 6)
+    ${K ? `// the rock and wall kit (step 6): rock faces, outcrops and river banks in scanned rock, terrace walls in dry stone,
+    // goat pens in old rubble, read from the three sides in world space (no stretched face); moss and damp on shaded,
+    // north-facing and low faces, darker earth at the foot
+    vec3 Nw = normalize(vEdObjN);
+    float lay = kind == 10 ? (v > 0.45 ? 1.0 : 0.0) : kind == 11 || kind == 13 ? 2.0 : kind == 12 ? (top > 0.5 && v > 0.62 ? 8.0 : 4.0) : 5.0;   // (v on a top: metres back from the face)
+    EkOut r = ekTri(lay, vEdW, Nw, floor(s / 37.0) * 0.21);
+    float moss = (kind == 12 || kind == 15 || lay > 7.5) ? 0.0 : clamp(0.5 * smoothstep(0.2, -0.6, Nw.z) + 0.35 * smoothstep(0.35, 0.0, v) + 0.45 * ekNoise(vEdW * 0.35) - 0.4, 0.0, 1.0);
+    EkOut m = ekTri(3.0, vEdW, Nw, 0.37);
+    alb = mix(r.alb, m.alb, moss) * mix(1.0, r.ao, 0.8); rough = mix(r.rough, m.rough, moss);
+    alb *= mix(0.65, 1.0, smoothstep(-0.2, 0.25, v));                 // earth splashed on the foot
+    edWorldN = normalize(mix(r.n, m.n, moss)); edUseW = 1.0; nt = vec2(0.0); metal = 0.0;` : `
+    float g = kind == 10 ? 0.14 : kind == 11 ? 0.16 : kind == 12 ? 0.19 : kind == 13 ? 0.17 : kind == 14 ? 0.15 : kind == 15 ? 0.2 : 0.1;
+    float grid = max(pgBand(fract(s), 0.5, 0.012), pgBand(fract(v), 0.5, 0.012));
+    alb = vec3(g) * (1.0 - 0.25 * grid) * (top > 0.5 ? 1.12 : 1.0); rough = 0.9; nt = vec2(0.0); metal = 0.0;`}
   } else {                    // city wall: red brick, stone plinth up to 40 cm, stone cap
     vec4 Br = pgRead(edAlb, uv / edTile[1], 1.0, k), BrN = pgRead(edNrm, uv / edTile[1], 1.0, k);
     alb = pgLinear(Br.rgb); rough = Br.a; nt = BrN.rg * 2.0 - 1.0;
@@ -259,6 +281,7 @@ ${COMMON}`)
     vec3 T = cross(up, normal); if (dot(T, T) < 1e-4) T = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
     T = normalize(T); vec3 B = cross(normal, T);
     normal = normalize(T * edN.x + B * edN.y + normal * edN.z);
+    if (edUseW > 0.5) normal = normalize((viewMatrix * vec4(edWorldN, 0.0)).xyz);
   }`);
   };
   m.customProgramCacheKey = () => 'peregrine-edges';
@@ -283,17 +306,17 @@ function bannerText() {
 }
 
 // ---------------------------------------------------------------- build and add to the scene
-export async function loadRoad({ scene, track, heightAt, houses = null, dir = './road/' }) {
+export async function loadRoad({ scene, track, heightAt, houses = null, dir = './road/', renderer = null }) {
   const plan = roadPlan(track, heightAt, houses);
-  const [ra, rn, ea, en] = await Promise.all([
-    arrayTexture(ROAD_TEX.map((t) => `${dir}${t}_albedo.${TEX_EXT(t)}`), 1024),
-    arrayTexture(ROAD_TEX.map((t) => `${dir}${t}_normal.${TEX_EXT(t)}`), 1024),
+  // the 13 road layers at 2048 (his 4K sets, step 5 of the whole-map plan), compressed on the card like the houses
+  const [rt, ea, en] = await Promise.all([
+    packedArrays(ROAD_TEX.map((t) => `${dir}${t}_albedo.${TEX_EXT(t)}`), ROAD_TEX.map((t) => `${dir}${t}_normal.${TEX_EXT(t)}`), 2048, renderer, 'road'),
     arrayTexture(['stones', 'brickwall'].map((t) => `${dir}${t}_albedo.png`), 512),
     arrayTexture(['stones', 'brickwall'].map((t) => `${dir}${t}_normal.png`), 512),
   ]);
   const debug = +(new URLSearchParams(globalThis.location?.search || '').get('roaddebug') || 0);
 
-  const S = buildRoadSurface(track, plan);
+  const S = buildRoadSurface(track, plan, heightAt);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(S.pos, 3));
   g.setAttribute('rdUv', new THREE.Float32BufferAttribute(S.uv, 2));
@@ -301,18 +324,18 @@ export async function loadRoad({ scene, track, heightAt, houses = null, dir = '.
   g.setAttribute('rdSurf', new THREE.Float32BufferAttribute(S.surf, 4));
   g.setAttribute('rdTan', new THREE.Float32BufferAttribute(S.tan, 3));
   g.setIndex(S.idx); g.computeVertexNormals();
-  const road = new THREE.Mesh(g, roadMaterial({ alb: ra, nrm: rn }, new THREE.Vector4(1.3, 1.0, 1.0, debug)));
+  const road = new THREE.Mesh(g, roadMaterial(rt, new THREE.Vector4(1.3, 1.0, 1.0, debug)));
   road.name = 'road-layer5'; road.receiveShadow = true;
   scene.add(road);
 
-  const Ed = buildEdges(track, plan);
+  const Ed = buildEdges(track, plan, heightAt);
   const ge = new THREE.BufferGeometry();
   ge.setAttribute('position', new THREE.Float32BufferAttribute(Ed.pos, 3));
   ge.setAttribute('normal', new THREE.Float32BufferAttribute(Ed.nrm, 3));
   ge.setAttribute('edUv', new THREE.Float32BufferAttribute(Ed.uv, 2));
   ge.setAttribute('edKind', new THREE.Float32BufferAttribute(Ed.kind, 1));
   ge.setIndex(Ed.idx);
-  const edges = new THREE.Mesh(ge, edgeMaterial({ alb: ea, nrm: en, text: bannerText() }));
+  const edges = new THREE.Mesh(ge, edgeMaterial({ alb: ea, nrm: en, text: bannerText(), kit: await loadEdgeTextures(renderer) }));
   edges.name = 'wall-layer5'; edges.castShadow = true; edges.receiveShadow = true;
   scene.add(edges);
 

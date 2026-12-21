@@ -1,0 +1,57 @@
+{
+ "note": "Made by tools/edges/make_rock_kit.py from his Poly Haven models (CC0) in 4k/. Sizes in metres (x, y, height).",
+ "rocks": {
+  "boulder_a": {
+   "kind": "boulder",
+   "size": [
+    2.532,
+    1.234,
+    0.883
+   ],
+   "tris": {
+    "near": 1599,
+    "far": 240
+   },
+   "source": "namaqualand_boulder_02"
+  },
+  "boulder_b": {
+   "kind": "boulder",
+   "size": [
+    2.407,
+    3.065,
+    1.473
+   ],
+   "tris": {
+    "near": 1600,
+    "far": 240
+   },
+   "source": "namaqualand_boulder_03"
+  },
+  "boulder_c": {
+   "kind": "boulder",
+   "size": [
+    2.522,
+    2.496,
+    1.9
+   ],
+   "tris": {
+    "near": 1600,
+    "far": 239
+   },
+   "source": "namaqualand_boulder_04"
+  },
+  "debris": {
+   "kind": "log",
+   "size": [
+    1.21,
+    0.675,
+    0.112
+   ],
+   "tris": {
+    "near": 1599,
+    "far": 299
+   },
+   "source": "bark_debris_01"
+  }
+ }
+}

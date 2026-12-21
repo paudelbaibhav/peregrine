@@ -11,6 +11,11 @@
 #
 #   python -I tools/road/make_road_textures.py -- [--src /mnt/project-files/game-map/textures-2k] [--only a,b]
 #   (Blender as a Python module: pip install bpy)
+#
+# Dec 21 (whole-map plan, step 5): --4k packs every road layer at 2048 from his 4K sets instead, as the houses: the
+# variant sets from the zips in 4k/, herringbone and gravel from the .blend zips on claude/textures-raw (--raw folder),
+# asphalt and slabs baked in Blender at 2048. Height from each set's displacement map, else from its normal map.
+#   python3 -I tools/road/make_road_textures.py -- --4k --raw /path/to/textures-raw/terrain [--only a,b]
 import os, sys
 import numpy as np
 from PIL import Image
@@ -24,7 +29,20 @@ ONLY = set(opt('--only', '').split(',')) - {''}
 want = lambda n: not ONLY or n in ONLY
 os.makedirs(OUT, exist_ok=True)
 
+FOURK = '--4k' in argv
+RAW = opt('--raw', '')
+S4 = 2048
 SIZES = {'asphalt': 1024, 'slabs': 1024, 'brickwall': 512, 'herringbone': 1024, 'gravel': 1024, 'stones': 512}
+if FOURK:
+    SIZES.update({'asphalt': S4, 'slabs': S4, 'herringbone': S4, 'gravel': S4})
+    sys.path.insert(0, os.path.dirname(here))
+    import texpack
+    import glob as _glob
+    def _source(name):
+        for d in (os.path.join(root, '4k'), RAW):
+            z = _glob.glob(os.path.join(d, f'{name}_4k*.zip')) if d else []
+            if z: return texpack.Source(name, z[0])
+        raise SystemExit(f'no 4K set for {name}')
 
 
 def to_lin(a): return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
@@ -32,8 +50,18 @@ def to_srgb(a): a = np.clip(a, 0, 1); return np.where(a <= 0.0031308, a * 12.92,
 
 
 def load(name, kind, size):
+    if FOURK:
+        a = _source(name).map(kind, size)
+        if a is None: return None
+        return np.repeat(a[..., None], 3, -1) if a.ndim == 2 else a
     im = Image.open(os.path.join(SRC, f'{name}_{kind}_2k.jpg')).convert('RGB').resize((size, size), Image.LANCZOS)
     return np.asarray(im, dtype=np.float32) / 255
+
+
+def real_height(name, nrm, size):
+    """4K mode: the set's own displacement map, else integrated from its normal map (texpack.py)"""
+    d = load(name, 'disp', size)
+    return texpack.normalise(d.mean(-1)) if d is not None else texpack.height_from_normal(nrm)
 
 
 def smooth_field(size, cells, seed):
@@ -58,6 +86,7 @@ def ao_from(h):
 
 
 def save(name, lin_col, rough, nrm, h, ext='png'):
+    if FOURK and name in ('asphalt', 'slabs', 'herringbone', 'gravel') or FOURK and name in VARIANTS: ext = 'webp'
     albedo = np.dstack([to_srgb(lin_col), np.clip(rough, 0, 1)])
     normal = np.dstack([nrm[..., 0], nrm[..., 1], h, ao_from(h)])
     for arr, nm in ((albedo, 'albedo'), (normal, 'normal')):
@@ -85,7 +114,7 @@ def herringbone():
     tint = np.where(f < 0.45, tan + (brick - tan) * (f / 0.45), brick + (dark - brick) * ((f - 0.45) / 0.55))
     tint = tint * 0.72 + tint.mean(-1, keepdims=True) * 0.28           # Bhaktapur's old brick paving is dusty, not bright red
     out = np.clip(tint * lum[..., None] * 0.55, 0, 0.8)
-    save('herringbone', out, np.clip(rough * 0.95 + 0.04, 0, 1), nrm, height_from(col, s))
+    save('herringbone', out, np.clip(rough * 0.95 + 0.04, 0, 1), nrm, real_height('herringbone_pavement_02', nrm, s) if FOURK else height_from(col, s))
 
 
 def gravel():
@@ -103,7 +132,8 @@ def gravel():
     col = col / max(col.mean(), 1e-6) * to_lin(np.array([0.56, 0.54, 0.50])).mean() * np.array([1.02, 1.0, 0.96])
     nrm = sn * (1 - m) + pn * m
     rough = sr * (1 - m[..., 0]) + pr * m[..., 0]
-    save('gravel', np.clip(col, 0, 0.8), rough, nrm, np.clip(hp * 0.7 + m[..., 0] * 0.3, 0, 1))
+    if FOURK: hp4 = real_height('ganges_river_pebbles', pn, s); hs4 = real_height('sandy_gravel_02', sn, s); hfin = np.clip(hp4 * m[..., 0] + hs4 * 0.5 * (1 - m[..., 0]), 0, 1)
+    save('gravel', np.clip(col, 0, 0.8), rough, nrm, hfin if FOURK else np.clip(hp * 0.7 + m[..., 0] * 0.3, 0, 1))
 
 
 def stones():
@@ -123,6 +153,10 @@ def blender(names):
     for n in names:
         res = grounds.bake_ground(n, SIZES[n], OUT)
         print(f'{n}: baked in Blender, mean colour (linear) {res["linear"].reshape(-1, 3).mean(0).round(3)}')
+        if FOURK and n in ('asphalt', 'slabs'):          # the road layers go out as WebP, like the rest
+            for nm in ('albedo', 'normal'):
+                f = os.path.join(OUT, f'{n}_{nm}.png')
+                Image.open(f).save(f[:-3] + 'webp', quality=90 if nm == 'albedo' else 92, method=6); os.remove(f)
 
 
 # ---------------------------------------------------------------- his variant sets (Dec 20), mixed in patches
@@ -141,7 +175,7 @@ VARIANTS = {
     'gravel_floor': ('gravel_floor', 'gravel', 0.5, None),        # fine, packed: the tyre tracks
     'gravel_ground': ('gravel_ground_01', 'gravel', 0.45, None),  # dusty ground
 }
-SIZES.update({k: 1024 for k in VARIANTS})
+SIZES.update({k: S4 if FOURK else 1024 for k in VARIANTS})
 
 
 def variant(name):
@@ -149,10 +183,11 @@ def variant(name):
     s = SIZES[name]
     col = to_lin(load(src, 'diff', s)); nrm = load(src, 'nor_gl', s); rough = load(src, 'rough', s).mean(-1)
     if tint is not None: col = col * np.array(tint)
-    ref = to_lin(np.asarray(Image.open(os.path.join(OUT, f'{base}_albedo.png')).convert('RGB'), np.float32) / 255).reshape(-1, 3).mean(0)
+    bp = os.path.join(OUT, f'{base}_albedo.png'); bp = bp if os.path.exists(bp) else bp[:-3] + 'webp'
+    ref = to_lin(np.asarray(Image.open(bp).convert('RGB'), np.float32) / 255).reshape(-1, 3).mean(0)
     mean = col.reshape(-1, 3).mean(0)
     col = col * (ref / np.maximum(mean, 1e-6)) ** pull       # part of the way toward the surface's own colour
-    save(name, np.clip(col, 0, 0.8), rough, nrm, height_from(col, s, 2), 'webp')
+    save(name, np.clip(col, 0, 0.8), rough, nrm, real_height(src, nrm, s) if FOURK else height_from(col, s, 2), 'webp')
 
 
 if want('herringbone'): herringbone()

@@ -45,7 +45,9 @@ function crash(car, st, secs = 3, input = NONE) {
   }
   return out;
 }
-const CITY = 300, RAIL = 2600, RIVER = 1250;
+// (Dec 21: the city spot is one with no front yard on the right, the rail spot one where the boundary plan, edges.js, keeps
+// a rail; 2600 is open ground to the summit's boulder line now)
+const CITY = 3795, RAIL = 3030, RIVER = 1250;
 
 // 300. head-on at 100 km/h into a city wall: almost all the speed is lost (restitution about 0.12 at speed)
 {
@@ -172,9 +174,11 @@ check('Restitution follows the crash tests', Math.abs(restitution(5) - 0.45) < 1
 //      the car presses (crash models use 0.15 sliding, steel on steel 0.42-0.57; we use 0.5), so it never speeds the
 //      car up, and a light scrape costs little, as in real life (NASCAR Martinsville 2022)
 {
-  // (since the front yards (Dec 21) the right side's house fronts step back and forward along the start straight, so
-  //  the car scrapes on and off: at least 0.4 s of scraping in all)
-  const P0 = 5, full = { ...NONE, throttle: 1 };
+  // (since the front yards (Dec 21) the right side's house fronts step back and forward along the start straight, and
+  //  the Sabre bounced off the side of a house there and never scraped; from 3795, a stretch with no yards on the
+  //  right, both cars scrape. The open-road run from there meets the next bend too, so it is the same stretch driven
+  //  clear of the wall: scraping must still never beat it)
+  const P0 = 3795, full = { ...NONE, throttle: 1 };
   const go = (yawDeg, steer) => { const p = P[P0], car = createCar(spec); car.x = p.x; car.y = p.y; car.yaw = p.heading - yawDeg * Math.PI / 180; car.vx = 120 / 3.6; car.gear = 4;
     const st = { hint: P0 }; let touched = 0, low = 999;
     for (let k = 0; k < 240 * 5; k++) { trackStep(track, car, { ...full, steer }, DT, st); if (st.hitWall > 0) touched++; low = Math.min(low, kmh(car)); }

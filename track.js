@@ -8,6 +8,8 @@
 import { contact, restitution, rollKick, sideways, stepTip, slideBody, onWheels, stepGhost, createTip, ghostSteps, hitHeight, CRASH } from './crash.js';
 import { step, FLAT, createCar } from './physics.js';
 import { makeProfile, tyreBump, createRide, rideStep } from './ride.js';
+import { unpackPlan } from './edges.js';
+import { EDGE_PLAN } from './edges/plan.js';
 
 const G = 9.81;
 const RAD = Math.PI / 180;
@@ -114,6 +116,11 @@ export const EDGES = {
 export const YARDS = { every: 34, depths: [0, 0, 0.9, 1.7, 2.6, 3.4], step: 2, ends: 60, clear: 6,
   keepOff: ['T16 The Alley', 'T17 The Alley', 'T18 Temple square', 'T19 Temple square'], pad: 14 };
 export const wallOf = (q, side) => (side > 0 ? q.wallL : q.wallR);    // the wall line on one side (+1 left)
+export const wallHOf = (q, side) => (side > 0 ? q.wallHL ?? q.wallH : q.wallHR ?? q.wallH);   // how tall the edge is there
+export const edgeOf = (q, side) => (side > 0 ? q.edgeL ?? q.edge : q.edgeR ?? q.edge);       // what stands there (edges.js kinds)
+// what a boundary is to the crash code (crash.js hitZ: where on the body it meets the car)
+const HIT_KIND = { city: 'wall', rock: 'wall', retain: 'wall', forest: 'trunk', rail: 'rail', parapet: 'barrier', gabion: 'barrier',
+  terrace: 'barrier', outcrop: 'barrier', riverbank: 'barrier', boulders: 'barrier', pen: 'barrier' };
 function cityYards(P, L) {
   const n = P.length, out = { 1: new Array(n).fill(0), [-1]: new Array(n).fill(0) };
   const sec = SECTIONS.find((x) => x.name === 'city'), m = (v) => ((v % L) + L) % L;
@@ -242,7 +249,7 @@ export function sectionAt(s) {
   return 'city';
 }
 
-export function makeTrack() {
+export function makeTrack(opts = {}) {
   const segs = closeLayout(LAYOUT);
   let raw = walk(segs, 1);
   // spread the last few millimetres of closing error over the lap, then drop the repeated end point
@@ -293,6 +300,19 @@ export function makeTrack() {
   // --- the city's front yards: each side's wall line (where the house fronts stand) moves back from the road ---
   const yard = cityYards(P, length);
   for (let i = 0; i < n; i++) { P[i].yardL = yard[1][i]; P[i].yardR = yard[-1][i]; P[i].wallL = P[i].wall + P[i].yardL; P[i].wallR = P[i].wall + P[i].yardR; }
+  // --- outside the city: the boundary plan (edges.js, worked out from the baked land and saved in edges/plan.js).
+  // Each side's wall line moves onto what really stands there: a rail over a drop, a rock face where the hill rises,
+  // terrace walls, boulders, goat pens or the forest edge out past open ground. p.wall stays the road's own verge.
+  for (let i = 0; i < n; i++) { P[i].wallHL = P[i].wallHR = P[i].wallH; P[i].edgeL = P[i].edgeR = P[i].section === 'city' ? 'city' : P[i].edge; }
+  const edgePlan = !opts.noEdgePlan && EDGE_PLAN && EDGE_PLAN.n === n;
+  if (edgePlan) {
+    const plan = unpackPlan(EDGE_PLAN, n);
+    for (let i = 0; i < n; i++) for (const side of [1, -1]) {
+      const b = plan[side][i];
+      if (b.kind === 'city') continue;
+      if (side > 0) { P[i].wallL = b.off; P[i].wallHL = b.h; P[i].edgeL = b.kind; } else { P[i].wallR = b.off; P[i].wallHR = b.h; P[i].edgeR = b.kind; }
+    }
+  }
 
   // --- banking: the road leans into a turn, more on tighter turns, capped per surface ---
   // bank > 0 raises the RIGHT side (left turn). Height across the road: h - d * tan(bank), d = metres left of centre.
@@ -315,7 +335,7 @@ export function makeTrack() {
 
   const turns = [];
   for (let i = 0; i < n; i++) if (P[i].turn && P[(i - 1 + n) % n].turn !== P[i].turn) turns.push({ name: P[i].turn, s: P[i].s, i });
-  return { points: P, length, segs, turns, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: { s: M.s, i: P.indexOf(M) } };
+  return { points: P, length, segs, turns, edgePlan, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: { s: M.s, i: P.indexOf(M) } };
 }
 
 // ---------------------------------------------------------------- finding the car on the track
@@ -350,7 +370,7 @@ export function locate(track, x, y, hint = -1) {
   const hl = Math.hypot(hx, hy);
   const cx = p.x + (q.x - p.x) * f, cy = p.y + (q.y - p.y) * f;
   const d = (-(x - cx) * hy + (y - cy) * hx) / hl;   // metres LEFT of the centreline
-  return { i: best, a: i, f, s: (p.s + f * p.ds) % track.length, d, tx: hx / hl, ty: hy / hl };
+  return { i: best, a: i, f, s: (p.s + f * p.ds) % track.length, d, tx: hx / hl, ty: hy / hl, x, y };
 }
 
 const lerp = (a, b, f) => a + (b - a) * f;
@@ -358,7 +378,7 @@ const lerp = (a, b, f) => a + (b - a) * f;
 export function groundAt(track, loc) {
   const P = track.points, p = P[loc.a], q = P[(loc.a + 1) % P.length], f = loc.f;
   const g = {};
-  for (const k of ['h', 'grade', 'vcurv', 'bank', 'dbank', 'grip', 'slip', 'slide', 'roll', 'rough', 'joints', 'ruts', 'width', 'wall', 'wallL', 'wallR', 'wallH', 'kSmooth', 'water']) g[k] = lerp(p[k], q[k], f);
+  for (const k of ['h', 'grade', 'vcurv', 'bank', 'dbank', 'grip', 'slip', 'slide', 'roll', 'rough', 'joints', 'ruts', 'width', 'wall', 'wallL', 'wallR', 'wallH', 'wallHL', 'wallHR', 'kSmooth', 'water']) g[k] = lerp(p[k], q[k], f);
   g.surface = f < 0.5 ? p.surface : q.surface;
   g.section = f < 0.5 ? p.section : q.section;
   g.ford = p.ford;
@@ -366,8 +386,38 @@ export function groundAt(track, loc) {
   g.height = g.h - loc.d * tb;              // the road surface right here (it carries on at the same lean to the wall)
   g.slopeAlong = g.grade - loc.d * g.dbank / (Math.cos(g.bank) ** 2); // dh/ds at this offset
   g.slopeSide = -tb;                        // dh/d(left)
+  // past the road's verge, outside the city: the real land (track.ground, the baked terrain, ground.js), read on the
+  // same triangles it is drawn with. From the verge's outer edge back to 0.6 m past the road edge the drawn shoulder
+  // slopes from the road down onto the land, and so does this. (The city's yards carry on at the road's lean.)
+  g.land = 0;
+  if (track.ground && g.section !== 'city' && !g.ford) {
+    const ad = Math.abs(loc.d), in0 = g.width / 2 + 0.6;
+    if (ad > in0) {
+      const P = track.points, p = P[loc.a], q = P[(loc.a + 1) % P.length];
+      const hx = Math.cos(p.heading) * (1 - f) + Math.cos(q.heading) * f, hy = Math.sin(p.heading) * (1 - f) + Math.sin(q.heading) * f, hl = Math.hypot(hx, hy);
+      const tx = hx / hl, ty = hy / hl, x = loc.x ?? p.x + (q.x - p.x) * f - ty * loc.d, y = loc.y ?? p.y + (q.y - p.y) * f + tx * loc.d;
+      const L = track.ground.sample(x, y);
+      // the shoulder: a straight slope from the road edge's shoulder (2 cm under the road) to the land at the verge's edge
+      const sg = Math.sign(loc.d) || 1, out = verge(g);
+      let t = 1, hS = L.h, along = L.gx * tx + L.gy * ty, left = -L.gx * ty + L.gy * tx;
+      if (ad < out) {
+        t = (ad - in0) / (out - in0);
+        const xo = p.x + (q.x - p.x) * f - ty * sg * out, yo = p.y + (q.y - p.y) * f + tx * sg * out;
+        const hi = g.h - sg * in0 * tb - 0.02, ho = track.ground.height(xo, yo);
+        hS = hi + (ho - hi) * t;
+        left = sg * (ho - hi) / (out - in0); along = g.slopeAlong;
+      }
+      g.height = hS; g.slopeAlong = along; g.slopeSide = left; g.land = t;
+      g.vcurv *= 1 - t; g.joints = 0; g.ruts *= 1 - t; g.rough = g.rough + (LAND.rough - g.rough) * t;
+    }
+  }
   return g;
 }
+// the open land past the verge: as rough as a farm track or a grassy field (ISO 8608 class C to D)
+export const LAND = { rough: 400, shoulder: 2.6 };
+// where the drawn shoulder meets the land, metres from the centre line (road.js draws the same): the old verge's edge,
+// or 2.6 m past the road edge where that was closer, so the 25 cm step down onto the land is a gentle slope
+export const verge = (q) => Math.max(q.wall, q.width / 2 + LAND.shoulder);
 
 // The ground as physics.js wants it (see FLAT in physics.js), for a car at a located spot.
 export function envFor(track, car, loc) {
@@ -386,7 +436,7 @@ export function envFor(track, car, loc) {
   // and a banked turn pressing the car into the road
   const vwx = car.vx * c - car.vy * s, vwy = car.vx * s + car.vy * c;
   const vt = vwx * loc.tx + vwy * loc.ty;
-  let load = (1 + vt * vt * g.vcurv / G + vt * vt * g.kSmooth * Math.sin(g.bank) / G) / Math.sqrt(1 + sl * sl);
+  let load = (1 + vt * vt * g.vcurv / G + vt * vt * g.kSmooth * Math.sin(g.bank) * (1 - (g.land || 0)) / G) / Math.sqrt(1 + sl * sl);
   load = Math.max(0.3, Math.min(1.7, load));
   const env = { grip, slip, slide, roll, load, gx: ax * c + ay * s, gy: -ax * s + ay * c, ground: g, off };
   // water under each tyre (FL, FR, RL, RR), m; left out when the car is nowhere near the water
@@ -451,7 +501,7 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
   state.hitWall = 0;
   let touched = false;
   const lx = -loc2.ty, ly = loc2.tx;                              // the road's left, world
-  const kind = EDGES[g.section]?.kind || 'wall';
+  const kindOf = (side) => HIT_KIND[edgeOf(P[loc2.a], side)] || EDGES[g.section]?.kind || 'wall';
   // the nearest the wall line comes within 4 m along the road (a front yard's end may be just ahead of the box)
   const P = track.points, n = P.length, wmin = { 1: Infinity, [-1]: Infinity };
   for (let k = -4; k <= 4; k++) { const q = P[(loc2.a + k + n) % n]; wmin[1] = Math.min(wmin[1], wallOf(q, 1)); wmin[-1] = Math.min(wmin[-1], wallOf(q, -1)); }
@@ -482,7 +532,7 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
       car.x += nx * best; car.y += ny * best;
       const r = contact(car, ax, ay, nx, ny, restitution, CRASH.wallFriction);
       if (r.vn > 0) {
-        rollKick(car, sideways(car, r.jx, r.jy), hitHeight(car.spec, kind));
+        rollKick(car, sideways(car, r.jx, r.jy), hitHeight(car.spec, kindOf(side)));
         state.hitWall = Math.max(state.hitWall, r.vn);
       }
     }

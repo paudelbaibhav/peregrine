@@ -333,8 +333,8 @@ function slideOn(surface, T = 6) {
   };
   // (mountain from 2 m right of the middle since the crash build, Dec 20: walls now hit at the touching corner, so
   // from 4 m the rear swinging wide in the first second taps the rail and the hit slows the rotation; from 2 m the
-  // circle runs clear)
-  const m = tryAt((p, i) => p.section === 'mountain' && p.surface === 'asphalt' && i > 1600, -2), f = tryAt((p) => p.ford, -4);
+  // circle runs clear; Dec 21: on the summit straight, where open ground replaced the rails, edges.js)
+  const m = tryAt((p, i) => p.section === 'mountain' && p.surface === 'asphalt' && i > 2700, -2), f = tryAt((p) => p.ford, -4);
   const awd = spec.drive === 'awd';
   check('donuts fit on the wide roads', !awd || (m.turns > 2 && m.hit < 20 && f.turns > 2 && f.hit < 20 && SURFACES.brick.width < 11.5),
     `T off, full left lock and throttle, Space tapped, starting right of the middle (2 m on the mountain, 4 m at the river): mountain asphalt (${SURFACES.asphalt.width} m) ${m.turns.toFixed(1)} turns, river crossing ${f.turns.toFixed(1)} turns, no wall; the city streets are ${SURFACES.brick.width} m, narrower than the circle`);

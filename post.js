@@ -24,7 +24,11 @@ export const POST = {
   vignette: 0.09,     // corner darkening
   grain: 0.012,       // noise strength (mostly to stop banding in the sky)
   heat: 1.4,          // heat shimmer far down the road: pixels of wobble at most (0 = off)
-  grade: 3,           // 0 neutral, 1 clear Himalayan day, 2 warm postcard, 3 soft film (his pick, Dec 20)
+  grade: 3,           // 0 neutral, 1 clear Himalayan day, 2 warm postcard, 3 soft film (his pick, Dec 20), 4 mountain contrast
+  // light shafts (the whole-map plan's look pass, from the Strada study): where the sun is low behind trees or a ridge,
+  // the sky seen along each pixel's line toward the sun lights the haze (Mitchell, GPU Gems 3 ch. 13, screen-space light
+  // scattering, on the depth buffer). H turns them off and on.
+  shafts: { on: true, k: 0.1, fall: 1.8, reach: 0.8 },
 };
 
 // ---------- colour grades: each a few numbers, turned into a 32^3 table (applied after AgX, in display values) ----------
@@ -40,12 +44,16 @@ export const GRADES = [
   { name: 'clear Himalayan day', contrast: 1.08, sat: 1.12, warm: 0.025, cool: 0.02, lift: 0.0, gain: 1.02 },
   { name: 'warm postcard', contrast: 1.12, sat: 1.2, warm: 0.05, cool: 0.01, lift: 0.005, gain: 1.03 },
   { name: 'soft film', contrast: 0.96, sat: 0.95, warm: 0.03, cool: 0.03, lift: 0.025, gain: 0.99 },
+  // the look pass (whole-map plan step 12, from the Strada study): more contrast round a low pivot so shade goes deep,
+  // a cool tint in the shade, a little less colour, a stronger vignette
+  { name: 'mountain contrast', contrast: 1.09, pivot: 0.345, sat: 0.94, warm: 0.02, cool: 0.045, lift: 0.0, gain: 1.0, vignette: 0.22 },
 ];
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // one colour (display values 0..1) through a grade: contrast round mid-grey, saturation, warm highlights / cool shade
 export function gradeColour(g, r, gr, b) {
   let c = [r, gr, b];
-  c = c.map((v) => (v - 0.5) * g.contrast + 0.5);                                  // contrast round mid-grey
+  const pv = g.pivot ?? 0.5;
+  c = c.map((v) => (v - pv) * g.contrast + pv);                                   // contrast round mid-grey (or the grade's pivot)
   const y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   c = c.map((v) => y + (v - y) * g.sat);                                           // saturation
   const hi = smooth(0.45, 0.95, y), lo = 1 - smooth(0.05, 0.45, y);
@@ -128,7 +136,7 @@ uniform sampler2D tColor, tDepth, tBloom, tSunVis, tMask, tParts; uniform highp 
 uniform float partsOn, heatK, heatTime; uniform vec3 camPos;
 uniform mat4 invViewProj, prevViewProj; uniform vec2 texel, sunUv; uniform vec3 sunColor;
 uniform float near, far, aspect, blurScale, blurMax, bloomStrength, gradeOn, vignette, grain, frame;
-uniform float haloK, haloSize, wideK, wideSize, ghostK, sunFront;
+uniform float haloK, haloSize, wideK, wideSize, ghostK, sunFront, shaftK, shaftFall, shaftReach;
 uniform mat4 viewProj; uniform vec3 wheelC[ 4 ], wheelA[ 4 ]; uniform float wheelAng[ 4 ];
 varying vec2 vUv;
 float viewZ( float d ) { return ( near * far ) / ( ( far - near ) * d - far ); }   // negative, metres
@@ -221,6 +229,19 @@ void main() {
     }
     col += g * vis / toneMappingExposure;
   }
+  // light shafts: how much open sky this pixel's line toward the sun crosses (sky = nothing in the depth buffer)
+  if ( shaftK > 0.0 && sunFront > 0.0 ) {
+    vec2 dir = ( sunUv - vUv ) * shaftReach;
+    float j = ign( gl_FragCoord.xy + frame * 1.73 ), acc = 0.0;
+    for ( int i = 0; i < 20; i ++ ) {
+      float t = ( float( i ) + j ) / 20.0;
+      vec2 uv = vUv + dir * t;
+      if ( uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) break;
+      acc += step( 0.99999, texture2D( tDepth, uv ).r ) * ( 1.0 - t );
+    }
+    float r = length( ( vUv - sunUv ) * vec2( aspect, 1.0 ) );
+    col += sunColor * shaftK * ( acc / 10.0 ) * exp( - r * shaftFall ) * sunFront / toneMappingExposure;
+  }
   // exposure + AgX (three's), then display values, the grade, vignette, grain
   col = AgXToneMapping( col );
   col = sRGBTransferOETF( vec4( col, 1.0 ) ).rgb;
@@ -269,6 +290,7 @@ export function createPost(renderer, { light } = {}) {
       texel: { value: new THREE.Vector2() }, sunUv: { value: new THREE.Vector2() }, sunColor: { value: new THREE.Color(1, 1, 1) },
       near: { value: 0.1 }, far: { value: 1000 }, aspect: { value: 1 }, blurScale: { value: 0 }, blurMax: { value: POST.blur.maxShare },
       bloomStrength: { value: POST.bloom.strength }, gradeOn: { value: 1 }, vignette: { value: POST.vignette }, grain: { value: POST.grain },
+      shaftK: { value: 0 }, shaftFall: { value: POST.shafts.fall }, shaftReach: { value: POST.shafts.reach },
       viewProj: { value: new THREE.Matrix4() },
       wheelC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, wheelA: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 1)) },
       wheelAng: { value: [0, 0, 0, 0] },
@@ -390,7 +412,8 @@ export function createPost(renderer, { light } = {}) {
     fu.tGrade.value = grades[POST.grade] || grades[0]; fu.gradeOn.value = POST.grade > 0 ? 1 : 0;
     fu.tParts.value = partsRT.texture; fu.partsOn.value = parts ? 1 : 0;
     heatTime += dt || 0; fu.heatTime.value = heatTime; fu.heatK.value = POST.heat; fu.camPos.value.copy(camera.position);
-    fu.vignette.value = POST.vignette; fu.grain.value = POST.grain; fu.frame.value = frame++ % 64;
+    fu.vignette.value = GRADES[POST.grade]?.vignette ?? POST.vignette; fu.grain.value = POST.grain;
+    fu.shaftK.value = POST.shafts.on ? POST.shafts.k : 0; fu.frame.value = frame++ % 64;
     draw(finalMat, null);
     renderer.setRenderTarget(prevTarget);
     prevViewProj.copy(viewProj); havePrev = true;
