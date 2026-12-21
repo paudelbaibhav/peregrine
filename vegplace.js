@@ -100,7 +100,7 @@ export function splatSampler(meta, pixA, pixB) {
     if (i < 0 || j < 0 || i >= S.nx || j >= S.ny) return null;
     const k = (j * S.nx + i) * 4;
     return { grass: pixA[k] / 255, soil: pixA[k + 1] / 255, rock: pixA[k + 2] / 255, gravel: pixA[k + 3] / 255,
-      city: pixB[k] / 255, wet: pixB[k + 1] / 255 };
+      city: pixB[k] / 255, wet: pixB[k + 1] / 255, field: 1 - pixB[k + 3] / 255 };   // field: step 7's farmland
   };
 }
 
@@ -122,6 +122,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
     // ground that grows trees
     let fert = g.grass + 0.8 * g.soil + 0.15 * g.rock;
     fert *= 1 - smooth(0.25, 0.6, g.gravel) ; fert *= 1 - smooth(0.2, 0.5, g.city); fert *= 1 - smooth(0.3, 0.7, g.wet);
+    fert *= 1 - 0.9 * smooth(0.4, 0.8, g.field || 0);                // farmland is cleared (a tree on a terrace bank now and then)
     if (fert <= 0.02) continue;
     // slope from the land itself
     const h = world.heightAt, e = 2;

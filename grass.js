@@ -118,6 +118,7 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   float pgY = pgGround(pgG);
   vec4 sa = texture(pgSplatA, (pgG - pgSRect.xy) / pgSRect.zw), sb = texture(pgSplatB, (pgG - pgSRect.xy) / pgSRect.zw);
   float dens = clamp(sa.r * 1.15 + sa.g * 0.25 - sa.b * 1.5 - sa.a * 2.0 - sb.r * 2.0 - sb.g * 2.5, 0.0, 1.0);
+  dens *= 1.0 - 0.8 * (1.0 - sb.a);                                       // step 7: few tufts on the harvested fields (field map, 1 - alpha)
   dens *= mix(0.45, 1.0, smoothstep(0.3, 0.7, 0.6 * pgNoise(pgG / 9.0) + 0.4 * pgNoise(pgG / 31.0 + 5.0)));
   float edge = texture(pgRoad, (pgG - pgRRect.xy) / pgRRect.zw).r * 25.5;
   dens *= smoothstep(pgRoadClear.x, pgRoadClear.x + pgRoadClear.y, edge);

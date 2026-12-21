@@ -1,0 +1,44 @@
+{
+ "note": "Made by tools/fill/make_plant_kit.py from his Poly Haven models (CC0) in 4k/. Sizes in metres (x, y, height).",
+ "plants": {
+  "shrub": {
+   "size": [
+    2.587,
+    0.219,
+    0.396
+   ],
+   "tris": {
+    "near": 5999,
+    "far": 1000
+   },
+   "from_tris": 156012,
+   "source": "shrub_01"
+  },
+  "fern": {
+   "size": [
+    1.973,
+    1.724,
+    0.428
+   ],
+   "tris": {
+    "near": 3000,
+    "far": 500
+   },
+   "from_tris": 6232,
+   "source": "fern_02"
+  },
+  "branches": {
+   "size": [
+    1.059,
+    1.299,
+    0.341
+   ],
+   "tris": {
+    "near": 4000,
+    "far": 665
+   },
+   "from_tris": 16803,
+   "source": "dry_branches_medium_01"
+  }
+ }
+}

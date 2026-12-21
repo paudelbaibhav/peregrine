@@ -99,6 +99,28 @@
     0.1265,
     0.0915
    ]
+  },
+  "field": {
+   "albedo": "field_albedo.webp",
+   "normal": "field_normal.webp",
+   "tile_m": 4.0,
+   "source": "Poly Haven dry_mud_field_001 (CC0), his 4K zip in 4k/, packed at 2048 by tools/fill/pack_fill_textures.py",
+   "mean": [
+    0.155,
+    0.115,
+    0.07
+   ]
+  },
+  "furrows": {
+   "albedo": "furrows_albedo.webp",
+   "normal": "furrows_normal.webp",
+   "tile_m": 3.0,
+   "source": "Poly Haven farm_furrows (CC0), his 4K zip in 4k/, packed at 2048 by tools/fill/pack_fill_textures.py",
+   "mean": [
+    0.1195,
+    0.0853,
+    0.0549
+   ]
   }
  },
  "zones": [

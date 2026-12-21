@@ -15,6 +15,19 @@ export const REFLECT = { carFaces: 1, carSize: 128, carNear: 0.25, carFar: 3000,
 function ownEnv(m, env, extra = {}) {
   m.envMap = env; m.envMapIntensity = 1;
   m.defines = { ...(m.defines || {}), WL_OWN_ENV: '', ...extra };
+  // a single bad value (not a number, or past half-float range) anywhere in the captured world would spread through
+  // the whole prefiltered reflection and paint the car black: drop such a value and keep the rest of the light
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = function (shader, renderer) {
+    if (prev) prev.call(this, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+  #if defined( RE_IndirectSpecular )
+    if (any(isnan(radiance)) || any(isinf(radiance)) || max(radiance.r, max(radiance.g, radiance.b)) > 6e4) radiance = vec3(0.0);
+  #endif
+  #if defined( RE_IndirectDiffuse )
+    if (any(isnan(iblIrradiance)) || any(isinf(iblIrradiance)) || max(iblIrradiance.r, max(iblIrradiance.g, iblIrradiance.b)) > 6e4) iblIrradiance = vec3(0.0);
+  #endif`);
+  };
   m.needsUpdate = true;
 }
 

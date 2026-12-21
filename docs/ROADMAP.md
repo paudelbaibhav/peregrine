@@ -38,8 +38,10 @@ Track each finished item here (what was done, branch, commit).
   webp compressed on the card (BC3/BC5), rock and wall kit and boulder lines are in, land is shaped behind walls.
   Also in: light shafts (H), a longer camera lens (C, or ?lens=long), a "mountain contrast" grade.
   Steps 11 (hills round the valley, far villages, snow range, cumulus sky) and 13 (four quality settings, O key,
-  adaptive resolution) are in too (EDGES_NOTES.md). Left: steps 7-9 (farmhouses and set pieces, needs batch C),
-  10 (forest species), 12 (look pass with him) and the laptop check of 13.
+  adaptive resolution) are in too (EDGES_NOTES.md). Steps 7-10 are in: farmland,
+  11 farmhouses and their sheds and stacks, tea shop, mill, bridge, chorten, mani wall, plants behind the edges.
+  Left: 12 (look pass with him), the laptop check of 13, a chautari, forest species and tree detail levels, and the
+  dead tree trunk from batch C.
 
 ### 2. Cars
 - Car modelling: add more cars, each with its own physics.

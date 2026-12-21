@@ -43,6 +43,9 @@ import { createSSAO } from './ssao.js';
 import { createReflections, REFLECT } from './reflect.js';
 import { CELL, FAR_LIMIT, cellTrees } from './vegplace.js';
 import { buildFarWorld } from './farworld.js';
+import { planFill, loadFill } from './fillmesh.js';
+import { loadPlants } from './plantkit.js';
+import { riverPath } from './trackmesh.js';
 import { createClouds, CLOUDS } from './clouds.js';
 import { QUALITY, pickQuality, nextQuality, makeAdapter } from './quality.js';
 
@@ -86,6 +89,9 @@ const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 if (baked) track.ground = baked.ground;
 // step 11 of the whole-map plan: the valley closed in by the mid-hills, villages on them, and the snow range to the north
 // (farworld.js); ?far=old keeps the old sawtooth ridge
+// steps 7-9 of the whole-map plan: farms, sheds, straw stacks, a tea shop, a mill, a bridge, a chorten and a mani wall
+// past the edges (fill.js places them, fillmesh.js builds them); ?fill=off leaves them out. Planned now: no tree grows in them.
+const fillPlan = baked && params.get('fill') !== 'off' ? planFill(track) : null;
 const farWorld = baked && params.get('far') !== 'old' ? buildFarWorld({ meta: baked.meta, heightAt: baked.heightAt, BASE }) : null;
 if (farWorld) scene.add(farWorld.group);
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
@@ -93,7 +99,7 @@ if (farWorld) scene.add(farWorld.group);
 const houses = baked && params.get('road') !== 'grey' && params.get('houses') !== 'off' ? await loadHouses({ scene, track, heightAt: baked.heightAt, renderer }) : null;
 if (houses) addCameraBlocker(houses.solid);       // the chase camera stops short of a house (camera.js)
 window.__houses = houses;
-const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, track, baked, inHouse: houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null }) : null;
+const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, track, baked, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null; return h || f ? (x, y) => (h && h(x, y)) || (f && f(x, y)) : null; })() }) : null;
 window.__veg = veg;
 // tree trunks and big stones are solid for the car (solids.js: the same placement the trees and stones are drawn from)
 if (veg) track.solids = makeSolids(veg.world, veg.seed);
@@ -127,6 +133,10 @@ const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? 
 // edge and the river's bank (edgekit.js, edgekitmat.js); ?kit=off leaves them out
 const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKit({ scene, track, renderer }) : null;
 window.__road = road5;
+const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan }) : null;
+window.__fill = fill;
+// step 10: shrubs, ferns and dry branches behind the natural edges (plantkit.js); ?plants=off
+const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ scene, track, avoid: fillPlan ? fillPlan.lookup : null, riverPts: riverPath(track).pts }) : null;
 // layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js); the spray from the
 // tyres is now an effect (carfx.js, particles.js); ?water=grey shows the old grey ribbon
 const water = ROAD5 && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt }) : null;
@@ -511,7 +521,7 @@ miniMap = SHOT || params.get('map') === 'off' ? null : createMiniMap(track, STAR
 // ---------- frame-rate counter (top right): frames drawn per second, and the slowest frame in that second ----------
 const fpsMeter = { frames: 0, since: performance.now(), worst: 0 };
 function countFrame(now, dtMs) {
-  if (!SHOT) { const r = (adapter.tick(dtMs), adapter.ratio()); if (Math.abs(renderer.getPixelRatio() - r) > 1e-3) renderer.setPixelRatio(r); }
+  if (!SHOT) { const r = (adapter.tick(dtMs), adapter.ratio()); if (Math.abs(renderer.getPixelRatio() - r) > 1e-3) { renderer.setPixelRatio(r); if (post) post.cut(); } }   // (cut: no motion blur across the resize)
   fpsMeter.frames++; fpsMeter.worst = Math.max(fpsMeter.worst, dtMs);
   const span = now - fpsMeter.since;
   if (span < 500) return;
@@ -634,6 +644,7 @@ function frame(now) {
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
     if (houses) houses.update(camera);
     if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
+    if (plants) plants.update(camera.position.x, camera.position.z);
     if (props) props.update(0, null, camera);
     if (water) water.update(100);
     light.update(camera, 100); if (clouds) clouds.update(camera, 100);
@@ -673,6 +684,7 @@ function frame(now) {
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   if (houses) houses.update(camera);
   if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
+  if (plants) plants.update(camera.position.x, camera.position.z);
   if (props) props.update(dt, pose, camera);
   if (water) water.update(now / 1000);
   updateEffects(dt);

@@ -67,6 +67,15 @@ const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
     `every city wall-line point is a house or a barrier (left ${gaps[0]}, right ${gaps[1]} uncovered), and the old stand-in walls are gone`);
 }
 
+// 121b. Dec 21 (his question: "everything will have something to block me, no invisible wall?"): the whole lap, not
+// only the city. Every metre of both wall lines, all the way round, is a house front, a drawn barrier (rail, parapet,
+// wall, rock face, terrace, gabions, pen) or a boulder line (its stones checked in test/edges.mjs 339)
+{
+  const plan = roadPlan(track, null, cover), E = buildEdges(track, plan);
+  const gaps = [1, -1].map((s) => P.filter((q, i) => !cover[s][i] && !E.cover[s][i]).length);
+  check('121b. No invisible walls anywhere on the lap', gaps[0] + gaps[1] === 0, `all ${n} points on both sides: a house, a barrier or a boulder line (left ${gaps[0]}, right ${gaps[1]} uncovered)`);
+}
+
 // 122. more houses to less houses toward the city's ends (the core is not 100%: where a front yard steps back or
 //      forward a house can't straddle the step, and a short compound wall closes the gap, road.js)
 {

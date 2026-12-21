@@ -78,3 +78,24 @@ shaping never feeds back). Only raised, only from 5.7 m behind the line (check i
   The fps line shows the setting and the resolution.
 - The laptop check (60 fps on High at the worst spot) has to be done on his laptop: the cloud machine has no
   graphics card to time it.
+
+## Steps 7-10: farmland, farms, set pieces and plants (fill.js, fillmesh.js, plantkit.js, tools/fill/)
+- Batch C came in 11 of 12: dead_tree_trunk_02 is missing (the forest edge goes without it). Textures packed at 2048
+  by tools/fill/pack_fill_textures.py: two new grounds (field = harvested rice stubble, furrows = ploughed plots) and
+  the farm layers (thatch, reed, mud, earth, soil, dry rocks) in fill/tex.
+- Farmland (step 7): tools/fill/make_fields.mjs writes the field map into the free alpha of terrain/splat_b.png
+  (255 - 255 x field). About 160 ha, 18 % of the land: the shaped terraces, round each farm, patches on gentle land.
+  terrain.js paints stubble or furrows by plot (furrows turned along the contour) and a grass bank every ~1.9 m of
+  height, so it reads as terraces. Never within the boundary + 3 m of the road; few trees and tufts on it.
+- Farms and set pieces (steps 8-9): fill.js places them, fillmesh.js builds them from plain shapes at real sizes with
+  one triplanar material over his house, kit and batch C textures. 11 farmhouses (red earth below, lime above,
+  verandah and balcony; thatch, slate or tin roofs), cattle sheds, straw stacks on stilts, a tea shop by the ford, a
+  water mill on the bank, a suspension bridge downstream, a chorten and a mani wall on the pass, a goat shed by the
+  pens. All past every boundary (never reachable, so nothing breakable), each on a stone plinth into the lowest
+  ground under it; trees keep out of them. ?fill=off hides them. Views 20_farm, 21_bridge, 22_chorten, 23_tea_shop.
+- Plants (step 10): his shrub, fern and dry-branch scans (fill/plants, near and far versions) behind every natural
+  boundary: about 400, all past the line, none in a farm. ?plants=off hides them.
+- Not done: a chautari (needs a big pipal tree model), species changes in the forest itself and three-level tree
+  detail (the tree system is as it was), a lap check for cutting across open ground.
+- test/fill.mjs (6 checks), test/houses.mjs 121b: every metre of both wall lines round the whole lap is a house, a
+  drawn barrier or a boulder line.

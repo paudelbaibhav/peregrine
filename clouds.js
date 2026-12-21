@@ -17,7 +17,7 @@ export const CLOUDS = {
   scale: 1 / 9000,           // the coverage map tiles every 9 km
   detail: 1 / 520,
   density: 0.022,            // extinction per metre inside a full cloud (cumulus: visibility in it about 50 m)
-  steps: 32, sunSteps: 3,
+  steps: 20, sunSteps: 2,
   wind: [3.0, 1.2],          // m/s drift (light westerly aloft)
   far: 60000,                // nothing past 60 km
   haze: 26000,               // metres over which a far cloud fades into the haze colour
@@ -80,7 +80,7 @@ float density(vec3 p, float lod) {
   float c = cCover * (0.45 + 1.1 * region);
   // a November morning over the high Himalaya is clear: the cumulus build over the mid-hills, not over the snow range,
   // so the sky to the north (past 10 km) thins out and the peaks stay in view
-  c *= 1.0 - 0.85 * smoothstep(10000.0, 24000.0, -p.z);
+  c *= 1.0 - 0.85 * smoothstep(8000.0, 40000.0, -p.z);
   float cov = smoothstep(1.0 - c, 1.0 - c + 0.18, m.r);
   if (cov <= 0.0) return 0.0;
   float hf = (p.y - cBase) / (cTop - cBase);

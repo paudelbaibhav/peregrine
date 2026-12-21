@@ -3,6 +3,8 @@
 // Coordinates are Three.js style (x = east, y = up, z = -north), heights relative to BASE.
 import { BASE } from './trackmesh.js';
 import { sunDirection } from './sun.js';
+import { makeFillPlan } from './fill.js';
+import { riverPath } from './trackmesh.js';
 
 export function makeViews(track, heightAt) {
   const P = track.points, n = P.length;
@@ -72,5 +74,19 @@ export function makeViews(track, heightAt) {
     // new for layer 3: straight down on open ground beside the road (does a ground texture repeat in a grid?)
     '10_ground_from_above': (() => { const p = pointAt(140, -160); const g = heightAt(p[0], -p[2]) - BASE;
       return { carS: null, cam: { pos: [p[0], g + 45, p[2]], target: [p[0] + 0.01, g, p[2] - 0.5], fov: 60 } }; })(),
+    // new for steps 7-9 of the whole-map plan: a farm, the suspension bridge and the chorten, seen from the road
+    '20_farm': fillView('farmhouse'), '21_bridge': fillView('bridge', 2.5), '22_chorten': fillView('chorten'), '23_tea_shop': fillView('teashop'),
   };
+  // from the road's edge nearest a piece, eye height, looking at it (needs the baked land; else the start straight)
+  function fillView(kind, up = 1.7) {
+    const pc = track.ground ? (fillPlan ??= makeFillPlan(track, track.ground.height, riverPath(track))).find((p) => p.kind === kind) : null;
+    if (!pc) return chase(120);
+    let qi = 0; P.forEach((q, i) => { if (Math.hypot(q.x - pc.x, q.y - pc.y) < Math.hypot(P[qi].x - pc.x, P[qi].y - pc.y)) qi = i; });
+    const q = P[qi], dx = pc.x - q.x, dy = pc.y - q.y, d = Math.hypot(dx, dy), back = kind === 'bridge' ? 25 : 18;
+    const x = pc.x - (dx / d) * (pc.r + back), y = pc.y - (dy / d) * (pc.r + back);
+    const pos = [x, track.ground.height(x, y) - BASE + up, -y];
+    const tz = kind === 'bridge' ? pc.level - BASE + 3 : pc.top - BASE + 3;
+    return { carS: null, cam: { pos, target: [pc.x, tz, -pc.y], fov: 60 } };
+  }
 }
+let fillPlan = null;

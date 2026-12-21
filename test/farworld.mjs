@@ -63,13 +63,17 @@ const { rim } = fw, { H, NA, NR, S } = rim;
 // 5. adaptive resolution: frames too slow -> down a step a second to the setting's floor, never under it; room -> back up
 {
   const P = QUALITY.high, A = makeAdapter(P, { dpr: 2 });
-  let t = 0; while (t < 8) { A.tick(26); t += 0.026; }
+  let t = 0; while (t < 40) { A.tick(26); t += 0.026; }
   const low = A.st.scale;
-  t = 0; while (t < 30) { A.tick(9); t += 0.009; }
+  t = 0; while (t < 240) { A.tick(9); t += 0.009; }
   const back = A.st.scale;
   const B = makeAdapter(P, { dpr: 2 }); t = 0; while (t < 10) { B.tick(15.5); t += 0.0155; }
   check('the resolution drops when frames run long and comes back with room', Math.abs(low - P.scale[0]) < 1e-6 && Math.abs(back - P.scale[1]) < 1e-6 && B.st.changes === 0,
-    `26 ms frames: ${Math.round(low * 100)} % (floor ${Math.round(P.scale[0] * 100)}); then 9 ms: ${Math.round(back * 100)} %; steady 15.5 ms: ${B.st.changes} changes`);
+    `40 s of 26 ms frames: ${Math.round(low * 100)} % (floor ${Math.round(P.scale[0] * 100)}); then 4 min of 9 ms: ${Math.round(back * 100)} %; steady 15.5 ms: ${B.st.changes} changes`);
+  // frames hovering round the line (slow a while, then fast a while): changes stay at least 8 s apart, no see-saw
+  const D = makeAdapter(P, { dpr: 2 }); let last = -1e9, minGap = Infinity, tt = 0, prev = 0;
+  for (let k = 0; k < 20000; k++) { const ms = Math.floor(tt / 3) % 2 ? 9 : 24; D.tick(ms); tt += ms / 1000; if (D.st.changes !== prev) { minGap = Math.min(minGap, tt - last); last = tt; prev = D.st.changes; } }
+  check('the resolution never see-saws', minGap >= 8, `frames swinging between 24 and 9 ms every 3 s for ${tt.toFixed(0)} s: ${D.st.changes} changes, the closest ${minGap === Infinity ? 'none' : minGap.toFixed(0) + ' s'} apart`);
   const C = makeAdapter(P, { dpr: 2 }); for (let k = 0; k < 600; k++) C.tick(k % 60 === 0 ? 90 : 14);
   check('one long frame now and then does not drop the resolution', C.st.changes === 0, `a 90 ms hitch once a second among 14 ms frames: ${C.st.changes} changes`);
 }

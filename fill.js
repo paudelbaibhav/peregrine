@@ -1,0 +1,159 @@
+// Steps 7-9 of the whole-map plan: what fills the land past the edges. A hill road in Nepal runs past farms: a two-storey
+// house with a verandah, red earth below and white lime above, its cattle shed and straw stacks, terraced fields round
+// it; a tea shop and a water mill by the river and a suspension bridge across it; a chorten and a mani wall on the pass;
+// goat sheds by the pens. This file only decides where each piece stands (pure logic, the tests run it in Node);
+// fillmesh.js builds and draws them.
+// Rules (the plan's): every piece stands past the boundary of every part of the road near it (never reachable, so
+// never breakable and never a surprise wall), on ground flat enough for its stone plinth, out of the river, out of the
+// Himalaya view, out of the city, and a farm about every 400 m of the lap outside the city.
+import { STRETCHES } from './edges.js';
+import { inVista, vistas } from './vegplace.js';
+
+// footprint radius (m), most the ground may fall across it (m, the plinth takes it up)
+export const FILL_KINDS = {
+  farmhouse: { r: 6.6, spread: 4.0 }, shed: { r: 3.6, spread: 2.0 }, stack: { r: 1.7, spread: 1.4 },
+  teashop: { r: 4.6, spread: 2.2 }, mill: { r: 2.4, spread: 5.0 }, chorten: { r: 3.2, spread: 1.8 },
+  maniwall: { r: 5.4, spread: 2.4 }, goatshed: { r: 2.8, spread: 1.8 }, bridge: { r: 0, spread: 99 },
+};
+export const FILL_RULES = {
+  every: 400,            // m of lap between farms
+  window: 130,            // m either way to look for the flattest good spot
+  clear: 5,              // m past the boundary of every road part nearby, beyond the footprint
+  offsets: [9, 14, 20, 28, 38],   // m past the boundary to try
+  river: 12,             // m from the river's middle, at least (the mill: 7-14)
+  city: 140,             // m from any city point
+};
+
+const hash = (a, b) => { let h = Math.imul(a * 2654435761 + b * 40503, 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; h = Math.imul(h, 3266489917) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+// height(x, y): the baked land (above the sea); river: trackmesh.js riverPath(track)
+export function makeFillPlan(track, height, river) {
+  const P = track.points, n = P.length, R = FILL_RULES, V = vistas(track);
+  const pieces = [];
+  // spatial hash of the centre line: each point with the larger of its two boundary offsets
+  const CELL = 40, grid = new Map(), key = (i, j) => i * 100003 + j;
+  P.forEach((q, i) => { const k = key(Math.floor(q.x / CELL), Math.floor(q.y / CELL)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+  const near = (x, y, r) => { const out = [], a = Math.floor((x - r) / CELL), b = Math.floor((x + r) / CELL), c = Math.floor((y - r) / CELL), d = Math.floor((y + r) / CELL);
+    for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) for (const k of grid.get(key(i, j)) || []) out.push(k); return out; };
+  const city = P.filter((q) => q.section === 'city');
+  const rv = river.pts;
+  const riverD = (x, y) => { let m = Infinity; for (const p of rv) m = Math.min(m, Math.hypot(p.x - x, p.y - y)); return m; };
+  const riverLevel = (x, y) => { let m = Infinity, l = 0; for (const p of rv) { const d = Math.hypot(p.x - x, p.y - y); if (d < m) { m = d; l = p.level; } } return l; };
+  // is a footprint (centre, radius) clear of every road part (and of the other pieces)? and how much does the land fall across it?
+  function fits(x, y, r, spread, { riverMin = R.river, riverMax = Infinity, flood = 1.2 } = {}) {
+    for (const k of near(x, y, r + 60)) { const q = P[k], w = Math.max(q.wallL ?? q.wall, q.wallR ?? q.wall); if (Math.hypot(q.x - x, q.y - y) - r < w + R.clear) return null; }
+    for (const q of city) if (Math.abs(q.x - x) < R.city && Math.hypot(q.x - x, q.y - y) < R.city) return null;
+    const rd = riverD(x, y); if (rd - r < riverMin || rd > riverMax) return null;
+    if (inVista(V, x, y)) return null;
+    for (const p of pieces) if (Math.hypot(p.x - x, p.y - y) < p.r + r + 1.5) return null;
+    let lo = Infinity, hi = -Infinity;
+    for (let a = 0; a < 12; a++) { const h = height(x + r * Math.cos(a * Math.PI / 6), y + r * Math.sin(a * Math.PI / 6)); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    const hc = height(x, y); lo = Math.min(lo, hc); hi = Math.max(hi, hc);
+    if (hi - lo > spread) return null;
+    if (lo < riverLevel(x, y) + flood) return null;             // above the river's flood line
+    return { lo, hi, spread: hi - lo };
+  }
+  const side = (q, s) => (s > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
+  const at = (q, d) => [q.x - Math.sin(q.heading) * d, q.y + Math.cos(q.heading) * d];
+  function add(kind, x, y, yaw, f, extra = {}) { const K = FILL_KINDS[kind]; const p = { kind, x, y, yaw, foot: f.lo - 0.35, top: f.hi, r: K.r, ...extra }; pieces.push(p); return p; }
+  // the best spot in a window of the lap for a piece: flattest, nearer the road is better (it is there to be seen)
+  function bestSpot(i0, kind, opts = {}) {
+    const K = FILL_KINDS[kind]; let best = null;
+    for (let di = -R.window; di <= R.window; di += 6) {
+      const i = (i0 + di + n) % n, q = P[i]; if (q.section === 'city') continue;
+      for (const s of [1, -1]) for (const off of opts.offsets || R.offsets) {
+        const [x, y] = at(q, s * (side(q, s) + off + K.r)), f = fits(x, y, K.r, K.spread, opts);
+        if (!f) continue;
+        const score = f.spread + off * 0.06 + Math.abs(di) * 0.004;
+        if (!best || score < best.score) best = { x, y, f, score, q, s };
+      }
+    }
+    return best;
+  }
+  const faceRoad = (b) => Math.atan2(b.q.y - b.y, b.q.x - b.x);   // the front looks at the road
+  // 1. farms: a house every ~400 m outside the city, its cattle shed and one or two straw stacks round it
+  let farm = 0;
+  for (let s0 = 700; s0 < n - 200; s0 += R.every) {
+    const i0 = Math.round(s0);
+    if (P[i0].section === 'city' || within(i0, STRETCHES.summit)) continue;
+    const b = bestSpot(i0, 'farmhouse'); if (!b) continue;
+    const yaw = faceRoad(b), house = add('farmhouse', b.x, b.y, yaw, b.f, { variant: farm % 3, s: i0 });
+    farm++;
+    const around = (kind, dmin, dmax, salt, tries = 14) => {
+      const K = FILL_KINDS[kind];
+      for (let t = 0; t < tries; t++) {
+        const a = yaw + Math.PI * (0.35 + 1.3 * hash(farm * 7 + salt, t)), d = dmin + (dmax - dmin) * hash(salt, farm * 13 + t);
+        const x = house.x + Math.cos(a) * d, y = house.y + Math.sin(a) * d, f = fits(x, y, K.r, K.spread);
+        if (f) return add(kind, x, y, kind === 'farmhouse' ? yaw + (hash(t, salt) - 0.5) * 0.5 : a + Math.PI / 2 + (hash(t, salt) - 0.5) * 0.4, f, { s: i0, variant: (farm + salt) % 3 });
+      }
+      return null;
+    };
+    if (hash(farm, 5) < 0.55) around('farmhouse', 17, 28, 4, 20);   // a second house: a hamlet
+    around('shed', 10, 16, 1);
+    around('stack', 7, 12, 2);
+    if (hash(farm, 9) < 0.6) around('stack', 7, 13, 3);
+  }
+  // 2. the river: a tea shop near the ford, a water mill on the bank downstream, a suspension bridge further down
+  const ford = river.ford, fi = P.indexOf(ford) >= 0 ? P.indexOf(ford) : P.reduce((b, q, i) => (Math.hypot(q.x - ford.x, q.y - ford.y) < Math.hypot(P[b].x - ford.x, P[b].y - ford.y) ? i : b), 0);
+  { const b = bestSpot(fi, 'teashop', { offsets: [6, 9, 13, 18], riverMin: 18 }); if (b) add('teashop', b.x, b.y, faceRoad(b), b.f, { s: fi }); }
+  for (const p of rv) {
+    if (p.u < 90) continue;
+    const k = rv.indexOf(p), a = rv[Math.max(0, k - 1)], c = rv[Math.min(rv.length - 1, k + 1)], tx = c.x - a.x, ty = c.y - a.y, tl = Math.hypot(tx, ty) || 1;
+    let done = false;
+    for (const sgn of [1, -1]) for (const off of [18, 20, 22, 24]) {
+      if (done) break;
+      const x = p.x - (ty / tl) * sgn * off, y = p.y + (tx / tl) * sgn * off, f = fits(x, y, FILL_KINDS.mill.r, FILL_KINDS.mill.spread, { riverMin: 5, riverMax: 28, flood: 0.3 });
+      if (f) { add('mill', x, y, Math.atan2(ty, tx), f, { s: fi }); done = true; }
+    }
+    if (done) break;
+  }
+  for (const p of rv) {
+    if (p.u < 260) continue;
+    const k = rv.indexOf(p), a = rv[Math.max(0, k - 1)], c = rv[Math.min(rv.length - 1, k + 1)], tx = c.x - a.x, ty = c.y - a.y, tl = Math.hypot(tx, ty) || 1;
+    const nx = -ty / tl, ny = tx / tl, half = 30;
+    const A = [p.x + nx * half, p.y + ny * half], B = [p.x - nx * half, p.y - ny * half];
+    const fa = fits(A[0], A[1], 2.5, 8, { riverMin: 0, flood: 0 }), fb = fits(B[0], B[1], 2.5, 8, { riverMin: 0, flood: 0 });
+    if (!fa || !fb) continue;
+    // the deck stays clear of every road part along its whole length
+    let clear = true;
+    for (let t = 0; t <= 1; t += 0.05) { const x = A[0] + (B[0] - A[0]) * t, y = A[1] + (B[1] - A[1]) * t;
+      for (const kk of near(x, y, 40)) { const q = P[kk]; if (Math.hypot(q.x - x, q.y - y) < Math.max(q.wallL ?? q.wall, q.wallR ?? q.wall) + 6) clear = false; } }
+    if (!clear) continue;
+    pieces.push({ kind: 'bridge', x: p.x, y: p.y, yaw: Math.atan2(ny, nx), r: half, a: A, b: B, footA: fa.lo, footB: fb.lo, level: p.level, s: fi });
+    break;
+  }
+  // 3. the pass: a chorten near the top of the summit stretch and a mani wall along the road before it
+  {
+    const [a, z] = STRETCHES.summit; let top = a; for (let i = a; i <= z; i++) if (P[i].h > P[top].h) top = i;
+    const c = bestSpot(top, 'chorten', { offsets: [7, 10, 14] }); if (c) add('chorten', c.x, c.y, faceRoad(c), c.f, { s: top });
+    const m = bestSpot(Math.max(a, top - 140), 'maniwall', { offsets: [6, 9, 12] }); if (m) add('maniwall', m.x, m.y, m.q.heading, m.f, { s: top - 140 });
+  }
+  // 4. goat sheds: one behind each run of goat pens
+  {
+    let i = 0;
+    while (i < n) {
+      for (const s of [1, -1]) {
+        if ((s > 0 ? P[i].edgeL : P[i].edgeR) !== 'pen') continue;
+        let j = i; while (j < n && (s > 0 ? P[j].edgeL : P[j].edgeR) === 'pen') j++;
+        const mid = P[Math.floor((i + j) / 2)];
+        for (const off of [3, 6, 9]) { const [x, y] = at(mid, s * (side(mid, s) + off + FILL_KINDS.goatshed.r)), f = fits(x, y, FILL_KINDS.goatshed.r, FILL_KINDS.goatshed.spread); if (f) { add('goatshed', x, y, mid.heading, f, { s: Math.floor((i + j) / 2) }); break; } }
+        i = j;
+      }
+      i++;
+    }
+  }
+  return pieces;
+}
+function within(i, [a, b]) { return i >= a && i <= b; }
+
+// for the trees and stones (vegplace.js): nothing grows inside a piece (2 m round it)
+export function fillLookup(pieces, pad = 2) {
+  const cell = 16, grid = new Map(), key = (i, j) => i * 100003 + j;
+  for (const p of pieces) {
+    const segs = p.kind === 'bridge' ? [p.a, p.b] : [[p.x, p.y]], r = p.kind === 'bridge' ? 4 : p.r + pad;
+    for (const [x, y] of segs) for (let i = Math.floor((x - r) / cell); i <= Math.floor((x + r) / cell); i++) for (let j = Math.floor((y - r) / cell); j <= Math.floor((y + r) / cell); j++) {
+      const k = key(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([x, y, r]);
+    }
+  }
+  return (x, y) => { for (const [cx, cy, r] of grid.get(key(Math.floor(x / cell), Math.floor(y / cell))) || []) if (Math.hypot(x - cx, y - cy) < r) return true; return false; };
+}

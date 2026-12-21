@@ -1,0 +1,35 @@
+{
+ "note": "Made by tools/fill/pack_fill_textures.py from his Poly Haven 4K zips (CC0) in 4k/.",
+ "layers": [
+  {
+   "name": "thatch",
+   "set": "thatch_roof_angled",
+   "tile_m": 2.0
+  },
+  {
+   "name": "reed",
+   "set": "reed_roof_03",
+   "tile_m": 1.5
+  },
+  {
+   "name": "mud",
+   "set": "brown_mud_dry",
+   "tile_m": 3.0
+  },
+  {
+   "name": "earth",
+   "set": "excavated_soil_wall",
+   "tile_m": 3.0
+  },
+  {
+   "name": "soil",
+   "set": "farm_soil",
+   "tile_m": 3.0
+  },
+  {
+   "name": "dryrocks",
+   "set": "dry_ground_rocks",
+   "tile_m": 3.0
+  }
+ ]
+}

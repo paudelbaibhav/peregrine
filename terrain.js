@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { BASE } from './trackmesh.js';
 import { packedArrays } from './texarray.js';
 
-export const GROUNDS = ['grass', 'soil', 'rock', 'gravel', 'city'];
+export const GROUNDS = ['grass', 'soil', 'rock', 'gravel', 'city', 'field', 'furrows'];   // field, furrows: step 7 (terraced farmland, splat B alpha)
 
 async function loadPixels(url, size) {
   const img = new Image();
@@ -103,7 +103,7 @@ uniform sampler2D pgSplatA, pgSplatB;
 uniform highp sampler2DArray pgAlb, pgNrm, pgHao;
 uniform vec4 pgSplatRect, pgLook;
 uniform float pgDebug;
-uniform float pgTile[5];
+uniform float pgTile[7];
 float pgRough; vec3 pgN;
 float pgHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float pgNoise(vec2 p) {
@@ -124,16 +124,28 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   vec2 pgW = vec2(vPgWorld.x, -vPgWorld.z);                      // east, north (metres)
   vec2 suv = (pgW - pgSplatRect.xy) / pgSplatRect.zw;
   vec4 sa = texture(pgSplatA, suv), sb = texture(pgSplatB, suv);
-  float w[5]; w[0] = sa.r; w[1] = sa.g; w[2] = sa.b; w[3] = sa.a; w[4] = sb.r;
+  float w[7]; w[0] = sa.r; w[1] = sa.g; w[2] = sa.b; w[3] = sa.a; w[4] = sb.r;
   float k = pgNoise(pgW * 0.11);
   vec3 pgUpN = normalize(vPgUp);
+  // step 7: terraced farmland where the field map (splat B alpha) says, harvested rice stubble or ploughed plots by plot
+  float pgFld = (1.0 - sb.a) * (1.0 - w[4]) * smoothstep(0.55, 0.8, pgUpN.y);
+  for (int i = 0; i < 5; i++) w[i] *= 1.0 - pgFld;
+  float pgFur = smoothstep(0.58, 0.66, pgNoise(pgW / 31.0 + 3.1));
+  w[5] = pgFld * (1.0 - pgFur); w[6] = pgFld * pgFur;
+  // each terrace a step: a bank of grass and soil every ~1.9 m of height, along the contour
+  float pgBand = fract(vPgWorld.y / 1.9 + 0.35 * pgNoise(pgW * 0.03));
+  float pgRiser = pgFld * smoothstep(0.86, 0.93, pgBand) * (1.0 - smoothstep(0.985, 1.0, pgBand));
+  w[0] += pgRiser * 0.9; w[5] *= 1.0 - pgRiser; w[6] *= 1.0 - pgRiser;
+  // furrows run along the contour: their texture turned to the slope's own direction
+  vec2 pgDown = pgUpN.xz * vec2(1.0, -1.0); pgDown = length(pgDown) > 0.02 ? normalize(pgDown) : vec2(0.0, 1.0);
   float pgSteep = smoothstep(0.82, 0.6, pgUpN.y);                 // 0 below ~35 degrees, 1 past ~53
   vec2 pgSideW = pow(abs(pgUpN.xz), vec2(4.0)); pgSideW /= max(pgSideW.x + pgSideW.y, 1e-4);
-  vec4 A[5], NR[5]; float hb[5]; float hmax = -1.0;
-  for (int i = 0; i < 5; i++) {
+  vec4 A[7], NR[7]; float hb[7]; float hmax = -1.0;
+  for (int i = 0; i < 7; i++) {
     A[i] = vec4(0.0); NR[i] = vec4(0.5, 0.5, 0.0, 1.0); hb[i] = -1.0;
     if (w[i] < 0.02) continue;
     vec2 uv = pgW / pgTile[i];
+    if (i == 6) uv = vec2(dot(pgW, vec2(pgDown.y, -pgDown.x)), dot(pgW, pgDown)) / pgTile[i];
     A[i] = pgRead(pgAlb, uv, float(i), k);
     NR[i] = vec4(pgRead(pgNrm, uv, float(i), k).rg, pgRead(pgHao, uv, float(i), k).rg);   // normal x, y | height, AO
     // steep faces (rock and bare soil): read from the sides too, so a cut face never shows the texture stretched
@@ -149,7 +161,7 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
     hmax = max(hmax, hb[i]);
   }
   vec3 alb = vec3(0.0); vec3 nt = vec3(0.0); float rough = 0.0, ao = 0.0, ws = 0.0;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 7; i++) {
     float b = max(hb[i] - (hmax - 0.18), 0.0);
     alb += pgLinear(A[i].rgb) * b; rough += A[i].a * b; ao += NR[i].a * b;
     nt += vec3(NR[i].rg * 2.0 - 1.0, 0.0) * b; ws += b;
