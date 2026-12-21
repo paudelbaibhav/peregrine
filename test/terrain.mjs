@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import { makeTrack } from '../track.js';
 import { makeTerrain, BASE } from '../trackmesh.js';
+import { makeWaterway } from '../waterway.js';
 
 const dir = new URL('../terrain/', import.meta.url).pathname;
 let pass = 0, fail = 0;
@@ -33,11 +34,27 @@ for (const q of track.points) for (const d of [-q.width / 2, 0, q.width / 2]) {
   over = Math.max(over, hb(x, y) - (q.h - d * Math.tan(q.bank) - BASE));
 }
 check('land stays under the road surface', over < 0.02, `highest ${(over * 100).toFixed(1)} cm above the road`);
-// shaping only ever raises land behind a boundary: never on the road, its verge or the open ground in front of it
+// shaping only ever raises land behind a boundary: never on the road, its verge or the open ground in front of it.
+// The water at the crossing (waterway.js) shapes its own land too, raising and cutting it down, but only far from any
+// road: every point it changes is at least 22 m past the nearest road's boundary line.
+const way = makeWaterway(track);
+const inWater = (x, y) => { const a = way.frame.locate(x, y, 6); return a && a.u > way.W.upper.from - 25 && a.u < way.W.outlet.u1 + 70 && Math.abs(a.d) < 170; };
+{
+  let near = 0, moved = 0;
+  for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
+    const k = j * N.nx + i, x = N.minX + i * N.step, y = N.minY + j * N.step;
+    if (!inWater(x, y)) continue;
+    const off = way.offRoad(x, y);
+    if (off < 22) { if (way.shapeLand(x, y, H[k] + BASE) !== H[k] + BASE) near++; continue; }
+    if (Math.abs(shaped[k] - H[k]) > 0.05) moved++;
+  }
+  check('the water\'s own shaping stays at least 22 m off every road', near === 0 && moved > 1000, `${moved} land points shaped for the water, ${near} within 22 m of a road's boundary`);
+}
 {
   let bad = 0, up = 0;
   for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
     const k = j * N.nx + i; if (shaped[k] === H[k]) continue;
+    if (inWater(N.minX + i * N.step, N.minY + j * N.step) && way.offRoad(N.minX + i * N.step, N.minY + j * N.step) >= 22) continue;   // the water's (above)
     if (shaped[k] < H[k] - 1e-6) { bad++; continue; }
     up++;
     const x = N.minX + i * N.step, y = N.minY + j * N.step;

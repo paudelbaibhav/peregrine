@@ -19,7 +19,9 @@ everything up to the combined crash and effects build).
   photo textures mixed in random patches.
 - **Natural environment:** trees that swap smoothly from flat card to full tree, grass tufts out to 80 m, stones and pebbles.
 - **Track features:** road (surfaces per part, lines, kerbs, rails, banners, curve signs, road feel); city (Newari house
-  kit, pagodas, temple square); river crossing (about 100 m of flowing water with ripples and reflections, water drag on the tyres).
+  kit, pagodas, temple square); river crossing (about 100 m of flowing water with ripples and reflections, water drag on the tyres); since Dec 21 a 10 m
+  waterfall upstream, the ford an old wooden bridge half drowned by the river, a 1.1 ha pond in a meadow downstream
+  (WATER_NOTES.md).
 ### Lighting
 - **Sun and sky:** Bhaktapur sun at 2:15 PM, physical sky.
 - **Shadows:** soft near shadows, far hill and house shade.
@@ -57,6 +59,6 @@ everything up to the combined crash and effects build).
 - Tyre smoke, skid marks, dust, stones, ground shadow, dirt, brake glow, sparks, crash bits, exhaust pops,
   gear-shift and launch tyre chirps.
 ### Water effects
-- Spray, rings, mist, body wash, water drops.
+- Spray, rings, mist, body wash, water drops; a bow and rooster tail in the deeper water; the waterfall's spray and mist.
 ### World effects
 - Prayer flags, pigeons, birds, leaves, rock slides, heat shimmer, one shared wind.

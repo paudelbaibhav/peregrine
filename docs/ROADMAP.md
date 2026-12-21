@@ -42,6 +42,13 @@ Track each finished item here (what was done, branch, commit).
   11 farmhouses and their sheds and stacks, tea shop, mill, bridge, chorten, mani wall, plants behind the edges.
   Left: 12 (look pass with him), the laptop check of 13, a chautari, forest species and tree detail levels, and the
   dead tree trunk from batch C.
+- The water at the crossing (Dec 21, his voice calls; WATER_NOTES.md): a 10 m waterfall 80 m upstream of the ford, the
+  ford turned into an old wooden bridge half drowned by the river, white water off it into a channel, a 1.1 ha pond in
+  an open meadow 115 m downstream (seen from the climb and the summit stretch), a gravel-bar outlet, boulders round it
+  all, waterfall mist and spray, a bow and rooster tail from the car in the deeper water. Land shaped for it by
+  tools/edges/shape_land.mjs (waterway.js), ground maps by tools/water/paint_water_ground.mjs. Checks 350-354.
+  Left for his laptop look: the fall's height and width, the deck's water depth (12 mm, bounded by his 0.2 g), the
+  pond's size, any 4K water textures he wants (WATER_NOTES.md lists the downloads).
 
 ### 2. Cars
 - Car modelling: add more cars, each with its own physics.

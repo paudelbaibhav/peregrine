@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { makeTrack } from '../../track.js';
 import { BASE } from '../../trackmesh.js';
 import { makeGround } from '../../ground.js';
+import { makeWaterway } from '../../waterway.js';
 
 const dir = new URL('../../terrain/', import.meta.url).pathname;
 const meta = JSON.parse(fs.readFileSync(dir + 'terrain.json'));
@@ -49,6 +50,17 @@ for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
   if (now > was + 1e-3) { raised++; most = Math.max(most, now - was); }
   out[k] = now;
 }
+// the water at the river crossing (waterway.js, Dec 21): the upper river's rock shelf and the waterfall's cliff, the plunge
+// pool, the channel down to the pond, the pond and the open meadow round it. This one also cuts land down (the pool, the
+// pond and the meadow), always more than 20 m from any road edge.
+const way = makeWaterway(track);
+let wUp = 0, wDown = 0;
+for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
+  const x = N.minX + i * N.step, y = N.minY + j * N.step, k = j * N.nx + i;
+  const now = way.shapeLand(x, y, out[k] + BASE) - BASE;
+  if (now > out[k] + 1e-3) wUp++; else if (now < out[k] - 1e-3) wDown++;
+  out[k] = now;
+}
 fs.writeFileSync(dir + N.file, Buffer.from(out.buffer));
 fs.writeFileSync(dir + 'terrain.json', JSON.stringify(meta, null, 1));
-console.log(`raised ${raised} land points (4 m grid), most ${most.toFixed(2)} m; base kept in ${N.base}`);
+console.log(`raised ${raised} land points (4 m grid), most ${most.toFixed(2)} m; water: ${wUp} raised, ${wDown} cut down; base kept in ${N.base}`);

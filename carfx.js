@@ -41,6 +41,9 @@ export const CARFX = {
   wetFrom: 0.0005,            // m: more than half a millimetre of water counts as wet
   sprayPerCubicMetre: 7000,   // small drops per cubic metre pushed aside (each drop stands for many)
   sheetPerCubicMetre: 1600,    // soft white sheets of spray per cubic metre
+  // at speed through deeper water (the old bridge's 6-12 mm): the front tyres throw a bow of water up and out beside
+  // the car, the rears a rooster tail off the tread behind (both from the same water pushed aside, only past bowFrom)
+  bowFrom: 6, bowPerCubicMetre: 700, tailPerCubicMetre: 1800,
   sprayLife: 0.7,
   // body
   wetDry: 90,                 // s for the body to dry (half way about a third of this)
@@ -218,6 +221,31 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
           vx: w.vx * 0.3 + sx * 0.4, vy: w.vy * 0.3 + sy * 0.4, vz: 0.4, size: 0.5 + rand() * 0.4, grow: 0.9, life: 0.9 + rand() * 0.6,
           col: [0.96, 0.97, 1.0], alpha: 0.2, drag: 2.2, wind: 1, water: 1 });
         st.counts.spray++;
+      }
+      // the bow and the rooster tail: big torn sheets rising beside the front wheels, a fan of drops thrown up off the rear
+      // tread (water leaving the tread rises at a share of the wheel's speed), only at speed
+      if (ground > CARFX.bowFrom) {
+        const fast = Math.min(1, (ground - CARFX.bowFrom) / 12);
+        st.owed.bow = st.owed.bow || [0, 0, 0, 0];
+        st.owed.bow[i] += pushed * (w.front ? CARFX.bowPerCubicMetre : CARFX.tailPerCubicMetre) * fast;
+        while (st.owed.bow[i] >= 1) {
+          st.owed.bow[i] -= 1;
+          if (w.front) {
+            const out = sideOf() * (1.5 + ground * (0.12 + 0.12 * rand())), sx = -w.hy * out, sy = w.hx * out;
+            fx.spawn({ layer: 0, tex: 6, x: w.x + w.hx * 0.25, y: w.y + w.hy * 0.25, z: w.z + 0.1,
+              vx: w.vx * (0.45 + 0.25 * rand()) + sx, vy: w.vy * (0.45 + 0.25 * rand()) + sy, vz: 1.6 + ground * (0.1 + 0.12 * rand()),
+              size: 0.7 + rand() * 0.8, grow: 1.6 + ground * 0.05, life: 0.6 + rand() * 0.5, col: [0.95, 0.97, 1.0], alpha: 0.6,
+              drag: 1.1, gravity: 0.7, stretch: 1, water: 1 });
+          } else {
+            const up = ground * (0.18 + 0.2 * rand()), side = (rand() - 0.5) * 2.5;
+            fx.spawn({ layer: 1, tex: 2, x: w.x - w.hx * 0.3, y: w.y - w.hy * 0.3, z: w.z + 0.2 + rand() * 0.3,
+              vx: w.vx * (0.15 + 0.2 * rand()) - w.hy * side, vy: w.vy * (0.15 + 0.2 * rand()) + w.hx * side, vz: up,
+              size: 0.018 + rand() * 0.025, life: 1.1, col: [0.92, 0.95, 1.0], alpha: 0.85, gravity: 1, killBelow: w.z - 0.02, stretch: 1 });
+            if (rand() < 0.25) fx.spawn({ layer: 0, tex: 7, x: w.x - w.hx * 0.6, y: w.y - w.hy * 0.6, z: w.z + 0.5, vx: w.vx * 0.3, vy: w.vy * 0.3, vz: 0.6,
+              size: 0.8 + rand() * 0.6, grow: 1.1, life: 1.2, col: [0.96, 0.97, 1.0], alpha: 0.18, drag: 2.0, wind: 1, water: 1 });
+          }
+          st.counts.spray++;
+        }
       }
       if (rand() < dt * 8 * Math.min(1, ground / 3)) fx.spawn({ layer: 0, tex: 3, flat: 1, x: w.x, y: w.y, z: w.z + water + 0.01,
         vx: 0, vy: 0, vz: 0, size: 0.4, grow: 1.6, life: 1.6, col: [0.95, 0.97, 1.0], alpha: 0.22, drag: 0 });

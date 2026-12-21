@@ -10,7 +10,7 @@
 // Coordinates in: physics style (x east, y north, z up, absolute heights). Drawn: three.js (x, y up, z = -north), y - BASE.
 import * as THREE from 'three';
 
-export const PARTS = { maxSoft: 1500, maxBright: 900, maxBits: 300, stretch: 0.035, soft: 0.6, nearFade: [0.6, 2.2] };
+export const PARTS = { maxSoft: 2600, maxBright: 1800, maxBits: 300, stretch: 0.035, soft: 0.6, nearFade: [0.6, 2.2] };
 
 // ---------- the atlas: 4 variants across, 8 kinds down (64 px each) ----------
 // rows: 0 smoke, 1 dust, 2 drop, 3 ring, 4 spark, 5 flame, 6 water sheet (torn strands), 7 fine mist

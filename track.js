@@ -181,6 +181,16 @@ export const carBoxAhead = (car) => (car.a - car.b) / 2 + (car.spec.bodyHalf?.ce
 // The water drag on the tyres is in physics.js (waterDragCoef).
 export const WATER = { depth: 0.006, refSlope: 0.023, minSlope: 0.006, maxDepth: 0.0066,
   from: -14, to: 90, fadeLow: 8, fadeHigh: 12 };
+// The old wooden bridge at the crossing, half drowned (his call, Dec 21: "the old bridge is almost drowned in the
+// river... water flowing above the wooden bridge from the waterfall", "splashes but no slip"). The river behind the
+// bridge stands just over the deck's lowest planks, so it spills across the deck and off its downstream edge
+// (waterway.js draws it). On the deck the depth is how far the river stands over each plank (the deck follows the
+// road, which climbs about 20 cm along the bridge), up to `over`; where the deck is higher the road's own sheet runs.
+// How deep: 12 mm at the low end. Deeper is real too, but the drag (EASA rule, physics.js) would pass the 0.2 g his
+// "a bit slower" bound allows at 110 km/h (test/water.mjs). Grip stays gravel's (no aquaplaning, his call).
+//   half   metres along the road either side of the river's centre line that the bridge spans
+//   over   m the river stands over the deck's lowest point;  fade   m over which the depth eases in at each end
+export const BRIDGE = { half: 14, over: 0.012, fade: 3 };
 
 // ---------------------------------------------------------------- building the loop
 function walk(segs, step = 1) {
@@ -330,12 +340,20 @@ export function makeTrack(opts = {}) {
     const h = Math.min(WATER.maxDepth, WATER.depth * Math.pow(WATER.refSlope / Math.max(Math.abs(p.grade), WATER.minSlope), 0.3));
     return h * sm((rel - WATER.from) / WATER.fadeLow) * sm((WATER.to - rel) / WATER.fadeHigh);
   });
+  // the bridge: the river's level is the deck's lowest point plus BRIDGE.over; each plank under it is under water
+  const relOf = (p) => { let rel = p.s - M.s; if (rel > length / 2) rel -= length; if (rel < -length / 2) rel += length; return rel; };
+  const deck = P.filter((p) => Math.abs(relOf(p)) <= BRIDGE.half), deckLow = Math.min(...deck.map((p) => p.h));
+  const riverLevel = deckLow + BRIDGE.over;
+  for (let i = 0; i < n; i++) {
+    const rel = relOf(P[i]); if (Math.abs(rel) > BRIDGE.half) continue;
+    wet[i] = Math.max(wet[i], Math.max(0, Math.min(BRIDGE.over, riverLevel - P[i].h)) * sm((BRIDGE.half - Math.abs(rel)) / BRIDGE.fade));
+  }
   const wetS = smoothLoop(wet, 5);
   for (let i = 0; i < n; i++) P[i].water = wetS[i] < 1e-4 ? 0 : wetS[i];
 
   const turns = [];
   for (let i = 0; i < n; i++) if (P[i].turn && P[(i - 1 + n) % n].turn !== P[i].turn) turns.push({ name: P[i].turn, s: P[i].s, i });
-  return { points: P, length, segs, turns, edgePlan, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: { s: M.s, i: P.indexOf(M) } };
+  return { points: P, length, segs, turns, edgePlan, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: { s: M.s, i: P.indexOf(M), level: riverLevel, deckLow } };
 }
 
 // ---------------------------------------------------------------- finding the car on the track

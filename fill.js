@@ -8,6 +8,7 @@
 // Himalaya view, out of the city, and a farm about every 400 m of the lap outside the city.
 import { STRETCHES } from './edges.js';
 import { inVista, vistas } from './vegplace.js';
+import { makeWaterway } from './waterway.js';
 
 // footprint radius (m), most the ground may fall across it (m, the plinth takes it up)
 export const FILL_KINDS = {
@@ -38,13 +39,15 @@ export function makeFillPlan(track, height, river) {
   const city = P.filter((q) => q.section === 'city');
   const rv = river.pts;
   const riverD = (x, y) => { let m = Infinity; for (const p of rv) m = Math.min(m, Math.hypot(p.x - x, p.y - y)); return m; };
+  const way = makeWaterway(track);                      // the waterfall, the pool and the pond (waterway.js): kept clear
   const riverLevel = (x, y) => { let m = Infinity, l = 0; for (const p of rv) { const d = Math.hypot(p.x - x, p.y - y); if (d < m) { m = d; l = p.level; } } return l; };
   // is a footprint (centre, radius) clear of every road part (and of the other pieces)? and how much does the land fall across it?
-  function fits(x, y, r, spread, { riverMin = R.river, riverMax = Infinity, flood = 1.2 } = {}) {
+  function fits(x, y, r, spread, { riverMin = R.river, riverMax = Infinity, flood = 1.2, water = true } = {}) {
     for (const k of near(x, y, r + 60)) { const q = P[k], w = Math.max(q.wallL ?? q.wall, q.wallR ?? q.wall); if (Math.hypot(q.x - x, q.y - y) - r < w + R.clear) return null; }
     for (const q of city) if (Math.abs(q.x - x) < R.city && Math.hypot(q.x - x, q.y - y) < R.city) return null;
     const rd = riverD(x, y); if (rd - r < riverMin || rd > riverMax) return null;
     if (inVista(V, x, y)) return null;
+    if (water && way.wet(x, y, r + 5)) return null;
     for (const p of pieces) if (Math.hypot(p.x - x, p.y - y) < p.r + r + 1.5) return null;
     let lo = Infinity, hi = -Infinity;
     for (let a = 0; a < 12; a++) { const h = height(x + r * Math.cos(a * Math.PI / 6), y + r * Math.sin(a * Math.PI / 6)); lo = Math.min(lo, h); hi = Math.max(hi, h); }
@@ -112,7 +115,7 @@ export function makeFillPlan(track, height, river) {
     const k = rv.indexOf(p), a = rv[Math.max(0, k - 1)], c = rv[Math.min(rv.length - 1, k + 1)], tx = c.x - a.x, ty = c.y - a.y, tl = Math.hypot(tx, ty) || 1;
     const nx = -ty / tl, ny = tx / tl, half = 30;
     const A = [p.x + nx * half, p.y + ny * half], B = [p.x - nx * half, p.y - ny * half];
-    const fa = fits(A[0], A[1], 2.5, 8, { riverMin: 0, flood: 0 }), fb = fits(B[0], B[1], 2.5, 8, { riverMin: 0, flood: 0 });
+    const fa = fits(A[0], A[1], 2.5, 8, { riverMin: 0, flood: 0, water: false }), fb = fits(B[0], B[1], 2.5, 8, { riverMin: 0, flood: 0, water: false });
     if (!fa || !fb) continue;
     // the deck stays clear of every road part along its whole length
     let clear = true;

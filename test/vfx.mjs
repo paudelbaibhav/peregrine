@@ -9,14 +9,16 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
   return n(s, c); }`));
 const { spec } = await import('./spec.mjs');
 const { createCar, step, FLAT } = await import('../physics.js');
-const { makeTrack, trackStep, placeOnGrid, locate, groundAt } = await import('../track.js');
+const { makeTrack, trackStep, placeOnGrid, locate, groundAt, WATER } = await import('../track.js');
 const { robotLap, DT } = await import('./robot.mjs');
 const { makeSignals, readSignals } = await import('../vfxsignals.js');
 const { CARFX, SURF_FX, createCarFx, stepCarFx, glowOf, dustPatch } = await import('../carfx.js');
 const { PARTS, createParticleCore, spawn, stepParticles, counts } = await import('../particles.js');
 const { MARKS, createMarkCore, addMark } = await import('../marks.js');
 
-const FORD = Math.max(...makeTrack().points.filter((p) => p.ford).map((p) => p.water || 0));   // the deepest water on the road at the ford (m)
+// the deepest water of the road's own sheet at the ford (m), as before Dec 21 (track.js WATER.maxDepth); the old bridge's
+// deck is a little deeper since (track.js BRIDGE), where the body's high panels are already as wet as they get
+const FORD = WATER.maxDepth;
 let fails = 0;
 function check(name, ok, detail) { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}: ${detail}`); }
 

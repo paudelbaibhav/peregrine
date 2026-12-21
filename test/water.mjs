@@ -3,9 +3,12 @@
 // of it). Plan: game-map/river/PLAN.md. Run from the game folder: node test/water.mjs
 import { spec } from './spec.mjs';
 import { createCar, step, FLAT, waterDragCoef, WATER_DRAG } from '../physics.js';
-import { makeTrack, trackStep, placeOnGrid, envFor, locate, waterAt, START_FINISH_AT, SURFACES, WATER } from '../track.js';
+import { makeTrack, trackStep, placeOnGrid, envFor, locate, waterAt, START_FINISH_AT, SURFACES, WATER, BRIDGE } from '../track.js';
 import { makeTerrain } from '../trackmesh.js';
-import { buildCorridor, buildRiver } from '../water.js';
+import { buildCorridor, buildRiver, buildFalls, buildBridge, wayOf } from '../water.js';
+import { waterRocks } from '../waterway.js';
+import { loadGroundNode } from '../ground.js';
+import fs from 'node:fs';
 import { robotLap, mmss } from './robot.mjs';
 
 const DT = 1 / 240, G = 9.81, KMH = 3.6;
@@ -66,8 +69,8 @@ function run(trk, kmh, throttle, { steer = true, until = 110, from = -40, frameH
     `worst ${(worst * 100).toFixed(2)}% off`);
 }
 // 0. where the water is
-result('About 80 m or more of water along the road at the river, a thin sheet', wetLen >= 85 && wetLen <= 115 && maxDepth <= WATER.maxDepth + 1e-9 && maxDepth >= 0.005,
-  'his call (Dec 20): "drive a while on water", about 80 m, gentle', `${wetLen} m of road under water, deepest ${(maxDepth * 1000).toFixed(1)} mm`);
+result('About 80 m or more of water along the road at the river, a thin sheet, a little deeper on the old bridge', wetLen >= 85 && wetLen <= 115 && maxDepth <= Math.max(WATER.maxDepth, BRIDGE.over) + 1e-9 && maxDepth >= 0.005,
+  'his calls (Dec 20): "drive a while on water", about 80 m, gentle; (Dec 21) the river over the half-drowned bridge', `${wetLen} m of road under water, deepest ${(maxDepth * 1000).toFixed(1)} mm`);
 // 2. speed through the water, flat out and lifting off, against the same road dry
 const table = [];
 let ok2 = true;
@@ -181,8 +184,46 @@ result('Through the water, flat out and lifting off at 60, 90, 110 km/h: a bit s
 {
   const T = makeTerrain(track), tris = (buildCorridor(track).idx.length + buildRiver(track, T.heightAt).idx.length) / 3;
   const c = createCar(spec), st = placeOnGrid(track, c, 20), env = envFor(track, c, st.loc);
-  result('Light enough, and no water anywhere else', tris < 20000 && env.water === undefined,
-    'the river and the road water in 2 draw calls', `${tris} triangles; at the start line the physics sees no water`);
+  result('Light enough, and no water anywhere else', tris < 40000 && env.water === undefined,
+    'the river, the pond and the road water in 2 draw calls (the falls 3 more)', `${tris} triangles; at the start line the physics sees no water`);
+}
+// --- the water at the crossing, Dec 21 (waterway.js; his calls: a waterfall a little behind the river, the old bridge
+// almost drowned with water flowing over it, the river into a big pond in an open field, splashes but no slip)
+const way = wayOf(track), WW = way.W;
+// 15. the bridge
+{
+  const deck = []; for (let rel = -BRIDGE.half; rel <= BRIDGE.half; rel++) deck.push(P[(R.i + rel + n) % n]);
+  const drowned = deck.filter((q) => R.level - q.h > 0.002).length, deepest = Math.max(...deck.map((q) => q.water));
+  const g = waterDragCoef(spec, [deepest, deepest, deepest, deepest]) * (110 / KMH) ** 2 / spec.mass / G;
+  result('The old bridge is half drowned: the river stands over its lowest planks and pours across the deck', drowned >= 8 && Math.abs(R.level - R.deckLow - BRIDGE.over) < 1e-9 && g < 0.2,
+    'his call: water flowing over the old bridge; the drag still under his 0.2 g at 110 km/h', `${drowned} m of the deck under the river, ${(deepest * 1000).toFixed(1)} mm at the deepest, ${g.toFixed(2)} g at 110 km/h`);
+  const B = buildBridge(track); let inside = 0;
+  for (let k = 0; k < B.pos.length; k += 3) {
+    const x = B.pos[k], z = B.pos[k + 1], y = -B.pos[k + 2], L = locate(track, x, y, R.i), q = P[L.a];
+    if (z + 1300 > q.h + 0.12 && Math.abs(L.d) < (L.d > 0 ? q.wallL : q.wallR) - 0.02) inside++;
+  }
+  result('Nothing of the bridge stands in the car\'s way: the railing is outside the barrier line, the deck is the road', inside === 0,
+    'only looks: the car meets the barrier as before (no invisible or fake posts)', `${B.idx.length / 3} triangles, ${inside} points above the deck inside the barrier line`);
+}
+// 16. the flow runs one way: from the spring over the fall, under the bridge, through the pond and away
+{
+  let rises = 0; for (let u = WW.upper.from; u < 940; u += 0.5) if (way.surface(u + 0.5) > way.surface(u) + 1e-9) rises++;
+  const f = buildFalls(track), drop = way.lipLevel - way.reachTop, plungeU = WW.fall.u + f.v0 * f.fallT;
+  result('The water runs from the waterfall toward the pond and on: its surface never rises downstream', rises === 0 && drop > 9.5 && Math.abs(plungeU - WW.pool.u) < WW.pool.r * 0.6,
+    'his call: the flow from the waterfall toward the pond', `surface rises 0 times in ${(940 - WW.upper.from).toFixed(0)} m; the fall drops ${drop.toFixed(1)} m, leaves the lip at ${f.v0.toFixed(2)} m/s ((g q)^(1/3), q = ${(WW.Q / WW.fall.width).toFixed(2)} m^2/s) and lands ${(plungeU - WW.fall.u).toFixed(1)} m out, in the pool`);
+}
+// 17. the pond and the land round it, and the stones round the water (on the baked land)
+{
+  const G2 = await loadGroundNode();
+  if (G2) {
+    const riv = buildRiver(track, (x, y) => G2.height(x, y));
+    let pond = 0; for (let k = 0; k < riv.depth.length; k++) if (riv.aux[3 * k + 2] > 0.5 && riv.depth[k] > 0) pond++;
+    const area = pond * 2.5 * 2.5;
+    const rocks = JSON.parse(fs.readFileSync(new URL('../edges/rocks/rocks.json', import.meta.url))).rocks;
+    const st = waterRocks(track, rocks, (x, y) => G2.height(x, y), way), onRoad = st.filter((r) => way.offRoad(r.x, r.y) < 1.5).length;
+    result('A big pond in an open field, and stones round the water, none on a road', area > 8000 && onRoad === 0 && st.length > 40,
+      'his call: "an open field with a big river... mix up in a big pond"', `${(area / 10000).toFixed(2)} ha of open water in the pond, ${st.length} stones round the water, ${onRoad} on a road's boundary`);
+  }
 }
 console.log(`\nwater: ${fails ? fails + ' failed' : 'all passed'}`);
 process.exit(fails ? 1 : 0);

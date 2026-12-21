@@ -26,6 +26,10 @@ import { createMiniMap } from './minimap.js';
 import { loadHouses } from './housemat.js';
 import { houseLookup } from './houses.js';
 import { loadWater } from './watermat.js';
+import { wayOf } from './water.js';
+import { waterRocks } from './waterway.js';
+import { loadBridge } from './waterbridge.js';
+import { createWaterFx, stepWaterFx } from './waterfx.js';
 import { createWind, updateWind, windAt } from './wind.js';
 import { createEnvFx } from './envfx.js';
 import { placeProps, makePropHits } from './props.js';
@@ -99,7 +103,10 @@ if (farWorld) scene.add(farWorld.group);
 const houses = baked && params.get('road') !== 'grey' && params.get('houses') !== 'off' ? await loadHouses({ scene, track, heightAt: baked.heightAt, renderer }) : null;
 if (houses) addCameraBlocker(houses.solid);       // the chase camera stops short of a house (camera.js)
 window.__houses = houses;
-const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, track, baked, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null; return h || f ? (x, y) => (h && h(x, y)) || (f && f(x, y)) : null; })() }) : null;
+// the water at the crossing (waterway.js): no tree or stone in the water, and the meadow round the pond kept open
+const way = wayOf(track);
+const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, track, baked, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null;
+  return (x, y) => (h && h(x, y)) || (f && f(x, y)) || way.wet(x, y, 2) || way.meadow(x, y); })() }) : null;
 window.__veg = veg;
 // tree trunks and big stones are solid for the car (solids.js: the same placement the trees and stones are drawn from)
 if (veg) track.solids = makeSolids(veg.world, veg.seed);
@@ -131,16 +138,20 @@ for (const p of world.parts) {
 const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? houses.plan.cover : null, renderer }) : null;
 // step 6 of the whole-map plan: boulder lines from his scanned boulders where the boundary plan puts boulders, the forest
 // edge and the river's bank (edgekit.js, edgekitmat.js); ?kit=off leaves them out
-const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKit({ scene, track, renderer }) : null;
+const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKit({ scene, track, renderer,
+  extra: params.get('water') !== 'grey' ? (rocks, height) => waterRocks(track, rocks, height, way) : null }) : null;
 window.__road = road5;
 const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan }) : null;
 window.__fill = fill;
 // step 10: shrubs, ferns and dry branches behind the natural edges (plantkit.js); ?plants=off
-const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ scene, track, avoid: fillPlan ? fillPlan.lookup : null, riverPts: riverPath(track).pts }) : null;
+const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ scene, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
 // layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js); the spray from the
 // tyres is now an effect (carfx.js, particles.js); ?water=grey shows the old grey ribbon
 const water = ROAD5 && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt }) : null;
 window.__water = water;
+// the old wooden bridge at the crossing, half drowned (waterbridge.js): only looks, the car drives on the road as before
+const bridge = water ? await loadBridge({ scene, track }) : null;
+window.__bridge = bridge;
 // curve signboards before the turns (signs.js), just outside the walls: nothing the car can hit; ?signs=off hides them
 const signs = computeSigns(track);
 if (params.get('signs') !== 'off') scene.add(buildSignMeshes(THREE, signs, BASE));
@@ -180,6 +191,8 @@ const fxOut = {
 // river mist (his pick of the coordinator's, Dec 20): a few faint slow cards low over the river near the crossing
 const mistSpots = water ? track.points.filter((p) => p.ford).filter((p, k) => k % 18 === 0) : [];
 let mistT = 0;
+// the waterfall's spray and mist, the bridge's spill (waterfx.js), spawned while the camera is near
+const waterFx = water && FX ? createWaterFx(track, water.falls, way) : null;
 
 // ---------- polish, lighting (worldlight.js, ssao.js, reflect.js): soft and far shadows, bounce light and sky blocking
 // from a height map of the land, houses and tree crowns (worldmap.js), AO, reflections of the world; ?light=base turns
@@ -621,6 +634,7 @@ function updateEffects(dt) {
       z: q.h + 0.4 + Math.random() * 0.8, vx: 0, vy: 0, vz: 0, size: 6 + Math.random() * 6, grow: 0.15, life: 14 + Math.random() * 8,
       col: [0.9, 0.92, 0.95], alpha: 0.07, drag: 0.15, wind: 1 });
   }
+  if (waterFx) stepWaterFx(waterFx, dt, { x: camera.position.x, y: -camera.position.z }, (p) => parts.spawn(p));
   parts.update(dt, (x, y, z) => windAt(wind, x, y, z), camera, light);
   marks.update(dt);
   carLook.update(model, carFx.body, carFx.disc, 0, carFx.screen);

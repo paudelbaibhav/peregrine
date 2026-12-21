@@ -1,7 +1,7 @@
 // Layer 5, the road's look (road.js): what you see must match what you drive. Run from the game folder:
 //   node test/road.mjs        (part of node test/all.mjs)
 // The road layer only paints and dresses the road; these cases make sure it never disagrees with track.js.
-import { makeTrack, locate, groundAt } from '../track.js';
+import { makeTrack, locate, groundAt, BRIDGE } from '../track.js';
 import { BASE } from '../trackmesh.js';
 import { roadPlan, buildRoadSurface, buildEdges, PROFILES, POST, HAIRPINS, BANNER_FOR, GREY_KINDS, wallFacePoint } from '../road.js';
 import { loadWorld } from './world.mjs';
@@ -90,15 +90,16 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
 }
 // 96b. Dec 21: the banners are gone; what stands at each edge outside the city is what the boundary plan says
 {
-  let wrong = 0, banners = 0;
+  let wrong = 0, banners = 0, bridgePts = 0;
   for (let i = 0; i < n; i++) for (const [now, sgn] of [[plan.left, 1], [plan.right, -1]]) {
     if (now[i] === 'banner') banners++;
     const want = sgn > 0 ? P[i].edgeL : P[i].edgeR;
+    if (now[i] === 'bridge') { bridgePts++; continue; }   // the old bridge's own railing at the river (waterbridge.js)
     if (P[i].section !== 'city' && now[i] !== want) wrong++;
   }
   const kinds = new Set(E.kind);
-  check('no banners: each edge outside the city is what the boundary plan puts there', wrong === 0 && banners === 0 && !kinds.has(6) && !kinds.has(8) && kinds.has(0) && kinds.has(10),
-    `${banners} banner points, ${wrong} edge points not as planned; ${[...kinds].filter((k) => k >= 10).length} grey kinds drawn`);
+  check('no banners: each edge outside the city is what the boundary plan puts there (the old bridge\'s railing at the river)', wrong === 0 && banners === 0 && !kinds.has(6) && !kinds.has(8) && kinds.has(0) && kinds.has(10) && bridgePts === 2 * (2 * (BRIDGE.half + 1) + 1),
+    `${banners} banner points, ${wrong} edge points not as planned, ${bridgePts} points of bridge railing; ${[...kinds].filter((k) => k >= 10).length} grey kinds drawn`);
 }
 // 97. the road layer changes nothing about how the road drives
 check('painting the road changes nothing in the physics', JSON.stringify(P.map((p) => KEYS.map((k) => p[k]))) === before, 'track.js numbers identical before and after');

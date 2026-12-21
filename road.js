@@ -4,7 +4,7 @@
 // same numbers. Nothing here changes how the road drives: grip, width and the wall line all come from track.js.
 // Plan and reasons: game-map/road/PLAN.md. Coordinates as trackmesh.js (x east, y up, z = -north, heights - BASE).
 import { BASE } from './trackmesh.js';
-import { ALLEY, verge } from './track.js';
+import { ALLEY, verge, BRIDGE } from './track.js';
 import { BOUNDARY_H } from './edges.js';
 // the wall line on one side (+1 left): where the city's house fronts stand, past their front yards (track.js YARDS)
 const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
@@ -165,7 +165,11 @@ export function roadPlan(track, heightAt, houses = null) {
   };
   // where each barrier stands is decided by the old kinds (leftWas/rightWas); the plain walls among them are drawn as banners
   const L = side(1), R = side(-1), toBanner = (k) => (BANNER_FOR.has(k) ? 'banner' : k);
-  return { w, left: L.map(toBanner), right: R.map(toBanner), leftWas: L, rightWas: R };
+  // the old wooden bridge at the river (Dec 21): its own railing stands at the barrier line there (waterbridge.js), so
+  // the gabions give way to it; the barrier the car meets is the same (leftWas/rightWas, track.js)
+  const left = L.map(toBanner), right = R.map(toBanner);
+  if (track.river) for (let rel = -BRIDGE.half - 1; rel <= BRIDGE.half + 1; rel++) { const i = (track.river.i + rel + n) % n; left[i] = right[i] = 'bridge'; }
+  return { w, left, right, leftWas: L, rightWas: R };
 }
 
 // ---------------------------------------------------------------- the road and its shoulders, as one painted ribbon
@@ -235,7 +239,7 @@ export function buildEdges(track, plan, heightAt = null) {
       while (len < n && kinds[(i0 + len) % n] === kinds[i0]) len++;
       const k = kinds[i0], prof = PROFILES[k], kid = GREY.has(k) ? 10 + GREY_KINDS.indexOf(k) : EDGE_KINDS.indexOf(k === 'compound' ? 'brickwall' : k);
       if (k === 'none') { c += len; continue; }      // a house stands here: it is the edge
-      if (KIT_KINDS.has(k)) {                         // the rock kit's boulders stand here (edgekit.js): no swept shape
+      if (KIT_KINDS.has(k) || k === 'bridge') {       // the rock kit's boulders (edgekit.js) or the bridge's railing stand here: no swept shape
         for (let r = 0; r <= len; r++) cover[sgn][(i0 + r) % n] = 1;
         c += len; continue;
       }

@@ -210,7 +210,7 @@ it runs down to the river. The tyres plough through it: one force straight again
 Plan and research: game-map/river/PLAN.md.
 
 135. **Water drag follows the rule for tyres in standing water**: 1/2 x density x speed^2 x 0.75 x tyre width x depth per tyre, rears half (EASA CS-25 AMC 25.1591), within 5% at 3 depths and 3 speeds
-136. **About 80 m or more of water along the road**: 85 to 115 m under water, never deeper than the set depth
+136. **About 80 m or more of water along the road**: 85 to 115 m under water, never deeper than the set depth (6.6 mm on the road, 12 mm where the river stands over the old bridge's deck, Dec 21)
 137. **A bit slower than dry, nothing more**: flat out or lifting off at 60, 90 and 110 km/h, the car comes out under 15 km/h (flat out) or 20 km/h (lifting off) slower than on the same road dry
 138. **Straight through, hands off**: the water does not turn the car (line within 0.3 m of the dry run, same yaw rate)
 139. **One side in deeper water at 110 km/h**: the car does not turn at all (a real car is tugged toward the deeper side; left out on his call)
@@ -223,7 +223,7 @@ Plan and research: game-map/river/PLAN.md.
 146. **Same drive through the water at 30 and 144 frames a second**: same speed and line
 147. **Robot laps still pass with the water**: under 1.5 s slower a lap than dry
 148. **What you see is what you drive in**: the drawn water on the road is the physics' depth to the centimetre
-149. **Light, and nowhere else**: river and road water under 20k triangles in 2 draw calls; no water in the physics away from the river
+149. **Light, and nowhere else**: river, pond and road water under 40k triangles in 2 draw calls (the falls 3 more); no water in the physics away from the river
 
 ## A second car: the Sabre WRS, all-wheel drive (cars/sabre_wrs.js), Dec 20 2026 (his ask: "make a good research before making physics... I don't want anyone imaginary AI slop car")
 
@@ -341,3 +341,16 @@ still stands.
 337. **The land's own slope pulls a parked car downhill**
 338. **The open land is slower than the road**: the same full throttle gains less speed on it
 339. **Every metre of a boulder line has a stone on it**: a stone on each spot of the boulder, forest-edge and river-bank lines, none standing in front of the line where the car meets it (test/edges.mjs)
+
+## The water at the crossing: waterfall, half-drowned bridge, pond (test/water.mjs, test/terrain.mjs), Dec 21 2026 (numbered from 350)
+
+His calls (Dec 21, voice): a waterfall a little behind the river, the old wooden bridge almost drowned with the water
+from the waterfall flowing over it, the river mixing into a big pond in an open field seen from the mountainside, more
+water, the flow from the waterfall toward the pond, big splashes but no slip. The river stands 12 mm over the deck's
+lowest planks; the car meets that water by the same drag rule (135) and keeps gravel's grip (140). Notes: WATER_NOTES.md.
+
+350. **The old bridge is half drowned**: the river stands over its lowest planks (at least 8 m of the deck under it, 12 mm over the lowest), and the drag there is still under 0.2 g at 110 km/h
+351. **Nothing of the bridge stands in the car's way**: the railing stands outside the barrier line, the deck is the road (no point above the deck inside the barrier)
+352. **The water runs one way**: its surface never rises downstream from the spring to the end of the river; the fall drops 10 m, leaves the lip at the critical speed (g q)^(1/3) and lands in the plunge pool
+353. **A big pond in an open field**: over 0.8 ha of open water, stones round the water and none on a road's boundary
+354. **The water's own land shaping stays at least 22 m off every road** (the shelf and cliff, the pool, the pond and its meadow); the road-owned ground is untouched

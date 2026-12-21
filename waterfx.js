@@ -1,0 +1,75 @@
+// The waterfall's spray and mist, and the spill off the old bridge (his call, Dec 21: "we have to work more on the
+// splashes"). Plain maths, no three.js; spawned into the effects' particles (particles.js) while the camera is near.
+// What a plunging sheet throws up (Chanson, "The Hydraulics of Open Channel Flow", 2004, plunging jets; field notes on
+// waterfall spray: the impact flings drops a few metres up and out at a good share of the impact speed, the finest ones
+// hang as mist, carried downstream and lifted by the air the falling water drags down and pushes out along the pool):
+//   drops    flung up and out from the impact line at 2-8 m/s, falling back (layer 1, lit, stretched along their flight)
+//   sheets   torn white sheets at the impact, short-lived
+//   spume    the dense white cloud right at the foot
+//   mist     big soft cards drifting off downstream and rising slowly, thinning out
+//   rings    foam rings spreading on the pool
+// Rates scale with the water falling (Q) and its impact speed; the bridge's spill throws far less (its drop is 0.4 m).
+export const WATER_FX = { near: 450, bridgeNear: 220, drops: 110, sheets: 26, spume: 7, mist: 14, rings: 5, spill: 18 };
+
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// falls: water.js buildFalls(track); way: waterway.js makeWaterway(track)
+export function createWaterFx(track, falls, way) {
+  const W = way.W, P = falls.plunge, impact = Math.sqrt(falls.v0 ** 2 + 2 * 9.81 * (falls.lip.top - falls.lip.base));   // m/s at the pool
+  const R = track.river, n = track.points.length, edge = [];
+  for (let rel = -12; rel <= 12; rel += 2) {          // the bridge's downstream edge, where the deck's water drops off
+    const q = track.points[(R.i + rel + n) % n], nx = -Math.sin(q.heading), ny = Math.cos(q.heading), d = -(q.wall + 0.3);
+    const over = Math.max(0, way.level - q.h);
+    if (over > 0.002) edge.push({ x: q.x + nx * d, y: q.y + ny * d, ox: -nx, oy: -ny, over });
+  }
+  return { rand: rng(77), owed: { drops: 0, sheets: 0, spume: 0, mist: 0, rings: 0, spill: 0 }, plunge: P, impact, width: W.fall.width,
+    base: falls.lip.base, edge, downTop: way.downTop, counts: { drops: 0, mist: 0 } };
+}
+
+// cam: { x, y } (east, north); spawn(p): particles.js spawn (physics-style coordinates, absolute heights)
+export function stepWaterFx(st, dt, cam, spawn) {
+  const F = WATER_FX, r = st.rand, P = st.plunge, g = st.impact / 15;   // g: 1 for this fall's ~15 m/s impact
+  const nearFall = Math.hypot(cam.x - P.x, cam.y - P.y) < F.near;
+  const along = () => (r() - 0.5) * st.width * 0.95;
+  const at = (d) => ({ x: P.x + P.lx * d, y: P.y + P.ly * d });
+  const owe = (k, rate) => { st.owed[k] += rate * dt; const c = Math.floor(st.owed[k]); st.owed[k] -= c; return c; };
+  if (nearFall) {
+    for (let k = owe('drops', F.drops * g); k > 0; k--) {
+      const a = at(along()), up = (2 + 6 * r()) * g, out = (r() - 0.35) * 4, side = (r() - 0.5) * 3;
+      spawn({ layer: 1, tex: 2, x: a.x, y: a.y, z: st.base + 0.2, vx: P.tx * out + P.lx * side, vy: P.ty * out + P.ly * side, vz: up,
+        size: 0.025 + r() * 0.04, life: 1.6, col: [0.92, 0.95, 1.0], alpha: 0.85, gravity: 1, killBelow: st.base - 0.05, stretch: 1, floor: st.base - 1 });
+      st.counts.drops++;
+    }
+    for (let k = owe('sheets', F.sheets * g); k > 0; k--) {
+      const a = at(along()), out = (r() - 0.3) * 3;
+      spawn({ layer: 0, tex: 6, x: a.x, y: a.y, z: st.base + 0.3, vx: P.tx * out, vy: P.ty * out, vz: (1.5 + 3 * r()) * g,
+        size: 0.6 + r() * 0.8, grow: 1.4, life: 0.5 + 0.5 * r(), col: [0.95, 0.97, 1.0], alpha: 0.7, drag: 1.0, gravity: 0.6, stretch: 1, water: 1 });
+    }
+    for (let k = owe('spume', F.spume); k > 0; k--) {
+      const a = at(along() * 1.05);
+      spawn({ layer: 0, tex: 0, x: a.x + P.tx * (r() * 3 - 0.5), y: a.y + P.ty * (r() * 3 - 0.5), z: st.base + 0.4 + r(), vx: P.tx * 1.2, vy: P.ty * 1.2, vz: 0.9 + r(),
+        size: 3 + 3 * r(), grow: 1.2, life: 3 + 2 * r(), col: [0.93, 0.95, 0.97], alpha: 0.2, drag: 0.5, buoy: 0.15, wind: 1 });
+    }
+    for (let k = owe('mist', F.mist); k > 0; k--) {
+      const a = at(along() * 1.3), down = 1 + 2 * r();
+      spawn({ layer: 0, tex: 7, x: a.x + P.tx * r() * 4, y: a.y + P.ty * r() * 4, z: st.base + 0.8 + 2 * r(), vx: P.tx * down, vy: P.ty * down, vz: 0.5 + r(),
+        size: 4 + 4 * r(), grow: 0.9, life: 7 + 5 * r(), col: [0.9, 0.93, 0.96], alpha: 0.12, drag: 0.25, buoy: 0.06, wind: 1 });
+      st.counts.mist++;
+    }
+    for (let k = owe('rings', F.rings); k > 0; k--) {
+      const a = at(along()), out = 1 + 6 * r();
+      spawn({ layer: 0, tex: 3, flat: 1, x: a.x + P.tx * out, y: a.y + P.ty * out, z: st.base + 0.02, size: 0.8 + r(), grow: 1.4, life: 3, col: [0.95, 0.97, 1.0], alpha: 0.3, drag: 0 });
+    }
+  }
+  // the spill off the bridge's downstream edge: drops where the sheet hits the channel, a little mist
+  if (st.edge.length && Math.hypot(cam.x - st.edge[0].x, cam.y - st.edge[0].y) < F.bridgeNear) {
+    for (let k = owe('spill', F.spill); k > 0; k--) {
+      const e = st.edge[Math.floor(r() * st.edge.length)], s = Math.min(1, e.over / 0.008);
+      if (r() > s) continue;
+      spawn({ layer: 1, tex: 2, x: e.x + e.ox * 0.5, y: e.y + e.oy * 0.5, z: st.downTop + 0.05, vx: e.ox * (0.5 + r()), vy: e.oy * (0.5 + r()), vz: 1 + 1.5 * r(),
+        size: 0.02 + 0.02 * r(), life: 0.8, col: [0.92, 0.95, 1.0], alpha: 0.8, gravity: 1, killBelow: st.downTop - 0.05, stretch: 1, floor: st.downTop - 1 });
+      if (r() < 0.15) spawn({ layer: 0, tex: 7, x: e.x + e.ox, y: e.y + e.oy, z: st.downTop + 0.3, vx: e.ox * 0.4, vy: e.oy * 0.4, vz: 0.3,
+        size: 1.2 + r(), grow: 0.8, life: 3, col: [0.92, 0.94, 0.96], alpha: 0.1, drag: 0.4, wind: 1 });
+    }
+  }
+}
