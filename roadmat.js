@@ -96,6 +96,10 @@ ${COMMON}`)
   // (his call, Dec 20: the pale loose-gravel strip beside the asphalt looked bad)
   float city = w.y + w.z;
   if (onRoad < 0.5) { w = vec4(w.x, 0.0, city, w.w); }
+  // the city's front yards (track.js YARDS: past the kerb and gutter, up to the house fronts): brick paving like the
+  // street, with stone slabs in patches by the doors (Bhaktapur's frontages are laid in brick)
+  float yardM = smoothstep(hw + 0.8, hw + 1.1, ad) * city;
+  if (yardM > 0.0) { float slab = smoothstep(0.7, 0.82, pgNoise(vec2(d, s) * 0.3 + 7.0)); w = mix(w, vec4(0.0, city * (1.0 - slab), city * slab, 0.0), yardM); }
   // Each surface is drawn from several sets (his Dec 20 downloads) in random patches that fade into each other:
   // every set has its own slow noise field, raised to a high power so one set holds a patch and gives way softly
   // at its edges. Patches are a few metres to about 20 m, never bands, never the same twice.
@@ -147,8 +151,11 @@ ${COMMON}`)
   alb *= 1.0 + 0.25 * kerb - 0.35 * gutter;
   // the ford: wet, dark, shiny stones
   alb *= 1.0 - 0.45 * vRdRoad.z; rough *= 1.0 - 0.55 * vRdRoad.z;
-  // shoulders a touch darker and rougher than the road (loose, not driven on)
+  // shoulders a touch darker and rougher than the road (loose, not driven on); yards dusty, darker by the walls
   alb *= mix(0.82, 1.0, onRoad); rough = mix(min(rough + 0.08, 1.0), rough, onRoad);
+  float wallD = vRdRoad.y - ad;                                  // m to the house fronts
+  alb *= 1.0 - 0.22 * yardM * (1.0 - smoothstep(0.0, 0.8, wallD)) * (0.6 + 0.4 * pgNoise(vec2(d, s) * 1.3));
+  alb = mix(alb, alb * vec3(1.08, 1.0, 0.9), 0.35 * yardM * pgNoise(vec2(d, s) * 0.35 + 2.0));
   alb *= mix(1.0, ao, 0.6);
   if (rdLook.w > 0.5) alb = 0.25 * (w.x * vec3(0.1, 0.1, 0.1) + w.y * vec3(0.8, 0.3, 0.1) + w.z * vec3(0.4, 0.4, 0.8) + w.w * vec3(0.9, 0.9, 0.7));
   diffuseColor.rgb *= alb;
