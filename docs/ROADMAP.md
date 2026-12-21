@@ -31,6 +31,14 @@ Things he has named so far (his words, as a starting list, not the full plan):
 - Mountains that look beautiful.
 - More trees, and better tree making.
 Track each finished item here (what was done, branch, commit).
+- City (brick paving, houses, 4K textures): done.
+- Whole-map edges, his "proceed all" on the master plan (Claude Doc "Peregrine master plan: the whole map,
+  hyper-real"): steps 1-6 done on `claude/project-thread-zerpox`. Every edge outside the city is a real boundary from
+  the land (EDGES_NOTES.md), the car drives on the real land past the shoulder, ground and road textures are 2048
+  webp compressed on the card (BC3/BC5), rock and wall kit and boulder lines are in, land is shaped behind walls.
+  Also in: light shafts (H), a longer camera lens (C, or ?lens=long), a "mountain contrast" grade.
+  Left: steps 7-9 (farmhouses and set pieces, needs batch C), 10 (forest species), 11 (cloud sky and valley rim),
+  12-13 (quality settings and the laptop check).
 
 ### 2. Cars
 - Car modelling: add more cars, each with its own physics.

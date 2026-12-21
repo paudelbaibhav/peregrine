@@ -1,0 +1,59 @@
+{
+ "note": "Made by tools/edges/pack_edge_textures.py from his Poly Haven 4K sets (CC0) in 4k/.",
+ "layers": [
+  {
+   "name": "rock",
+   "set": "rock_face_03",
+   "tile_m": 4.0,
+   "depth": 0.12
+  },
+  {
+   "name": "cliff",
+   "set": "cliff_side",
+   "tile_m": 6.0,
+   "depth": 0.2
+  },
+  {
+   "name": "rockwall",
+   "set": "rock_wall_09",
+   "tile_m": 3.0,
+   "depth": 0.1
+  },
+  {
+   "name": "mossy",
+   "set": "rock_pitted_mossy",
+   "tile_m": 3.0,
+   "depth": 0.08
+  },
+  {
+   "name": "drystone",
+   "set": "stacked_stone_wall",
+   "tile_m": 2.0,
+   "depth": 0.06
+  },
+  {
+   "name": "rustic",
+   "set": "rustic_stone_wall_02",
+   "tile_m": 2.0,
+   "depth": 0.05
+  },
+  {
+   "name": "retain",
+   "set": "rock_embedded_concrete_wall",
+   "tile_m": 2.5,
+   "depth": 0.05
+  },
+  {
+   "name": "concrete",
+   "set": "concrete_wall_008",
+   "tile_m": 2.0,
+   "depth": 0.01
+  },
+  {
+   "name": "field",
+   "set": "withered_grass",
+   "tile_m": 3.0,
+   "depth": 0.03
+  }
+ ]
+}

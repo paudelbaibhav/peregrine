@@ -68,8 +68,8 @@ export function roadIndex(track, bucket = 32) {
       for (let k = 0; k < P.length; k += 8) { const p = P[k], d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = k; } }
       if (Math.sqrt(bd) > FAR_LIMIT) return { edge: Infinity, section: null, p: null };
     }
-    const p = P[best];
-    return { edge: Math.sqrt(bd) - p.width / 2, section: p.section, p };
+    const p = P[best], side = -(x - p.x) * Math.sin(p.heading) + (y - p.y) * Math.cos(p.heading) >= 0 ? 1 : -1;
+    return { edge: Math.sqrt(bd) - p.width / 2, section: p.section, p, side };
   };
 }
 
@@ -137,8 +137,9 @@ export function cellTrees(world, ci, cj, seed = 1) {
     // the clear band by the road
     const clear = kind === 'bush' ? BUSH_CLEAR : CLEAR;
     if (road.edge < clear || pastWall(road) < 0.5) continue;   // and never between the road and its wall
-    const band = smooth(clear, clear + FADE, road.edge);
-    const p = zone.density * fert * clump * band * (1 - smooth(MAX_SLOPE - 8, MAX_SLOPE, slope) * 0.7);
+    const edgeWood = forestSide(road) && pastWall(road) < FOREST_EDGE.band;
+    const band = edgeWood ? FOREST_EDGE.boost : smooth(clear, clear + FADE, road.edge);
+    const p = zone.density * fert * (edgeWood ? Math.max(clump, 0.7) : clump) * band * (1 - smooth(MAX_SLOPE - 8, MAX_SLOPE, slope) * 0.7);
     if (roll >= p) continue;
     const list = world.variants[kind];
     out.push({ x, y, z: h(x, y), yaw, scale: kind === 'bush' ? 0.7 + 0.5 * (sc - 0.7) / 0.6 : sc, kind, v: Math.floor(vr * list.length) });
@@ -167,7 +168,15 @@ export const ROCK_SPACING = 5, ROCK_CLEAR = 4, PEBBLE_SPACING = 1.4, PEBBLE_CLEA
 export const ROCK_DENSITY = { mountain: 1.0, river: 0.7, city: 0.0 };
 
 // metres past the road's wall (the verge runs from the road edge to the wall, up to 6 m out): stones and bushes stay outside it
-export function pastWall(road) { return road.p ? road.edge + road.p.width / 2 - Math.max(road.p.wallL ?? road.p.wall, road.p.wallR ?? road.p.wall) : Infinity; }
+// (Dec 21: each side's own boundary, edges.js; out past open ground the boundary can be 20 m out on one side only)
+export function pastWall(road) {
+  if (!road.p) return Infinity;
+  const w = road.side == null ? Math.max(road.p.wallL ?? road.p.wall, road.p.wallR ?? road.p.wall) : road.side > 0 ? road.p.wallL ?? road.p.wall : road.p.wallR ?? road.p.wall;
+  return road.edge + road.p.width / 2 - w;
+}
+// the boundary plan's forest edge (edges.js): trees stand right behind its line of stones, thicker for the first 12 m
+export const FOREST_EDGE = { band: 12, boost: 1.6 };
+const forestSide = (road) => road.p && (road.side > 0 ? road.p.edgeL : road.p.edgeR) === 'forest';
 
 function slopeAt(h, x, y) {
   const e = 2, sx = (h(x + e, y) - h(x - e, y)) / (2 * e), sy = (h(x, y + e) - h(x, y - e)) / (2 * e);

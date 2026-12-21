@@ -4,7 +4,8 @@
 // same numbers. Nothing here changes how the road drives: grip, width and the wall line all come from track.js.
 // Plan and reasons: game-map/road/PLAN.md. Coordinates as trackmesh.js (x east, y up, z = -north, heights - BASE).
 import { BASE } from './trackmesh.js';
-import { ALLEY } from './track.js';
+import { ALLEY, verge } from './track.js';
+import { BOUNDARY_H } from './edges.js';
 // the wall line on one side (+1 left): where the city's house fronts stand, past their front yards (track.js YARDS)
 const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
@@ -14,7 +15,7 @@ const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wa
 export const ROAD_TEX = ['asphalt', 'herringbone', 'slabs', 'gravel',
   'asphalt_02', 'asphalt_04', 'worn_asphalt', 'klinkers', 'setts', 'slate', 'coral_gravel', 'gravel_floor', 'gravel_ground'];
 export const VARIANT_OF = [0, 1, 2, 3, 0, 0, 0, 1, 1, 2, 3, 3, 3];
-export const TEX_EXT = (name) => (ROAD_TEX.indexOf(name) >= 4 ? 'webp' : 'png');
+export const TEX_EXT = (name) => (ROAD_TEX.includes(name) ? 'webp' : 'png');   // (Dec 21: every road layer is a 2048 WebP)
 export const TILE = { asphalt: 4.0, herringbone: 3.0, slabs: 4.0, gravel: 2.5, stones: 1.2, brickwall: 2.0,
   asphalt_02: 3.5, asphalt_04: 3.5, worn_asphalt: 3.0, klinkers: 2.0, setts: 1.6, slate: 2.4, coral_gravel: 2.5, gravel_floor: 1.8, gravel_ground: 2.5 };
 // the narrow alley of the city (C1): stone slabs; the rest of the city: herringbone brick (C2-C4).
@@ -28,10 +29,17 @@ export const HAIRPINS = ['T7 Switchback 1', 'T8 Switchback 2', 'T14 Valley hairp
 export const EDGE_KINDS = ['rail', 'retain', 'parapet', 'drystone', 'gabion', 'brickwall', 'banner'];
 // (kind ids 6-8 are the banner's faces; the temple square's platform is kind 9)
 export const PLATFORM_KIND = 9;
+// the boundary plan's grey shapes (step 2): kind ids 10 and up, in this order
+export const GREY_KINDS = ['rock', 'outcrop', 'terrace', 'riverbank', 'boulders', 'pen', 'forest'];
+// kinds drawn by the rock kit's placed boulders instead of a swept shape (edgekit.js KIT)
+export const KIT_KINDS = new Set(['boulders', 'forest', 'riverbank']);
 // His call (Dec 20): the plain roadside walls (retaining walls, hairpin parapets, dry-stone walls, gabions) become
 // racing banners with the game's name. Same place, same wall line, so the car still can't leave the road there.
 // The metal crash rails and the city's walls (stand-ins for houses) stay.
-export const BANNER_FOR = new Set(['retain', 'parapet', 'drystone', 'gabion']);
+// Dec 21 (the whole-map plan, his yes to all its steps): the banners go. Every edge outside the city is now what
+// really stands there (edges.js): rails over real drops, parapets, gabions, and grey shapes for the rest until the
+// rock and wall kit replaces them. The banner code stays for a race-day look later.
+export const BANNER_FOR = new Set();
 export const BANNER = { panel: 8.0, height: 1.05 };   // m: one printed panel's length, and its height
 const E = (out, up) => [out, up];
 export const PROFILES = {
@@ -51,6 +59,14 @@ export const PROFILES = {
   compound: [[E(0, -0.3), E(0, 1.52)], [E(0, 1.52), E(-0.04, 1.56)], [E(-0.04, 1.56), E(-0.04, 1.66)], [E(-0.04, 1.66), E(0.34, 1.66)], [E(0.34, 1.66), E(0.34, -0.3)]],
   // the temple square's raised platform (layer 6): a brick face 45 cm high, its stone top running back under the temple
   platform: [[E(0, -0.3), E(0, 0.45)], [E(0, 0.45), E(12.0, 0.45)]],
+  // the boundary plan's grey shapes (heights are scaled to each spot's own height, BOUNDARY_H is the 1 here)
+  rock: [[E(0, -0.6), E(0.22, 1.0)], [E(0.22, 1.0), E(6.4, 1.0)]],            // a cut face leaning back, 6 m of its top (shape_land.mjs raises the land behind)
+  outcrop: [[E(0, -0.4), E(0.35, 1.0)], [E(0.35, 1.0), E(1.5, 1.0)]],         // rock showing at the foot of a bank
+  terrace: [[E(0, -0.4), E(0.08, 1.0)], [E(0.08, 1.0), E(0.6, 1.0)], [E(0.6, 1.0), E(6.2, 1.0)]],   // dry-stone riser, cap stones, 6 m of the field above (then the shaped land)
+  riverbank: [[E(0, -0.4), E(0.6, 1.0)], [E(0.6, 1.0), E(0.9, 1.0)], [E(0.9, 1.0), E(1.6, -0.6)]],   // a boulder bank above the water
+  boulders: [[E(0, -0.4), E(0.25, 1.0)], [E(0.25, 1.0), E(1.0, 1.0)], [E(1.0, 1.0), E(1.3, -0.4)]],  // a line of big stones
+  pen: [[E(0, -0.4), E(0.05, 1.0)], [E(0.05, 1.0), E(0.5, 1.0)], [E(0.5, 1.0), E(0.55, -0.4)]],     // a dry-stone goat pen wall
+  forest: [[E(0, -0.4), E(0, 1.0)], [E(0, 1.0), E(1.2, 1.0)]],               // the forest edge (trunks to come)
   // printed banner on a thin board: the printed face toward the road, a plain top and back
   banner: [[E(0, -0.3), E(0, 1.05)], [E(0, 1.05), E(0.05, 1.05)], [E(0.05, 1.05), E(0.05, -0.3)]],
 };
@@ -108,14 +124,17 @@ export function roadPlan(track, heightAt, houses = null) {
   const side = (sgn) => {
     const kinds = P.map((q) => {
       if (q.section === 'city') return houses ? 'city' : 'brickwall';
+      // outside the city: the boundary plan (edges.js via track.js), when there is one
+      if (track.edgePlan) return sgn > 0 ? q.edgeL : q.edgeR;
       if (q.section === 'river') return 'drystone';
       if (!heightAt) return 'rail';
       const d = sgn * (q.wall + 25), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d;
       return heightAt(x, y) - roadH(q, sgn * q.wall) > 2.5 ? 'retain' : 'rail';
     });
-    cleanRuns(kinds, 40, new Set(['rail', 'retain']));   // only the mountain's own choice is tidied
-    // the outside of each hairpin: a stone parapet from 10 m before to 10 m after the bend
-    for (let i = 0; i < n; i++) {
+    const planned = !!track.edgePlan;
+    if (!planned) cleanRuns(kinds, 40, new Set(['rail', 'retain']));   // only the mountain's own choice is tidied
+    // the outside of each hairpin: a stone parapet from 10 m before to 10 m after the bend (the plan already has it)
+    for (let i = 0; i < n && !planned; i++) {
       const q = P[i];
       if (!HAIRPINS.includes(q.turn)) continue;
       const outside = q.k > 0 ? -1 : 1;           // a left turn (k > 0) has its outside on the right
@@ -123,7 +142,7 @@ export function roadPlan(track, heightAt, houses = null) {
       for (let k = -10; k <= 10; k++) kinds[(i + k + n) % n] = 'parapet';
     }
     // gabions on the ford banks: the ford and 25 m either side
-    for (let i = 0; i < n; i++) if (P[i].ford) for (let k = -25; k <= 25; k++) kinds[(i + k + n) % n] = 'gabion';
+    if (!planned) for (let i = 0; i < n; i++) if (P[i].ford) for (let k = -25; k <= 25; k++) kinds[(i + k + n) % n] = 'gabion';
     if (houses) {   // city: the house where there is one, else the nearest barrier beyond the city (rail or banner)
       const was = kinds.slice();
       for (let i = 0; i < n; i++) {
@@ -153,19 +172,23 @@ export function roadPlan(track, heightAt, houses = null) {
 // Columns across (m, left +): wall .. shoulder .. road edge .. centre .. road edge .. shoulder .. wall.
 // Attributes per vertex: uv = (across d, along s) in metres; road = (half width, wall distance, alley/ford flags);
 // surf = weights (asphalt, herringbone, slabs, gravel); tan = the along-road direction (for the normal maps).
-export function buildRoadSurface(track, plan) {
+export function buildRoadSurface(track, plan, heightAt = null) {
+  // outside the city the ribbon ends where the shoulder meets the land (track.js verge), its edge on the land itself
+  const land = track.ground ? track.ground.height : heightAt;
   const P = track.points, n = P.length;
   const pos = [], uv = [], road = [], surf = [], tan = [], idx = [];
   const rows = [];
   for (let i = 0; i <= n; i++) {           // one extra row closes the loop with s = length (no texture seam jump)
     const q = P[i % n], s = i < n ? q.s : track.length, hw = q.width / 2;
-    const cols = [sideWall(q, 1), hw + 0.6, hw + 0.25, hw, hw - 0.5, hw / 2, 0, -hw / 2, -hw + 0.5, -hw, -hw - 0.25, -hw - 0.6, -sideWall(q, -1)];
+    const open = land && q.section !== 'city' && !q.ford, V = open ? verge(q) : 0;
+    const cols = [open ? V : sideWall(q, 1), hw + 0.6, hw + 0.25, hw, hw - 0.5, hw / 2, 0, -hw / 2, -hw + 0.5, -hw, -hw - 0.25, -hw - 0.6, open ? -V : -sideWall(q, -1)];
     const nx = -Math.sin(q.heading), ny = Math.cos(q.heading), tx = Math.cos(q.heading), ty = Math.sin(q.heading);
     const r = [];
     for (const d of cols) {
       // at the ford the shoulders sink under the water, as before (trackmesh.js); elsewhere they sit 2 cm under the road
       const off = Math.abs(d) > hw + 0.01 ? (q.ford ? 0.5 : 0.02) : 0;
-      pos.push(q.x + nx * d, roadH(q, d) - off - BASE, -(q.y + ny * d));
+      const onLand = open && Math.abs(d) > hw + 0.61;
+      pos.push(q.x + nx * d, (onLand ? land(q.x + nx * d, q.y + ny * d) : roadH(q, d) - off) - BASE, -(q.y + ny * d));
       uv.push(d, s);
       road.push(hw, sideWall(q, d >= 0 ? 1 : -1), plan.w.ford[i % n], 0);
       surf.push(plan.w.asphalt[i % n], plan.w.herringbone[i % n], plan.w.slabs[i % n], plan.w.gravel[i % n]);
@@ -184,15 +207,25 @@ export function buildRoadSurface(track, plan) {
 // ---------------------------------------------------------------- the edges
 // One mesh for all kinds: kind is a vertex attribute, uv = (along s, up or out) in metres, faces have their own
 // vertices so each keeps its own normal. Returns also the posts (one transform each) for an instanced mesh.
-export function buildEdges(track, plan) {
+export function buildEdges(track, plan, heightAt = null) {
   const P = track.points, n = P.length;
+  const land = track.ground ? track.ground.height : heightAt;
+  const GREY = new Set(GREY_KINDS);
   const pos = [], nrm = [], uv = [], kind = [], idx = [];
   const posts = [];
   const cover = { 1: new Uint8Array(n), [-1]: new Uint8Array(n) };   // which points each side's edge reaches (for the tests)
   for (const sgn of [1, -1]) {
     const kinds = sgn > 0 ? plan.left : plan.right;
-    const at = (i, out, up) => {     // a point of the cross-section at track point i
-      const q = P[i % n], w = sideWall(q, sgn), d = sgn * (w + out), nx = -Math.sin(q.heading), ny = Math.cos(q.heading);
+    const at = (i, out, up, k) => {  // a point of the cross-section at track point i
+      const q = P[i % n], w = sideWall(q, sgn), nx = -Math.sin(q.heading), ny = Math.cos(q.heading);
+      // the boundary plan's shapes stand on the land at their own foot, as tall as that spot asks
+      if (land && (GREY.has(k) || (q.section !== 'city' && w > verge(q) + 0.05))) {
+        const sc = GREY.has(k) ? (sgn > 0 ? q.wallHL : q.wallHR) ?? BOUNDARY_H[k] : 1;
+        const lean = GREY.has(k) && out < 1 ? Math.max(1, sc / 4) : 1;   // the face leans with its height; tops keep their depth
+        const fx = q.x + nx * sgn * w, fy = q.y + ny * sgn * w, d = sgn * (w + out * lean);
+        return [q.x + nx * d, land(fx, fy) + up * (up > 0 ? sc : 1) - BASE, -(q.y + ny * d)];
+      }
+      const d = sgn * (w + out);
       return [q.x + nx * d, roadH(q, sgn * w) + up - BASE, -(q.y + ny * d)];
     };
     // runs of the same kind, each swept as its own strip so the cross-section changes cleanly between kinds
@@ -200,8 +233,12 @@ export function buildEdges(track, plan) {
     for (let c = 0; c < n;) {
       const i0 = (start + c) % n; let len = 1;
       while (len < n && kinds[(i0 + len) % n] === kinds[i0]) len++;
-      const k = kinds[i0], prof = PROFILES[k], kid = EDGE_KINDS.indexOf(k === 'compound' ? 'brickwall' : k);
+      const k = kinds[i0], prof = PROFILES[k], kid = GREY.has(k) ? 10 + GREY_KINDS.indexOf(k) : EDGE_KINDS.indexOf(k === 'compound' ? 'brickwall' : k);
       if (k === 'none') { c += len; continue; }      // a house stands here: it is the edge
+      if (KIT_KINDS.has(k)) {                         // the rock kit's boulders stand here (edgekit.js): no swept shape
+        for (let r = 0; r <= len; r++) cover[sgn][(i0 + r) % n] = 1;
+        c += len; continue;
+      }
       const last = len === n ? len : len + 1 > n ? n : len;   // reach into the next run's first point: no gap
       for (let r = 0; r <= last; r++) cover[sgn][(i0 + r) % n] = 1;
       const segs = prof.flatMap((line, li) => line.slice(1).map((b, j) => [line[j], b, li]));
@@ -218,7 +255,7 @@ export function buildEdges(track, plan) {
           const ax = -Math.sin(q.heading) * sgn, ay = Math.cos(q.heading) * sgn;   // world direction "away from the road"
           const wn = [ax * nOut, nUp, -ay * nOut];
           for (const p of [a, b]) {
-            pos.push(...at(i, p[0], p[1]));
+            pos.push(...at(i, p[0], p[1], k));
             nrm.push(...wn);
             uv.push(s, isTop ? p[0] + 5 : p[1]);           // tops get v > 5 so the painter can tell a cap from a face
             kind.push(kidSeg);
@@ -240,7 +277,7 @@ export function buildEdges(track, plan) {
         for (let r = 0; r < len; r++) {
           const i = (i0 + r) % n, q = P[i];
           if (Math.floor(q.s / POST_EVERY) === Math.floor((q.s - q.ds) / POST_EVERY)) continue;   // one post every 2 m
-          const p = at(i, POST.out + POST.size / 2, -0.3);
+          const p = at(i, POST.out + POST.size / 2, -0.3, k);
           posts.push({ x: p[0], y: p[1], z: p[2], yaw: q.heading, side: sgn });
         }
       }

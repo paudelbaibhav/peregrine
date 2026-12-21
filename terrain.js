@@ -9,8 +9,10 @@
 // - every texture is read twice with shifted coordinates, picked by a slow noise, so it never repeats in a grid
 //   (Inigo Quilez's "texture repetition" method 3: https://iquilezles.org/articles/texturerepetition/);
 // - a large, slow colour variation, darker wet ground by the river and darker hollows break up big areas.
+import { makeGround } from './ground.js';
 import * as THREE from 'three';
 import { BASE } from './trackmesh.js';
+import { packedArrays } from './texarray.js';
 
 export const GROUNDS = ['grass', 'soil', 'rock', 'gravel', 'city'];
 
@@ -81,7 +83,7 @@ function groundMaterial(meta, tex) {
   const S = meta.splat;
   const uniforms = {
     pgSplatA: { value: tex.splatA }, pgSplatB: { value: tex.splatB },
-    pgAlb: { value: tex.alb }, pgNrm: { value: tex.nrm },
+    pgAlb: { value: tex.alb }, pgNrm: { value: tex.nrm }, pgHao: { value: tex.hao },
     pgSplatRect: { value: new THREE.Vector4(S.minX - S.step / 2, S.minY - S.step / 2, S.nx * S.step, S.ny * S.step) },
     pgTile: { value: GROUNDS.map((g) => meta.grounds[g].tile_m) },
     pgDebug: { value: +(new URLSearchParams(globalThis.location?.search || '').get('pgdebug') || 0) }, // 1: show which ground is where
@@ -92,13 +94,13 @@ function groundMaterial(meta, tex) {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);   // the haze uniforms (light.js)
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPgWorld;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvPgWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPgWorld; varying vec3 vPgUp;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvPgWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vPgUp = normalize(mat3(modelMatrix) * objectNormal);');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vPgWorld;
+varying vec3 vPgWorld; varying vec3 vPgUp;
 uniform sampler2D pgSplatA, pgSplatB;
-uniform highp sampler2DArray pgAlb, pgNrm;
+uniform highp sampler2DArray pgAlb, pgNrm, pgHao;
 uniform vec4 pgSplatRect, pgLook;
 uniform float pgDebug;
 uniform float pgTile[5];
@@ -124,13 +126,25 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   vec4 sa = texture(pgSplatA, suv), sb = texture(pgSplatB, suv);
   float w[5]; w[0] = sa.r; w[1] = sa.g; w[2] = sa.b; w[3] = sa.a; w[4] = sb.r;
   float k = pgNoise(pgW * 0.11);
+  vec3 pgUpN = normalize(vPgUp);
+  float pgSteep = smoothstep(0.82, 0.6, pgUpN.y);                 // 0 below ~35 degrees, 1 past ~53
+  vec2 pgSideW = pow(abs(pgUpN.xz), vec2(4.0)); pgSideW /= max(pgSideW.x + pgSideW.y, 1e-4);
   vec4 A[5], NR[5]; float hb[5]; float hmax = -1.0;
   for (int i = 0; i < 5; i++) {
     A[i] = vec4(0.0); NR[i] = vec4(0.5, 0.5, 0.0, 1.0); hb[i] = -1.0;
     if (w[i] < 0.02) continue;
     vec2 uv = pgW / pgTile[i];
     A[i] = pgRead(pgAlb, uv, float(i), k);
-    NR[i] = pgRead(pgNrm, uv, float(i), k);
+    NR[i] = vec4(pgRead(pgNrm, uv, float(i), k).rg, pgRead(pgHao, uv, float(i), k).rg);   // normal x, y | height, AO
+    // steep faces (rock and bare soil): read from the sides too, so a cut face never shows the texture stretched
+    // down it (a three-way projection, weighted by how much the ground faces each way)
+    if ((i == 1 || i == 2) && pgSteep > 0.01) {
+      vec2 ux = vec2(vPgWorld.z, vPgWorld.y) / pgTile[i], uz = vec2(vPgWorld.x, vPgWorld.y) / pgTile[i];
+      vec4 Ax = pgRead(pgAlb, ux, float(i), k + 0.3), Az = pgRead(pgAlb, uz, float(i), k + 0.6);
+      vec2 Hx = pgRead(pgHao, ux, float(i), k + 0.3).rg, Hz = pgRead(pgHao, uz, float(i), k + 0.6).rg;
+      vec2 side = pgSideW.x * Hx + pgSideW.y * Hz; vec4 As = pgSideW.x * Ax + pgSideW.y * Az;
+      A[i] = mix(A[i], As, pgSteep); NR[i].ba = mix(NR[i].ba, side, pgSteep); NR[i].rg = mix(NR[i].rg, vec2(0.5), pgSteep * 0.6);
+    }
     hb[i] = w[i] + NR[i].b * 0.35;                                // height-aware blend
     hmax = max(hmax, hb[i]);
   }
@@ -166,20 +180,21 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
 }
 
 // ---------------------------------------------------------------- load
-export async function loadBakedTerrain(dir = './terrain/', { texSize = 1024 } = {}) {
+export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, renderer = null } = {}) {
   let meta;
   try { const r = await fetch(dir + 'terrain.json'); if (!r.ok) return null; meta = await r.json(); } catch { return null; }
   const bin = async (f) => new Float32Array(await (await fetch(dir + f)).arrayBuffer());
   const [near, far] = await Promise.all([bin(meta.near.file), bin(meta.far.file)]);
   const tl = new THREE.TextureLoader();
   const splat = (f) => tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t; });
-  const [splatA, splatB, alb, nrm] = await Promise.all([splat(meta.splat.files[0]), splat(meta.splat.files[1]),
-    arrayTexture(GROUNDS.map((g) => dir + meta.grounds[g].albedo), texSize), arrayTexture(GROUNDS.map((g) => dir + meta.grounds[g].normal), texSize)]);
-  const material = groundMaterial(meta, { splatA, splatB, alb, nrm });
+  // the five grounds at 2048, compressed on the graphics card (texarray.js), as the houses
+  const [splatA, splatB, tex] = await Promise.all([splat(meta.splat.files[0]), splat(meta.splat.files[1]),
+    packedArrays(GROUNDS.map((g) => dir + meta.grounds[g].albedo), GROUNDS.map((g) => dir + meta.grounds[g].normal), texSize, renderer, 'ground')]);
+  const material = groundMaterial(meta, { splatA, splatB, ...tex });
   const N = meta.near;
   const inside = (x, y) => x > N.minX + 20 && x < N.minX + (N.nx - 1) * N.step - 20 && y > N.minY + 20 && y < N.minY + (N.ny - 1) * N.step - 20;
   const meshes = [new THREE.Mesh(gridMesh(meta.near, near), material), new THREE.Mesh(gridMesh(meta.far, far, inside), material)];
   meshes[0].name = 'terrain'; meshes[1].name = 'terrain-far';
   for (const m of meshes) { m.receiveShadow = true; m.castShadow = true; }
-  return { meta, meshes, material, heightAt: heightField(meta, near, far) };
+  return { meta, meshes, material, heightAt: heightField(meta, near, far), ground: makeGround(meta, near, far) };
 }

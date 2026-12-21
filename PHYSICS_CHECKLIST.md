@@ -319,3 +319,25 @@ car's spin on every knock (not physics) is gone. Case 63 (walls hold) and 81 (a 
 315. **Scraping a wall at full throttle never beats the open road** (his case: 120 km/h at 8 deg, then flat out along the wall): the hit costs speed, friction takes 0.5 x how hard the car presses (crash models use 0.15, steel on steel 0.42-0.57), so a light scrape costs little, as in real life (his call Dec 20: keep real friction)
 316. **Up on two wheels: less grip**: the two tyres still down carry the whole car, twice their load, so they grip less by the tyres' own load sensitivity
 317. **The ghost after R is see-through** (pulsing between a quarter and half seen), not switched on and off (drawn only, main.js)
+
+## The land is the edge: boundaries and driving on the real land (test/edges.mjs), Dec 21 2026 (numbered from 330)
+
+His direction (Dec 21): no invisible walls, no empty space you can see but can't reach, no random walls or filler,
+nothing at the edges breaks; the whole map, not only the river. The whole-map plan, steps 2 and 3, which he said yes to
+("proceed all"). Outside the city each side's wall line now stands on what the land puts there (edges.js, saved in
+edges/plan.js): a rail or parapet over a real drop, a cut face where the hill rises steeply, and open ground out to
+terrace walls, a boulder line, goat pens, the river's bank or the forest edge everywhere else. Past the road's shoulder
+the car drives on the baked land itself (ground.js), read on the same triangles it is drawn with. Notes: EDGES_NOTES.md.
+Cases 63 (walls hold), 95-96b (the road's edges) and 300-315 (crashes) moved to spots where a rail or a plain city wall
+still stands.
+
+330. **The saved boundary plan is the plan the land gives** (re-made by tools/edges/make_edge_plan.mjs after a bake)
+331. **A real boundary on both sides of every metre outside the city**
+332. **Rails only over a real drop** (the land falls 2 m or more within 15 m; a short rail is lengthened to 30 m)
+333. **Open ground inside the boundaries is drivable**: under 0.2 % of it steeper than 32 degrees
+334. **Every boundary stays nearer its own road than any other part of the lap** (no open ground joins two legs)
+335. **The shoulder slopes onto the land with no step**
+336. **Off onto open ground**: the car rides on the land (to the millimetre), slows, and the boulder line stops it
+337. **The land's own slope pulls a parked car downhill**
+338. **The open land is slower than the road**: the same full throttle gains less speed on it
+339. **Every metre of a boulder line has a stone on it**: a stone on each spot of the boulder, forest-edge and river-bank lines, none standing in front of the line where the car meets it (test/edges.mjs)

@@ -3,7 +3,7 @@
 // The road layer only paints and dresses the road; these cases make sure it never disagrees with track.js.
 import { makeTrack, locate, groundAt } from '../track.js';
 import { BASE } from '../trackmesh.js';
-import { roadPlan, buildRoadSurface, buildEdges, PROFILES, POST, HAIRPINS, BANNER_FOR, wallFacePoint } from '../road.js';
+import { roadPlan, buildRoadSurface, buildEdges, PROFILES, POST, HAIRPINS, BANNER_FOR, GREY_KINDS, wallFacePoint } from '../road.js';
 import { loadWorld } from './world.mjs';
 const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));   // the wall line on one side (front yards)
 
@@ -66,9 +66,9 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
 {
   let worst = Infinity;
   for (const p of E.posts) { const x = p.x, y = -p.z, loc = locate(track, x, y), g = groundAt(track, loc); worst = Math.min(worst, Math.abs(loc.d) - POST.size / 2 - sideWall(g, Math.sign(loc.d) || 1)); }
-  check('rail posts stand behind the rail', E.posts.length > 500 && worst > 0.05, `${E.posts.length} posts, nearest post edge ${(worst * 100).toFixed(0)} cm behind the line`);
+  check('rail posts stand behind the rail', E.posts.length > 200 && worst > 0.05, `${E.posts.length} posts, nearest post edge ${(worst * 100).toFixed(0)} cm behind the line`);
 }
-// 96. the right barrier in the right place
+// 96. the right barrier in the right place (Dec 21, the whole-map plan: the land decides the boundary, edges.js)
 {
   const bad = [];
   for (const name of HAIRPINS) {
@@ -76,29 +76,29 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
     const out = P[pts[0]].k > 0 ? plan.rightWas : plan.leftWas;
     if (!pts.every((i) => out[i] === 'parapet')) bad.push(name + ' outside');
   }
-  const kindsBy = { city: new Set(['brickwall']), river: new Set(['drystone', 'gabion']), mountain: new Set(['rail', 'retain', 'parapet', 'gabion']) };
-  for (let i = 0; i < n; i++) for (const side of [plan.leftWas, plan.rightWas]) if (!kindsBy[P[i].section].has(side[i])) { bad.push(`${side[i]} in the ${P[i].section} at ${i}`); break; }
+  const real = new Set(['rail', 'retain', 'parapet', 'gabion', 'drystone', ...GREY_KINDS]);
+  for (let i = 0; i < n; i++) for (const side of [plan.leftWas, plan.rightWas]) if (P[i].section !== 'city' && !real.has(side[i])) { bad.push(`${side[i]} in the ${P[i].section} at ${i}`); break; }
   let wallOverDrop = 0;
   if (heightAt) for (let i = 0; i < n; i++) for (const sgn of [1, -1]) {
     const q = P[i]; if (q.section !== 'mountain') continue;
-    const d = sgn * (q.wall + 25), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d;
-    const fall = q.h - sgn * q.wall * Math.tan(q.bank) - heightAt(x, y);
-    if (fall > 5 && (sgn > 0 ? plan.leftWas : plan.rightWas)[i] === 'retain') wallOverDrop++;
+    const w = sideWall(q, sgn), d = sgn * (w + 25), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d;
+    const fall = q.h - sgn * q.wall * Math.tan(q.bank) - heightAt(x, y), k = (sgn > 0 ? plan.leftWas : plan.rightWas)[i];
+    if (fall > 5 && (k === 'retain' || k === 'rock')) wallOverDrop++;
   }
-  check('hairpin parapets outside, rails on the drop side, walls where the hill rises', bad.length === 0 && wallOverDrop === 0,
-    bad.length ? bad.slice(0, 3).join('; ') : `parapets round ${HAIRPINS.length} hairpins, ${wallOverDrop} retaining walls over a drop${heightAt ? '' : ' (no terrain bake: drop check skipped)'}`);
+  check('hairpin parapets outside, a real boundary everywhere else, no cut face over a drop', bad.length === 0 && wallOverDrop === 0,
+    bad.length ? bad.slice(0, 3).join('; ') : `parapets round ${HAIRPINS.length} hairpins, ${wallOverDrop} cut faces over a drop${heightAt ? '' : ' (no terrain bake: drop check skipped)'}`);
 }
-// 96b. his Dec 20 call: banners in place of the plain walls, metal rails and city walls kept, same wall line
+// 96b. Dec 21: the banners are gone; what stands at each edge outside the city is what the boundary plan says
 {
   let wrong = 0, banners = 0;
-  for (let i = 0; i < n; i++) for (const [now, was] of [[plan.left, plan.leftWas], [plan.right, plan.rightWas]]) {
-    const want = BANNER_FOR.has(was[i]) ? 'banner' : was[i];
-    if (now[i] !== want) wrong++;
+  for (let i = 0; i < n; i++) for (const [now, sgn] of [[plan.left, 1], [plan.right, -1]]) {
     if (now[i] === 'banner') banners++;
+    const want = sgn > 0 ? P[i].edgeL : P[i].edgeR;
+    if (P[i].section !== 'city' && now[i] !== want) wrong++;
   }
   const kinds = new Set(E.kind);
-  check('plain walls are now Peregrine banners, rails and city walls stay', wrong === 0 && banners > 1000 && kinds.has(6) && kinds.has(8) && !kinds.has(1) && !kinds.has(3),
-    `${banners} edge points with banners, ${wrong} wrong; the car hits the same wall line as before (track.js unchanged)`);
+  check('no banners: each edge outside the city is what the boundary plan puts there', wrong === 0 && banners === 0 && !kinds.has(6) && !kinds.has(8) && kinds.has(0) && kinds.has(10),
+    `${banners} banner points, ${wrong} edge points not as planned; ${[...kinds].filter((k) => k >= 10).length} grey kinds drawn`);
 }
 // 97. the road layer changes nothing about how the road drives
 check('painting the road changes nothing in the physics', JSON.stringify(P.map((p) => KEYS.map((k) => p[k]))) === before, 'track.js numbers identical before and after');
