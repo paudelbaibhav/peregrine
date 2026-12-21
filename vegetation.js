@@ -35,6 +35,9 @@ vec2 pgSway(vec3 root, float h, float leaf) {
   float ph = dot(root.xz, vec2(0.071, 0.053));
   float gust = 0.6 + 0.4 * sin(pgWindT * 0.23 + root.x * 0.011 + root.z * 0.007);
   float b = (sin(pgWindT * 0.9 + ph) * 0.65 + sin(pgWindT * 2.1 + ph * 1.7) * 0.25 + 0.35) * gust;
+  // the same travelling gust bands as the grass (grass.js), so a gust you see cross the field reaches the trees
+  { vec2 gw = root.xz; float gph = dot(gw, vec2(0.8, 0.6)) * 0.018 - pgWindT * 0.09 + 1.7 * sin(dot(gw, vec2(-0.6, 0.8)) * 0.011 + pgWindT * 0.03);
+    b += 0.9 * pow(0.5 + 0.5 * sin(gph * 6.2831853), 7.0); }
   float k = clamp(h / 12.0, 0.0, 1.5); k *= k;
   return pgWindDir * b * k * 0.32;
 }`;

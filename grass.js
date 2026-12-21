@@ -137,12 +137,17 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   p.xz = mat2(cos(yaw), sin(yaw), -sin(yaw), cos(yaw)) * p.xz;
   // wind: two slow waves across the field, more at the tips
   float w = sin(pgTime * 1.6 + pgXZ.x * 0.21 + pgXZ.y * 0.17) * 0.6 + sin(pgTime * 3.3 + pgXZ.x * 0.7) * 0.25;
-  p.xz += vec2(0.8, 0.6) * w * 0.12 * p.y * p.y;
+  // (Dec 21) gusts you can watch cross the field: bands of stronger wind travelling downwind at about 5 m/s, broken
+  // up along their length so no two are alike (Ghost of Tsushima's wind over the grass); the grass leans with them
+  float pgGph = dot(pgXZ, vec2(0.8, 0.6)) * 0.018 - pgTime * 0.09 + 1.7 * sin(dot(pgXZ, vec2(-0.6, 0.8)) * 0.011 + pgTime * 0.03);
+  float pgGust = pow(0.5 + 0.5 * sin(pgGph * 6.2831853), 7.0) * smoothstep(0.25, 0.6, fract(sin(floor(pgGph) * 91.7) * 4375.85) + 0.3);
+  w += pgGust * 1.4;
+  p.xz += vec2(0.8, 0.6) * (w * 0.12 + pgGust * 0.18) * p.y * p.y;
   p.y *= mix(1.0, 0.65, smoothstep(15.0, 60.0, dist));                   // further out: lower, so it reads as a field, not bushes
   vec3 transformed = vec3(pgXZ.x, pgY - 0.03, pgXZ.y) + p * size;
   vPgH = position.y;
   float t = pgHash(pgCellW + 4.4);                                        // dry straw to dull green, clump by clump
-  vPgTint = 1.15 * pgTileTint[int(tile)] * mix(vec3(1.12, 0.95, 0.78), vec3(0.95, 1.0, 0.88), t) * (0.85 + 0.3 * pgHash(pgCellW + 6.6));
+  vPgTint = (1.0 + 0.14 * pgGust) * 1.15 * pgTileTint[int(tile)] * mix(vec3(1.12, 0.95, 0.78), vec3(0.95, 1.0, 0.88), t) * (0.85 + 0.3 * pgHash(pgCellW + 6.6));
   #ifdef USE_MAP
   vMapUv = (vec2(mod(tile, 2.0), floor(tile / 2.0)) + uv) * 0.5;
   #endif`);

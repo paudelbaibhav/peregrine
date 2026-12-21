@@ -204,7 +204,9 @@ if (track.river) {
     const q = P[best], d = -(x - q.x) * Math.sin(q.heading) + (y - q.y) * Math.cos(q.heading), ad = Math.abs(d), hw = q.width / 2;
     if (ad > hw + 12) continue;
     const wob = fbm(x * 0.3, y * 0.3), edgeH = q.h - d * Math.tan(q.bank) - BASE, barHalf = hw + 0.8 + 1.6 * wob;
-    const bar = edgeH - 0.05, k = j * N.nx + i;
+    // (Dec 21, his "shallow, not straight on the road") a riffled bar, not a slab: low gravel swells and hollows,
+    // a few centimetres up and down, so the shallow water breaks over it and its edges wander
+    const bar = edgeH - 0.06 + (fbm(x * 0.9 + 11, y * 0.9 - 7) - 0.5) * 0.14, k = j * N.nx + i;
     const target = ad < barHalf ? bar : Math.min(out[k], bar - 0.5 * (ad - barHalf));
     const w = 1 - smooth(open - 2, open + 7, Math.abs(rel));
     const now = out[k] + (target - out[k]) * w;

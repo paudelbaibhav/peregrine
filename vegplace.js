@@ -13,6 +13,7 @@
 // - clumps and clearings, never an even spread: a slow noise sets the density;
 // - species by part of the lap: chir pine and broadleaf on the mountain, broadleaf and bushes by the river,
 //   a few broadleaf trees out in the fields round the city.
+import { makeWaterway, WATERWAY } from './waterway.js';
 
 export const CELL = 48;          // m, one cell of trees
 export const SPACING = 5.2;      // m, the finest grid a tree can stand on (jittered); Dec 21: 7 -> 5.2, about twice the trees (his ask: far more trees, the whole map)
@@ -26,6 +27,7 @@ export const FAR_LIMIT = 900;
 // Metres round the lap: young trees from `from`, full jungle from `full`, thinning from `thin`, gone into the river's
 // own woods by `to`. In the jungle the trees come right up to the line of the forest edge (edges.js SETPIECES).
 export const UNDER = { spacing: 2.6, density: 0.85, clear: 1.6 };   // the jungle's undergrowth (Dec 21)
+export const POND_VIEWS = [1672, 1702, 1732, 1762, 1792, 1822];   // lap points on the climb that look down on the pond
 export const JUNGLE = { from: 690, full: 905, thin: 1120, to: 1230, density: 1.6, clear: 2.4, young: 0.55 };
 export function jungleAt(s) {
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -98,14 +100,22 @@ export function roadIndex(track, bucket = 32) {
 // point of the road.
 export function vistas(track) {
   const top = track.points.reduce((a, b) => (b.h > a.h ? b : a));
-  return [{ name: 'himalaya', x: top.x, y: top.y, dir: Math.PI / 2, half: 22 * Math.PI / 180, dist: 420 }];   // (Dec 21: narrower, the summit had no trees at all)
+  const out = [{ name: 'himalaya', x: top.x, y: top.y, dir: Math.PI / 2, half: 22 * Math.PI / 180, dist: 420 }];   // (Dec 21: narrower, the summit had no trees at all)
+  // (Dec 21, his drive: "I still can't see the big pond while driving") windows from the climb above it down to the
+  // pond: no tree stands in a narrow cone from the road to the water
+  if (track.river) {
+    const c = makeWaterway(track).frame.at((WATERWAY.pond.u0 + WATERWAY.pond.u1) / 2), P = track.points;
+    for (const s of POND_VIEWS) { const q = P[s % P.length], d = Math.hypot(c.x - q.x, c.y - q.y);
+      out.push({ name: 'pond', x: q.x, y: q.y, dir: Math.atan2(c.y - q.y, c.x - q.x), half: Math.atan2(WATERWAY.pond.half * 1.2, d), dist: d + 20, near: 0 }); }
+  }
+  return out;
 }
 export function inVista(V, x, y) {
   for (const v of V || []) {
     const dx = x - v.x, dy = y - v.y, d = Math.hypot(dx, dy);
     if (d > v.dist) continue;
     let a = Math.atan2(dy, dx) - v.dir; a = Math.atan2(Math.sin(a), Math.cos(a));
-    if (Math.abs(a) < v.half || d < 25) return true;
+    if (Math.abs(a) < v.half || d < (v.near ?? 25)) return true;
   }
   return false;
 }

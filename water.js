@@ -222,7 +222,7 @@ export function buildFalls(track) {
 }
 
 // ---------------------------------------------------------------- the old wooden bridge (drawn by waterbridge.js)
-export const FORD_LOOK = { rise: 0.2 };
+export const FORD_LOOK = { rise: 0.0 };   // (Dec 21, his "it should be shallow": no raised water over the ford)
 export const BRIDGE_LOOK = { plank: 0.24, gap: 0.014, thick: 0.07, seg: 4.4, overhang: 0.35, post: 0.2, postEvery: 2.3, postH: 1.0, railH: 0.82,
   pierEvery: 3.6, pierDown: 2.4, tile: 1.6 };
 

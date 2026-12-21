@@ -36,20 +36,21 @@ export const ENVFX = {
     land: [6, 20],                              // s after take-off before they try to land again ...
     landClear: 40 },                            // ... and only once the car is this far away
   // 3. far birds circling over the valley
-  birds: { count: 9, dist: [120, 320], height: [60, 140], radius: [30, 80], speed: [8, 12], scale: 2.4 },
+  birds: { count: 24, dist: [60, 320], height: [25, 140], radius: [30, 90], speed: [8, 13], scale: 2.4, wander: [0.6, 2.2], heightDrift: 18 },   // (Dec 21, his "birds flying here and there": more, lower, and each one's circle drifts)
   // 4-5. leaves and litter at the road edges near the camera, kicked up by the car's air; a slow trickle from trees
-  leaf: { pool: 250, near: 5, far: 60, recycle: 68,   // m: lying leaves live in this ring round the camera
-    spawnPerFrame: 24, checkPerFrame: 40,
+  leaf: { pool: 900, near: 4, far: 70, recycle: 80,   // (Dec 21: the jungle's floor covered, his ask)   // m: lying leaves live in this ring round the camera
+    spawnPerFrame: 60, checkPerFrame: 90,
     lift: 4.0,                                  // m/s of wind that picks a lying leaf up
     dragH: 3.2, dragV: 6.5,                     // 1/s: air drag sideways and up/down (falls at ~1.5 m/s)
     flutter: 3.5,                               // m/s² of sideways flutter while falling
     maxH: 12, maxUp: 6, maxDown: 3,             // m/s caps, so nothing goes crazy at 200 km/h
-    treeR: 15,                                  // m: outside the city, leaves lie only this close to a tree
-    fallEvery: 3.5,                             // s between two falling leaves from near trees (on average)
-    fallNear: 45,                               // m: only trees this close to the camera drop leaves
+    treeR: 24,                                  // m: outside the city, leaves lie only this close to a tree
+    fallEvery: 0.8,                             // s between two falling leaves from near trees (on average)
+    fallNear: 60,                               // m: only trees this close to the camera drop leaves
     tiles: 4 },                                 // texture tiles: 3 leaves, 1 paper
   // 6. rock slides on far mountain slopes
-  rock: { spots: [4, 6], dist: [150, 800], minSlope: 33,   // m from the track, degrees
+  rock: { on: false,   // (Dec 21, his call: no boulders rolling anywhere)
+    spots: [4, 6], dist: [150, 800], minSlope: 33,   // m from the track, degrees
     every: [60, 120],                           // s between two slides (one at a time, anywhere)
     viewMin: 150,                               // m: only at a spot in view and at least this far from the camera
     rocks: [6, 15], size: [0.5, 1.4],           // per slide; m
@@ -363,6 +364,12 @@ function makeBirds(track, heightAt, R) {
 }
 function stepBirds(S, dt) {
   for (const b of S.birds) {
+    // (Dec 21) the circle's centre wanders: each bird drifts off across the valley at its own slow pace and heading,
+    // turning now and then, so they come and go instead of tracing the same ring
+    if (b.wx === undefined) { b.wx = 0; b.wy = 0; b.wt = 0; b.cz0 = b.cz; }
+    b.wt -= dt; if (b.wt < 0) { const D = ENVFX.birds, sp = pick(S.R, D.wander), ang = S.R() * 6.283; b.wx = Math.cos(ang) * sp; b.wy = Math.sin(ang) * sp; b.wt = 12 + 30 * S.R(); }
+    b.cx += b.wx * dt; b.cy += b.wy * dt; b.cz = b.cz0 + ENVFX.birds.heightDrift * Math.sin(b.bob * 0.17 + b.flap * 0.01);
+    if (S.cam && Math.hypot(b.cx - S.cam.x, b.cy - S.cam.y) > 700) { const a2 = S.R() * 6.283, r2 = 150 + 250 * S.R(); b.cx = S.cam.x + Math.cos(a2) * r2; b.cy = S.cam.y + Math.sin(a2) * r2; }   // gone too far: another one turns up elsewhere near you
     b.a += b.w * dt; b.bob += dt * 0.3;
     b.x = b.cx + b.r * Math.cos(b.a); b.y = b.cy + b.r * Math.sin(b.a); b.z = b.cz + 4 * Math.sin(b.bob);
     b.yaw = b.a + Math.sign(b.w) * Math.PI / 2; b.roll = -Math.sign(b.w) * 0.35; b.pitch = 0.05 * Math.cos(b.bob);
@@ -511,6 +518,7 @@ export function findRockSpots(track, heightAt, seed = 1) {
   return out.map(({ score, ...c }) => c);
 }
 function stepRocks(S, dt, cam, inView) {
+  if (!ENVFX.rock.on) return;
   const C = ENVFX.rock, R = S.R, H = S.heightAt;
   S.rockClock -= dt;
   if (S.rockClock <= 0 && S.spots.length) {
@@ -587,7 +595,7 @@ export function createEnvSim({ track, heightAt, houses = null, treesNear = null,
     // trees near the camera (only the leafy ones), refreshed every 10 m the camera moves
     if (treesNear && (!S.treesAt || Math.hypot(cam.x - S.treesAt.x, cam.y - S.treesAt.y) > 10)) { S.nearTrees = treesNear(cam.x, cam.y, ENVFX.leaf.far + 15) || []; S.treesAt = { x: cam.x, y: cam.y }; }
     stepPigeons(S, dt, car);
-    stepBirds(S, dt);
+    S.cam = cam; stepBirds(S, dt);
     stepLeaves(S, dt, cam, car);
     stepRocks(S, dt, cam, inView);
   };

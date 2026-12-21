@@ -36,6 +36,7 @@ import { loadBridge } from './waterbridge.js';
 import { createWaterFx, stepWaterFx } from './waterfx.js';
 import { createWind, updateWind, windAt } from './wind.js';
 import { createEnvFx } from './envfx.js';
+import { createAmbient } from './ambient.js';
 import { placeProps, makePropHits } from './props.js';
 import { createProps } from './propsmat.js';
 import { createParticles } from './particles.js';
@@ -186,6 +187,12 @@ const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 3, grow: o.grow || 0.8,
     life: o.life || 4, col: o.color || [0.6, 0.54, 0.46], alpha: o.opacity ?? 0.5, drag: 0.6, wind: 1 }) : null }) : null;
 window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
+// ambient life (ambient.js, Dec 21): a small plane now and then, dust devils, butterflies, sun glare; ?ambient=off hides it
+const ambient = params.get('ambient') !== 'off' ? createAmbient({ scene, camera, track, heightAt, BASE, wind,
+  puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 1, grow: 0.9,
+    life: o.life || 3, col: [0.62, 0.55, 0.45], alpha: o.opacity ?? 0.35, drag: 0.4, buoy: 0.1, wind: 1 }) : null,
+  sunDir: () => light.state?.dir || [0.3, 0.8, 0.3] }) : null;
+window.__ambient = ambient;
 // the rolling boulders' dust (mountain.js): a puff where each lands, a thin trail while it rolls quick
 const rollerPuff = parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 1,
   grow: 1.1, life: 2.6, col: [0.58, 0.52, 0.44], alpha: 0.45, drag: 1.2, buoy: 0.05, wind: 1 }) : null;
@@ -656,6 +663,7 @@ function updateEffects(dt) {
   marks.update(dt);
   carLook.update(model, carFx.body, carFx.disc, 0, carFx.screen);
   if (envfx) envfx.update(dt, 0, camera, { x: pose.x, y: pose.y, z: pose.z, vx: vxW, vy: vyW, speed: Math.abs(car.vx), yaw: pose.yaw });
+  if (ambient) ambient.update(dt, { x: pose.x, y: pose.y });
   fxCost = fxCost * 0.95 + (performance.now() - t0) * 0.05;
 }
 let fxCost = 0;

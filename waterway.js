@@ -140,6 +140,8 @@ export function makeWaterway(track) {
     // Dec 21 (his drive: "the river is not flowing at all"): the reach and the channel are never glassy: a run of
     // broken water all the way, thicker in mid-stream and where it is quick, so the streaks show it moving
     if (u >= -40 && u < W.pond.u0) { const mid = Math.exp(-((d / Math.max(4, channel(u).half * 0.7)) ** 2)); white = Math.max(white, 0.16 + 0.22 * mid); v *= 1 + 0.25 * mid; }
+    // (Dec 21) over the ford's gravel bar the shallow water breaks into ripples and little standing waves
+    if (Math.abs(u) < 16) { const bar = 1 - sm(9, 16, Math.abs(u)); white = Math.max(white, 0.42 * bar); v *= 1 + 0.35 * bar; }
     if (u >= W.pond.u0 - 8 && u <= W.pond.u1 + 4) {          // the pond: the inflow's jet fanning out, slow everywhere else
       const jet = Math.exp(-((d / (8 + 0.25 * Math.max(0, u - W.pond.u0))) ** 2)) * Math.exp(-Math.max(0, u - W.pond.u0) / 45);
       const out = Math.exp(-((d / 10) ** 2)) * sm(W.pond.u1 - 35, W.pond.u1, u);

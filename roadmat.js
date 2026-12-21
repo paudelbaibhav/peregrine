@@ -91,7 +91,14 @@ ${COMMON}`)
   // Dec 21 (his call): no road at the river crossing, the car drives through the river over its bed; the gravel ends
   // in a ragged edge on each bank, never a straight line across
   { float nz = pgNoise(vec2(d * 0.45, s * 0.3) + 2.0) * 0.6 + pgNoise(vec2(d * 1.3, s * 1.1)) * 0.4;
-    if (rdOpen.y > 0.0 && abs(s - rdOpen.x) < rdOpen.y - rdOpen.z * nz) discard; }
+    float dS = abs(s - rdOpen.x);
+    if (rdOpen.y > 0.0 && dS < rdOpen.y - rdOpen.z * nz) discard;
+    // (Dec 21, his "the perfect line boundary") the road doesn't end in a slab: over the last 24 m before the water
+    // it frays from the sides inward into the gravel bar, unevenly, so the water's edge meets loose gravel, not a kerb
+    if (rdOpen.y > 0.0 && dS < rdOpen.y + 24.0) {
+      float keepW = mix(0.4, hw + 3.2, smoothstep(rdOpen.y - 3.0, rdOpen.y + 24.0, dS)) + (nz - 0.5) * 3.0 + (pgNoise(vec2(d, s) * 2.1) - 0.5) * 0.8;
+      if (ad > keepW) discard;
+    } }
   float onRoad = 1.0 - smoothstep(hw - 0.02, hw + 0.02, ad);
   float k = pgNoise(vec2(d, s) * 0.13);
   vec4 w = vRdSurf;

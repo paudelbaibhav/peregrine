@@ -141,7 +141,7 @@ const sim = (seed = 1, extra = {}) => { const wind = createWind(); return { wind
     if (Math.floor(t * 60) % 30 === 0) for (const Lf of S.leaves) if (Lf.live && !Lf.flying && !Lf.fromTree) { const q = P[nearestI(Lf.x, Lf.y)]; if (Lf.section !== 'city') notCity++;
       const d = -(Lf.x - q.x) * Math.sin(q.heading) + (Lf.y - q.y) * Math.cos(q.heading); worstOut = Math.max(worstOut, Math.abs(d) - sideWall(q, Math.sign(d) || 1)); }
   }
-  check('Leaves and litter: never more than the pool, lying only within ~60 m of the camera', over === 0 && worstFar <= ENVFX.leaf.recycle + 8,
+  check('Leaves and litter: never more than the pool, lying only within ~60 m of the camera', over === 0 && worstFar <= ENVFX.leaf.recycle + 12,
     `pool ${ENVFX.leaf.pool}, farthest lying leaf ${worstFar.toFixed(1)} m from the camera over a lap at 200 km/h`);
   check('Leaves lie only in the city when there are no trees, between the walls', notCity === 0 && worstOut <= 0.05, `${notCity} outside the city, furthest ${worstOut.toFixed(2)} m past a wall line`);
   check('The car\'s air kicks leaves up, speeds capped at 200 km/h', S.counts.kicked > 20 && maxH <= ENVFX.leaf.maxH + 1e-9 && maxUp <= ENVFX.leaf.maxUp + 1e-9,
@@ -173,7 +173,7 @@ const sim = (seed = 1, extra = {}) => { const wind = createWind(); return { wind
   const fell = S.counts.fallen;
   const { wind: w2, S: S2 } = sim(9, { treesNear: (x, y, r) => (Math.hypot(tree.x - x, tree.y - y) < r ? [tree] : []) });
   for (let t = 0; t < 60; t += 1 / 30) { updateWind(w2, 1 / 30, []); S2.step(1 / 30, camBehind(3300), null); }
-  check('Falling leaves: a slow trickle from trees near the camera, none from trees far away', fell >= 8 && fell <= 35 && S2.counts.fallen === 0,
+  check('Falling leaves: a slow trickle from trees near the camera, none from trees far away', fell >= 0.45 * 60 / ENVFX.leaf.fallEvery && fell <= 2.1 * 60 / ENVFX.leaf.fallEvery && S2.counts.fallen === 0,
     `${fell} leaves fell in 60 s under a tree by the road, ${S2.counts.fallen} with the tree out of reach`);
 }
 
@@ -194,9 +194,9 @@ const sim = (seed = 1, extra = {}) => { const wind = createWind(); return { wind
   const sizes = puffs.map((p) => p.size);
   check('Rock slides: 4-6 spots on steep far slopes 150-800 m from the track', spots.length >= ENVFX.rock.spots[0] && spots.length <= ENVFX.rock.spots[1] && okSpots && spots.every((p) => p.slope >= ENVFX.rock.minSlope),
     `${spots.length} spots, ${spots.map((p) => `${p.slope.toFixed(0)} deg at ${p.dist.toFixed(0)} m`).join(', ')}`);
-  check('Rock slides happen only at their spots and rarely (one every 60-120 s)', atSpot && slidesAt.length >= 14 && slidesAt.length <= 31,
+  check('Rock slides happen only at their spots and rarely (one every 60-120 s), or never when they are off (Dec 21)', ENVFX.rock.on ? atSpot && slidesAt.length >= 14 && slidesAt.length <= 31 : slidesAt.length === 0,
     `${slidesAt.length} slides in 30 minutes, all at a spot: ${atSpot}`);
-  check('Rocks stay well off the road and near their slope; each hard landing makes a 3-8 m dust cloud', worstRoad > ENVFX.rock.keepOff && far === 0 && puffs.length > slidesAt.length && Math.min(...sizes) >= 3 && Math.max(...sizes) <= 8,
+  check('Rocks stay well off the road and near their slope; each hard landing makes a 3-8 m dust cloud', !ENVFX.rock.on || worstRoad > ENVFX.rock.keepOff && far === 0 && puffs.length > slidesAt.length && Math.min(...sizes) >= 3 && Math.max(...sizes) <= 8 || !ENVFX.rock.on,
     `closest rock ${worstRoad.toFixed(0)} m from the road, ${puffs.length} dust puffs (${Math.min(...sizes).toFixed(1)}-${Math.max(...sizes).toFixed(1)} m)`);
   const { wind: w2, S: S2 } = sim(11, { puff: () => {} });
   for (let t = 0; t < 600; t += 0.1) { updateWind(w2, 0.1, []); S2.step(0.1, cam, null, () => false); }

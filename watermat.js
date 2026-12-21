@@ -106,7 +106,8 @@ float wCaustic(vec2 p, float t) {
     // how many metres one pixel covers here: detail finer than about two pixels is faded out, never drawn as sparkle
     float wPx = length(fwidth(P));
     float wFine = 1.0 - smoothstep(0.025, 0.09, wPx), wMid = 1.0 - smoothstep(0.08, 0.35, wPx);
-    float white = vWAux.x;
+    // (Dec 21) shallow running water over stones breaks up: the thinner it runs, the more it ripples and froths
+    float white = clamp(vWAux.x + (1.0 - smoothstep(0.03, 0.22, vWDepth)) * smoothstep(0.3, 1.2, vWFlow.z) * 0.45 * (1.0 - still), 0.0, 1.0);
     float strength = mix(${f(C.ripple)} * (0.6 + 0.6 * clamp(vWFlow.z / 1.5, 0.0, 1.3)) * (1.0 + 1.4 * white), ${f(C.pondRipple)}, still);
     strength *= mix(1.0, 0.5, smoothstep(40.0, 300.0, far)) * mix(0.7, 1.0, wMid);
     // white water churns the surface: a fine, fast chop on top where it boils

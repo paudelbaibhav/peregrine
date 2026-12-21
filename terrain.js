@@ -160,6 +160,9 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   vec3 pgLush = vec3(0.70, 1.02, 0.62), pgGold = vec3(1.14, 1.0, 0.70), pgShade = vec3(0.68, 0.86, 0.66);
   vec3 pgGrassTint = mix(pgLush, pgGold, pgDry);
   pgGrassTint = mix(pgGrassTint, pgShade, smoothstep(0.1, 0.7, -pgSouth) * (1.0 - pgWetL) * 0.8);
+  // (Dec 21, his drive: the second half read black) the tints change the hue, never darken: each kept at the
+  // brightness of the grass as it was, the shaded faces only a touch darker
+  pgGrassTint *= mix(1.0, 0.93, smoothstep(0.1, 0.7, -pgSouth)) / dot(pgGrassTint, vec3(0.299, 0.587, 0.114));
   // high and stony: rock and scree break through the grass on the upper slopes, in drifts along the contour
   float pgScree = smoothstep(0.45, 0.95, pgAltT) * smoothstep(0.42, 0.72, pgNoise(vec2(pgW.x * 0.05, vPgWorld.y * 0.35) + pgPatch)) * smoothstep(0.98, 0.86, pgUpN.y);
   w[2] = max(w[2], pgScree * 0.85 * (1.0 - w[4]) * (1.0 - pgFld)); w[0] *= 1.0 - pgScree * 0.7;
@@ -186,7 +189,7 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   vec3 alb = vec3(0.0); vec3 nt = vec3(0.0); float rough = 0.0, ao = 0.0, ws = 0.0;
   for (int i = 0; i < 7; i++) {
     float b = max(hb[i] - (hmax - 0.18), 0.0);
-    vec3 pgC = pgLinear(A[i].rgb); if (i == 0) pgC *= pgGrassTint; else if (i == 2) pgC *= mix(vec3(1.0), vec3(0.93, 0.95, 1.0), pgAltT) * mix(1.0, 0.82, pgWetL);
+    vec3 pgC = pgLinear(A[i].rgb); if (i == 0) pgC *= pgGrassTint; else if (i == 2) pgC *= mix(vec3(1.0), vec3(1.02, 1.03, 1.06), pgAltT) * mix(1.0, 0.9, pgWetL);
     alb += pgC * b; rough += A[i].a * b; ao += NR[i].a * b;
     nt += vec3(NR[i].rg * 2.0 - 1.0, 0.0) * b; ws += b;
   }
@@ -210,7 +213,7 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
     normal = normalize(T * pgN.x + B * pgN.y + normal * pgN.z);
   }`);
   };
-  m.customProgramCacheKey = () => 'peregrine-ground-3';
+  m.customProgramCacheKey = () => 'peregrine-ground-4';
   m.userData.uniforms = uniforms;
   return m;
 }

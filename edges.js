@@ -150,7 +150,8 @@ export function makeEdgePlan(track, height, river = []) {
           raw.push({ kind: 'rock', off: hw + g, h: hh, safe: hw + g, fixed: true }); continue;
         }
         if (u < -MOUNTAIN.up || r25 < -1 || fallsAway) {                // the valley side: a rail or a stone parapet, turn about
-          const k2 = (Math.floor(q.s / MOUNTAIN.turn) + (side > 0 ? 0 : 1)) % 2 ? 'parapet' : 'rail';
+          // (Dec 21) above the pond the valley side is always the open rail, so the water shows through
+          const k2 = (q.s >= 1660 && q.s <= 1850) ? 'rail' : (Math.floor(q.s / MOUNTAIN.turn) + (side > 0 ? 0 : 1)) % 2 ? 'parapet' : 'rail';
           const g = k2 === 'rail' ? MOUNTAIN.railGap : MOUNTAIN.parapetGap;
           raw.push({ kind: k2, off: hw + g, h: BOUNDARY_H[k2], safe: hw + g, fixed: true, rise: Math.max(r10, r15, rel(20), r25, rel(30)) }); continue;
         }
