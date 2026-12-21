@@ -432,6 +432,8 @@ export function trackStep(track, car, input, dt, state) {
   if (over) { loc2 = locate(track, car.x + Math.cos(car.yaw) * ahead, car.y + Math.sin(car.yaw) * ahead, loc2.i); g = groundAt(track, loc2); }
   // tree trunks and big stones (track.solids, set by the game once the trees are loaded; see solids.js)
   state.hitSolid = track.solids ? hitSolids(car, track.solids) : 0;
+  // pots, baskets, crates, firewood and fences in the city's front yards: they break, and take a little speed (props.js)
+  state.hitProp = track.props ? track.props.hit(car, carHalf(car), carBoxAhead(car)) : null;
   const moved = true;   // (a push off a trunk moves the car too; the walls were found from the box's centre)
   const loc3 = moved ? locate(track, car.x, car.y, loc2.i) : loc2;
   const g3 = moved ? groundAt(track, loc3) : g;

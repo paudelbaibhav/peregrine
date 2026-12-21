@@ -210,7 +210,7 @@ float hsNoise(vec3 x) {          // value noise, 0..1
       // the paint has faded unevenly, and here and there the render has fallen off and the brick shows through
       float fade = hsNoise(vHsPos * 0.45 + 3.0);
       col *= mix(vec3(1.0), paint, ${f(W.paintKeep)} + ${f(1 - W.paintKeep)} * fade);
-      float pn = 0.65 * hsNoise(vHsPos * 0.9 + 5.0) + 0.35 * hsNoise(vHsPos * 3.7);
+      float pn = 0.7 * hsNoise(vHsPos * 0.55 + 5.0) + 0.3 * hsNoise(vHsPos * 2.2);
       float low = 1.0 - smoothstep(0.3, 2.5, vHsUv.y);
       float peel = smoothstep(${f(W.peel)}, ${f(W.peel + 0.03)}, pn + 0.12 * low);
       if (peel > 0.0) {
@@ -360,5 +360,5 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
   }
   const stats = { textures: tex.mode, houses: plan.houses.length, behind: plan.back.length, temples: plan.temples.length, blocks: meshes.length, tris, trisFar };
   console.log('houses:', stats);
-  return { update, plan, kit: info, boxes, group, stats, solid: houseSolid(plan, info) };
+  return { update, plan, kit: info, boxes, group, stats, solid: houseSolid(plan, info), mat, tex, lay, L };   // (mat, L: the street props use the same material, propsmat.js)
 }

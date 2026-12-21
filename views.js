@@ -58,6 +58,11 @@ export function makeViews(track, heightAt) {
     '14b_wall_close': (() => { const s0 = 262, w = at(s0).wallL || at(s0).wall || 6.5, pos = pointAt(s0 - 3, w - 2.2); pos[1] += 1.6;
       const tg = pointAt(s0 + 1, w + 0.2); tg[1] += 2.2;
       return { carS: Math.round(s0 - 20), cam: { pos, target: tg, fov: 50 } }; })(),
+    // a deep front yard on the left, from the road: its pots, fence and the houses set back (Dec 21, steps 2-4)
+    '14c_front_yard': (() => { let s0 = 300;
+      for (let i = 0; i < n; i++) { if (P[i].section !== 'city' || P[i].s < 150) continue; let ok = true; for (let k = 0; k < 24; k++) if (!(P[(i + k) % n].yardL >= 2.5)) { ok = false; break; } if (ok) { s0 = P[i].s + 6; break; } }
+      const w = at(s0).wall, pos = pointAt(s0 - 9, 0.5); pos[1] += 1.4; const tg = pointAt(s0 + 2, w + 1.6); tg[1] += 1.2;
+      return { carS: Math.round(s0 - 30), cam: { pos, target: tg, fov: 58 } }; })(),
     '15_city_from_above': (() => { const pos = pointAt(250, -70); pos[1] += 45;
       return { carS: 250, cam: { pos, target: pointAt(380, 8), fov: 55 } }; })(),
     '16_city_gate_in': chase(T.T15 - 40),

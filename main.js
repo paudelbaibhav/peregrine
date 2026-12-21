@@ -27,6 +27,8 @@ import { houseLookup } from './houses.js';
 import { loadWater } from './watermat.js';
 import { createWind, updateWind, windAt } from './wind.js';
 import { createEnvFx } from './envfx.js';
+import { placeProps, makePropHits } from './props.js';
+import { createProps } from './propsmat.js';
 import { createParticles } from './particles.js';
 import { createMarks } from './marks.js';
 import { createCarFx, stepCarFx } from './carfx.js';
@@ -131,6 +133,13 @@ const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 3, grow: o.grow || 0.8,
     life: o.life || 4, col: o.color || [0.6, 0.54, 0.46], alpha: o.opacity ?? 0.5, drag: 0.6, wind: 1 }) : null }) : null;
 window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
+// the street props (steps 4-5 of the city plan): pots, baskets, crates, firewood and fences in the front yards break
+// when the car hits them (props.js, in the physics step); poles, cables, shop signs and washing (propsmat.js)
+const propPlan = houses && params.get('props') !== 'off' ? placeProps(track, houses.plan, houses.kit) : null;
+if (propPlan) track.props = makePropHits(propPlan.items);
+const props = propPlan ? createProps({ scene, houses, placed: propPlan, hits: track.props, BASE,
+  spawnDust: parts ? (it, ev) => { for (let k = 0; k < 3; k++) parts.spawn({ layer: 0, tex: 1, x: it.x, y: it.y, z: it.z + 0.3, vx: ev.vx * 0.3, vy: ev.vy * 0.3, vz: 0.6,
+    size: 1.0 + Math.random(), grow: 0.9, life: 2.5 + Math.random(), col: it.kind.startsWith('pot') ? [0.72, 0.52, 0.4] : [0.55, 0.5, 0.42], alpha: 0.45, drag: 0.8, wind: 1 }); } : null }) : null;
 // the road's surface height under a point (marks lie on it, stones bounce on it)
 let fxHint = -1;
 const roadZ = (x, y) => { const l = locate(track, x, y, fxHint); fxHint = l.i; return groundAt(track, l).height; };
@@ -631,6 +640,7 @@ function frame(now) {
   moveCamera(dt);
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   if (houses) houses.update(camera);
+  if (props) props.update(dt, pose);
   if (water) water.update(now / 1000);
   updateEffects(dt);
   light.update(camera, now / 1000);
