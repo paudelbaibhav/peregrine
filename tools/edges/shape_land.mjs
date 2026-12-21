@@ -28,6 +28,7 @@ export const SHAPE = { start: 5.7, terraceFlat: 25, terraceFade: 15, faceBack: 9
 const track = makeTrack(), P = track.points, n = P.length;
 const H = 30, hash = new Map();
 P.forEach((p, k) => { const key = Math.floor(p.x / H) + ',' + Math.floor(p.y / H); (hash.get(key) || hash.set(key, []).get(key)).push(k); });
+const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let raised = 0, most = 0;
 // Dec 21 (his "random triangle" mounds): a raised field or cliff top used to stop dead where its wall's run ended, so
@@ -206,7 +207,10 @@ if (track.river) {
     const wob = fbm(x * 0.3, y * 0.3), edgeH = q.h - d * Math.tan(q.bank) - BASE, barHalf = hw + 0.8 + 1.6 * wob;
     // (Dec 21, his "shallow, not straight on the road") a riffled bar, not a slab: low gravel swells and hollows,
     // a few centimetres up and down, so the shallow water breaks over it and its edges wander
-    const bar = edgeH - 0.06 + (fbm(x * 0.9 + 11, y * 0.9 - 7) - 0.5) * 0.14, k = j * N.nx + i;
+    // (and from the top: the bar sits a hand under the river's own level across the whole ford, so the water runs over
+    // all of it, rising to the road's own height only as the banks climb out of the river)
+    const lvl = way.level - BASE, under = Math.min(edgeH - 0.06, lerp(lvl - 0.07, edgeH - 0.06, smooth(9, 17, Math.abs(rel))));
+    const bar = under + (fbm(x * 0.9 + 11, y * 0.9 - 7) - 0.5) * 0.08, k = j * N.nx + i;
     const target = ad < barHalf ? bar : Math.min(out[k], bar - 0.5 * (ad - barHalf));
     const w = 1 - smooth(open - 2, open + 7, Math.abs(rel));
     const now = out[k] + (target - out[k]) * w;
@@ -214,6 +218,24 @@ if (track.river) {
     out[k] = now;
   }
 }
+// the river's own channel across where the road was (Dec 21: the reach and the channel below stopped 20 m short of
+// the road, leaving a straight bank along it): the bed carried right up to the bar, its banks wandering
+let channelled = 0;
+if (track.river) for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
+  const x = N.minX + i * N.step, y = N.minY + j * N.step, loc = way.frame.locate(x, y); if (!loc || Math.abs(loc.u) > 36) continue;
+  const c = way.channel(loc.u), wob = fbm(x * 0.25 + 40, y * 0.25), half = c.half + 3 + 5 * wob, ad = Math.abs(loc.d);
+  if (ad > half + 6) continue;
+  // not under the bar: the road's own line, out to its gravel
+  const cx = Math.floor(x / H), cy = Math.floor(y / H); let bd = Infinity, bq = null;
+  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const k of hash.get((cx + a) + ',' + (cy + b)) || []) { const d2 = (P[k].x - x) ** 2 + (P[k].y - y) ** 2; if (d2 < bd) { bd = d2; bq = P[k]; } }
+  const off = bq ? Math.sqrt(bd) - bq.width / 2 : 99; if (off < 1.5 + 1.5 * wob) continue;
+  const S = way.surface(loc.u) - BASE, deep = 0.25 + 0.75 * Math.max(0, 1 - (ad / half) ** 2), bank = S - deep + 0.35 * Math.max(0, ad - half);
+  const w = smooth(1.5, 6, off) * (1 - smooth(28, 36, Math.abs(loc.u))), k = j * N.nx + i;
+  const now = Math.min(out[k], out[k] + (bank - out[k]) * w);
+  if (now < out[k] - 0.02) channelled++;
+  out[k] = now;
+}
+console.log(`ford channel: ${channelled} points cut`);
 fs.writeFileSync(dir + N.file, Buffer.from(out.buffer));
 fs.writeFileSync(dir + 'terrain.json', JSON.stringify(meta, null, 1));
 console.log(`ford: ${forded} points shaped; guard: ${guarded} put back; valley drops: ${dropped} points cut; ditches: ${ditched} points cut; raised ${raised} land points (4 m grid), most ${most.toFixed(2)} m; water: ${wUp} raised, ${wDown} cut down; base kept in ${N.base}`);

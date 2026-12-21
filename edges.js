@@ -144,12 +144,13 @@ export function makeEdgePlan(track, height, river = []) {
           && kind !== 'retain' && !(kind === 'parapet' || kind === 'rail')) {
         const u = side * upS[i];
         const fallsAway = Math.max(r10, r15, rel(20), r25, rel(30)) < 1;   // no rise behind it at all, only a drop: no cut face over a drop
-        if (!fallsAway && (u > MOUNTAIN.up || kind === 'rock' || r15 > 3)) {   // the mountain side (or land rising right there): a rock wall close in
+        const pondSide = side > 0 && q.s >= 1580 && q.s <= 1860;   // (Dec 21, his "I can't see the big pond": the slope toward it is opened up)
+        if (!fallsAway && !pondSide && (u > MOUNTAIN.up || kind === 'rock' || r15 > 3)) {   // the mountain side (or land rising right there): a rock wall close in
           const g = MOUNTAIN.gap[0] + (MOUNTAIN.gap[1] - MOUNTAIN.gap[0]) * noise, n2 = hash(Math.floor(q.s / 47), side + 5);
           const hh = Math.max(MOUNTAIN.h[0], Math.min(MOUNTAIN.h[1], rel(g + 6) + 5 + 12 * n2));
           raw.push({ kind: 'rock', off: hw + g, h: hh, safe: hw + g, fixed: true }); continue;
         }
-        if (u < -MOUNTAIN.up || r25 < -1 || fallsAway) {                // the valley side: a rail or a stone parapet, turn about
+        if (u < -MOUNTAIN.up || r25 < -1 || fallsAway || pondSide) {                // the valley side: a rail or a stone parapet, turn about
           // (Dec 21) above the pond the valley side is always the open rail, so the water shows through
           const k2 = (q.s >= 1660 && q.s <= 1850) ? 'rail' : (Math.floor(q.s / MOUNTAIN.turn) + (side > 0 ? 0 : 1)) % 2 ? 'parapet' : 'rail';
           const g = k2 === 'rail' ? MOUNTAIN.railGap : MOUNTAIN.parapetGap;
