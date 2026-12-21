@@ -5,7 +5,7 @@
 // How racing games do it: look along the line from the car to where the camera wants to be. If something solid
 // is in the way, put the camera just in front of it, toward the car. When the way is clear again, ease it back
 // out (quick to come in, slow to go out, so it never pops through a wall and never jumps back).
-import { locate, groundAt } from './track.js';
+import { locate, groundAt, wallOf } from './track.js';
 
 // Anything else solid (the houses layer can add its boxes here): blocker(x, y, z) -> true if that point is inside it.
 export const cameraBlockers = [];
@@ -18,7 +18,7 @@ export function solidAt(track, heightAt, x, y, z, hint) {
   if (heightAt && z < heightAt(x, y) + CAM.aboveGround) return true;           // in the hillside or the ground
   const loc = locate(track, x, y, hint);
   const g = groundAt(track, loc);
-  if (Math.abs(loc.d) >= g.wall - 0.05 && z < g.height + g.wallH + CAM.wallTop) return true;   // in or behind a wall below its top
+  if (Math.abs(loc.d) >= wallOf(g, Math.sign(loc.d) || 1) - 0.05 && z < g.height + g.wallH + CAM.wallTop) return true;   // in or behind a wall below its top
   for (const b of cameraBlockers) if (b(x, y, z)) return true;
   return false;
 }
@@ -27,7 +27,7 @@ export function solidAt(track, heightAt, x, y, z, hint) {
 // the wall, as racing games do: the camera then runs along the wall behind the car rather than diving at it.
 export function offWalls(track, spot, hint = -1) {
   const loc = locate(track, spot.x, spot.y, hint), g = groundAt(track, loc);
-  const lim = g.wall - CAM.margin;
+  const lim = wallOf(g, Math.sign(loc.d) || 1) - CAM.margin;
   if (Math.abs(loc.d) <= lim || spot.z >= g.height + g.wallH + CAM.wallTop) return spot;
   const nx = -loc.ty, ny = loc.tx, move = (Math.abs(loc.d) - lim) * Math.sign(loc.d);   // left of the road = +
   return { x: spot.x - nx * move, y: spot.y - ny * move, z: spot.z };

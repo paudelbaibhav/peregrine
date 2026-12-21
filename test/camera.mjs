@@ -3,6 +3,7 @@
 import { makeTrack, groundAt, locate } from '../track.js';
 import { clearShare, nextShare, solidAt, offWalls, addCameraBlocker, cameraBlockers } from '../camera.js';
 import { loadWorld } from './world.mjs';
+const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));   // the wall line on one side (front yards)
 
 const track = makeTrack(), P = track.points, n = P.length;
 const W = await loadWorld(track);
@@ -34,13 +35,13 @@ function shot(i, d, ang, dist = 6.8, up = 2.3) {
 }
 // 2. Car against a city wall, sliding so the camera swings toward the wall
 {
-  const i = 300, hw = P[i].wall, rows = [];
+  const i = 300, hw = sideWall(P[i], 1), rows = [];
   let ok = true;
   for (const ang of [0.6, 1.0, 1.4]) {                          // camera swung toward the left wall
     const s = shot(i, hw - 1.0, -ang);
     const back = Math.hypot(s.cam.x - P[i].x + Math.sin(P[i].heading) * (hw - 1.0), s.cam.y - P[i].y - Math.cos(P[i].heading) * (hw - 1.0));
     rows.push(`${Math.round(ang * 57.3)} deg: ${back.toFixed(1)} m from the car, inside the wall line`);
-    if (s.inside || (ang < 1.2 && back < 3) || Math.abs(locate(track, s.cam.x, s.cam.y, i).d) >= s.g.wall) ok = false;
+    if (s.inside || (ang < 1.2 && back < 3) || Math.abs(locate(track, s.cam.x, s.cam.y, i).d) >= sideWall(s.g, 1)) ok = false;
   }
   result('Car against a city wall, camera swung toward it', ok,
     'the camera slides along the inside of the wall, behind the car, never behind the wall', rows.join('; '));
@@ -49,7 +50,7 @@ function shot(i, d, ang, dist = 6.8, up = 2.3) {
 {
   let shots = 0, bad = 0, pulled = 0;
   for (let i = 0; i < n; i += 10) for (const d of [-3, 0, 3]) for (let k = 0; k < 8; k++) {
-    const s = shot(i, Math.max(-P[i].wall + 1, Math.min(P[i].wall - 1, d)), k * Math.PI / 4);
+    const s = shot(i, Math.max(-sideWall(P[i], -1) + 1, Math.min(sideWall(P[i], 1) - 1, d)), k * Math.PI / 4);
     shots++; if (s.inside) bad++; if (s.share < 1) pulled++;
   }
   result('Every 10 m round the lap, 8 directions, 3 places across the road', bad === 0,

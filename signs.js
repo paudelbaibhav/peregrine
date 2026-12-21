@@ -43,7 +43,7 @@ export function computeSigns(track) {
     const s = (t.s - back + L) % L;
     const i = P.findIndex((p, m) => p.s <= s && (m === n - 1 || P[m + 1].s > s));
     const p = P[i];
-    const d = p.wall + SIGN.outside;                      // metres LEFT of the centre line, past the wall
+    const d = (p.wallL ?? p.wall) + SIGN.outside;         // metres LEFT of the centre line, past the wall
     const x = p.x - Math.sin(p.heading) * d, y = p.y + Math.cos(p.heading) * d;
     signs.push({ turn: t.name, kind, dir: t.dir, s, i, x, y, h: p.h - d * Math.tan(p.bank), heading: p.heading });
   }

@@ -11,6 +11,7 @@ import { roadPlan, buildEdges } from '../road.js';
 import { computeSigns } from '../signs.js';
 import { CELL, cellTrees, cellRocks } from '../vegplace.js';
 import { loadWorld } from './world.mjs';
+const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));   // the wall line on one side (front yards)
 
 const DT = 1 / 240;
 let fails = 0;
@@ -29,7 +30,7 @@ const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
     // every wall-line point along the house: how far in front of (+) or behind (-) the house front it is
     for (let k = 0; k < n; k++) {
       if (cover[h.side][k] !== 1) continue;
-      const q = P[k], d = h.side * q.wall, wx = q.x - Math.sin(q.heading) * d, wy = q.y + Math.cos(q.heading) * d;
+      const q = P[k], d = h.side * sideWall(q, h.side), wx = q.x - Math.sin(q.heading) * d, wy = q.y + Math.cos(q.heading) * d;
       const u = -(wx - h.x) * h.ny + (wy - h.y) * h.nx; if (Math.abs(u) > h.width / 2) continue;
       const t = (wx - h.x) * h.nx + (wy - h.y) * h.ny;      // + = the wall line is inside the house
       worstIn = Math.max(worstIn, t); worstGap = Math.max(worstGap, -t);
@@ -50,7 +51,7 @@ const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
         const q = P[k], dx = x - q.x, dy = y - q.y; if (dx * dx + dy * dy > 400) continue;
         const tx = Math.cos(q.heading), ty = Math.sin(q.heading), along = dx * tx + dy * ty, lat = -dx * ty + dy * tx;
         if (Math.abs(along) > 0.6) continue;
-        worst = Math.min(worst, Math.abs(lat) - q.wall);
+        worst = Math.min(worst, Math.abs(lat) - sideWall(q, Math.sign(lat) || 1));
       }
     }
   }
@@ -66,7 +67,8 @@ const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
     `every city wall-line point is a house or a barrier (left ${gaps[0]}, right ${gaps[1]} uncovered), and the old stand-in walls are gone`);
 }
 
-// 122. more houses to less houses toward the city's ends
+// 122. more houses to less houses toward the city's ends (the core is not 100%: where a front yard steps back or
+//      forward a house can't straddle the step, and a short compound wall closes the gap, road.js)
 {
   const share = (lo, hi) => {
     const pts = city.filter((i) => { const d = intoCity(track, P[i].s); return d >= lo && d < hi; });
@@ -75,7 +77,7 @@ const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
   const edge0 = share(0, TAPER.none), edge1 = share(TAPER.none, (TAPER.none + TAPER.full) / 2), mid = share((TAPER.none + TAPER.full) / 2, TAPER.full), core = share(TAPER.full, 1e9);
   const coreH = houses.filter((h) => intoCity(track, h.s) > TAPER.full), edgeH = houses.filter((h) => intoCity(track, h.s) < (TAPER.none + TAPER.full) / 2);
   const avg = (L) => L.reduce((a, h) => a + kit.variants.find((v) => v.id === h.id).storeys, 0) / (L.length || 1);
-  check('122. Houses thin out toward the city\'s ends', edge0 === 0 && edge1 < mid && mid < core && core > 0.98 && avg(edgeH) < avg(coreH),
+  check('122. Houses thin out toward the city\'s ends', edge0 === 0 && edge1 < mid && mid < core && core > 0.94 && avg(edgeH) < avg(coreH),
     `street front built up: ${(edge0 * 100).toFixed(0)}% in the first ${TAPER.none} m, ${(edge1 * 100).toFixed(0)}%, then ${(mid * 100).toFixed(0)}%, ${(core * 100).toFixed(1)}% in the core; storeys ${avg(edgeH).toFixed(1)} at the ends, ${avg(coreH).toFixed(1)} in the core`);
 }
 
@@ -118,6 +120,38 @@ const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
     `6 crashes into house fronts (100 km/h at 30 deg, 60 km/h at 80 deg): ${hits} stopped by the front, deepest a corner got in ${(worstIn * 100).toFixed(1)} cm`);
 }
 
+// 124b. front yards: driving along a yard into the side of the next house, which stands further forward, the car stops
+//       at that house's side wall and never gets into it (the wall line's step is met at its own angle, track.js)
+{
+  let tried = 0, hits = 0, worstIn = 0;
+  for (const side of [1, -1]) for (let i = 0; i < n && tried < 6; i++) {
+    const q = P[i], yd = side > 0 ? q.yardL : q.yardR;
+    if (yd < 2.5) continue;
+    let k = 1; while (k < 40 && (side > 0 ? P[(i + k) % n].yardL : P[(i + k) % n].yardR) > 0.05) k++;
+    if (k >= 40 || k < 12 || !cover[side][(i + k + 2) % n]) continue;
+    tried++; i += 60;
+    const car = createCar(spec), d = side * (q.wall + yd / 2);
+    car.x = q.x - Math.sin(q.heading) * d; car.y = q.y + Math.cos(q.heading) * d; car.yaw = q.heading; car.vx = 40 / 3.6; car.gear = 2;
+    const st = { hint: i }; let hit = false;
+    for (let t = 0; t < 240 * 3; t++) {
+      trackStep(track, car, { throttle: 0.3, brake: 0, steer: 0 }, DT, st);
+      if (st.hitWall) hit = true;
+      const c = Math.cos(car.yaw), sn = Math.sin(car.yaw);
+      for (const [a2, b2] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const fx = carBoxAhead(car) + a2 * CAR_HALF.length, x = car.x + c * fx - sn * b2 * CAR_HALF.width, y = car.y + sn * fx + c * b2 * CAR_HALF.width;
+        for (const hh of houses) {
+          const dx = x - hh.x, dy = y - hh.y; if (dx * dx + dy * dy > 200) continue;
+          const tt = dx * hh.nx + dy * hh.ny, u = -dx * hh.ny + dy * hh.nx;
+          if (tt > 0 && tt < hh.depth && Math.abs(u) < hh.width / 2) worstIn = Math.max(worstIn, Math.min(tt, hh.width / 2 - Math.abs(u)));
+        }
+      }
+    }
+    if (hit) hits++;
+  }
+  check('124b. Front yards: the side of the next house stops the car', tried >= 4 && hits === tried && worstIn < 0.05,
+    `${tried} runs at 40 km/h along a deep front yard into the side of the house standing further forward: ${hits} stopped, deepest a corner got in ${(worstIn * 100).toFixed(1)} cm`);
+}
+
 // 125. houses change nothing in the physics
 check('125. Houses change nothing in the driving', JSON.stringify(P) === before, 'every track.js number is the same after placing the houses (the wall line does not move)');
 
@@ -149,7 +183,7 @@ check('125. Houses change nothing in the driving', JSON.stringify(P) === before,
       for (let k = 0; k < n; k++) {
         const q = P[k], dx = x - q.x, dy = y - q.y; if (dx * dx + dy * dy > 900) continue;
         const tx = Math.cos(q.heading), ty = Math.sin(q.heading), along = dx * tx + dy * ty, lat = -dx * ty + dy * tx;
-        if (Math.abs(along) < 0.6) worst = Math.min(worst, Math.abs(lat) - q.wall);
+        if (Math.abs(along) < 0.6) worst = Math.min(worst, Math.abs(lat) - sideWall(q, Math.sign(lat) || 1));
       }
       if (houseLookup(houses, 0)(x, y)) clashes++;
     }

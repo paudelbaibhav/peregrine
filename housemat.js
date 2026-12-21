@@ -116,7 +116,7 @@ async function houseTextures(dir, L, size, renderer) {
 // slot -> texture layer (W and R come from the house; P, D ... are the same on every house)
 function slotLayer(slot, L) {
   return { T: L.indexOf('plaster'), D: L.indexOf('wood'), P: L.indexOf('planks'), S: L.indexOf('stone'), F: L.indexOf('stone'),
-    L: L.indexOf('lattice'), K: L.indexOf('dark'), G: L.indexOf('gold') }[slot];
+    L: L.indexOf('lattice'), K: L.indexOf('dark'), G: L.indexOf('gold'), U: L.indexOf('plaster_rough') }[slot];
 }
 
 // How the house surfaces look up close and far off (step 1 of the city plan, Dec 21):
@@ -124,26 +124,31 @@ function slotLayer(slot, L) {
 //             mapping on the height packed from each set's normal map; real relief per layer in layers.json "depth")
 //   MACRO     breaks the repeat of a tiled texture across a long wall: a slow world-space wobble in brightness and
 //             roughness, and each house's wall and roof textures start at their own offset
-export const SURFACE = { parallax: { near: 10, far: 24, steps: [6, 14] }, macro: { scales: [3.1, 11.0], bright: 0.13, rough: 0.08 } };
+//   WEAR      (step 3) grime splashed up the foot of every wall (to about `grime` m, ragged), rain streaks down the
+//             walls (strongest on render), faded paint (`paintKeep` of the colour where it is most faded), render
+//             fallen off in patches showing the brick (patches where noise passes `peel`; more near the ground),
+//             lichen and dirt on old roof tiles (`lichen` at most). All from world-space noise: no two walls alike.
+export const SURFACE = { parallax: { near: 10, far: 24, steps: [6, 14] }, macro: { scales: [3.1, 11.0], bright: 0.13, rough: 0.08 },
+  wear: { grime: 0.9, streak: 0.16, paintKeep: 0.55, peel: 0.72, lichen: 0.5 } };
 
 function houseMaterial(tex, lay, L) {
   const tiles = lay.tile, depth = lay.depth || tiles.map(() => 0);
   const uniforms = { hsAlb: { value: tex.alb }, hsNrm: { value: tex.nrm }, hsHao: { value: tex.hao }, hsTile: { value: tiles }, hsDepth: { value: depth } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   const nL = tiles.length, lat = L.indexOf('lattice').toFixed(1), dark = L.indexOf('dark').toFixed(1), plaster = L.indexOf('plaster').toFixed(1), plasterR = L.indexOf('plaster_rough').toFixed(1);
-  const P = SURFACE.parallax, M = SURFACE.macro, f = (x) => x.toFixed(4);
+  const P = SURFACE.parallax, M = SURFACE.macro, W = SURFACE.wear, f = (x) => x.toFixed(4), brick = L.indexOf('brick_old');
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);   // the haze uniforms (light.js)
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec2 hsUv; attribute vec4 hsLook;
-varying vec2 vHsUv; varying vec4 vHsLook; varying vec3 vHsPos;`)
+varying vec2 vHsUv; varying vec4 vHsLook; varying vec3 vHsPos; varying vec3 vHsN;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vHsUv = hsUv; vHsLook = hsLook; vHsPos = position;`);
+vHsUv = hsUv; vHsLook = hsLook; vHsPos = position; vHsN = normal;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec2 vHsUv; varying vec4 vHsLook; varying vec3 vHsPos;
+varying vec2 vHsUv; varying vec4 vHsLook; varying vec3 vHsPos; varying vec3 vHsN;
 uniform highp sampler2DArray hsAlb, hsNrm, hsHao;
 uniform float hsTile[${nL}], hsDepth[${nL}];
 float hsRough; vec3 hsN; float hsAo;
@@ -202,11 +207,41 @@ float hsNoise(vec3 x) {          // value noise, 0..1
     if (abs(layer - ${plaster}) < 0.5 || abs(layer - ${plasterR}) < 0.5) {
       // painted fronts: whitewash, cream, pale ochre, faded pink, sky blue (2000s Kathmandu)
       vec3 paint = t < 0.35 ? vec3(1.0, 0.97, 0.9) : t < 0.6 ? vec3(1.0, 0.88, 0.66) : t < 0.8 ? vec3(0.98, 0.72, 0.52) : t < 0.92 ? vec3(1.0, 0.74, 0.72) : vec3(0.7, 0.84, 1.0);
-      col *= paint;
+      // the paint has faded unevenly, and here and there the render has fallen off and the brick shows through
+      float fade = hsNoise(vHsPos * 0.45 + 3.0);
+      col *= mix(vec3(1.0), paint, ${f(W.paintKeep)} + ${f(1 - W.paintKeep)} * fade);
+      float pn = 0.65 * hsNoise(vHsPos * 0.9 + 5.0) + 0.35 * hsNoise(vHsPos * 3.7);
+      float low = 1.0 - smoothstep(0.3, 2.5, vHsUv.y);
+      float peel = smoothstep(${f(W.peel)}, ${f(W.peel + 0.03)}, pn + 0.12 * low);
+      if (peel > 0.0) {
+        float bt = hsTile[${brick}];
+        vec4 Bk = textureGrad(hsAlb, vec3(uvm / bt, ${brick}.0), gx * tile / bt, gy * tile / bt);
+        col = mix(col, hsLinear(Bk.rgb) * 0.8, peel); A.a = mix(A.a, Bk.a, peel);
+      }
     } else col *= 0.86 + 0.28 * t;                                 // brick: a little lighter or darker per house
   }
   if (vHsLook.w > 0.5) col *= 0.9 + 0.2 * fract(t * 7.3);
-  hsRough = clamp(A.a - ${f(2 * M.rough)} * macro, 0.05, 1.0); hsAo = Hh.g;
+  // WEAR: what weather and the street do to a house (step 3 of the city plan)
+  float wear = 0.0;
+  bool solidPart = abs(layer - ${lat}) > 0.5 && abs(layer - ${dark}) > 0.5 && abs(layer - ${L.indexOf('gold').toFixed(1)}) > 0.5;
+  vec3 nW = normalize(vHsN);
+  if (solidPart && abs(nW.y) < 0.5) {
+    // grime at the foot of the walls: splashed mud and dust, a ragged line up to about a metre
+    float nz = hsNoise(vHsPos * vec3(1.7, 0.6, 1.7));
+    float grime = 1.0 - smoothstep(0.12, ${f(W.grime)} + 0.7 * nz, vHsUv.y);
+    col = mix(col, col * vec3(0.6, 0.56, 0.5), grime * 0.85); wear += 0.12 * grime;
+    // rain streaks: thin dark runs down the walls, strongest on render and plaster
+    float st = hsNoise(vec3((vHsPos.x + vHsPos.z) * 3.1, vHsPos.y * 0.16, 3.0 + layer));
+    bool render = abs(layer - ${plaster}) < 0.5 || abs(layer - ${plasterR}) < 0.5;
+    col *= 1.0 - smoothstep(0.58, 0.85, st) * (render ? ${f(W.streak)} : ${f(W.streak * 0.35)});
+  }
+  if (vHsLook.w > 0.5) {
+    // old tiles: dark lichen and dirt in patches, more toward the eaves
+    float ln = 0.6 * hsNoise(vHsPos * 0.8 + 9.0) + 0.4 * hsNoise(vHsPos * 3.0);
+    float lich = smoothstep(0.52, 0.8, ln) * ${f(W.lichen)};
+    col = mix(col, col * vec3(0.6, 0.58, 0.42), lich); wear += 0.1 * lich;
+  }
+  hsRough = clamp(A.a - ${f(2 * M.rough)} * macro + wear, 0.05, 1.0); hsAo = Hh.g;
   // a window's or a shop's dark inside gets almost no light: the sun and the sky stop at the opening
   if (abs(layer - ${dark}) < 0.5) { col *= 0.3; hsAo = 0.12; hsRough = 1.0; }
   diffuseColor.rgb = col;
@@ -285,7 +320,7 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
           nrm.push(nx * c + nz * s, ny, -nx * s + nz * c);
           const sl = a.slot[i / 3];
           const layer = sl === 'W' ? wallLayer(h) : sl === 'R' ? roofLayer(h) : slotLayer(sl, L);
-          look.push(layer, h.tint, sl === 'W' ? 1 : 0, sl === 'R' ? 1 : 0);
+          look.push(layer, h.tint, sl === 'W' || sl === 'U' ? 1 : 0, sl === 'R' ? 1 : 0);   // (U: a later concrete storey, painted like a 2000s front)
         }
         for (let i = 0; i < a.uv.length; i += 2) uv.push(a.uv[i] * (Math.abs(a.nrm[(i / 2) * 3]) < 0.7 ? sx : sz), a.uv[i + 1]);
         for (const k of a.idx) idx.push(base + k);

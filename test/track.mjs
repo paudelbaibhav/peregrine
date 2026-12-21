@@ -4,6 +4,7 @@ import { spec } from './spec.mjs';
 import { createCar, step, steerLock } from '../physics.js';
 import { makeTrack, locate, groundAt, envFor, trackStep, SURFACES, CAR_HALF } from '../track.js';
 import { robotLap, DT } from './robot.mjs';
+const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
 const track = makeTrack();
 const P = track.points, n = P.length;
@@ -168,7 +169,7 @@ function stopFrom100(env) {
       const g = groundAt(track, st.loc);
       const rel = car.yaw - Math.atan2(st.loc.ty, st.loc.tx);
       const ext = Math.abs(CAR_HALF.length * Math.sin(rel)) + Math.abs(CAR_HALF.width * Math.cos(rel));
-      worstPast = Math.max(worstPast, Math.abs(st.d) + ext - g.wall);
+      worstPast = Math.max(worstPast, Math.abs(st.d) + ext - sideWall(g, Math.sign(st.d) || 1));
       if (st.hitWall) hit = true;
       if (!isFinite(car.x + car.y + car.vx + car.vy + car.r)) nan = true;
     }

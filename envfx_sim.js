@@ -7,6 +7,10 @@
 // The wind comes in as wind.js' own windAt(w, x, y, z) and its state w, passed in by the caller (this file can't
 // import wind.js, which imports three.js).
 
+// the wall line (house fronts) on one side of a track point, +1 left (track.js wallOf; plain track objects without
+// front yards fall back to the one wall line)
+const wallSide = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
+
 export const ENVFX = {
   // 1. prayer flags (lungta) across the city streets
   flag: { w: 0.25, h: 0.3, gap: 0.06,          // m: one flag, and the gap between two on the string
@@ -85,7 +89,7 @@ export function makeGround(track, heightAt, cell = 10) {
   }
   function at(x, y) {
     const n = nearest(x, y);
-    if (n && Math.abs(n.d) <= (n.q.wall || n.q.width / 2) + 0.2) return { h: roadSurf(n.q, n.d) + n.along * (n.q.grade || 0), n };
+    if (n && Math.abs(n.d) <= (wallSide(n.q, Math.sign(n.d)) || n.q.width / 2) + 0.2) return { h: roadSurf(n.q, n.d) + n.along * (n.q.grade || 0), n };
     return { h: heightAt ? heightAt(x, y) : (n ? n.q.h : 0), n };
   }
   return { nearest, at };
@@ -111,7 +115,7 @@ export function placeFlags(track, houses, seed = 1) {
     }
     return null;
   };
-  const wallPt = (q, side) => ({ x: q.x - Math.sin(q.heading) * side * q.wall, y: q.y + Math.cos(q.heading) * side * q.wall });
+  const wallPt = (q, side) => ({ x: q.x - Math.sin(q.heading) * side * wallSide(q, side), y: q.y + Math.cos(q.heading) * side * wallSide(q, side) });
   const strings = [];
   // the lowest the curve comes above the road under it (m), and the road height under each curve point
   const clearance = (pts) => {
@@ -120,8 +124,8 @@ export function placeFlags(track, houses, seed = 1) {
       let best = null, bd = Infinity;
       for (let k = 0; k < n; k += 1) { const p = P[k], d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = k; } }
       const q = P[best], d = -(x - q.x) * Math.sin(q.heading) + (y - q.y) * Math.cos(q.heading);
-      if (Math.abs(d) > q.wall + 0.5) continue;   // not over this road
-      worst = Math.min(worst, z - F.h - roadH(q, clamp(d, -q.wall, q.wall)));
+      if (d > wallSide(q, 1) + 0.5 || d < -wallSide(q, -1) - 0.5) continue;   // not over this road
+      worst = Math.min(worst, z - F.h - roadH(q, clamp(d, -wallSide(q, -1), wallSide(q, 1))));
     }
     return worst;
   };
@@ -156,7 +160,7 @@ export function placeFlags(track, houses, seed = 1) {
         const j = order[Math.min(order.length - 1, Math.max(0, k + tries + Math.round(skew)))], q2 = P[j];
         const A = wallPt(q, 1), B = wallPt(q2, -1), ha = houseAt(A.x, A.y), hb = houseAt(B.x, B.y);
         if (!ha || !hb) continue;
-        const za = Math.min(roadH(q, q.wall) + pick(R, F.attach), ha.eaves - 0.4), zb = Math.min(roadH(q2, -q2.wall) + pick(R, F.attach), hb.eaves - 0.4);
+        const za = Math.min(roadH(q, wallSide(q, 1)) + pick(R, F.attach), ha.eaves - 0.4), zb = Math.min(roadH(q2, -wallSide(q2, -1)) + pick(R, F.attach), hb.eaves - 0.4);
         // tied 5 cm into the front, so the knot sits on the wall
         const ia = [A.x + (-Math.sin(q.heading)) * 0.05, A.y + Math.cos(q.heading) * 0.05, za];
         const ib = [B.x - (-Math.sin(q2.heading)) * 0.05, B.y - Math.cos(q2.heading) * 0.05, zb];
@@ -174,7 +178,7 @@ export function placeFlags(track, houses, seed = 1) {
       const off = Math.round((m - (F.squareStrings - 1) / 2) * 9 + (R() - 0.5) * 3);
       const q = P[(q0 + off + n) % n], B = wallPt(q, -t.side), hb = houseAt(B.x, B.y);
       if (!hb) continue;
-      const zb = Math.min(roadH(q, -t.side * q.wall) + pick(R, F.attach), hb.eaves - 0.4);
+      const zb = Math.min(roadH(q, -t.side * wallSide(q, -t.side)) + pick(R, F.attach), hb.eaves - 0.4);
       // from the temple's upper roof edge (its middle, nudged toward the street), to the house front
       const a = [t.x - t.nx * (kind ? kind.half * 0.4 : 2), t.y - t.ny * (kind ? kind.half * 0.4 : 2), top];
       tryString(a, [B.x - t.side * -Math.sin(q.heading) * 0.05, B.y - t.side * Math.cos(q.heading) * 0.05, zb]);
@@ -389,7 +393,7 @@ function placeLeaf(S, L, cam) {
       if (tree) { ok = true; side = Math.sign(-(tree.x - q.x) * Math.sin(q.heading) + (tree.y - q.y) * Math.cos(q.heading)) || 1; }
     }
     if (!ok) continue;
-    const edge = q.width / 2, wall = Math.max(edge + 0.3, q.wall || edge + 1);
+    const edge = q.width / 2, wall = Math.max(edge + 0.3, wallSide(q, side) || edge + 1);
     // most in the gutter between the road's edge and the wall, some a little out on the road
     const d = side * (R() < 0.7 ? lerp(edge - 0.3, wall - 0.15, R()) : lerp(edge - 1.8, edge - 0.3, R()));
     const along = (R() - 0.5) * 1.0;
@@ -444,8 +448,8 @@ function stepLeaves(S, dt, cam, car) {
     L.x += L.vx * dt; L.y += L.vy * dt; L.z += L.vz * dt;
     // the walls and house fronts of the city streets stop it (it slides down them)
     const gr = S.ground.at(L.x, L.y);
-    if (gr.n && gr.n.q.section === 'city' && Math.abs(gr.n.d) > gr.n.q.wall - 0.05) {
-      const s = Math.sign(gr.n.d), q = gr.n.q, nx = -Math.sin(q.heading) * s, ny = Math.cos(q.heading) * s, over = Math.abs(gr.n.d) - (q.wall - 0.05);
+    if (gr.n && gr.n.q.section === 'city' && Math.abs(gr.n.d) > wallSide(gr.n.q, Math.sign(gr.n.d)) - 0.05) {
+      const s = Math.sign(gr.n.d), q = gr.n.q, nx = -Math.sin(q.heading) * s, ny = Math.cos(q.heading) * s, over = Math.abs(gr.n.d) - (wallSide(q, s) - 0.05);
       L.x -= nx * over; L.y -= ny * over; const vn = L.vx * nx + L.vy * ny; if (vn > 0) { L.vx -= 1.3 * vn * nx; L.vy -= 1.3 * vn * ny; }
     }
     const gz = S.ground.at(L.x, L.y).h;

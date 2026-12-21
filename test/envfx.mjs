@@ -4,6 +4,7 @@
 // wind.js imports three.js for its shader uniforms; Node gets the game's own copy (vendor/) for the bare 'three'.
 import { register } from 'node:module';
 import fs from 'node:fs';
+const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));   // the wall line on one side (front yards)
 const root = new URL('../', import.meta.url);
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) {
   if (s === 'three') return { url: ${JSON.stringify(new URL('vendor/three/three.module.js', root).href)}, shortCircuit: true };
@@ -138,7 +139,7 @@ const sim = (seed = 1, extra = {}) => { const wind = createWind(); return { wind
     }
     if (live > ENVFX.leaf.pool) over++;
     if (Math.floor(t * 60) % 30 === 0) for (const Lf of S.leaves) if (Lf.live && !Lf.flying && !Lf.fromTree) { const q = P[nearestI(Lf.x, Lf.y)]; if (Lf.section !== 'city') notCity++;
-      const d = Math.abs(-(Lf.x - q.x) * Math.sin(q.heading) + (Lf.y - q.y) * Math.cos(q.heading)); worstOut = Math.max(worstOut, d - q.wall); }
+      const d = -(Lf.x - q.x) * Math.sin(q.heading) + (Lf.y - q.y) * Math.cos(q.heading); worstOut = Math.max(worstOut, Math.abs(d) - sideWall(q, Math.sign(d) || 1)); }
   }
   check('Leaves and litter: never more than the pool, lying only within ~60 m of the camera', over === 0 && worstFar <= ENVFX.leaf.recycle + 8,
     `pool ${ENVFX.leaf.pool}, farthest lying leaf ${worstFar.toFixed(1)} m from the camera over a lap at 200 km/h`);

@@ -7,6 +7,7 @@ import { spec } from './spec.mjs';
 import { computeSigns, boardShape, boardTurn, BOARD } from '../signs.js';
 import { MAP, toMap, northOnRim, roadAhead, viewRange, createMiniMap } from '../minimap.js';
 import { DT } from './robot.mjs';
+const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));   // the wall line on one side (front yards)
 
 const track = makeTrack(), P = track.points, n = P.length;
 let fails = 0;
@@ -70,7 +71,7 @@ const R = MAP.size / 2;
       const before = (t.s - own.s + track.length) % track.length;
       if (before < 12 || before > 91) bad.push(`${t.name}: ${before.toFixed(0)} m before`);
       const loc = locate(track, own.x, own.y, own.i), g = groundAt(track, loc);
-      if (!(loc.d > g.wall + 0.3)) bad.push(`${t.name}: not past the left wall (${loc.d.toFixed(1)} m, wall ${g.wall.toFixed(1)} m)`);
+      if (!(loc.d > sideWall(g, 1) + 0.3)) bad.push(`${t.name}: not past the left wall (${loc.d.toFixed(1)} m, wall ${sideWall(g, 1).toFixed(1)} m)`);
     }
   }
   const hp = signs.filter((s) => s.kind === 'hairpin').map((s) => s.turn.split(' ')[0]).join(', ');
@@ -93,7 +94,7 @@ const R = MAP.size / 2;
     const dot = nx * Math.cos(sg.heading) + nz * -Math.sin(sg.heading);       // with the direction of travel
     if (!(dot < -0.999)) bad.push(`${sg.turn}: faces ${dot.toFixed(2)} along the road`);
     const p = P[sg.i], dCentre = locate(track, sg.x, sg.y, sg.i).d;
-    if (dCentre - boardWidth / 2 < p.wall) bad.push(`${sg.turn}: board reaches over the wall line`);
+    if (dCentre - boardWidth / 2 < sideWall(p, 1)) bad.push(`${sg.turn}: board reaches over the wall line`);
   }
   const xs = boardShape().pos.map((q) => q[0]), width = Math.max(...xs) - Math.min(...xs);
   if (width < 2) bad.push(`board only ${width.toFixed(2)} m wide`);

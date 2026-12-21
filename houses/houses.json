@@ -12,7 +12,8 @@
   "L": 0.5,
   "K": 4.0,
   "F": 2.0,
-  "G": 1.0
+  "G": 1.0,
+  "U": 2.5
  },
  "slots": [
   "W",
@@ -24,7 +25,8 @@
   "L",
   "K",
   "F",
-  "G"
+  "G",
+  "U"
  ],
  "variants": [
   {
@@ -35,8 +37,8 @@
    "upper": "tiki",
    "roof": "gable",
    "height": 7.05,
-   "tris": 398,
-   "trisFar": 56
+   "tris": 418,
+   "trisFar": 64
   },
   {
    "id": "h02",
@@ -46,8 +48,8 @@
    "upper": "tiki",
    "roof": "gable",
    "height": 9.35,
-   "tris": 578,
-   "trisFar": 76
+   "tris": 598,
+   "trisFar": 84
   },
   {
    "id": "h03",
@@ -57,8 +59,8 @@
    "upper": "three",
    "roof": "gable",
    "height": 7.05,
-   "tris": 400,
-   "trisFar": 58
+   "tris": 420,
+   "trisFar": 66
   },
   {
    "id": "h04",
@@ -68,8 +70,8 @@
    "upper": "bay",
    "roof": "gable",
    "height": 9.35,
-   "tris": 654,
-   "trisFar": 84
+   "tris": 674,
+   "trisFar": 92
   },
   {
    "id": "h05",
@@ -79,8 +81,8 @@
    "upper": "tiki",
    "roof": "gable",
    "height": 7.05,
-   "tris": 638,
-   "trisFar": 80
+   "tris": 658,
+   "trisFar": 88
   },
   {
    "id": "h06",
@@ -90,8 +92,8 @@
    "upper": "bay",
    "roof": "gable",
    "height": 9.35,
-   "tris": 796,
-   "trisFar": 100
+   "tris": 816,
+   "trisFar": 108
   },
   {
    "id": "h07",
@@ -101,8 +103,8 @@
    "upper": "tiki",
    "roof": "gable",
    "height": 4.75,
-   "tris": 358,
-   "trisFar": 50
+   "tris": 378,
+   "trisFar": 58
   },
   {
    "id": "h08",
@@ -112,8 +114,8 @@
    "upper": "bay",
    "roof": "gable",
    "height": 7.05,
-   "tris": 510,
-   "trisFar": 72
+   "tris": 530,
+   "trisFar": 80
   },
   {
    "id": "h09",
@@ -123,8 +125,8 @@
    "upper": "three",
    "roof": "gable",
    "height": 9.35,
-   "tris": 502,
-   "trisFar": 68
+   "tris": 522,
+   "trisFar": 76
   },
   {
    "id": "h10",
@@ -134,8 +136,8 @@
    "upper": "three",
    "roof": "gable",
    "height": 7.05,
-   "tris": 528,
-   "trisFar": 68
+   "tris": 548,
+   "trisFar": 76
   },
   {
    "id": "m01",
@@ -145,7 +147,7 @@
    "upper": "plain",
    "roof": "flat",
    "height": 9.35,
-   "tris": 648,
+   "tris": 630,
    "trisFar": 98
   },
   {
@@ -156,8 +158,946 @@
    "upper": "plain",
    "roof": "flat",
    "height": 7.05,
-   "tris": 602,
+   "tris": 590,
    "trisFar": 100
+  },
+  {
+   "id": "g01",
+   "width": 6.6,
+   "ground": "shop2",
+   "door": 1,
+   "shift": 0.01,
+   "storeys": 4,
+   "roof": "gable",
+   "upper": "bay",
+   "hs": [
+    2.32,
+    2.38,
+    2.27,
+    2.08
+   ],
+   "floors": [
+    "bay",
+    "tiki",
+    "balcony"
+   ],
+   "added": 0,
+   "pitch": 26.7,
+   "eave": 0.9,
+   "sag": 0,
+   "gableFront": false,
+   "height": 9.4,
+   "tris": 744,
+   "trisFar": 98
+  },
+  {
+   "id": "g02",
+   "width": 5.9,
+   "ground": "shop",
+   "door": 0,
+   "shift": 0.11,
+   "storeys": 5,
+   "roof": "added",
+   "upper": "three",
+   "hs": [
+    2.27,
+    2.17,
+    2.18,
+    1.91,
+    2.72
+   ],
+   "floors": [
+    "three",
+    "tiki",
+    "tiki",
+    "cbalcony"
+   ],
+   "added": 1,
+   "pitch": 26.6,
+   "eave": 0.85,
+   "sag": 0,
+   "gableFront": false,
+   "room": false,
+   "rebar": true,
+   "parapet": 0.9,
+   "height": 11.6,
+   "tris": 1044,
+   "trisFar": 132
+  },
+  {
+   "id": "g03",
+   "width": 7.7,
+   "ground": "shop",
+   "door": 0,
+   "shift": 0.23,
+   "storeys": 5,
+   "roof": "flat",
+   "upper": "plain",
+   "hs": [
+    2.82,
+    2.72,
+    2.89,
+    2.8,
+    2.91
+   ],
+   "floors": [
+    "plain",
+    "plain",
+    "plain",
+    "cbalcony"
+   ],
+   "overhang": 0,
+   "room": true,
+   "rebar": false,
+   "cols": 0,
+   "parapet": 0.79,
+   "height": 14.49,
+   "tris": 998,
+   "trisFar": 144
+  },
+  {
+   "id": "g04",
+   "width": 5.9,
+   "ground": "door",
+   "door": 0,
+   "shift": 0.25,
+   "storeys": 4,
+   "roof": "flat",
+   "upper": "plain",
+   "hs": [
+    2.83,
+    2.78,
+    2.7,
+    2.8
+   ],
+   "floors": [
+    "plain",
+    "plain",
+    "plain"
+   ],
+   "overhang": 0,
+   "room": true,
+   "rebar": false,
+   "cols": 0,
+   "parapet": 0.67,
+   "height": 11.46,
+   "tris": 686,
+   "trisFar": 116
+  },
+  {
+   "id": "g05",
+   "width": 6.1,
+   "ground": "shop",
+   "door": 0,
+   "shift": -0.07,
+   "storeys": 4,
+   "roof": "added",
+   "upper": "balcony",
+   "hs": [
+    2.39,
+    2.45,
+    1.9,
+    2.82
+   ],
+   "floors": [
+    "balcony",
+    "three",
+    "plain"
+   ],
+   "added": 1,
+   "pitch": 25.9,
+   "eave": 1.05,
+   "sag": 0.12,
+   "gableFront": false,
+   "room": false,
+   "rebar": true,
+   "parapet": 0.9,
+   "height": 9.91,
+   "tris": 1030,
+   "trisFar": 112
+  },
+  {
+   "id": "g06",
+   "width": 5.3,
+   "ground": "shop",
+   "door": 0,
+   "shift": 0.3,
+   "storeys": 3,
+   "roof": "gable",
+   "upper": "bay",
+   "hs": [
+    2.28,
+    2.13,
+    2.07
+   ],
+   "floors": [
+    "bay",
+    "tiki"
+   ],
+   "added": 0,
+   "pitch": 29.4,
+   "eave": 1.04,
+   "sag": 0.08,
+   "gableFront": true,
+   "height": 6.83,
+   "tris": 390,
+   "trisFar": 68
+  },
+  {
+   "id": "g07",
+   "width": 7.7,
+   "ground": "shop",
+   "door": 1,
+   "shift": -0.29,
+   "storeys": 4,
+   "roof": "added",
+   "upper": "balcony",
+   "hs": [
+    2.57,
+    2.39,
+    1.97,
+    2.65
+   ],
+   "floors": [
+    "balcony",
+    "tiki",
+    "cbalcony"
+   ],
+   "added": 1,
+   "pitch": 32.6,
+   "eave": 1.29,
+   "sag": 0.12,
+   "gableFront": false,
+   "room": true,
+   "rebar": true,
+   "parapet": 0.54,
+   "height": 9.93,
+   "tris": 1262,
+   "trisFar": 160
+  },
+  {
+   "id": "g08",
+   "width": 5.3,
+   "ground": "shop",
+   "door": 1,
+   "shift": -0.22,
+   "storeys": 4,
+   "roof": "gable",
+   "upper": "bay",
+   "hs": [
+    2.42,
+    2.28,
+    2.43,
+    2.19
+   ],
+   "floors": [
+    "bay",
+    "tiki",
+    "balcony"
+   ],
+   "added": 0,
+   "pitch": 29.0,
+   "eave": 1.28,
+   "sag": 0.12,
+   "gableFront": false,
+   "height": 9.67,
+   "tris": 576,
+   "trisFar": 80
+  },
+  {
+   "id": "g09",
+   "width": 5.1,
+   "ground": "door",
+   "door": -1,
+   "shift": -0.39,
+   "storeys": 3,
+   "roof": "gable",
+   "upper": "bay",
+   "hs": [
+    2.41,
+    2.12,
+    1.95
+   ],
+   "floors": [
+    "bay",
+    "tiki"
+   ],
+   "added": 0,
+   "pitch": 24.8,
+   "eave": 0.92,
+   "sag": 0.08,
+   "gableFront": false,
+   "height": 6.83,
+   "tris": 394,
+   "trisFar": 66
+  },
+  {
+   "id": "g10",
+   "width": 7.1,
+   "ground": "shop2",
+   "door": 0,
+   "shift": 0.08,
+   "storeys": 3,
+   "roof": "added",
+   "upper": "tiki",
+   "hs": [
+    2.57,
+    2.11,
+    2.84
+   ],
+   "floors": [
+    "tiki",
+    "cbalcony"
+   ],
+   "added": 1,
+   "pitch": 29.7,
+   "eave": 1.09,
+   "sag": 0.04,
+   "gableFront": false,
+   "room": true,
+   "rebar": false,
+   "parapet": 0.53,
+   "height": 7.87,
+   "tris": 620,
+   "trisFar": 146
+  },
+  {
+   "id": "g11",
+   "width": 7.3,
+   "ground": "shop",
+   "door": 0,
+   "shift": -0.13,
+   "storeys": 5,
+   "roof": "added",
+   "upper": "balcony",
+   "hs": [
+    2.57,
+    2.4,
+    2.25,
+    2.14,
+    2.82
+   ],
+   "floors": [
+    "balcony",
+    "tiki",
+    "balcony",
+    "plain"
+   ],
+   "added": 1,
+   "pitch": 29.2,
+   "eave": 1.15,
+   "sag": 0,
+   "gableFront": false,
+   "room": true,
+   "rebar": true,
+   "parapet": 0.6,
+   "height": 12.53,
+   "tris": 1536,
+   "trisFar": 174
+  },
+  {
+   "id": "g12",
+   "width": 5.6,
+   "ground": "shop",
+   "door": 1,
+   "shift": -0.05,
+   "storeys": 4,
+   "roof": "gable",
+   "upper": "three",
+   "hs": [
+    2.28,
+    2.36,
+    2.11,
+    2.08
+   ],
+   "floors": [
+    "three",
+    "tiki",
+    "tiki"
+   ],
+   "added": 0,
+   "pitch": 32.6,
+   "eave": 0.91,
+   "sag": 0.12,
+   "gableFront": false,
+   "height": 9.18,
+   "tris": 572,
+   "trisFar": 80
+  },
+  {
+   "id": "g13",
+   "width": 6.2,
+   "ground": "door",
+   "door": 0,
+   "shift": -0.18,
+   "storeys": 6,
+   "roof": "added",
+   "upper": "bay",
+   "hs": [
+    2.32,
+    2.16,
+    2.42,
+    2.1,
+    2.71,
+    2.82
+   ],
+   "floors": [
+    "bay",
+    "balcony",
+    "three",
+    "plain",
+    "cbalcony"
+   ],
+   "added": 2,
+   "pitch": 27.9,
+   "eave": 1.25,
+   "sag": 0,
+   "gableFront": false,
+   "room": false,
+   "rebar": true,
+   "parapet": 0.73,
+   "height": 14.88,
+   "tris": 1250,
+   "trisFar": 142
+  },
+  {
+   "id": "g14",
+   "width": 4.8,
+   "ground": "shop",
+   "door": 0,
+   "shift": 0.3,
+   "storeys": 2,
+   "roof": "gable",
+   "upper": "bay",
+   "hs": [
+    2.5,
+    2.19
+   ],
+   "floors": [
+    "bay"
+   ],
+   "added": 0,
+   "pitch": 31.4,
+   "eave": 0.91,
+   "sag": 0.08,
+   "gableFront": false,
+   "height": 5.04,
+   "tris": 254,
+   "trisFar": 54
+  },
+  {
+   "id": "g15",
+   "width": 5.9,
+   "ground": "shop",
+   "door": 1,
+   "shift": 0.15,
+   "storeys": 4,
+   "roof": "gable",
+   "upper": "tiki",
+   "hs": [
+    2.54,
+    2.44,
+    2.26,
+    1.92
+   ],
+   "floors": [
+    "tiki",
+    "three",
+    "tiki"
+   ],
+   "added": 0,
+   "pitch": 30.1,
+   "eave": 0.99,
+   "sag": 0.04,
+   "gableFront": false,
+   "height": 9.51,
+   "tris": 558,
+   "trisFar": 80
+  },
+  {
+   "id": "g16",
+   "width": 7.5,
+   "ground": "door",
+   "door": 0,
+   "shift": -0.09,
+   "storeys": 3,
+   "roof": "gable",
+   "upper": "bay",
+   "hs": [
+    2.26,
+    2.39,
+    1.97
+   ],
+   "floors": [
+    "bay",
+    "tiki"
+   ],
+   "added": 0,
+   "pitch": 32.9,
+   "eave": 0.91,
+   "sag": 0,
+   "gableFront": false,
+   "height": 6.97,
+   "tris": 600,
+   "trisFar": 82
+  },
+  {
+   "id": "g17",
+   "width": 7.6,
+   "ground": "door",
+   "door": 0,
+   "shift": -0.27,
+   "storeys": 4,
+   "roof": "added",
+   "upper": "bay",
+   "hs": [
+    2.31,
+    2.1,
+    2.04,
+    2.78
+   ],
+   "floors": [
+    "bay",
+    "tiki",
+    "plain"
+   ],
+   "added": 1,
+   "pitch": 31.0,
+   "eave": 1.12,
+   "sag": 0.12,
+   "gableFront": false,
+   "room": false,
+   "rebar": false,
+   "parapet": 0.56,
+   "height": 9.58,
+   "tris": 758,
+   "trisFar": 132
+  },
+  {
+   "id": "g18",
+   "width": 7.1,
+   "ground": "shop",
+   "door": -1,
+   "shift": -0.08,
+   "storeys": 4,
+   "roof": "flat",
+   "upper": "plain",
+   "hs": [
+    2.78,
+    2.81,
+    2.86,
+    2.93
+   ],
+   "floors": [
+    "plain",
+    "cbalcony",
+    "cbalcony"
+   ],
+   "overhang": 0.7,
+   "room": true,
+   "rebar": false,
+   "cols": 0,
+   "parapet": 0.64,
+   "height": 11.73,
+   "tris": 734,
+   "trisFar": 150
+  },
+  {
+   "id": "g19",
+   "width": 7.6,
+   "ground": "door",
+   "door": 0,
+   "shift": -0.23,
+   "storeys": 4,
+   "roof": "flat",
+   "upper": "plain",
+   "hs": [
+    3.0,
+    2.94,
+    2.83,
+    2.9
+   ],
+   "floors": [
+    "plain",
+    "plain",
+    "cbalcony"
+   ],
+   "overhang": 0,
+   "room": true,
+   "rebar": true,
+   "cols": 0,
+   "parapet": 0.74,
+   "height": 12.02,
+   "tris": 1234,
+   "trisFar": 128
+  },
+  {
+   "id": "g20",
+   "width": 5.4,
+   "ground": "door",
+   "door": 0,
+   "shift": 0.28,
+   "storeys": 2,
+   "roof": "gable",
+   "upper": "balcony",
+   "hs": [
+    2.4,
+    1.91
+   ],
+   "floors": [
+    "balcony"
+   ],
+   "added": 0,
+   "pitch": 27.0,
+   "eave": 1.24,
+   "sag": 0,
+   "gableFront": false,
+   "height": 4.66,
+   "tris": 414,
+   "trisFar": 56
+  },
+  {
+   "id": "g21",
+   "width": 8.0,
+   "ground": "shop2",
+   "door": 1,
+   "shift": 0.4,
+   "storeys": 4,
+   "roof": "flat",
+   "upper": "plain",
+   "hs": [
+    2.89,
+    2.87,
+    2.89,
+    2.81
+   ],
+   "floors": [
+    "cbalcony",
+    "plain",
+    "cbalcony"
+   ],
+   "overhang": 0.5,
+   "room": false,
+   "rebar": false,
+   "cols": 1,
+   "parapet": 0.7,
+   "height": 11.81,
+   "tris": 810,
+   "trisFar": 138
+  },
+  {
+   "id": "g22",
+   "width": 8.2,
+   "ground": "shop2",
+   "door": 0,
+   "shift": -0.18,
+   "storeys": 5,
+   "roof": "added",
+   "upper": "balcony",
+   "hs": [
+    2.43,
+    2.3,
+    1.96,
+    2.73,
+    2.73
+   ],
+   "floors": [
+    "balcony",
+    "balcony",
+    "plain",
+    "cbalcony"
+   ],
+   "added": 2,
+   "pitch": 32.7,
+   "eave": 1.11,
+   "sag": 0.08,
+   "gableFront": false,
+   "room": false,
+   "rebar": false,
+   "parapet": 0.55,
+   "height": 12.5,
+   "tris": 1098,
+   "trisFar": 158
+  },
+  {
+   "id": "g23",
+   "width": 4.9,
+   "ground": "shop",
+   "door": 1,
+   "shift": -0.08,
+   "storeys": 3,
+   "roof": "gable",
+   "upper": "three",
+   "hs": [
+    2.34,
+    2.27,
+    1.94
+   ],
+   "floors": [
+    "three",
+    "balcony"
+   ],
+   "added": 0,
+   "pitch": 28.7,
+   "eave": 0.9,
+   "sag": 0.08,
+   "gableFront": false,
+   "height": 6.9,
+   "tris": 420,
+   "trisFar": 60
+  },
+  {
+   "id": "g24",
+   "width": 4.7,
+   "ground": "door",
+   "door": -1,
+   "shift": -0.28,
+   "storeys": 3,
+   "roof": "flat",
+   "upper": "plain",
+   "hs": [
+    2.75,
+    2.77,
+    2.88
+   ],
+   "floors": [
+    "plain",
+    "cbalcony"
+   ],
+   "overhang": 0.9,
+   "room": true,
+   "rebar": false,
+   "cols": 0,
+   "parapet": 0.94,
+   "height": 8.75,
+   "tris": 334,
+   "trisFar": 98
+  },
+  {
+   "id": "g25",
+   "width": 7.2,
+   "ground": "shop2",
+   "door": 1,
+   "shift": -0.43,
+   "storeys": 5,
+   "roof": "added",
+   "upper": "bay",
+   "hs": [
+    2.54,
+    2.32,
+    2.29,
+    2.16,
+    2.73
+   ],
+   "floors": [
+    "bay",
+    "tiki",
+    "tiki",
+    "plain"
+   ],
+   "added": 1,
+   "pitch": 32.2,
+   "eave": 1.16,
+   "sag": 0.04,
+   "gableFront": false,
+   "room": false,
+   "rebar": true,
+   "parapet": 0.63,
+   "height": 12.39,
+   "tris": 1434,
+   "trisFar": 158
+  },
+  {
+   "id": "g26",
+   "width": 5.1,
+   "ground": "door",
+   "door": -1,
+   "shift": -0.33,
+   "storeys": 3,
+   "roof": "flat",
+   "upper": "plain",
+   "hs": [
+    2.78,
+    2.72,
+    2.8
+   ],
+   "floors": [
+    "plain",
+    "plain"
+   ],
+   "overhang": 0.5,
+   "room": true,
+   "rebar": false,
+   "cols": 0,
+   "parapet": 0.64,
+   "height": 8.65,
+   "tris": 498,
+   "trisFar": 116
+  },
+  {
+   "id": "g27",
+   "width": 5.7,
+   "ground": "shop",
+   "door": -1,
+   "shift": 0.18,
+   "storeys": 5,
+   "roof": "added",
+   "upper": "tiki",
+   "hs": [
+    2.43,
+    2.34,
+    2.17,
+    1.92,
+    2.63
+   ],
+   "floors": [
+    "tiki",
+    "balcony",
+    "tiki",
+    "plain"
+   ],
+   "added": 1,
+   "pitch": 25.7,
+   "eave": 0.95,
+   "sag": 0,
+   "gableFront": false,
+   "room": false,
+   "rebar": false,
+   "parapet": 0.54,
+   "height": 11.84,
+   "tris": 794,
+   "trisFar": 134
+  },
+  {
+   "id": "g28",
+   "width": 8.2,
+   "ground": "shop2",
+   "door": -1,
+   "shift": 0.24,
+   "storeys": 3,
+   "roof": "gable",
+   "upper": "bay",
+   "hs": [
+    2.39,
+    2.25,
+    2.01
+   ],
+   "floors": [
+    "bay",
+    "three"
+   ],
+   "added": 0,
+   "pitch": 24.1,
+   "eave": 1.2,
+   "sag": 0,
+   "gableFront": false,
+   "height": 7.0,
+   "tris": 524,
+   "trisFar": 78
+  },
+  {
+   "id": "g29",
+   "width": 7.3,
+   "ground": "shop2",
+   "door": 0,
+   "shift": 0.09,
+   "storeys": 2,
+   "roof": "gable",
+   "upper": "tiki",
+   "hs": [
+    2.43,
+    1.9
+   ],
+   "floors": [
+    "tiki"
+   ],
+   "added": 0,
+   "pitch": 31.2,
+   "eave": 1.2,
+   "sag": 0.08,
+   "gableFront": false,
+   "height": 4.68,
+   "tris": 476,
+   "trisFar": 70
+  },
+  {
+   "id": "g30",
+   "width": 6.7,
+   "ground": "shop",
+   "door": 0,
+   "shift": -0.2,
+   "storeys": 2,
+   "roof": "gable",
+   "upper": "three",
+   "hs": [
+    2.51,
+    2.13
+   ],
+   "floors": [
+    "three"
+   ],
+   "added": 0,
+   "pitch": 25.2,
+   "eave": 1.01,
+   "sag": 0.12,
+   "gableFront": false,
+   "height": 4.99,
+   "tris": 306,
+   "trisFar": 52
+  },
+  {
+   "id": "g31",
+   "width": 7.4,
+   "ground": "shop2",
+   "door": 0,
+   "shift": 0.2,
+   "storeys": 3,
+   "roof": "flat",
+   "upper": "plain",
+   "hs": [
+    2.95,
+    2.78,
+    2.73
+   ],
+   "floors": [
+    "plain",
+    "cbalcony"
+   ],
+   "overhang": 0,
+   "room": true,
+   "rebar": false,
+   "cols": 1,
+   "parapet": 0.72,
+   "height": 8.81,
+   "tris": 710,
+   "trisFar": 132
+  },
+  {
+   "id": "g32",
+   "width": 5.9,
+   "ground": "door",
+   "door": -1,
+   "shift": -0.1,
+   "storeys": 3,
+   "roof": "gable",
+   "upper": "balcony",
+   "hs": [
+    2.47,
+    2.35,
+    2.13
+   ],
+   "floors": [
+    "balcony",
+    "tiki"
+   ],
+   "added": 0,
+   "pitch": 25.0,
+   "eave": 0.9,
+   "sag": 0,
+   "gableFront": false,
+   "height": 7.3,
+   "tris": 488,
+   "trisFar": 66
   }
  ],
  "temples": [

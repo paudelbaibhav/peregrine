@@ -5,6 +5,8 @@
 // Plan and reasons: game-map/road/PLAN.md. Coordinates as trackmesh.js (x east, y up, z = -north, heights - BASE).
 import { BASE } from './trackmesh.js';
 import { ALLEY } from './track.js';
+// the wall line on one side (+1 left): where the city's house fronts stand, past their front yards (track.js YARDS)
+const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
 // what each surface is painted with (texture layers in roadmat.js) and how big one texture tile is, in metres
 // The first four are the surfaces; the rest are his Dec 20 sets, each a variant of one surface, mixed in random patches
@@ -45,6 +47,8 @@ export const PROFILES = {
   gabion: [[E(0, -0.3), E(0, 1.0)], [E(0, 1.0), E(1.0, 1.0)], [E(1.0, 1.0), E(1.0, -0.3)]],
   // the city's walls stand in for houses until the buildings layer: brick on a stone plinth, stone cap
   brickwall: [[E(0, -0.3), E(0, 3.0)], [E(0, 3.0), E(-0.04, 3.06)], [E(-0.04, 3.06), E(-0.04, 3.16)], [E(-0.04, 3.16), E(0.44, 3.16)], [E(0.44, 3.16), E(0.44, -0.3)]],
+  // a compound wall closing a gap in a row of houses (front yards): brick, 1.5 m, stone cap (drawn as the brick wall)
+  compound: [[E(0, -0.3), E(0, 1.52)], [E(0, 1.52), E(-0.04, 1.56)], [E(-0.04, 1.56), E(-0.04, 1.66)], [E(-0.04, 1.66), E(0.34, 1.66)], [E(0.34, 1.66), E(0.34, -0.3)]],
   // the temple square's raised platform (layer 6): a brick face 45 cm high, its stone top running back under the temple
   platform: [[E(0, -0.3), E(0, 0.45)], [E(0, 0.45), E(12.0, 0.45)]],
   // printed banner on a thin board: the printed face toward the road, a plain top and back
@@ -126,6 +130,11 @@ export function roadPlan(track, heightAt, houses = null) {
         if (was[i] !== 'city') continue;
         if (houses[sgn][i] === 2) { kinds[i] = 'platform'; continue; }   // the temple square's raised platform
         if (houses[sgn][i]) { kinds[i] = 'none'; continue; }
+        // a gap inside a row of houses (where a front yard steps back or forward, or between two plots): a low
+        // compound wall of brick with a stone cap, the way plots are closed off in the valley's towns
+        let before = 99, after = 99;
+        for (let k = 1; k < 16; k++) { if (before === 99 && houses[sgn][(i - k + n) % n] === 1) before = k; if (after === 99 && houses[sgn][(i + k) % n] === 1) after = k; }
+        if (before < 99 && after < 99) { kinds[i] = 'compound'; continue; }
         for (let k = 1; k < n; k++) {
           const a = was[(i + k) % n], b = was[(i - k + n) % n];
           if (b !== 'city') { kinds[i] = b; break; }
@@ -150,7 +159,7 @@ export function buildRoadSurface(track, plan) {
   const rows = [];
   for (let i = 0; i <= n; i++) {           // one extra row closes the loop with s = length (no texture seam jump)
     const q = P[i % n], s = i < n ? q.s : track.length, hw = q.width / 2;
-    const cols = [q.wall, hw + 0.6, hw + 0.25, hw, hw - 0.5, hw / 2, 0, -hw / 2, -hw + 0.5, -hw, -hw - 0.25, -hw - 0.6, -q.wall];
+    const cols = [sideWall(q, 1), hw + 0.6, hw + 0.25, hw, hw - 0.5, hw / 2, 0, -hw / 2, -hw + 0.5, -hw, -hw - 0.25, -hw - 0.6, -sideWall(q, -1)];
     const nx = -Math.sin(q.heading), ny = Math.cos(q.heading), tx = Math.cos(q.heading), ty = Math.sin(q.heading);
     const r = [];
     for (const d of cols) {
@@ -158,7 +167,7 @@ export function buildRoadSurface(track, plan) {
       const off = Math.abs(d) > hw + 0.01 ? (q.ford ? 0.5 : 0.02) : 0;
       pos.push(q.x + nx * d, roadH(q, d) - off - BASE, -(q.y + ny * d));
       uv.push(d, s);
-      road.push(hw, q.wall, plan.w.ford[i % n], 0);
+      road.push(hw, sideWall(q, d >= 0 ? 1 : -1), plan.w.ford[i % n], 0);
       surf.push(plan.w.asphalt[i % n], plan.w.herringbone[i % n], plan.w.slabs[i % n], plan.w.gravel[i % n]);
       tan.push(tx, 0, -ty);
       r.push(pos.length / 3 - 1);
@@ -183,15 +192,15 @@ export function buildEdges(track, plan) {
   for (const sgn of [1, -1]) {
     const kinds = sgn > 0 ? plan.left : plan.right;
     const at = (i, out, up) => {     // a point of the cross-section at track point i
-      const q = P[i % n], d = sgn * (q.wall + out), nx = -Math.sin(q.heading), ny = Math.cos(q.heading);
-      return [q.x + nx * d, roadH(q, sgn * q.wall) + up - BASE, -(q.y + ny * d)];
+      const q = P[i % n], w = sideWall(q, sgn), d = sgn * (w + out), nx = -Math.sin(q.heading), ny = Math.cos(q.heading);
+      return [q.x + nx * d, roadH(q, sgn * w) + up - BASE, -(q.y + ny * d)];
     };
     // runs of the same kind, each swept as its own strip so the cross-section changes cleanly between kinds
     let start = kinds.findIndex((k, i) => k !== kinds[(i - 1 + n) % n]); if (start < 0) start = 0;
     for (let c = 0; c < n;) {
       const i0 = (start + c) % n; let len = 1;
       while (len < n && kinds[(i0 + len) % n] === kinds[i0]) len++;
-      const k = kinds[i0], prof = PROFILES[k], kid = EDGE_KINDS.indexOf(k);
+      const k = kinds[i0], prof = PROFILES[k], kid = EDGE_KINDS.indexOf(k === 'compound' ? 'brickwall' : k);
       if (k === 'none') { c += len; continue; }      // a house stands here: it is the edge
       const last = len === n ? len : len + 1 > n ? n : len;   // reach into the next run's first point: no gap
       for (let r = 0; r <= last; r++) cover[sgn][(i0 + r) % n] = 1;
@@ -243,6 +252,6 @@ export function buildEdges(track, plan) {
 
 // The world-space point where side sgn's barrier face meets the road at track point i (for tests and eyes).
 export function wallFacePoint(track, i, sgn) {
-  const q = track.points[i], d = sgn * q.wall;
+  const q = track.points[i], d = sgn * sideWall(q, sgn);
   return { x: q.x - Math.sin(q.heading) * d, y: q.y + Math.cos(q.heading) * d };
 }

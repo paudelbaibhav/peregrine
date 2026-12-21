@@ -5,6 +5,7 @@ import { createCar } from '../physics.js';
 import { makeTrack, trackStep, groundAt, locate, resetCar, carHalf, carBoxAhead } from '../track.js';
 import { restitution, stepTip, createTip, isGhost, stepGhost, carsCollide, boxesOverlap, ghostSteps, contact, CRASH } from '../crash.js';
 import { createLaps, startLaps, stepLaps } from '../laps.js';
+const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
 const DT = 1 / 240, G = 9.81;
 const NONE = { throttle: 0, brake: 0, steer: 0, handbrake: false };
@@ -23,7 +24,7 @@ function aimed(s, angDeg, speed) {
 // a car beside the right-hand edge, pointing along the road, sliding sideways into it
 function sliding(s, speed, gap = 0.3) {
   const p = P[s], car = createCar(spec), g = groundAt(track, locate(track, p.x, p.y, s));
-  const off = -(g.wall - carHalf(car).width - gap), lx = -Math.sin(p.heading), ly = Math.cos(p.heading);
+  const off = -(sideWall(g, -1) - carHalf(car).width - gap), lx = -Math.sin(p.heading), ly = Math.cos(p.heading);
   car.x = p.x + lx * off; car.y = p.y + ly * off; car.yaw = p.heading; car.vy = -speed / 3.6; car.gear = 3;
   return { car, st: { hint: s } };
 }
@@ -40,7 +41,7 @@ function crash(car, st, secs = 3, input = NONE) {
     if (out.hitStep >= 0 && k === out.hitStep + 240) out.angle1s = roadAngle(car, st);
     out.maxR = Math.max(out.maxR, Math.abs(car.r)); out.maxRoll = Math.max(out.maxRoll, Math.abs(car.tip?.phi || 0));
     const g = groundAt(track, st.loc), H = carHalf(car), rel = roadAngle(car, st);
-    out.past = Math.max(out.past, Math.abs(st.d) + Math.abs(H.length * Math.sin(rel)) + Math.abs(H.width * Math.cos(rel)) - g.wall - 0.3);
+    out.past = Math.max(out.past, Math.abs(st.d) + Math.abs(H.length * Math.sin(rel)) + Math.abs(H.width * Math.cos(rel)) - sideWall(g, Math.sign(st.d) || 1) - 0.3);
   }
   return out;
 }
@@ -171,13 +172,15 @@ check('Restitution follows the crash tests', Math.abs(restitution(5) - 0.45) < 1
 //      the car presses (crash models use 0.15 sliding, steel on steel 0.42-0.57; we use 0.5), so it never speeds the
 //      car up, and a light scrape costs little, as in real life (NASCAR Martinsville 2022)
 {
+  // (since the front yards (Dec 21) the right side's house fronts step back and forward along the start straight, so
+  //  the car scrapes on and off: at least 0.4 s of scraping in all)
   const P0 = 5, full = { ...NONE, throttle: 1 };
   const go = (yawDeg, steer) => { const p = P[P0], car = createCar(spec); car.x = p.x; car.y = p.y; car.yaw = p.heading - yawDeg * Math.PI / 180; car.vx = 120 / 3.6; car.gear = 4;
     const st = { hint: P0 }; let touched = 0, low = 999;
     for (let k = 0; k < 240 * 5; k++) { trackStep(track, car, { ...full, steer }, DT, st); if (st.hitWall > 0) touched++; low = Math.min(low, kmh(car)); }
     return { v: kmh(car), touched, low }; };
   const scrape = go(8, -0.05), open = go(0, 0);
-  check('Scraping a wall at full throttle never beats the open road', scrape.touched > 240 && scrape.low < 115 && scrape.v <= open.v + 0.5,
+  check('Scraping a wall at full throttle never beats the open road', scrape.touched > 96 && scrape.low < 115 && scrape.v <= open.v + 0.5,
     `120 km/h at 8 deg into the city wall, then full throttle along it for 5 s: drops to ${scrape.low.toFixed(0)} km/h, ends at ${scrape.v.toFixed(0)} km/h (open road: ${open.v.toFixed(0)} km/h), touching the wall ${(scrape.touched / 240).toFixed(1)} s`);
 }
 

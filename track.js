@@ -101,6 +101,59 @@ export const EDGES = {
   mountain: { gap: 1.0, height: 0.9, kind: 'rail' },
   river: { gap: 6.0, height: 0.7, kind: 'barrier' },
 };
+// Front yards in the city (his asks, Dec 20 and 21: houses set back from the road, not every house straight up at the
+// road edge, room for pots and fences, and no invisible wall: what you hit is the house). Along each side of a city
+// street the house fronts stand back by a depth that changes every so often (a few plots in a row share it), with a
+// short step between two depths. The car can drive into a yard: the ground there carries on from the road at its
+// lean (as the verge did), loose like the verge, and the wall line (wallL, wallR) is where the house fronts are.
+//   every   m of street per plot depth;  depths  the depths a plot can have (m past the old wall line, 0 = none)
+//   step    m over which the line moves from one depth to the next (2: one point spacing, so the step is the side
+//           of a house standing further forward, not a long ramp);  ends  m at each city end with no yards
+//   clear   m a yard keeps from any other street's wall line (so a yard never reaches toward another road)
+//   keepOff turns with no yards (the narrow alley stays tight; the temple square keeps its platforms), pad m round them
+export const YARDS = { every: 34, depths: [0, 0, 0.9, 1.7, 2.6, 3.4], step: 2, ends: 60, clear: 6,
+  keepOff: ['T16 The Alley', 'T17 The Alley', 'T18 Temple square', 'T19 Temple square'], pad: 14 };
+export const wallOf = (q, side) => (side > 0 ? q.wallL : q.wallR);    // the wall line on one side (+1 left)
+function cityYards(P, L) {
+  const n = P.length, out = { 1: new Array(n).fill(0), [-1]: new Array(n).fill(0) };
+  const sec = SECTIONS.find((x) => x.name === 'city'), m = (v) => ((v % L) + L) % L;
+  const off = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (!YARDS.keepOff.includes(P[i].turn) && P[i].surface !== 'slabs') continue;
+    for (let k = -YARDS.pad; k <= YARDS.pad; k++) off[(i + k + n) % n] = 1;
+  }
+  const hash = (k, side) => { let h = Math.imul(k * 374761393 + (side > 0 ? 668265263 : 1274126177), 2246822519) >>> 0; h = (h ^ (h >>> 15)) >>> 0; h = Math.imul(h, 3266489917) >>> 0; h = (h ^ (h >>> 16)) >>> 0; return h / 4294967296; };
+  for (const side of [1, -1]) {
+    const raw = P.map((p, i) => {
+      if (p.section !== 'city' || off[i]) return 0;
+      const into = Math.min(m(p.s - sec.from), m(sec.to - p.s));
+      if (into < YARDS.ends) return 0;
+      const k = Math.floor(p.s / YARDS.every);
+      return YARDS.depths[Math.floor(hash(k, side) * YARDS.depths.length)];
+    });
+    // keep clear of other streets: the yard's far line stays `clear` m from any other part of the road's own wall
+    for (let i = 0; i < n; i++) {
+      if (!raw[i]) continue;
+      const q = P[i];
+      for (let y = raw[i]; y > 0; y -= 0.25) {
+        const d = side * (q.wall + y + YARDS.clear), x = q.x - Math.sin(q.heading) * d, yy = q.y + Math.cos(q.heading) * d;
+        let ok = true;
+        for (let j = 0; j < n && ok; j++) {
+          const ds = Math.abs(P[j].s - q.s), along = Math.min(ds, L - ds);
+          if (along < 40) continue;
+          if (Math.abs(P[j].x - x) > 30 || Math.abs(P[j].y - yy) > 30) continue;
+          if (Math.hypot(P[j].x - x, P[j].y - yy) < P[j].wall) ok = false;
+        }
+        raw[i] = ok ? y : Math.max(0, y - 0.25);
+        if (ok) break;
+      }
+    }
+    // a short step between two depths, never a long ramp (a house front is straight)
+    const st = smoothLoop(raw, Math.max(1, Math.round(YARDS.step / 2)));
+    for (let i = 0; i < n; i++) out[side][i] = Math.round(st[i] * 100) / 100;
+  }
+  return out;
+}
 export const CAR_HALF = { length: 1.95, width: 0.87 }; // MX-5 body, for the walls
 // each car's own body box (spec.bodyHalf: half its length and width), the MX-5's if the car file has none
 export const carHalf = (car) => car.spec.bodyHalf ?? CAR_HALF;
@@ -237,6 +290,9 @@ export function makeTrack() {
   const gap = smoothLoop(P.map((p) => EDGES[p.section].gap), 25);
   const wallH = smoothLoop(P.map((p) => EDGES[p.section].height), 25);
   for (let i = 0; i < n; i++) { P[i].wall = P[i].width / 2 + gap[i]; P[i].wallH = wallH[i]; P[i].edge = EDGES[P[i].section].kind; }
+  // --- the city's front yards: each side's wall line (where the house fronts stand) moves back from the road ---
+  const yard = cityYards(P, length);
+  for (let i = 0; i < n; i++) { P[i].yardL = yard[1][i]; P[i].yardR = yard[-1][i]; P[i].wallL = P[i].wall + P[i].yardL; P[i].wallR = P[i].wall + P[i].yardR; }
 
   // --- banking: the road leans into a turn, more on tighter turns, capped per surface ---
   // bank > 0 raises the RIGHT side (left turn). Height across the road: h - d * tan(bank), d = metres left of centre.
@@ -302,7 +358,7 @@ const lerp = (a, b, f) => a + (b - a) * f;
 export function groundAt(track, loc) {
   const P = track.points, p = P[loc.a], q = P[(loc.a + 1) % P.length], f = loc.f;
   const g = {};
-  for (const k of ['h', 'grade', 'vcurv', 'bank', 'dbank', 'grip', 'slip', 'slide', 'roll', 'rough', 'joints', 'ruts', 'width', 'wall', 'wallH', 'kSmooth', 'water']) g[k] = lerp(p[k], q[k], f);
+  for (const k of ['h', 'grade', 'vcurv', 'bank', 'dbank', 'grip', 'slip', 'slide', 'roll', 'rough', 'joints', 'ruts', 'width', 'wall', 'wallL', 'wallR', 'wallH', 'kSmooth', 'water']) g[k] = lerp(p[k], q[k], f);
   g.surface = f < 0.5 ? p.surface : q.surface;
   g.section = f < 0.5 ? p.section : q.section;
   g.ford = p.ford;
@@ -394,6 +450,9 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
   let touched = false;
   const lx = -loc2.ty, ly = loc2.tx;                              // the road's left, world
   const kind = EDGES[g.section]?.kind || 'wall';
+  // the nearest the wall line comes within 4 m along the road (a front yard's end may be just ahead of the box)
+  const P = track.points, n = P.length, wmin = { 1: Infinity, [-1]: Infinity };
+  for (let k = -4; k <= 4; k++) { const q = P[(loc2.a + k + n) % n]; wmin[1] = Math.min(wmin[1], wallOf(q, 1)); wmin[-1] = Math.min(wmin[-1], wallOf(q, -1)); }
   for (let pass = 0; pass < 2; pass++) {
     const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
     const bx = car.x + c * ahead, by = car.y + s * ahead;
@@ -403,13 +462,17 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
       let best = 0, sum = 0, ax = 0, ay = 0, nx = 0, ny = 0;
       for (const [fx, fy] of [[H.length, H.width], [H.length, -H.width], [-H.length, H.width], [-H.length, -H.width]]) {
         const wx = fx * c - fy * s, wy = fx * s + fy * c;         // the corner from the box's centre, world
-        if (side * (loc2.d + wx * lx + wy * ly) - g.wall < -0.5) continue;   // far from the wall (rough, from the box's centre)
+        if (side * (loc2.d + wx * lx + wy * ly) - wmin[side] < -0.5) continue;   // far from the wall (rough, from the box's centre)
         // near it: measured at the corner itself, so the wall line is right on a bend too
         const lc = locate(track, bx + wx, by + wy, loc2.i), gc = groundAt(track, lc);
-        const over = side * lc.d - gc.wall;
+        // the wall line's slope along the road (d wall / ds): where a front yard starts or ends the line steps back
+        // or forward, and that step is the side of a house, met at its own angle (no slope: straight across)
+        const pa = P[lc.a], pb = P[(lc.a + 1) % n];
+        const slope = (wallOf(pb, side) - wallOf(pa, side)) / (pa.ds || 1), sn = Math.sqrt(1 + slope * slope);
+        const over = (side * lc.d - wallOf(gc, side)) / sn;          // how far in, square to the wall's face
         if (over <= 0) continue;
         best = Math.max(best, over); sum += over; ax += over * (bx + wx - car.x); ay += over * (by + wy - car.y);
-        nx += over * side * lc.ty; ny -= over * side * lc.tx;     // from the wall into the road, at that corner
+        nx += over * (side * lc.ty + slope * lc.tx) / sn; ny += over * (slope * lc.ty - side * lc.tx) / sn;   // out of the wall, at that corner
       }
       if (best <= 0) continue;
       ax /= sum; ay /= sum;

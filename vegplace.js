@@ -167,7 +167,7 @@ export const ROCK_SPACING = 5, ROCK_CLEAR = 4, PEBBLE_SPACING = 1.4, PEBBLE_CLEA
 export const ROCK_DENSITY = { mountain: 1.0, river: 0.7, city: 0.0 };
 
 // metres past the road's wall (the verge runs from the road edge to the wall, up to 6 m out): stones and bushes stay outside it
-export function pastWall(road) { return road.p ? road.edge + road.p.width / 2 - road.p.wall : Infinity; }
+export function pastWall(road) { return road.p ? road.edge + road.p.width / 2 - Math.max(road.p.wallL ?? road.p.wall, road.p.wallR ?? road.p.wall) : Infinity; }
 
 function slopeAt(h, x, y) {
   const e = 2, sx = (h(x + e, y) - h(x - e, y)) / (2 * e), sy = (h(x, y + e) - h(x, y - e)) / (2 * e);

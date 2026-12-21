@@ -5,6 +5,7 @@ import { makeTrack, locate, groundAt } from '../track.js';
 import { BASE } from '../trackmesh.js';
 import { roadPlan, buildRoadSurface, buildEdges, PROFILES, POST, HAIRPINS, BANNER_FOR, wallFacePoint } from '../road.js';
 import { loadWorld } from './world.mjs';
+const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));   // the wall line on one side (front yards)
 
 let fails = 0;
 function check(name, ok, detail) { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}: ${detail}`); }
@@ -51,7 +52,7 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
   let worst = 0;
   for (let i = 0; i < n; i += 3) for (const sgn of [1, -1]) {
     const f = wallFacePoint(track, i, sgn), loc = locate(track, f.x, f.y, i), g = groundAt(track, loc);
-    worst = Math.max(worst, Math.abs(Math.abs(loc.d) - g.wall));
+    worst = Math.max(worst, Math.abs(Math.abs(loc.d) - sideWall(g, sgn)));
   }
   check('what you hit is what you see: every edge face is on the wall line', fronts && worst < 0.02,
     `${fronts ? 'all profiles start on the line, nothing pokes toward the road below 1.5 m' : 'a profile pokes toward the road'}; worst ${(worst * 100).toFixed(2)} cm off`);
@@ -64,7 +65,7 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
 // 95. rail posts stand behind the rail, never on the road side
 {
   let worst = Infinity;
-  for (const p of E.posts) { const x = p.x, y = -p.z, loc = locate(track, x, y), g = groundAt(track, loc); worst = Math.min(worst, Math.abs(loc.d) - POST.size / 2 - g.wall); }
+  for (const p of E.posts) { const x = p.x, y = -p.z, loc = locate(track, x, y), g = groundAt(track, loc); worst = Math.min(worst, Math.abs(loc.d) - POST.size / 2 - sideWall(g, Math.sign(loc.d) || 1)); }
   check('rail posts stand behind the rail', E.posts.length > 500 && worst > 0.05, `${E.posts.length} posts, nearest post edge ${(worst * 100).toFixed(0)} cm behind the line`);
 }
 // 96. the right barrier in the right place

@@ -34,6 +34,8 @@ function rng(seed) {             // mulberry32
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 const roadH = (q, d) => q.h - d * Math.tan(q.bank);
+// the wall line on one side (+1 left): the house fronts stand on it, past their front yards (track.js YARDS)
+const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
 // metres into the city from its nearer end (along the centre line)
 export function intoCity(track, s) {
@@ -79,7 +81,7 @@ export function housePlan(track, kit, seed = 7) {
     if (!idx.length) return;
     const inside = Math.sign(P[idx[Math.floor(idx.length / 2)]].k) || 1;
     for (let k = idx[0] - SQUARE.pad; k <= idx[idx.length - 1] + SQUARE.pad; k++) square[inside][(k + n) % n] = 1;
-    const q = P[idx[Math.floor(idx.length / 2)]], d = inside * q.wall, nx = -Math.sin(q.heading) * inside, ny = Math.cos(q.heading) * inside;
+    const q = P[idx[Math.floor(idx.length / 2)]], d = inside * sideWall(q, inside), nx = -Math.sin(q.heading) * inside, ny = Math.cos(q.heading) * inside;
     const kind = kit.temples ? kit.temples[ti % kit.temples.length] : { id: 'p3', half: 4.6 };
     const off = SQUARE.back + kind.half;
     temples.push({ id: kind.id, side: inside, x: q.x - Math.sin(q.heading) * d + nx * off, y: q.y + Math.cos(q.heading) * d + ny * off,
@@ -88,7 +90,7 @@ export function housePlan(track, kit, seed = 7) {
 
   for (const sgn of [1, -1]) {
     // the wall line on this side, its outward direction (away from the road, into the houses) and length along it
-    const W = order.map((i) => { const q = P[i], d = sgn * q.wall; return { i, x: q.x - Math.sin(q.heading) * d, y: q.y + Math.cos(q.heading) * d,
+    const W = order.map((i) => { const q = P[i], d = sgn * sideWall(q, sgn); return { i, x: q.x - Math.sin(q.heading) * d, y: q.y + Math.cos(q.heading) * d,
       nx: -Math.sin(q.heading) * sgn, ny: Math.cos(q.heading) * sgn }; });
     const L = [0]; for (let k = 1; k < W.length; k++) L.push(L[k - 1] + Math.hypot(W[k].x - W[k - 1].x, W[k].y - W[k - 1].y));
     const at = (a) => {         // the wall point at arc length a (between samples)
@@ -103,7 +105,7 @@ export function housePlan(track, kit, seed = 7) {
         const along = dx * tx + dy * ty, lat = -dx * ty + dy * tx;
         if (Math.abs(along) > 0.75) continue;
         const own = ((j - own0 + n) % n) <= ((own1 - own0 + n) % n);
-        if (Math.abs(lat) < q.wall - (own ? 0.05 : -BACK_CLEAR)) return false;
+        if (Math.abs(lat) < sideWall(q, Math.sign(lat) || 1) - (own ? 0.05 : -BACK_CLEAR)) return false;
       }
       return true;
     };
@@ -116,7 +118,7 @@ export function housePlan(track, kit, seed = 7) {
       if (square[sgn][W[here.k].i]) { a += 1; continue; }
       // toward the city's ends houses thin out: gaps grow, and the houses get lower ("more houses to less houses")
       if (rand() > 0.35 + 0.65 * taper) { a += 3 + rand() * 9 * (1 - taper); continue; }
-      const old = kit.variants.filter((v) => v.roof === 'gable'), modern = kit.variants.filter((v) => v.roof !== 'gable');
+      const old = kit.variants.filter((v) => v.roof !== 'flat'), modern = kit.variants.filter((v) => v.roof === 'flat');   // (old: tiled roofs, and old houses built on in concrete)
       let pool = rand() < 0.14 ? modern : old;
       if (taper < 0.7) pool = old.filter((v) => v.storeys <= (taper < 0.4 ? 2 : 3));
       pool = pool.slice().sort(() => rand() - 0.5);
@@ -151,8 +153,8 @@ export function housePlan(track, kit, seed = 7) {
         if (depth < MIN_DEPTH) continue;
         // floor level: the lowest road edge along the front (the stone step makes up the rest)
         let base = Infinity, top = -Infinity;
-        for (let k = A.k; k <= Math.min(B.k + 1, W.length - 1); k++) { const qq = P[W[k].i], h = roadH(qq, sgn * qq.wall); base = Math.min(base, h); top = Math.max(top, h); }
-        const wo = WALL_ODDS[v.roof === 'gable' ? 'old' : 'modern']; let r = rand(), wall = 0;
+        for (let k = A.k; k <= Math.min(B.k + 1, W.length - 1); k++) { const qq = P[W[k].i], h = roadH(qq, sgn * sideWall(qq, sgn)); base = Math.min(base, h); top = Math.max(top, h); }
+        const wo = WALL_ODDS[v.roof !== 'flat' ? 'old' : 'modern']; let r = rand(), wall = 0;
         while (wall < wo.length - 1 && r > wo[wall]) { r -= wo[wall]; wall++; }
         const roof = roofCount++ % 3 === 0 ? 0 : 1 + (rand() < 0.5 ? 0 : 1);
         placed = { id: v.id, side: sgn, x: fx, y: fy, nx, ny, width: c, kitWidth: v.width, depth, depthScale: depth / kit.depth,
@@ -180,7 +182,8 @@ export function housePlan(track, kit, seed = 7) {
     for (const j of near(x, y, 16)) {
       const q = P[j], tx = Math.cos(q.heading), ty = Math.sin(q.heading), dx = x - q.x, dy = y - q.y;
       if (Math.abs(dx * tx + dy * ty) > 0.75) continue;
-      if (Math.abs(-dx * ty + dy * tx) < q.wall + BACK_CLEAR) return false;
+      const lat = -dx * ty + dy * tx;
+      if (Math.abs(lat) < sideWall(q, Math.sign(lat) || 1) + BACK_CLEAR) return false;
     }
     return true;
   };
@@ -200,7 +203,7 @@ export function housePlan(track, kit, seed = 7) {
         if (!roadClear(px, py) || taken(px, py)) { ok = false; break; }
       }
       if (!ok) break;
-      const wo = WALL_ODDS[v.roof === 'gable' ? 'old' : 'modern']; let rr = rand(), wall = 0;
+      const wo = WALL_ODDS[v.roof !== 'flat' ? 'old' : 'modern']; let rr = rand(), wall = 0;
       while (wall < wo.length - 1 && rr > wo[wall]) { rr -= wo[wall]; wall++; }
       const roof = roofCount++ % 3 === 0 ? 0 : 1 + (rand() < 0.5 ? 0 : 1);
       // the house faces the lane (toward the street); its floor follows the land under it later (base = street's)

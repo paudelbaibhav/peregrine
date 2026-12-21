@@ -23,12 +23,14 @@ from mathutils import Vector, Matrix
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here))
 argv = sys.argv[1:]
 OUT = os.path.join(root, 'houses')
-SRC = '/mnt/project-files/game-map/houses/src'; os.makedirs(SRC, exist_ok=True)   # the baked lattice (a build input, kept out of the repo)
+SRC = '/mnt/project-files/game-map/houses/src'   # the baked lattice (a build input, kept out of the repo)
 KIT = json.load(open(os.path.join(OUT, 'kit.json')))
 TEX2K = '/mnt/project-files/game-map/textures-2k'
 
 # texture tile sizes (m) per slot's texture: must match housemat.js (it reads them from houses.json)
-TILE = {'W': 2.2, 'T': 3.0, 'D': 1.5, 'P': 1.6, 'R': 2.0, 'S': 2.0, 'L': 0.5, 'K': 4.0, 'F': 2.0, 'G': 1.0}
+TILE = {'W': 2.2, 'T': 3.0, 'D': 1.5, 'P': 1.6, 'R': 2.0, 'S': 2.0, 'L': 0.5, 'K': 4.0, 'F': 2.0, 'G': 1.0, 'U': 2.5}
+# U: a later concrete storey built on top of an old brick house (rendered and painted, housemat.js), the commonest
+# sight in 2000s Bhaktapur and Kathmandu: old brick below, a newer floor or two above
 SLOTS = list(TILE.keys())
 # where the carved wood band runs in the wood_inlaid_stone_wall set (fraction of the texture's height, from the bottom)
 FRIEZE_V = (0.43, 0.60)
@@ -158,17 +160,18 @@ def frieze_uv(x0, x1, z0, z1):
     return [(x0, v0), (x1, v0), (x1, v1), (x0, v1)]
 
 
-def window(m, cx, z0, w, h, far, kind='tiki'):
-    """A Newari window on the front wall: dark interior, carved lattice, heavy frame, lintel and sill with 'ears'."""
-    f = FACADE
+def window(m, cx, z0, w, h, far, kind='tiki', f=FACADE, surround='T'):
+    """A Newari window on the front wall: dark interior, carved lattice, heavy frame, lintel and sill with 'ears'.
+    f: the wall's front line (y); surround: the slot of a plain window's surround."""
     x0, x1, z1 = cx - w / 2, cx + w / 2, z0 + h
     m.quad_y(x0, x1, z0, z1, f - 0.005, 'K')
     if kind != 'plain': m.quad_y(x0, x1, z0, z1, f - 0.03, 'L')
     if far: return
     fw, fd = 0.1, 0.12            # frame width and how far it stands out
     if kind == 'plain':           # 2000s: plaster surround and a glazing bar
-        m.box(x0 - 0.12, x1 + 0.12, f - 0.05, f, z0 - 0.12, z0, 'T'); m.box(x0 - 0.12, x1 + 0.12, f - 0.05, f, z1, z1 + 0.15, 'T')
-        m.box(x0 - 0.12, x0, f - 0.05, f, z0, z1, 'T', skip=('zmin', 'zmax')); m.box(x1, x1 + 0.12, f - 0.05, f, z0, z1, 'T', skip=('zmin', 'zmax'))
+        st = surround
+        m.box(x0 - 0.12, x1 + 0.12, f - 0.05, f, z0 - 0.12, z0, st); m.box(x0 - 0.12, x1 + 0.12, f - 0.05, f, z1, z1 + 0.15, st)
+        m.box(x0 - 0.12, x0, f - 0.05, f, z0, z1, st, skip=('zmin', 'zmax')); m.box(x1, x1 + 0.12, f - 0.05, f, z0, z1, st, skip=('zmin', 'zmax'))
         m.box(cx - 0.03, cx + 0.03, f - 0.04, f, z0, z1, 'D', skip=('zmin', 'zmax', 'ymax'))
         return
     m.box(x0 - fw, x0, f - fd, f, z0, z1, 'D', skip=('ymax', 'zmin', 'zmax'))
@@ -199,37 +202,86 @@ def bay(m, cx, z0, w, h, far):
     m.box(x0, x1, y0 - 0.1, y0 - 0.08, z0 - 0.45, z0 - 0.2, 'F', skip=('ymax', 'zmax'))   # carved apron under it
 
 
+def balcony(m, x0, x1, z, f, far, kind='wood'):
+    """A balcony in front of an upper floor at height z (its floor), from x0 to x1: a slab reaching toward the road and
+    a railing. kind 'wood': the old way, carved posts and rails in dark wood on wooden joists; 'concrete': a 2000s slab
+    with a solid parapet, rendered like the walls. Behind it, a plank door into the room."""
+    out = 0.85 if kind == 'wood' else 1.05
+    y0 = f - out
+    if far:
+        m.box(x0, x1, y0, f, z - 0.15, z + (0.9 if kind == 'wood' else 1.0), 'D' if kind == 'wood' else 'T', skip=('ymax',)); return
+    # the door behind it (dark doorway, plank leaves half open)
+    m.quad_y(-0.45 + (x0 + x1) / 2, 0.45 + (x0 + x1) / 2, z, z + 2.0, f - 0.01, 'K')
+    m.quad_y(-0.45 + (x0 + x1) / 2, (x0 + x1) / 2 - 0.1, z, z + 2.0, f - 0.04, 'P')
+    if kind == 'wood':
+        m.box(x0, x1, y0, f, z - 0.16, z, 'P', skip=('ymax',))                                  # plank floor
+        for jx in [x0 + 0.1 + k * (x1 - x0 - 0.2) / max(1, round((x1 - x0) / 0.9)) for k in range(round((x1 - x0) / 0.9) + 1)]:
+            m.box(jx - 0.05, jx + 0.05, y0 + 0.05, f, z - 0.34, z - 0.16, 'D', skip=('ymax',))   # joists under it
+        npost = max(2, round((x1 - x0) / 1.1) + 1)
+        for k in range(npost):
+            px = x0 + 0.05 + k * (x1 - x0 - 0.1) / (npost - 1)
+            m.box(px - 0.05, px + 0.05, y0, y0 + 0.1, z, z + 0.95, 'D', skip=('zmin',))
+        m.box(x0, x1, y0, y0 + 0.1, z + 0.88, z + 0.98, 'D')                                     # top rail
+        m.box(x0, x1, y0 + 0.01, y0 + 0.08, z + 0.3, z + 0.36, 'D', skip=('zmin',))            # lower rail
+        for sx, sg in ((x0, -1), (x1, 1)):                                                       # side rails
+            m.box(sx - 0.05, sx + 0.05, y0, f, z + 0.88, z + 0.98, 'D', skip=('ymax',))
+        # a carved panel between the rails: the lattice tile (the eye reads it as a carved balustrade)
+        m.quad_y(x0 + 0.1, x1 - 0.1, z + 0.36, z + 0.88, y0 + 0.04, 'L')
+    else:
+        m.box(x0, x1, y0, f, z - 0.15, z, 'T', skip=('ymax',))                                  # slab
+        m.box(x0, x1, y0, y0 + 0.1, z, z + 1.0, 'U', skip=('zmin',))                            # parapet front
+        for sx in (x0, x1 - 0.1):
+            m.box(sx, sx + 0.1, y0 + 0.1, f, z, z + 1.0, 'U', skip=('zmin', 'ymax'))            # parapet sides
+        m.box(x0 - 0.02, x1 + 0.02, y0 - 0.02, y0 + 0.12, z + 1.0, z + 1.06, 'T', skip=('zmin',))   # coping
+
+
 def house(v, far=False):
     m = Mesh()
     w, D, n = v['width'], KIT['depth'], v['storeys']
     hw, f = w / 2, FACADE
-    floors = [PLINTH, PLINTH + GROUND] + [PLINTH + GROUND + UPPER * k for k in range(1, n - 1)]
-    H = floors[-1] + (TOP if n > 1 else 0)
     modern = v['roof'] == 'flat'
-    # the stone step and the walls
+    added = v.get('added', 0)                      # top storeys added later in concrete (an old house built on)
+    flat = modern or added > 0
+    # storey heights: ground, the middle floors, the top floor under the eaves (each house its own, a few cm apart)
+    hs = v.get('hs') or ([GROUND] + [UPPER] * max(0, n - 2) + ([TOP] if n > 1 else []))
+    floors = [PLINTH]
+    for h in hs[:-1]: floors.append(floors[-1] + h)
+    H = PLINTH + sum(hs)
+    zA = floors[n - added] if added else H         # where the later concrete starts
+    ov = v.get('overhang', 0) if modern else 0     # a 2000s house: the upper floors jut out over the ground floor
+    fu = f - ov                                    # the upper floors' front line
+    # the stone step and the walls (sides and back, front): brick up to zA, the later concrete above
     m.box(-hw, hw, 0, f + 0.05, FOOT, PLINTH, 'S', skip=('zmin', 'ymax'))
-    m.box(-hw, hw, f, D, FOOT, H, 'W', skip=('zmin', 'zmax', 'ymin'))
-    # front wall, with the ground floor set back behind wooden posts on shops
-    m.quad_y(-hw, hw, PLINTH, H, f, 'W')
+    m.box(-hw, hw, f, D, FOOT, zA, 'W', skip=('zmin', 'zmax', 'ymin'))
+    if zA < H: m.box(-hw, hw, f, D, zA, H, 'U', skip=('zmin', 'zmax', 'ymin'))
+    if ov > 0:
+        m.quad_y(-hw, hw, PLINTH, floors[1], f, 'W')
+        m.box(-hw, hw, fu, f, floors[1] - 0.18, H, 'W', skip=('ymax',))      # the jutting upper floors (their own front)
+    else:
+        m.quad_y(-hw, hw, PLINTH, zA, f, 'W')
+        if zA < H: m.quad_y(-hw, hw, zA, H, f, 'U')
     # floor bands: a wooden beam and a carved frieze between ground and first floor, plain beams higher up
     for k, z in enumerate(floors[1:]):
-        if far: m.quad_y(-hw, hw, z - 0.1, z + 0.1, f - 0.01, 'D'); continue
+        fk = fu if ov > 0 else f
+        concrete = modern or z >= zA - 0.01
+        if far: m.quad_y(-hw, hw, z - 0.1, z + 0.1, fk - 0.01, 'T' if concrete else 'D'); continue
+        if concrete:
+            m.box(-hw, hw, fk - 0.14, fk, z - 0.12, z + 0.06, 'T', skip=('ymax', 'xmin', 'xmax'))   # concrete slab edge
+            continue
         m.box(-hw, hw, f - 0.09, f, z - 0.1, z + 0.08, 'D', skip=('ymax', 'xmin', 'xmax'))
-        if k == 0 and not modern:
-            m.box(-hw, hw, f - 0.06, f, z + 0.08, z + 0.32, 'F', skip=('ymax', 'xmin', 'xmax'))
-            for l in m.bm.faces[-3:]: pass
-        if modern: m.box(-hw, hw, f - 0.14, f, z - 0.12, z + 0.06, 'T', skip=('ymax', 'xmin', 'xmax'))   # concrete slab edge
+        if k == 0: m.box(-hw, hw, f - 0.06, f, z + 0.08, z + 0.32, 'F', skip=('ymax', 'xmin', 'xmax'))
     # ground floor
-    g0, g1 = PLINTH, PLINTH + GROUND - 0.2
+    g0, g1 = PLINTH, PLINTH + hs[0] - 0.2
+    dx = v.get('door', 0) * max(0, hw - 1.3)       # the door: in the middle, or toward one end
     if v['ground'] == 'door':
-        x0, x1 = -0.5, 0.5
+        x0, x1 = dx - 0.5, dx + 0.5
         m.quad_y(x0, x1, g0, g0 + 2.0, f - 0.04, 'P')
         if not far:
             m.box(x0 - 0.12, x0, f - 0.12, f, g0, g0 + 2.0, 'D', skip=('ymax', 'zmin', 'zmax'))
             m.box(x1, x1 + 0.12, f - 0.12, f, g0, g0 + 2.0, 'D', skip=('ymax', 'zmin', 'zmax'))
             m.box(x0 - 0.4, x1 + 0.4, f - 0.15, f, g0 + 2.0, g0 + 2.18, 'D', skip=('ymax',))
         for cx in (-hw * 0.6, hw * 0.6):
-            if hw > 1.6: window(m, cx, g0 + 1.0, 0.55, 0.7, far)
+            if hw > 1.6 and abs(cx - dx) > 1.2: window(m, cx, g0 + 1.0, 0.55, 0.7, far, 'plain' if modern else 'tiki')
     else:
         # shop fronts: bays of at most ~2.1 m between brick piers; some open (dark inside, a plank counter),
         # some with their shutters down. A shop2 front has a door in the middle.
@@ -244,9 +296,10 @@ def house(v, far=False):
             if not far:
                 m.box(-0.57, -0.45, f - 0.12, f, g0, g0 + 1.95, 'D', skip=('ymax', 'zmin', 'zmax')); m.box(0.45, 0.57, f - 0.12, f, g0, g0 + 1.95, 'D', skip=('ymax', 'zmin', 'zmax'))
                 m.box(-0.85, 0.85, f - 0.15, f, g0 + 1.95, g0 + 2.12, 'D', skip=('ymax',))
+        seed = sum(ord(c) for c in v['id'])
         for bi, (x0, x1) in enumerate(bays):
             top = g0 + 2.0
-            open_ = (bi + int(v['id'][1:])) % 2 == 0 and not far
+            open_ = (bi + seed) % 2 == 0 and not far
             if open_:   # open shop: the dark room behind, a low plank counter, the shutter boards stacked up top
                 m.box(x0, x1, f - 0.02, f + 1.2, g0, top, 'K', skip=('ymin', 'zmin'))
                 m.box(x0, x1, f - 0.25, f + 0.1, g0, g0 + 0.85, 'P', skip=('ymax', 'zmin'))
@@ -258,33 +311,48 @@ def house(v, far=False):
             m.box(x0 - 0.1, x0, f - 0.14, f, g0, top, 'D', skip=('ymax', 'zmin', 'zmax'))
             m.box(x1, x1 + 0.1, f - 0.14, f, g0, top, 'D', skip=('ymax', 'zmin', 'zmax'))
             m.box(x0 - 0.18, x1 + 0.18, f - 0.16, f, top, top + 0.16, 'D', skip=('ymax',))
-            if modern: m.box(x0 - 0.12, x1 + 0.12, f - 0.7, f, top + 0.16, top + 0.24, 'T', skip=('ymax',))   # concrete shade
-    # upper floors
+            if modern and ov <= 0: m.box(x0 - 0.12, x1 + 0.12, f - 0.7, f, top + 0.16, top + 0.24, 'T', skip=('ymax',))   # concrete shade
+    # upper floors: what each floor's front holds (v['floors'], one per upper floor), else the house's old pattern
+    ups = v.get('floors')
+    shift = v.get('shift', 0)                      # windows not quite centred (m)
     for k in range(1, n):
-        z = floors[k] if k < len(floors) else floors[-1]
-        fh = TOP if k == n - 1 else UPPER
-        nb = max(1, round(w / 1.9))
-        xs = [-hw + w * (i + 0.5) / nb for i in range(nb)]
-        if modern:
-            for cx in xs: window(m, cx, z + 0.6, min(1.2, w / nb - 0.6), 1.2, far, 'plain')
+        z = floors[k]
+        fh = hs[k]
+        concrete = modern or z >= zA - 0.01
+        fk = fu if ov > 0 else f
+        nb = max(1, round(w / 1.9) + (v.get('cols', 0) if concrete else 0))
+        xs = [max(-hw + 0.6, min(hw - 0.6, -hw + w * (i + 0.5) / nb + shift)) for i in range(nb)]
+        kind = ups[k - 1] if ups else None
+        if kind in ('balcony', 'cbalcony'):
+            bx0, bx1 = (-hw + 0.3, hw - 0.3) if w < 5.5 else (-min(hw - 0.3, 1.8) + shift, min(hw - 0.3, 1.8) + shift)
+            balcony(m, bx0, bx1, z + 0.02, fk, far, 'wood' if kind == 'balcony' and not concrete else 'concrete')
+            for cx in xs:
+                if cx < bx0 - 0.5 or cx > bx1 + 0.5: window(m, cx, z + 0.6, 0.7 if concrete else 0.6, 1.1 if concrete else 0.95, far, 'plain' if concrete else 'tiki', f=fk, surround='U' if added else 'T')
+            continue
+        if concrete:
+            for cx in xs: window(m, cx, z + 0.6, min(1.2, w / nb - 0.6), min(1.2, fh - 1.0), far, 'plain', f=fk, surround='U' if added else 'T')
             continue
         mid = k == 1 and n >= 3 or (n == 2 and k == 1)
-        if v['upper'] == 'bay' and mid:
-            bay(m, 0, z + 0.55, min(3.0, w - 1.6), 1.15, far)
+        up = kind or (v['upper'] if mid else 'tiki')
+        if up == 'bay':
+            bay(m, shift * 0.5, z + 0.55, min(3.0, w - 1.6), min(1.15, fh - 1.0), far)
             for cx in (-hw + 0.55, hw - 0.55):
                 if w > 5.5: window(m, cx, z + 0.7, 0.5, 0.9, far)
-        elif v['upper'] == 'three' and mid:
-            window(m, 0, z + 0.6, min(2.1, w - 1.4), 1.15, far, 'three')
+        elif up == 'three':
+            window(m, shift * 0.5, z + 0.6, min(2.1, w - 1.4), min(1.15, fh - 1.0), far, 'three')
         else:
-            small = k == n - 1
-            for cx in xs: window(m, cx, z + (0.55 if small else 0.6), 0.6 if small else 0.8, 0.75 if small else 1.05, far)
+            small = k == n - 1 - added and fh < 2.15
+            for cx in xs: window(m, cx, z + (0.55 if small else 0.6), 0.6 if small else 0.8, min(0.75 if small else 1.05, fh - 1.05), far)
     # roof
-    if modern:
-        m.box(-hw, hw, f, D, H, H + 0.15, 'T', skip=('zmin',))
-        for (a, b, c, d) in ((-hw, hw, f, f + 0.2), (-hw, hw, D - 0.2, D), (-hw, -hw + 0.2, f, D), (hw - 0.2, hw, f, D)):
-            m.box(a, b, c, d, H + 0.15, H + 1.0, 'T', skip=('zmin',))
+    if flat:
+        fr = fu if ov > 0 else f
+        top = 'T' if modern else 'U'
+        m.box(-hw, hw, fr, D, H, H + 0.15, 'T', skip=('zmin',))
+        par = v.get('parapet', 0.85)
+        for (a, b, c, d) in ((-hw, hw, fr, fr + 0.2), (-hw, hw, D - 0.2, D), (-hw, -hw + 0.2, fr, D), (hw - 0.2, hw, fr, D)):
+            m.box(a, b, c, d, H + 0.15, H + 0.15 + par, top, skip=('zmin',))
         if not far:     # the black water tank of every 2000s Kathmandu roof
-            r, cx, cy, z0 = 0.55, hw - 1.0, D - 1.2, H + 0.15
+            r, cx, cy, z0 = 0.55, (hw - 1.0) * (-1 if v.get('door', 0) > 0 else 1), D - 1.2, H + 0.15
             seg = 10
             ring = lambda zz: [(cx + r * math.cos(2 * math.pi * i / seg), cy + r * math.sin(2 * math.pi * i / seg), zz) for i in range(seg)]
             a, b = ring(z0), ring(z0 + 1.3)
@@ -292,35 +360,52 @@ def house(v, far=False):
                 j = (i + 1) % seg
                 m.face([a[i], a[j], b[j], b[i]], 'K', uvs=[(i * 0.35, 0), (i * 0.35 + 0.35, 0), (i * 0.35 + 0.35, 1.3), (i * 0.35, 1.3)])
             m.face(b, 'K')
+        if v.get('room') and w >= 4.8:   # the stair head on the roof: a small room, its door toward the terrace
+            rx0, rx1, ry0, ry1, zr0 = (hw - 2.4, hw - 0.2, D - 2.6, D - 0.2, H + 0.15) if v.get('door', 0) > 0 else (-hw + 0.2, -hw + 2.4, D - 2.6, D - 0.2, H + 0.15)
+            m.box(rx0, rx1, ry0, ry1, zr0, zr0 + 2.3, top, skip=('zmin', 'zmax'))
+            m.box(rx0 - 0.15, rx1 + 0.15, ry0 - 0.3, ry1 + 0.1, zr0 + 2.3, zr0 + 2.45, 'T', skip=())
+            if not far: m.quad_y(rx0 + 0.4, rx0 + 1.2, zr0, zr0 + 2.0, ry0 - 0.01, 'P')
+        if v.get('rebar') and not far:   # not finished yet: column stubs with their steel bars waiting for the next floor
+            for cx in (-hw + 0.15, hw - 0.15, 0.0):
+                for cy in (fr + 0.15, D - 0.15, (fr + D) / 2):
+                    m.box(cx - 0.12, cx + 0.12, cy - 0.12, cy + 0.12, H + 0.15, H + 0.15 + par + 0.3, 'T', skip=('zmin',))
+                    for ex, ey in ((-0.07, -0.07), (0.07, -0.07), (-0.07, 0.07), (0.07, 0.07)):
+                        m.box(cx + ex - 0.008, cx + ex + 0.008, cy + ey - 0.008, cy + ey + 0.008, H + 0.45 + par, H + 1.15 + par, 'K', skip=('zmin',))
         return m
+    pitch = math.radians(v.get('pitch', math.degrees(PITCH)))
+    eave = v.get('eave', EAVE)
+    sag = v.get('sag', 0.0)                        # an old roof sags a little in the middle
+    if v.get('gableFront'):
+        return gable_front(m, v, w, D, f, H, pitch, eave, far)
     yr = (f + D) / 2                       # ridge over the middle of the house
-    rise = (yr - f) * math.tan(PITCH)
+    rise = (yr - f) * math.tan(pitch)
     zr = H + rise
-    ye0, ze0 = f - EAVE, H - EAVE * math.tan(PITCH)            # front eave edge
-    ye1, ze1 = D + 0.45, H - 0.45 * math.tan(PITCH)            # back eave edge
+    ye0, ze0 = f - eave, H - eave * math.tan(pitch)            # front eave edge
+    ye1, ze1 = D + 0.45, H - 0.45 * math.tan(pitch)            # back eave edge
     slope = lambda ya, za, yb, zb: math.hypot(yb - ya, zb - za)
     t = 0.12
-    # tiles on top, planks underneath, fascia boards on the edges
+    # tiles on top, planks underneath, fascia boards on the edges (in two halves: an old roof sags in the middle)
     L0, L1 = slope(ye0, ze0, yr, zr), slope(yr, zr, ye1, ze1)
-    m.face([(-hw, ye0, ze0 + t), (hw, ye0, ze0 + t), (hw, yr, zr + t), (-hw, yr, zr + t)], 'R', uvs=[(-hw, L0), (hw, L0), (hw, 0), (-hw, 0)])
-    m.face([(hw, ye1, ze1 + t), (-hw, ye1, ze1 + t), (-hw, yr, zr + t), (hw, yr, zr + t)], 'R', uvs=[(hw, L1), (-hw, L1), (-hw, 0), (hw, 0)])
-    m.face([(hw, ye0, ze0), (-hw, ye0, ze0), (-hw, f, H), (hw, f, H)], 'P', uvs=[(hw, 0), (-hw, 0), (-hw, EAVE), (hw, EAVE)])
-    m.face([(hw, ye0, ze0), (hw, ye0, ze0 + t), (-hw, ye0, ze0 + t), (-hw, ye0, ze0)][::-1], 'D')
+    for xa, xb, sa, sb in ((-hw, 0.0, 0.0, sag), (0.0, hw, sag, 0.0)):
+        m.face([(xa, ye0, ze0 + t - sa * 0.4), (xb, ye0, ze0 + t - sb * 0.4), (xb, yr, zr + t - sb), (xa, yr, zr + t - sa)], 'R', uvs=[(xa, L0), (xb, L0), (xb, 0), (xa, 0)])
+        m.face([(xb, ye1, ze1 + t - sb * 0.4), (xa, ye1, ze1 + t - sa * 0.4), (xa, yr, zr + t - sa), (xb, yr, zr + t - sb)], 'R', uvs=[(xb, L1), (xa, L1), (xa, 0), (xb, 0)])
+        m.face([(xb, ye0, ze0 - sb * 0.4), (xa, ye0, ze0 - sa * 0.4), (xa, f, H), (xb, f, H)], 'P', uvs=[(xb, 0), (xa, 0), (xa, eave), (xb, eave)])
+        m.face([(xb, ye0, ze0 - sb * 0.4), (xb, ye0, ze0 + t - sb * 0.4), (xa, ye0, ze0 + t - sa * 0.4), (xa, ye0, ze0 - sa * 0.4)][::-1], 'D')
+        if not far:
+            m.face([(xa, ye1, ze1 - sa * 0.4), (xb, ye1, ze1 - sb * 0.4), (xb, D, H), (xa, D, H)], 'P')
+            m.box(xa, xb, yr - 0.12, yr + 0.12, zr + t - 0.02 - max(sa, sb), zr + t + 0.12 - min(sa, sb), 'R', skip=('zmin',))   # ridge tiles
     if not far:
-        m.face([(-hw, ye1, ze1), (hw, ye1, ze1), (hw, D, H - 0.45 * math.tan(PITCH) + 0.45 * math.tan(PITCH)), (-hw, D, H)], 'P')
         # roof side edges (seen on the end houses of a row)
         for x, sgn in ((-hw, -1), (hw, 1)):
             pts = [(x, ye0, ze0), (x, yr, zr), (x, yr, zr + t), (x, ye0, ze0 + t)]
             m.face(pts if sgn > 0 else pts[::-1], 'D')
             pts = [(x, yr, zr), (x, ye1, ze1), (x, ye1, ze1 + t), (x, yr, zr + t)]
             m.face(pts if sgn > 0 else pts[::-1], 'D')
-        # ridge tiles
-        m.box(-hw, hw, yr - 0.12, yr + 0.12, zr + t - 0.02, zr + t + 0.12, 'R', skip=('zmin',))
         # carved struts under the front eaves, a carved frieze along the top of the wall
         ns = max(2, round(w / 1.15))
         for i in range(ns):
             x = -hw + w * (i + 0.5) / ns
-            a = Vector((x, f, H - 1.05)); b = Vector((x, f - EAVE * 0.85, ze0 + 0.08))
+            a = Vector((x, f, H - 1.05)); b = Vector((x, f - eave * 0.85, ze0 + 0.08))
             d = b - a; L = d.length; ang = math.atan2(-d.y, d.z)
             mat = Matrix.Translation(a) @ Matrix.Rotation(ang, 4, 'X')
             m.box(-0.06, 0.06, -0.07, 0.07, 0, L, 'D', mat=mat, skip=('zmin',))
@@ -330,6 +415,75 @@ def house(v, far=False):
         pts = [(x, f, H), (x, D, H), (x, yr, zr)]
         m.face(pts if sgn > 0 else pts[::-1], 'W')
     return m
+
+
+def gable_front(m, v, w, D, f, H, pitch, eave, far):
+    """The roof's ridge runs back from the street: the gable faces the road, with a small window high in it (gajhya)."""
+    hw, t = w / 2, 0.12
+    side = 0.5                                     # eaves past the side walls
+    zr = H + hw * math.tan(pitch)
+    zs = H - side * math.tan(pitch)
+    y0, y1 = f - eave * 0.8, D + 0.45              # the ridge runs from over the street to past the back wall
+    L = math.hypot(hw + side, zr - zs)
+    for sgn in (-1, 1):
+        xe = sgn * (hw + side)
+        pts = [(xe, y0, zs + t), (xe, y1, zs + t), (0, y1, zr + t), (0, y0, zr + t)]
+        uvs = [(y0, L), (y1, L), (y1, 0), (y0, 0)]
+        if sgn < 0: pts, uvs = pts[::-1], uvs[::-1]
+        m.face(pts, 'R', uvs)
+        und = [(xe, y1, zs), (xe, y0, zs), (0, y0, zr), (0, y1, zr)]
+        m.face(und if sgn < 0 else und[::-1], 'P')
+        fas = [(xe, y0, zs), (0, y0, zr), (0, y0, zr + t), (xe, y0, zs + t)]
+        m.face(fas if sgn > 0 else fas[::-1], 'D')               # the front barge board
+    if not far: m.box(-0.12, 0.12, y0, y1, zr + t - 0.02, zr + t + 0.12, 'R', skip=('zmin',))
+    # the gable walls, front and back
+    m.face([(-hw, f, H), (hw, f, H), (0, f, zr)], 'W')
+    m.face([(hw, D, H), (-hw, D, H), (0, D, zr)], 'W')
+    window(m, 0, H + 0.25, 0.6, min(0.6, (zr - H) * 0.5), far, 'tiki')
+    if not far:
+        m.box(-hw, hw, f - 0.1, f, H - 0.3, H + 0.05, 'F', skip=('ymax', 'xmin', 'xmax'))
+        for x in (-hw + 0.3, hw - 0.3):          # two struts under the front of the roof
+            a = Vector((x, f, H - 0.9)); b = Vector((x, y0 + 0.15, zs + (zr - zs) * (1 - abs(x) / (hw + side)) - 0.15))
+            d = b - a; Ld = d.length; ang = math.atan2(-d.y, d.z)
+            m.box(-0.06, 0.06, -0.07, 0.07, 0, Ld, 'D', mat=Matrix.Translation(a) @ Matrix.Rotation(ang, 4, 'X'), skip=('zmin',))
+    return m
+
+
+def generate_variants(spec):
+    """More houses than anyone would draw by hand: spec {count, seed} -> variants, each a house of its own (width,
+    storeys and their heights, what each floor's front holds, door, roof). Old brick houses, old houses built on in
+    concrete, and 2000s concrete houses, roughly as a Bhaktapur street mixes them [estimate from photos of Taumadhi,
+    Dattatreya and the Potters' Square streets]."""
+    import random
+    R = random.Random(spec.get('seed', 11))
+    out = []
+    for i in range(spec.get('count', 30)):
+        r = R.random()
+        kind = 'old' if r < 0.52 else 'added' if r < 0.74 else 'modern'
+        w = round(R.uniform(4.2, 8.4), 1)
+        ground = R.choice(['door', 'shop', 'shop'] + (['shop2', 'shop2'] if w >= 6.0 else []))
+        v = {'id': f'g{i + 1:02d}', 'width': w, 'ground': ground, 'door': R.choice([-1, 0, 0, 1]), 'shift': round(R.uniform(-0.45, 0.45), 2)}
+        if kind == 'modern':
+            n = R.choice([3, 3, 4, 4, 5])
+            hs = [round(R.uniform(2.75, 3.0), 2)] + [round(R.uniform(2.7, 2.95), 2) for _ in range(n - 1)]
+            ups = [R.choice(['plain', 'plain', 'cbalcony']) for _ in range(n - 1)]
+            v.update({'storeys': n, 'roof': 'flat', 'upper': 'plain', 'hs': hs, 'floors': ups, 'overhang': round(R.choice([0, 0.5, 0.7, 0.9]), 2),
+                      'room': R.random() < 0.5, 'rebar': R.random() < 0.3, 'cols': R.choice([0, 0, 1]), 'parapet': round(R.uniform(0.6, 1.0), 2)})
+        else:
+            n0 = R.choice([2, 3, 3, 3, 4, 4])
+            added = R.choice([1, 1, 2]) if kind == 'added' else 0
+            n = n0 + added
+            hs = [round(R.uniform(2.25, 2.6), 2)] + [round(R.uniform(2.1, 2.45), 2) for _ in range(max(0, n0 - 2))] + ([round(R.uniform(1.9, 2.2), 2)] if n0 > 1 else [])
+            hs += [round(R.uniform(2.6, 2.85), 2) for _ in range(added)]
+            first = R.choice(['tiki', 'bay', 'bay', 'three', 'balcony'])
+            ups = [first] + [R.choice(['tiki', 'tiki', 'three', 'balcony']) if k < n0 - 2 else 'tiki' for k in range(n0 - 2)] + (['tiki'] if n0 > 1 and n0 > 2 else [])
+            ups = ups[:max(0, n0 - 1)] + [R.choice(['plain', 'plain', 'cbalcony']) for _ in range(added)]
+            v.update({'storeys': n, 'roof': 'added' if added else 'gable', 'upper': first, 'hs': hs, 'floors': ups, 'added': added,
+                      'pitch': round(R.uniform(24, 33), 1), 'eave': round(R.uniform(0.85, 1.35), 2), 'sag': round(R.choice([0, 0, 0.04, 0.08, 0.12]), 2),
+                      'gableFront': kind == 'old' and n0 <= 3 and R.random() < 0.15})
+            if added: v.update({'room': R.random() < 0.35, 'rebar': R.random() < 0.4, 'parapet': round(R.uniform(0.5, 0.9), 2)})
+        out.append(v)
+    return out
 
 
 # ---------------------------------------------------------------- 3. the temples of the square
@@ -437,12 +591,14 @@ def to_object(m, name):
 def build_all():
     clean()
     info = {'depth': KIT['depth'], 'facade': FACADE, 'plinth': PLINTH, 'tile': TILE, 'slots': SLOTS, 'variants': []}
-    for v in KIT['variants']:
+    variants = KIT['variants'] + (generate_variants(KIT['generate']) if KIT.get('generate') else [])
+    for v in variants:
         near, far = house(v), house(v, far=True)
         tn, tf = near.tris(), far.tris()
         to_object(near, v['id']); to_object(far, v['id'] + '_far')
         n = v['storeys']
-        H = PLINTH + GROUND + UPPER * max(0, n - 2) + (TOP if n > 1 else 0)
+        hs = v.get('hs') or ([GROUND] + [UPPER] * max(0, n - 2) + ([TOP] if n > 1 else []))
+        H = PLINTH + sum(hs)
         info['variants'].append({**v, 'height': round(H, 2), 'tris': tn, 'trisFar': tf})
         print(f"{v['id']}: {tn} triangles near, {tf} far")
     info['temples'] = []
@@ -459,5 +615,7 @@ def build_all():
     print('->', path, os.path.getsize(path) // 1024, 'KB')
 
 
-if '--lattice-only' in argv or not os.path.exists(os.path.join(SRC, 'lattice_mask.png')): bake_lattice()
+# the lattice bake needs his 2K wood set in the project folder; the game's lattice texture is already packed
+# (houses/tex), so the houses can be rebuilt without it
+if '--lattice-only' in argv or ('--lattice' in argv): bake_lattice()
 if '--lattice-only' not in argv: build_all()

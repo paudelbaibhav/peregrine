@@ -29,6 +29,8 @@ function ribbon(track, name, cols, heightOf, shadeOf, every = 1) {
   return p;
 }
 const roadH = (q, d) => q.h - d * Math.tan(q.bank);
+// the wall line on one side (+1 left): where the city's house fronts stand, past their front yards (track.js YARDS)
+const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
 // ---------------------------------------------------------------- the river (springs inside the loop about 200 m above the ford, crosses the road only there)
 export function riverPath(track) {
@@ -128,10 +130,13 @@ export function makeTerrain(track, { spacing = 4, nearMargin = 250, margin = 900
         const tA = Math.max(0, ad - q.wall - 7), tB = Math.max(0, Math.abs(o.d) - o.q.wall - 7);
         if (tB < 60) { const w = (tA / (tA + tB + 1e-6)) * (1 - smooth((tB - 30) / 30)); roadGround += (groundOf(o) - roadGround) * w; }
       }
-      f.road = roadGround; f.wR = smooth((ad - q.wall - 7) / 30); f.roadDist = ad - q.wall;
+      // (the land keeps to the one wall line the terrain was baked with: the city's front yards (track.js YARDS)
+      // reach at most 3.4 m past it, inside the 7 m of level ground, and are drawn as the verge on top)
+      const qw = q.wall;
+      f.road = roadGround; f.wR = smooth((ad - qw - 7) / 30); f.roadDist = ad - qw;
       // the river cuts through everything except the road's own level ground;
       // at the ford it runs through the verge on both sides, right up to the road edge
-      f.river = (q.ford ? ad > q.width / 2 + 0.5 : ad > q.wall + 7) ? 1 : 0;
+      f.river = (q.ford ? ad > q.width / 2 + 0.5 : ad > qw + 7) ? 1 : 0;
     }
     return f;
   }
@@ -180,13 +185,13 @@ export function buildTrackMesh(track, opts = {}) {
   // the verge between the road edge and the wall, both sides
   // (at the ford the verge sinks under the water, so the river reaches the road edge)
   const vergeH = (q, d) => roadH(q, d) - (q.ford && Math.abs(d) > q.width / 2 + 0.1 ? 0.5 : 0.02);
-  parts.push(ribbon(track, 'verge-left', (q) => [q.width / 2, q.width / 2 + 0.3, q.wall], vergeH, () => SHADE.verge));
-  parts.push(ribbon(track, 'verge-right', (q) => [-q.wall, -q.width / 2 - 0.3, -q.width / 2], vergeH, () => SHADE.verge));
+  parts.push(ribbon(track, 'verge-left', (q) => [q.width / 2, q.width / 2 + 0.3, sideWall(q, 1)], vergeH, () => SHADE.verge));
+  parts.push(ribbon(track, 'verge-right', (q) => [-sideWall(q, -1), -q.width / 2 - 0.3, -q.width / 2], vergeH, () => SHADE.verge));
   // walls and rails: a vertical face at the wall line (two-sided)
   for (const side of [1, -1]) {
     const P = track.points, n = P.length, p = part(side > 0 ? 'wall-left' : 'wall-right'), rows = [];
     for (let i = 0; i < n; i++) {
-      const q = P[i], d = side * q.wall, x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d, hb = roadH(q, d) - BASE - 0.3;
+      const q = P[i], d = side * sideWall(q, side), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d, hb = roadH(q, d) - BASE - 0.3;
       const g = SHADE[EDGES[q.section].kind];
       rows.push([vert(p, x, hb, -y, g), vert(p, x, hb + 0.3 + q.wallH, -y, g)]);
     }
