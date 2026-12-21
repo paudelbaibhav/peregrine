@@ -60,6 +60,19 @@ const W = 256, H = 256, img = picture(W, H);
   const tiny = encodeBC3(m.data, 1, 1);
   check('Flat block and tiny mips', d.every((v) => v === 100) && tiny.length === 16 && n === 8, `a flat block decodes exactly; ${n} halvings to 1x1, a 1x1 level is one block`);
 }
+// 3b. every colour block reads the same on every card: colour 0 above colour 1 (else some cards switch to the
+//     3-colour mode, where index 3 is black: black specks in 4x4 squares), or a flat block using index 0 only
+{
+  const enc = encodeBC3(picture(256, 256, 3), 256, 256), flat = new Uint8Array(64).fill(90); for (let i = 3; i < 64; i += 4) flat[i] = 255;
+  const all = [enc, encodeBC3(flat, 4, 4)];
+  let bad = 0, blocks = 0;
+  for (const e of all) for (let o = 0; o < e.length; o += 16) {
+    blocks++;
+    const c0 = e[o + 8] | (e[o + 9] << 8), c1 = e[o + 10] | (e[o + 11] << 8), bits = (e[o + 12] | (e[o + 13] << 8) | (e[o + 14] << 16) | (e[o + 15] << 24)) >>> 0;
+    if (!(c0 > c1 || (c0 === c1 && bits === 0))) bad++;
+  }
+  check('BC3 colour blocks safe on every card', bad === 0, `${blocks} blocks, ${bad} that a card could read in the 3-colour mode (black specks)`);
+}
 // 4. speed: the city's 13 layers x 2 at 2048 (with mips) must not hold up loading for long
 {
   const big = picture(1024, 1024, 7), t0 = performance.now();

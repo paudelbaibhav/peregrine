@@ -66,7 +66,7 @@ const potProfile = (r, h) => [[0.001, 0], [r * 0.5, 0], [r * 0.85, h * 0.12], [r
 
 function shapes(L) {
   const K = PROPS.kinds, out = {};
-  for (const k of ['pot', 'potS', 'potL']) out[k] = kitGeometry([{ geo: lathe(potProfile(K[k].r, K[k].h)), layer: 'roof_red2', uvScale: 0.5 }], L);
+  for (const k of ['pot', 'potS', 'potL']) out[k] = kitGeometry([{ geo: lathe(potProfile(K[k].r, K[k].h), k === 'potL' ? 14 : 10), layer: 'roof_red2', uvScale: 0.5 }], L);
   const dk = K.doko;   // conical basket, woven (the lattice cut-out), a wooden rim; inside drawn too
   const outer = lathe([[0.12, 0], [dk.r, dk.h]], 12), inner = lathe([[dk.r * 0.97, dk.h], [0.115, 0.01]], 12);
   out.doko = kitGeometry([{ geo: outer, layer: 'lattice', uvScale: 0.5 }, { geo: inner, layer: 'lattice', uvScale: 0.5 },
@@ -90,16 +90,27 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
   const group = new THREE.Group(); group.name = 'props';
   const items = placed.items;
   const kinds = Object.keys(PROPS.kinds);
-  const mesh = {}, slot = new Array(items.length);
+  const slot = new Array(items.length);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const place = (it, scale) => { Q.setFromAxisAngle(Y, it.yaw); V.set(it.x, it.z - BASE, -it.y); S.setScalar(scale * it.s); M.compose(V, Q, S); return M; };
-  for (const k of kinds) {
-    const list = items.filter((it) => it.kind === k);
-    if (!list.length) continue;
-    const im = new THREE.InstancedMesh(geo[k], mat, list.length);
-    list.forEach((it, i) => { im.setMatrixAt(i, place(it, 1)); slot[it.id] = { k, i }; });
-    im.castShadow = true; im.receiveShadow = true; im.name = 'props-' + k; im.userData.solid = true;
-    mesh[k] = im; group.add(im);
+  // in cells of CELL m, each its own instanced meshes, drawn only within NEAR m of the camera (a pot is a few pixels
+  // past that, and the whole city's pots would be ~100k triangles drawn twice with the shadows)
+  const CELL = 60, NEAR = 170, cells = new Map();
+  for (const it of items) { const key = Math.floor(it.x / CELL) + ',' + Math.floor(it.y / CELL); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(it); }
+  const blocks = [];
+  for (const [key, list] of cells) {
+    const g = new THREE.Group(); g.name = 'props-cell';
+    for (const k of kinds) {
+      const mine = list.filter((it) => it.kind === k);
+      if (!mine.length) continue;
+      const im = new THREE.InstancedMesh(geo[k], mat, mine.length);
+      mine.forEach((it, i) => { im.setMatrixAt(i, place(it, 1)); slot[it.id] = { im, i }; });
+      im.castShadow = true; im.receiveShadow = true; im.name = 'props-' + k; im.userData.solid = true;
+      im.computeBoundingSphere(); g.add(im);
+    }
+    const cx = list.reduce((a, it) => a + it.x, 0) / list.length, cy = list.reduce((a, it) => a + it.y, 0) / list.length, cz = list[0].z - BASE;
+    blocks.push({ g, centre: new THREE.Vector3(cx, cz, -cy) });
+    group.add(g);
   }
   // poles
   if (placed.poles.length) {
@@ -163,7 +174,7 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
   const E = new THREE.Euler();
   function breakProp(ev) {
     const it = items[ev.id], sl = slot[ev.id];
-    if (sl) { mesh[sl.k].setMatrixAt(sl.i, M.makeScale(0, 0, 0)); mesh[sl.k].instanceMatrix.needsUpdate = true; }
+    if (sl) { sl.im.setMatrixAt(sl.i, M.makeScale(0, 0, 0)); sl.im.instanceMatrix.needsUpdate = true; }
     broken.push({ id: ev.id, t: 0 });
     const p = PIECES[it.kind], im = dMesh[it.kind];
     const sp = Math.hypot(ev.vx, ev.vy);
@@ -179,8 +190,9 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
     if (spawnDust) spawnDust(it, ev);
   }
   const dq = new THREE.Quaternion();
-  function update(dt, carPos) {
+  function update(dt, carPos, camera) {
     for (const ev of hits.events.splice(0)) breakProp(ev);
+    if (camera) for (const b of blocks) b.g.visible = b.centre.distanceTo(camera.position) < NEAR;
     // debris: fly, bounce, slide, lie still
     for (const p of pieces) {
       if (p.rest) continue;
@@ -203,7 +215,7 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
       const it = items[b.id];
       if (b.t < PROPS.restoreAfter || (carPos && Math.hypot(it.x - carPos.x, it.y - carPos.y) < PROPS.restoreDist)) continue;
       hits.restore(b.id);
-      const sl = slot[b.id]; if (sl) { mesh[sl.k].setMatrixAt(sl.i, place(it, 1)); mesh[sl.k].instanceMatrix.needsUpdate = true; }
+      const sl = slot[b.id]; if (sl) { sl.im.setMatrixAt(sl.i, place(it, 1)); sl.im.instanceMatrix.needsUpdate = true; }
       for (let j = pieces.length - 1; j >= 0; j--) if (pieces[j].prop === b.id) pieces.splice(j, 1);
       broken.splice(k, 1);
     }

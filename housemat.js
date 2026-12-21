@@ -192,6 +192,7 @@ float hsNoise(vec3 x) {          // value noise, 0..1
       float a = (1.0 - h) - z, b = (1.0 - hPrev) - zPrev;           // depth below the surface minus ray depth
       float w = a / (a - b + 1e-5);
       uv = mix(p, pPrev, clamp(w, 0.0, 1.0));
+      if (any(isnan(uv)) || any(isinf(uv))) uv = uvm / tile;      // never sample at a bad spot
     }
   }
   vec4 A = textureGrad(hsAlb, vec3(uv, layer), gx, gy), N = textureGrad(hsNrm, vec3(uv, layer), gx, gy), Hh = textureGrad(hsHao, vec3(uv, layer), gx, gy);
@@ -244,6 +245,7 @@ float hsNoise(vec3 x) {          // value noise, 0..1
   hsRough = clamp(A.a - ${f(2 * M.rough)} * macro + wear, 0.05, 1.0); hsAo = Hh.g;
   // a window's or a shop's dark inside gets almost no light: the sun and the sky stop at the opening
   if (abs(layer - ${dark}) < 0.5) { col *= 0.3; hsAo = 0.12; hsRough = 1.0; }
+  col = min(max(col, 0.0), 4.0); if (any(isnan(col))) col = vec3(0.1);   // (a bad value here would spread on screen)
   diffuseColor.rgb = col;
   hsN = normalize(vec3(N.rg * 2.0 - 1.0, 1.0));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = hsRough;')

@@ -85,6 +85,11 @@ function colourBlock(out, o) {
     const e2 = colourIndices(n0, n1);
     if (e2 < err) { c0 = n0; c1 = n1; err = e2; } else { idx.set(save); }
   }
+  // colour 0 must be the larger: many graphics cards (NVIDIA's among them) read a BC3 colour block whose colour 0 is not
+  // above colour 1 in the 3-colour mode, where index 3 is BLACK. So swap the ends (and the indices with them), and a
+  // flat block (both ends equal) uses index 0 only.
+  if (c0 < c1) { const t = c0; c0 = c1; c1 = t; for (let i = 0; i < 16; i++) idx[i] = [1, 0, 3, 2][idx[i]]; }
+  if (c0 === c1) idx.fill(0);
   out[o] = c0 & 255; out[o + 1] = c0 >> 8; out[o + 2] = c1 & 255; out[o + 3] = c1 >> 8;
   let bits = 0;
   for (let i = 15; i >= 0; i--) bits = (bits << 2) | idx[i];

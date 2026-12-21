@@ -74,6 +74,9 @@ uniform sampler2D src; uniform vec2 texel; uniform float first, exposure, clampM
 varying vec2 vUv;
 vec3 tap( vec2 o ) {
   vec3 c = texture2D( src, vUv + o * texel ).rgb;
+  // a NaN or infinite pixel (one bad value from any material) must not spread: through the bloom's halvings one such
+  // pixel becomes a big dark square on screen. max/min drop a NaN on most cards; isnan catches the rest
+  c = min( max( c, 0.0 ), 6.0e4 ); if ( any( isnan( c ) ) ) c = vec3( 0.0 );
   if ( first > 0.5 ) { c *= exposure; float l = max( max( c.r, c.g ), c.b ); if ( l > clampMax ) c *= clampMax / l; }
   return c;
 }
@@ -151,10 +154,12 @@ vec2 heatUv( vec2 uv ) {
   vec2 n = vec2( sin( w.x * 1.9 + heatTime * 2.3 + sin( w.z * 1.1 + heatTime * 1.7 ) ), sin( w.z * 2.3 - heatTime * 3.1 + sin( w.x * 0.7 ) ) );
   return uv + vec2( n.x, abs( n.y ) ) * texel * heatK * m;
 }
+// the scene's colour, with any NaN or infinite value dropped (see the bloom's tap)
+vec3 sceneAt( vec2 uv ) { vec3 c = min( max( texture2D( tColor, uv ).rgb, 0.0 ), 6.0e4 ); return any( isnan( c ) ) ? vec3( 0.0 ) : c; }
 void main() {
   vec2 uv0 = heatUv( vUv );
   float d = texture2D( tDepth, uv0 ).r;
-  vec3 col = texture2D( tColor, uv0 ).rgb;
+  vec3 col = sceneAt( uv0 );
   // wheel spin blur: this pixel's point on the wheel turned about the wheel's own axis through the angle the wheel
   // turns while the shutter is open (its real spin rate x shutter), each turned point looked up where it lands
   int wid = isCar( vUv, d ) ? wheelAt( vUv ) : 0;
@@ -172,7 +177,7 @@ void main() {
         vec4 p = viewProj * vec4( wheelC[ k ] + q, 1.0 );
         vec2 uv = p.xy / p.w * 0.5 + 0.5;
         if ( wheelAt( uv ) != wid ) continue;          // that part of the wheel is hidden (behind the arch, the body)
-        sum += texture2D( tColor, uv ).rgb; n += 1.0;
+        sum += sceneAt( uv ); n += 1.0;
       }
       col = sum / n;
     }
@@ -191,7 +196,7 @@ void main() {
         vec2 uv = vUv + vel * t;
         float ds = texture2D( tDepth, uv ).r;
         if ( isCar( uv, ds ) ) continue;              // don't smear the car into the road behind it
-        sum += texture2D( tColor, uv ).rgb; n += 1.0;
+        sum += sceneAt( uv ); n += 1.0;
       }
       col = sum / n;
     }
@@ -199,7 +204,8 @@ void main() {
   // the effects' particles (particles.js), drawn after the blur so a puff never takes the road's streak
   if ( partsOn > 0.5 ) { vec4 pp = texture2D( tParts, vUv ); col = col * ( 1.0 - pp.a ) + pp.rgb; }
   // bloom (built after exposure, so back to scene values) and the sun's glare
-  col = mix( col, texture2D( tBloom, vUv ).rgb / ( float( LEVELS ) * toneMappingExposure ), bloomStrength );
+  vec3 bl = min( max( texture2D( tBloom, vUv ).rgb, 0.0 ), 6.0e4 ); if ( any( isnan( bl ) ) ) bl = vec3( 0.0 );
+  col = mix( col, bl / ( float( LEVELS ) * toneMappingExposure ), bloomStrength );
   float vis = texture2D( tSunVis, vec2( 0.5 ) ).r * sunFront;
   if ( vis > 0.0 ) {
     vec2 q = ( vUv - sunUv ) * vec2( aspect, 1.0 );

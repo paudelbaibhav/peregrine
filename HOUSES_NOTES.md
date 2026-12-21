@@ -47,6 +47,28 @@ wood for carved windows. Plan and research: `game-map/next-layers/1_CITY_BUILDIN
 - View `14b_wall_close`: a wall from 2-3 m at a slant, to compare texture detail. `test/bcpack.mjs`: the compression's
   error and speed.
 
+## Steps 2-5 of the city plan (Dec 21, 2026)
+- **Front yards** (`track.js` YARDS, `wallOf`): each side of a city street has its own wall line (`wallL`, `wallR`): the
+  house fronts stand 0 to 3.4 m back from the old line, a few plots (34 m) at a time, with a step of about a metre
+  between two depths. None in the alley, the temple square, the city's first and last 60 m, or where a yard would reach
+  toward another street. The car can drive into a yard (loose ground, like the verge, carrying on from the road at its
+  lean) and hits the house it sees; the step between two depths is the side of a house, and the wall contact meets it
+  at its own angle. Where a house can't straddle a step, a low brick compound wall closes the gap (`road.js`
+  'compound'). The baked terrain keeps the old line (the yards are drawn as the verge on top of it).
+- **Irregular houses** (`make_house_kit.py` generate_variants, kit.json `generate`): 32 generated houses besides the 12
+  hand-made ones: their own storey heights; per floor a lattice row, a bay window, a three-part window, a wooden or a
+  concrete balcony; old brick houses built on with one or two concrete storeys (slot U: painted render); 2000s houses
+  with upper floors jutting 0.5-0.9 m, stair rooms and column stubs with their bars on the roof; tiled roofs of their own
+  pitch and eave, some sagging, some with the gable to the street; doors and windows off centre. 278k triangles near.
+- **Wear** (`housemat.js` SURFACE.wear): grime up the foot of the walls, rain streaks, faded paint, render fallen off
+  showing old brick, lichen on old tiles, all from world-space noise.
+- **Street props** (`props.js`, `propsmat.js`): pots by the doors and in rows in the potters' yards, doko baskets,
+  crates, firewood, low fences along yard fronts; poles with cables, shop signs (invented names, Nepali and English),
+  washing on flat roofs. Reachable props break: an impulse as a free body of their own mass (a pot costs about half a
+  km/h at 60 km/h), pieces fly and lie where they land, dust; they come back after 45 s once the car is 90 m away.
+  `?props=off` leaves them out. Drawn in 60 m cells within 170 m of the camera.
+- Tests: houses.mjs 124b (the side of the next house stops the car), props.mjs 330-335.
+
 ## Tools
 - `tools/houses/make_house_kit.py` (bpy 5.3.1): lattice bake + houses + temples -> `houses/houses.glb`, `houses/houses.json`
 - `tools/houses/pack_house_textures.py`: the texture array (`houses/tex/*.webp`, `layers.json`); `[layer ...]` to redo some
@@ -55,9 +77,5 @@ wood for carved windows. Plan and research: `game-map/next-layers/1_CITY_BUILDIN
 - views 13-18 in `views.js`; `?houses=off` brings back the old stand-in walls
 
 ## Not done (later, his call)
-- Houses' insides, people, shop goods, signs and wires on the fronts; a tall 5-tier landmark (Nyatapola); a stone
+- Houses' insides, people, shop goods; a tall 5-tier landmark (Nyatapola); a stone
   shikhara; temple roof tiers are plain tiles (no metal edging or bells).
-- His polish ask (call, Dec 20 10:09): houses set back from the road so he does not crash into them, varied wooden
-  fences and some front gardens, not every house straight up at the road edge. The collision line would then
-  carry the fence (a new edge kind on the wall line, like the platform), and housePlan places each front at the
-  wall line plus its lot setback (one number per house).

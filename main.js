@@ -603,6 +603,7 @@ function frame(now) {
     camera.lookAt(...VIEW.cam.target);
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
     if (houses) houses.update(camera);
+    if (props) props.update(0, null, camera);
     if (water) water.update(100);
     light.update(camera, 100);
     drawFrame();
@@ -640,7 +641,7 @@ function frame(now) {
   moveCamera(dt);
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   if (houses) houses.update(camera);
-  if (props) props.update(dt, pose);
+  if (props) props.update(dt, pose, camera);
   if (water) water.update(now / 1000);
   updateEffects(dt);
   light.update(camera, now / 1000);
