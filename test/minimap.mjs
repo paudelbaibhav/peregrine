@@ -71,12 +71,13 @@ const R = MAP.size / 2;
       const before = (t.s - own.s + track.length) % track.length;
       if (before < 12 || before > 91) bad.push(`${t.name}: ${before.toFixed(0)} m before`);
       const loc = locate(track, own.x, own.y, own.i), g = groundAt(track, loc);
-      if (!(loc.d > sideWall(g, 1) + 0.3)) bad.push(`${t.name}: not past the left wall (${loc.d.toFixed(1)} m, wall ${sideWall(g, 1).toFixed(1)} m)`);
+      const sd = own.side ?? 1;   // (Dec 21: on the right where the left is a rock wall's face)
+      if (!(sd * loc.d > sideWall(g, sd) + 0.3)) bad.push(`${t.name}: not past the wall (${loc.d.toFixed(1)} m, wall ${sideWall(g, sd).toFixed(1)} m)`);
     }
   }
   const hp = signs.filter((s) => s.kind === 'hairpin').map((s) => s.turn.split(' ')[0]).join(', ');
   if (hp !== 'T7, T8, T14') bad.push('hairpin signs on ' + hp);
-  result('A signboard before every turn, past the wall on the left', bad.length === 0,
+  result('A signboard before every turn, past the wall (left, or right where the left is rock)', bad.length === 0,
     "Nepal's signs (IRC:67): a warning triangle on the left, ~50 m before a bend in town and ~90 m out of town; hairpins get their own sign",
     bad.length ? bad.join('; ') : `${signs.length} signs cover all ${track.turns.length} turns (close S-bends share one); hairpins on ${hp}`);
 }
@@ -94,7 +95,7 @@ const R = MAP.size / 2;
     const dot = nx * Math.cos(sg.heading) + nz * -Math.sin(sg.heading);       // with the direction of travel
     if (!(dot < -0.999)) bad.push(`${sg.turn}: faces ${dot.toFixed(2)} along the road`);
     const p = P[sg.i], dCentre = locate(track, sg.x, sg.y, sg.i).d;
-    if (dCentre - boardWidth / 2 < sideWall(p, 1)) bad.push(`${sg.turn}: board reaches over the wall line`);
+    if ((sg.side ?? 1) * dCentre - boardWidth / 2 < sideWall(p, sg.side ?? 1)) bad.push(`${sg.turn}: board reaches over the wall line`);
   }
   const xs = boardShape().pos.map((q) => q[0]), width = Math.max(...xs) - Math.min(...xs);
   if (width < 2) bad.push(`board only ${width.toFixed(2)} m wide`);

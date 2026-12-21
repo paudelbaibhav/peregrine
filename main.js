@@ -185,6 +185,9 @@ const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 3, grow: o.grow || 0.8,
     life: o.life || 4, col: o.color || [0.6, 0.54, 0.46], alpha: o.opacity ?? 0.5, drag: 0.6, wind: 1 }) : null }) : null;
 window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
+// the rolling boulders' dust (mountain.js): a puff where each lands, a thin trail while it rolls quick
+const rollerPuff = parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 1,
+  grow: 1.1, life: 2.6, col: [0.58, 0.52, 0.44], alpha: 0.45, drag: 1.2, buoy: 0.05, wind: 1 }) : null;
 // the street props (steps 4-5 of the city plan): pots, baskets, crates, firewood and fences in the front yards break
 // when the car hits them (props.js, in the physics step); poles, cables, shop signs and washing (propsmat.js)
 const propPlan = houses && params.get('props') !== 'off' ? placeProps(track, houses.plan, houses.kit) : null;
@@ -671,7 +674,7 @@ function frame(now) {
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
     if (houses) houses.update(camera);
     if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
-    if (rollers) rollers.update(0.4, camera.position);
+    if (rollers) rollers.update(0.4, camera.position, rollerPuff);
     if (plants) plants.update(camera.position.x, camera.position.z);
     if (props) props.update(0, null, camera);
     if (water) water.update(100);
@@ -713,7 +716,7 @@ function frame(now) {
   TREE_WIND.pgWindT.value = now / 1000;
   if (houses) houses.update(camera);
   if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
-  if (rollers) rollers.update(dt, camera.position);
+  if (rollers) rollers.update(dt, camera.position, rollerPuff);
   if (plants) plants.update(camera.position.x, camera.position.z);
   if (props) props.update(dt, pose, camera);
   if (water) water.update(now / 1000);

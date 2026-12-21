@@ -25,7 +25,7 @@ export const FAR_LIMIT = 900;
 // close the view and stand as the barrier, right up to the river, where it thins out again before the mountain.
 // Metres round the lap: young trees from `from`, full jungle from `full`, thinning from `thin`, gone into the river's
 // own woods by `to`. In the jungle the trees come right up to the line of the forest edge (edges.js SETPIECES).
-export const JUNGLE = { from: 690, full: 905, thin: 1095, to: 1185, density: 1.25, clear: 2.4, young: 0.55 };
+export const JUNGLE = { from: 690, full: 905, thin: 1120, to: 1230, density: 1.25, clear: 2.4, young: 0.55 };
 export function jungleAt(s) {
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   return sm(JUNGLE.from, JUNGLE.full, s) * (1 - sm(JUNGLE.thin, JUNGLE.to, s));
@@ -39,8 +39,9 @@ export function clearFor(road, kind) {
 }    // m from the road beyond which nothing is placed (past the terrain's fine grid)
 
 // How thick each part of the lap grows (share of grid spots that hold a tree, at full density) and which kinds.
+export const MOUNTAIN_ROOTS = 0.5;   // the least fertility a mountainside spot counts as (rock with soil in its cracks)
 export const ZONES = {
-  mountain: { density: 0.8, mix: { pine: 0.6, broad: 0.3, bush: 0.1 } },
+  mountain: { density: 0.95, mix: { pine: 0.58, broad: 0.24, bush: 0.18 } },
   river:    { density: 0.55, mix: { broad: 0.55, bush: 0.35, pine: 0.1 } },
   jungle:   { density: 1.0, mix: { broad: 0.62, bush: 0.28, pine: 0.1 } },
   city:     { density: 0.08, mix: { broad: 0.8, bush: 0.2 } },
@@ -96,7 +97,7 @@ export function roadIndex(track, bucket = 32) {
 // point of the road.
 export function vistas(track) {
   const top = track.points.reduce((a, b) => (b.h > a.h ? b : a));
-  return [{ name: 'himalaya', x: top.x, y: top.y, dir: Math.PI / 2, half: 50 * Math.PI / 180, dist: 650 }];
+  return [{ name: 'himalaya', x: top.x, y: top.y, dir: Math.PI / 2, half: 22 * Math.PI / 180, dist: 420 }];   // (Dec 21: narrower, the summit had no trees at all)
 }
 export function inVista(V, x, y) {
   for (const v of V || []) {
@@ -124,8 +125,36 @@ export function splatSampler(meta, pixA, pixB) {
 // ---------------------------------------------------------------- one cell's trees
 // world: { heightAt(x,y) in m above sea level, road(x,y), ground(x,y), variants: {pine:[..], broad:[..], bush:[..]} }
 // Returns [{x, y, z, yaw, scale, kind, v}] with z the ground height (m above sea level) at the trunk.
+// Dec 21 (his drive: "no stones in front of the trees in the jungle, the trees themselves the road's edge"): a row of
+// trunks right behind the forest boundary's line along the jungle, every 2.4-3.6 m, 1.1-2.0 m past the wall, so the
+// trees are what you see at the edge (edgekit.js puts no stones there). Worked out once per track, kept by cell.
+export const EDGE_ROW = { spacing: [2.4, 3.6], back: [1.1, 2.0] };
+const rowCache = new WeakMap();
+function edgeRow(track) {
+  if (rowCache.has(track)) return rowCache.get(track);
+  const P = track.points, n = P.length, byCell = new Map();
+  for (const side of [1, -1]) {
+    let next = 0;
+    for (let i = 0; i < n; i++) {
+      const q = P[i], jg = q.section === 'river' ? jungleAt(q.s) : 0;
+      if (jg < 0.15 || (side > 0 ? q.edgeL : q.edgeR) !== 'forest' || q.s < next) continue;
+      const h1 = hash2(i, side + 7, 5) / 4294967296, h2 = hash2(i, side + 9, 5) / 4294967296;
+      next = q.s + (EDGE_ROW.spacing[0] + (EDGE_ROW.spacing[1] - EDGE_ROW.spacing[0]) * h1) / Math.max(0.35, jg);   // thinner where the jungle thins
+      const d = side * ((side > 0 ? q.wallL : q.wallR) + EDGE_ROW.back[0] + (EDGE_ROW.back[1] - EDGE_ROW.back[0]) * h2);
+      const x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d, key = Math.floor(x / CELL) + ',' + Math.floor(y / CELL);
+      (byCell.get(key) || byCell.set(key, []).get(key)).push({ x, y, s: q.s, h1, h2, jg });
+    }
+  }
+  rowCache.set(track, byCell); return byCell;
+}
 export function cellTrees(world, ci, cj, seed = 1) {
   const out = [], R = rng(hash2(ci, cj, seed));
+  if (world.track) for (const t of edgeRow(world.track).get(ci + ',' + cj) || []) {
+    if (world.inHouse && world.inHouse(t.x, t.y)) continue;
+    const kind = t.h1 < 0.72 ? 'broad' : t.h1 < 0.9 ? 'pine' : 'bush', list = world.variants[kind]; if (!list || !list.length) continue;
+    const young = t.s < JUNGLE.full + 60 ? JUNGLE.young + (1 - JUNGLE.young) * smooth(JUNGLE.from, JUNGLE.full + 60, t.s) : 1;
+    out.push({ x: t.x, y: t.y, z: world.heightAt(t.x, t.y), yaw: t.h2 * 6.283, scale: (0.8 + 0.45 * t.h2) * young, kind, v: Math.floor(t.h1 * 9973) % list.length, row: true });
+  }
   const n = CELL / SPACING;
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const x = ci * CELL + (a + 0.15 + 0.7 * R()) * SPACING, y = cj * CELL + (b + 0.15 + 0.7 * R()) * SPACING;
@@ -139,6 +168,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
     const g = world.ground(x, y); if (!g) continue;
     // ground that grows trees
     let fert = g.grass + 0.8 * g.soil + 0.15 * g.rock;
+    if (road.section === 'mountain') fert = Math.max(fert, MOUNTAIN_ROOTS);   // (Dec 21) pines and bushes hold on in the rocky slopes' cracks too
     fert *= 1 - smooth(0.25, 0.6, g.gravel) ; fert *= 1 - smooth(0.2, 0.5, g.city); fert *= 1 - smooth(0.3, 0.7, g.wet);
     fert *= 1 - 0.9 * smooth(0.4, 0.8, g.field || 0);                // farmland is cleared (a tree on a terrace bank now and then)
     if (fert <= 0.02) continue;

@@ -34,6 +34,8 @@ export function makeViews(track, heightAt) {
       return { carS: Math.round(mid.s - 15), cam: { pos, target: pointAt(mid.s), fov: 55 } }; })(),
     // the water over the road at the crossing, from the chase camera (his shimmer screenshot, Dec 21)
     '03c_ford_water': chase(mid.s - 20),
+    // the crossing from above (Dec 21: the river and the road water as one, no strip between them)
+    '37_crossing_top': (() => { const c = pointAt(mid.s); return { carS: Math.round(mid.s - 60), cam: { pos: [c[0] + 0.5, c[1] + 95, c[2] + 18], target: c, fov: 60 } }; })(),
     // the mountain road's cut faces and banks (his "random triangle" mounds, Dec 21): a long cut, a short one, a bank
     // past the city gate (Dec 21): the market behind the fence, the ditches, the jungle
     // the waterfall from the road (Dec 21: now on the right, 44 m off), and the pond on the left from the climb
@@ -41,7 +43,7 @@ export function makeViews(track, heightAt) {
       return { carS: Math.round(mid.s - 40), cam: { pos, target: [a.x, w.lipLevel - BASE - 3, -a.y], fov: 60 } }; })(),
     '33_pond_from_climb': chase(1640),
     '31_gate_close': chase(612), '27_market': chase(705), '28_ditches': chase(835), '29_jungle': chase(1010), '30_gate_from_mountain': chase(3700),
-    '24_mountain_cut': chase(1590), '25_short_cut': chase(3100), '26_outcrop_bank': chase(1990),
+    '24_mountain_cut': chase(1590), '34_summit': chase(2620), '35_descent': chase(3260), '36_rollers': chase(1755), '25_short_cut': chase(3100), '26_outcrop_bank': chase(1990),
     '04_ridge_crest_climb': chase(T.T6 - 50),
     '05_switchbacks': (() => { const pos = pointAt(T.T7 - 60, -40); pos[1] += 35;
       return { carS: Math.round(T.T7 + 40), cam: { pos, target: pointAt(T.T8 + 5), fov: 60 } }; })(),

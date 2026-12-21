@@ -220,7 +220,7 @@ export function makeFillPlan(track, height, river) {
   {
     let k = 0, last = -1e9;
     for (let i = 0; i < n; i += 9) {
-      const q = P[i]; if (q.section !== 'mountain' || within(i, STRETCHES.summit) || i - last < MOUNTAIN_HOUSES.gap + 90 * hash(i, 41)) continue;
+      const q = P[i]; if (q.section !== 'mountain' || i - last < MOUNTAIN_HOUSES.gap + 90 * hash(i, 41)) continue;
       let placed = false;
       for (const sd of hash(i, 43) < 0.5 ? [1, -1] : [-1, 1]) {
         const up = (sd > 0 ? q.edgeL : q.edgeR) === 'rock';

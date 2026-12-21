@@ -6,7 +6,7 @@ import { makeTrack, trackStep, locate, groundAt, wallOf, verge } from '../track.
 import { createCar } from '../physics.js';
 import { riverPath } from '../trackmesh.js';
 import { loadGroundNode } from '../ground.js';
-import { makeEdgePlan, packPlan, BOUNDARY_KINDS } from '../edges.js';
+import { makeEdgePlan, packPlan, BOUNDARY_KINDS, SETPIECES } from '../edges.js';
 import { EDGE_PLAN } from '../edges/plan.js';
 
 let fails = 0;
@@ -147,7 +147,9 @@ function drive(i, sgn, ang, kmh, secs, input = { throttle: 0.3, brake: 0, steer:
   const bySide = { 1: [], [-1]: [] };
   for (const p of stones) bySide[p.side].push(p);
   for (const side of [1, -1]) {
-    for (let i = 0; i < n; i += 3) { const q = P[i], kind = side > 0 ? q.edgeL : q.edgeR; if (!KIT[kind]) continue; need++;
+    for (let i = 0; i < n; i += 3) { const q = P[i], kind = side > 0 ? q.edgeL : q.edgeR; if (!KIT[kind]) continue;
+      if (kind === 'forest' && SETPIECES.some((sp) => sp.noStones && q.s >= sp.from && q.s < sp.to)) continue;   // (Dec 21: the jungle's edge is its trees)
+      need++;
       const [x, y] = at(q, side * wallOf(q, side));
       if (!bySide[side].some((p) => Math.hypot(p.x - x, p.y - y) < Math.max(rocks[p.model].size[0], rocks[p.model].size[1]) * p.sx * 0.75)) uncovered++; }
   }

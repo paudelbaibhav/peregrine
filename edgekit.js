@@ -3,7 +3,7 @@
 // Plain maths, no three.js, so the game (edgekitmat.js draws them) and the tests read the same pieces.
 // The car still meets the boundary line itself (track.js); each boulder stands with its face toward the road on that
 // line and the next one overlaps it, so the line you hit is always a stone you see, never a gap between two.
-import { BOUNDARY_H } from './edges.js';
+import { BOUNDARY_H, SETPIECES } from './edges.js';
 import { locate, wallOf } from './track.js';
 
 // per kind: the stones' height (times BOUNDARY_H), how much it varies, and what else stands in the line
@@ -31,6 +31,7 @@ export function placeKit(track, rocks, height) {
     let left = 0, k = 0;              // left: metres of line still to pass before the next stone
     for (let i = 0; i < n; i++) {
       const q = P[i], kind = side > 0 ? q.edgeL : q.edgeR, K = KIT[kind];
+      if (kind === 'forest' && SETPIECES.some((sp) => sp.noStones && q.s >= sp.from && q.s < sp.to)) continue;   // (Dec 21: the jungle's trees are its edge, no stones)
       if (!K) { left = 0; continue; }
       const a = B[i], b = B[(i + 1) % n], seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (seg < 1e-6) continue;

@@ -5,6 +5,8 @@ import { makeTrack, locate, groundAt, BRIDGE } from '../track.js';
 import { BASE } from '../trackmesh.js';
 import { roadPlan, buildRoadSurface, buildEdges, PROFILES, POST, HAIRPINS, BANNER_FOR, GREY_KINDS, wallFacePoint } from '../road.js';
 import { loadWorld } from './world.mjs';
+import { computeSigns } from '../signs.js';
+import { isRockWall } from '../rockwall.js';
 const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));   // the wall line on one side (front yards)
 
 let fails = 0;
@@ -104,6 +106,12 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
   const kinds = new Set(E.kind);
   check('no banners: each edge outside the city is what the boundary plan puts there (the old bridge\'s railing at the river)', wrong === 0 && banners === 0 && !kinds.has(6) && !kinds.has(8) && kinds.has(0) && kinds.size > 3 && bridgePts === 2 * (2 * (BRIDGE.half + 1) + 1),
     `${banners} banner points, ${wrong} edge points not as planned, ${bridgePts} points of bridge railing; ${[...kinds].filter((k) => k >= 10).length} grey kinds drawn`);
+}
+// 96c. Dec 21 (his drive: signs inside the mountain rock): no sign stands where a rock wall's face is, on its side,
+// within 4 m along the road either way
+{
+  const bad = computeSigns(track).filter((g) => { for (let o = -4; o <= 4; o++) if (isRockWall(P[(g.i + o + n) % n], g.side ?? 1)) return true; return false; });
+  check('no sign stands inside a rock wall', bad.length === 0, `${computeSigns(track).length} signs, ${bad.length} in rock${bad.length ? ' (' + bad.map((g) => g.turn).join(', ') + ')' : ''}`);
 }
 // 97. the road layer changes nothing about how the road drives
 check('painting the road changes nothing in the physics', JSON.stringify(P.map((p) => KEYS.map((k) => p[k]))) === before, 'track.js numbers identical before and after');

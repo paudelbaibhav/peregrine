@@ -88,6 +88,7 @@ function groundMaterial(meta, tex) {
     pgTile: { value: GROUNDS.map((g) => meta.grounds[g].tile_m) },
     pgDebug: { value: +(new URLSearchParams(globalThis.location?.search || '').get('pgdebug') || 0) }, // 1: show which ground is where
     pgLook: { value: new THREE.Vector4(1.6, 0.55, 0.9, 1.0) }, // x bump strength, y wet darkening, z cavity, w macro variation
+    pgAlt: { value: new THREE.Vector2(meta.altLow ?? 0, meta.altHigh ?? 100) },   // (Dec 21) the valley floor and the high ground, drawing metres
   };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
@@ -102,6 +103,7 @@ varying vec3 vPgWorld; varying vec3 vPgUp;
 uniform sampler2D pgSplatA, pgSplatB;
 uniform highp sampler2DArray pgAlb, pgNrm, pgHao;
 uniform vec4 pgSplatRect, pgLook;
+uniform vec2 pgAlt;
 uniform float pgDebug;
 uniform float pgTile[7];
 float pgRough; vec3 pgN;
@@ -145,6 +147,22 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   vec2 pgDown = pgUpN.xz * vec2(1.0, -1.0); pgDown = length(pgDown) > 0.02 ? normalize(pgDown) : vec2(0.0, 1.0);
   float pgSteep = smoothstep(0.82, 0.6, pgUpN.y);                 // 0 below ~35 degrees, 1 past ~53
   vec2 pgSideW = pow(abs(pgUpN.xz), vec2(4.0)); pgSideW /= max(pgSideW.x + pgSideW.y, 1e-4);
+  // Dec 21 (his drive: "the mountains are all one colour and texture"): the land's own rules, not noise alone.
+  // Height above the valley floor (0 by the river, 1 on the high ground), which way a slope faces (the sun is in the
+  // south: south faces dry out golden, north faces stay dark green and wooded), wetness (the ground map's wet layer
+  // and the low ground: lush, mossy green), steepness (bare grey rock, scree and dry tufts on the way), and broad
+  // patches of a hillside drier or greener than the next. The grass is tinted by them; rock shows through high up.
+  float pgAltT = clamp((vPgWorld.y - pgAlt.x) / max(pgAlt.y - pgAlt.x, 1.0), 0.0, 1.0);
+  float pgHoriz = max(length(pgUpN.xz), 1e-3), pgSouth = clamp(pgUpN.z / pgHoriz, -1.0, 1.0) * smoothstep(0.995, 0.85, pgUpN.y);
+  float pgPatch = pgNoise(pgW * 0.009 + 11.0) * 0.65 + pgNoise(pgW * 0.031 - 5.0) * 0.35;
+  float pgWetL = clamp(sb.g * 1.4 + smoothstep(0.22, 0.0, pgAltT) * 0.7, 0.0, 1.0);
+  float pgDry = clamp(0.35 + 0.45 * pgSouth + 0.35 * (pgPatch - 0.5) * 2.0 + 0.25 * pgAltT - 0.9 * pgWetL, 0.0, 1.0);
+  vec3 pgLush = vec3(0.70, 1.02, 0.62), pgGold = vec3(1.14, 1.0, 0.70), pgShade = vec3(0.68, 0.86, 0.66);
+  vec3 pgGrassTint = mix(pgLush, pgGold, pgDry);
+  pgGrassTint = mix(pgGrassTint, pgShade, smoothstep(0.1, 0.7, -pgSouth) * (1.0 - pgWetL) * 0.8);
+  // high and stony: rock and scree break through the grass on the upper slopes, in drifts along the contour
+  float pgScree = smoothstep(0.45, 0.95, pgAltT) * smoothstep(0.42, 0.72, pgNoise(vec2(pgW.x * 0.05, vPgWorld.y * 0.35) + pgPatch)) * smoothstep(0.98, 0.86, pgUpN.y);
+  w[2] = max(w[2], pgScree * 0.85 * (1.0 - w[4]) * (1.0 - pgFld)); w[0] *= 1.0 - pgScree * 0.7;
   vec4 A[7], NR[7]; float hb[7]; float hmax = -1.0;
   for (int i = 0; i < 7; i++) {
     A[i] = vec4(0.0); NR[i] = vec4(0.5, 0.5, 0.0, 1.0); hb[i] = -1.0;
@@ -168,7 +186,8 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   vec3 alb = vec3(0.0); vec3 nt = vec3(0.0); float rough = 0.0, ao = 0.0, ws = 0.0;
   for (int i = 0; i < 7; i++) {
     float b = max(hb[i] - (hmax - 0.18), 0.0);
-    alb += pgLinear(A[i].rgb) * b; rough += A[i].a * b; ao += NR[i].a * b;
+    vec3 pgC = pgLinear(A[i].rgb); if (i == 0) pgC *= pgGrassTint; else if (i == 2) pgC *= mix(vec3(1.0), vec3(0.93, 0.95, 1.0), pgAltT) * mix(1.0, 0.82, pgWetL);
+    alb += pgC * b; rough += A[i].a * b; ao += NR[i].a * b;
     nt += vec3(NR[i].rg * 2.0 - 1.0, 0.0) * b; ws += b;
   }
   alb /= ws; rough /= ws; ao /= ws; nt /= ws;
@@ -191,7 +210,7 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
     normal = normalize(T * pgN.x + B * pgN.y + normal * pgN.z);
   }`);
   };
-  m.customProgramCacheKey = () => 'peregrine-ground-2';
+  m.customProgramCacheKey = () => 'peregrine-ground-3';
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -207,6 +226,8 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   // the five grounds at 2048, compressed on the graphics card (texarray.js), as the houses
   const [splatA, splatB, tex] = await Promise.all([splat(meta.splat.files[0]), splat(meta.splat.files[1]),
     packedArrays(GROUNDS.map((g) => dir + meta.grounds[g].albedo), GROUNDS.map((g) => dir + meta.grounds[g].normal), texSize, renderer, 'ground')]);
+  { const hs = []; for (let k = 0; k < near.length; k += 97) if (Number.isFinite(near[k])) hs.push(near[k]); hs.sort((a, b) => a - b);
+    meta.altLow = hs[Math.floor(hs.length * 0.08)]; meta.altHigh = hs[Math.floor(hs.length * 0.97)]; }
   const material = groundMaterial(meta, { splatA, splatB, ...tex });
   const N = meta.near;
   const inside = (x, y) => x > N.minX + 20 && x < N.minX + (N.nx - 1) * N.step - 20 && y > N.minY + 20 && y < N.minY + (N.ny - 1) * N.step - 20;

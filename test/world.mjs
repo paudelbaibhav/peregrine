@@ -23,5 +23,5 @@ export async function loadWorld(track) {
   const heightAt = (x, y) => meta.BASE + ((x >= N.minX && x <= N.minX + (N.nx - 1) * N.step && y >= N.minY && y <= N.minY + (N.ny - 1) * N.step) ? bil(N, near, x, y) : bil(meta.far, far, x, y));
   const variants = {};
   for (const v of man.variants) (variants[v.kind] ||= []).push(v);
-  return { world: { heightAt, road: roadIndex(track), ground: splatSampler(meta, pa, pb), vistas: vistas(track), variants, rocks }, man };
+  return { world: { heightAt, road: roadIndex(track), track, ground: splatSampler(meta, pa, pb), vistas: vistas(track), variants, rocks }, man };
 }

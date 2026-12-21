@@ -14,6 +14,7 @@
 // outside the wall/rail line (board centre 1.4 m past it, its near edge still past the line), so the car can never touch them: no physics changes, and the
 // chase camera already treats everything past the wall as solid.
 // Plain data and canvas drawing; Three.js is passed in, so the tests can import this file in Node.
+import { isRockWall } from './rockwall.js';
 
 const SIGN = { cityAdvance: 45, advance: 90, minAfterPrev: 15, minBeforeTurn: 12, doubleGap: 90, outside: 1.4 };
 
@@ -41,11 +42,19 @@ export function computeSigns(track) {
     const room = dist(prev.end, t.s);
     const back = Math.max(SIGN.minBeforeTurn, Math.min(adv, room - SIGN.minAfterPrev));
     const s = (t.s - back + L) % L;
-    const i = P.findIndex((p, m) => p.s <= s && (m === n - 1 || P[m + 1].s > s));
+    let i = P.findIndex((p, m) => p.s <= s && (m === n - 1 || P[m + 1].s > s));
+    // Dec 21 (his drive: signs inside the mountain rock): a sign never stands where a rock wall's face is. On the left
+    // if the left has no rock there, else on the right; with rock on both sides, a few metres earlier where there is none
+    let side = 1;
+    for (let back = 0; back <= 60; back++) {
+      const pp = P[(i - back + n) % n];
+      if (!isRockWall(pp, 1)) { side = 1; i = (i - back + n) % n; break; }
+      if (!isRockWall(pp, -1)) { side = -1; i = (i - back + n) % n; break; }
+    }
     const p = P[i];
-    const d = (p.wallL ?? p.wall) + SIGN.outside;         // metres LEFT of the centre line, past the wall
+    const d = side * ((side > 0 ? p.wallL ?? p.wall : p.wallR ?? p.wall) + SIGN.outside);   // metres left of the centre line, past the wall
     const x = p.x - Math.sin(p.heading) * d, y = p.y + Math.cos(p.heading) * d;
-    signs.push({ turn: t.name, kind, dir: t.dir, s, i, x, y, h: p.h - d * Math.tan(p.bank), heading: p.heading });
+    signs.push({ turn: t.name, kind, dir: t.dir, s: p.s, i, side, x, y, h: p.h - d * Math.tan(p.bank), heading: p.heading });
   }
   return signs;
 }

@@ -42,7 +42,9 @@ export function buildCorridor(track) {
     for (const d of cols) {
       const road = roadH(q, d), sink = onDeck ? 0 : vergeSink(q, d), ground = road - sink;
       const wet = sm(q.water / 0.004);
-      let surf = ground + (sink + q.water) * wet;
+      // (Dec 21: the sunk verges along the ford no longer fill to the brim, which read as long blue canals; a thin film
+      // on the road and verge, breaking into puddles in the shader)
+      let surf = ground + (onDeck ? sink : 0) * wet + q.water * wet;
       let speed = 0.32 * wet + (sink > 0.1 ? 0.35 * wet : 0);
       let white = 0;
       if (onDeck) {
@@ -137,12 +139,21 @@ export function buildRiver(track, heightAt) {
   // land inside it, so the water's edge is wherever the land rises out of it (never a cut square)
   for (const pl of way.pools || []) {
     let lo = Infinity; for (let a = 0; a < 16; a++) { const r = pl.r * 0.4 * (a % 2 ? 1 : 0.5); lo = Math.min(lo, heightAt(pl.x + r * Math.cos(a * 0.39), pl.y + r * Math.sin(a * 0.39))); }
-    const S = lo + 0.14, N = 10, step = (2 * pl.r) / N, rows = [];
-    for (let j = 0; j <= N; j++) { const row = []; for (let i = 0; i <= N; i++) {
-      const x = pl.x - pl.r + i * step, y = pl.y - pl.r + j * step, depth = Math.max(-1, Math.min(2, S - heightAt(x, y)));
-      row.push(p.pos.length / 3); p.pos.push(x, S - BASE, -y); p.depth.push(depth); p.flow.push(1, 0, 0.02); p.aux.push(0, 1, 1);
-    } rows.push(row); }
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) p.idx.push(rows[j][i], rows[j + 1][i], rows[j][i + 1], rows[j][i + 1], rows[j + 1][i], rows[j + 1][i + 1]);
+    // (Dec 21, his "square-cut water": a grid showed as a square wherever the land was flat) rings round the middle out
+    // to a wobbling rim, the water thinning to nothing at it, so each pool is a rounded, irregular puddle
+    const S = lo + 0.14, NR = 7, NA = 28, rows = [], seed = pl.x * 0.37 + pl.y * 0.71;
+    const rim = (a) => pl.r * (0.78 + 0.14 * Math.sin(a * 2 + seed) + 0.09 * Math.sin(a * 3.7 - seed * 1.3) + 0.06 * Math.sin(a * 6.1 + seed * 0.4));
+    const centre = p.pos.length / 3, d0 = Math.max(-1, Math.min(2, S - heightAt(pl.x, pl.y)));
+    p.pos.push(pl.x, S - BASE, -pl.y); p.depth.push(Math.min(d0, 0.14)); p.flow.push(1, 0, 0.02); p.aux.push(0, 1, 1);
+    for (let k = 1; k <= NR; k++) { const row = [];
+      for (let a = 0; a < NA; a++) { const ang = a / NA * Math.PI * 2, t = k / NR, rr = rim(ang) * t, x = pl.x + rr * Math.cos(ang), y = pl.y + rr * Math.sin(ang);
+        const bowl = 0.14 * (1 - t * t) - 0.004 * t;                 // thins to nothing at the rim
+        const depth = Math.max(-1, Math.min(S - heightAt(x, y), bowl));
+        row.push(p.pos.length / 3); p.pos.push(x, S - BASE, -y); p.depth.push(depth); p.flow.push(1, 0, 0.02); p.aux.push(0, 1, 1); }
+      rows.push(row); }
+    for (let a = 0; a < NA; a++) p.idx.push(centre, rows[0][(a + 1) % NA], rows[0][a]);
+    for (let k = 0; k < NR - 1; k++) for (let a = 0; a < NA; a++) { const a1 = (a + 1) % NA;
+      p.idx.push(rows[k][a], rows[k][a1], rows[k + 1][a], rows[k][a1], rows[k + 1][a1], rows[k + 1][a]); }
   }
   return p;
 }

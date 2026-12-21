@@ -40,7 +40,7 @@ export const EDGE_RULES = {
 export const SETPIECES = [
   { from: 641, to: 762, kind: 'fence', gap: 3.0, market: true },
   { from: 762, to: 905, kind: 'fence', gap: 2.7, ditch: true },
-  { from: 905, to: 1150, kind: 'forest', gap: [2.8, 5.5] },
+  { from: 905, to: 1178, kind: 'forest', gap: [2.6, 4.2], noStones: true },
   { from: 3598, to: 3721, kind: 'fence', gap: 3.0, market: true },
 ];
 // the ditches behind the fence: how far the land is cut down at t metres behind the fence line, at s round the lap

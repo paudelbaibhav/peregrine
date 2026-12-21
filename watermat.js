@@ -24,7 +24,7 @@ export const WATER_COLOUR = {
   body: [0.030, 0.062, 0.055],   // linear: the colour light comes back from deep in the water (silty grey-green)
   absorb: [2.6, 1.6, 1.9],       // per metre, red goes first (Beer-Lambert)
   minAlpha: 0.10,                // even a few millimetres of water show a little of themselves
-  ripple: 0.30,                  // how strong the ripples tilt the surface
+  ripple: 0.50,                  // how strong the ripples tilt the surface
   pondRipple: 0.10,              // the pond: a light wind ripple
   cycle: 4.0,                    // s, flow-map cross-fade period
   foam: [0.80, 0.82, 0.80],      // white water's colour (linear: aerated water scatters nearly white)
@@ -97,7 +97,7 @@ float wCaustic(vec2 p, float t) {
     vec2 P = vec2(vWPos.x, -vWPos.z);                     // east, north (metres), as the physics' ground
     float still = vWAux.z;
     vec2 dir = vWFlow.xy / max(length(vWFlow.xy), 1e-4), perp = vec2(-dir.y, dir.x);
-    vec2 vel = dir * vWFlow.z;                             // m/s
+    vec2 vel = dir * vWFlow.z * 1.45;                      // m/s (Dec 21: shown a little quicker than it runs, his "fast, high river")
     float ph0 = fract(uTime / ${cyc}), ph1 = fract(uTime / ${cyc} + 0.5);
     float k = abs(0.5 - ph0) / 0.5;                        // which of the two slides to show (each hides its jump)
     float sc = mix(1.0, 0.45, still);
@@ -108,13 +108,13 @@ float wCaustic(vec2 p, float t) {
     float wFine = 1.0 - smoothstep(0.025, 0.09, wPx), wMid = 1.0 - smoothstep(0.08, 0.35, wPx);
     float white = vWAux.x;
     float strength = mix(${f(C.ripple)} * (0.6 + 0.6 * clamp(vWFlow.z / 1.5, 0.0, 1.3)) * (1.0 + 1.4 * white), ${f(C.pondRipple)}, still);
-    strength *= mix(1.0, 0.25, smoothstep(30.0, 250.0, far)) * mix(0.45, 1.0, wMid);
+    strength *= mix(1.0, 0.5, smoothstep(40.0, 300.0, far)) * mix(0.7, 1.0, wMid);
     // white water churns the surface: a fine, fast chop on top where it boils
     vec2 chop = vec2(wNoise(P * 3.1 - vel * uTime * 1.3) - 0.5, wNoise(P * 3.1 + 5.3 - vel * uTime * 1.3) - 0.5) * 1.6 * white * wFine;
     vec3 nW = normalize(vec3((r.x + chop.x) * strength, 1.0, -(r.y + chop.y) * strength));
     normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
     // white water: streaks in the flow's frame, moved with it by the same two slides
-    vec2 q0 = vec2(dot(P, perp), dot(P, dir) - vWFlow.z * ph0 * ${cyc}), q1 = vec2(dot(P, perp), dot(P, dir) - vWFlow.z * ph1 * ${cyc} + 13.7);
+    vec2 q0 = vec2(dot(P, perp), dot(P, dir) - vWFlow.z * 1.45 * ph0 * ${cyc}), q1 = vec2(dot(P, perp), dot(P, dir) - vWFlow.z * 1.45 * ph1 * ${cyc} + 13.7);
     float ft = mix(wFoamTex(q0, wFine), wFoamTex(q1, wFine), k);
     float thr = mix(0.92, 0.18, clamp(white, 0.0, 1.0));
     float shore = vWAux.y * (1.0 - smoothstep(0.03, 0.22, vWDepth));
@@ -124,7 +124,11 @@ float wCaustic(vec2 p, float t) {
     // how much of its own colour the water shows: light absorbed on the way down and back up, never under minAlpha
     wT = exp(-2.0 * vWDepth * vec3(${C.absorb.map(f).join(', ')}));
     wAlpha = max(${f(C.minAlpha)}, 1.0 - (wT.r + wT.g + wT.b) / 3.0);
-    wAlpha *= smoothstep(0.0008, 0.004, vWDepth);           // soft edge where it thins to nothing
+    // soft edge where it thins to nothing, ragged (Dec 21, his "no square-cut water"): where the sheet over the road
+    // runs out, it breaks up into tongues and puddles on the uneven surface instead of ending in a straight line
+    float wEdgeN = wNoise(P * 0.55 + 3.7) * 0.65 + wNoise(P * 1.9 - 1.3) * 0.35;
+    float wEdge0 = 0.0008 + 0.0085 * wEdgeN * (1.0 - smoothstep(0.02, 0.05, vWDepth));
+    wAlpha *= smoothstep(wEdge0, wEdge0 + 0.0025, vWDepth);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${C.foam.map(f).join(', ')}), wFoam);
     wAlpha = max(wAlpha, wFoam * 0.92);
     roughnessFactor = mix(mix(roughnessFactor, 0.025, still), 0.55, wFoam);
@@ -145,7 +149,7 @@ float wCaustic(vec2 p, float t) {
   gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
 #endif`);
   };
-  m.customProgramCacheKey = () => 'peregrine-water-3';
+  m.customProgramCacheKey = () => 'peregrine-water-4';
   m.userData.uniforms = uniforms;
   return m;
 }

@@ -26,7 +26,7 @@ import { riverPath } from './trackmesh.js';
 // the pond sits inside the loop, sized to the room there (the mountain road climbs past 50-80 m further in).
 export const WATERWAY = {
   dir: -1,                                                 // +1: the old way (falls inside the loop); -1: flipped (falls to the right)
-  Q: 38,                                                   // m^3/s: high water (his "fast, high-flowing river")
+  Q: 52,                                                   // m^3/s: high water (his "fast, high-flowing river")
   upper: { slope: 0.016, from: -235, half: 7.5, depth: 1.4, ramp: 75 },   // the stream on its shelf; springs at `from`, the shelf rising over `ramp` m
   fall: { u: -44, drop: 10, width: 17 },                    // the lip (u), its height over the pool, the sheet's width
   pool: { u: -35, r: 12, depth: 3.4 },                     // the plunge pool: centre, radius, depth in the middle
@@ -36,7 +36,7 @@ export const WATERWAY = {
   pond: { u0: 60, u1: 182, half: 31, depth: 3.0, field: 18, fade: 20, from: 46 },
   outlet: { u1: 197 },
   bank: 0.25,                                              // land rise per metre beyond a channel's edge
-  keepPool: [11, 22],                                      // m off a road's boundary where the pool's shaping fades in (the rest: 22-40)
+  keepPool: [3.5, 10],                                      // m off a road's boundary where the pool's shaping fades in (the rest: 22-40)
 };
 
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -135,6 +135,9 @@ export function makeWaterway(track) {
     if (u < W.fall.u) white = 0.12 + 0.3 * sm(W.fall.u - 6, W.fall.u, u);                     // a rocky stream, frothing at the lip
     else if (u < -14) { const r = Math.hypot(u - (W.fall.u + 4.5), d); white = 0.95 * Math.exp(-r / 9) + 0.25 * Math.exp(-Math.max(0, u - W.fall.u) / 30); v *= 1 + 1.8 * Math.exp(-r / 7); }
     else if (u > 14 && u < W.pond.u0) { white = 0.8 * Math.exp(-(u - 14) / 16); v *= 1 + 1.2 * Math.exp(-(u - 14) / 20); }
+    // Dec 21 (his drive: "the river is not flowing at all"): the reach and the channel are never glassy: a run of
+    // broken water all the way, thicker in mid-stream and where it is quick, so the streaks show it moving
+    if (u >= -40 && u < W.pond.u0) { const mid = Math.exp(-((d / Math.max(4, channel(u).half * 0.7)) ** 2)); white = Math.max(white, 0.16 + 0.22 * mid); v *= 1 + 0.25 * mid; }
     if (u >= W.pond.u0 - 8 && u <= W.pond.u1 + 4) {          // the pond: the inflow's jet fanning out, slow everywhere else
       const jet = Math.exp(-((d / (8 + 0.25 * Math.max(0, u - W.pond.u0))) ** 2)) * Math.exp(-Math.max(0, u - W.pond.u0) / 45);
       const out = Math.exp(-((d / 10) ** 2)) * sm(W.pond.u1 - 35, W.pond.u1, u);
