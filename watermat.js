@@ -246,14 +246,16 @@ export async function loadWater({ scene, track, heightAt }) {
   const tex = await Promise.all(['./water/normal_a.webp', './water/normal_b.webp'].map((u) => loader.loadAsync(u)));
   for (const t of tex) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 16; }
   const mat = waterMaterial(tex);
-  const meshes = [buildCorridor(track), buildRiver(track, heightAt)].map((p) => {
+  // (Dec 21, his call: no road or bridge at the crossing; the car drives through the river itself, so there is no
+  // separate sheet of water on the road any more, only the river, one body from the falls to the pond)
+  const meshes = [buildRiver(track, heightAt)].map((p) => {
     const mesh = new THREE.Mesh(geometryOf(p), mat);
     mesh.name = p.name; mesh.renderOrder = 2; mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
   });
   const falls = buildFalls(track), fallMats = [fallMaterial(0), fallMaterial(1), fallMaterial(2)];
-  [falls.sheet, falls.veil, falls.curtain].forEach((s, i) => {
+  [falls.sheet, falls.veil].forEach((s, i) => {
     const mesh = new THREE.Mesh(sheetGeometry(s), fallMats[i]);
     mesh.name = s.name; mesh.renderOrder = 3 + i; mesh.receiveShadow = true;
     scene.add(mesh); meshes.push(mesh);

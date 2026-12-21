@@ -31,6 +31,8 @@ export const EDGE_KINDS = ['rail', 'retain', 'parapet', 'drystone', 'gabion', 'b
 // (kind ids 6-8 are the banner's faces; the temple square's platform is kind 9)
 export const PLATFORM_KIND = 9;
 // the boundary plan's grey shapes (step 2): kind ids 10 and up, in this order
+// the river crossing (Dec 21): no road surface drawn within `half` m of the river's line, a ragged `rag` m end on each bank
+export const FORD_OPEN = { half: 17, rag: 4 };
 export const GREY_KINDS = ['rock', 'outcrop', 'terrace', 'riverbank', 'boulders', 'pen', 'forest'];
 // kinds drawn by the rock kit's placed boulders instead of a swept shape (edgekit.js KIT)
 export const KIT_KINDS = new Set(['boulders', 'forest', 'riverbank']);
@@ -167,7 +169,9 @@ export function roadPlan(track, heightAt, houses = null) {
   // the old wooden bridge at the river (Dec 21): its own railing stands at the barrier line there (waterbridge.js), so
   // the gabions give way to it; the barrier the car meets is the same (leftWas/rightWas, track.js)
   const left = L.map(toBanner), right = R.map(toBanner);
-  if (track.river) for (let rel = -BRIDGE.half - 1; rel <= BRIDGE.half + 1; rel++) { const i = (track.river.i + rel + n) % n; left[i] = right[i] = 'bridge'; }
+  // (Dec 21, his call: the bridge is gone, the car drives through the river: nothing stands at the barrier line across
+  // the water, so no straight border runs along it)
+  if (track.river) for (let rel = -FORD_OPEN.half - 1; rel <= FORD_OPEN.half + 1; rel++) { const i = (track.river.i + rel + n) % n; left[i] = right[i] = 'bridge'; }
   return { w, left, right, leftWas: L, rightWas: R };
 }
 

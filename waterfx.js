@@ -9,7 +9,7 @@
 //   mist     big soft cards drifting off downstream and rising slowly, thinning out
 //   rings    foam rings spreading on the pool
 // Rates scale with the water falling (Q) and its impact speed; the bridge's spill throws far less (its drop is 0.4 m).
-export const WATER_FX = { near: 450, bridgeNear: 220, drops: 110, sheets: 26, spume: 7, mist: 14, rings: 5, spill: 18 };
+export const WATER_FX = { near: 450, bridgeNear: 220, drops: 110, sheets: 26, spume: 7, mist: 14, rings: 5, spill: 0 };   // (spill: no bridge any more, Dec 21)
 
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 

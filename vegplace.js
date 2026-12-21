@@ -25,7 +25,8 @@ export const FAR_LIMIT = 900;
 // close the view and stand as the barrier, right up to the river, where it thins out again before the mountain.
 // Metres round the lap: young trees from `from`, full jungle from `full`, thinning from `thin`, gone into the river's
 // own woods by `to`. In the jungle the trees come right up to the line of the forest edge (edges.js SETPIECES).
-export const JUNGLE = { from: 690, full: 905, thin: 1120, to: 1230, density: 1.25, clear: 2.4, young: 0.55 };
+export const UNDER = { spacing: 2.6, density: 0.85, clear: 1.6 };   // the jungle's undergrowth (Dec 21)
+export const JUNGLE = { from: 690, full: 905, thin: 1120, to: 1230, density: 1.6, clear: 2.4, young: 0.55 };
 export function jungleAt(s) {
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   return sm(JUNGLE.from, JUNGLE.full, s) * (1 - sm(JUNGLE.thin, JUNGLE.to, s));
@@ -130,7 +131,7 @@ export function splatSampler(meta, pixA, pixB) {
 // trees are what you see at the edge (edgekit.js puts no stones there). Worked out once per track, kept by cell.
 export const EDGE_ROW = { spacing: [2.4, 3.6], back: [1.1, 2.0] };
 const rowCache = new WeakMap();
-function edgeRow(track) {
+export function edgeRow(track) {
   if (rowCache.has(track)) return rowCache.get(track);
   const P = track.points, n = P.length, byCell = new Map();
   for (const side of [1, -1]) {
@@ -196,6 +197,31 @@ export function cellTrees(world, ci, cj, seed = 1) {
     // past the gate the trees are young (smaller), growing to full size as the jungle closes in
     const young = road.section === 'river' && road.p && road.p.s < JUNGLE.full + 60 ? JUNGLE.young + (1 - JUNGLE.young) * smooth(JUNGLE.from, JUNGLE.full + 60, road.p.s) : 1;
     out.push({ x, y, z: h(x, y), yaw, scale: (kind === 'bush' ? 0.7 + 0.5 * (sc - 0.7) / 0.6 : sc) * young, kind, v: Math.floor(vr * list.length) });
+  }
+  // Dec 21 (his drive: "many trees, not a jungle; make it hard to see through"): in the jungle a second, crowded
+  // storey under and between the trees: bushes and young trees on a grid twice as fine, of mixed sizes, packed
+  // closest at the road's edge where the view goes in, so the forest reads as one mass of leaves you can't see through
+  {
+    const cr = world.road((ci + 0.5) * CELL, (cj + 0.5) * CELL);
+    const jc = cr.section === 'river' && cr.p ? jungleAt(cr.p.s) : 0;
+    if (jc > 0.1 && world.variants.bush && world.variants.bush.length) {
+      const R2 = rng(hash2(ci, cj, seed + 101)), m = CELL / UNDER.spacing;
+      for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) {
+        const x = ci * CELL + (a + 0.1 + 0.8 * R2()) * UNDER.spacing, y = cj * CELL + (b + 0.1 + 0.8 * R2()) * UNDER.spacing;
+        const roll = R2(), pick = R2(), sc = R2(), vr = R2(), yaw = R2() * 6.283;
+        if (world.inHouse && world.inHouse(x, y)) continue;
+        const road = world.road(x, y); if (road.section !== 'river' || !road.p) continue;
+        const jg = jungleAt(road.p.s); if (jg < 0.1) continue;
+        if (pastWall(road) < 0.6) continue;
+        const g = world.ground(x, y); if (!g || g.wet > 0.4 || g.gravel > 0.4) continue;
+        const nearEdge = pastWall(road) < 10 ? 1.25 : 1.0;
+        if (roll >= UNDER.density * jg * nearEdge) continue;
+        const kind = pick < 0.72 ? 'bush' : 'broad', list = world.variants[kind]; if (!list || !list.length) continue;
+        if (road.edge < clearFor(road, kind)) continue;
+        const scale = kind === 'bush' ? 0.75 + 0.9 * sc : 0.35 + 0.35 * sc;   // shrubs of every size, saplings under the canopy
+        out.push({ x, y, z: world.heightAt(x, y), yaw, scale, kind, v: Math.floor(vr * list.length), under: true });
+      }
+    }
   }
   return out;
 }

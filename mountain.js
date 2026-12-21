@@ -5,7 +5,7 @@
 // stones round the water. Returns pieces as edgekit.js placeKit does: { model, x, y, z (foot, sunk), yaw, sx, sy, sz }.
 import { MOUNTAIN } from './edges.js';
 
-export const MOUNTAIN_ROCKS = { pillarEvery: [45, 90], pillarH: [6, 11], slide: { from: 1560, to: 2100, width: 26, depth: 42, n: 46 } };
+export const MOUNTAIN_ROCKS = { pillarEvery: [45, 90], pillarH: [6, 11], slide: { on: false, from: 1560, to: 2100, width: 26, depth: 42, n: 46 } };
 
 export function mountainRocks(track, rocks, height) {
   const P = track.points, n = P.length, out = [];
@@ -63,7 +63,7 @@ export function mountainRocks(track, rocks, height) {
     if (!best || j - i > best.len) best = { i, len: j - i, sd: wallSide(q) };
     i = j;
   }
-  if (best && best.len > 40) {
+  if (best && best.len > 40 && MOUNTAIN_ROCKS.slide.on) {   // (Dec 21, his call: the landslide's boulders are gone)
     const mid = P[best.i + Math.floor(best.len / 2)];
     for (let c = 0; c < S.n; c++) {
       const t = 3 + S.depth * Math.pow(rnd(0, 1), 1.4), along = (rnd(-0.5, 0.5)) * S.width * (0.5 + t / S.depth);

@@ -5,6 +5,7 @@
 // line and the next one overlaps it, so the line you hit is always a stone you see, never a gap between two.
 import { BOUNDARY_H, SETPIECES } from './edges.js';
 import { locate, wallOf } from './track.js';
+import { FORD_OPEN } from './road.js';
 
 // per kind: the stones' height (times BOUNDARY_H), how much it varies, and what else stands in the line
 export const KIT = {
@@ -30,7 +31,11 @@ export function placeKit(track, rocks, height) {
     const B = P.map((q) => { const o = side > 0 ? q.wallL : q.wallR; return [q.x - Math.sin(q.heading) * side * o, q.y + Math.cos(q.heading) * side * o]; });
     let left = 0, k = 0;              // left: metres of line still to pass before the next stone
     for (let i = 0; i < n; i++) {
-      const q = P[i], kind = side > 0 ? q.edgeL : q.edgeR, K = KIT[kind];
+      const q = P[i];
+      // (Dec 21, his call: no bridge, the car drives through the river) the barrier line across the water is a line
+      // of big river boulders standing in the stream, nothing else, so no invisible wall in the river
+      let rel = track.river ? i - track.river.i : 1e9; if (rel > n / 2) rel -= n; if (rel < -n / 2) rel += n;
+      const kind = Math.abs(rel) <= FORD_OPEN.half + 1 ? 'riverbank' : side > 0 ? q.edgeL : q.edgeR, K = KIT[kind];
       if (kind === 'forest' && SETPIECES.some((sp) => sp.noStones && q.s >= sp.from && q.s < sp.to)) continue;   // (Dec 21: the jungle's trees are its edge, no stones)
       if (!K) { left = 0; continue; }
       const a = B[i], b = B[(i + 1) % n], seg = Math.hypot(b[0] - a[0], b[1] - a[1]);

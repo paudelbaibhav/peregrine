@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { packedArrays } from './texarray.js';
 import { loadEdgeTextures, EK_GLSL } from './edgekitmat.js';
-import { ROAD_TEX, VARIANT_OF, TEX_EXT, TILE, EDGE_KINDS, POST, BANNER, roadPlan, buildRoadSurface, buildEdges } from './road.js';
+import { ROAD_TEX, VARIANT_OF, TEX_EXT, TILE, EDGE_KINDS, POST, BANNER, FORD_OPEN, roadPlan, buildRoadSurface, buildEdges } from './road.js';
 
 async function loadPixels(url, size) {
   const img = new Image();
@@ -65,6 +65,7 @@ function roadMaterial(tex, look) {
     rdTile: { value: ROAD_TEX.map((t) => TILE[t]) },
     rdLook: { value: look },     // x bump, y paint brightness, z wear, w debug
     rdPud: { value: new THREE.Vector4(1120, 1300, 1405, 1540) },   // m round the lap: the puddles before and after the crossing
+    rdOpen: { value: new THREE.Vector3(-1e6, 0, 0) },   // (Dec 21) the river crossing: no road drawn within y m of s = x, a ragged z m edge
   };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
@@ -82,11 +83,15 @@ varying vec2 vRdUv; varying vec4 vRdRoad; varying vec4 vRdSurf; varying vec3 vRd
 uniform highp sampler2DArray rdAlb, rdNrm, rdHao;
 uniform float rdTile[13];
 const int rdVar[13] = int[13](0, 1, 2, 3, 0, 0, 0, 1, 1, 2, 3, 3, 3);
-uniform vec4 rdLook, rdPud;
+uniform vec4 rdLook, rdPud; uniform vec3 rdOpen;
 float rdRough; vec3 rdN;
 ${COMMON}`)
       .replace('#include <map_fragment>', `
   float d = vRdUv.x, s = vRdUv.y, hw = vRdRoad.x, ad = abs(d);
+  // Dec 21 (his call): no road at the river crossing, the car drives through the river over its bed; the gravel ends
+  // in a ragged edge on each bank, never a straight line across
+  { float nz = pgNoise(vec2(d * 0.45, s * 0.3) + 2.0) * 0.6 + pgNoise(vec2(d * 1.3, s * 1.1)) * 0.4;
+    if (rdOpen.y > 0.0 && abs(s - rdOpen.x) < rdOpen.y - rdOpen.z * nz) discard; }
   float onRoad = 1.0 - smoothstep(hw - 0.02, hw + 0.02, ad);
   float k = pgNoise(vec2(d, s) * 0.13);
   vec4 w = vRdSurf;
@@ -188,7 +193,7 @@ ${COMMON}`)
     normal = normalize(T * rdN.x + B * rdN.y + normal * rdN.z);
   }`);
   };
-  m.customProgramCacheKey = () => 'peregrine-road-2';
+  m.customProgramCacheKey = () => 'peregrine-road-3';
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -341,6 +346,7 @@ export async function loadRoad({ scene, track, heightAt, houses = null, dir = '.
   g.setAttribute('rdTan', new THREE.Float32BufferAttribute(S.tan, 3));
   g.setIndex(S.idx); g.computeVertexNormals();
   const road = new THREE.Mesh(g, roadMaterial(rt, new THREE.Vector4(1.3, 1.0, 1.0, debug)));
+  if (track.river) road.material.userData.uniforms.rdOpen.value.set(track.points[track.river.i].s, FORD_OPEN.half, FORD_OPEN.rag);
   road.name = 'road-layer5'; road.receiveShadow = true;
   scene.add(road);
 

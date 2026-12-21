@@ -100,7 +100,9 @@ export function makeWaterway(track) {
   function surface(u) {
     if (u < W.fall.u) return lipLevel + W.upper.slope * (W.fall.u - u);
     if (u <= -14) return lerp(reachTop, level, sm(-40, -14, u));
-    if (u <= 14) return level;
+    if (u <= 10) return level;
+    // (Dec 21: no bridge, no step under it) a riffle carries the river down to the channel below the ford
+    if (u <= 26) return lerp(level, downTop - W.down.slope * (u - 14), sm(10, 26, u));
     if (u <= W.pond.u0) return downTop - W.down.slope * (u - 14);
     if (u <= W.pond.u1) return pondLevel;
     if (u <= W.outlet.u1) return lerp(pondLevel, outLevel, sm(W.pond.u1, W.outlet.u1, u) * 0.85 + (u - W.pond.u1) / (W.outlet.u1 - W.pond.u1) * 0.15);
@@ -134,7 +136,7 @@ export function makeWaterway(track) {
     let white = 0;
     if (u < W.fall.u) white = 0.12 + 0.3 * sm(W.fall.u - 6, W.fall.u, u);                     // a rocky stream, frothing at the lip
     else if (u < -14) { const r = Math.hypot(u - (W.fall.u + 4.5), d); white = 0.95 * Math.exp(-r / 9) + 0.25 * Math.exp(-Math.max(0, u - W.fall.u) / 30); v *= 1 + 1.8 * Math.exp(-r / 7); }
-    else if (u > 14 && u < W.pond.u0) { white = 0.8 * Math.exp(-(u - 14) / 16); v *= 1 + 1.2 * Math.exp(-(u - 14) / 20); }
+    else if (u > 8 && u < W.pond.u0) { const r = Math.exp(-(((u - 18) / 9) ** 2)); white = Math.max(0.75 * r, 0.6 * Math.exp(-Math.max(0, u - 18) / 18)); v *= 1 + 1.3 * r + 0.5 * Math.exp(-Math.max(0, u - 18) / 20); }   // the riffle below the ford
     // Dec 21 (his drive: "the river is not flowing at all"): the reach and the channel are never glassy: a run of
     // broken water all the way, thicker in mid-stream and where it is quick, so the streaks show it moving
     if (u >= -40 && u < W.pond.u0) { const mid = Math.exp(-((d / Math.max(4, channel(u).half * 0.7)) ** 2)); white = Math.max(white, 0.16 + 0.22 * mid); v *= 1 + 0.25 * mid; }

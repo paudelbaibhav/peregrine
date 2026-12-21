@@ -149,7 +149,8 @@ const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKi
 const rockWalls = ROAD5 && baked ? await loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, renderer }) : null;
 window.__rockWalls = rockWalls;
 // on the climb after the river (mountain.js)
-const rollers = edgeKit && track.ground ? createRollers({ track, height: track.ground.height, kit: edgeKit, BASE, THREE }) : null;
+// (Dec 21, his call: no rolling boulders; ?rollers=on brings them back)
+const rollers = edgeKit && track.ground && params.get('rollers') === 'on' ? createRollers({ track, height: track.ground.height, kit: edgeKit, BASE, THREE }) : null;
 if (rollers) scene.add(rollers.mesh);
 window.__road = road5;
 const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan, track, roadPlan: road5 ? road5.plan : null }) : null;
@@ -161,7 +162,7 @@ const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlan
 const water = ROAD5 && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt }) : null;
 window.__water = water;
 // the old wooden bridge at the crossing, half drowned (waterbridge.js): only looks, the car drives on the road as before
-const bridge = water ? await loadBridge({ scene, track }) : null;
+const bridge = water && params.get('bridge') === 'on' ? await loadBridge({ scene, track }) : null;   // (Dec 21: gone, his call; ?bridge=on shows it)
 window.__bridge = bridge;
 // curve signboards before the turns (signs.js), just outside the walls: nothing the car can hit; ?signs=off hides them
 const signs = computeSigns(track);

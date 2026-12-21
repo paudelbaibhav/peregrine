@@ -14,13 +14,13 @@
 // millions of blades choke a laptop; three.js forum, "Optimizing 3M instanced grass").
 import * as THREE from 'three';
 
-export const ROAD_CLEAR = 6, ROAD_FADE = 4, FAR = 80;
+export const ROAD_CLEAR = 1.2, ROAD_FADE = 1.8, FAR = 140;   // (Dec 21, his drive: "need more grass": right up to the shoulder, and further out)
 // Infinigen's tufts come out 0.2 m (small tufts) and 1.4-1.6 m (tussocks); dry mid-hill grass in November is mostly
 // 0.3-0.8 m clumps, so tufts are drawn bigger and tussocks smaller.
 const SIZE = [2.8, 3.2, 0.5, 0.45];
 const PATCHES = [                         // n x n clumps, spacing m, size boost, fade in/out by distance (m)
-  { n: 140, step: 0.42, boost: 1.0, from: 0, to: 30 },
-  { n: 200, step: 0.8, boost: 1.35, from: 26, to: FAR },
+  { n: 200, step: 0.32, boost: 1.0, from: 0, to: 30 },
+  { n: 370, step: 0.75, boost: 1.35, from: 26, to: FAR },
 ];
 
 function clumpGeometry() {

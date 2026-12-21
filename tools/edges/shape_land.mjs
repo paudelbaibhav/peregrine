@@ -7,6 +7,7 @@
 // Run after any terrain bake and after tools/edges/make_edge_plan.mjs:   node tools/edges/shape_land.mjs
 import fs from 'node:fs';
 import { makeTrack, verge } from '../../track.js';
+import { FORD_OPEN } from '../../road.js';
 import { BASE } from '../../trackmesh.js';
 import { makeGround } from '../../ground.js';
 import { makeWaterway } from '../../waterway.js';
@@ -184,6 +185,33 @@ for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
   if (now > out[k] + 1e-3) wUp++; else if (now < out[k] - 1e-3) wDown++;
   out[k] = now;
 }
+// the ford (Dec 21, his call: no road or bridge at the river; the car drives through the river over its bed): a bar of
+// gravel and stones under the drive line, a few centimetres under the road's own surface (the car's wheels ride on the
+// physics road there, track.js, so they sit on the bar), its edges wandering, falling off on both sides into the bed,
+// and the banks cut down within the river's reach so the water runs on across where the road was, one river
+let forded = 0;
+if (track.river) {
+  const RI = track.river.i, open = FORD_OPEN.half;
+  for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
+    const x = N.minX + i * N.step, y = N.minY + j * N.step;
+    const cx = Math.floor(x / H), cy = Math.floor(y / H); let best = -1, bd = Infinity;
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const k of hash.get((cx + a) + ',' + (cy + b)) || []) {
+      const d2 = (P[k].x - x) ** 2 + (P[k].y - y) ** 2; if (d2 < bd) { bd = d2; best = k; }
+    }
+    if (best < 0) continue;
+    let rel = best - RI; if (rel > n / 2) rel -= n; if (rel < -n / 2) rel += n;
+    if (Math.abs(rel) > open + 8) continue;
+    const q = P[best], d = -(x - q.x) * Math.sin(q.heading) + (y - q.y) * Math.cos(q.heading), ad = Math.abs(d), hw = q.width / 2;
+    if (ad > hw + 12) continue;
+    const wob = fbm(x * 0.3, y * 0.3), edgeH = q.h - d * Math.tan(q.bank) - BASE, barHalf = hw + 0.8 + 1.6 * wob;
+    const bar = edgeH - 0.05, k = j * N.nx + i;
+    const target = ad < barHalf ? bar : Math.min(out[k], bar - 0.5 * (ad - barHalf));
+    const w = 1 - smooth(open - 2, open + 7, Math.abs(rel));
+    const now = out[k] + (target - out[k]) * w;
+    if (Math.abs(now - out[k]) > 0.01) forded++;
+    out[k] = now;
+  }
+}
 fs.writeFileSync(dir + N.file, Buffer.from(out.buffer));
 fs.writeFileSync(dir + 'terrain.json', JSON.stringify(meta, null, 1));
-console.log(`guard: ${guarded} put back; valley drops: ${dropped} points cut; ditches: ${ditched} points cut; raised ${raised} land points (4 m grid), most ${most.toFixed(2)} m; water: ${wUp} raised, ${wDown} cut down; base kept in ${N.base}`);
+console.log(`ford: ${forded} points shaped; guard: ${guarded} put back; valley drops: ${dropped} points cut; ditches: ${ditched} points cut; raised ${raised} land points (4 m grid), most ${most.toFixed(2)} m; water: ${wUp} raised, ${wDown} cut down; base kept in ${N.base}`);

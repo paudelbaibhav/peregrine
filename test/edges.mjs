@@ -99,7 +99,7 @@ function drive(i, sgn, ang, kmh, secs, input = { throttle: 0.3, brake: 0, steer:
 {
   // (Dec 21: the mountain road now runs between rock walls and rails, so the spot is the first stretch from s 2000 on
   // where the right side opens onto land behind a boulder line)
-  let at0 = P.findIndex((q, i) => i >= 2000 && q.section !== 'city' && !q.ford && q.edgeR === 'boulders' && wallOf(q, -1) - q.width / 2 > 8
+  let at0 = P.findIndex((q, i) => i >= 2000 && q.section !== 'city' && !q.ford && q.edgeR === 'boulders' && wallOf(q, -1) - q.width / 2 > 4.5
     && [-12, -6, 6, 12].every((j) => P[(i + j + n) % n].edgeR === 'boulders'));
   if (at0 < 0) at0 = 2000;
   const r = drive(at0, -1, 25, 60, 6);
@@ -110,19 +110,24 @@ function drive(i, sgn, ang, kmh, secs, input = { throttle: 0.3, brake: 0, steer:
 {
   let best = null;
   for (let i = 650; i < 3700 && !best; i += 7) { const q = P[i]; if (q.section === 'city') continue;
-    for (const sgn of [1, -1]) { const d = sgn * (verge(q) + 4); if (Math.abs(d) > wallOf(q, sgn) - 3) continue;
-      const L = ground.sample(...at(q, d)), gl = Math.hypot(L.gx, L.gy); if (gl < 0.15 || gl > 0.4) continue;
+    for (const sgn of [1, -1]) { const d = sgn * (verge(q) + 1.0); if (Math.abs(d) > wallOf(q, sgn) - 1.0) continue;   // (Dec 21: open ground is narrower now)
+      const L = ground.sample(...at(q, d)), gl = Math.hypot(L.gx, L.gy); if (gl < 0.1 || gl > 0.45) continue;
       // the slope carries on downhill for 6 m (not one steep grid cell)
       const [x0, y0] = at(q, d); let ok = true;
-      for (const k of [2, 4, 6]) { const M = ground.sample(x0 - L.gx / gl * k, y0 - L.gy / gl * k); if (Math.hypot(M.gx, M.gy) < 0.12) ok = false; }
+      for (const k of [1.5, 3]) { const M = ground.sample(x0 - L.gx / gl * k, y0 - L.gy / gl * k); if (Math.hypot(M.gx, M.gy) < 0.08) ok = false; }
+      // and the way downhill stays on the open ground for 5 m (the car is not parked nose-on to the boundary)
+      for (const k of [2.5, 5]) { const xx = x0 - L.gx / gl * k, yy = y0 - L.gy / gl * k, lc = locate(track, xx, yy, i); if (Math.abs(lc.d) > wallOf(P[lc.a], Math.sign(lc.d) || 1) - 0.5 || Math.abs(lc.d) < P[lc.a].width / 2 + 0.6) ok = false; }
       if (ok) { best = { i, d, L }; break; } } }
   if (!best) check('the land\'s slope pulls a parked car downhill', false, 'no sloping open ground found');
   else {
     const q = P[best.i], car = createCar(spec); [car.x, car.y] = at(q, best.d); car.yaw = Math.atan2(-best.L.gy, -best.L.gx); car.mode = 'manual';
     const st = { hint: best.i }; const z0 = groundAt(track, locate(track, car.x, car.y, best.i)).height;
-    for (let k = 0; k < 240 * 3; k++) trackStep(track, car, { throttle: 0, brake: 0, steer: 0, handbrake: false }, DT, st);
+    // (Dec 21: the open ground is a few metres wide now, so the car meets the boundary soon: it must pick up speed
+    // down the slope before it does)
+    let vMax = 0;
+    for (let k = 0; k < 240 * 3; k++) { trackStep(track, car, { throttle: 0, brake: 0, steer: 0, handbrake: false }, DT, st); vMax = Math.max(vMax, Math.hypot(car.vx, car.vy)); }
     const z1 = groundAt(track, locate(track, car.x, car.y, st.hint)).height;
-    check('the land\'s slope pulls a parked car downhill', z1 < z0 - 0.3, `${(Math.atan(Math.hypot(best.L.gx, best.L.gy)) * 180 / Math.PI).toFixed(0)} deg slope: rolled ${(z0 - z1).toFixed(2)} m down in 3 s`);
+    check('the land\'s slope pulls a parked car downhill', vMax > 0.4 && z1 < z0, `${(Math.atan(Math.hypot(best.L.gx, best.L.gy)) * 180 / Math.PI).toFixed(0)} deg slope: rolled ${(z0 - z1).toFixed(2)} m down, ${vMax.toFixed(2)} m/s at most`);
   }
 }
 // 338. the land is slow: the same throttle covers less ground off the road than on it (loose and rough)
@@ -154,6 +159,26 @@ function drive(i, sgn, ang, kmh, secs, input = { throttle: 0.3, brake: 0, steer:
       if (!bySide[side].some((p) => Math.hypot(p.x - x, p.y - y) < Math.max(rocks[p.model].size[0], rocks[p.model].size[1]) * p.sx * 0.75)) uncovered++; }
   }
   for (const p of stones) { const loc = locate(track, p.x, p.y, p.i); if (Math.abs(loc.d) < wallOf(P[loc.a], p.side) - 0.05) inFront++; }
+  // 340. (Dec 21, his drive: "find all the invisible wall spots") the whole lap, both sides, every 2 m: the line the
+  // car stops at has something you can see standing on it, within 1.5 m: a swept wall or rail (road.js), a stone
+  // (edgekit.js), a rock wall (rockwall.js), a wooden fence, or the jungle's row of trees (vegplace.js)
+  {
+    const { roadPlan, PROFILES, FORD_OPEN } = await import('../road.js');
+    const { isRockWall } = await import('../rockwall.js');
+    const { edgeRow } = await import('../vegplace.js');
+    const rp = roadPlan(track, ground.height), rows = [...edgeRow(track).values()].flat();
+    const bad = [];
+    for (const side of [1, -1]) for (let i = 0; i < n; i += 2) {
+      const q = P[i]; if (q.section === 'city') continue;
+      const drawn = (side > 0 ? rp.left : rp.right)[i], [x, y] = at(q, side * wallOf(q, side));
+      const near = (L, r) => L.some((p) => Math.hypot(p.x - x, p.y - y) < r);
+      const ok = (PROFILES[drawn] && drawn !== 'bridge') || drawn === 'fence' || isRockWall(q, side)
+        || near(bySide[side], 2.5) || near(rows, 4.0);
+      if (!ok) bad.push(`${Math.round(q.s)}${side > 0 ? 'L' : 'R'} ${drawn}`);
+    }
+    check('no invisible wall: something you can see stands on every metre of the boundary', bad.length === 0,
+      `${bad.length} spots with nothing on the line${bad.length ? ': ' + bad.slice(0, 8).join(', ') : ''}`);
+  }
   check('a stone on every metre of the boulder lines', uncovered <= need * 0.01 && inFront === 0, `${stones.length} stones, ${uncovered} of ${need} spots without one, ${inFront} standing in front of the line`);
 }
 console.log(`\nedges: ${fails ? fails + ' failed' : 'all passed'}`);

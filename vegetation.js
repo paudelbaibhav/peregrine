@@ -18,7 +18,7 @@ import { LOOK } from './light.js';
 import { makeGrass } from './grass.js';
 
 export { NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R };
-const MAXN = { close: 1500, mid: 2200, card: 2800, far: 16000 };   // (Dec 21: about twice the trees, and the jungle)     // per tree variant
+const MAXN = { close: 3000, mid: 9000, card: 9000, far: 24000 };   // (Dec 21: full trees out to 150 m, the jungle's undergrowth)   // (Dec 21: about twice the trees, and the jungle)     // per tree variant
 
 // The dissolve between a full tree and its card: each instance carries pgFade = (full share, card limit).
 // A full tree keeps a pixel where a fixed screen pattern is below its full share; a card keeps the pixels where
@@ -45,8 +45,13 @@ function addDither(sh, card) {
   #ifdef USE_INSTANCING
   { vec3 pgRoot = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float pgS = length((instanceMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
     vec2 sw = pgSway(pgRoot, transformed.y * pgS, 0.0) / max(pgS, 0.2);
-    #ifdef USE_MAP
-    sw += 0.025 * vec2(sin(pgWindT * 7.0 + transformed.x * 3.1 + transformed.y * 2.3), cos(pgWindT * 6.1 + transformed.z * 2.7)) * clamp(transformed.y * pgS / 6.0, 0.0, 1.0) / max(pgS, 0.2);
+    #ifdef PG_LEAF
+    // leaves: each card flutters on its own (phase from where it hangs), branches nod slower, more at the crown's rim
+    { float pgPh = dot(transformed, vec3(3.1, 2.3, 2.7)) + dot(pgRoot.xz, vec2(0.37, 0.53));
+      float pgRim = clamp(length(transformed.xz) * pgS / 3.0, 0.3, 1.4), pgUp = clamp(transformed.y * pgS / 5.0, 0.2, 1.0);
+      vec3 fl = vec3(sin(pgWindT * 9.0 + pgPh), 0.6 * sin(pgWindT * 11.0 + pgPh * 1.3), cos(pgWindT * 7.7 + pgPh * 0.7)) * 0.07
+              + vec3(sin(pgWindT * 2.6 + pgPh * 0.21), 0.0, cos(pgWindT * 2.2 + pgPh * 0.17)) * 0.12;
+      transformed += fl * pgRim * pgUp / max(pgS, 0.2); }
     #endif
     transformed.xz += sw; }
   #endif`);
@@ -171,7 +176,7 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
       const m = o.material;
       if (leaf) {
         m.alphaTest = 0.5; m.transparent = false; m.side = THREE.DoubleSide; m.color.setRGB(...(v.tint || [1, 1, 1]));
-        m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addLeafLight(sh); addDither(sh, false); };
+        m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addLeafLight(sh); sh.vertexShader = '#define PG_LEAF\n' + sh.vertexShader; addDither(sh, false); };
         m.customProgramCacheKey = () => 'pg-leaf-dither';
       } else {
         m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addDither(sh, false); };

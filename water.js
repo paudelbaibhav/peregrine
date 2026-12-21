@@ -130,10 +130,15 @@ export function buildRiver(track, heightAt) {
   for (let u = W.fall.u - 4; u <= W.fall.u + 0.01; u += 0.5) upper.push(u);
   strip(upper, (u) => way.surface(Math.min(u, W.fall.u - 0.01)) + lipDrawdown(way, u));
   // below the fall to the bridge (the sheet hides the join), and from under the bridge away to the end of the river
+  // (Dec 21: no bridge and no road water any more, so one strip runs from under the fall, across the ford, to the
+  // pond and the outlet: no gap where the road crossed)
   const lower = [], below = [];
-  for (let u = W.fall.u + 1.0; u <= -L.half - 0.5; u += L.step) lower.push(u);
-  for (let u = L.half + 0.5; u <= Math.min(950, W.outlet.u1 + (W.dir < 0 ? 4 : 670)); u += L.step) below.push(u);
-  strip(lower, (u) => way.surface(u));
+  for (let u = W.fall.u + 1.0; u <= Math.min(950, W.outlet.u1 + (W.dir < 0 ? 4 : 670)); u += L.step) lower.push(u);
+  // (Dec 21, his call: drive straight through the river) at the ford the river runs a hand's depth over the gravel
+  // bar the car rolls on, so it reads as one river flowing across the track, not a wet patch between two pools.
+  // Looks only: the physics' water at the ford stays as it was (track.js BRIDGE).
+  const fordRise = (u) => FORD_LOOK.rise * sm((u + 55) / 35) * (1 - sm((u - 10) / 16));
+  strip(lower, (u) => way.surface(u) + fordRise(u));
   strip(below, (u) => way.surface(u));
   // the shallow pools beside the crossing (waterway.js pools): a small grid each, its surface 14 cm over the lowest
   // land inside it, so the water's edge is wherever the land rises out of it (never a cut square)
@@ -217,6 +222,7 @@ export function buildFalls(track) {
 }
 
 // ---------------------------------------------------------------- the old wooden bridge (drawn by waterbridge.js)
+export const FORD_LOOK = { rise: 0.2 };
 export const BRIDGE_LOOK = { plank: 0.24, gap: 0.014, thick: 0.07, seg: 4.4, overhang: 0.35, post: 0.2, postEvery: 2.3, postH: 1.0, railH: 0.82,
   pierEvery: 3.6, pierDown: 2.4, tile: 1.6 };
 

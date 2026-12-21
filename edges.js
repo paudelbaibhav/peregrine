@@ -23,8 +23,8 @@ export const EDGE_RULES = {
   rise: { at10: 4, at15: 6 },                    // a rise steeper than this is a cut face
   bank: { at25: 2.5, toe: 1.5 },                 // a gentle rise: open ground to where it is `toe` m up
   railGap: 1.0, rockGap: 2.0, minGap: 2.6,       // m past the road edge: rail, cut face (drain + shoulder), least open ground (the shoulder)
-  open: [12, 22],                                // m of open ground past the edge on flat land (varies by plot)
-  falls: [10, 16],                               // ... on land that falls away gently
+  open: [4.5, 7.5],                              // m of open ground past the edge on flat land (Dec 21, his drive: was 12-22, an empty run-off with the boundary far off read as an invisible wall)
+  falls: [4.5, 7],                               // ... on land that falls away gently
   plot: 34,                                      // m of road per plot (one depth per plot)
   keep: 4,                                       // m a boundary keeps nearer its own road than any other part of the lap
   river: 8,                                      // m a boundary keeps from the river's centre line (the bank, not the water)
@@ -124,6 +124,7 @@ export function makeEdgePlan(track, height, river = []) {
       } else if (r25 > R.bank.at25) {
         gap = R.look.find((t) => rel(t) > R.bank.toe) ?? 25;
         kind = q.section === 'river' ? 'terrace' : 'outcrop';
+        gap = Math.min(gap, 7.5);                          // (Dec 21: never far off across bare ground)
         h = Math.max(1.2, Math.min(4, rel(gap + 8) - rel(gap)));
       } else if (r25 < -2.5 || r40 < -5) {
         gap = R.falls[0] + (R.falls[1] - R.falls[0]) * noise; kind = 'boulders';

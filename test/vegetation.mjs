@@ -51,7 +51,7 @@ for (const t of all) {
   let bd = Infinity, w = 0;
   for (const p of track.points) { const d = (p.x - t.x) ** 2 + (p.y - t.y) ** 2; if (d < bd) { bd = d; w = p.width; } }
   const edge = Math.sqrt(bd) - w / 2, need = clearFor(world.road(t.x, t.y), t.kind);   // (the jungle and the forest edge stand closer, Dec 21)
-  if (edge < need - 0.5) bad++;
+  if (edge < need - 0.5) { bad++; if (process.env.WHERE) console.log(t.kind, t.row ? "row" : t.under ? "under" : "", (edge - need).toFixed(1), world.road(t.x, t.y).p?.s?.toFixed(0)); }
   worst = Math.min(worst, edge - need);
 }
 check('nothing on the road or in the clear band', bad === 0, `${bad} too close; closest ${worst.toFixed(1)} m past its band`);
@@ -77,7 +77,7 @@ check('same trees every lap', a === b);
 // not a jungle: trees per hectare by part of the lap, counted in the band 15-150 m from the road
 const perHa = {};
 for (const sec of ['mountain', 'river', 'city']) {
-  const ts = all.filter((t) => { const r = world.road(t.x, t.y); return r.section === sec && r.edge > 15 && r.edge < 150; });
+  const ts = all.filter((t) => { const r = world.road(t.x, t.y); return !t.under && r.section === sec && r.edge > 15 && r.edge < 150; });   // (trees: the jungle's undergrowth, Dec 21, is counted below)
   perHa[sec] = ts.length;
 }
 // band area by sampling
@@ -90,7 +90,7 @@ for (let x = B.minX; x < B.maxX; x += 10) for (let y = B.minY; y < B.maxY; y += 
 const dens = Object.fromEntries(Object.keys(area).map((k) => [k, perHa[k] / Math.max(area[k], 1e-6)]));
 check('mountain has woods but no jungle', dens.mountain > 20 && dens.mountain < 160, `${dens.mountain.toFixed(0)} trees/ha (dense forest is 400+)`);
 check('city is mostly open', dens.city < 30, `${dens.city.toFixed(0)} trees/ha`);
-check('river side: the jungle past the gate (Dec 21), thinner by the water', dens.river > 60 && dens.river < 400, `${dens.river.toFixed(0)} trees/ha`);
+check('river side: the jungle past the gate (Dec 21), thinner by the water', dens.river > 60 && dens.river < 600, `${dens.river.toFixed(0)} trees/ha`);
 
 // ---- stones and pebbles (layer 4c)
 if (fs.existsSync(root + 'vegetation/rocks.json')) {

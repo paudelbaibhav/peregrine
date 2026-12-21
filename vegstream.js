@@ -21,14 +21,14 @@
 //  - cards thin out over the last FAR_FADE metres, so cells coming into range don't pop in either.
 import { CELL, cellTrees, cellRocks, cellPebbles } from './vegplace.js';
 
-export const NEAR = 90;           // m, full trees inside this (as before the fix)
-export const HYST = 10;           // m, a full tree turns back into a card only past NEAR + HYST (no flicker on the line)
-export const FADE_T = 0.35;       // s, how long a tree takes to dissolve from card to full tree or back
+export const NEAR = 150;          // m, full trees inside this (as before the fix)
+export const HYST = 30;           // m, a full tree turns back into a card only past NEAR + HYST (no flicker on the line)
+export const FADE_T = 0.8;        // s, how long a tree takes to dissolve from card to full tree or back
 export const FADE = HYST;         // m, the band where a tree can be either
 export const FAR = 880;           // m, no tree drawn past this (Dec 21: 650 -> 880, the hillsides stay wooded to the far ridge)
 export const FAR_FADE = 60;       // m, cards thin out over the last part of their range (short, so the woods keep their density)
 export const STEP = 24;           // m of travel between rebuilds of the far set
-export const DYN_R = NEAR + HYST + STEP + 30;  // m from the last rebuild: trees checked every frame (room to finish a dissolve)
+export const DYN_R = NEAR + HYST + STEP + 60;  // m from the last rebuild: trees checked every frame (room to finish a dissolve)
 export const SHADOW_R = 70;       // m, full trees nearer than this cast sun shadows
 export const SHADOW_KEEP = 12;    // m, full trees this close are always kept
 export const SHADOW_MAX = 60;     // m, longest tree shadow looked for (a low sun)
