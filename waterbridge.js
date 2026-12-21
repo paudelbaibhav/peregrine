@@ -21,7 +21,7 @@ export async function loadBridge({ scene, track, dir = './houses/tex/' }) {
   geo.setIndex(g.idx); geo.computeBoundingSphere();
   const loader = new THREE.TextureLoader();
   const [alb, nrm] = await Promise.all([loader.loadAsync(dir + 'planks_albedo.webp'), loader.loadAsync(dir + 'planks_normal.webp')]);
-  for (const t of [alb, nrm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; }
+  for (const t of [alb, nrm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; t.colorSpace = THREE.NoColorSpace; }
   const level = (track.river.level ?? track.points[track.river.i].h) - BASE;
   const mesh = new THREE.Mesh(geo, bridgeMaterial(alb, nrm, level));
   mesh.name = 'bridge-deck'; mesh.castShadow = true; mesh.receiveShadow = true;

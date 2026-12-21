@@ -62,3 +62,10 @@ farms keep out of the water and the meadow (main.js, fill.js).
 Already in the repo and used: worn_planks (bridge), the boulders, the grounds. If he wants more: Poly Haven
 `river_small_rocks` (riverbed under clear water) and `brown_mud_leaves_01` (pond edge), both CC0 at 4K; packed at 2048
 the same way as the grounds.
+
+## Dec 21: the crossing rebuilt
+
+- The river frame is flipped (`WATERWAY.dir = -1`): it flows from the waterfall (moved closer, on the right, behind a
+  wooden fence) past the road to the pond on the left. Water raised so the river runs over the old bridge's deck
+  (kept at 12 mm deep for the 0.2 g rule), 9 shallow pools and more stones in the reach, wet dark rocks in the spray
+  (`edgekitmat.js`), puddles in the road's ruts on the wet stretches (`roadmat.js`).

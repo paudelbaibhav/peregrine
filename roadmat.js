@@ -34,7 +34,7 @@ async function arrayTexture(urls, size) {
   t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 8;
+  t.generateMipmaps = true; t.anisotropy = 16;
   t.needsUpdate = true;
   return t;
 }
@@ -64,6 +64,7 @@ function roadMaterial(tex, look) {
     rdAlb: { value: tex.alb }, rdNrm: { value: tex.nrm }, rdHao: { value: tex.hao },
     rdTile: { value: ROAD_TEX.map((t) => TILE[t]) },
     rdLook: { value: look },     // x bump, y paint brightness, z wear, w debug
+    rdPud: { value: new THREE.Vector4(1120, 1300, 1405, 1540) },   // m round the lap: the puddles before and after the crossing
   };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
@@ -81,7 +82,7 @@ varying vec2 vRdUv; varying vec4 vRdRoad; varying vec4 vRdSurf; varying vec3 vRd
 uniform highp sampler2DArray rdAlb, rdNrm, rdHao;
 uniform float rdTile[13];
 const int rdVar[13] = int[13](0, 1, 2, 3, 0, 0, 0, 1, 1, 2, 3, 3, 3);
-uniform vec4 rdLook;
+uniform vec4 rdLook, rdPud;
 float rdRough; vec3 rdN;
 ${COMMON}`)
       .replace('#include <map_fragment>', `
@@ -153,6 +154,21 @@ ${COMMON}`)
   alb *= 1.0 + 0.25 * kerb - 0.35 * gutter;
   // the ford: wet, dark, shiny stones
   alb *= 1.0 - 0.45 * vRdRoad.z; rough *= 1.0 - 0.55 * vRdRoad.z;
+  // Dec 21 (his drive: "leftover puddles with reflections"): either side of the crossing, water left standing in the
+  // ruts and hollows of the gravel and on the shoulders, still and mirror-flat, with a dark wet ring round each
+  float pudM = 0.0;
+  {
+    float zone = smoothstep(rdPud.x, rdPud.x + 40.0, s) * (1.0 - smoothstep(rdPud.y - 10.0, rdPud.y, s))
+               + smoothstep(rdPud.z, rdPud.z + 10.0, s) * (1.0 - smoothstep(rdPud.w - 40.0, rdPud.w, s));
+    if (zone > 0.0) {
+      float pn = 0.7 * pgNoise(vec2(d * 0.42, s * 0.16) + 31.0) + 0.3 * pgNoise(vec2(d * 1.3, s * 0.6) + 5.0);
+      pn += 0.12 * rutM * onRoad + 0.08 * (1.0 - onRoad);         // they gather in the ruts and off the crown
+      float pud = smoothstep(0.64, 0.68, pn) * zone, ring = smoothstep(0.55, 0.64, pn) * zone;
+      alb *= 1.0 - 0.32 * ring - 0.25 * pud;                     // wet ground round it, the water darker still
+      rough = mix(rough, rough * 0.55, ring); rough = mix(rough, 0.02, pud);
+      nt.xy *= 1.0 - 0.95 * pud; pudM = pud;                     // still water: flat as a mirror
+    }
+  }
   // shoulders a touch darker and rougher than the road (loose, not driven on); yards dusty, darker by the walls
   alb *= mix(0.82, 1.0, onRoad); rough = mix(min(rough + 0.08, 1.0), rough, onRoad);
   float wallD = vRdRoad.y - ad;                                  // m to the house fronts
@@ -161,7 +177,7 @@ ${COMMON}`)
   alb *= mix(1.0, ao, 0.6);
   if (rdLook.w > 0.5) alb = 0.25 * (w.x * vec3(0.1, 0.1, 0.1) + w.y * vec3(0.8, 0.3, 0.1) + w.z * vec3(0.4, 0.4, 0.8) + w.w * vec3(0.9, 0.9, 0.7));
   diffuseColor.rgb *= alb;
-  rdRough = clamp(rough, 0.25, 1.0);
+  rdRough = clamp(rough, mix(0.25, 0.02, pudM), 1.0);
   nt.xy *= rdLook.x; rdN = normalize(vec3(nt.xy, 1.0));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rdRough;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -172,7 +188,7 @@ ${COMMON}`)
     normal = normalize(T * rdN.x + B * rdN.y + normal * rdN.z);
   }`);
   };
-  m.customProgramCacheKey = () => 'peregrine-road';
+  m.customProgramCacheKey = () => 'peregrine-road-2';
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -301,7 +317,7 @@ function bannerText() {
   for (const x of [250, 300, 1850, 1900]) g.fillRect(x + 50, 95, 22, 90);
   g.restore();
   const t = new THREE.CanvasTexture(c);
-  t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = 16; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
 }
 

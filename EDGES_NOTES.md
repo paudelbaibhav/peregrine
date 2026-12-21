@@ -99,3 +99,22 @@ shaping never feeds back). Only raised, only from 5.7 m behind the line (check i
   detail (the tree system is as it was), a lap check for cutting across open ground.
 - test/fill.mjs (6 checks), test/houses.mjs 121b: every metre of both wall lines round the whole lap is a house, a
   drawn barrier or a boulder line.
+
+## Dec 21: city gate to the mountains
+
+- **City ends:** the invisible walls are gone. Wooden fences (`fence` kind, `fillmesh.js fenceRun`) run along the brick
+  paving's gaps; a carved wooden gate with a tiled roof and prayer flags stands 7 m inside each end of the paving
+  (`fill.js` gate). Past it: a market of stalls behind a fence (SETPIECES 641-762 and 3598-3721), then the khalto,
+  deep ditches behind fences (762-905, `DITCH`, cut by `shape_land.mjs`, kept clear of the drawn shoulder), then
+  cottages thinning out (`VILLAGE`) into the jungle (905-1150, `vegplace.js JUNGLE`).
+- **Mountain road (`MOUNTAIN`):** the uphill side is a rock wall close in, the downhill side a rail or stone parapet,
+  turn about every 120 m, the land behind them cut down to a drop (`shape_land.mjs`, starting 3.5 m past the deepest
+  boundary within 10 m, never under the shoulder). A rock wall never stands over land that falls away behind it
+  (`fallsAway`), and a run of rock shorter than 36 m (`rockMin`) takes its neighbour's boundary, so no lone spikes.
+- **Rock walls (`rockwall.js`):** their own mesh now, not the swept profile: a face leaning back and bulging, recessed
+  by strata beds, joints and blocks (3D noise), the top rounding over into the hillside, the ends sinking into the
+  land. The hill behind keeps climbing with gullies (the flank raise, capped at 38 m). `road.js` skips these runs.
+- **Mountain set dressing (`mountain.js`):** broad low outcrops (no pillars), a landslide fan, and three boulders
+  that roll down the fall line at one spot and stop 2.5 m behind the wall. Small houses on the slopes (`fill.js`
+  MOUNTAIN_HOUSES).
+- Order to rebuild after any change: `make_edge_plan.mjs`, `shape_land.mjs`, `paint_water_ground.mjs`, `make_fields.mjs`.

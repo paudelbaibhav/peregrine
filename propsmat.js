@@ -278,6 +278,6 @@ function paintAtlas() {
     if (shape === 'long') { g.fillStyle = '#f3d04a'; g.fillRect(x + 14, y + 220, 228, 18); }   // a sari's border
   });
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = true;
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; t.flipY = true;
   return t;
 }

@@ -29,7 +29,7 @@ function arrayFrom(layers, size, format = THREE.RGBAFormat, bytes = 4) {
   layers.forEach((l, i) => data.set(l, i * size * size * bytes));
   const t = new THREE.DataArrayTexture(data, size, size, layers.length);
   t.format = format; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 16;
   t.unpackAlignment = 1; t.needsUpdate = true;
   return t;
 }
@@ -84,7 +84,7 @@ function compressedArray(perLayer, size, format) {
   });
   const t = new THREE.CompressedArrayTexture(mipmaps, size, size, perLayer.length, format, THREE.UnsignedByteType);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = false; t.anisotropy = 8; t.needsUpdate = true;
+  t.generateMipmaps = false; t.anisotropy = 16; t.needsUpdate = true;
   return t;
 }
 

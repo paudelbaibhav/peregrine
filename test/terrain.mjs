@@ -44,18 +44,21 @@ const inWater = (x, y) => { const a = way.frame.locate(x, y, 6); return a && a.u
   for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
     const k = j * N.nx + i, x = N.minX + i * N.step, y = N.minY + j * N.step;
     if (!inWater(x, y)) continue;
-    const off = way.offRoad(x, y);
-    if (off < 22) { if (way.shapeLand(x, y, H[k] + BASE) !== H[k] + BASE) near++; continue; }
+    const off = way.offRoad(x, y), a = way.frame.locate(x, y, 6);
+    // (Dec 21: the plunge pool, now 40 m off the road, may come to keepPool[0] m of a boundary)
+    const pool = a && way.W.keepPool && a.u > way.W.fall.u - 2 && a.u < -18, lim = pool ? way.W.keepPool[0] : 22;
+    if (off < lim) { if (way.shapeLand(x, y, H[k] + BASE) !== H[k] + BASE) near++; continue; }
+    if (off < 22) continue;
     if (Math.abs(shaped[k] - H[k]) > 0.05) moved++;
   }
-  check('the water\'s own shaping stays at least 22 m off every road', near === 0 && moved > 1000, `${moved} land points shaped for the water, ${near} within 22 m of a road's boundary`);
+  check('the water\'s own shaping stays at least 22 m off every road (the plunge pool 11 m)', near === 0 && moved > 1000, `${moved} land points shaped for the water, ${near} within 22 m of a road's boundary`);
 }
 {
   let bad = 0, up = 0;
   for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
     const k = j * N.nx + i; if (shaped[k] === H[k]) continue;
     if (inWater(N.minX + i * N.step, N.minY + j * N.step) && way.offRoad(N.minX + i * N.step, N.minY + j * N.step) >= 22) continue;   // the water's (above)
-    if (shaped[k] < H[k] - 1e-6) { bad++; continue; }
+    const ditch = shaped[k] < H[k] - 1e-6;   // the ditches outside the city gate (edges.js DITCH): cut, but only behind the fence
     up++;
     const x = N.minX + i * N.step, y = N.minY + j * N.step;
     let worst = Infinity;
@@ -63,9 +66,9 @@ const inWater = (x, y) => { const a = way.frame.locate(x, y, 6); return a && a.u
       const d = -(x - q.x) * Math.sin(q.heading) + (y - q.y) * Math.cos(q.heading), al = (x - q.x) * Math.cos(q.heading) + (y - q.y) * Math.sin(q.heading);
       if (Math.abs(al) > 2 || Math.abs(d) > 60) continue;
       worst = Math.min(worst, Math.abs(d) - (d >= 0 ? q.wallL : q.wallR)); }
-    if (worst < 0) bad++;
+    if (worst < (ditch ? 0.3 : 0)) { bad++; if (process.env.WHERE) console.log('out of place', x.toFixed(0), y.toFixed(0), (shaped[k] - H[k]).toFixed(2), worst.toFixed(2)); }   // (cut: the ditches and, Dec 21, the mountain road's valley drops)
   }
-  check('shaped land only raised, and only behind a boundary', bad === 0, `${up} points raised, ${bad} out of place`);
+  check('shaped land only raised (or cut for the ditches), and only behind a boundary', bad === 0, `${up} points raised, ${bad} out of place`);
 }
 const sum = meta.splat;
 check('ground maps cover the whole terrain', sum.minX <= meta.bounds.minX + 1e-6 && sum.minX + (sum.nx - 1) * sum.step >= meta.bounds.maxX - sum.step);

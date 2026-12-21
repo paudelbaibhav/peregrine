@@ -14,9 +14,9 @@
 // terrain loaded. track.js turns it into each side's wall line (wallL, wallR) and wall height (wallHL, wallHR).
 //
 // kinds (index = the id saved in the plan and drawn by roadmat.js, grey shapes until the rock and wall kit):
-export const BOUNDARY_KINDS = ['city', 'rail', 'parapet', 'rock', 'retain', 'outcrop', 'terrace', 'riverbank', 'boulders', 'pen', 'forest', 'gabion'];
+export const BOUNDARY_KINDS = ['city', 'rail', 'parapet', 'rock', 'retain', 'outcrop', 'terrace', 'riverbank', 'boulders', 'pen', 'forest', 'gabion', 'fence'];
 // how tall each stands (m above the ground at its foot); rock, retain and outcrop take the land's own rise
-export const BOUNDARY_H = { rail: 0.9, parapet: 0.88, rock: 8, retain: 3, outcrop: 1.6, terrace: 1.9, riverbank: 1.2, boulders: 1.3, pen: 1.2, forest: 6, gabion: 1.0 };
+export const BOUNDARY_H = { fence: 1.15, rail: 0.9, parapet: 0.88, rock: 8, retain: 3, outcrop: 1.6, terrace: 1.9, riverbank: 1.2, boulders: 1.3, pen: 1.2, forest: 6, gabion: 1.0 };
 export const EDGE_RULES = {
   look: [3, 5, 8, 10, 12, 15, 20, 25, 30, 40],   // m past the road edge where the land is read
   drop: { at10: -3.5, at15: -6 },                // a fall steeper than this needs a rail
@@ -33,6 +33,32 @@ export const EDGE_RULES = {
   railMin: 12, railLen: 30,                      // m: shortest drop that gets a rail, shortest rail
   blend: 9,                                      // points over which the line moves between depths (a diagonal, not a jump)
 };
+// Dec 21, his drive: what stands right outside the city, set by hand (metres round the lap). Leaving by the gate: a
+// wooden fence close to the road with the market behind it, then deep ditches (khalto) behind the fence on both sides,
+// then the jungle right up to the road (its first trunks are the barrier) until the river. Coming in from the
+// mountain: the same fence and market before the city gate. A rail over a real drop always stays a rail.
+export const SETPIECES = [
+  { from: 641, to: 762, kind: 'fence', gap: 3.0, market: true },
+  { from: 762, to: 905, kind: 'fence', gap: 2.7, ditch: true },
+  { from: 905, to: 1150, kind: 'forest', gap: [2.8, 5.5] },
+  { from: 3598, to: 3721, kind: 'fence', gap: 3.0, market: true },
+];
+// the ditches behind the fence: how far the land is cut down at t metres behind the fence line, at s round the lap
+// (a steep bank under the fence, a muddy bottom, a gentler far side; ends taper so the ditch fades into the land)
+export const DITCH = { depth: 3.8, from: 1.1, bank: 3.4, bottom: 6.2, out: 12.0, taper: 14 };
+export function ditchDepth(s, t, wobble = 0.5) {
+  const sp = SETPIECES.find((p) => p.ditch && s >= p.from - DITCH.taper && s < p.to + DITCH.taper); if (!sp) return 0;
+  const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const ends = sm(sp.from - DITCH.taper, sp.from + DITCH.taper, s) * (1 - sm(sp.to - DITCH.taper, sp.to + DITCH.taper, s));
+  const D = DITCH.depth * (0.75 + 0.5 * wobble) * ends;
+  return D * sm(DITCH.from, DITCH.bank, t) * (1 - sm(DITCH.bottom + 1.5 * wobble, DITCH.out + 2 * wobble, t));
+}
+// Dec 21 (his drive, the mountain road after the river): no more open slopes running off to boulder lines far out and
+// invisible walls. On the climb the uphill side is the mountain itself, rising in a rock wall close to the road (as
+// tall as the hill behind it, varied), and the downhill side drops away behind a rail or a stone parapet, the two
+// taking turns. Which side is uphill is read from the land 30 m out each way. The summit's open pass stays as it was.
+export const MOUNTAIN = { from: 1505, to: 3590, up: 1.5, gap: [2.2, 3.4], h: [7, 24], turn: 120, railGap: 1.0, parapetGap: 1.2, rockMin: 22, notch: 40 };
+export const setPieceAt = (s) => SETPIECES.find((p) => s >= p.from && s < p.to) || null;
 // stretches named in the plan (metres round the lap)
 export const STRETCHES = { switchbacks: [1870, 2203], ridgeDrop: [1675, 1774], summit: [2406, 2922] };
 export const HAIRPIN_TURNS = ['T7 Switchback 1', 'T8 Switchback 2', 'T14 Valley hairpin'];
@@ -60,6 +86,14 @@ export function makeEdgePlan(track, height, river = []) {
   };
   const riverDist = (x, y) => { let d = Infinity; for (const r of river) d = Math.min(d, Math.hypot(r.x - x, r.y - y)); return d; };
   const out = { 1: new Array(n), [-1]: new Array(n) };
+  // which side is uphill on the mountain road (+ left): the land 30 m past each edge, compared, smoothed over 61 m
+  const upRaw = P.map((q) => {
+    if (q.section !== 'mountain') return 0;
+    const hw = q.width / 2, nx = -Math.sin(q.heading), ny = Math.cos(q.heading);
+    const r = (sd) => { const d = sd * (hw + 30); return height(q.x + nx * d, q.y + ny * d) - roadH(q, sd * hw); };
+    return r(1) - r(-1);
+  });
+  const upS = smoothLoop(upRaw, 61);
   for (const side of [1, -1]) {
     const raw = [];
     for (let i = 0; i < n; i++) {
@@ -97,6 +131,29 @@ export function makeEdgePlan(track, height, river = []) {
         gap = R.open[0] + (R.open[1] - R.open[0]) * noise;
         kind = q.section === 'river' ? 'terrace' : within(q.s, STRETCHES.summit) ? (noise < 0.5 ? 'pen' : 'boulders') : (noise < 0.6 ? 'forest' : 'boulders');
       }
+      const sp = setPieceAt(q.s);
+      if (sp && kind !== 'gabion' && kind !== 'rail' && kind !== 'parapet') {
+        const g = Array.isArray(sp.gap) ? sp.gap[0] + (sp.gap[1] - sp.gap[0]) * noise : sp.gap;
+        kind = sp.kind; h = 0; gap = Math.max(R.minGap - 0.4, Math.min(g, reach));
+        if (riverStop && gap >= reach && sp.kind === 'forest') kind = 'riverbank';
+        raw.push({ kind, off: hw + gap, h: BOUNDARY_H[kind], safe: hw + gap, fixed: true });
+        continue;
+      }
+      if (q.section === 'mountain' && q.s >= MOUNTAIN.from && q.s < MOUNTAIN.to && !within(q.s, STRETCHES.summit) && !hairOut
+          && kind !== 'retain' && !(kind === 'parapet' || kind === 'rail')) {
+        const u = side * upS[i];
+        const fallsAway = Math.max(r10, r15, rel(20), r25, rel(30)) < 1;   // no rise behind it at all, only a drop: no cut face over a drop
+        if (!fallsAway && (u > MOUNTAIN.up || kind === 'rock' || r15 > 3)) {   // the mountain side (or land rising right there): a rock wall close in
+          const g = MOUNTAIN.gap[0] + (MOUNTAIN.gap[1] - MOUNTAIN.gap[0]) * noise, n2 = hash(Math.floor(q.s / 47), side + 5);
+          const hh = Math.max(MOUNTAIN.h[0], Math.min(MOUNTAIN.h[1], rel(g + 6) + 5 + 12 * n2));
+          raw.push({ kind: 'rock', off: hw + g, h: hh, safe: hw + g, fixed: true }); continue;
+        }
+        if (u < -MOUNTAIN.up || r25 < -1 || fallsAway) {                // the valley side: a rail or a stone parapet, turn about
+          const k2 = (Math.floor(q.s / MOUNTAIN.turn) + (side > 0 ? 0 : 1)) % 2 ? 'parapet' : 'rail';
+          const g = k2 === 'rail' ? MOUNTAIN.railGap : MOUNTAIN.parapetGap;
+          raw.push({ kind: k2, off: hw + g, h: BOUNDARY_H[k2], safe: hw + g, fixed: true, rise: Math.max(r10, r15, rel(20), r25, rel(30)) }); continue;
+        }
+      }
       if (kind !== 'gabion' && kind !== 'rail' && kind !== 'parapet' && kind !== 'rock' && kind !== 'retain') {
         if (gap > reach) { gap = Math.max(R.minGap, reach); if (riverStop) kind = 'riverbank'; }
         // the open ground ends where the land gets too steep to drive: the boundary stands at the top of a steep fall
@@ -115,6 +172,22 @@ export function makeEdgePlan(track, height, river = []) {
     }
     // tidy: runs too short to stand on their own take their neighbour's kind (and its depth); a rail or parapet is
     // never a stub: under `railMin` m it goes (the drop is too short to need one), under `railLen` m it is lengthened
+    // Dec 21: on the mountain a rock wall is a long cliff or nothing: a stub of rock (with its land raised behind it)
+    // stood up as a lone spike; under `rockMin` m it takes its neighbour's boundary instead
+    // first the other way about: a short rail or parapet between two runs of rock, on land that rises behind it, is a
+    // notch in one cliff, not a barrier of its own (the rock wall carries on across it)
+    for (const [i0, len] of runsOf(raw)) {
+      const before = raw[(i0 - 1 + n) % n], after = raw[(i0 + len) % n];
+      if (len > MOUNTAIN.notch || before.kind !== 'rock' || after.kind !== 'rock' || P[i0].section !== 'mountain') continue;
+      let rises = true; for (let k = 0; k < len; k++) if (!(raw[(i0 + k) % n].rise > 3)) rises = false;
+      if (!rises) continue;
+      for (let k = 0; k < len; k++) { const own = raw[(i0 + k) % n]; raw[(i0 + k) % n] = { ...before, safe: Math.min(own.safe ?? own.off, before.safe ?? before.off), off: Math.min(before.off, own.safe ?? own.off) }; }
+    }
+    for (let pass = 0; pass < 3; pass++) for (const [i0, len] of runsOf(raw)) {
+      if (raw[i0].kind !== 'rock' || len >= MOUNTAIN.rockMin || P[i0].section !== 'mountain') continue;
+      const before = raw[(i0 - 1 + n) % n], after = raw[(i0 + len) % n], nb = before.kind !== 'city' ? before : after;
+      for (let k = 0; k < len; k++) { const own = raw[(i0 + k) % n]; raw[(i0 + k) % n] = { ...nb, safe: Math.min(own.safe ?? own.off, nb.safe ?? nb.off), off: Math.min(nb.off, own.safe ?? own.off) }; }
+    }
     railRuns(raw, R.railMin, R.railLen);
     cleanRuns(raw, R.minRun);
     // depths move smoothly within a kind's run and across a change of kind (a diagonal wall, never a jump)
@@ -123,6 +196,16 @@ export function makeEdgePlan(track, height, river = []) {
     let off = smoothLoop(raw.map((r) => r.off), R.blend).map((v, i) => Math.min(v, safe[i]));
     off = smoothLoop(off, 3).map((v, i) => Math.min(v, safe[i]));
     const hh = smoothLoop(raw.map((r) => r.h), R.blend);
+    // Dec 21: a rock wall's top is never a straight edge (it read as a cut box): it rises and falls with the rock's
+    // own buttresses and notches, and each run of wall comes down to the ground over its last 14 m at both ends
+    for (const [i0, len] of runsOf(raw)) {
+      if (raw[i0].kind !== 'rock') continue;
+      for (let k = 0; k < len; k++) {
+        const i = (i0 + k) % n, e = Math.min(k, len - 1 - k), end = Math.min(1, e / 14), sE = end * end * (3 - 2 * end);
+        const jag = 0.78 + 0.22 * Math.sin(P[i].s / 6.3 + side) + 0.14 * Math.sin(P[i].s / 2.1 + 3 * side) + 0.1 * (hash(Math.floor(P[i].s / 3.5), side + 11) - 0.5);
+        hh[i] = Math.max(1.0, hh[i] * jag * (0.12 + 0.88 * sE));
+      }
+    }
     for (let i = 0; i < n; i++) {
       const r = raw[i];
       out[side][i] = r.kind === 'city' ? r : { kind: r.kind, off: Math.round(Math.max(P[i].width / 2 + 0.6, off[i]) * 100) / 100, h: Math.round(hh[i] * 100) / 100 };
@@ -175,7 +258,7 @@ function cleanRuns(raw, min) {
       const i0 = (start + c) % n; let len = 1;
       while (len < n && raw[(i0 + len) % n].kind === raw[i0].kind) len++;
       // the city's ends, rails over real drops and the ford's gabions are never swallowed
-      const keep = ['city', 'rail', 'parapet', 'gabion'].includes(raw[i0].kind);
+      const keep = ['city', 'rail', 'parapet', 'gabion'].includes(raw[i0].kind) || raw[i0].fixed;
       if (len < min && !keep) {
         const prev = raw[(i0 - 1 + n) % n], next = raw[(i0 + len) % n];
         const to = prev.kind !== 'city' ? prev : next;

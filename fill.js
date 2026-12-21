@@ -6,7 +6,7 @@
 // Rules (the plan's): every piece stands past the boundary of every part of the road near it (never reachable, so
 // never breakable and never a surprise wall), on ground flat enough for its stone plinth, out of the river, out of the
 // Himalaya view, out of the city, and a farm about every 400 m of the lap outside the city.
-import { STRETCHES } from './edges.js';
+import { STRETCHES, SETPIECES } from './edges.js';
 import { inVista, vistas } from './vegplace.js';
 import { makeWaterway } from './waterway.js';
 
@@ -15,7 +15,14 @@ export const FILL_KINDS = {
   farmhouse: { r: 6.6, spread: 4.0 }, shed: { r: 3.6, spread: 2.0 }, stack: { r: 1.7, spread: 1.4 },
   teashop: { r: 4.6, spread: 2.2 }, mill: { r: 2.4, spread: 5.0 }, chorten: { r: 3.2, spread: 1.8 },
   maniwall: { r: 5.4, spread: 2.4 }, goatshed: { r: 2.8, spread: 1.8 }, bridge: { r: 0, spread: 99 },
+  // Dec 21 (his drive): the gates at the city's two ends, the market stalls behind the fences, the village houses that
+  // thin out past the gates and up the hillsides
+  gate: { r: 0, spread: 99 }, stall: { r: 1.6, spread: 1.2 }, cottage: { r: 5.0, spread: 3.2 },
 };
+// how the village thins out past each gate: a house about every `gap` m at the gate, every `gapFar` m `reach` m out,
+// none past it; on both sides, set back past the fence and the market, some up the hillside
+export const MOUNTAIN_HOUSES = { gap: 150, up: [16, 22, 30, 40, 52], down: [45, 60, 80], spread: 4.0 };
+export const VILLAGE = { gap: 26, gapFar: 120, reach: 420, offsets: [9, 13, 18, 25, 34, 46, 60, 78], hillShare: 0.35 };
 export const FILL_RULES = {
   every: 400,            // m of lap between farms
   window: 130,            // m either way to look for the flattest good spot
@@ -42,9 +49,9 @@ export function makeFillPlan(track, height, river) {
   const way = makeWaterway(track);                      // the waterfall, the pool and the pond (waterway.js): kept clear
   const riverLevel = (x, y) => { let m = Infinity, l = 0; for (const p of rv) { const d = Math.hypot(p.x - x, p.y - y); if (d < m) { m = d; l = p.level; } } return l; };
   // is a footprint (centre, radius) clear of every road part (and of the other pieces)? and how much does the land fall across it?
-  function fits(x, y, r, spread, { riverMin = R.river, riverMax = Infinity, flood = 1.2, water = true } = {}) {
+  function fits(x, y, r, spread, { riverMin = R.river, riverMax = Infinity, flood = 1.2, water = true, cityMin = R.city, ring = 0 } = {}) {
     for (const k of near(x, y, r + 60)) { const q = P[k], w = Math.max(q.wallL ?? q.wall, q.wallR ?? q.wall); if (Math.hypot(q.x - x, q.y - y) - r < w + R.clear) return null; }
-    for (const q of city) if (Math.abs(q.x - x) < R.city && Math.hypot(q.x - x, q.y - y) < R.city) return null;
+    for (const q of city) if (Math.abs(q.x - x) < cityMin && Math.hypot(q.x - x, q.y - y) < cityMin) return null;
     const rd = riverD(x, y); if (rd - r < riverMin || rd > riverMax) return null;
     if (inVista(V, x, y)) return null;
     if (water && way.wet(x, y, r + 5)) return null;
@@ -54,6 +61,8 @@ export function makeFillPlan(track, height, river) {
     const hc = height(x, y); lo = Math.min(lo, hc); hi = Math.max(hi, hc);
     if (hi - lo > spread) return null;
     if (lo < riverLevel(x, y) + flood) return null;             // above the river's flood line
+    // (Dec 21) a farm needs gentle land round it for its fields, not a ledge between the new mountain walls and drops
+    if (ring) { let ok = 0; for (let a = 0; a < 8; a++) { const hh = height(x + ring * Math.cos(a * 0.785), y + ring * Math.sin(a * 0.785)); if (Math.abs(hh - hc) / ring < 0.4) ok++; } if (ok < 5) return null; }
     return { lo, hi, spread: hi - lo };
   }
   const side = (q, s) => (s > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
@@ -79,7 +88,8 @@ export function makeFillPlan(track, height, river) {
   for (let s0 = 700; s0 < n - 200; s0 += R.every) {
     const i0 = Math.round(s0);
     if (P[i0].section === 'city' || within(i0, STRETCHES.summit)) continue;
-    const b = bestSpot(i0, 'farmhouse'); if (!b) continue;
+    if (i0 > 620 && i0 < 1190) continue;            // (Dec 21: the village houses and then the jungle hold this stretch)
+    const b = bestSpot(i0, 'farmhouse', { ring: 20 }); if (!b) continue;
     const yaw = faceRoad(b), house = add('farmhouse', b.x, b.y, yaw, b.f, { variant: farm % 3, s: i0 });
     farm++;
     const around = (kind, dmin, dmax, salt, tries = 14) => {
@@ -145,6 +155,87 @@ export function makeFillPlan(track, height, river) {
       i++;
     }
   }
+  // 5. Dec 21: the city's gates, the markets behind the fences past them, and the village thinning out
+  {
+    const ends = [];
+    for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n];
+      if (a.section === 'city' && b.section !== 'city') ends.push({ i, dir: 1 });        // leaving the city going forward
+      if (a.section !== 'city' && b.section === 'city') ends.push({ i: (i + 1) % n, dir: -1 }); }
+    for (const e of ends) {
+      // the gate: a few metres inside the paving's end, across the road; its posts just past each wall line
+      const gi = (e.i - e.dir * 7 + n) % n, q = P[gi], wl = q.wallL ?? q.wall, wr = q.wallR ?? q.wall;
+      const [lx, ly] = at(q, wl + 0.55), [rx, ry] = at(q, -(wr + 0.55));
+      const road = q.h, foot = Math.min(height(lx, ly), height(rx, ry), road) - 0.4;
+      pieces.push({ kind: 'gate', x: q.x, y: q.y, yaw: q.heading, r: 0, wl: wl + 0.55, wr: wr + 0.55, top: road - 0.3, foot, s: gi, variant: ends.indexOf(e) });
+      // the village: houses thinning out with the distance from the gate (none inside the city's 140 m rule here)
+      let next = 6, k = 0;
+      for (let d = 6; d < VILLAGE.reach; d += 3) {
+        if (d < next) continue;
+        const i = (e.i + e.dir * d + n * 4) % n, qq = P[i];
+        if (qq.section === 'city') break;
+        const share = d / VILLAGE.reach;
+        for (const sd of [1, -1]) {
+          if (hash(i, sd + 3) < share * 0.6) continue;                 // fewer as it goes on
+          const hill = hash(i, sd + 9) < VILLAGE.hillShare;
+          const offs = hill ? VILLAGE.offsets.slice(4) : VILLAGE.offsets.slice(0, 5);
+          for (const off of offs) {
+            const r = FILL_KINDS.cottage.r, [x, y] = at(qq, sd * (side(qq, sd) + off + r));
+            const f = fits(x, y, r, hill ? 4.5 : FILL_KINDS.cottage.spread, { riverMin: 14, cityMin: 30 });
+            if (!f) continue;
+            const yaw = Math.atan2(qq.y - y, qq.x - x) + (hash(i, sd) - 0.5) * 0.5;
+            add('cottage', x, y, yaw, f, { variant: (k++) % 4, s: i });
+            break;
+          }
+        }
+        next = d + VILLAGE.gap + (VILLAGE.gapFar - VILLAGE.gap) * share * share + hash(i, 1) * 14;
+      }
+    }
+    // the market: stalls behind the fence, facing the road, in rows with gaps (fruit, vegetables, cloth, pots and
+    // baskets, a tea and snack stall), on both sides
+    for (const sp of SETPIECES.filter((x) => x.market)) {
+      let k = 0;
+      for (const sd of [1, -1]) {
+        for (let s0 = sp.from + 8; s0 < sp.to - 5;) {
+          const i = Math.round(s0) % n, qq = P[i], h0 = hash(i, sd + 21);
+          const width = 3.0 + 0.8 * hash(i, sd + 5);
+          if (h0 > 0.16) {
+            const back = 2.4 + 0.6 * hash(i, sd + 7), [x, y] = at(qq, sd * (side(qq, sd) + back));
+            let lo = Infinity, hi = -Infinity;
+            for (let a = 0; a < 8; a++) { const hh = height(x + 1.7 * Math.cos(a * 0.785), y + 1.7 * Math.sin(a * 0.785)); lo = Math.min(lo, hh); hi = Math.max(hi, hh); }
+            const roadOk = near(x, y, 50).every((kk) => { const q2 = P[kk]; return Math.hypot(q2.x - x, q2.y - y) - Math.max(q2.wallL ?? q2.wall, q2.wallR ?? q2.wall) - 1.6 > 0.4; });
+            const room = !pieces.some((o) => o.kind !== 'gate' && Math.hypot(o.x - x, o.y - y) < o.r + (o.kind === 'stall' ? 1.7 : 2.2));
+            if (hi - lo < 1.6 && !way.wet(x, y, 4) && roadOk && room) {
+              const yaw = Math.atan2(qq.y - y, qq.x - x);
+              pieces.push({ kind: 'stall', x, y, yaw, r: 1.6, foot: lo - 0.3, top: Math.max(hi, height(x, y)), width, variant: k % 5, cloth: Math.floor(hash(i, sd + 13) * 6), s: i });
+              k++;
+            }
+          }
+          s0 += width + 0.6 + (h0 < 0.3 ? 2.5 : 0);
+        }
+      }
+    }
+  }
+  // 6. Dec 21: small houses on the mountainsides: above the rock walls on the uphill side and further out on the
+  // valley side, every couple of hundred metres, on a ledge of gentler land (a hill village's scattered houses)
+  {
+    let k = 0, last = -1e9;
+    for (let i = 0; i < n; i += 9) {
+      const q = P[i]; if (q.section !== 'mountain' || within(i, STRETCHES.summit) || i - last < MOUNTAIN_HOUSES.gap + 90 * hash(i, 41)) continue;
+      let placed = false;
+      for (const sd of hash(i, 43) < 0.5 ? [1, -1] : [-1, 1]) {
+        const up = (sd > 0 ? q.edgeL : q.edgeR) === 'rock';
+        for (const off of up ? MOUNTAIN_HOUSES.up : MOUNTAIN_HOUSES.down) {
+          const r = FILL_KINDS.cottage.r, [x, y] = at(q, sd * (side(q, sd) + off + r));
+          const f = fits(x, y, r, MOUNTAIN_HOUSES.spread, { riverMin: 14, ring: 9 });
+          if (!f) continue;
+          add('cottage', x, y, Math.atan2(q.y - y, q.x - x) + (hash(i, sd + 44) - 0.5) * 0.7, f, { variant: (k++) % 4, s: i });
+          placed = true; break;
+        }
+        if (placed) break;
+      }
+      if (placed) last = i;
+    }
+  }
   return pieces;
 }
 function within(i, [a, b]) { return i >= a && i <= b; }
@@ -153,6 +244,7 @@ function within(i, [a, b]) { return i >= a && i <= b; }
 export function fillLookup(pieces, pad = 2) {
   const cell = 16, grid = new Map(), key = (i, j) => i * 100003 + j;
   for (const p of pieces) {
+    if (p.kind === 'gate') continue;
     const segs = p.kind === 'bridge' ? [p.a, p.b] : [[p.x, p.y]], r = p.kind === 'bridge' ? 4 : p.r + pad;
     for (const [x, y] of segs) for (let i = Math.floor((x - r) / cell); i <= Math.floor((x + r) / cell); i++) for (let j = Math.floor((y - r) / cell); j <= Math.floor((y + r) / cell); j++) {
       const k = key(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([x, y, r]);

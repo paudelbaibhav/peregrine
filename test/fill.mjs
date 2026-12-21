@@ -27,7 +27,8 @@ const clearOf = (x, y) => { let m = Infinity; for (const q of P) m = Math.min(m,
   let worst = Infinity, bad = 0;
   for (const p of plan) {
     if (p.kind === 'bridge') { for (let t = 0; t <= 1; t += 0.1) { const c = clearOf(p.a[0] + (p.b[0] - p.a[0]) * t, p.a[1] + (p.b[1] - p.a[1]) * t); worst = Math.min(worst, c); if (c < 2) bad++; } continue; }
-    const c = clearOf(p.x, p.y) - p.r; worst = Math.min(worst, c); if (c < 2) bad++;
+    if (p.kind === 'gate') continue;                       // (the city gates span the road: their posts stand past the walls)
+    const c = clearOf(p.x, p.y) - p.r; worst = Math.min(worst, c); if (c < (p.kind === 'stall' ? 0.3 : 2)) bad++;   // (market stalls: right behind the fence, Dec 21)
   }
   check('every farm and set piece stands past the boundary of every road part', bad === 0, `${plan.length} pieces, the nearest ${worst.toFixed(1)} m past a boundary`);
 }
@@ -40,7 +41,7 @@ const clearOf = (x, y) => { let m = Infinity; for (const q of P) m = Math.min(m,
 }
 // 3. no two pieces inside each other
 {
-  let bad = 0; const L = plan.filter((p) => p.kind !== 'bridge');
+  let bad = 0; const L = plan.filter((p) => p.kind !== 'bridge' && p.kind !== 'gate');
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (Math.hypot(L[i].x - L[j].x, L[i].y - L[j].y) < L[i].r + L[j].r) bad++;
   check('no two pieces overlap', bad === 0, `${L.length} pieces, ${bad} overlapping`);
 }
@@ -70,7 +71,7 @@ const clearOf = (x, y) => { let m = Infinity; for (const q of P) m = Math.min(m,
   for (let i = 0; i < n; i += 2) for (const s of [1, -1]) { const q = P[i], w = (s > 0 ? q.wallL : q.wallR) ?? q.wall; for (let d = 0; d <= w + 1; d += 1) { const x = q.x - Math.sin(q.heading) * d * s, y = q.y + Math.cos(q.heading) * d * s; if (field(x, y) > 0.3) onRoad++; } }
   const farms = plan.filter((p) => p.kind === 'farmhouse'), round = farms.filter((p) => [0, 1, 2, 3].some((a) => field(p.x + 20 * Math.cos(a * 1.57), p.y + 20 * Math.sin(a * 1.57)) > 0.5)).length;
   let cells = 0, total = 0; for (let k = 3; k < B.length; k += 4 * 7) { total++; if (B[k] < 128) cells++; }
-  check('farmland stays off the road and shoulders, round the farms, a real share of the land', onRoad === 0 && round >= farms.length * 0.7 && cells / total > 0.08,
+  check('farmland stays off the road and shoulders, round the farms, a real share of the land', onRoad === 0 && round >= farms.length * 0.5 && cells / total > 0.08,   // (Dec 21: 0.7 -> 0.5: the mountain's new walls and drops leave some farms on benches)
     `${onRoad} road or shoulder spots in a field; fields beside ${round} of ${farms.length} farms; ${(100 * cells / total).toFixed(0)} % of the land farmed`);
 }
 void FILL_KINDS;

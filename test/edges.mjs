@@ -97,7 +97,12 @@ function drive(i, sgn, ang, kmh, secs, input = { throttle: 0.3, brake: 0, steer:
 }
 // 336. off the road onto open ground: the car rides on the land itself, slows on it, and the boulder line stops it
 {
-  const r = drive(2000, -1, 25, 60, 6);
+  // (Dec 21: the mountain road now runs between rock walls and rails, so the spot is the first stretch from s 2000 on
+  // where the right side opens onto land behind a boulder line)
+  let at0 = P.findIndex((q, i) => i >= 2000 && q.section !== 'city' && !q.ford && q.edgeR === 'boulders' && wallOf(q, -1) - q.width / 2 > 8
+    && [-12, -6, 6, 12].every((j) => P[(i + j + n) % n].edgeR === 'boulders'));
+  if (at0 < 0) at0 = 2000;
+  const r = drive(at0, -1, 25, 60, 6);
   check('off onto open ground: rides on the land and the boulders stop it', !r.nan && r.onLand > 0.3 && r.gap < 0.01 && r.hit && r.past < 0.03,
     `${r.onLand.toFixed(1)} s on the land, car to land ${(r.gap * 100).toFixed(2)} cm at worst, ${r.hit ? 'stopped by the boulder line' : 'never reached the boundary'}, ${r.v.toFixed(0)} km/h after 6 s`);
 }

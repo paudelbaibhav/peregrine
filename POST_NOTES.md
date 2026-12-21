@@ -36,3 +36,11 @@ B motion blur long / short / off, G colour look; `?post=off`, `?blur=long|short|
 ## Cost (estimate; no graphics card on the cloud machine)
 Bloom 0.3-0.6 ms, final pass 0.3-0.8 ms (10 blur samples), car mask ~0.1 ms, glare <0.1 ms. The canvas's own MSAA is
 off now, so the MSAA cost only moved.
+
+## Dec 21: shimmer
+
+- **TAA (`post.js`):** 8-position Halton jitter, reprojection from the closest depth, the car reprojected with its own
+  transform, variance clipping in YCoCg, Catmull-Rom history, feedback 0.9 (0.75 moving), a clamped sharpen after.
+  `?taa=off` or the K key turns it off.
+- **Specular AA (`specaa.js`):** normal variance from screen derivatives added to roughness (Tokuyoshi-Kaplanyan).
+- Anisotropic filtering 16x on every texture; the water's ripples and foam fade with the pixel's footprint.

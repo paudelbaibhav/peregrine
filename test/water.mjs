@@ -221,7 +221,7 @@ const way = wayOf(track), WW = way.W;
     const area = pond * 2.5 * 2.5;
     const rocks = JSON.parse(fs.readFileSync(new URL('../edges/rocks/rocks.json', import.meta.url))).rocks;
     const st = waterRocks(track, rocks, (x, y) => G2.height(x, y), way), onRoad = st.filter((r) => way.offRoad(r.x, r.y) < 1.5).length;
-    result('A big pond in an open field, and stones round the water, none on a road', area > 8000 && onRoad === 0 && st.length > 40,
+    result('A pond in an open field (Dec 21: on the left now, sized to the room inside the loop), and stones round the water, none on a road', area > 4500 && onRoad === 0 && st.length > 40,
       'his call: "an open field with a big river... mix up in a big pond"', `${(area / 10000).toFixed(2)} ha of open water in the pond, ${st.length} stones round the water, ${onRoad} on a road's boundary`);
   }
 }

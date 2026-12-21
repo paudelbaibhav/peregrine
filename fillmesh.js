@@ -16,13 +16,22 @@ export const FILL_TEX = [
   ['houses/tex/plaster', 3.0], ['houses/tex/plaster_rough', 2.5], ['houses/tex/wood', 1.5], ['houses/tex/planks', 1.6],
   ['houses/tex/stone', 2.0], ['houses/tex/dark', 4.0], ['houses/tex/gold', 1.0], ['fill/tex/thatch', 2.0],
   ['fill/tex/reed', 1.5], ['fill/tex/mud', 3.0], ['edges/tex/drystone', 2.0], ['edges/tex/rustic', 2.0], ['edges/tex/concrete', 2.0],
+  ['houses/tex/brick', 2.2], ['houses/tex/roof_red', 2.0], ['houses/tex/roof_brown', 2.0],
 ];
-const L = { plaster: 0, rough: 1, wood: 2, planks: 3, stone: 4, dark: 5, gold: 6, thatch: 7, reed: 8, mud: 9, drystone: 10, rustic: 11, concrete: 12 };
+const L = { plaster: 0, rough: 1, wood: 2, planks: 3, stone: 4, dark: 5, gold: 6, thatch: 7, reed: 8, mud: 9, drystone: 10, rustic: 11, concrete: 12, brick: 13, tiles: 14, tilesB: 15 };
 // tints (multipliers on the texture, linear)
 const T = {
   none: [1, 1, 1], red: [0.62, 0.22, 0.11], lime: [1.25, 1.22, 1.12], sky: [0.85, 0.98, 1.15], wood: [0.75, 0.62, 0.5],
   darkwood: [0.45, 0.36, 0.3], slate: [0.55, 0.57, 0.6], tin: [0.62, 0.56, 0.5], rust: [0.62, 0.36, 0.22], white: [1.35, 1.33, 1.28],
+  oldwood: [0.62, 0.55, 0.48], bamboo: [0.95, 0.82, 0.55],
 };
+// market cloth and tarps (linear multipliers on the plaster texture: faded, sun-bleached colours, not paint-box ones)
+const CLOTH = [[1.05, 0.22, 0.14], [0.2, 0.38, 0.85], [1.1, 0.62, 0.12], [0.25, 0.6, 0.3], [0.95, 0.85, 0.3], [0.7, 0.2, 0.45]];
+// produce: tomatoes, oranges, green chillies and beans, potatoes, onions, cauliflower, bananas, apples, aubergines
+const PRODUCE = [[0.75, 0.08, 0.05], [1.2, 0.45, 0.06], [0.18, 0.45, 0.1], [0.55, 0.38, 0.22], [0.6, 0.25, 0.3], [1.2, 1.15, 0.95], [1.15, 0.95, 0.2], [0.8, 0.12, 0.1], [0.25, 0.1, 0.3]];
+// prayer flags: blue, white, red, green, yellow (sky, air, fire, water, earth), in that order
+const FLAGS = [[0.15, 0.3, 0.95], [1.3, 1.3, 1.25], [1.0, 0.12, 0.1], [0.12, 0.6, 0.25], [1.15, 0.95, 0.15]];
+const fhash = (a, b) => { let h = Math.imul((a * 1000) | 0, 0x27d4eb2d) ^ Math.imul((b * 1000) | 0, 0x165667b1); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 
 // ---------------------------------------------------------------- shapes
 class Builder {
@@ -171,7 +180,136 @@ function goatshed(b, p, down) {
   b.box(-W, 0, -D, W, 1.5, -D + 0.35, L.rustic); b.box(-W, 0, -D, -W + 0.35, 1.3, D, L.rustic); b.box(W - 0.35, 0, -D, W, 1.3, D, L.rustic);
   b.shed(-W - 0.3, -D - 0.3, W + 0.3, D + 0.6, 1.75, 1.2, L.thatch, T.none);
 }
-const BUILD = { farmhouse, shed, stack, teashop, mill, chorten, maniwall, goatshed };
+
+// ---------------------------------------------------------------- Dec 21: the city gates, the market, the village
+// A wooden gate across the road at each end of the city (a swagat dwar, the welcome gate a Newar town puts at its
+// edge): two squared timber posts on stone footings, braced to a deep lintel with a carved band and a name board, a
+// small tiled roof over it, strings of prayer flags from its top corners down to the fences.
+function gate(b, p, down) {
+  const L0 = -p.wr, L1 = p.wl, H = 4.9, post = 0.24;
+  for (const x of [L0, L1]) {
+    b.box(x - 0.5, -down - 0.3, -0.5, x + 0.5, 0.35, 0.5, L.drystone);                               // footing
+    b.box(x - post, 0.35, -post, x + post, H + 0.55, post, L.wood, T.darkwood);                       // post
+    b.box(x - post - 0.04, H - 0.9, -post - 0.04, x + post + 0.04, H - 0.75, post + 0.04, L.wood, T.oldwood);   // collar
+    // braces from post to lintel, both faces
+    const dir = x < 0 ? 1 : -1;
+    for (const z of [-0.08, 0.08]) b.quad([x + dir * post, H - 1.6, z], [x + dir * post, H - 1.4, z], [x + dir * 1.35, H - 0.02, z], [x + dir * 1.15, H - 0.02, z], L.wood, T.darkwood);
+  }
+  // lintel: a deep beam, a carved band (dark recesses between raised blocks), a name board in the middle
+  b.box(L0 - 0.55, H, -0.3, L1 + 0.55, H + 0.42, 0.3, L.wood, T.darkwood);
+  for (let x = L0 - 0.45; x < L1 + 0.45; x += 0.32) { b.box(x, H + 0.1, 0.3, x + 0.2, H + 0.32, 0.36, L.wood, T.oldwood); b.box(x, H + 0.1, -0.36, x + 0.2, H + 0.32, -0.3, L.wood, T.oldwood); }
+  b.box(-1.6, H - 0.62, 0.3, 1.6, H - 0.02, 0.38, L.dark, T.none);
+  b.box(-1.5, H - 0.55, 0.38, 1.5, H - 0.09, 0.4, L.wood, T.red);                                     // painted board
+  b.box(-1.6, H - 0.62, -0.38, 1.6, H - 0.02, -0.3, L.dark, T.none);
+  b.box(-1.5, H - 0.55, -0.4, 1.5, H - 0.09, -0.38, L.wood, T.red);
+  // the little roof, clay tiles, a gold finial at each end of the ridge
+  b.gable(L0 - 0.4, -0.75, L1 + 0.4, 0.75, H + 0.42, 0.85, L.tiles, T.none, L.wood, T.darkwood, 0.35);
+  for (const x of [L0 - 0.6, L1 + 0.6]) b.cone(x, 0, H + 1.27, 0.09, 0.4, 6, L.gold, T.none);
+  // prayer flags: from each top corner, out along the road both ways, down to fence height
+  for (const x of [L0 - 0.3, L1 + 0.3]) for (const z of [-1, 1]) flagLine(b, [x, H + 0.5, 0.2 * z], [x + (x < 0 ? -0.6 : 0.6), 1.3, 11 * z], 0.9, fhash(x, z));
+}
+// a string of prayer flags from a to b (local coords), hanging `sag` m in the middle
+function flagLine(b, a, c, sag, seed) {
+  const len = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), n = Math.max(4, Math.floor(len / 0.34));
+  const pt = (t) => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - 4 * sag * t * (1 - t), a[2] + (c[2] - a[2]) * t];
+  for (let k = 0; k < n; k++) {
+    const t0 = (k + 0.1) / n, t1 = (k + 0.85) / n, p0 = pt(t0), p1 = pt(t1);
+    const hgt = 0.26 + 0.04 * fhash(seed, k), sway = (fhash(k, seed) - 0.5) * 0.08;
+    const tint = FLAGS[k % 5].map((v) => v * (0.8 + 0.25 * fhash(seed + 1, k)));   // faded unevenly by the sun
+    const q0 = [p0[0], p0[1] - hgt, p0[2] + sway], q1 = [p1[0], p1[1] - hgt, p1[2] + sway];
+    b.quad(p0, p1, q1, q0, L.plaster, tint); b.quad(q0, q1, p1, p0, L.plaster, tint);
+  }
+  // the cord
+  for (let k = 0; k < n; k++) { const p0 = pt(k / n), p1 = pt((k + 1) / n); b.quad([p0[0], p0[1] - 0.012, p0[2]], [p1[0], p1[1] - 0.012, p1[2]], [p1[0], p1[1] + 0.012, p1[2]], [p0[0], p0[1] + 0.012, p0[2]], L.dark, T.none); }
+}
+// A market stall: four poles, a plank table with what it sells, a cloth or tarp roof sloping to the road, a back cloth,
+// a stool for the seller, a few baskets and sacks round it. Local: x along the road, z toward the road.
+function stall(b, p, down) {
+  const W = p.width / 2, D0 = -1.1, D1 = 1.0, Hb = 2.5, Hf = 2.05, cloth = CLOTH[p.cloth % CLOTH.length], v = p.variant;
+  plinth(b, -W - 0.15, D0 - 0.3, W + 0.15, D1 + 0.25, down, L.mud);
+  for (const [x, z, h] of [[-W, D0, Hb], [W, D0, Hb], [-W, D1, Hf], [W, D1, Hf]]) b.box(x - 0.05, 0, z - 0.05, x + 0.05, h, z + 0.05, L.wood, T.bamboo);
+  // the roof: a tarp sloping toward the road, sagging between the poles, hanging a flap at the front
+  const N = 6;
+  for (let i = 0; i < N; i++) {
+    const x0 = -W - 0.25 + (2 * W + 0.5) * i / N, x1 = -W - 0.25 + (2 * W + 0.5) * (i + 1) / N, sg = (u) => 0.12 * Math.sin(Math.PI * u);
+    const u0 = i / N, u1 = (i + 1) / N;
+    const a = [x0, Hb + 0.05 - sg(u0), D0 - 0.3], c = [x1, Hb + 0.05 - sg(u1), D0 - 0.3], d = [x1, Hf + 0.05 - sg(u1), D1 + 0.35], e = [x0, Hf + 0.05 - sg(u0), D1 + 0.35];
+    b.quad(a, e, d, c, L.plaster, cloth); b.quad(c, d, e, a, L.plaster, cloth.map((x) => x * 0.6));
+    const f0 = [x0, Hf + 0.05 - sg(u0), D1 + 0.35], f1 = [x1, Hf + 0.05 - sg(u1), D1 + 0.35];
+    b.quad([f0[0], f0[1] - 0.28, f0[2]], [f1[0], f1[1] - 0.28, f1[2]], f1, f0, L.plaster, cloth); b.quad(f0, f1, [f1[0], f1[1] - 0.28, f1[2]], [f0[0], f0[1] - 0.28, f0[2]], L.plaster, cloth);
+  }
+  b.box(-W, 0.3, D0 - 0.03, W, Hb, D0, L.plaster, cloth.map((x) => x * 0.75));                       // back cloth
+  // the table: planks on trestles
+  b.box(-W + 0.1, 0.78, -0.35, W - 0.1, 0.84, D1 - 0.05, L.planks, T.oldwood);
+  for (const x of [-W + 0.3, W - 0.3]) b.box(x - 0.04, 0, -0.3, x + 0.04, 0.78, D1 - 0.1, L.wood, T.darkwood);
+  // what it sells
+  const G = (i) => PRODUCE[(i + v * 3) % PRODUCE.length];
+  if (v === 2) {                                   // cloth: folded stacks on the table, bolts standing behind, scarves hung from the roof
+    for (let x = -W + 0.35, k = 0; x < W - 0.35; x += 0.42, k++) for (let j = 0; j < 3 + (k % 3); j++)
+      b.box(x - 0.17, 0.84 + j * 0.07, 0.05, x + 0.17, 0.9 + j * 0.07, 0.55, L.plaster, CLOTH[(k + j * 2) % CLOTH.length].map((c) => c * (0.7 + 0.4 * fhash(k, j))));
+    for (let x = -W + 0.3, k = 0; x < W - 0.3; x += 0.28, k++) b.cyl(x, -0.75, 0, 0.11, 1.5 + 0.2 * fhash(k, 3), 8, L.plaster, CLOTH[(k + 3) % CLOTH.length]);
+    for (let x = -W + 0.4, k = 0; x < W - 0.4; x += 0.55, k++) { const c = CLOTH[(k + 1) % CLOTH.length]; b.quad([x - 0.2, 2.0, 0.6], [x + 0.2, 2.0, 0.6], [x + 0.2, 1.1, 0.6], [x - 0.2, 1.1, 0.6], L.plaster, c); b.quad([x - 0.2, 1.1, 0.6], [x + 0.2, 1.1, 0.6], [x + 0.2, 2.0, 0.6], [x - 0.2, 2.0, 0.6], L.plaster, c); }
+  } else if (v === 3) {                            // pots and baskets: clay pots on the table and the ground, doko baskets
+    for (let x = -W + 0.35, k = 0; x < W - 0.3; x += 0.45, k++) b.dome(x, 0.25 + 0.3 * (k % 2), 0.84, 0.17 + 0.05 * fhash(k, 1), 8, L.tiles, [0.95, 0.75, 0.6]);
+    for (let x = -W + 0.4, k = 0; x < W - 0.3; x += 0.7, k++) b.cyl(x, 1.45, 0, 0.12, 0.7, 10, L.reed, T.none, { r1: 0.32, top: false });
+  } else if (v === 4) {                            // tea and snacks: a kettle on a stove, glasses, a bench in front
+    b.box(-W + 0.3, 0.84, 0.0, -W + 0.9, 1.1, 0.5, L.concrete, T.slate); b.cyl(-W + 0.6, 0.25, 1.1, 0.16, 0.22, 10, L.concrete, T.tin);
+    for (let x = -0.3, k = 0; x < W - 0.3; x += 0.16, k++) b.cyl(x, 0.6, 0.84, 0.035, 0.1, 6, L.plaster, T.sky);
+    b.box(-W + 0.2, 0, 1.45, W - 0.2, 0.42, 1.75, L.planks, T.oldwood);
+  } else {                                         // fruit (0) or vegetables (1): heaps in shallow baskets, sacks in front
+    for (let x = -W + 0.38, k = 0; x < W - 0.3; x += 0.52, k++) for (const z of [0.15, 0.62]) {
+      const c = G(k * 2 + (z > 0.3 ? 1 : 0) + v * 4).map((t) => t * (0.85 + 0.3 * fhash(k, z)));
+      b.cyl(x, z, 0.84, 0.23, 0.06, 10, L.reed, T.none, { r1: 0.25 });
+      b.dome(x, z, 0.89, 0.2, 9, L.plaster, c);
+      for (let j = 0; j < 4; j++) { const a = j * 1.57 + fhash(k, j), rr = 0.13; b.dome(x + Math.cos(a) * rr, z + Math.sin(a) * rr, 0.93, 0.055, 6, L.plaster, c); }
+    }
+    for (let x = -W + 0.5, k = 0; x < W - 0.4; x += 0.8, k++) { b.cyl(x, 1.35, 0, 0.22, 0.55, 8, L.reed, [0.8, 0.72, 0.55], { r1: 0.18 }); b.dome(x, 1.35, 0.55, 0.19, 7, L.plaster, G(k + 5)); }
+  }
+  b.box(W - 0.75, 0, -0.75, W - 0.4, 0.4, -0.4, L.wood, T.darkwood);                                 // the seller's stool
+}
+// A village house past the gate (Newar brick, two or three storeys, carved windows, a tiled or tin roof), smaller and
+// plainer the further out it stands. Local: x along the front, z out of the front.
+function cottage(b, p, down) {
+  const v = p.variant % 4, W = v === 3 ? 3.4 : 4.0, zb = v === 3 ? -2.6 : -3.0, zf = 2.4, H1 = 2.5, storeys = v === 1 ? 3 : 2, Ht = H1 * storeys;
+  plinth(b, -W - 0.3, zb - 0.3, W + 0.3, zf + 0.6, down + 0.3, L.stone);
+  const wallL = v === 2 ? L.rough : L.brick, wallT = v === 2 ? T.lime : T.none;
+  b.box(-W, 0, zb, W, 0.7, zf, L.plaster, T.red);                                                   // red earth skirting
+  b.box(-W, 0.7, zb, W, Ht, zf, wallL, wallT);
+  for (let k = 1; k < storeys; k++) b.box(-W - 0.05, k * H1 - 0.1, zb - 0.05, W + 0.05, k * H1 + 0.08, zf + 0.06, L.wood, T.darkwood);   // floor bands
+  b.box(-0.55, 0, zf, 0.55, 1.95, zf + 0.1, L.wood, T.darkwood);                                     // door
+  b.box(-0.68, 1.95, zf, 0.68, 2.1, zf + 0.14, L.wood, T.darkwood);
+  for (let k = 0; k < storeys; k++) for (const x of k === 0 ? [-2.4, 2.4] : [-2.4, 0, 2.4]) windowAt(b, x * W / 4, k * H1 + 0.85, zf, 'z', k === 1 ? 1.1 : 0.75, k === 1 ? 0.9 : 0.8);
+  for (let k = 0; k < storeys; k++) windowAt(b, 0.4, k * H1 + 0.9, W, 'x', 0.7, 0.8);
+  if (v === 0 || v === 1) b.gable(-W, zb - 0.7, W, zf + 0.75, Ht, 1.6, L.tiles, T.none, wallL, wallT, 0.5);
+  else if (v === 2) b.hip(-W - 0.7, zb - 0.7, W + 0.7, zf + 0.7, Ht, 1.4, L.tilesB, T.none);
+  else b.shed(-W - 0.35, zb - 0.4, W + 0.35, zf + 0.6, Ht + 0.9, Ht + 0.1, L.concrete, (p.x * 7 % 2) > 1 ? T.rust : T.tin);
+  if (v !== 3) b.box(-W, H1, zf, W, H1 + 0.12, zf + 0.9, L.planks, T.oldwood);                        // a small balcony
+}
+// A wooden roadside fence along a line of points [{x, y, z}] (world: x east, y north, z ground above sea level):
+// split-pole posts every ~2.2 m set in the ground, a little crooked, two rails and a low board, weathered.
+export function fenceRun(b, pts, BASE, seed = 1) {
+  if (pts.length < 2) return;
+  const posts = []; let acc = 0, next = 0;
+  for (let i = 0; i < pts.length; i++) {
+    if (i > 0) acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (acc >= next || i === pts.length - 1) { posts.push({ ...pts[i], h: 1.1 + 0.12 * fhash(seed, i), lean: (fhash(i, seed) - 0.5) * 0.06 }); next = acc + 2.1 + 0.3 * fhash(i + 7, seed); }
+  }
+  const W = (p, up, lx = 0) => [p.x, p.z - BASE + up, -p.y];
+  for (let k = 0; k < posts.length; k++) {
+    const p = posts[k], s = 0.07 + 0.015 * fhash(k, seed), top = p.z - BASE + p.h, foot = p.z - BASE - 0.5;
+    b.box(p.x - s, foot, -p.y - s, p.x + s, top, -p.y + s, L.wood, fhash(k, 3) < 0.5 ? T.darkwood : T.oldwood);
+    if (k === 0) continue;
+    const a = posts[k - 1];
+    for (const [up, r, tint] of [[0.95, 0.045, T.oldwood], [0.52, 0.045, T.darkwood], [0.16, 0.06, T.oldwood]]) {
+      const y0 = a.z - BASE + up * a.h / 1.15, y1 = p.z - BASE + up * p.h / 1.15;
+      const nx = -(p.y - a.y), ny = p.x - a.x, nl = Math.hypot(nx, ny) || 1, ox = nx / nl * r, oy = ny / nl * r;
+      b.quad([a.x - ox, y0 - r, -(a.y - oy)], [p.x - ox, y1 - r, -(p.y - oy)], [p.x - ox, y1 + r, -(p.y - oy)], [a.x - ox, y0 + r, -(a.y - oy)], L.wood, tint);
+      b.quad([a.x + ox, y0 + r, -(a.y + oy)], [p.x + ox, y1 + r, -(p.y + oy)], [p.x + ox, y1 - r, -(p.y + oy)], [a.x + ox, y0 - r, -(a.y + oy)], L.wood, tint);
+      b.quad([a.x - ox, y0 + r, -(a.y - oy)], [p.x - ox, y1 + r, -(p.y - oy)], [p.x + ox, y1 + r, -(p.y + oy)], [a.x + ox, y0 + r, -(a.y + oy)], L.wood, tint);
+    }
+  }
+}
+const BUILD = { farmhouse, shed, stack, teashop, mill, chorten, maniwall, goatshed, gate, stall, cottage };
 
 // the suspension bridge, built straight in world space (x east, y up = height above BASE, z south)
 function bridge(b, p) {
@@ -270,14 +408,35 @@ export function planFill(track) {
 }
 
 // builds the pieces into the scene in blocks of ~250 m, each its own mesh (culled by view as usual)
-export async function loadFill({ scene, renderer, plan }) {
+export async function loadFill({ scene, renderer, plan, track = null, roadPlan = null }) {
   if (!plan) return null;
+  // the wooden fences (Dec 21): every stretch the road plan marks 'fence' (the city's ends where the houses thin out,
+  // and the set pieces past the gates), standing 12 cm behind the wall line the car meets
+  const fences = [];
+  if (track && roadPlan) {
+    const P = track.points, n = P.length, land = track.ground ? track.ground.height : null;
+    for (const [kinds, sgn] of [[roadPlan.left, 1], [roadPlan.right, -1]]) {
+      let run = [];
+      const flush = () => { if (run.length > 1) fences.push(run); run = []; };
+      for (let c = 0; c <= n; c++) {
+        const i = c % n, q = P[i];
+        if (kinds[i] !== 'fence') { flush(); continue; }
+        const w = (sgn > 0 ? q.wallL ?? q.wall : q.wallR ?? q.wall) + 0.12, d = sgn * w;
+        const x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d;
+        const roadZ = q.h - d * Math.tan(q.bank);
+        const z = q.section === 'city' || !land ? roadZ : Math.min(roadZ + 0.3, land(x, y));
+        run.push({ x, y, z });
+      }
+      flush();
+    }
+  }
   const tex = await packedArrays(FILL_TEX.map((f) => `./${f[0]}_albedo.webp`), FILL_TEX.map((f) => `./${f[0]}_normal.webp`), 2048, renderer, 'farms and set pieces');
   const mat = fillMaterial(tex), blocks = new Map(), meshes = [];
   for (const p of plan.pieces) { const k = `${Math.floor(p.x / 250)},${Math.floor(p.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(p); }
+  fences.forEach((run, fi) => { const p0 = run[Math.floor(run.length / 2)], k = `${Math.floor(p0.x / 250)},${Math.floor(p0.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push({ kind: 'fencerun', run, seed: fi + 1 }); });
   for (const [k, list] of blocks) {
     const b = new Builder();
-    for (const p of list) buildPiece(b, p);
+    for (const p of list) { if (p.kind === 'fencerun') fenceRun(b, p.run, BASE, p.seed); else buildPiece(b, p); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3));

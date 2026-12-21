@@ -18,14 +18,38 @@ import { LOOK } from './light.js';
 import { makeGrass } from './grass.js';
 
 export { NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R };
-const MAXN = { close: 600, mid: 900, card: 1200, far: 6000 };     // per tree variant
+const MAXN = { close: 1500, mid: 2200, card: 2800, far: 16000 };   // (Dec 21: about twice the trees, and the jungle)     // per tree variant
 
 // The dissolve between a full tree and its card: each instance carries pgFade = (full share, card limit).
 // A full tree keeps a pixel where a fixed screen pattern is below its full share; a card keeps the pixels where
 // the pattern is at or above the full share (and below its limit, which thins far cards out). The two together
 // cover each pixel once, so a tree never doubles up or blinks while it changes over.
 const DITHER = 'float pgDither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));';
+// Dec 21 (his ask for wind in the trees): every tree sways in the valley breeze, the crown more than the foot (bend
+// grows with the square of the height), slow sway plus quicker gusts, each tree on its own phase; leaves flutter on
+// top. The far cards sway with them. One shared clock (TREE_WIND, set from the game's loop).
+export const TREE_WIND = { pgWindT: { value: 0 }, pgWindDir: { value: new THREE.Vector2(0.8, -0.6) } };
+const SWAY = `
+uniform float pgWindT; uniform vec2 pgWindDir;
+vec2 pgSway(vec3 root, float h, float leaf) {
+  float ph = dot(root.xz, vec2(0.071, 0.053));
+  float gust = 0.6 + 0.4 * sin(pgWindT * 0.23 + root.x * 0.011 + root.z * 0.007);
+  float b = (sin(pgWindT * 0.9 + ph) * 0.65 + sin(pgWindT * 2.1 + ph * 1.7) * 0.25 + 0.35) * gust;
+  float k = clamp(h / 12.0, 0.0, 1.5); k *= k;
+  return pgWindDir * b * k * 0.32;
+}`;
 function addDither(sh, card) {
+  Object.assign(sh.uniforms, TREE_WIND);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + SWAY);
+  if (!card) sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  #ifdef USE_INSTANCING
+  { vec3 pgRoot = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float pgS = length((instanceMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+    vec2 sw = pgSway(pgRoot, transformed.y * pgS, 0.0) / max(pgS, 0.2);
+    #ifdef USE_MAP
+    sw += 0.025 * vec2(sin(pgWindT * 7.0 + transformed.x * 3.1 + transformed.y * 2.3), cos(pgWindT * 6.1 + transformed.z * 2.7)) * clamp(transformed.y * pgS / 6.0, 0.0, 1.0) / max(pgS, 0.2);
+    #endif
+    transformed.xz += sw; }
+  #endif`);
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec2 pgFade;\nvarying vec2 vPgFade;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vPgFade = pgFade;');
@@ -103,6 +127,7 @@ function imposterMaterial(tex, views, tint = [1, 1, 1]) {
       .replace('#include <project_vertex>', `
   vec3 pgRight = vec3(t.y, 0.0, -t.x);
   vec3 pgW = pgC + pgRight * position.x * pgScale + vec3(0.0, position.y * pgScale, 0.0);
+  { vec2 sw = pgSway(pgC, position.y * pgScale, 0.0); pgW.xz += sw; }
   vec4 mvPosition = viewMatrix * vec4(pgW, 1.0);
   gl_Position = projectionMatrix * mvPosition;`)
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>

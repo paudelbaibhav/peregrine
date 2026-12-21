@@ -19,17 +19,24 @@
 // Flow is one discharge all the way (Q), so how fast it runs follows from each part's width and depth (v = Q / A).
 import { riverPath } from './trackmesh.js';
 
+// Dec 21, his drive: he passed the crossing four or five times and never saw the waterfall (it stood 80 m up the left,
+// behind trees). His call: the waterfall close on the RIGHT, set back a little, the pond on the LEFT, the flow from the
+// waterfall to the pond, fast and high, the river over the old bridge. So the water now runs the other way along the
+// old river's line (dir -1: upstream is outside the loop, to the right of the road), the fall is 40 m off the road, and
+// the pond sits inside the loop, sized to the room there (the mountain road climbs past 50-80 m further in).
 export const WATERWAY = {
-  Q: 25,                                                   // m^3/s, a mountain river in the dry season's high days
-  upper: { slope: 0.022, from: -178, half: 7, depth: 1.3 },// its old fall per metre (trackmesh.js), channel half width; springs at `from`
-  fall: { u: -80, drop: 10, width: 15 },                   // the lip (u), its height over the pool, the sheet's width
-  pool: { u: -70, r: 16, depth: 3.6 },                     // the plunge pool: centre, radius, depth in the middle
-  reach: { half: 11, depth: 1.8, rise: 0.03 },             // from the pool to the bridge; surface `rise` over the bridge
-  spill: 0.40,                                             // m down from the deck's river to the channel below it
+  dir: -1,                                                 // +1: the old way (falls inside the loop); -1: flipped (falls to the right)
+  Q: 38,                                                   // m^3/s: high water (his "fast, high-flowing river")
+  upper: { slope: 0.016, from: -235, half: 7.5, depth: 1.4, ramp: 75 },   // the stream on its shelf; springs at `from`, the shelf rising over `ramp` m
+  fall: { u: -44, drop: 10, width: 17 },                    // the lip (u), its height over the pool, the sheet's width
+  pool: { u: -35, r: 12, depth: 3.4 },                     // the plunge pool: centre, radius, depth in the middle
+  reach: { half: 12, depth: 1.9, rise: 0.05 },             // from the pool to the bridge; surface `rise` over the bridge
+  spill: 0.45,                                             // m down from the deck's river to the channel below it
   down: { slope: 0.006, half: 9, depth: 1.5 },
-  pond: { u0: 115, u1: 245, half: 52, depth: 3.2, field: 36, fade: 42, from: 92 },
-  outlet: { u1: 280 },
+  pond: { u0: 60, u1: 182, half: 31, depth: 3.0, field: 18, fade: 20, from: 46 },
+  outlet: { u1: 197 },
   bank: 0.25,                                              // land rise per metre beyond a channel's edge
+  keepPool: [11, 22],                                      // m off a road's boundary where the pool's shaping fades in (the rest: 22-40)
 };
 
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -39,7 +46,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // The river's frame, from trackmesh.js riverPath (points every 10 m). at(u): the point, its downstream direction
 // (tx, ty) and its left (lx, ly). locate(x, y): { u, d } of the nearest point on the river's centre line.
 export function riverFrame(track) {
-  const R = riverPath(track), pts = R.pts;
+  const R = riverPath(track), S = WATERWAY.dir < 0 ? -1 : 1;
+  // flipped: the same line walked the other way (u -> -u, left -> right)
+  const pts = S > 0 ? R.pts : R.pts.slice().reverse().map((p) => ({ ...p, u: -p.u }));
   const seg = pts.slice(0, -1).map((a, k) => { const b = pts[k + 1], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy); return { a, b, dx: dx / L, dy: dy / L, L }; });
   function at(u) {
     const f = clamp((u - pts[0].u) / 10, 0, pts.length - 1.0001), k = Math.floor(f), t = f - k, s = seg[Math.min(k, seg.length - 1)];
@@ -74,7 +83,8 @@ export function makeWaterway(track) {
   const lipLevel = reachTop + W.fall.drop;
   const downTop = level - W.spill;               // the channel under the bridge's downstream edge
   const pondLevel = downTop - W.down.slope * (W.pond.u0 - 14);
-  const oldRiver = (u) => M.h - 0.005 - 0.008 * (u - 13);   // the river as it was (water.js before), from the outlet on
+  // the river as it was (water.js before), from the outlet on; flipped, the pond's outlet runs out into a short gully
+  const oldRiver = W.dir < 0 ? (u) => pondLevel - 0.8 - 0.012 * (u - W.outlet.u1) : (u) => M.h - 0.005 - 0.008 * (u - 13);
   const outLevel = oldRiver(W.outlet.u1);
   // metres from a spot to the nearest road's boundary line (its wall), for keeping every change well off the road
   const RH = 24, rhash = new Map();
@@ -143,15 +153,16 @@ export function makeWaterway(track) {
   // the pool and the pond are all more than 20 m off the road's edge, and the bridge's own banks stay as they were.
   function shapeLand(x, y, h) {
     const at = F.locate(x, y); if (!at) return h;
-    const { u, d } = at, ad = Math.abs(d), keep = sm(22, 40, offRoad(x, y));   // 0 near any road: left as it was
-    if (keep <= 0) return h;
-    let out = h;
+    const { u, d } = at, ad = Math.abs(d), off = offRoad(x, y), keep = sm(22, 40, off);   // 0 near any road: left as it was
+    const keepPool = sm(W.keepPool[0], W.keepPool[1], off);  // the plunge pool may come nearer (the fall stands close to the road)
+    if (keep <= 0 && keepPool <= 0) return h;
+    let out = h, poolCut = null;
     // 1. the upper river's rock shelf: the valley floor raised to the stream's banks, ending in the cliff at the lip
     if (u < W.fall.u + 2.5 && u > W.upper.from) {
       const S = surface(Math.min(u, W.fall.u)), c = W.upper;
       const bankTop = S + 0.35 + W.bank * Math.max(0, ad - c.half);
       const shelf = Math.min(bankTop, S + 5.5);              // the shelf's own floor, then the old valley side takes over
-      const w = (1 - sm(32, 58, ad)) * (1 - sm(W.fall.u - 1, W.fall.u + 2.5, u)) * sm(W.upper.from, W.upper.from + 18, u);
+      const w = (1 - sm(32, 58, ad)) * (1 - sm(W.fall.u - 1, W.fall.u + 2.5, u)) * sm(W.upper.from, W.upper.from + (W.upper.ramp || 18), u);
       out = Math.max(out, lerp(out, shelf, w));
       if (ad < c.half + 1 && u < W.fall.u + 0.5) {           // the stream's own trough cut into it
         const bed = S - c.depth * (1 - (ad / (c.half + 1)) ** 2) - 0.05;
@@ -163,7 +174,7 @@ export function makeWaterway(track) {
       const c = channel(u), S = surface(u);
       const bed = S - c.depth * Math.max(0, 1 - (ad / c.half) ** 2) + W.bank * Math.max(0, ad - c.half) * 1.4;
       const w = (1 - sm(-26, -20, u));
-      if (ad < c.half + 14) out = Math.min(out, lerp(out, Math.max(bed, S - c.depth), w));
+      if (ad < c.half + 14) { const cut = Math.min(out, lerp(out, Math.max(bed, S - c.depth), w)); out = lerp(out, cut, keep > 0 ? 1 : 0); poolCut = cut; }
     }
     // 3. the channel below the bridge, down to the pond
     if (u >= 20 && u <= W.pond.u0 + 10) {
@@ -188,6 +199,7 @@ export function makeWaterway(track) {
       const S = surface(u), half = 10, bed = S - 1.1 * Math.max(0, 1 - (ad / half) ** 2) + W.bank * Math.max(0, ad - half);
       if (ad < half + 8) out = Math.min(out, bed);
     }
+    if (poolCut !== null && keep < 1) return Math.min(lerp(h, out, keep), lerp(h, poolCut, keepPool));
     return lerp(h, out, keep);
   }
 
@@ -203,10 +215,21 @@ export function makeWaterway(track) {
   // the open meadow round the pond (kept clear of trees so the water shows from the mountain road)
   function meadow(x, y) {
     const at = F.locate(x, y); if (!at) return false;
+    // (Dec 21) and the fall itself: kept open between it and the road, so it shows as you cross
+    if (at.u > W.fall.u - 10 && at.u < -10 && Math.abs(at.d) < W.fall.width / 2 + 12) return true;
     return at.u > P.u0 - 15 && at.u < W.outlet.u1 && pondEdge(at.u, at.d) < P.field * 0.8;
   }
 
-  return { W, frame: F, M, offRoad, level, reachTop, lipLevel, downTop, pondLevel, outLevel, surface, channel, flow, pondRho, pondEdge, shapeLand, wet, meadow };
+  // Dec 21 (his "shallow pools" and "leftover puddles"): water left standing in hollows beside the crossing, off the
+  // road, past its boundary. Each { u, d, r, level }: a few metres across, its edge wherever the land rises out of it
+  const pools = [];
+  { let k = 0; const rnd = () => { const x = Math.sin(++k * 47.31 + 3.7) * 43758.5453; return x - Math.floor(x); };
+    for (let tries = 0; tries < 400 && pools.length < 9; tries++) {
+      const u = -40 + 110 * rnd(), d = (rnd() < 0.5 ? -1 : 1) * (channel(u).half + 6 + 26 * rnd()), a = F.at(u), x = a.x + a.lx * d, y = a.y + a.ly * d;
+      if (offRoad(x, y) < 4 || pools.some((p) => Math.hypot(p.x - x, p.y - y) < 14)) continue;
+      pools.push({ u, d, x, y, r: 3.5 + 4 * rnd() });
+    } }
+  return { W, up: W.dir < 0 ? -1 : 1, pools, frame: F, M, offRoad, level, reachTop, lipLevel, downTop, pondLevel, outLevel, surface, channel, flow, pondRho, pondEdge, shapeLand, wet, meadow };
 }
 
 // Boulders that dress the water, from his scanned stones (edges/rocks, drawn by the rock kit, edgekitmat.js): the lip
@@ -243,5 +266,10 @@ export function waterRocks(track, rocks, height, way = makeWaterway(track)) {
     put(u, d, rnd(0.5, 1.3));
   }
   if (logs.length) for (let j = 0; j < 3; j++) put(-14.8 - rnd(0, 1.5), rnd(-11, 11), rnd(0.25, 0.4), logs, 0.3);             // driftwood on the bridge
+  // Dec 21 (his "more stones" at the crossing): stones breaking the water in the reach and below the bridge, and
+  // along both banks right by the road, wet to their tops
+  for (let u = -30; u < -16; u += rnd(2.5, 4.5)) put(u, rnd(-9, 9), rnd(0.35, 0.9), boulders, 0.45);
+  for (let u = 16; u < 60; u += rnd(2.5, 4.5)) put(u, rnd(-7, 7), rnd(0.35, 1.1), boulders, 0.45);
+  for (const s of [1, -1]) for (let u = -34; u < 50; u += rnd(3, 6)) if (Math.abs(u) > 15) put(u, s * (way.channel(u).half + rnd(0.3, 3.5)), rnd(0.5, 1.4));
   return out;
 }

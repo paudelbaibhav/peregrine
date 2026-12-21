@@ -73,13 +73,13 @@ float wAlpha; float wFoam; float wCaus; vec3 wT;
 ${NOISE}
 // ripples at a spot, the maps slid by 'off' metres along the flow; 'sc' scales them (the pond's are finer)
 vec2 wRipple(vec2 p, vec2 off, float sc) {
-  vec2 a = texture2D(uNa, (p - off) / (2.7 * sc)).rg * 2.0 - 1.0;
-  vec2 b = texture2D(uNb, (p - off * 1.3) / (6.1 * sc) + vec2(0.37, 0.11)).rg * 2.0 - 1.0;
+  vec2 a = texture2D(uNa, (p - off) / (4.6 * sc)).rg * 2.0 - 1.0;
+  vec2 b = texture2D(uNb, (p - off * 1.3) / (9.5 * sc) + vec2(0.37, 0.11)).rg * 2.0 - 1.0;
   return a * 0.6 + b * 0.7;
 }
 // white water in the flow's own frame: q.x across the flow, q.y along it; long streaks, broken clots, fine bubbles
-float wFoamTex(vec2 q) {
-  return wNoise(q * vec2(1.3, 0.32)) * 0.5 + wNoise(q * vec2(3.7, 0.9) + 7.1) * 0.3 + wNoise(q * vec2(11.0, 4.0) + 3.3) * 0.2;
+float wFoamTex(vec2 q, float fine) {
+  return wNoise(q * vec2(1.3, 0.32)) * 0.5 + wNoise(q * vec2(3.7, 0.9) + 7.1) * 0.3 + mix(0.1, wNoise(q * vec2(11.0, 4.0) + 3.3), fine) * 0.2;
 }
 // caustics: bright threads where a wavy surface focuses the sun (two warped sine nets, sharpened)
 float wCaustic(vec2 p, float t) {
@@ -103,19 +103,22 @@ float wCaustic(vec2 p, float t) {
     float sc = mix(1.0, 0.45, still);
     vec2 r = mix(wRipple(P, vel * ph0 * ${cyc}, sc), wRipple(P, vel * ph1 * ${cyc}, sc), k);
     float far = length(vWPos - cameraPosition);
+    // how many metres one pixel covers here: detail finer than about two pixels is faded out, never drawn as sparkle
+    float wPx = length(fwidth(P));
+    float wFine = 1.0 - smoothstep(0.025, 0.09, wPx), wMid = 1.0 - smoothstep(0.08, 0.35, wPx);
     float white = vWAux.x;
     float strength = mix(${f(C.ripple)} * (0.6 + 0.6 * clamp(vWFlow.z / 1.5, 0.0, 1.3)) * (1.0 + 1.4 * white), ${f(C.pondRipple)}, still);
-    strength *= mix(1.0, 0.25, smoothstep(30.0, 250.0, far));
+    strength *= mix(1.0, 0.25, smoothstep(30.0, 250.0, far)) * mix(0.45, 1.0, wMid);
     // white water churns the surface: a fine, fast chop on top where it boils
-    vec2 chop = vec2(wNoise(P * 3.1 - vel * uTime * 1.3) - 0.5, wNoise(P * 3.1 + 5.3 - vel * uTime * 1.3) - 0.5) * 1.6 * white;
+    vec2 chop = vec2(wNoise(P * 3.1 - vel * uTime * 1.3) - 0.5, wNoise(P * 3.1 + 5.3 - vel * uTime * 1.3) - 0.5) * 1.6 * white * wFine;
     vec3 nW = normalize(vec3((r.x + chop.x) * strength, 1.0, -(r.y + chop.y) * strength));
     normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
     // white water: streaks in the flow's frame, moved with it by the same two slides
     vec2 q0 = vec2(dot(P, perp), dot(P, dir) - vWFlow.z * ph0 * ${cyc}), q1 = vec2(dot(P, perp), dot(P, dir) - vWFlow.z * ph1 * ${cyc} + 13.7);
-    float ft = mix(wFoamTex(q0), wFoamTex(q1), k);
+    float ft = mix(wFoamTex(q0, wFine), wFoamTex(q1, wFine), k);
     float thr = mix(0.92, 0.18, clamp(white, 0.0, 1.0));
     float shore = vWAux.y * (1.0 - smoothstep(0.03, 0.22, vWDepth));
-    float shoreN = wNoise(P * 1.7 - vel * uTime) * 0.6 + wNoise(P * 4.3) * 0.4;
+    float shoreN = wNoise(P * 1.7 - vel * uTime) * 0.6 + mix(0.2, wNoise(P * 4.3), wMid) * 0.4;
     wFoam = clamp(smoothstep(thr, thr + 0.22, ft) * (0.45 + 0.55 * white) + shore * 0.8 * smoothstep(0.45, 0.75, shoreN), 0.0, 1.0);
     wFoam *= (1.0 - smoothstep(120.0, 400.0, far)) * 0.6 + 0.4;   // far off, foam reads as a lighter tone, not specks
     // how much of its own colour the water shows: light absorbed on the way down and back up, never under minAlpha
@@ -127,7 +130,7 @@ float wCaustic(vec2 p, float t) {
     roughnessFactor = mix(mix(roughnessFactor, 0.025, still), 0.55, wFoam);
     // caustics on the bed: shallow, clear water only, moving with the ripples
     wCaus = wCaustic(P + vel * 0.4 * uTime, uTime) * smoothstep(0.05, 0.25, vWDepth) * (1.0 - smoothstep(0.8, 2.6, vWDepth))
-          * (1.0 - wFoam) * (1.0 - smoothstep(60.0, 250.0, far));
+          * (1.0 - wFoam) * (1.0 - smoothstep(60.0, 250.0, far)) * wFine;
   }`)
       .replace('#include <opaque_fragment>', `vec3 wSpec = (totalSpecular) * (1.0 - wFoam * 0.7);
   // the bed's caustic light: the sun's own light reaching this spot (as the water's direct light shows it), focused
@@ -142,7 +145,7 @@ float wCaustic(vec2 p, float t) {
   gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
 #endif`);
   };
-  m.customProgramCacheKey = () => 'peregrine-water-2';
+  m.customProgramCacheKey = () => 'peregrine-water-3';
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -237,7 +240,7 @@ function sheetGeometry(s) {
 export async function loadWater({ scene, track, heightAt }) {
   const loader = new THREE.TextureLoader();
   const tex = await Promise.all(['./water/normal_a.webp', './water/normal_b.webp'].map((u) => loader.loadAsync(u)));
-  for (const t of tex) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; }
+  for (const t of tex) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 16; }
   const mat = waterMaterial(tex);
   const meshes = [buildCorridor(track), buildRiver(track, heightAt)].map((p) => {
     const mesh = new THREE.Mesh(geometryOf(p), mat);

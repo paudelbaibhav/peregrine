@@ -76,19 +76,23 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
     const out = P[pts[0]].k > 0 ? plan.rightWas : plan.leftWas;
     if (!pts.every((i) => out[i] === 'parapet')) bad.push(name + ' outside');
   }
-  const real = new Set(['rail', 'retain', 'parapet', 'gabion', 'drystone', ...GREY_KINDS]);
+  const real = new Set(['rail', 'retain', 'parapet', 'gabion', 'drystone', 'fence', ...GREY_KINDS]);   // (fence: the wooden fences by the city gates, Dec 21)
   for (let i = 0; i < n; i++) for (const side of [plan.leftWas, plan.rightWas]) if (P[i].section !== 'city' && !real.has(side[i])) { bad.push(`${side[i]} in the ${P[i].section} at ${i}`); break; }
   let wallOverDrop = 0;
   if (heightAt) for (let i = 0; i < n; i++) for (const sgn of [1, -1]) {
     const q = P[i]; if (q.section !== 'mountain') continue;
-    const w = sideWall(q, sgn), d = sgn * (w + 25), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d;
-    const fall = q.h - sgn * q.wall * Math.tan(q.bank) - heightAt(x, y), k = (sgn > 0 ? plan.leftWas : plan.rightWas)[i];
+    // (Dec 21: a face backed by a ridge, the land rising behind it before it falls away, is no cut face over a drop:
+    // the land's highest point 5-25 m behind the wall decides)
+    const w = sideWall(q, sgn); let top = -Infinity;
+    for (let t = 5; t <= 25; t += 2.5) { const d = sgn * (w + t); top = Math.max(top, heightAt(q.x - Math.sin(q.heading) * d, q.y + Math.cos(q.heading) * d)); }
+    const fall = q.h - sgn * q.wall * Math.tan(q.bank) - top, k = (sgn > 0 ? plan.leftWas : plan.rightWas)[i];
     if (fall > 5 && (k === 'retain' || k === 'rock')) wallOverDrop++;
   }
   check('hairpin parapets outside, a real boundary everywhere else, no cut face over a drop', bad.length === 0 && wallOverDrop === 0,
     bad.length ? bad.slice(0, 3).join('; ') : `parapets round ${HAIRPINS.length} hairpins, ${wallOverDrop} cut faces over a drop${heightAt ? '' : ' (no terrain bake: drop check skipped)'}`);
 }
 // 96b. Dec 21: the banners are gone; what stands at each edge outside the city is what the boundary plan says
+// (the mountain's rock walls are their own mesh now, rockwall.js, so the grey 'rock' kind need not be drawn here)
 {
   let wrong = 0, banners = 0, bridgePts = 0;
   for (let i = 0; i < n; i++) for (const [now, sgn] of [[plan.left, 1], [plan.right, -1]]) {
@@ -98,7 +102,7 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
     if (P[i].section !== 'city' && now[i] !== want) wrong++;
   }
   const kinds = new Set(E.kind);
-  check('no banners: each edge outside the city is what the boundary plan puts there (the old bridge\'s railing at the river)', wrong === 0 && banners === 0 && !kinds.has(6) && !kinds.has(8) && kinds.has(0) && kinds.has(10) && bridgePts === 2 * (2 * (BRIDGE.half + 1) + 1),
+  check('no banners: each edge outside the city is what the boundary plan puts there (the old bridge\'s railing at the river)', wrong === 0 && banners === 0 && !kinds.has(6) && !kinds.has(8) && kinds.has(0) && kinds.size > 3 && bridgePts === 2 * (2 * (BRIDGE.half + 1) + 1),
     `${banners} banner points, ${wrong} edge points not as planned, ${bridgePts} points of bridge railing; ${[...kinds].filter((k) => k >= 10).length} grey kinds drawn`);
 }
 // 97. the road layer changes nothing about how the road drives

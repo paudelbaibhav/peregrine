@@ -57,8 +57,9 @@ EkOut ekTri(float layer, vec3 P, vec3 N, float k) {
 
 // The kit's own material for the instanced stones: standard lighting (sun, shadows, world light, haze all as usual),
 // colour, roughness and normal from ekTri.
-function kitMaterial(tex) {
-  const uniforms = { ekAlb: { value: tex.alb }, ekNrm: { value: tex.nrm }, ekHao: { value: tex.hao }, ekTile: { value: tex.tiles } };
+function kitMaterial(tex, wet = null) {
+  const uniforms = { ekAlb: { value: tex.alb }, ekNrm: { value: tex.nrm }, ekHao: { value: tex.hao }, ekTile: { value: tex.tiles },
+    ekWetA: { value: new THREE.Vector4(...(wet ? wet.a : [0, 0, -1, -1e4])) }, ekWetB: { value: new THREE.Vector4(...(wet ? wet.b : [0, 0, -1, -1e4])) } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);
@@ -74,6 +75,7 @@ function kitMaterial(tex) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vEkW; varying vec3 vEkN; varying float vEkSeed;
+uniform vec4 ekWetA, ekWetB;
 float ekRough; vec3 ekWorldN;
 ${EK_GLSL}`)
       .replace('#include <map_fragment>', `
@@ -86,19 +88,25 @@ ${EK_GLSL}`)
   // each stone its own shade, and earth on its foot where it meets the ground
   alb *= 0.82 + 0.36 * vEkSeed;
   alb *= mix(1.0, r.ao * m.ao, 0.8);
+  // Dec 21: wet stones at the water (his "wet rocks"): round the crossing up to a little over the river's level, and
+  // everything in the waterfall's spray; darker, glossy, the moss slick
+  float wetA = (1.0 - smoothstep(ekWetA.z * 0.85, ekWetA.z, length(vEkW.xz - ekWetA.xy))) * (1.0 - smoothstep(ekWetA.w + 0.4, ekWetA.w + 1.9, vEkW.y));
+  float wetB = (1.0 - smoothstep(ekWetB.z * 0.6, ekWetB.z, length(vEkW.xz - ekWetB.xy))) * (1.0 - smoothstep(ekWetB.w, ekWetB.w + 3.0, vEkW.y));
+  float wetM = clamp(max(wetA, wetB) * (0.75 + 0.25 * ekNoise(vEkW * 1.3)), 0.0, 1.0);
+  alb *= 1.0 - 0.42 * wetM; rough = mix(rough, 0.16, wetM);
   diffuseColor.rgb *= alb;
-  ekRough = clamp(rough, 0.35, 1.0);
+  ekRough = clamp(rough, mix(0.35, 0.12, wetM), 1.0);
   ekWorldN = normalize(mix(r.n, m.n, moss));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = ekRough;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize((viewMatrix * vec4(ekWorldN, 0.0)).xyz);`);
   };
-  m.customProgramCacheKey = () => 'peregrine-edgekit';
+  m.customProgramCacheKey = () => 'peregrine-edgekit-2';
   return m;
 }
 
 // Builds the boulder lines into the scene. Returns { update(camX, camZ), pieces } (call update every frame).
-export async function loadEdgeKit({ scene, track, renderer, dir = './edges/', extra = null }) {
+export async function loadEdgeKit({ scene, track, renderer, dir = './edges/', extra = null, wet = null }) {
   let rocks;
   try { rocks = (await (await fetch(dir + 'rocks/rocks.json')).json()).rocks; } catch { return null; }
   const height = track.ground ? track.ground.height : null;
@@ -107,13 +115,14 @@ export async function loadEdgeKit({ scene, track, renderer, dir = './edges/', ex
   if (!tex) return null;
   // extra(rocks, height): more pieces from elsewhere (the stones round the water, waterway.js)
   const pieces = [...placeKit(track, rocks, height), ...(extra ? extra(rocks, height) : [])];
-  const loader = new GLTFLoader(), mat = kitMaterial(tex);
-  const models = {};
+  const loader = new GLTFLoader(), mat = kitMaterial(tex, wet);
+  const models = {}, nearGeo = {};
   for (const name of Object.keys(rocks)) {
     const g = await loader.loadAsync(`${dir}rocks/${name}.glb`);
     const geo = {};
     g.scene.traverse((o) => { if (o.isMesh) geo[o.name.endsWith('far') ? 'far' : 'near'] = o.geometry; });
     const count = pieces.filter((p) => p.model === name).length;
+    nearGeo[name] = geo.near || geo.far;
     models[name] = {};
     for (const lod of ['near', 'far']) {
       if (!geo[lod]) continue;
@@ -141,5 +150,5 @@ export async function loadEdgeKit({ scene, track, renderer, dir = './edges/', ex
     });
     for (const name in models) for (const lod in models[name]) models[name][lod].instanceMatrix.needsUpdate = true;
   }
-  return { update, pieces };
+  return { update, pieces, mat, nearGeo, rocks };
 }

@@ -18,9 +18,9 @@ export function createWaterFx(track, falls, way) {
   const W = way.W, P = falls.plunge, impact = Math.sqrt(falls.v0 ** 2 + 2 * 9.81 * (falls.lip.top - falls.lip.base));   // m/s at the pool
   const R = track.river, n = track.points.length, edge = [];
   for (let rel = -12; rel <= 12; rel += 2) {          // the bridge's downstream edge, where the deck's water drops off
-    const q = track.points[(R.i + rel + n) % n], nx = -Math.sin(q.heading), ny = Math.cos(q.heading), d = -(q.wall + 0.3);
+    const q = track.points[(R.i + rel + n) % n], nx = -Math.sin(q.heading), ny = Math.cos(q.heading), d = -way.up * (q.wall + 0.3);
     const over = Math.max(0, way.level - q.h);
-    if (over > 0.002) edge.push({ x: q.x + nx * d, y: q.y + ny * d, ox: -nx, oy: -ny, over });
+    if (over > 0.002) edge.push({ x: q.x + nx * d, y: q.y + ny * d, ox: -nx * way.up, oy: -ny * way.up, over });
   }
   return { rand: rng(77), owed: { drops: 0, sheets: 0, spume: 0, mist: 0, rings: 0, spill: 0 }, plunge: P, impact, width: W.fall.width,
     base: falls.lip.base, edge, downTop: way.downTop, counts: { drops: 0, mist: 0 } };

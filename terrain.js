@@ -39,7 +39,7 @@ async function arrayTexture(urls, size) {
   t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 8;
+  t.generateMipmaps = true; t.anisotropy = 16;
   t.needsUpdate = true;
   return t;
 }
@@ -127,6 +127,11 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   float w[7]; w[0] = sa.r; w[1] = sa.g; w[2] = sa.b; w[3] = sa.a; w[4] = sb.r;
   float k = pgNoise(pgW * 0.11);
   vec3 pgUpN = normalize(vPgUp);
+  // Dec 21: a slope steeper than about 40 degrees is bare rock whatever the ground map says (the mountain road's new
+  // walls and drops: no grass hangs on a cliff), soil showing between on the way to it
+  { float cl = smoothstep(0.80, 0.62, pgUpN.y), sl = smoothstep(0.9, 0.78, pgUpN.y) * (1.0 - cl);
+    for (int i = 0; i < 5; i++) if (i != 2) w[i] *= 1.0 - cl;
+    w[2] = max(w[2], cl); w[1] = max(w[1], sl * 0.6 * (1.0 - w[4])); }
   // step 7: terraced farmland where the field map (splat B alpha) says, harvested rice stubble or ploughed plots by plot
   float pgFld = (1.0 - sb.a) * (1.0 - w[4]) * smoothstep(0.55, 0.8, pgUpN.y);
   for (int i = 0; i < 5; i++) w[i] *= 1.0 - pgFld;
@@ -186,7 +191,7 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
     normal = normalize(T * pgN.x + B * pgN.y + normal * pgN.z);
   }`);
   };
-  m.customProgramCacheKey = () => 'peregrine-ground';
+  m.customProgramCacheKey = () => 'peregrine-ground-2';
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -198,7 +203,7 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   const bin = async (f) => new Float32Array(await (await fetch(dir + f)).arrayBuffer());
   const [near, far] = await Promise.all([bin(meta.near.file), bin(meta.far.file)]);
   const tl = new THREE.TextureLoader();
-  const splat = (f) => tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t; });
+  const splat = (f) => tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 16; return t; });
   // the five grounds at 2048, compressed on the graphics card (texarray.js), as the houses
   const [splatA, splatB, tex] = await Promise.all([splat(meta.splat.files[0]), splat(meta.splat.files[1]),
     packedArrays(GROUNDS.map((g) => dir + meta.grounds[g].albedo), GROUNDS.map((g) => dir + meta.grounds[g].normal), texSize, renderer, 'ground')]);

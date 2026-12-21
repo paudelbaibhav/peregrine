@@ -136,9 +136,12 @@ export function placeProps(track, plan, kit, seed = 5) {
       if (keepDoor(u, 0.2)) { const p = at(u, -0.22); add(R() < 0.5 ? 'potS' : 'pot', p.x, p.y, h.base + 0.35, R() * 6.28, 0.75, false); }
     }
     // electric poles at the house fronts with no yard, every 26-40 m along each side
+    // Dec 21 (his drive: poles standing inside the houses): a pole stood 8 cm inside the front, through the projecting
+    // windows and the eaves. Now it stands at the corner between two houses, its foot 14 cm out on the step, and never
+    // taller than the eaves above it (they reach about a metre out over the street)
     if (yard < 0.05 && h.s >= nextPole[side]) {
-      const p = at((R() - 0.5) * (h.width - 1), -0.08);
-      poles.push({ x: p.x, y: p.y, z: h.base, h: PROPS.pole.height * (0.92 + R() * 0.16), side, s: h.s });
+      const p = at((R() < 0.5 ? -1 : 1) * (hw - 0.12), 0.14), eave = (v.height || 9) - 0.4;
+      poles.push({ x: p.x, y: p.y, z: h.base, h: Math.min(PROPS.pole.height * (0.92 + R() * 0.16), eave), side, s: h.s });
       nextPole[side] = h.s + PROPS.pole.every[0] + R() * (PROPS.pole.every[1] - PROPS.pole.every[0]);
     }
     // a shop sign over a shop front; washing on a flat roof

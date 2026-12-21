@@ -53,7 +53,7 @@ for (let gj = 0; gj < gh; gj++) for (let gi = 0; gi < gw; gi++) {
   if (secCache.get(ck) === 'city') continue;
   let f = 0;
   // the terraces behind the terrace walls
-  if (g.h - base.height(x, y) > 0.3) f = 1;
+  if (g.h - base.height(x, y) > 0.3 && secCache.get(ck) === 'river') f = 1;   // (not the mountain's raised walls, Dec 21)
   // round the farms
   for (const p of farms) { const d = Math.hypot(p.x - x, p.y - y); if (d < 80) f = Math.max(f, 1 - smooth(55, 80, d)); }
   // patches of farmland on the gentle land (about a third of it), more on the gentlest

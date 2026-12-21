@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { makeTrack } from '../track.js';
 import { readPNG } from '../pngread.js';
 import { CELL, CLEAR, BUSH_CLEAR, roadIndex, splatSampler, cellTrees, treesAround, vistas, inVista,
-  ROCK_CLEAR, PEBBLE_CLEAR, cellRocks, cellPebbles, rocksAround, pastWall } from '../vegplace.js';
+  ROCK_CLEAR, PEBBLE_CLEAR, cellRocks, cellPebbles, rocksAround, pastWall, clearFor } from '../vegplace.js';
 
 const root = new URL('../', import.meta.url).pathname;
 let pass = 0, fail = 0;
@@ -50,7 +50,7 @@ let worst = Infinity, bad = 0;
 for (const t of all) {
   let bd = Infinity, w = 0;
   for (const p of track.points) { const d = (p.x - t.x) ** 2 + (p.y - t.y) ** 2; if (d < bd) { bd = d; w = p.width; } }
-  const edge = Math.sqrt(bd) - w / 2, need = t.kind === 'bush' ? BUSH_CLEAR : CLEAR;
+  const edge = Math.sqrt(bd) - w / 2, need = clearFor(world.road(t.x, t.y), t.kind);   // (the jungle and the forest edge stand closer, Dec 21)
   if (edge < need - 0.5) bad++;
   worst = Math.min(worst, edge - need);
 }
@@ -90,7 +90,7 @@ for (let x = B.minX; x < B.maxX; x += 10) for (let y = B.minY; y < B.maxY; y += 
 const dens = Object.fromEntries(Object.keys(area).map((k) => [k, perHa[k] / Math.max(area[k], 1e-6)]));
 check('mountain has woods but no jungle', dens.mountain > 20 && dens.mountain < 160, `${dens.mountain.toFixed(0)} trees/ha (dense forest is 400+)`);
 check('city is mostly open', dens.city < 30, `${dens.city.toFixed(0)} trees/ha`);
-check('river banks are in between', dens.river > 5 && dens.river < 120, `${dens.river.toFixed(0)} trees/ha`);
+check('river side: the jungle past the gate (Dec 21), thinner by the water', dens.river > 60 && dens.river < 400, `${dens.river.toFixed(0)} trees/ha`);
 
 // ---- stones and pebbles (layer 4c)
 if (fs.existsSync(root + 'vegetation/rocks.json')) {

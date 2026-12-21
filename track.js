@@ -120,7 +120,7 @@ export const wallHOf = (q, side) => (side > 0 ? q.wallHL ?? q.wallH : q.wallHR ?
 export const edgeOf = (q, side) => (side > 0 ? q.edgeL ?? q.edge : q.edgeR ?? q.edge);       // what stands there (edges.js kinds)
 // what a boundary is to the crash code (crash.js hitZ: where on the body it meets the car)
 const HIT_KIND = { city: 'wall', rock: 'wall', retain: 'wall', forest: 'trunk', rail: 'rail', parapet: 'barrier', gabion: 'barrier',
-  terrace: 'barrier', outcrop: 'barrier', riverbank: 'barrier', boulders: 'barrier', pen: 'barrier' };
+  terrace: 'barrier', outcrop: 'barrier', riverbank: 'barrier', boulders: 'barrier', pen: 'barrier', fence: 'barrier' };
 function cityYards(P, L) {
   const n = P.length, out = { 1: new Array(n).fill(0), [-1]: new Array(n).fill(0) };
   const sec = SECTIONS.find((x) => x.name === 'city'), m = (v) => ((v % L) + L) % L;

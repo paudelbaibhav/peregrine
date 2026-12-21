@@ -6,6 +6,7 @@
 import { BASE } from './trackmesh.js';
 import { ALLEY, verge, BRIDGE } from './track.js';
 import { BOUNDARY_H } from './edges.js';
+import { isRockWall } from './rockwall.js';
 // the wall line on one side (+1 left): where the city's house fronts stand, past their front yards (track.js YARDS)
 const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
@@ -154,11 +155,9 @@ export function roadPlan(track, heightAt, houses = null) {
         let before = 99, after = 99;
         for (let k = 1; k < 16; k++) { if (before === 99 && houses[sgn][(i - k + n) % n] === 1) before = k; if (after === 99 && houses[sgn][(i + k) % n] === 1) after = k; }
         if (before < 99 && after < 99) { kinds[i] = 'compound'; continue; }
-        for (let k = 1; k < n; k++) {
-          const a = was[(i + k) % n], b = was[(i - k + n) % n];
-          if (b !== 'city') { kinds[i] = b; break; }
-          if (a !== 'city') { kinds[i] = a; break; }
-        }
+        // Dec 21 (his drive: an invisible wall where the houses thin out at the city's ends): a wooden fence along the
+        // paving instead (built with the set pieces, fillmesh.js)
+        kinds[i] = 'fence';
       }
     }
     return kinds;
@@ -239,7 +238,11 @@ export function buildEdges(track, plan, heightAt = null) {
       while (len < n && kinds[(i0 + len) % n] === kinds[i0]) len++;
       const k = kinds[i0], prof = PROFILES[k], kid = GREY.has(k) ? 10 + GREY_KINDS.indexOf(k) : EDGE_KINDS.indexOf(k === 'compound' ? 'brickwall' : k);
       if (k === 'none') { c += len; continue; }      // a house stands here: it is the edge
-      if (KIT_KINDS.has(k) || k === 'bridge') {       // the rock kit's boulders (edgekit.js) or the bridge's railing stand here: no swept shape
+      if (k === 'rock' && isRockWall(P[i0], sgn)) {   // Dec 21: the mountain road's rock walls are their own mesh (rockwall.js)
+        for (let r = 0; r <= len; r++) cover[sgn][(i0 + r) % n] = 1;
+        c += len; continue;
+      }
+      if (KIT_KINDS.has(k) || k === 'bridge' || k === 'fence') {   // (fence: the wooden fences are built with the set pieces, fillmesh.js)       // the rock kit's boulders (edgekit.js) or the bridge's railing stand here: no swept shape
         for (let r = 0; r <= len; r++) cover[sgn][(i0 + r) % n] = 1;
         c += len; continue;
       }

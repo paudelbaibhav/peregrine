@@ -109,9 +109,10 @@ else {
   check(`Stones over ${BIG_ROCK} m tall are solid, smaller ones and pebbles are not`, near(nStones, bigStones) && bigStones > 0 && bigStones < stones && solidPebbles === 0,
     `${bigStones} of ${stones} stones solid; ${pebbles} pebbles, ${solidPebbles} solid`);
   // where they stand: outside the road's walls and rails, so today only a car past the wall could reach one
-  let closest = Infinity;
-  for (const o of all.values()) closest = Math.min(closest, pastWall(world.road(o.x, o.y)) - o.r);
-  check('No trunk or stone stands inside the walls', closest > 0, `the closest one's edge is ${closest.toFixed(1)} m past the wall or rail`);
+  let closest = Infinity, worstO = null;
+  for (const o of all.values()) { const c = pastWall(world.road(o.x, o.y)) - o.r; if (c < closest) { closest = c; worstO = o; } }
+  const wr = worstO && world.road(worstO.x, worstO.y);
+  check('No trunk or stone stands inside the walls', closest > 0, `the closest one's edge is ${closest.toFixed(1)} m past the wall or rail (a ${worstO?.what} by s ${wr?.p?.s?.toFixed?.(0)}, at ${worstO?.x?.toFixed(0)}, ${worstO?.y?.toFixed(0)})`);
   // a real tree, hit for real: the car driven at a real trunk (no walls in the way) stops at it
   const o = [...all.values()].find((q) => q.what === 'trunk');
   const c = createCar(spec); c.gear = 3; c.yaw = 0.3; c.x = o.x - 30 * Math.cos(c.yaw); c.y = o.y - 30 * Math.sin(c.yaw); c.vx = 80 / 3.6;

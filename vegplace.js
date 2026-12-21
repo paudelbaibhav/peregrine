@@ -15,17 +15,34 @@
 //   a few broadleaf trees out in the fields round the city.
 
 export const CELL = 48;          // m, one cell of trees
-export const SPACING = 7;        // m, the finest grid a tree can stand on (jittered); crowns are 8-14 m wide once scaled
+export const SPACING = 5.2;      // m, the finest grid a tree can stand on (jittered); Dec 21: 7 -> 5.2, about twice the trees (his ask: far more trees, the whole map)
 export const CLEAR = 8;          // m from the road edge with no tree trunks (crowns spread 4-7 m)
 export const FADE = 10;          // m over which trees thicken to full density after the clear band
 export const BUSH_CLEAR = 3;     // m, bushes may stand closer
-export const MAX_SLOPE = 38;     // degrees
-export const FAR_LIMIT = 900;    // m from the road beyond which nothing is placed (past the terrain's fine grid)
+export const MAX_SLOPE = 41;     // degrees (Dec 21: 38 -> 41, the mountain's steeper new flanks keep their trees)
+export const FAR_LIMIT = 900;
+// Dec 21 (his drive): past the city gate the village fades out and young trees grow into a full jungle, thick enough to
+// close the view and stand as the barrier, right up to the river, where it thins out again before the mountain.
+// Metres round the lap: young trees from `from`, full jungle from `full`, thinning from `thin`, gone into the river's
+// own woods by `to`. In the jungle the trees come right up to the line of the forest edge (edges.js SETPIECES).
+export const JUNGLE = { from: 690, full: 905, thin: 1095, to: 1185, density: 1.25, clear: 2.4, young: 0.55 };
+export function jungleAt(s) {
+  const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return sm(JUNGLE.from, JUNGLE.full, s) * (1 - sm(JUNGLE.thin, JUNGLE.to, s));
+}
+// the clear band by the road for a tree of `kind` at this spot (the jungle and the forest edge stand closer)
+export function clearFor(road, kind) {
+  if (kind === 'bush') return BUSH_CLEAR;
+  const j = road.p && road.section === 'river' ? jungleAt(road.p.s) : 0;
+  const edgeWood = road.p && (road.side > 0 ? road.p.edgeL : road.p.edgeR) === 'forest';
+  return edgeWood ? Math.min(CLEAR, JUNGLE.clear + (1 - j) * 3) : CLEAR;
+}    // m from the road beyond which nothing is placed (past the terrain's fine grid)
 
 // How thick each part of the lap grows (share of grid spots that hold a tree, at full density) and which kinds.
 export const ZONES = {
-  mountain: { density: 0.75, mix: { pine: 0.6, broad: 0.3, bush: 0.1 } },
-  river:    { density: 0.5, mix: { broad: 0.55, bush: 0.35, pine: 0.1 } },
+  mountain: { density: 0.8, mix: { pine: 0.6, broad: 0.3, bush: 0.1 } },
+  river:    { density: 0.55, mix: { broad: 0.55, bush: 0.35, pine: 0.1 } },
+  jungle:   { density: 1.0, mix: { broad: 0.62, bush: 0.28, pine: 0.1 } },
   city:     { density: 0.08, mix: { broad: 0.8, bush: 0.2 } },
 };
 
@@ -117,7 +134,8 @@ export function cellTrees(world, ci, cj, seed = 1) {
     const road = world.road(x, y);
     if (!road.section) continue;
     if (inVista(world.vistas, x, y)) continue;                       // too far from the track to matter
-    const zone = ZONES[road.section];
+    const jg = road.section === 'river' && road.p ? jungleAt(road.p.s) : 0;
+    const zone = jg > 0.5 ? ZONES.jungle : ZONES[road.section];
     const g = world.ground(x, y); if (!g) continue;
     // ground that grows trees
     let fert = g.grass + 0.8 * g.soil + 0.15 * g.rock;
@@ -130,20 +148,24 @@ export function cellTrees(world, ci, cj, seed = 1) {
     const slope = Math.atan(Math.hypot(sx, sy)) * 180 / Math.PI;
     if (slope > MAX_SLOPE) continue;
     // clumps and clearings
-    const clump = smooth(0.46, 0.64, 0.65 * noise(x, y, 80, seed + 11) + 0.35 * noise(x, y, 25, seed + 12));   // woods with clear gaps
+    let clump = smooth(0.46, 0.64, 0.65 * noise(x, y, 80, seed + 11) + 0.35 * noise(x, y, 25, seed + 12));   // woods with clear gaps
+    clump = clump + (0.95 - clump) * jg;                                   // the jungle: no clearings
     // species for this spot
     let kind = 'broad', acc = 0;
     for (const [k, w] of Object.entries(zone.mix)) { acc += w; if (pick < acc) { kind = k; break; } }
     if (!world.variants[kind] || !world.variants[kind].length) continue;
     // the clear band by the road
-    const clear = kind === 'bush' ? BUSH_CLEAR : CLEAR;
-    if (road.edge < clear || pastWall(road) < 0.5) continue;   // and never between the road and its wall
+    const clear = clearFor(road, kind);
+    if (road.edge < clear || pastWall(road) < 1.0) continue;   // and never between the road and its wall (a full trunk clear of it)
     const edgeWood = forestSide(road) && pastWall(road) < FOREST_EDGE.band;
     const band = edgeWood ? FOREST_EDGE.boost : smooth(clear, clear + FADE, road.edge);
-    const p = zone.density * fert * (edgeWood ? Math.max(clump, 0.7) : clump) * band * (1 - smooth(MAX_SLOPE - 8, MAX_SLOPE, slope) * 0.7);
+    const fertJ = fert + (Math.max(fert, 0.85) - fert) * jg;            // the jungle grows on the river's grass and soil alike
+    const p = zone.density * (1 + (JUNGLE.density - 1) * jg) * fertJ * (edgeWood ? Math.max(clump, 0.7) : clump) * band * (1 - smooth(MAX_SLOPE - 8, MAX_SLOPE, slope) * 0.7);
     if (roll >= p) continue;
     const list = world.variants[kind];
-    out.push({ x, y, z: h(x, y), yaw, scale: kind === 'bush' ? 0.7 + 0.5 * (sc - 0.7) / 0.6 : sc, kind, v: Math.floor(vr * list.length) });
+    // past the gate the trees are young (smaller), growing to full size as the jungle closes in
+    const young = road.section === 'river' && road.p && road.p.s < JUNGLE.full + 60 ? JUNGLE.young + (1 - JUNGLE.young) * smooth(JUNGLE.from, JUNGLE.full + 60, road.p.s) : 1;
+    out.push({ x, y, z: h(x, y), yaw, scale: (kind === 'bush' ? 0.7 + 0.5 * (sc - 0.7) / 0.6 : sc) * young, kind, v: Math.floor(vr * list.length) });
   }
   return out;
 }

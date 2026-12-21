@@ -5,6 +5,7 @@ import { BASE } from './trackmesh.js';
 import { sunDirection } from './sun.js';
 import { makeFillPlan } from './fill.js';
 import { riverPath } from './trackmesh.js';
+import { makeWaterway } from './waterway.js';
 
 export function makeViews(track, heightAt) {
   const P = track.points, n = P.length;
@@ -31,6 +32,16 @@ export function makeViews(track, heightAt) {
     '03b_ford_from_the_bank': (() => { const pos = pointAt(mid.s - 70, -45); pos[1] += 9;
       pos[1] = Math.max(pos[1], heightAt(pos[0], -pos[2]) - BASE + 3);   // the baked land rose here: keep the camera 3 m above it, not inside the hill
       return { carS: Math.round(mid.s - 15), cam: { pos, target: pointAt(mid.s), fov: 55 } }; })(),
+    // the water over the road at the crossing, from the chase camera (his shimmer screenshot, Dec 21)
+    '03c_ford_water': chase(mid.s - 20),
+    // the mountain road's cut faces and banks (his "random triangle" mounds, Dec 21): a long cut, a short one, a bank
+    // past the city gate (Dec 21): the market behind the fence, the ditches, the jungle
+    // the waterfall from the road (Dec 21: now on the right, 44 m off), and the pond on the left from the climb
+    '32_falls_from_road': (() => { const w = makeWaterway(track), a = w.frame.at(w.W.fall.u), pos = pointAt(mid.s - 12, 0); pos[1] += 1.4;
+      return { carS: Math.round(mid.s - 40), cam: { pos, target: [a.x, w.lipLevel - BASE - 3, -a.y], fov: 60 } }; })(),
+    '33_pond_from_climb': chase(1640),
+    '31_gate_close': chase(612), '27_market': chase(705), '28_ditches': chase(835), '29_jungle': chase(1010), '30_gate_from_mountain': chase(3700),
+    '24_mountain_cut': chase(1590), '25_short_cut': chase(3100), '26_outcrop_bank': chase(1990),
     '04_ridge_crest_climb': chase(T.T6 - 50),
     '05_switchbacks': (() => { const pos = pointAt(T.T7 - 60, -40); pos[1] += 35;
       return { carS: Math.round(T.T7 + 40), cam: { pos, target: pointAt(T.T8 + 5), fov: 60 } }; })(),

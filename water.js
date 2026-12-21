@@ -48,16 +48,16 @@ export function buildCorridor(track) {
       if (onDeck) {
         // across the deck: the river pours over from the upstream edge (left) to the downstream edge (right), quicker
         // and whiter toward the drop (a sheet over a broad weir speeds up to its brink)
-        const over = Math.max(0, way.level - road), toBrink = (q.wall - d) / (2 * q.wall);
+        const over = Math.max(0, way.level - road), toBrink = (q.wall - way.up * d) / (2 * q.wall);   // (way.up: which side is upstream)
         if (over > 0.0005) { speed = 0.5 + 0.9 * toBrink; white = 0.08 + 0.45 * sm((toBrink - 0.6) / 0.4) * Math.min(1, over / 0.008); }
       } else if (sink > 0.01) {                                  // off the road, the river's level wins where it is higher
-        const pool = d > 0 ? way.level : way.downTop;            // left of the road is upstream, right is below the bridge
+        const pool = d * way.up > 0 ? way.level : way.downTop;   // upstream side: the reach's level; the other: below the bridge
         const ps = ground + Math.max(0, pool - ground) * poolW;
         if (ps > surf) { surf = ps; speed = Math.max(speed, 0.6 * poolW); }
       }
       // flow: along the road (downhill) on the sheet, across it (to the outside, downstream) at the crossing
       const cross = onDeck ? 1 : poolW;
-      const fx = tx * down * (1 - cross) + (-nx) * cross, fy = ty * down * (1 - cross) + (-ny) * cross, fl = Math.hypot(fx, fy) || 1;
+      const fx = tx * down * (1 - cross) + (-nx * way.up) * cross, fy = ty * down * (1 - cross) + (-ny * way.up) * cross, fl = Math.hypot(fx, fy) || 1;
       row.push(p.pos.length / 3);
       p.pos.push(q.x + nx * d, surf - BASE, -(q.y + ny * d));
       p.depth.push(surf - ground);
@@ -130,9 +130,20 @@ export function buildRiver(track, heightAt) {
   // below the fall to the bridge (the sheet hides the join), and from under the bridge away to the end of the river
   const lower = [], below = [];
   for (let u = W.fall.u + 1.0; u <= -L.half - 0.5; u += L.step) lower.push(u);
-  for (let u = L.half + 0.5; u <= 950; u += L.step) below.push(u);
+  for (let u = L.half + 0.5; u <= Math.min(950, W.outlet.u1 + (W.dir < 0 ? 4 : 670)); u += L.step) below.push(u);
   strip(lower, (u) => way.surface(u));
   strip(below, (u) => way.surface(u));
+  // the shallow pools beside the crossing (waterway.js pools): a small grid each, its surface 14 cm over the lowest
+  // land inside it, so the water's edge is wherever the land rises out of it (never a cut square)
+  for (const pl of way.pools || []) {
+    let lo = Infinity; for (let a = 0; a < 16; a++) { const r = pl.r * 0.4 * (a % 2 ? 1 : 0.5); lo = Math.min(lo, heightAt(pl.x + r * Math.cos(a * 0.39), pl.y + r * Math.sin(a * 0.39))); }
+    const S = lo + 0.14, N = 10, step = (2 * pl.r) / N, rows = [];
+    for (let j = 0; j <= N; j++) { const row = []; for (let i = 0; i <= N; i++) {
+      const x = pl.x - pl.r + i * step, y = pl.y - pl.r + j * step, depth = Math.max(-1, Math.min(2, S - heightAt(x, y)));
+      row.push(p.pos.length / 3); p.pos.push(x, S - BASE, -y); p.depth.push(depth); p.flow.push(1, 0, 0.02); p.aux.push(0, 1, 1);
+    } rows.push(row); }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) p.idx.push(rows[j][i], rows[j + 1][i], rows[j][i + 1], rows[j][i + 1], rows[j + 1][i], rows[j + 1][i + 1]);
+  }
   return p;
 }
 
@@ -184,9 +195,9 @@ export function buildFalls(track) {
   for (let rel = -BRIDGE.half; rel <= BRIDGE.half; rel++) qs.push(P[(R.i + rel + n) % n]);
   const curtain = buildSheet({ name: 'water-curtain', cols: qs.length - 1, rows: 10, lead: 0.15, spread: 0, width: 1, dip: 0, v0: 1.3,
     line: (c) => {
-      const q = qs[Math.round(c * (qs.length - 1))], nx = -Math.sin(q.heading), ny = Math.cos(q.heading), d = -(q.wall + 0.15);
+      const q = qs[Math.round(c * (qs.length - 1))], nx = -Math.sin(q.heading), ny = Math.cos(q.heading), d = -way.up * (q.wall + 0.15);
       const deck = roadH(q, d), over = Math.max(0, way.level - deck);
-      return { x: q.x + nx * d, y: q.y + ny * d, top: deck + over + 0.015, base: way.downTop, ox: -nx, oy: -ny, ax: Math.cos(q.heading), ay: Math.sin(q.heading),
+      return { x: q.x + nx * d, y: q.y + ny * d, top: deck + over + 0.015, base: way.downTop, ox: -nx * way.up, oy: -ny * way.up, ax: Math.cos(q.heading) * way.up, ay: Math.sin(q.heading) * way.up,
         strength: Math.min(1, over / 0.006) * sm(Math.min(c, 1 - c) / 0.04) };
     } });
   const fallT = Math.sqrt(2 * (top + dip - base) / 9.81);

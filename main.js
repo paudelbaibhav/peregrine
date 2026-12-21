@@ -1,6 +1,7 @@
 // The browser side: draws the track and the car, reads the keys, runs physics.js on track.js, moves the camera.
 // No physics lives here. The car's numbers live in cars/sabre_wrs.js (the Sabre WRS, the game's car).
 import * as THREE from 'three';
+import './specaa.js';            // specular anti-aliasing on every standard material (Dec 21: the shimmer fix)
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SABRE_WRS } from './cars/sabre_wrs.js';
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
@@ -18,7 +19,7 @@ import { TIME } from './sun.js';
 import { makeViews } from './views.js';
 import { loadBakedTerrain } from './terrain.js';
 import { loadEdgeKit } from './edgekitmat.js';
-import { loadVegetation } from './vegetation.js';
+import { loadVegetation, TREE_WIND } from './vegetation.js';
 import { makeSolids } from './solids.js';
 import { loadRoad } from './roadmat.js';
 import { computeSigns, buildSignMeshes } from './signs.js';
@@ -28,6 +29,9 @@ import { houseLookup } from './houses.js';
 import { loadWater } from './watermat.js';
 import { wayOf } from './water.js';
 import { waterRocks } from './waterway.js';
+import { mountainRocks, createRollers } from './mountain.js';
+import { loadRockWalls } from './rockwall.js';
+import { loadEdgeTextures, EK_GLSL } from './edgekitmat.js';
 import { loadBridge } from './waterbridge.js';
 import { createWaterFx, stepWaterFx } from './waterfx.js';
 import { createWind, updateWind, windAt } from './wind.js';
@@ -63,7 +67,7 @@ const SPEC = SABRE_WRS, CAR_MODEL = './sabre_wrs_v1.glb';
 const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
 // step 13: the quality setting (quality.js): what is fixed at load comes from it; while driving only the resolution moves
 const QNAME = pickQuality(params), QP = QUALITY[QNAME];
-LOOK.shadow.mapSize = QP.shadow; POST.msaa = QP.msaa; CLOUDS.steps = QP.clouds; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
+LOOK.shadow.mapSize = QP.shadow; POST.msaa = QP.msaa; if (params.get('taa') === 'off') POST.taa.on = false; CLOUDS.steps = QP.clouds; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
 const adapter = makeAdapter(QP, { dpr: devicePixelRatio, on: !SHOT && params.get('adapt') !== 'off' });
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
 const POST_ON = params.get('post') !== 'off' && !params.get('pass');
@@ -139,9 +143,16 @@ const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? 
 // step 6 of the whole-map plan: boulder lines from his scanned boulders where the boundary plan puts boulders, the forest
 // edge and the river's bank (edgekit.js, edgekitmat.js); ?kit=off leaves them out
 const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKit({ scene, track, renderer,
-  extra: params.get('water') !== 'grey' ? (rocks, height) => waterRocks(track, rocks, height, way) : null }) : null;
+  wet: (() => { const M = way.M, f = way.frame.at(way.W.fall.u); return { a: [M.x, -M.y, 210, way.level - BASE], b: [f.x, -f.y, 30, way.reachTop - BASE + 1] }; })(),
+  extra: (rocks, height) => [...(params.get('water') !== 'grey' ? waterRocks(track, rocks, height, way) : []), ...mountainRocks(track, rocks, height)] }) : null;
+// Dec 21: the mountain road's rock walls (rockwall.js), and the landslide's rolling stones
+const rockWalls = ROAD5 && baked ? await loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, renderer }) : null;
+window.__rockWalls = rockWalls;
+// on the climb after the river (mountain.js)
+const rollers = edgeKit && track.ground ? createRollers({ track, height: track.ground.height, kit: edgeKit, BASE, THREE }) : null;
+if (rollers) scene.add(rollers.mesh);
 window.__road = road5;
-const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan }) : null;
+const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan, track, roadPlan: road5 ? road5.plan : null }) : null;
 window.__fill = fill;
 // step 10: shrubs, ferns and dry branches behind the natural edges (plantkit.js); ?plants=off
 const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ scene, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
@@ -244,7 +255,7 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
+const GAME_KEYS = ['KeyK', 'KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
@@ -264,6 +275,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyV') { camMode = camMode === 'chase' ? 'cockpit' : 'chase'; if (post) post.cut(); postNote.text = camMode === 'chase' ? 'camera: chase' : 'camera: first person'; postNote.t = 2; }
   if (e.code === 'Enter' || e.code === 'NumpadEnter') pressedOnce.lapMode = true;   // time lap mode on / off (laps.js)
   if (e.code === 'KeyB' && post) { setBlurMode({ long: 'short', short: 'off', off: 'long' }[POST.blur.mode]); postNote.text = `motion blur ${POST.blur.mode}`; postNote.t = 2; }
+  if (e.code === 'KeyK' && post) { POST.taa.on = !POST.taa.on; post.cut(); postNote.text = `smoothing (anti-aliasing) ${POST.taa.on ? 'on' : 'off'}`; postNote.t = 2; }
   if (e.code === 'KeyH' && post) { POST.shafts.on = !POST.shafts.on; postNote.text = `light shafts ${POST.shafts.on ? 'on' : 'off'}`; postNote.t = 2; }
   if (e.code === 'KeyC') { camLens = camLens === 'classic' ? 'long' : 'classic'; postNote.text = camLens === 'long' ? 'camera: long lens (closer, lower)' : 'camera: classic'; postNote.t = 2; }
   if (e.code === 'KeyG' && post) { POST.grade = (POST.grade + 1) % GRADES.length; postNote.text = `colour: ${GRADES[POST.grade].name}`; postNote.t = 2.5; }
@@ -547,8 +559,9 @@ let lastDraw = performance.now();
 function drawFrame() {
   const t = performance.now(), dt = SHOT ? 10 : Math.min(0.25, (t - lastDraw) / 1000); lastDraw = t;
   if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) worldLight.adapt(camera, dt);
+  if (post) post.jitter(camera);              // the temporal smoothing's sub-pixel shift, for the AO pass and the picture alike
   if (ssao) { const om = scene.overrideMaterial; ssao.render(scene, camera); scene.overrideMaterial = om; }
-  if (post) { if (SHOT) post.cut(); post.render(scene, camera, dt); }
+  if (post) { if (SHOT) post.cutBlur(); post.render(scene, camera, dt); }
   else {
     renderer.render(scene, camera);
     if (parts) { parts.setTarget({ depth: null, width: 1, height: 1, softOn: false }); renderer.autoClear = false; renderer.render(parts.scene, camera); renderer.autoClear = true; }
@@ -658,12 +671,13 @@ function frame(now) {
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
     if (houses) houses.update(camera);
     if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
+    if (rollers) rollers.update(0.4, camera.position);
     if (plants) plants.update(camera.position.x, camera.position.z);
     if (props) props.update(0, null, camera);
     if (water) water.update(100);
     light.update(camera, 100); if (clouds) clouds.update(camera, 100);
     drawFrame();
-    if (model && ++shotFrames === 4) window.__shotReady = true;
+    if (model && ++shotFrames === (POST.taa.on ? 12 : 4)) window.__shotReady = true;   // (12: the smoothing settles)
     requestAnimationFrame(frame);
     return;
   }
@@ -696,8 +710,10 @@ function frame(now) {
   placeModel(dt);
   moveCamera(dt);
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
+  TREE_WIND.pgWindT.value = now / 1000;
   if (houses) houses.update(camera);
   if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
+  if (rollers) rollers.update(dt, camera.position);
   if (plants) plants.update(camera.position.x, camera.position.z);
   if (props) props.update(dt, pose, camera);
   if (water) water.update(now / 1000);
