@@ -54,6 +54,10 @@ export function makeViews(track, heightAt) {
       return { carS: v.carS, cam: { pos, target: [pos[0] + Math.cos(az) * Math.cos(look) * 100, pos[1] + Math.sin(look) * 100, pos[2] - Math.sin(az) * Math.cos(look) * 100], fov: 60 } }; })(),
     '14_house_fronts': (() => { const s0 = 260, pos = pointAt(s0, -2.5); pos[1] += 1.5;
       return { carS: Math.round(s0 - 12), cam: { pos, target: pointAt(s0 + 14, 6.5), fov: 60 } }; })(),
+    // a house wall from 2-3 m, at a slant: what the 2048 textures, brick depth and anti-repeat change (Dec 21)
+    '14b_wall_close': (() => { const s0 = 262, w = at(s0).wall || 6.5, pos = pointAt(s0 - 3, w - 2.2); pos[1] += 1.6;
+      const tg = pointAt(s0 + 1, w + 0.2); tg[1] += 2.2;
+      return { carS: Math.round(s0 - 20), cam: { pos, target: tg, fov: 50 } }; })(),
     '15_city_from_above': (() => { const pos = pointAt(250, -70); pos[1] += 45;
       return { carS: 250, cam: { pos, target: pointAt(380, 8), fov: 55 } }; })(),
     '16_city_gate_in': chase(T.T15 - 40),

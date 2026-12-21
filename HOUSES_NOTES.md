@@ -28,6 +28,25 @@ wood for carved windows. Plan and research: `game-map/next-layers/1_CITY_BUILDIN
   windows) swapped at 170 m. About 256k triangles in full detail in all, only part on screen.
 - **Camera**: `houses.solid(x, y, z)` is registered with camera.js, so the chase camera stops short of a house.
 
+## Step 1 of the city plan: 4K textures (Dec 21, 2026)
+- His Poly Haven 4K sets are in `4k/` as zips (diff, nor_gl, rough). `pack_house_textures.py` reads them straight from
+  the zips and packs each layer at **2048** (was 1024 from the 2K sets). The brown roof's set (clay_roof_tiles) was
+  not in the push: that layer keeps its old 1024 set scaled up until the zip arrives, then rerun the script. The
+  lattice keeps its 1024 Blender bake, scaled up.
+- Height is now integrated from each set's normal map (Frankot-Chellappa by FFT), not guessed from colour (light mortar
+  used to read as raised). AO comes from that height. Download: about 38 MB of house textures (was 16 MB).
+- **In the browser** (`housemat.js`): the webps are squeezed on load into GPU-compressed arrays by `bcpack.js` on worker
+  threads (`bcworker.js`): colour + roughness as BC3, normal as BC5, height + AO as a plain two-channel 1024 array.
+  About 180 MB of graphics memory with mips (1024 uncompressed was about 145 MB; 2048 uncompressed would be about
+  580 MB). About 5 s on the 4-core cloud machine, less on a laptop. Where the card lacks S3TC or RGTC (most phones)
+  or with `?housetex=1024`, colour and normal drop to plain 1024 as before.
+- **Surface** (`SURFACE` in housemat.js): parallax occlusion on the height within 10-24 m of the camera (brick joints,
+  tile laps, stone sink in; relief per layer in layers.json `depth`, 0.4 cm plaster to 3 cm old brick [estimates]);
+  each house's wall and roof start their texture at their own offset; a slow world-space wobble in brightness and
+  roughness breaks the repeat along long walls.
+- View `14b_wall_close`: a wall from 2-3 m at a slant, to compare texture detail. `test/bcpack.mjs`: the compression's
+  error and speed.
+
 ## Tools
 - `tools/houses/make_house_kit.py` (bpy 5.3.1): lattice bake + houses + temples -> `houses/houses.glb`, `houses/houses.json`
 - `tools/houses/pack_house_textures.py`: the texture array (`houses/tex/*.webp`, `layers.json`); `[layer ...]` to redo some
@@ -38,7 +57,6 @@ wood for carved windows. Plan and research: `game-map/next-layers/1_CITY_BUILDIN
 ## Not done (later, his call)
 - Houses' insides, people, shop goods, signs and wires on the fronts; a tall 5-tier landmark (Nyatapola); a stone
   shikhara; temple roof tiers are plain tiles (no metal edging or bells).
-- 4K textures in the polish pass.
 - His polish ask (call, Dec 20 10:09): houses set back from the road so he does not crash into them, varied wooden
   fences and some front gardens, not every house straight up at the road edge. The collision line would then
   carry the fence (a new edge kind on the wall line, like the platform), and housePlan places each front at the

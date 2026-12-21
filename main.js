@@ -72,7 +72,7 @@ if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
 // layer 6: the city's Newari houses (houses/, made in Blender), standing on the city's wall line; ?houses=off shows the old walls
-const houses = baked && params.get('road') !== 'grey' && params.get('houses') !== 'off' ? await loadHouses({ scene, track, heightAt: baked.heightAt }) : null;
+const houses = baked && params.get('road') !== 'grey' && params.get('houses') !== 'off' ? await loadHouses({ scene, track, heightAt: baked.heightAt, renderer }) : null;
 if (houses) addCameraBlocker(houses.solid);       // the chase camera stops short of a house (camera.js)
 window.__houses = houses;
 const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, track, baked, inHouse: houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null }) : null;

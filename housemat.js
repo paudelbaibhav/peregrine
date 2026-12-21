@@ -1,7 +1,8 @@
 // Draws layer 6 (houses.js) in the browser: the Newari houses made in Blender (houses/houses.glb) placed along the
 // city streets. Same approach as roadmat.js: one three.js standard material (so the sun, shadows, sky light and haze
 // work as on everything else), its colour, roughness and bumps taken from one texture array (houses/tex/, packed by
-// tools/houses/pack_house_textures.py). Each part of a house carries a "slot" (wall, roof, wood, ...) and each house
+// tools/houses/pack_house_textures.py from his Poly Haven 4K sets at 2048, squeezed into GPU-compressed arrays on
+// load by bcpack.js on a few workers; parallax and anti-repeat in SURFACE below). Each part of a house carries a "slot" (wall, roof, wood, ...) and each house
 // says which wall and roof it has, so the whole city is one material.
 // Houses are merged into blocks of about 60 m of street, each block twice: near (full detail) and far (walls, roof,
 // flat windows), swapped by distance. Only the blocks in view are drawn.
@@ -23,15 +24,93 @@ async function loadPixels(url, size) {
   for (let y = 0; y < size; y++) out.set(d.subarray((size - 1 - y) * row, (size - y) * row), y * row);   // rows bottom-up
   return out;
 }
-async function arrayTexture(urls, size) {
-  const layers = await Promise.all(urls.map((u) => loadPixels(u, size)));
-  const data = new Uint8Array(size * size * 4 * layers.length);
-  layers.forEach((l, i) => data.set(l, i * size * size * 4));
+function arrayFrom(layers, size, format = THREE.RGBAFormat, bytes = 4) {
+  const data = new Uint8Array(size * size * bytes * layers.length);
+  layers.forEach((l, i) => data.set(l, i * size * size * bytes));
   const t = new THREE.DataArrayTexture(data, size, size, layers.length);
-  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.format = format; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
-  t.needsUpdate = true;
+  t.unpackAlignment = 1; t.needsUpdate = true;
   return t;
+}
+// half the size (2x2 average) of an RGBA picture, keeping two of its channels: the height (or the lattice's cut-out)
+// and the AO, as a two-channel texture. They change slowly across a wall, so 1024 is plenty.
+function halfTwo(rgba, size, a, b) {
+  const h = size >> 1, out = new Uint8Array(h * h * 2);
+  for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) {
+    const p = (2 * y * size + 2 * x) * 4, q = p + size * 4;
+    out[(y * h + x) * 2] = (rgba[p + a] + rgba[p + 4 + a] + rgba[q + a] + rgba[q + 4 + a] + 2) >> 2;
+    out[(y * h + x) * 2 + 1] = (rgba[p + b] + rgba[p + 4 + b] + rgba[q + b] + rgba[q + 4 + b] + 2) >> 2;
+  }
+  return out;
+}
+function halfRGBA(rgba, size) {
+  const h = size >> 1, out = new Uint8Array(h * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) {
+    const p = (2 * y * size + 2 * x) * 4, q = p + size * 4;
+    for (let c = 0; c < 4; c++) out[(y * h + x) * 4 + c] = (rgba[p + c] + rgba[p + 4 + c] + rgba[q + c] + rgba[q + 4 + c] + 2) >> 2;
+  }
+  return out;
+}
+
+// Block compression on a few workers (bcworker.js): one job a layer, all its mip levels back.
+function compressLayers(layers, size, format) {
+  const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1)), workers = [], jobs = layers.map((rgba, id) => ({ id, rgba }));
+  const out = new Array(layers.length);
+  return new Promise((resolve, reject) => {
+    let done = 0;
+    const next = (w) => {
+      const j = jobs.shift();
+      if (!j) return;
+      w.postMessage({ id: j.id, rgba: j.rgba, size, format }, [j.rgba.buffer]);
+    };
+    for (let i = 0; i < Math.min(n, layers.length); i++) {
+      const w = new Worker(new URL('./bcworker.js', import.meta.url), { type: 'module' });
+      w.onmessage = (e) => {
+        out[e.data.id] = e.data.mips;
+        if (++done === layers.length) { workers.forEach((x) => x.terminate()); resolve(out); } else next(w);
+      };
+      w.onerror = (e) => { workers.forEach((x) => x.terminate()); reject(e); };
+      workers.push(w); next(w);
+    }
+  });
+}
+// all layers' mip levels -> one compressed array texture
+function compressedArray(perLayer, size, format) {
+  const mipmaps = perLayer[0].map((_, lv) => {
+    const s = Math.max(1, size >> lv), len = perLayer[0][lv].length, data = new Uint8Array(len * perLayer.length);
+    perLayer.forEach((m, i) => data.set(m[lv], i * len));
+    return { data, width: s, height: s };
+  });
+  const t = new THREE.CompressedArrayTexture(mipmaps, size, size, perLayer.length, format, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = false; t.anisotropy = 8; t.needsUpdate = true;
+  return t;
+}
+
+// The three texture arrays the house material reads:
+//   alb  colour + roughness  (2048, BC3 compressed)
+//   nrm  normal x, y         (2048, BC5 compressed)
+//   hao  height (lattice: cut-out), AO  (1024, two plain channels)
+// About 180 MB of graphics memory with mips (1024 uncompressed took about 145 MB). Where the graphics card lacks
+// either compressed format (most phones), or with ?housetex=1024, alb and nrm drop to plain 1024 as before.
+async function houseTextures(dir, L, size, renderer) {
+  const S = size || 1024, H = S >> 1;
+  const can = renderer && renderer.extensions.has('WEBGL_compressed_texture_s3tc') && renderer.extensions.has('EXT_texture_compression_rgtc');
+  const plain = !can || S < 2048 || new URLSearchParams(location.search).get('housetex') === '1024';
+  const [albPx, nrmPx] = await Promise.all([
+    Promise.all(L.map((n) => loadPixels(`${dir}tex/${n}_albedo.webp`, S))),
+    Promise.all(L.map((n) => loadPixels(`${dir}tex/${n}_normal.webp`, S))),
+  ]);
+  const hao = arrayFrom(nrmPx.map((p) => halfTwo(p, S, 2, 3)), H, THREE.RGFormat, 2);
+  if (plain) {
+    const fit = (p) => (S === 1024 ? p : halfRGBA(p, S));   // (2048 sets: shown at 1024)
+    return { alb: arrayFrom(albPx.map(fit), 1024), nrm: arrayFrom(nrmPx.map(fit), 1024), hao, mode: 'plain 1024' };
+  }
+  const t0 = performance.now();
+  const a = await compressLayers(albPx, S, 'bc3'), n = await compressLayers(nrmPx, S, 'bc5');
+  console.log(`houses: textures compressed in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  return { alb: compressedArray(a, S, THREE.RGBA_S3TC_DXT5_Format), nrm: compressedArray(n, S, THREE.RED_GREEN_RGTC2_Format), hao, mode: `compressed ${S}` };
 }
 
 // slot -> texture layer (W and R come from the house; P, D ... are the same on every house)
@@ -40,34 +119,85 @@ function slotLayer(slot, L) {
     L: L.indexOf('lattice'), K: L.indexOf('dark'), G: L.indexOf('gold') }[slot];
 }
 
-function houseMaterial(tex, tiles, L) {
-  const uniforms = { hsAlb: { value: tex.alb }, hsNrm: { value: tex.nrm }, hsTile: { value: tiles } };
+// How the house surfaces look up close and far off (step 1 of the city plan, Dec 21):
+//   PARALLAX  brick joints, tile laps and stone sink into the wall within `near` m of the camera (parallax occlusion
+//             mapping on the height packed from each set's normal map; real relief per layer in layers.json "depth")
+//   MACRO     breaks the repeat of a tiled texture across a long wall: a slow world-space wobble in brightness and
+//             roughness, and each house's wall and roof textures start at their own offset
+export const SURFACE = { parallax: { near: 10, far: 24, steps: [6, 14] }, macro: { scales: [3.1, 11.0], bright: 0.13, rough: 0.08 } };
+
+function houseMaterial(tex, lay, L) {
+  const tiles = lay.tile, depth = lay.depth || tiles.map(() => 0);
+  const uniforms = { hsAlb: { value: tex.alb }, hsNrm: { value: tex.nrm }, hsHao: { value: tex.hao }, hsTile: { value: tiles }, hsDepth: { value: depth } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   const nL = tiles.length, lat = L.indexOf('lattice').toFixed(1), dark = L.indexOf('dark').toFixed(1), plaster = L.indexOf('plaster').toFixed(1), plasterR = L.indexOf('plaster_rough').toFixed(1);
+  const P = SURFACE.parallax, M = SURFACE.macro, f = (x) => x.toFixed(4);
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);   // the haze uniforms (light.js)
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec2 hsUv; attribute vec4 hsLook;
-varying vec2 vHsUv; varying vec4 vHsLook;`)
+varying vec2 vHsUv; varying vec4 vHsLook; varying vec3 vHsPos;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vHsUv = hsUv; vHsLook = hsLook;`);
+vHsUv = hsUv; vHsLook = hsLook; vHsPos = position;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec2 vHsUv; varying vec4 vHsLook;
-uniform highp sampler2DArray hsAlb, hsNrm;
-uniform float hsTile[${nL}];
+varying vec2 vHsUv; varying vec4 vHsLook; varying vec3 vHsPos;
+uniform highp sampler2DArray hsAlb, hsNrm, hsHao;
+uniform float hsTile[${nL}], hsDepth[${nL}];
 float hsRough; vec3 hsN; float hsAo;
-vec3 hsLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }`)
+vec3 hsLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+float hsHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float hsNoise(vec3 x) {          // value noise, 0..1
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hsHash(i), hsHash(i + vec3(1, 0, 0)), f.x), mix(hsHash(i + vec3(0, 1, 0)), hsHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(hsHash(i + vec3(0, 0, 1)), hsHash(i + vec3(1, 0, 1)), f.x), mix(hsHash(i + vec3(0, 1, 1)), hsHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}`)
       .replace('#include <map_fragment>', `
   // hsLook: x texture layer, y this house's own shade (0..1), z 1 on the main wall, w 1 on the roof
   float layer = floor(vHsLook.x + 0.5);
-  vec2 uv = vHsUv / hsTile[int(layer)];
-  vec4 A = texture(hsAlb, vec3(uv, layer)), N = texture(hsNrm, vec3(uv, layer));
-  if (abs(layer - ${lat}) < 0.5 && N.b < 0.5) discard;          // the lattice's holes
-  vec3 col = hsLinear(A.rgb);
   float t = vHsLook.y;
+  float tile = hsTile[int(layer)];
+  vec2 uvm = vHsUv;                                               // metres on the surface
+  if (vHsLook.z > 0.5 || vHsLook.w > 0.5) uvm += vec2(fract(t * 13.7), fract(t * 7.31)) * tile;   // each house its own start
+  vec2 uv = uvm / tile, gx = dFdx(uv), gy = dFdy(uv);
+  // parallax occlusion: walk the view ray down into the height field, up close only
+  float pDist = length(vViewPosition), relief = hsDepth[int(layer)] * (1.0 - smoothstep(${f(P.near)}, ${f(P.far)}, pDist));
+  if (relief > 0.0005) {
+    vec3 n0 = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+    vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition);
+    vec2 s0 = dFdx(uvm), s1 = dFdy(uvm);
+    vec3 q1p = cross(q1, n0), q0p = cross(n0, q0);
+    vec3 Tm = q1p * s0.x + q0p * s1.x, Bm = q1p * s0.y + q0p * s1.y;
+    float sc = inversesqrt(max(max(dot(Tm, Tm), dot(Bm, Bm)), 1e-12));
+    vec3 V = normalize(vViewPosition);                            // toward the eye
+    vec3 tv = vec3(dot(V, Tm * sc), dot(V, Bm * sc), dot(V, n0));
+    if (tv.z > 0.08) {
+      float steps = mix(${f(P.steps[1])}, ${f(P.steps[0])}, tv.z), dz = 1.0 / steps;
+      vec2 dUv = -(tv.xy / tv.z) * (relief / tile) * dz;           // uv step per layer of depth
+      float z = 0.0, hPrev = 1.0, zPrev = 0.0; vec2 p = uv, pPrev = uv;
+      float h = textureGrad(hsHao, vec3(p, layer), gx, gy).r;
+      for (int i = 0; i < 16; i++) {
+        if (z >= 1.0 - h || float(i) >= steps) break;
+        pPrev = p; zPrev = z; hPrev = h;
+        p += dUv; z += dz;
+        h = textureGrad(hsHao, vec3(p, layer), gx, gy).r;
+      }
+      float a = (1.0 - h) - z, b = (1.0 - hPrev) - zPrev;           // depth below the surface minus ray depth
+      float w = a / (a - b + 1e-5);
+      uv = mix(p, pPrev, clamp(w, 0.0, 1.0));
+    }
+  }
+  vec4 A = textureGrad(hsAlb, vec3(uv, layer), gx, gy), N = textureGrad(hsNrm, vec3(uv, layer), gx, gy), Hh = textureGrad(hsHao, vec3(uv, layer), gx, gy);
+  if (abs(layer - ${lat}) < 0.5 && Hh.r < 0.5) discard;           // the lattice's holes
+  vec3 col = hsLinear(A.rgb);
+  // the long-wall repeat: a slow wobble in brightness and roughness across the world (not on the lattice, glass or gold)
+  float macro = 0.0;
+  if (vHsLook.z > 0.5 || vHsLook.w > 0.5 || abs(layer - ${L.indexOf('stone').toFixed(1)}) < 0.5 || abs(layer - ${L.indexOf('wood').toFixed(1)}) < 0.5 || abs(layer - ${L.indexOf('planks').toFixed(1)}) < 0.5) {
+    macro = 0.6 * hsNoise(vHsPos / ${f(M.scales[0])}) + 0.4 * hsNoise(vHsPos / ${f(M.scales[1])} + 17.0) - 0.5;
+    col *= 1.0 + ${f(2 * M.bright)} * macro;
+  }
   if (vHsLook.z > 0.5) {
     if (abs(layer - ${plaster}) < 0.5 || abs(layer - ${plasterR}) < 0.5) {
       // painted fronts: whitewash, cream, pale ochre, faded pink, sky blue (2000s Kathmandu)
@@ -76,7 +206,7 @@ vec3 hsLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
     } else col *= 0.86 + 0.28 * t;                                 // brick: a little lighter or darker per house
   }
   if (vHsLook.w > 0.5) col *= 0.9 + 0.2 * fract(t * 7.3);
-  hsRough = A.a; hsAo = N.a;
+  hsRough = clamp(A.a - ${f(2 * M.rough)} * macro, 0.05, 1.0); hsAo = Hh.g;
   // a window's or a shop's dark inside gets almost no light: the sun and the sky stop at the opening
   if (abs(layer - ${dark}) < 0.5) { col *= 0.3; hsAo = 0.12; hsRough = 1.0; }
   diffuseColor.rgb = col;
@@ -116,14 +246,10 @@ function variantArrays(root, name) {
   return { pos, nrm, uv, slot, idx };
 }
 
-export async function loadHouses({ scene, track, heightAt = null, dir = './houses/' }) {
+export async function loadHouses({ scene, track, heightAt = null, dir = './houses/', renderer = null }) {
   const [info, lay] = await Promise.all([fetch(dir + 'houses.json').then((r) => r.json()), fetch(dir + 'tex/layers.json').then((r) => r.json())]);
   const L = lay.layers;
-  const [gltf, alb, nrm] = await Promise.all([
-    new GLTFLoader().loadAsync(dir + 'houses.glb'),
-    arrayTexture(L.map((n) => `${dir}tex/${n}_albedo.webp`), 1024),
-    arrayTexture(L.map((n) => `${dir}tex/${n}_normal.webp`), 1024),
-  ]);
+  const [gltf, tex] = await Promise.all([new GLTFLoader().loadAsync(dir + 'houses.glb'), houseTextures(dir, L, lay.size, renderer)]);
   const kitArr = {};
   for (const v of [...info.variants, ...(info.temples || [])]) kitArr[v.id] = { near: variantArrays(gltf.scene, v.id), far: variantArrays(gltf.scene, v.id + '_far') };
   const plan = housePlan(track, info);
@@ -131,7 +257,7 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
   // the rows behind the street stand on the land under them (the lowest of their four corners)
   if (heightAt) for (const h of plan.back) h.base = Math.min(...footprint(h).map(([x, y]) => heightAt(x, y)));
   const items = [...plan.houses, ...plan.back, ...plan.temples.map((t) => ({ ...t, width: 1, kitWidth: 1, depthScale: 1, wall: 'brick', roof: 'roof_brown', tint: 0.35 }))];
-  const mat = houseMaterial({ alb, nrm }, lay.tile, L);
+  const mat = houseMaterial(tex, lay, L);
 
   // blocks of street: houses grouped by side and by distance round the lap
   const blocks = new Map();
@@ -197,7 +323,7 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
       b.near.visible = !far; b.far.visible = far;
     }
   }
-  const stats = { houses: plan.houses.length, behind: plan.back.length, temples: plan.temples.length, blocks: meshes.length, tris, trisFar };
+  const stats = { textures: tex.mode, houses: plan.houses.length, behind: plan.back.length, temples: plan.temples.length, blocks: meshes.length, tris, trisFar };
   console.log('houses:', stats);
   return { update, plan, kit: info, boxes, group, stats, solid: houseSolid(plan, info) };
 }
