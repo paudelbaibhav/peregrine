@@ -398,6 +398,11 @@ def doors(book):
             if knob: book.more(N, f(knob), 'Sabre_CabinPlastic'); book.more(N, f(mk), 'Sabre_MarkWhite')
 
 
+def tuck(m, by=.003):
+    """Nothing of the cabin comes out through the body: what does is pushed back under the skin."""
+    for _ in range(4): d = np.maximum(B.skin(m.P) + by, 0); m.P = m.P - normals(B.skin, m.P) * d[:, None]
+
+
 def linings(book, cell=.030):
     """Roof lining, pillars, doors and floor: the skin again, a hand's thickness further in."""
     F = lambda P: B.skin(P) + INNER; keep = lambda q: (q[:, 0] > -2.05) & (q[:, 0] < 1.02) & (q[:, 2] > .24) & ~((q[:, 0] > .60) & (q[:, 2] > .86) & (q[:, 2] < 1.0)) & ~((q[:, 2] < .80) & ((q[:, 0] < -.93) | (q[:, 0] > .90)))     # (the wheels turn there)
@@ -418,11 +423,13 @@ def linings(book, cell=.030):
         lo = s.max(); arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p[lo:], axis=0), axis=1))]; hi = min(lo + int(np.searchsorted(arc, .062)), len(p) - 1)
         if hi - lo < 2: continue
         A, Z, d = p[lo], p[hi], n[(lo + hi) // 2]; d = d if d[1] < 0 else -d; ridge = p[(lo + hi) // 2]; rows.append([A + d * .003, A * .75 + ridge * .25 + d * .024, ridge + d * .036, Z * .75 + ridge * .25 + d * .024, Z + d * .003])
-    R = V(rows); xs = np.linspace(.93, .04, 18); R = np.stack([np.stack([np.polyval(np.polyfit(R[:, 2, 0], R[:, j, c], 2), xs) for c in range(3)], 1) for j in range(R.shape[1])], 1); q = R.shape[1]; T = [t for i in range(len(R) - 1) for j in range(q - 1) for t in ((i * q + j, i * q + j + 1, (i + 1) * q + j + 1), (i * q + j, (i + 1) * q + j + 1, (i + 1) * q + j))]; pil = flip_to(shade(R.reshape(-1, 3), V(T), 75), V([-.2, -1.0, -.3])); book.more('Cabin_RoofLining', both(pil), 'Sabre_Headliner')
+    R = V(rows); xs = np.linspace(.93, .04, 18); R = np.stack([np.stack([np.polyval(np.polyfit(R[:, 2, 0], R[:, j, c], 2), xs) for c in range(3)], 1) for j in range(R.shape[1])], 1); q = R.shape[1]; T = [t for i in range(len(R) - 1) for j in range(q - 1) for t in ((i * q + j, i * q + j + 1, (i + 1) * q + j + 1), (i * q + j, (i + 1) * q + j + 1, (i + 1) * q + j))]; pil = flip_to(shade(R.reshape(-1, 3), V(T), 75), V([-.2, -1.0, -.3])); tuck(pil); book.more('Cabin_RoofLining', both(pil), 'Sabre_Headliner')
     # where the back wheels stand the side comes further in: a plain panel beside the back seat
-    w = plate([(-1.80, .28), (-.90, .28), (-.90, .62), (-1.02, .84), (-1.80, .84)], .004, .002, V([0, .650, 0]), V([1.0, 0, 0]), V([0, 0, 1.0])); w = flip_to(w, V([0, -1.0, 0])); t = shade(V([(-1.80, .650, .838), (-1.02, .650, .838), (-1.02, .90, .838), (-1.80, .90, .838)]), V([(0, 1, 2), (0, 2, 3)]), 30); t = flip_to(t, V([0, 0, 1.0])); u = shade(V([(-1.02, .65, .838), (-.90, .65, .62), (-.90, .90, .62), (-1.02, .90, .838)]), V([(0, 1, 2), (0, 2, 3)]), 30); u = flip_to(u, V([1.0, 0, .5])); k = shade(V([(-.90, .65, .28), (-.90, .90, .28), (-.90, .90, .62), (-.90, .65, .62)]), V([(0, 1, 2), (0, 2, 3)]), 30); k = flip_to(k, V([1.0, 0, 0])); book.more('Cabin_DoorCards', both(join([w, t, u, k])), 'Sabre_CabinPlastic')
+    yo = lambda x, z: (lambda y: y[np.r_[B.skin(np.stack([0 * y + x, y, 0 * y + z], 1)) < -.012, False].argmin() - 1])(np.linspace(.66, .92, 120))      # out to the skin, never through it
+    w = plate([(-1.80, .28), (-.90, .28), (-.90, .62), (-1.02, .84), (-1.80, .84)], .004, .002, V([0, .650, 0]), V([1.0, 0, 0]), V([0, 0, 1.0])); w = flip_to(w, V([0, -1.0, 0])); t = shade(V([(-1.80, .650, .838), (-1.02, .650, .838), (-1.02, yo(-1.02, .838), .838), (-1.80, yo(-1.80, .838), .838)]), V([(0, 1, 2), (0, 2, 3)]), 30); t = flip_to(t, V([0, 0, 1.0])); u = shade(V([(-1.02, .65, .838), (-.90, .65, .62), (-.90, yo(-.90, .62), .62), (-1.02, yo(-1.02, .838), .838)]), V([(0, 1, 2), (0, 2, 3)]), 30); u = flip_to(u, V([1.0, 0, .5])); k = shade(V([(-.90, .65, .28), (-.90, yo(-.90, .28), .28), (-.90, yo(-.90, .62), .62), (-.90, .65, .62)]), V([(0, 1, 2), (0, 2, 3)]), 30); k = flip_to(k, V([1.0, 0, 0])); book.more('Cabin_DoorCards', both(join([w, t, u, k])), 'Sabre_CabinPlastic')
     # window reveals: from the lining out to the glass
-    E = border(m.pick(up | (B_(c) > -.05) & ~floor)); q = m.pick(np.ones(len(m.T), bool)); e = hem(q, [(0, -.010, .5), (0, -.029, 1)], lambda p: ((H.panes(out(p)) < .02) | (B.windscreen(out(p)) < .02) | (B.backglass(out(p)) < .02)) & ~((p[:, 0] > .50) & (p[:, 2] < 1.01))); book.more('Cabin_RoofLining', both(e), 'Sabre_CabinPlastic')
+    E = border(m.pick(up | (B_(c) > -.05) & ~floor)); q = m.pick(np.ones(len(m.T), bool)); e = hem(q, [(0, -.010, .5), (0, -.029, 1)], lambda p: ((H.panes(out(p)) < .02) | (B.windscreen(out(p)) < .02) | (B.backglass(out(p)) < .02)) & ~((p[:, 0] > .50) & (p[:, 2] < 1.01)))
+    tuck(e); book.more('Cabin_RoofLining', both(e), 'Sabre_CabinPlastic')
     book.add('Cabin_Floor', thin_floor(), 'Sabre_Carpet')
     doors(book)
     # sun visors, roof console, the inside mirror

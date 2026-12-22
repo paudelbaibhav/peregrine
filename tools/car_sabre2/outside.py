@@ -297,10 +297,10 @@ def mir_uv(m):
 
 def mirrors(book):
     """Door mirrors: a shaped shell on a black foot. The glass is its own piece: the game puts a live picture on it."""
-    p, n = on_side(.665, .925); c = V([.527, .906, 1.008])
+    p, n = on_side(.665, .925); c = V([.527, .908, 1.003])
     def shell_(P):
         q = P - c; x, y, z = q[:, 0], q[:, 1], q[:, 2]; t = np.clip((y + .11) / .22, 0, 1)
-        h = .066 * (1 - .34 * t ** 2); L = .100 * (1 - .50 * t ** 1.6)
+        h = .071 * (1 - .32 * t ** 2); L = .100 * (1 - .50 * t ** 1.6)
         f = (np.sqrt((np.maximum(x + .03, 0) / L) ** 2 + (z / h) ** 2 + 1e-6) - 1) * .05; f = smax(f, np.abs(y) - .112, .035); return smax(f, -x - .036, .008)
     F, open_ = shell_, lambda P: (c[0] - .029) - P[:, 0]
     m = thin(solid(F, c - [.05, .13, .075], c + [.10, .13, .075], .0095, 11, .003, 2), .0003); low = lambda P: P[:, 2] - (c[2] - .026 - .010 * (P[:, 1] - c[1]) / .1)
@@ -308,7 +308,7 @@ def mirrors(book):
     foot = solid(lambda P: smin(capsule(P, (p[0] - .005, p[1] - .01, .922), (c[0] + .030, c[1] - .035, c[2] - .056), .021), rbox(P, (p[0] - .010, p[1] - .010, .918), (.050, .020, .015), .012), .03), (p[0] - .13, p[1] - .06, .88), (p[0] + .10, c[1] + .02, 1.03), .010, 14, .004, 1)
     ys = np.linspace(-.105, .102, 9); zs = np.linspace(-1, 1, 7); P = []
     for y in ys:
-        t = np.clip((y + .11) / .22, 0, 1); hh = (.066 * (1 - .34 * t ** 2) - .0055) * np.sqrt(max(0, 1 - max(0, abs(y) - .082) ** 2 / .016 ** 2 * .35))
+        t = np.clip((y + .11) / .22, 0, 1); hh = (.071 * (1 - .32 * t ** 2) - .0055) * np.sqrt(max(0, 1 - max(0, abs(y) - .082) ** 2 / .016 ** 2 * .35))
         for z in zs: P.append((-.0245, y, z * hh))
     P = V(P); k = len(zs); T = V([t for i in range(8) for j in range(6) for t in ((i * k + j, i * k + j + 1, (i + 1) * k + j + 1), (i * k + j, (i + 1) * k + j + 1, (i + 1) * k + j))])
     gl = Mesh(P + c, T, N=np.tile([-1.0, 0, 0], (len(P), 1))); lo, hi = P[:, 1:].min(0), P[:, 1:].max(0); gl.UV = (P[:, 1:] - lo) / (hi - lo)
@@ -361,9 +361,9 @@ def trims(book, m):
     # wheel wells
     tubs = []
     for ax_ in (B.AX, -B.AX):
-        pr = [(.374, .30), (.374, -.215)]; t = turn([(.376, .0), (.376, .37)], (ax_, .555, B.R_TYRE), (0, 1, 0), 40, 60); t.N, t.T = -t.N, t.T[:, ::-1]
+        pr = [(.374, .30), (.374, -.215)]; t = turn([(.376, .0), (.376, .15), (.376, .24), (.376, .285), (.376, .31), (.376, .33), (.376, .345)], (ax_, .555, B.R_TYRE), (0, 1, 0), 40, 60); t.N, t.T = -t.N, t.T[:, ::-1]
         if (t.N[:, 2] * (t.P[:, 2] - B.R_TYRE)).sum() > 0: t.N, t.T = -t.N, t.T[:, ::-1]
-        t = t.pick(t.P[t.T].mean(1)[:, 2] > .17); w = turn([(0, 0), (.376, 0)], (ax_, .557, B.R_TYRE), (0, 1, 0), 40); w = w if w.N[:, 1].mean() > 0 else Mesh(w.P, w.T[:, ::-1], N=-w.N); w = w.pick(w.P[w.T].mean(1)[:, 2] > .12); w.P[:, 2] = np.maximum(w.P[:, 2], .168); tubs += [q_.pick(B.skin(q_.P[q_.T].mean(1)) < -.012) for q_ in (t, w)]
+        t = t.pick(t.P[t.T].mean(1)[:, 2] > .17); w = turn([(0, 0), (.376, 0)], (ax_, .557, B.R_TYRE), (0, 1, 0), 40); w = w if w.N[:, 1].mean() > 0 else Mesh(w.P, w.T[:, ::-1], N=-w.N); w = w.pick(w.P[w.T].mean(1)[:, 2] > .12); w.P[:, 2] = np.maximum(w.P[:, 2], .168); tubs += [q_.pick((B.skin(q_.P) < -.004)[q_.T].all(1)) for q_ in (t, w)]
     book.add('Sabre_WheelWells', both(join(tubs)), 'Sabre_Liner')
     # exhaust: four tips
     for sg in (1, -1):
@@ -373,11 +373,14 @@ def trims(book, m):
             if s.sum() < 0: t.N, t.T = -t.N, t.T[:, ::-1]
             nm = f"Sabre_Exhaust_{'L' if sg > 0 else 'R'}{int(y * 100)}"; book.add(nm, t, 'Sabre_Chrome', 'Sabre_Bumper_Rear', at=(x, y * sg, .334)); b = turn([(0, .10), (.0331, .10)], (x, y * sg, .334), (1, 0, 0), 24); b = b if b.N[:, 0].mean() < 0 else Mesh(b.P, b.T[:, ::-1], N=-b.N); book.more(nm, b, 'Sabre_Void')
     # fin on the roof
-    c, n = on_top(-1.075, 0)
-    def fin(P):
-        x, y, z = P[:, 0] - c[0], P[:, 1], P[:, 2] - c[2] - .006 + .10 * np.maximum(0, -(P[:, 0] - c[0])) * 0; t = np.clip((x + .098) / .20, 0, 1); h = .060 * (1 - t) ** .8 + .006; w = .026 * np.sqrt(np.clip(1 - np.abs(2 * t - 1) ** 2.5, 0, 1)) * (1 - .82 * np.clip(z / .058, 0, 1) ** .6)
-        return smax(smax(np.abs(y) - w, (z - h) * .8, .004), np.abs(x) - .102, .004)
-    f = solid(fin, c - [.12, .035, .05], c + [.12, .035, .085], .006, 14, .002, 1); f = f.pick(B.skin(f.P[f.T].mean(1)) > -.004); book.add('Sabre_Fin', f, 'Sabre_Paint')
+    # (a loft: rows from its thin front to its upright back, each a flank that is hollow at the foot and round at the top)
+    t = np.linspace(0, 1, 15) ** .9; a = np.linspace(0, np.pi, 21); rows = []
+    for u in t:
+        x = -.998 - .190 * u; h = .054 * u ** 1.25 + .0015; w = .0265 * np.sin(np.pi * np.clip(u * .86 + .02, 0, 1)) ** .7; ca = np.cos(a)
+        y = w * np.sign(ca) * (.30 * np.abs(ca) ** .6 + .70 * np.abs(ca) ** 4); z = h * (1 - np.abs(ca) ** 5) ** .9; rows.append([[x - .010 * u * (1 - z_ / h), y_, on_top(x, abs(y_))[0][2] - .0015 + z_] for y_, z_ in zip(y, z)])
+    R = V(rows); q = len(a); i, j = np.meshgrid(np.arange(len(t) - 1), np.arange(q - 1), indexing='ij'); k_ = (i * q + j).ravel(); T = [np.stack([k_, k_ + q, k_ + q + 1], 1), np.stack([k_, k_ + q + 1, k_ + 1], 1)]
+    f = shade(R.reshape(-1, 3), np.concatenate(T), 60); f = f if (f.N[:, 2]).sum() > 0 else Mesh(f.P, f.T[:, ::-1], N=-f.N); e = R[-1]; g = shade(e, V([t_ for j_ in range(q // 2) for t_ in ((j_, j_ + 1, q - 1 - j_), (j_ + 1, q - 2 - j_, q - 1 - j_)) if len(set(t_)) == 3]), 60); g = g if g.N[:, 0].sum() < 0 else Mesh(g.P, g.T[:, ::-1], N=-g.N)
+    book.add('Sabre_Fin', join([f, g]), 'Sabre_Paint')
     # rear plate with its lamp housing, wipers
     q, n = on_rear(0, .832); zz = np.cross(n, V([0, 1.0, 0])); zz = zz if zz[2] > 0 else -zz; pl = plate([(-.155, -.078), (.155, -.078), (.155, .078), (-.155, .078)], .003, .001, q + n * .004, V([0, -1.0, 0]), zz, True)
     book.add('Sabre_Plate', pl, 'Sabre_Plate', 'Sabre_Trunk_Lid')
