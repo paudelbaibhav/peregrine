@@ -132,6 +132,7 @@ if (fs.existsSync(root + 'vegetation/rocks.json')) {
   const bad = man.variants.filter((v) => !(v.leafK > 0 && v.leafK < 1 && v.cardK > 0 && v.cardK < 0.5)).map((v) => v.id);
   const src = (f) => fs.readFileSync(root + f, 'utf8');
   const wired = (src('vegetation.js').match(/keepLeaves\(sh, /g) || []).length === 2 && src('grass.js').includes('keepLeaves(sh)') && src('plantkit.js').includes('leafMaterial(m)');
+  check('leaves are solid to what stands behind them (they write depth)', /leaf\) \{[^}]*depthWrite = true/s.test(src('vegetation.js')) && src('plantkit.js').includes('m.depthWrite = true'));
   check('trees, cards, grass and plants keep their leaves with distance', bad.length === 0 && wired, bad.length ? 'no factors: ' + bad.join(', ') : `${man.variants.length} tree pictures with their own factors`);
 }
 

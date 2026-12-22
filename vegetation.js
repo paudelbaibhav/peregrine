@@ -181,7 +181,9 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
       const leaf = /leaves/.test(o.name) || o.material.alphaTest > 0 || o.material.transparent;
       const m = o.material;
       if (leaf) {
-        m.alphaTest = 0.5; m.transparent = false; m.side = THREE.DoubleSide; m.color.setRGB(...(v.tint || [1, 1, 1]));
+        // (Dec 22: the tree files mark their leaves see-through, so three.js' loader turned their depth off, and every
+        // cloud, drawn later, landed on top of the leaves: the "clouds in front of trees")
+        m.alphaTest = 0.5; m.transparent = false; m.depthWrite = true; m.side = THREE.DoubleSide; m.color.setRGB(...(v.tint || [1, 1, 1]));
         m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addLeafLight(sh); keepLeaves(sh, v.leafK); sh.vertexShader = '#define PG_LEAF\n' + sh.vertexShader; addDither(sh, false); };
         m.customProgramCacheKey = () => 'pg-leaf-dither';
       } else {

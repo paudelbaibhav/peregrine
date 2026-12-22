@@ -81,7 +81,7 @@ export async function loadPlants({ scene, track, avoid = null, riverPts = [], di
     g.scene.traverse((o) => {
       if (!o.isMesh) return;
       const lod = o.name.endsWith('far') ? 'far' : 'near', count = items.filter((p) => p.plant === name).length;
-      const m = o.material; m.side = THREE.DoubleSide; if (m.transparent || m.alphaTest > 0 || m.map) { m.alphaTest = Math.max(m.alphaTest, 0.45); m.transparent = false; if (m.map) leafMaterial(m); }
+      const m = o.material; m.side = THREE.DoubleSide; if (m.transparent || m.alphaTest > 0 || m.map) { m.alphaTest = Math.max(m.alphaTest, 0.45); m.transparent = false; m.depthWrite = true; if (m.map) leafMaterial(m); }
       const im = new THREE.InstancedMesh(o.geometry, m, Math.max(1, count));
       im.count = 0; im.frustumCulled = false; im.castShadow = lod === 'near'; im.receiveShadow = true; im.name = `plants-${name}-${lod}`;
       scene.add(im); models[name][lod] = im;

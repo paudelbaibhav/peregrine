@@ -277,7 +277,6 @@ void main() {
         vec2 uv = vUv + vel * t;
         float ds = texture2D( tDepth, uv ).r;
         if ( isCar( uv, ds ) ) continue;              // don't smear the car into the road behind it
-        if ( d < 0.99999 && ds > 0.99999 ) continue;  // nor bright sky and cloud into a tree's thin crown (Dec 22)
         sum += sceneAt( uv ); n += 1.0;
       }
       col = sum / n;
