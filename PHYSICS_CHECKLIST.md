@@ -397,3 +397,18 @@ Nobody can listen inside a test, so the sound is measured, from the same code th
 398. **Everything at once costs the audio thread under a third of one core**
 399. **It runs in the browser's bare audio thread**, at 44.1 kHz too
 400. **A recording plays only in its place, with no hole where it starts again**
+
+## The living world: leaves, birds, planes, market, sky (test/envfx.mjs), Dec 22 2026 (numbered from 360)
+Looks only: none of it touches the driving.
+
+360. **The flags feel the car**: its height reaches the shaders counted from the same zero as theirs (it was 1,300 m off, so none ever moved for it)
+361. **Leaves lie on the road itself**, not only in the gutter, and are laid more than 70 m ahead, where they grow in unseen
+362. **The car throws up the leaves in its way**
+363. **Birds stay over the land**: soaring ones 20 m or more over what is under them now, flocks clear of it (some flew inside the hills)
+364. **Nearly always a bird in the sky ahead** (over 80 % of the time within 350 m), and a flock that crosses every 12 s or so
+365. **Birds at the road fly up in time**: every group on a lap, and the car never passes through one
+366. **Cloth hangs free**: the gates' flags, the stalls' flaps and scarves move in the shared wind, their roof cloths billow, the wood stands still
+367. **Fruit rolls off the market's tables** only when the car rushes by, some of it onto the road, none through the ground; full tables again later
+368. **The cloud cover swells and thins** round the look Susheel picked (21 to 53 %, middle 37 %) and never repeats within 10 minutes
+369. **White trails** of far airliners hang in the sky over 90 % of the time
+370. **The small plane crosses where the camera looks**, clear of the hills

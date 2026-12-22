@@ -8,6 +8,7 @@ const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wa
 const root = new URL('../', import.meta.url);
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) {
   if (s === 'three') return { url: ${JSON.stringify(new URL('vendor/three/three.module.js', root).href)}, shortCircuit: true };
+  if (s.startsWith('three/addons/')) return { url: ${JSON.stringify(new URL('vendor/three/addons/', root).href)} + s.slice(13), shortCircuit: true };
   return n(s, c); }`));
 const { createWind, updateWind, windAt } = await import('../wind.js');
 const { makeTrack } = await import('../track.js');
@@ -228,6 +229,79 @@ const sim = (seed = 1, extra = {}) => { const wind = createWind(); return { wind
     if (JSON.stringify(c) !== copy || JSON.stringify(wind.cars) !== wc) changed++;
   }
   check('Effects never change the driving: the track, the car and the wind are left as they were', JSON.stringify(P) === before && changed === 0, `${changed} frames changed the car or the wind`);
+}
+
+// ---------- the living world (Dec 22) ----------
+const { BASE } = await import('../trackmesh.js'), { windUniforms } = await import('../wind.js'), { ENVFX: X, GONE } = await import('../envfx_sim.js');
+const { makeFillPlan } = await import('../fill.js'), { riverPath } = await import('../trackmesh.js'), { Builder, buildPiece, fruitTables } = await import('../fillmesh.js');
+const wrapS = (s) => ((s % L) + L) % L, look = (s) => { const q = at(s); return { fx: Math.cos(q.heading), fy: Math.sin(q.heading) }; };
+
+// 10. the flags feel the car: its height reaches the shaders counted from the scene's zero, like theirs
+{
+  const w = createWind(), c = carAt(300, 20); updateWind(w, 0.02, [c]);
+  const { flags } = placeFlags(track, houses, 1), f = flags.reduce((a, b) => (Math.hypot(b.x - c.x, b.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y) ? b : a));
+  const dy = Math.abs((f.z - BASE) - windUniforms.uCarPos.value[0].y);
+  check('The car\'s air reaches the flags over it: both heights counted from the same zero', dy < 6, `the nearest flag hangs ${dy.toFixed(1)} m above the car in the shader's terms (its air reaches 6 m)`);
+}
+// 11. leaves lie across the road ahead, none appears close by, and the car throws them up
+{
+  const tree = (s, d) => { const q = at(s); return { x: q.x - Math.sin(q.heading) * d, y: q.y + Math.cos(q.heading) * d, top: q.h + 9, h: 9, r: 4 }; }, wood = [];
+  for (let s = 880; s < 1120; s += 4) wood.push(tree(s, 9 + (s % 3)), tree(s, -9 - (s % 5)));
+  const { wind, S } = sim(1, { treesNear: (x, y, r) => wood.filter((t) => Math.hypot(t.x - x, t.y - y) < r) });
+  let near = Infinity, mid = 0, all = 0, before = new Set(), kicked0 = 0;
+  for (let s = 800, k = 0; s < 1090; s += 28 / 60, k++) {
+    const c = carAt(s, 28), cam = { ...camBehind(s), ...look(s) }; updateWind(wind, 1 / 60, [c]); S.step(1 / 60, cam, c);
+    for (const l of S.leaves) if (l.live && !l.fromTree && l.kicks === 0 && k > 1 && !before.has(l.k * 1e5 + l.step)) { const dx = l.x - cam.x, dy = l.y - cam.y; if (dx * cam.fx + dy * cam.fy > 0) near = Math.min(near, Math.hypot(dx, dy)); }
+    before = new Set(S.leaves.filter((l) => l.live).map((l) => l.k * 1e5 + l.step));
+    if (k === 480) { kicked0 = S.counts.kicked; for (const l of S.leaves) if (l.live && !l.flying) { all++; const q = P[nearestI(l.x, l.y)], d = Math.abs(-(l.x - q.x) * Math.sin(q.heading) + (l.y - q.y) * Math.cos(q.heading)); if (d < q.width / 2 - 1) mid++; } }
+  }
+  check('Leaves lie on the road itself, not only in the gutter, and are laid far ahead where they grow in unseen', all > 300 && mid > all * 0.25 && near > X.leaf.far, `${all} lying in the wood, ${mid} of them more than 1 m in from the road's edge; the nearest that appeared ahead was ${near.toFixed(0)} m off`);
+  check('The car throws up the leaves in its way', S.counts.kicked - kicked0 > 150, `${S.counts.kicked - kicked0} thrown up in the last ${(1090 - 800 - 480 * 28 / 60).toFixed(0)} m of wood at 100 km/h`);
+}
+// 12. birds: over the land, never in it; flocks cross in front; the ones at the road get away in time
+{
+  const { wind, S } = sim(1); let low = Infinity, lowF = Infinity, hit = Infinity, ahead = 0, frames = 0, flocks = 0; const seen = new Set();
+  for (let t = 0, s = 620; t < 200; t += 1 / 30) {
+    s += 25 / 30; const c = carAt(wrapS(s), 25), cam = { ...camBehind(wrapS(s)), ...look(s) }; updateWind(wind, 1 / 30, [c]); S.step(1 / 30, cam, c); frames++;
+    for (const b of S.birds) { low = Math.min(low, b.z - heightAt(b.x, b.y)); }
+    for (const f of S.flocks) if (f.on) { if (f.age < 0.05) flocks++; for (const b of f.birds) { lowF = Math.min(lowF, b.z - heightAt(b.x, b.y)); } }
+    if ([...S.birds, ...S.flocks.filter((f) => f.on).map((f) => f.birds[0])].some((b) => { const dx = b.x - cam.x, dy = b.y - cam.y, d = Math.hypot(dx, dy); return d < 350 && (dx * cam.fx + dy * cam.fy) / d > 0.8; })) ahead++;
+    for (const g of [...S.flush.road, S.flush.tree]) for (const b of g.birds) if (b.state !== GONE) hit = Math.min(hit, Math.hypot(b.x - c.x, b.y - c.y, (b.z - c.z) * 1.0));
+    for (const g of S.flush.road) if (g.away) seen.add(g);
+  }
+  check('Birds stay over the land: the soaring ones 20 m or more, flocks clear of it too', low > 20 && lowF > 8, `lowest soaring bird ${low.toFixed(0)} m over the land under it, lowest in a flock ${lowF.toFixed(0)} m, over a lap`);
+  check('There is nearly always a bird in the sky ahead of the camera', ahead / frames > 0.8 && flocks >= 8, `${(100 * ahead / frames).toFixed(0)} % of the time within 350 m ahead, ${flocks} flocks crossed in 200 s`);
+  check('Birds sitting at the road fly up before the car is there, and none is driven through', seen.size >= S.flush.road.length - 2 && hit > 1.6, `${seen.size} of ${S.flush.road.length} groups flew up on a lap at 90 km/h, the closest bird passed ${hit.toFixed(1)} m from the car's middle`);
+}
+// 13. the market: cloth that hangs moves, and fruit rolls off as the car rushes by
+{
+  const pieces = lw ? makeFillPlan(track, lw.world.heightAt, riverPath(track)) : [], stalls = pieces.filter((p) => p.kind === 'stall'), gates = pieces.filter((p) => p.kind === 'gate');
+  if (stalls.length) {
+    const b = new Builder(); for (const p of [gates[0], ...stalls.slice(0, 5)]) buildPiece(b, p);
+    const hang = b.free.filter((v) => v > 0).length, billow = b.free.filter((v) => v < 0).length, most = Math.max(...b.free);
+    check('The gates\' flags, the stalls\' flaps and scarves hang free and their roof cloths billow; the rest stands still', b.free.length === b.lay.length && hang > 500 && billow > 200 && most < 1 && hang + billow < b.free.length * 0.4, `${hang} free corners and ${billow} billowing of ${b.free.length} on a gate and five stalls, the longest hangs ${most.toFixed(2)} m`);
+    const tables = fruitTables(pieces), { wind, S } = sim(1, { tables }); let onRoad = new Set(), bad = 0;
+    const go = (v, s0, s1) => { for (let s = s0; s < s1; s += v / 60) { const c = carAt(s, v), cam = { ...camBehind(s), ...look(s) }; updateWind(wind, 1 / 60, [c]); S.step(1 / 60, cam, c); for (const f of S.fruit.free) if (f.on && f.wait <= 0) { const n = S.ground.at(f.x, f.y); if (!(f.z > n.h - 0.02) || !isFinite(f.x + f.z)) bad++; if (n.n && Math.abs(n.n.d) < n.n.q.width / 2 && f.z < n.h + 0.2) onRoad.add(f.k); } } };
+    go(4, 630, 780); const slow = S.fruit.dropped; go(24, 600, 790); const fast = S.fruit.dropped, rolled = onRoad.size; go(24, 790, 1000);
+    const full = S.fruit.tables.filter((t) => Math.hypot(t.x - at(700).x, t.y - at(700).y) < 90).every((t) => t.full);
+    check('Fruit rolls off the market\'s tables only when the car rushes by, out onto the road, and the tables are full again later', tables.length > 5 && slow === 0 && fast > 80 && rolled > 25 && bad === 0 && full, `${tables.length} tables; ${slow} fell at 15 km/h, ${fast} at 86 km/h, ${rolled} of them rolled onto the road, ${bad} fell through the ground, full again 200 m on: ${full}`);
+  }
+}
+// 14. the sky: cloud cover that keeps changing, trails of far airliners up nearly all the time, a small plane that crosses ahead
+{
+  const ctx = new Proxy({}, { get: (o, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true }); globalThis.document = { createElement: () => ({ getContext: () => ctx, width: 0, height: 0 }) };
+  const THREE = await import('three'), { coverAt, CLOUDS } = await import('../clouds.js'), { createAmbient } = await import('../ambient.js');
+  const cov = Array.from({ length: 1200 }, (_, t) => coverAt(t)), lo = Math.min(...cov), hi = Math.max(...cov); let same = 0; for (let lag = 20; lag < 600; lag++) { let d = 0; for (let t = 0; t < 600; t++) d = Math.max(d, Math.abs(cov[t] - cov[t + lag])); if (d < 0.02) same++; }
+  check('The cloud cover swells and thins round today\'s look and never repeats within 10 minutes', lo > 0.18 && hi < 0.56 && hi - lo > 0.2 && same === 0 && Math.abs(coverAt(1e4, 0) + 0) <= 0.2, `${(lo * 100).toFixed(0)} to ${(hi * 100).toFixed(0)} % of the sky, middle ${CLOUDS.coverage * 100} %`);
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 80000), A = createAmbient({ scene: new THREE.Scene(), camera, track, heightAt, BASE, wind: createWind() }); let up = 0, frames = 0, crossed = 0, inside = 0, was = false, minClear = Infinity, seenPlane = false;
+  for (let t = 0, s = 0; t < 600; t += 0.1) {
+    s = wrapS(s + 2); const q = at(s), l = look(s); camera.position.set(q.x, q.h - BASE + 2, -q.y); camera.lookAt(q.x + 10 * l.fx, q.h - BASE + 1.5, -(q.y + 10 * l.fy)); camera.updateMatrixWorld(); A.update(0.1, null); frames++;
+    const U = A.jets.material.uniforms; if (U.jAt.value.some((v) => v.w > 0.3)) up++;
+    if (A.state.on) { if (!was) { crossed++; seenPlane = false; } minClear = Math.min(minClear, A.state.z - heightAt(A.state.x, A.state.y)); const e = Math.atan2(A.state.z - q.h - 2, Math.hypot(A.state.x - q.x, A.state.y - q.y)), f = ((A.state.x - q.x) * l.fx + (A.state.y - q.y) * l.fy) / Math.hypot(A.state.x - q.x, A.state.y - q.y); if (!seenPlane && f > 0.75 && e < 0.32) { seenPlane = true; inside++; } }
+    was = A.state.on;
+  }
+  check('White trails of far airliners hang in the sky nearly all the time', up / frames > 0.9, `${(100 * up / frames).toFixed(0)} % of 10 minutes`);
+  check('A small plane crosses where the camera looks, clear of the hills', crossed >= 5 && inside >= crossed * 0.8 && minClear > 40, `${crossed} planes in 10 minutes, ${inside} came into view, never under ${minClear.toFixed(0)} m over the land`);
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

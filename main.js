@@ -53,7 +53,7 @@ import { createReflections, REFLECT } from './reflect.js';
 import { CELL, FAR_LIMIT, cellTrees } from './vegplace.js';
 import { buildFarWorld } from './farworld.js';
 import { loadFarLand } from './himalaya.js';
-import { planFill, loadFill } from './fillmesh.js';
+import { planFill, loadFill, fruitTables } from './fillmesh.js';
 import { loadPlants } from './plantkit.js';
 import { riverPath } from './trackmesh.js';
 import { createClouds, CLOUDS } from './clouds.js';
@@ -193,7 +193,7 @@ const parts = FX ? createParticles({ BASE }) : null;
 if (parts) scene.add(parts.bits);
 const marks = FX ? createMarks({ scene, BASE }) : null;
 const carFx = createCarFx(7), fxSig = makeSignals(), carLook = createCarLook();
-const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind, seed: 1,
+const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind, seed: 1, tables: fillPlan ? fruitTables(fillPlan.pieces) : [],
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 3, grow: o.grow || 0.8,
     life: o.life || 4, col: o.color || [0.6, 0.54, 0.46], alpha: o.opacity ?? 0.5, drag: 0.6, wind: 1 }) : null }) : null;
 window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
@@ -201,7 +201,7 @@ window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
 const ambient = params.get('ambient') !== 'off' ? createAmbient({ scene, camera, track, heightAt, BASE, wind,
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 1, grow: 0.9,
     life: o.life || 3, col: [0.62, 0.55, 0.45], alpha: o.opacity ?? 0.35, drag: 0.4, buoy: 0.1, wind: 1 }) : null,
-  sunDir: () => light.state?.dir || [0.3, 0.8, 0.3] }) : null;
+  sunDir: () => light.state?.dir || [0.3, 0.8, 0.3], sun: light.sun }) : null;
 window.__ambient = ambient;
 // the rolling boulders' dust (mountain.js): a puff where each lands, a thin trail while it rolls quick
 const rollerPuff = parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 1,
@@ -721,7 +721,7 @@ sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: 
   world() {
     const p = camera.position, x = p.x, y = -p.z, z = p.y + BASE, w = windAt(wind, x, y, z), sim = envfx ? envfx.sim : {};
     camera.getWorldDirection(earDir);
-    return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: camMode === 'cockpit', wind: Math.min(9, Math.hypot(w[0], w[1])), birds: sim.birds, pigeons: sim.pigeons, strings: sim.strings,
+    return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: camMode === 'cockpit', wind: Math.min(9, Math.hypot(w[0], w[1])), birds: sim.birds, pigeons: sim.wings, strings: sim.strings,
       planes: ambient && ambient.state.on ? [ambient.state] : null, onRails: !!(bench && bench.on) };
   } });
 window.__sound = sound;

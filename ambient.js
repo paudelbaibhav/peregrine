@@ -2,8 +2,11 @@
 // Looks only: the physics never reads any of it. Every event comes at random times and places (exponential waits,
 // so no rhythm you can learn), and each reads the shared wind (wind.js), so it all moves together.
 //  1. A small plane (a twin-engine high-wing STOL, the kind that flies the Nepal hills) crosses the sky now and then:
-//     on average every 100 s, 500-1100 m over the land, on a straight line at 60-75 m/s, a slow propeller hum of
-//     colour, never twice the same way.
+//     on average every 55 s, on a straight line at 52-66 m/s. (Dec 22: it used to pass anywhere overhead, where the chase
+//     camera, which sees only some 12 degrees up, never looked. Now it crosses ahead, 110-230 m over the land there.)
+//  1b. Airliners (Dec 22): three far white specks with long white trails that spread, break up and fade, on straight lines
+//     through the part of the sky you can see. All a dummy: one ribbon each, hung in the sky some 25-50 km off and carried
+//     along with the camera, behind the clouds (it reads the clouds' own map) and behind every hill.
 //  2. Dust devils: on dry open ground in view, 40-220 m off, one every 25-70 s: a spinning column of dust 8-20 m high
 //     that drifts with the wind and wanders, lasts 6-14 s and dies out. Made of the game's dust particles, each
 //     released on the column's turning rim with its swirl and climb. (Sources: Ghost of Tsushima's wind as the one
@@ -14,9 +17,11 @@
 //     from the sun through the middle of the view, fading as the land or the edge of the view cuts the sun off.
 import * as THREE from 'three';
 import { windAt } from './wind.js';
+import { CLOUDS_READ, cloudUniforms } from './clouds.js';
 
 export const AMBIENT = {
-  plane: { every: 100, first: [25, 60], height: [500, 1100], speed: [60, 75], span: 19, reach: 3200 },
+  plane: { every: 55, first: [8, 25], ahead: [650, 1000], side: [700, 1000], height: [110, 230], speed: [52, 66] },
+  jet: { count: 3, high: [6000, 9000], near: [26000, 52000], speed: 430, trail: 75000, reach: 105000, wait: [5, 45], shrink: 0.5 },   // m, m/s (nearly twice the real pace, so the eye sees it go)
   devil: { every: [25, 70], dist: [40, 220], life: [6, 14], height: [8, 20], radius: [1.2, 3.2], rate: 55, wander: 1.5 },
   fly: { count: 36, near: 6, far: 45, speed: [1.2, 2.6], scare: 7 },
   glare: { rings: [[0.0, 0.32, 0.55], [0.35, 0.06, 0.25], [0.55, 0.1, 0.18], [0.8, 0.045, 0.3], [1.25, 0.14, 0.12], [1.6, 0.07, 0.2]] },
@@ -28,20 +33,67 @@ const expWait = (R, mean) => -Math.log(1 - R() * 0.999) * mean;
 
 // ---------------------------------------------------------------- the plane's model (boxes; ~15 m long, 19 m span)
 function planeMesh() {
-  const g = new THREE.Group(), white = new THREE.MeshStandardMaterial({ color: 0xe8e6e0, roughness: 0.45, metalness: 0.1 }),
-    stripe = new THREE.MeshStandardMaterial({ color: 0x24508c, roughness: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.6 });
-  const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
-  box(15, 1.8, 1.7, white, 0, 0, 0);                 // fuselage along x
-  box(14.5, 0.25, 1.72, stripe, 0, -0.2, 0);         // cheat line
-  box(2.4, 1.2, 1.5, white, 7.6, -0.2, 0);           // nose
-  box(1.9, 0.22, 19, white, 0.8, 1.0, 0);            // high wing
-  box(2.6, 0.9, 0.9, dark, 2.0, 0.6, 3.4); box(2.6, 0.9, 0.9, dark, 2.0, 0.6, -3.4);   // engines
-  box(1.4, 3.0, 0.2, stripe, -7.0, 1.6, 0);          // fin
-  box(1.4, 0.15, 6.2, white, -7.0, 0.4, 0);          // tailplane
-  const props = [box(0.12, 2.6, 0.12, dark, 3.4, 0.6, 3.4), box(0.12, 2.6, 0.12, dark, 3.4, 0.6, -3.4)];
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-  g.userData.props = props;
+  const g = new THREE.Group(), pos = [], nrm = [], col = [], WHITE = [0.81, 0.79, 0.74], BLUE = [0.018, 0.08, 0.26], DARK = [0.016, 0.016, 0.016];
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });      // (double, and shadowed: the start line's shader then does for it too)
+  const put = (P, N, C, w, h, d, c, x, y, z) => { const b = new THREE.BoxGeometry(w, h, d).toNonIndexed(), p = b.attributes.position, n = b.attributes.normal; for (let i = 0; i < p.count; i++) { P.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z); N.push(n.getX(i), n.getY(i), n.getZ(i)); C.push(...c); } };
+  const mesh = (P, N, C) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const m = new THREE.Mesh(q, mat); m.castShadow = false; m.receiveShadow = true; g.add(m); return m; };
+  const box = (...a) => put(pos, nrm, col, ...a);
+  box(15, 1.8, 1.7, WHITE, 0, 0, 0);                 // fuselage along x
+  box(14.5, 0.25, 1.72, BLUE, 0, -0.2, 0);           // cheat line
+  box(2.4, 1.2, 1.5, WHITE, 7.6, -0.2, 0);           // nose
+  box(1.9, 0.22, 19, WHITE, 0.8, 1.0, 0);            // high wing
+  box(2.6, 0.9, 0.9, DARK, 2.0, 0.6, 3.4); box(2.6, 0.9, 0.9, DARK, 2.0, 0.6, -3.4);   // engines
+  box(1.4, 3.0, 0.2, BLUE, -7.0, 1.6, 0);            // fin
+  box(1.4, 0.15, 6.2, WHITE, -7.0, 0.4, 0);          // tailplane
+  mesh(pos, nrm, col);                               // (one piece, Dec 22: it was nine)
+  g.userData.props = [3.4, -3.4].map((z) => { const P = [], N = [], C = []; put(P, N, C, 0.12, 2.6, 0.12, DARK, 0, 0, 0); const m = mesh(P, N, C); m.position.set(3.4, 0.6, z); return m; });
   return g;
+}
+
+// ---------------------------------------------------------------- the airliners and their trails: one ribbon each
+const SEG = 72;
+function jetMesh(sunColor) {
+  const J = AMBIENT.jet, p = [], idx = [];
+  for (let k = 0; k < J.count; k++) {
+    const v0 = p.length / 3;
+    for (let i = 0; i <= SEG; i++) for (const s of [-1, 1]) p.push(Math.pow(i / SEG, 1.6), s, k);       // how far back (0 the plane, 1 the trail's end), side, which one
+    for (let i = 0; i < SEG; i++) { const a = v0 + 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const v1 = p.length / 3; p.push(-1, -1, k, -1, 1, k, -2, -1, k, -2, 1, k); idx.push(v1, v1 + 1, v1 + 2, v1 + 1, v1 + 3, v1 + 2);      // the plane itself: a speck
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx);
+  const uniforms = { jAt: { value: Array.from({ length: J.count }, () => new THREE.Vector4()) }, jDir: { value: Array.from({ length: J.count }, () => new THREE.Vector4(1, 0, 0, 0)) }, jSun: { value: sunColor }, ...cloudUniforms };
+  const m = new THREE.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, vertexShader: /* glsl */`
+uniform vec4 jAt[ ${J.count} ], jDir[ ${J.count} ];      // the plane from the camera (m), how much is shown; its way (level), the trail's length (m)
+varying vec2 vAt; varying vec3 vWay; varying float vShow, vKm;
+void main() {
+  int k = int( position.z + 0.5 ); vec4 A = jAt[ k ], D = jDir[ k ]; float u = position.x, s = position.y;
+  vec3 p = A.xyz - D.xyz * max( u, 0.0 ) * D.w; p.y -= dot( p.xz, p.xz ) / 12722600.0;                 // over a round Earth
+  float far_ = length( p ), px = far_ * 0.0009, w = u < 0.0 ? max( 26.0, px ) : max( px * 0.7, 26.0 ) + 330.0 * pow( u, 0.8 );
+  vec3 way = p / far_, up = normalize( cross( D.xyz, way ) );
+  if ( u < 0.0 ) p += D.xyz * ( u < - 1.5 ? - 1.0 : 1.0 ) * max( 38.0, px * 1.3 );
+  p += up * s * w; vAt = vec2( u, s ); vWay = way; vShow = A.w; vKm = u * D.w * 0.001 + float( k ) * 37.0;
+  gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + p * ${J.shrink.toFixed(2)}, 1.0 );      // hung nearer than it is, inside the camera's reach: the same size to the eye
+}`, fragmentShader: /* glsl */`
+varying vec2 vAt; varying vec3 vWay; varying float vShow, vKm; uniform vec3 jSun;
+${CLOUDS_READ}
+float jh( float x ) { return fract( sin( x * 127.1 ) * 43758.5453 ); }
+float jn( float x ) { float i = floor( x ), f = x - i; return mix( jh( i ), jh( i + 1.0 ), f * f * ( 3.0 - 2.0 * f ) ); }
+void main() {
+  float u = vAt.x, s = vAt.y, a;
+  if ( u < 0.0 ) a = 0.95 * ( 1.0 - s * s );                                                          // the plane: a glint
+  else {
+    float old = smoothstep( 0.0, 0.7, u ), puff = jn( vKm * 1.9 ) * 0.6 + jn( vKm * 5.3 + 9.0 ) * 0.4;   // fresh: two clean lines; old: one soft, broken, drifting band
+    float two = exp( - pow( ( abs( s ) - 0.45 ) / 0.3, 2.0 ) ), one = exp( - pow( ( s + ( puff - 0.5 ) * 0.5 * old ) / 0.5, 2.0 ) );
+    a = mix( two, one, smoothstep( 0.0, 0.12, u ) ) * smoothstep( 0.0, 0.006, u ) * pow( 1.0 - u, 1.3 ) * mix( 0.85, 0.75 * smoothstep( 0.12, 0.75, puff ), old );
+    a *= 1.0 - smoothstep( 0.75, 1.0, abs( s ) );
+  }
+  a *= vShow * smoothstep( 0.012, 0.09, vWay.y ) * ( 1.0 - cloudsIn( normalize( vWay ) ).a );         // lost in the haze low down, and behind the clouds
+  if ( a < 0.003 ) discard;
+  gl_FragColor = vec4( jSun, a );
+}` });
+  m.onBeforeCompile = () => {};
+  const mesh = new THREE.Mesh(g, m); mesh.name = 'envfx-trails'; mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = -1;
+  return mesh;
 }
 
 // ---------------------------------------------------------------- butterflies: two wing quads, flapped per instance
@@ -67,7 +119,7 @@ function glareTexture(kind) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-export function createAmbient({ scene, camera, track, heightAt, BASE, wind = null, puff = null, sunDir = () => [0, 1, 0], seed = 21 }) {
+export function createAmbient({ scene, camera, track, heightAt, BASE, wind = null, puff = null, sunDir = () => [0, 1, 0], sun = null, seed = 21 }) {
   const R = rng(seed), A = AMBIENT, P = track.points;
   const ground = (x, y) => heightAt(x, y);
   const nearest = (x, y) => { let b = Infinity, bi = 0; for (let i = 0; i < P.length; i += 6) { const d = (P[i].x - x) ** 2 + (P[i].y - y) ** 2; if (d < b) { b = d; bi = i; } } return { q: P[bi], d: Math.sqrt(b) }; };
@@ -76,11 +128,30 @@ export function createAmbient({ scene, camera, track, heightAt, BASE, wind = nul
   // 1. the plane
   const plane = planeMesh(); plane.visible = false; scene.add(plane);
   const pl = { t: pick(R, A.plane.first), on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, left: 0 };
-  function launch(cam) {
-    const ang = R() * Math.PI * 2, off = (R() - 0.5) * 1400, sp = pick(R, A.plane.speed), dx = Math.cos(ang), dy = Math.sin(ang);
-    pl.x = cam.x - dx * A.plane.reach + -dy * off; pl.y = cam.y - dy * A.plane.reach + dx * off;
-    pl.z = ground(cam.x, cam.y) + pick(R, A.plane.height); pl.vx = dx * sp; pl.vy = dy * sp; pl.left = 2 * A.plane.reach / sp; pl.on = true;
-    plane.visible = true; plane.rotation.set(0, -ang, 0);
+  function launch(cam, fwd) {      // from one side of the view to the other, some way ahead, clear of the land on its way
+    const C = A.plane, fa = Math.atan2(fwd[1], fwd[0]), s = R() < 0.5 ? 1 : -1, d = pick(R, C.ahead), o = pick(R, C.side), sp = pick(R, C.speed), ang = fa - s * (Math.PI / 2 + (R() - 0.4) * 0.8), dx = Math.cos(ang), dy = Math.sin(ang);
+    pl.x = cam.x + Math.cos(fa) * d - Math.sin(fa) * s * o; pl.y = cam.y + Math.sin(fa) * d + Math.cos(fa) * s * o;
+    let top = -Infinity; for (let k = 0; k <= 12; k++) top = Math.max(top, ground(pl.x + dx * o * k / 5, pl.y + dy * o * k / 5));
+    pl.z = Math.max(top + 60, cam.z + pick(R, C.height)); pl.vx = dx * sp; pl.vy = dy * sp; pl.left = 2.6 * o / sp; pl.on = true;
+    plane.visible = true; plane.rotation.set((R() - 0.5) * 0.1, ang, 0);
+  }
+  // 1b. the airliners
+  const JR = rng(seed * 7 + 5), jets = jetMesh(new THREE.Color(1, 1, 1)); scene.add(jets);
+  const jl = Array.from({ length: A.jet.count }, (_, k) => ({ k, on: false, wait: k ? pick(JR, A.jet.wait) * k * 0.6 : 0, first: true }));
+  function stepJets(dt, fwd) {
+    const J = A.jet, U = jets.material.uniforms; if (sun) U.jSun.value.copy(sun.color).lerp(new THREE.Color(1, 1, 1), 0.4).multiplyScalar(sun.intensity * 0.3); jets.visible = true;
+    for (const j of jl) {
+      const At = U.jAt.value[j.k], D = U.jDir.value[j.k];
+      if (!j.on) {
+        At.w = 0; j.wait -= dt; if (j.wait > 0) continue;
+        // its nearest point somewhere in the half of the sky you look at, flying across it, more or less; it is already on its way
+        const a = Math.atan2(fwd[1], fwd[0]) + (JR() - 0.5) * 2.0, s = JR() < 0.5 ? 1 : -1; j.way = a + s * (Math.PI / 2 + (JR() - 0.5) * 0.7); const n = pick(JR, J.near);
+        j.x = Math.cos(a) * n; j.y = Math.sin(a) * n; j.z = pick(JR, J.high); j.at = j.first ? (JR() - 0.35) * 40000 : -50000 - 20000 * JR(); j.first = false; j.on = true; j.show = 0; j.len = J.trail * (0.55 + 0.45 * JR());
+      }
+      j.at += J.speed * dt; j.show = Math.min(1, j.show + dt / 6, Math.max(0, (J.reach - j.at) / 14000));
+      const c = Math.cos(j.way), sn = Math.sin(j.way); At.set(j.x + c * j.at, j.z, -(j.y + sn * j.at), j.show); D.set(c, 0, -sn, j.len);
+      if (j.at > J.reach) { j.on = false; j.wait = pick(JR, J.wait); }
+    }
   }
   // 2. dust devils
   const dv = { t: pick(R, A.devil.every), list: [] };
@@ -125,13 +196,14 @@ export function createAmbient({ scene, camera, track, heightAt, BASE, wind = nul
     const cam = { x: camera.position.x, y: -camera.position.z, z: camera.position.y + BASE };
     const f3 = new THREE.Vector3(); camera.getWorldDirection(f3); const fwd = [f3.x, -f3.z];
     // 1. plane
-    if (!pl.on) { pl.t -= dt; if (pl.t <= 0) launch(cam); }
+    if (!pl.on) { pl.t -= dt; if (pl.t <= 0) launch(cam, fwd); }
     else {
       pl.x += pl.vx * dt; pl.y += pl.vy * dt; pl.left -= dt;
       plane.position.set(pl.x, pl.z - BASE, -pl.y);
       for (const p of plane.userData.props) p.rotation.x += dt * 60;
       if (pl.left <= 0) { pl.on = false; plane.visible = false; pl.t = expWait(R, A.plane.every); }
     }
+    stepJets(dt, fwd);
     // 2. dust devils
     dv.t -= dt;
     if (dv.t <= 0 && puff) { const d = devilAt(cam, fwd); if (d) dv.list.push(d); dv.t = pick(R, A.devil.every); }
@@ -190,5 +262,5 @@ export function createAmbient({ scene, camera, track, heightAt, BASE, wind = nul
       }
     }
   }
-  return { update, plane, flies, glare, devils: dv, state: pl };
+  return { update, plane, jets, jetList: jl, flies, glare, devils: dv, state: pl };
 }

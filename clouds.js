@@ -25,8 +25,11 @@ export const CLOUDS = {
   weather: 36000,            // m, the weather map's tile
   shape: 4300, detail: 340,  // m, the two noises' tiles
   density: 0.04,             // extinction per metre in the middle of a cloud
-  wind: [10.5, 4.0],         // m/s, the drift aloft (scene x east, z south): a westerly
-  churn: 2.2,                // m/s the billows climb through a cloud: this is what makes it change shape
+  wind: [25, 9.5],           // m/s, the drift aloft (scene x east, z south): a westerly. (Dec 22: was 10.5, 4: true, but nobody saw it move)
+  churn: 4.5,                // m/s the billows climb through a cloud: this is what makes it change shape
+  // the sky changes while you drive (Dec 22): the cloud cover swells and thins by this much round `coverage`, on three slow
+  // beats that never line up (s), so no two laps have the same sky. The sun stays where it is: the look is 2:15 PM.
+  swell: [[0.085, 143], [0.05, 61], [0.03, 23]],
   far: 60000,                // m, no cloud past this
   north: [1800, 4300],       // m north of us over which clouds thin out to none: the snow range keeps clear sky
   range: [2800, 4300],      // m: past this no cloud anywhere from west to east round by the north, where the range fills the skyline
@@ -36,6 +39,7 @@ export const CLOUDS = {
   shadow: 0.72,              // how dark a cloud's shadow is at most (0 none, 1 all the sun gone)
   shadowSize: 512, shadowSpan: 30000,   // the shadow map's cells, and the square of land it covers (m)
   cirrus: 0.55,              // the thin high ice cloud (0 none)
+  cirrusPace: 4.5,           // how much faster than the cumulus it goes (it is the cloud the chase camera sees most: the rest is overhead)
 };
 
 // ---------- the weather map: made once on the CPU, tiling ----------
@@ -213,7 +217,7 @@ void main() {
   float edge = 1.0 - smoothstep( ${fl(CLOUDS.far * 0.7)}, ${fl(CLOUDS.far)}, t0 ); L *= edge; alpha *= edge;
   // cirrus, 8 km over the valley: thin ice streaks drawn out along the wind, behind the cumulus
   float tc = cloudReach( cOrigin.y, rd.y, 8000.0 );
-  vec2 q = ( cOrigin + rd * tc ).xz - cWind * 2.2 * cTime, wd = normalize( cWind ); q = vec2( dot( q, wd ) * 0.28, dot( q, vec2( - wd.y, wd.x ) ) );
+  vec2 q = ( cOrigin + rd * tc ).xz - cWind * ${fl(CLOUDS.cirrusPace)} * cTime, wd = normalize( cWind ); q = vec2( dot( q, wd ) * 0.28, dot( q, vec2( - wd.y, wd.x ) ) );
   vec4 c1 = textureLod( nWeather, q / 26000.0, 0.0 ), c2 = textureLod( nWeather, q.yx * vec2( 1.0, 3.1 ) / 9000.0 + 0.37, 0.0 );
   float ci = ${fl(CLOUDS.cirrus)} * smoothstep( 0.52, 1.0, c1.a ) * smoothstep( 0.35, 1.0, c1.b * 0.75 + c2.b * 0.35 );
   ci = ( 1.0 - exp( - ci * 0.32 / max( rd.y, 0.12 ) ) ) * smoothstep( 0.04, 0.2, rd.y );
@@ -286,10 +290,13 @@ Object.assign(hazeUniforms, { csOn: { value: 0 } });
   THREE.ShaderChunk.lights_fragment_begin = L.replace(at, at + '\n\t\t#ifdef USE_FOG\n\t\tdirectLight.color *= cloudShade( vHazeWorld );\n\t\t#endif');
 }
 
+// how much cloud there is at a time (s), 0-1. A cover chosen in the address (?clouds=N) stays as it is.
+export const coverAt = (t, mid = CLOUDS.coverage) => Math.min(1, Math.max(0, mid + CLOUDS.swell.reduce((a, [k, T], i) => a + k * Math.sin(t * 2 * Math.PI / T + i * 2.1 - 0.6), 0)));
+
 export function createClouds({ renderer, light, params }) {
   const q = params && params.get('clouds');
   if (q === 'off') return null;
-  if (q && !isNaN(+q)) CLOUDS.coverage = Math.min(1, Math.max(0, +q));
+  const fixed = q && !isNaN(+q); if (fixed) CLOUDS.coverage = Math.min(1, Math.max(0, +q));
   const [W, H] = CLOUDS.size, [TX, TY] = CLOUDS.tiles, TILES = TX * TY, SS = CLOUDS.shadowSize;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false;
   const qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); qs.add(quad);
@@ -331,7 +338,7 @@ export function createClouds({ renderer, light, params }) {
   let a = 0, b = 1, c = 2, tile = 0, time = 0, primed = false; const cam = new THREE.Vector3();
   function begin(m, origin, t) { m.from.copy(origin); m.at = t; tile = 0; }
   function tiles(m, from, n) {      // n tiles of the map being made
-    uT.cOrigin.value.copy(m.from); field.cTime.value = m.at;
+    uT.cOrigin.value.copy(m.from); field.cTime.value = m.at; field.cCover.value = fixed ? CLOUDS.coverage : coverAt(m.at);
     const w = W / TX, h = H / TY, prev = renderer.getRenderTarget();
     for (let k = from; k < from + n; k++) {
       const x = (k % TX) * w, y = Math.floor(k / TX) * h;
