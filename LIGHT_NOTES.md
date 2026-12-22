@@ -1,5 +1,19 @@
 # Layer 2: base light (sun, sky, haze)
 
+## Dec 22: a real sky and clean air (sky.js), in place of the Preetham sky and the grey haze
+- Sky: Hillaire 2020 (EGSR), our own code: transmittance, multi-scatter and sky-view tables, made when the time of day
+  changes, not every frame. The sky is drawn after the solid world, so hidden sky costs nothing.
+- Haze: what gets through is exp(-air on the way), with clean air (8 km scale height) and dust (1.5 km) apart; what the
+  air adds is the sky's own light in that direction. Checked against a full march through the same air
+  (`tools/headless/bench_haze.mjs`): 3 to 95 km, what gets through within 0.03, the added light mostly within 15 %
+  (up to 27 % close by and away from the sun, where it is faint).
+- Visibility at the valley floor about 210 km (it was 39 km). `AIR.mie` in sky.js is the dust; `LOOK.haze.dust` scales it.
+- Two strengths for the sky (LOOK.sky): `gain`, the sky you see, and `light`, what it gives the land. Clean air alone
+  makes shade 8 times darker than sun, too dark for him before, so `light` keeps the old balance: sky light on flat
+  ground 1.61/2.89/5.94 against 1.29/2.98/5.83 before (`bench_sky.mjs`). Near scenery measured in pictures (road and
+  car within 60 m, market and summit): brightness within 4 % of before.
+- What follows below is the first version (Dec 19); its sky and haze rows are history.
+
 Dec 19, 2026. Code: `sun.js` (where the sun is), `light.js` (sky, sunlight, shadows, haze, grade; every number in
 `LOOK` at the top), `views.js` (fixed snapshot spots). Physics untouched: the 72-case bundle still passes.
 

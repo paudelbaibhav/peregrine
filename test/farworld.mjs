@@ -83,5 +83,13 @@ const { rim } = fw, { H, NA, NR, S } = rim;
   check('each setting asks no less than the one below', up('dpr') && up('shadow') && up('clouds') && ORDER.every((n) => !('trees' in QUALITY[n])),
     ORDER.map((n) => `${n} ${QUALITY[n].dpr}x/${QUALITY[n].shadow}/${QUALITY[n].clouds}`).join(', '));
 }
+// 7. the air (sky.js): clean enough to see the snow range, and a warm white sun from the same air
+{
+  const { AIR, sunThrough } = await import('../sky.js'), { sunDirection } = await import('../sun.js');
+  const green = AIR.rayleigh[1] * Math.exp(-AIR.mieFrom / AIR.rayleighH) + AIR.mie + AIR.mieAbs, vis = 3.912 / green / 1000;
+  const s = sunThrough(sunDirection());
+  check('the air is clean: over 150 km of visibility at the valley floor', vis > 150 && vis < 330, `${vis.toFixed(0)} km (perfectly clean air: ${(3.912 / (green - AIR.mie - AIR.mieAbs) / 1000).toFixed(0)} km)`);
+  check('the sun is warm white after its way through that air', s[0] > s[1] && s[1] > s[2] && s[2] > 0.5, `red ${s[0].toFixed(2)}, green ${s[1].toFixed(2)}, blue ${s[2].toFixed(2)} of its strength above the air`);
+}
 console.log(`\nfarworld: ${fails ? fails + ' failed' : 'all passed'}`);
 process.exit(fails ? 1 : 0);

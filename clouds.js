@@ -149,8 +149,6 @@ export function createClouds({ scene, light, params }) {
   const q = params && params.get('clouds');
   if (q === 'off') return null;
   if (q && !isNaN(+q)) CLOUDS.coverage = Math.min(1, Math.max(0, +q));
-  // the painted wisps of the analytic sky go: these replace them
-  light.LOOK.clouds.coverage = 0; light.sky.material.uniforms.cloudCoverage.value = 0;
   const U = {
     cNoise: { value: noiseTexture() }, hazeSky: light.haze.hazeSky,
     cSunDir: { value: new THREE.Vector3(0, 1, 0) }, cSunCol: { value: new THREE.Color() }, cSkyUp: { value: new THREE.Color() },

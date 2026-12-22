@@ -277,12 +277,8 @@ ${rad}`) + `
 `;
 }
 
-// the sky dome itself, scaled down to the sky light's strength in captured reflections (reflect.js), so a
-// reflected sky is as bright as the sky light everywhere else
-THREE.ShaderChunk.tonemapping_fragment = `#ifdef WL_SKY
-  gl_FragColor.rgb *= wlSkyScale;
-#endif
-` + THREE.ShaderChunk.tonemapping_fragment + `
+// (the sky dome's own strength in captured reflections: sky.js, wlSkyScale)
+THREE.ShaderChunk.tonemapping_fragment = THREE.ShaderChunk.tonemapping_fragment + `
 #ifdef WL_DECL
   if ( wlDebug > 0.5 && wlDbg.x >= 0.0 ) gl_FragColor = vec4( wlDbg, 1.0 );
 #endif`;
