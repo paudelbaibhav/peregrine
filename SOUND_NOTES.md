@@ -63,7 +63,7 @@ muffler, tailpipe; air rushing in through the airbox; the block; the turbo.
 - Echo: each side of the road sends sound back by what stands there and how far off (`EDGE_SOUND`).
 
 ## 4. Checking without ears
-`node test/sound.mjs` (377 to 400, 406 to 412). `node tools/sound/world.mjs out.wav [city market jungle river mill plane summit goats farm temple]` drives
+`node test/sound.mjs` (377 to 400, 406 to 413). `node tools/sound/world.mjs out.wav [city market jungle river mill plane summit goats farm temple]` drives
 past each place with the engine low, with the real land and the living world. `node tools/sound/render_drive.mjs out.wav launch` writes a drive as a sound file (scenes in `scenes.mjs`: launch,
 limiter, city, alley, gravel, ford, drift, wall, rail, summit, tour, lap; then `inside`, `rumble`). Look at it as a picture:
 `ffmpeg -i out.wav -lavfi showspectrumpic=s=900x300 out.png`. That picture found most faults: a steady bright line is a note that shouldn't be there.

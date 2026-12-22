@@ -60,7 +60,7 @@ export class Controls {
   }
 }
 
-const STALKS = ['signal', 'lights', 'beam', 'wiper', 'washer'], BUTTONS = ['hazard', 'fog', 'dsc', 'lock', 'mode'];
+const STALKS = ['signal', 'lights', 'beam', 'wiper', 'washer'], BUTTONS = ['hazard', 'dome', 'fog', 'dsc', 'lock', 'mode'];
 // The cabin's own names turned into events and levels. c: carlive.js' cabin (any part of it may be missing); m: what it said last time
 export function readControls(m, c, input, dt, ev) {
   const out = { horn: 0, wipe: 0, wet: 0, window: 0 }, say = (what, more) => ev.push({ type: 'cabin', what, ...more });
