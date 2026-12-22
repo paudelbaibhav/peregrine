@@ -29,6 +29,9 @@ export const FAR = 880;           // m, no tree drawn past this (Dec 21: 650 -> 
 export const FAR_FADE = 60;       // m, cards thin out over the last part of their range (short, so the woods keep their density)
 export const STEP = 24;           // m of travel between rebuilds of the far set
 export const DYN_R = NEAR + HYST + STEP + 60;  // m from the last rebuild: trees checked every frame (room to finish a dissolve)
+// Detail levels (Dec 22, the optimization round; tools/vegetation/bake_lods.mjs): the full tree, half the leaf cards, a sixth
+// of them, then the flat card past NEAR. A tree goes to a finer level at `at`, back to a coarser one `hyst` further out.
+export const LEVELS = [{ at: 28, hyst: 5 }, { at: 70, hyst: 8 }, { at: NEAR, hyst: HYST }], CARD = LEVELS.length;
 export const SHADOW_R = 70;       // m, full trees nearer than this cast sun shadows
 export const SHADOW_KEEP = 12;    // m, full trees this close are always kept
 export const SHADOW_MAX = 60;     // m, longest tree shadow looked for (a low sun)
@@ -38,13 +41,17 @@ export const JUMP = 200;          // m: a camera jump this big (a snapshot spot,
 
 const now = () => (globalThis.performance ? performance.now() : Date.now());
 
-// Which way a tree is heading: 1 full tree, 0 card (inside the HYST band it keeps what it was).
-export function target(d, was) { return d < NEAR ? 1 : d > NEAR + HYST ? 0 : was; }
+// Which level a tree is heading for at distance d (0 the full tree ... CARD the flat card); between a level's two distances
+// it keeps what it was.
+export function target(d, was) {
+  for (let l = 0; l < CARD; l++) if (d < LEVELS[l].at + (was <= l ? LEVELS[l].hyst : 0)) return l;
+  return CARD;
+}
 // How much of a far card is drawn (thins out over the last FAR_FADE metres).
 export function farShare(d) { return Math.max(0, Math.min(1, (FAR - d) / FAR_FADE)); }
 
 // variants: the tree list in the order of trees.json: [{ kind, scale, side, centerZ }]
-// base: the scene's zero height (BASE). bufs: one per variant, each { far, card, close, mid } with
+// base: the scene's zero height (BASE). bufs: one per variant, each { far, card, full, half, low } with
 // { mat: Float32Array(16 n), col: Float32Array(3 n), fade: Float32Array(2 n), max, count } (the instance buffers).
 export function createStream({ world, seed = 1, variants, base, bufs, rocks = true }) {
   const byKind = {};
@@ -61,7 +68,7 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
   function treeCell(i, j) {
     const L = cellTrees(world, i, j, seed), n = L.length;
     const c = { n, g: new Uint16Array(n), x: new Float32Array(n), y: new Float32Array(n), hc: new Float32Array(n),
-      r: new Float32Array(n), h: new Float32Array(n), share: new Float32Array(n), tgt: new Uint8Array(n), fresh: true, mat: new Float32Array(16 * n), col: new Float32Array(3 * n) };
+      r: new Float32Array(n), h: new Float32Array(n), share: new Float32Array(n), lev: new Uint8Array(n).fill(CARD), old: new Uint8Array(n).fill(CARD), fresh: true, mat: new Float32Array(16 * n), col: new Float32Array(3 * n) };
     for (let k = 0; k < n; k++) {
       const t = L[k], g = byKind[t.kind][t.v], v = variants[g], s0 = t.scale * (v.scale || 1), s = s0 * (t.sxz || 1), sy = s0 * (t.sy || 1);   // (species forms, vegplace.js)
       const co = Math.cos(t.yaw) * s, si = Math.sin(t.yaw) * s, py = t.z - base - 0.1;
@@ -77,7 +84,7 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
   }
 
   let lastCell = null, queue = [], p0 = null, dyn = [], camPrev = null;
-  const st = { cellsMade: 0, mustMade: 0, rebuilt: false, rocksDirty: false, near: 0, far: 0, cards: 0, close: 0, mid: 0, culled: 0 };
+  const st = { cellsMade: 0, mustMade: 0, rebuilt: false, rocksDirty: false, near: 0, far: 0, cards: 0, full: 0, half: 0, low: 0, culled: 0 };
 
   // the cells each layer wants round (x, y) that aren't worked out yet, nearest first
   function plan(x, y) {
@@ -164,30 +171,28 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     return inView(hx, hy, c.hc[k] - c.h[k] / 2, L / 2 + c.r[k]);
   }
 
-  // full share of a tree (1 full tree, 0 card), moving towards its target by dt / FADE_T a frame
+  // Each tree shows its level, or while it changes, two: the finer one where the screen pattern is below f, the coarser one
+  // in the rest, f moving by dt / FADE_T a frame. A change under way is finished before the next one starts.
+  const SETS = ['full', 'half', 'low', 'card'];
   function near(x, y, inView, sun, dt, snap) {
-    for (const b of bufs) { b.card.count = 0; b.close.count = 0; b.mid.count = 0; }
-    let nNear = 0, nCards = 0, nClose = 0, nMid = 0, culled = 0;
+    for (const b of bufs) for (const n of SETS) b[n].count = 0;
+    const seen = [0, 0, 0, 0]; let nNear = 0, culled = 0;
     const stepF = dt / FADE_T;
     for (let a = 0; a < dyn.length; a += 2) {
       const c = dyn[a], k = dyn[a + 1], B = bufs[c.g[k]];
       const d = Math.hypot(c.x[k] - x, c.y[k] - y);
-      const tg = target(d, c.tgt[k]); c.tgt[k] = tg;
-      if (snap || c.fresh) c.share[k] = tg;            // a jump, or a cell seen for the first time: the right state at once
-      else c.share[k] += Math.max(-stepF, Math.min(stepF, tg - c.share[k]));
-      const f = c.share[k];
-      if (f > 0) {
-        const close = d < SHADOW_R;
-        if (inView && d > SHADOW_KEEP && !inView(c.x[k], c.y[k], c.hc[k], c.r[k] + 2) && !(close && shadowInView(inView, sun, c, k))) { culled++; continue; }
-        if (put(close ? B.close : B.mid, c, k, f, 1)) { nNear++; close ? nClose++ : nMid++; }
-      }
-      if (f < 1) {
-        if (inView && !inView(c.x[k], c.y[k], c.hc[k], c.r[k] + 2)) { culled++; continue; }
-        if (put(B.card, c, k, f, 1)) nCards++;
-      }
+      if (snap || c.fresh) { c.lev[k] = c.old[k] = target(d, CARD); c.share[k] = 1; }     // a jump, or a cell seen for the first time: the right state at once
+      else if (c.share[k] < 1) { c.share[k] = Math.min(1, c.share[k] + stepF); if (c.share[k] === 1) c.old[k] = c.lev[k]; }
+      else { const tg = target(d, c.lev[k]); if (tg !== c.lev[k]) { c.old[k] = c.lev[k]; c.lev[k] = tg; c.share[k] = Math.min(1, stepF); if (c.share[k] === 1) c.old[k] = tg; } }
+      const l = c.lev[k], o = c.old[k], casts = Math.min(l, o) < 2 && d < SHADOW_R + LEVELS[1].hyst;
+      if (inView && (d > SHADOW_KEEP || l === CARD) && !inView(c.x[k], c.y[k], c.hc[k], c.r[k] + 2) && !(casts && shadowInView(inView, sun, c, k))) { culled++; continue; }
+      if (l === o) { if (put(B[SETS[l]], c, k, 0, 1)) { seen[l]++; if (l < CARD) nNear++; } continue; }
+      const f = l < o ? c.share[k] : 1 - c.share[k], lo = Math.min(l, o), hi = Math.max(l, o);
+      if (f > 0 && put(B[SETS[lo]], c, k, 0, f)) { seen[lo]++; nNear++; }
+      if (f < 1 && put(B[SETS[hi]], c, k, f, 1)) seen[hi]++;
     }
     for (let a = 0; a < dyn.length; a += 2) dyn[a].fresh = false;
-    st.near = nNear; st.cards = nCards; st.close = nClose; st.mid = nMid; st.culled = culled;
+    st.near = nNear; st.full = seen[0]; st.half = seen[1]; st.low = seen[2]; st.cards = seen[3]; st.culled = culled;
   }
 
   // one frame. inView(x, y, h, r): is that sphere (plan x, y; height h in the scene) in the camera's view; null = draw all.

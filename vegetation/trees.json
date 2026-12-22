@@ -5,7 +5,7 @@
   {
    "id": "broad_3",
    "kind": "broad",
-   "glb": "broad_3.glb",
+   "glb": "broad_3.glb", "lod": "broad_3_lod.glb",
    "imposter": "broad_3_imposter.png",
    "views": 8,
    "side": 10.69,
@@ -29,7 +29,7 @@
   {
    "id": "broad_7",
    "kind": "broad",
-   "glb": "broad_7.glb",
+   "glb": "broad_7.glb", "lod": "broad_7_lod.glb",
    "imposter": "broad_7_imposter.png",
    "views": 8,
    "side": 7.21,
@@ -53,7 +53,7 @@
   {
    "id": "bush_1",
    "kind": "bush",
-   "glb": "bush_1.glb",
+   "glb": "bush_1.glb", "lod": "bush_1_lod.glb",
    "imposter": "bush_1_imposter.png",
    "views": 8,
    "side": 2.18,
@@ -77,7 +77,7 @@
   {
    "id": "bush_2",
    "kind": "bush",
-   "glb": "bush_2.glb",
+   "glb": "bush_2.glb", "lod": "bush_2_lod.glb",
    "imposter": "bush_2_imposter.png",
    "views": 8,
    "side": 2.17,
@@ -101,7 +101,7 @@
   {
    "id": "pine_1",
    "kind": "pine",
-   "glb": "pine_1.glb",
+   "glb": "pine_1.glb", "lod": "pine_1_lod.glb",
    "imposter": "pine_1_imposter.png",
    "views": 8,
    "side": 7.97,
@@ -125,7 +125,7 @@
   {
    "id": "pine_2",
    "kind": "pine",
-   "glb": "pine_2.glb",
+   "glb": "pine_2.glb", "lod": "pine_2_lod.glb",
    "imposter": "pine_2_imposter.png",
    "views": 8,
    "side": 8.9,
@@ -149,7 +149,7 @@
   {
    "id": "pine_5",
    "kind": "pine",
-   "glb": "pine_5.glb",
+   "glb": "pine_5.glb", "lod": "pine_5_lod.glb",
    "imposter": "pine_5_imposter.png",
    "views": 8,
    "side": 7.02,

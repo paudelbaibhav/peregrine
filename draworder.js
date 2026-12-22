@@ -10,9 +10,9 @@ const ORDER = [
   // [what, by name (the whole name of the mesh, or of the group it stands in)], first to last
   [/^tree-(?!rock|grass).*-trunk$/, 2], [/^tree-(?!rock).*-leaves$/, 3], [/^tree-grass-0\.32$/, 4],       // the trees and the grass close by
   [/^tree-rock/, 5], [/^plants-/, 5], [/^tree-(?!rock).*-trunk-mid$/, 6], [/^tree-(?!rock).*-leaves-mid$/, 7],
-  [/^terrain/, 8], [/^tree-grass-/, 9],
-  [/^tree-(?!rock).*-(card|mirror)$/, 10], [/^tree-(?!rock).*-far$/, 11],
-  [/^(far-world|rim|far-villages)$/, 12],
+  [/^tree-(?!rock).*-trunk-low$/, 8], [/^tree-(?!rock).*-leaves-low$/, 9], [/^terrain/, 10], [/^tree-grass-/, 11],
+  [/^tree-(?!rock).*-(card|mirror)$/, 12], [/^tree-(?!rock).*-far$/, 13],
+  [/^(far-world|rim|far-villages)$/, 14],
 ];
 export function orderOf(name) { for (const [re, n] of ORDER) if (re.test(name)) return n; return 0; }
 // once, when everything stands in the scene. Only solid things that have no number of their own.

@@ -192,7 +192,7 @@ const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind
     life: o.life || 4, col: o.color || [0.6, 0.54, 0.46], alpha: o.opacity ?? 0.5, drag: 0.6, wind: 1 }) : null }) : null;
 window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
 // ambient life (ambient.js, Dec 21): a small plane now and then, dust devils, butterflies, sun glare; ?ambient=off hides it
-const ambient = params.get('ambient') !== 'off' ? createAmbient({ scene, camera, track, heightAt, BASE, wind,
+const ambient = params.get('ambient') !== 'off' ? createAmbient({ scene, track, heightAt, BASE, wind,
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 1, grow: 0.9,
     life: o.life || 3, col: [0.62, 0.55, 0.45], alpha: o.opacity ?? 0.35, drag: 0.4, buoy: 0.1, wind: 1 }) : null,
   sunDir: () => light.state?.dir || [0.3, 0.8, 0.3] }) : null;
@@ -250,7 +250,7 @@ if (POLISH) {
   reflections.setSkip(scene.children.filter((o) => /^tree-grass|^water-spray|^fx-|^envfx-/.test(o.name)));
   // the car's reflection: trees as flat cards, no undergrowth, the far land only where it shows (reflect.js)
   const named = (re) => scene.children.filter((o) => re.test(o.name)), fl = farWorld ? farWorld.group.children : [], range = fl.find((o) => o.name === 'himalaya');
-  reflections.setCheap({ hide: named(/^tree-(?!rock|grass).*-(trunk|leaves|trunk-mid|leaves-mid|card)$|^tree-rock.*pebbles$|^plants-/), show: named(/^tree-.*-mirror$/), far: fl.filter((o) => o !== range), range, ahead: range ? range.userData.az : null });
+  reflections.setCheap({ hide: named(/^tree-(?!rock|grass).*-((trunk|leaves)(-mid|-low)?|card)$|^tree-rock.*pebbles$|^plants-/), show: named(/^tree-.*-mirror$/), far: fl.filter((o) => o !== range), range, ahead: range ? range.userData.az : null });
   if (water) {   // the river's reflection, captured at the middle of the crossing (trees there loaded first)
     const ford = track.points.filter((p) => p.ford), mid = ford[Math.floor(ford.length / 2)] || track.points[0];
     if (veg) veg.update(mid.x, mid.y, true);

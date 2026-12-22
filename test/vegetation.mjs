@@ -30,7 +30,7 @@ for (const v of man.variants) (variants[v.kind] ||= []).push(v);
 const world = { heightAt, road: roadIndex(track), ground: splatSampler(meta, pa, pb), vistas: vistas(track), variants };
 
 // every tree file the list names exists
-check('every tree in the list has its files', man.variants.every((v) => fs.existsSync(root + 'vegetation/' + v.glb) && fs.existsSync(root + 'vegetation/' + v.imposter)), `${man.variants.length} kinds`);
+check('every tree in the list has its files', man.variants.every((v) => fs.existsSync(root + 'vegetation/' + v.glb) && fs.existsSync(root + 'vegetation/' + v.lod) && fs.existsSync(root + 'vegetation/' + v.imposter)), `${man.variants.length} kinds`);
 
 // grass (grass.js): its card picture and its four tufts are there, each with a size and a colour pull
 const gj = fs.existsSync(root + 'vegetation/grass.json') ? JSON.parse(fs.readFileSync(root + 'vegetation/grass.json')) : null;

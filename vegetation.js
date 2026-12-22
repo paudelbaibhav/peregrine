@@ -19,12 +19,11 @@ import { makeGrass } from './grass.js';
 import { keepLeaves } from './leafcut.js';
 
 export { NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R };
-const MAXN = { close: 3000, mid: 9000, card: 9000, far: 24000 };   // (Dec 21: full trees out to 150 m, the jungle's undergrowth)   // (Dec 21: about twice the trees, and the jungle)     // per tree variant
+const MAXN = { full: 1000, half: 3000, low: 9000, card: 9000, far: 24000 };   // (Dec 21: full trees out to 150 m, the jungle's undergrowth)   // (Dec 21: about twice the trees, and the jungle)     // per tree variant
 
-// The dissolve between a full tree and its card: each instance carries pgFade = (full share, card limit).
-// A full tree keeps a pixel where a fixed screen pattern is below its full share; a card keeps the pixels where
-// the pattern is at or above the full share (and below its limit, which thins far cards out). The two together
-// cover each pixel once, so a tree never doubles up or blinks while it changes over.
+// The dissolve between two levels of a tree: each instance carries pgFade = (from, to) and keeps the pixels where a fixed
+// screen pattern lies between them: the finer level 0 to f, the coarser one f to 1 (a far card 0 to less than 1, which thins
+// it out). The two together cover each pixel once, so a tree never doubles up or blinks while it changes over.
 const DITHER = 'float pgDither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));';
 // Dec 21 (his ask for wind in the trees): every tree sways in the valley breeze, the crown more than the foot (bend
 // grows with the square of the height), slow sway plus quicker gusts, each tree on its own phase; leaves flutter on
@@ -66,7 +65,7 @@ function addDither(sh, card) {
     .replace('#include <common>', '#include <common>\nvarying vec2 vPgFade;')
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   { ${DITHER}
-    ${card ? 'if (pgDither < vPgFade.x || pgDither >= vPgFade.y) discard;' : 'if (pgDither >= vPgFade.x) discard;'} }`);
+    if (pgDither < vPgFade.x || pgDither >= vPgFade.y) discard; }`);
 }
 // an instanced mesh's own per-instance pgFade, sharing the source geometry's vertex data (one copy on the GPU)
 function withFade(src, n, fade) {
@@ -164,7 +163,7 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
   // every tree file at once (they used to load one after another), kept in the list's order
   const rocksOn = new URLSearchParams(globalThis.location?.search || '').get('rocks') !== 'off';   // ?rocks=off: no stones (the stone eye compares)
   const [treeFiles, rman] = await Promise.all([
-    Promise.all(man.variants.map((v) => Promise.all([loader.loadAsync(dir + v.glb), texLoader.loadAsync(dir + v.imposter)]))),
+    Promise.all(man.variants.map((v) => Promise.all([loader.loadAsync(dir + (v.lod || v.glb)), texLoader.loadAsync(dir + v.imposter)]))),
     rocksOn ? fetch(dir + 'rocks.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null,
   ]);
   const rockFiles = rman ? Promise.all(rman.variants.map((v) => loader.loadAsync(dir + v.glb))) : null;   // the stones load while the trees are set up
@@ -172,12 +171,13 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
   man.variants.forEach((v, g) => {
     const [gltf, imp] = treeFiles[g];
     imp.colorSpace = THREE.SRGBColorSpace; imp.anisotropy = 4;
-    // full trees come in two sets that share one material per part: close ones (cast shadows) and the rest
+    // three detail levels (tools/vegetation/bake_lods.mjs), one material per part; the first two cast shadows (vegstream.js SHADOW_R)
     const band = (n, shadow, label) => ({ n, shadow, label, mat: new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16),
       col: new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3), fade: new THREE.InstancedBufferAttribute(new Float32Array(2 * n), 2), meshes: [] });
-    const bands = { close: band(MAXN.close, true, 'near'), mid: band(MAXN.mid, false, 'mid') };
-    gltf.scene.traverse((o) => {
-      if (!o.isMesh) return;
+    const bands = { full: band(MAXN.full, true, ''), half: band(MAXN.half, true, '-mid'), low: band(MAXN.low, false, '-low') }, list = Object.values(bands), crown = new THREE.Vector3();
+    const parts = []; gltf.scene.traverse((o) => { if (o.isMesh) parts.push(o); }); parts.sort((a, b) => (a.name < b.name ? -1 : 1));      // (level 0 first: its crown's middle serves them all)
+    parts.forEach((o) => {
+      const level = +(/_(\d)$/.exec(o.name) || [0, 0])[1];
       const leaf = /leaves/.test(o.name) || o.material.alphaTest > 0 || o.material.transparent;
       const m = o.material;
       if (leaf) {
@@ -196,16 +196,16 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
       if (leaf) {
         // leaf cards lit as one round crown: each card's normal points out from the crown's middle (a common
         // trick for card foliage), so the sun side is bright and the far side darker instead of every card flat
-        geo.computeBoundingBox(); const c = new THREE.Vector3(); geo.boundingBox.getCenter(c);
+        if (level === 0) { geo.computeBoundingBox(); geo.boundingBox.getCenter(crown); } const c = crown;
         const P = geo.attributes.position, N = geo.attributes.normal, t = new THREE.Vector3();
         for (let i = 0; i < P.count; i++) { t.set(P.getX(i) - c.x, (P.getY(i) - c.y) * 0.8 + 0.3, P.getZ(i) - c.z).normalize(); N.setXYZ(i, t.x, t.y, t.z); }
         N.needsUpdate = true;
       }
-      for (const b of Object.values(bands)) {
+      { const b = list[level];
         const im = new THREE.InstancedMesh(withFade(geo, b.n, b.fade), m, b.n);
         im.instanceMatrix = b.mat; if (leaf) im.instanceColor = b.col;   // all parts of a tree share one matrix (one upload)
         im.userData.leaf = leaf; im.count = 0; im.castShadow = b.shadow; im.receiveShadow = true; im.frustumCulled = false;   // (vegstream.js skips trees out of view itself)
-        im.name = 'tree-' + v.id + (leaf ? '-leaves' : '-trunk') + (b.label === 'near' ? '' : '-' + b.label);
+        im.name = 'tree-' + v.id + (leaf ? '-leaves' : '-trunk') + b.label;
         scene.add(im); b.meshes.push(im);
       }
     });
@@ -221,8 +221,8 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
     mirror.visible = false;      // (seen in the car's reflection alone: reflect.js)
     const view = (im, max) => ({ mat: im.instanceMatrix.array, col: im.instanceColor.array, fade: im.geometry.attributes.pgFade.array, max, count: 0, im });
     const bview = (b) => ({ mat: b.mat.array, col: b.col.array, fade: b.fade.array, max: b.n, count: 0, band: b });
-    bufs.push({ far: view(far, MAXN.far), card: view(dcard, MAXN.card), mirror: view(mirror, MAXN.card), close: bview(bands.close), mid: bview(bands.mid) });
-    const k = { ...v, parts: bands.close.meshes, mid: bands.mid.meshes, far, cards: [far, dcard], mirror };
+    bufs.push({ far: view(far, MAXN.far), card: view(dcard, MAXN.card), mirror: view(mirror, MAXN.card), full: bview(bands.full), half: bview(bands.half), low: bview(bands.low) });
+    const k = { ...v, parts: bands.full.meshes, mid: bands.half.meshes, low: bands.low.meshes, far, cards: [far, dcard], mirror };
     (world.variants[v.kind] ||= []).push(k); kinds.push(k);
   });
 
@@ -285,7 +285,7 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
     for (const B of bufs) {
       if (st.rebuilt) for (const V of [B.far, B.mirror]) { const im = V.im; im.count = V.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
       { const im = B.card.im; im.count = B.card.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
-      for (const V of [B.close, B.mid]) {
+      for (const V of [B.full, B.half, B.low]) {
         const b = V.band; for (const im of b.meshes) im.count = V.count;
         used(b.mat, V.count); used(b.col, V.count); used(b.fade, V.count);
       }
