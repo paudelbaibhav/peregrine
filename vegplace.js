@@ -98,18 +98,25 @@ export function roadIndex(track, bucket = 32) {
     const i = Math.floor(p.x / bucket), j = Math.floor(p.y / bucket), kk = key(i, j);
     if (!map.has(kk)) map.set(kk, []); map.get(kk).push(k);
   });
+  // Which points can be the nearest to anywhere in a bucket is worked out once a bucket (Dec 22: the load asked this 1.6
+  // million times and searched 25 buckets, or every 8th point of the lap, each time: 10 s). The answers are the same.
+  const memo = new Map(), rad = bucket * Math.SQRT1_2 + 1e-6;
+  function candidates(i0, j0) {
+    let L = [], near = true;
+    for (let i = i0 - 2; i <= i0 + 2; i++) for (let j = j0 - 2; j <= j0 + 2; j++) { const q = map.get(key(i, j)); if (q) for (const k of q) L.push(k); }
+    if (!L.length) { near = false; for (let k = 0; k < P.length; k += 8) L.push(k); }     // far from the road: the nearest of every 8th point is close enough for its part of the lap
+    const cx = (i0 + 0.5) * bucket, cy = (j0 + 0.5) * bucket, d = L.map((k) => Math.hypot(P[k].x - cx, P[k].y - cy)); let least = Infinity; for (const v of d) if (v < least) least = v;
+    L = L.filter((_, n) => d[n] <= least + 2 * rad);
+    const at = new Float64Array(2 * L.length); L.forEach((k, n) => { at[2 * n] = P[k].x; at[2 * n + 1] = P[k].y; });
+    return { L, at, near };
+  }
   // nearest centreline point within 2 buckets; returns metres from the road EDGE (negative = on the road)
   return (x, y) => {
-    const i0 = Math.floor(x / bucket), j0 = Math.floor(y / bucket);
-    let best = -1, bd = Infinity;
-    for (let i = i0 - 2; i <= i0 + 2; i++) for (let j = j0 - 2; j <= j0 + 2; j++) {
-      const L = map.get(key(i, j)); if (!L) continue;
-      for (const k of L) { const p = P[k], d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = k; } }
-    }
-    if (best < 0) {                 // far from the road: the nearest of every 8th point is close enough for its part of the lap
-      for (let k = 0; k < P.length; k += 8) { const p = P[k], d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = k; } }
-      if (Math.sqrt(bd) > FAR_LIMIT) return { edge: Infinity, section: null, p: null };
-    }
+    const i0 = Math.floor(x / bucket), j0 = Math.floor(y / bucket), kk = key(i0, j0);
+    let c = memo.get(kk); if (!c) memo.set(kk, (c = candidates(i0, j0)));
+    let best = -1, bd = Infinity; const at = c.at;
+    for (let n = 0; n < at.length; n += 2) { const ex = at[n] - x, ey = at[n + 1] - y, d = ex * ex + ey * ey; if (d < bd) { bd = d; best = c.L[n >> 1]; } }
+    if (!c.near && Math.sqrt(bd) > FAR_LIMIT) return { edge: Infinity, section: null, p: null };
     const p = P[best], side = -(x - p.x) * Math.sin(p.heading) + (y - p.y) * Math.cos(p.heading) >= 0 ? 1 : -1;
     return { edge: Math.sqrt(bd) - p.width / 2, section: p.section, p, side };
   };

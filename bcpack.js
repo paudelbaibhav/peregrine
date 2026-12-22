@@ -161,6 +161,20 @@ export function halve(rgba, w, h) {
   return { data: out, width: W, height: H };
 }
 
+// --- one file for a finished layer (bcworker.js keeps it in the browser's store) ----------------------------------
+// [how many levels, how many at half size, each level's length ...] as Uint32, then the levels one after the other
+export function joinMips({ mips, half = null }) {
+  const all = [...mips, ...(half || [])], head = new Uint32Array(2 + all.length); head[0] = mips.length; head[1] = half ? half.length : 0; all.forEach((m, i) => { head[2 + i] = m.length; });
+  const out = new Uint8Array(head.byteLength + all.reduce((a, m) => a + m.length, 0)); out.set(new Uint8Array(head.buffer)); let o = head.byteLength; for (const m of all) { out.set(m, o); o += m.length; }
+  return out;
+}
+export function splitMips(bytes) {
+  const n = new Uint32Array(bytes.slice(0, 8).buffer), head = new Uint32Array(bytes.slice(0, 8 + 4 * (n[0] + n[1])).buffer); let o = head.byteLength;
+  const all = [...head.subarray(2)].map((l) => { const m = bytes.subarray(o, o + l); o += l; return m; });
+  if (o !== bytes.length) throw new Error('cut short');
+  return { mips: all.slice(0, n[0]), half: n[1] ? all.slice(n[0]) : null };
+}
+
 // --- decoders (for the tests, and to measure the error) ----------------------------------------------------------
 export function decodeBC4(src, o, dst, stride, off) {
   const a0 = src[o], a1 = src[o + 1], v = [a0, a1];

@@ -11,107 +11,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BASE } from './trackmesh.js';
+import { packedArrays } from './texarray.js';
 import { housePlan, footprint, houseSolid } from './houses.js';
 
 const FAR_LOD = 170;      // m: past this a block draws its far version
 const BLOCK = 60;         // m of street per block
 
-async function loadPixels(url, size) {
-  const img = new Image(); img.src = url; await img.decode();
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, size, size);
-  const d = g.getImageData(0, 0, size, size).data, out = new Uint8Array(size * size * 4), row = size * 4;
-  for (let y = 0; y < size; y++) out.set(d.subarray((size - 1 - y) * row, (size - y) * row), y * row);   // rows bottom-up
-  return out;
-}
-function arrayFrom(layers, size, format = THREE.RGBAFormat, bytes = 4) {
-  const data = new Uint8Array(size * size * bytes * layers.length);
-  layers.forEach((l, i) => data.set(l, i * size * size * bytes));
-  const t = new THREE.DataArrayTexture(data, size, size, layers.length);
-  t.format = format; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 16;
-  t.unpackAlignment = 1; t.needsUpdate = true;
-  return t;
-}
-// half the size (2x2 average) of an RGBA picture, keeping two of its channels: the height (or the lattice's cut-out)
-// and the AO, as a two-channel texture. They change slowly across a wall, so 1024 is plenty.
-function halfTwo(rgba, size, a, b) {
-  const h = size >> 1, out = new Uint8Array(h * h * 2);
-  for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) {
-    const p = (2 * y * size + 2 * x) * 4, q = p + size * 4;
-    out[(y * h + x) * 2] = (rgba[p + a] + rgba[p + 4 + a] + rgba[q + a] + rgba[q + 4 + a] + 2) >> 2;
-    out[(y * h + x) * 2 + 1] = (rgba[p + b] + rgba[p + 4 + b] + rgba[q + b] + rgba[q + 4 + b] + 2) >> 2;
-  }
-  return out;
-}
-function halfRGBA(rgba, size) {
-  const h = size >> 1, out = new Uint8Array(h * h * 4);
-  for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) {
-    const p = (2 * y * size + 2 * x) * 4, q = p + size * 4;
-    for (let c = 0; c < 4; c++) out[(y * h + x) * 4 + c] = (rgba[p + c] + rgba[p + 4 + c] + rgba[q + c] + rgba[q + 4 + c] + 2) >> 2;
-  }
-  return out;
-}
-
-// Block compression on a few workers (bcworker.js): one job a layer, all its mip levels back.
-function compressLayers(layers, size, format) {
-  const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1)), workers = [], jobs = layers.map((rgba, id) => ({ id, rgba }));
-  const out = new Array(layers.length);
-  return new Promise((resolve, reject) => {
-    let done = 0;
-    const next = (w) => {
-      const j = jobs.shift();
-      if (!j) return;
-      w.postMessage({ id: j.id, rgba: j.rgba, size, format }, [j.rgba.buffer]);
-    };
-    for (let i = 0; i < Math.min(n, layers.length); i++) {
-      const w = new Worker(new URL('./bcworker.js', import.meta.url), { type: 'module' });
-      w.onmessage = (e) => {
-        out[e.data.id] = e.data.mips;
-        if (++done === layers.length) { workers.forEach((x) => x.terminate()); resolve(out); } else next(w);
-      };
-      w.onerror = (e) => { workers.forEach((x) => x.terminate()); reject(e); };
-      workers.push(w); next(w);
-    }
-  });
-}
-// all layers' mip levels -> one compressed array texture
-function compressedArray(perLayer, size, format) {
-  const mipmaps = perLayer[0].map((_, lv) => {
-    const s = Math.max(1, size >> lv), len = perLayer[0][lv].length, data = new Uint8Array(len * perLayer.length);
-    perLayer.forEach((m, i) => data.set(m[lv], i * len));
-    return { data, width: s, height: s };
-  });
-  const t = new THREE.CompressedArrayTexture(mipmaps, size, size, perLayer.length, format, THREE.UnsignedByteType);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = false; t.anisotropy = 16; t.needsUpdate = true;
-  return t;
-}
-
 // The three texture arrays the house material reads:
 //   alb  colour + roughness  (2048, BC3 compressed)
 //   nrm  normal x, y         (2048, BC5 compressed)
-//   hao  height (lattice: cut-out), AO  (1024, two plain channels)
-// About 180 MB of graphics memory with mips (1024 uncompressed took about 145 MB). Where the graphics card lacks
-// either compressed format (most phones), or with ?housetex=1024, alb and nrm drop to plain 1024 as before.
-async function houseTextures(dir, L, size, renderer) {
-  const S = size || 1024, H = S >> 1;
-  const can = renderer && renderer.extensions.has('WEBGL_compressed_texture_s3tc') && renderer.extensions.has('EXT_texture_compression_rgtc');
-  const plain = !can || S < 2048 || new URLSearchParams(location.search).get('housetex') === '1024';
-  const [albPx, nrmPx] = await Promise.all([
-    Promise.all(L.map((n) => loadPixels(`${dir}tex/${n}_albedo.webp`, S))),
-    Promise.all(L.map((n) => loadPixels(`${dir}tex/${n}_normal.webp`, S))),
-  ]);
-  const hao = arrayFrom(nrmPx.map((p) => halfTwo(p, S, 2, 3)), H, THREE.RGFormat, 2);
-  if (plain) {
-    const fit = (p) => (S === 1024 ? p : halfRGBA(p, S));   // (2048 sets: shown at 1024)
-    return { alb: arrayFrom(albPx.map(fit), 1024), nrm: arrayFrom(nrmPx.map(fit), 1024), hao, mode: 'plain 1024' };
-  }
-  const t0 = performance.now();
-  const a = await compressLayers(albPx, S, 'bc3'), n = await compressLayers(nrmPx, S, 'bc5');
-  console.log(`houses: textures compressed in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
-  return { alb: compressedArray(a, S, THREE.RGBA_S3TC_DXT5_Format), nrm: compressedArray(n, S, THREE.RED_GREEN_RGTC2_Format), hao, mode: `compressed ${S}` };
-}
+//   hao  height (lattice: cut-out), AO  (1024, BC5 compressed)
+// (texarray.js packs them and keeps them between starts.) ?housetex=1024: half the size.
+const houseTextures = (dir, L, size, renderer) => packedArrays(L.map((n) => `${dir}tex/${n}_albedo.webp`), L.map((n) => `${dir}tex/${n}_normal.webp`), size || 1024, renderer, 'houses', new URLSearchParams(location.search).get('housetex') === '1024');
 
 // slot -> texture layer (W and R come from the house; P, D ... are the same on every house)
 function slotLayer(slot, L) {

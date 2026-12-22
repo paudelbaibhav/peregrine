@@ -50,7 +50,7 @@ export function riverPath(track) {
 // ---------------------------------------------------------------- terrain
 // Two grids: a fine one (4 m) round the track, so the ground can hug the road edges, and a coarse one (16 m)
 // out to the horizon, sitting a little lower under the fine one.
-export function makeTerrain(track, { spacing = 4, nearMargin = 250, margin = 900, farSpacing = 16, hills: opts_hills = null } = {}) {
+export function makeTerrain(track, { spacing = 4, nearMargin = 250, margin = 900, farSpacing = 16, hills: opts_hills = null, land = true } = {}) {
   const P = track.points, n = P.length;
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const p of P) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
@@ -170,8 +170,8 @@ export function makeTerrain(track, { spacing = 4, nearMargin = 250, margin = 900
     }
     return p;
   }
-  const near = grid('terrain', inner, spacing);
-  const far = grid('terrain-far', { minX, maxX, minY, maxY }, farSpacing,
+  const near = land && grid('terrain', inner, spacing);              // (land: false: only the heights, no grey hills to draw)
+  const far = land && grid('terrain-far', { minX, maxX, minY, maxY }, farSpacing,
     (x, y) => x > inner.minX + 20 && x < inner.maxX - 20 && y > inner.minY + 20 && y < inner.maxY - 20);
   return { terrain: near, far, heightAt, fieldsAt, combine, bounds: { minX, maxX, minY, maxY }, inner, spacing, farSpacing, river };
 }
@@ -210,7 +210,7 @@ export function buildTrackMesh(track, opts = {}) {
     parts.push(sf);
   }
   const T = makeTerrain(track, opts);
-  parts.push(T.terrain, T.far);
+  if (T.terrain) parts.push(T.terrain, T.far);
   // water: a flat grey ribbon along the river, just under the road at the ford
   {
     const R = T.river.pts, w = part('water');

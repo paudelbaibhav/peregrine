@@ -61,15 +61,24 @@ export function riverFrame(track) {
   }
   const H = 20, hash = new Map();
   seg.forEach((s, k) => { for (let t = 0; t <= 1; t += 0.5) { const key = Math.floor(lerp(s.a.x, s.b.x, t) / H) + ',' + Math.floor(lerp(s.a.y, s.b.y, t) / H); (hash.get(key) || hash.set(key, []).get(key)).push(k); } });
+  // the pieces of the line that can be the nearest to anywhere in a cell, worked out once a cell (Dec 22: this ran a million times at load)
+  const memo = new Map(), rad = H * Math.SQRT1_2 + 1e-6;
+  const away = (s, x, y) => { const px = x - s.a.x, py = y - s.a.y, t = clamp(px * s.dx + py * s.dy, 0, s.L); return Math.hypot(px - s.dx * t, py - s.dy * t); };
+  function round(cx, cy, reach) {
+    const L = new Set(); for (let a = -reach; a <= reach; a++) for (let b = -reach; b <= reach; b++) for (const k of hash.get((cx + a) + ',' + (cy + b)) || []) L.add(k);
+    const l = [...L], d = l.map((k) => away(seg[k], (cx + 0.5) * H, (cy + 0.5) * H)), least = Math.min(...d);
+    return l.filter((_, n) => d[n] <= least + 2 * rad).map((k) => seg[k]);
+  }
   function locate(x, y, reach = 4) {
-    const cx = Math.floor(x / H), cy = Math.floor(y / H); let best = null, bd = Infinity;
-    const seen = new Set();
-    for (let a = -reach; a <= reach; a++) for (let b = -reach; b <= reach; b++) for (const k of hash.get((cx + a) + ',' + (cy + b)) || []) {
-      if (seen.has(k)) continue; seen.add(k);
-      const s = seg[k], px = x - s.a.x, py = y - s.a.y, t = clamp(px * s.dx + py * s.dy, 0, s.L);
+    const cx = Math.floor(x / H), cy = Math.floor(y / H), kk = (cx + 50000) * 1600000 + (cy + 50000) * 16 + reach; let L = memo.get(kk); if (!L) memo.set(kk, (L = round(cx, cy, reach)));
+    if (!L.length) return null;
+    let near = null, bt = 0, bx = 0, by = 0, bd = Infinity;
+    for (const s of L) {
+      const px = x - s.a.x, py = y - s.a.y, t = clamp(px * s.dx + py * s.dy, 0, s.L);
       const ex = px - s.dx * t, ey = py - s.dy * t, d2 = ex * ex + ey * ey;
-      if (d2 < bd) { bd = d2; best = { u: s.a.u + 10 * (t / s.L), d: -ex * s.dy + ey * s.dx }; }
+      if (d2 < bd) { bd = d2; near = s; bt = t; bx = ex; by = ey; }
     }
+    const best = near && { u: near.a.u + 10 * (bt / near.L), d: -bx * near.dy + by * near.dx };
     return best;            // null: further than reach * H from the river
   }
   return { at, locate, pts, ford: R.ford };

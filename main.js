@@ -95,9 +95,9 @@ if (clouds && SHOT) clouds.still(true);     // snapshots: the clouds stand still
 
 // ---------- track v1 in grey (track.js = the shape and the physics of the ground, trackmesh.js = its grey geometry) ----------
 const track = makeTrack();
-const world = buildTrackMesh(track);
 // layer 3: the land made in Blender (terrain/, from the Peregrine Terrain add-on); ?terrain=grey shows the old grey hills
 const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain('./terrain/', { renderer });
+const world = buildTrackMesh(track, { land: !baked });          // (the grey hills only where they show)
 if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 // step 3 of the whole-map plan: past the verge the car drives on the baked land itself (ground.js), not the road's lean
@@ -408,7 +408,7 @@ function setPass(pass) {           // '' normal, 'nosun' the sun switched off, '
 }
 if (params.get('pass')) setPass(params.get('pass'));
 window.__setPass = setPass;
-let model = null, body = null;
+let model = null, body = null, coverFor = 0;
 const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 
 new GLTFLoader().load(CAR_MODEL, (gltf) => {
@@ -424,8 +424,9 @@ new GLTFLoader().load(CAR_MODEL, (gltf) => {
   for (const tag of ['FL', 'FR', 'RL', 'RR']) {
     wheels[tag] = { steer: model.getObjectByName(`Wheel_${tag}_Steer`), spin: model.getObjectByName(`Wheel_${tag}_Spin`) };
   }
-  if (!VIEW || VIEW.carS != null) scene.add(model);
-  document.getElementById('loading').remove();
+  // its shaders are built before it shows, and the first frames (which build the rest) stay behind the loading text
+  const show = () => { if (!VIEW || VIEW.carS != null) scene.add(model); coverFor = 3; };
+  if (renderer.compileAsync) compileFor(model).then(show, show); else show();
 }, undefined, (err) => {
   document.getElementById('loading').textContent = `Could not load ${CAR_MODEL}. Open this page through a local web server (see README.md).`;
   console.error(err);
@@ -607,6 +608,7 @@ function drawFrame() {
     if (parts) { parts.setTarget({ depth: null, width: 1, height: 1, softOn: false }); renderer.autoClear = false; renderer.render(parts.scene, camera); renderer.autoClear = true; }
   }
   if (reflections) reflections.updateCar();
+  if (coverFor > 0 && --coverFor === 0) document.getElementById('loading').remove();
 }
 
 // ---------- R (crash.js, track.js resetCar): back on the road 10 m behind, standing, upright, a ghost for 2 s.
@@ -784,7 +786,9 @@ if (bench && params.get('bench') === '1') { const go = () => (model ? setTimeout
 // build every shader (trees, cards, stones, grass) before the first frame, so the first wood the car meets doesn't freeze it
 setDrawOrder(scene);                   // near and solid things first, what they hide after them (draworder.js)
 if (post) useAlphaToCoverage(scene);   // leaves, grass, signs: cut-out edges smoothed by the picture's MSAA
-if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => {});
+// for the picture post.js draws into: a shader made for the bare screen has the tone mapping built in, and was never used
+async function compileFor(what) { const was = renderer.getRenderTarget(); if (post) renderer.setRenderTarget(post.hdr); const p = renderer.compileAsync(what, camera, scene); renderer.setRenderTarget(was); await p.catch(() => {}); }
+if (renderer.compileAsync) await compileFor(scene);
 requestAnimationFrame(frame);
 
 // for testing from the console / a headless browser

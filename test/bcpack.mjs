@@ -1,6 +1,6 @@
 // The house textures' block compression (bcpack.js): what the graphics card decodes is close to what went in.
 //   node test/bcpack.mjs        (part of node test/all.mjs)
-import { encodeBC3, encodeBC5, decodeBC4, decodeColour, halve } from '../bcpack.js';
+import { encodeBC3, encodeBC5, decodeBC4, decodeColour, halve, joinMips, splitMips } from '../bcpack.js';
 
 let fails = 0;
 function check(name, ok, detail) { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}: ${detail}`); }
@@ -79,5 +79,25 @@ const W = 256, H = 256, img = picture(W, H);
   encodeBC3(big, 1024, 1024); const t1 = performance.now(); encodeBC5(big, 1024, 1024); const t2 = performance.now();
   const city = 13 * 4 * 1.33 * ((t1 - t0) + (t2 - t1)) / 1000;
   console.log(`      1024x1024: BC3 ${(t1 - t0).toFixed(0)} ms, BC5 ${(t2 - t1).toFixed(0)} ms; the whole city at 2048 about ${city.toFixed(1)} s on one core`);
+}
+// 5. the worker's own way (bcworker.js): fetch, unpack, squeeze, keep; the next start reads the same bytes back from the store,
+//    and a changed file is packed anew
+{
+  const same = (a, b) => a.length === b.length && a.every((m, i) => m.length === b[i].length && m.every((v, k) => v === b[i][k]));
+  const one = { mips: [new Uint8Array([1, 2, 3, 4, 5]), new Uint8Array([6])], half: [new Uint8Array([7, 8])] }, back = splitMips(joinMips(one));
+  let cut = false; try { splitMips(joinMips(one).subarray(0, 18)); } catch { cut = true; }
+  check('a finished layer goes to one file and back', same(one.mips, back.mips) && same(one.half, back.half) && splitMips(joinMips({ mips: one.mips })).half === null && cut, 'levels the same; a cut-short file is refused');
+  const S = 64, shown = picture(S, S, 5), kept = new Map(), out = []; let fetched = 0;
+  const clean = (k) => k.split('?')[0];
+  globalThis.self = { postMessage: (m) => out.push(m) }; globalThis.postMessage = () => {};
+  globalThis.caches = { open: async () => ({ match: async (k) => (kept.has(k) ? new Response(kept.get(k)) : undefined), put: async (k, r) => { kept.set(k, new Uint8Array(await r.arrayBuffer())); }, delete: async (k, o) => { for (const x of [...kept.keys()]) if (o && o.ignoreSearch ? clean(x) === clean(k) : x === k) kept.delete(x); return true; } }) };
+  globalThis.fetch = async () => { fetched++; return new Response(new Uint8Array(4)); }; globalThis.createImageBitmap = async () => ({ close() {} });
+  globalThis.OffscreenCanvas = class { getContext() { return { drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(shown) }) }; } };
+  await import('../bcworker.js');
+  const ask = (key) => self.onmessage({ data: { id: 1, url: 'http://x/a_normal.webp', size: S, format: 'bc5', half: true, key } });
+  await ask('http://x/a_normal.webp?bc5&1'); await ask('http://x/a_normal.webp?bc5&1'); await ask('http://x/a_normal.webp?bc5&2'); await ask(null);
+  const up = new Uint8Array(S * S * 4); for (let y = 0; y < S; y++) up.set(shown.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);
+  check('the store gives back the same bytes, a changed file is packed anew', out.map((o) => o.from).join() === 'new,store,new,new' && fetched === 3 && kept.size === 1 && same(out[0].mips, out[1].mips) && same(out[0].half, out[1].half), out.map((o) => o.error || o.from).join(', '));
+  check('the worker packs the picture bottom row first, as the main page does', same([out[0].mips[0]], [encodeBC5(up, S, S)]) && out[0].half[0].length === (S / 2) ** 2 && out[0].mips.length === 7 && out[0].half.length === 6, `${out[0].mips.length} levels, ${out[0].half.length} at half size`);
 }
 process.exit(fails ? 1 : 0);

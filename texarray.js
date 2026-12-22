@@ -2,8 +2,8 @@
 // recipe for the whole map). Each set is packed at 2048 (tools/texpack.py): <name>_albedo (colour + roughness) and
 // <name>_normal (normal x, y + height + AO). In the browser they are squeezed into GPU-compressed arrays on workers
 // (bcpack.js, bcworker.js), so 2048 costs about the graphics memory 1024 did uncompressed:
-//   alb  colour + roughness  BC3      nrm  normal x, y  BC5      hao  height, AO  plain two channels at half size
-// Where the card lacks either compressed format (most phones), or with ?tex=1024, alb and nrm drop to plain 1024.
+//   alb  colour + roughness  BC3      nrm  normal x, y  BC5      hao  height, AO  BC5 at half size
+// Where the card lacks either compressed format (most phones), alb and nrm drop to plain 1024.
 import * as THREE from 'three';
 
 export async function loadPixels(url, size) {
@@ -40,20 +40,51 @@ function halfRGBA(rgba, size) {
   }
   return out;
 }
-function compressLayers(layers, size, format) {
-  const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1)), workers = [], jobs = layers.map((rgba, id) => ({ id, rgba }));
-  const out = new Array(layers.length);
+// ---- the workers: one pool for the whole page (each set of textures used to start six of its own)
+const POOL = { jobs: [], workers: [], idle: [], wait: new Map(), id: 0 };
+function work(job, transfer = []) {
   return new Promise((resolve, reject) => {
-    let done = 0;
-    const next = (w) => { const j = jobs.shift(); if (j) w.postMessage({ id: j.id, rgba: j.rgba, size, format }, [j.rgba.buffer]); };
-    for (let i = 0; i < Math.min(n, layers.length); i++) {
-      const w = new Worker(new URL('./bcworker.js', import.meta.url), { type: 'module' });
-      w.onmessage = (e) => { out[e.data.id] = e.data.mips; if (++done === layers.length) { workers.forEach((x) => x.terminate()); resolve(out); } else next(w); };
-      w.onerror = (e) => { workers.forEach((x) => x.terminate()); reject(e); };
-      workers.push(w); next(w);
+    job.id = POOL.id++; POOL.wait.set(job.id, { resolve, reject }); POOL.jobs.push([job, transfer]);
+    const most = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+    if (!POOL.idle.length && POOL.workers.length < most) {
+      const w = new Worker(new URL('./bcworker.js', import.meta.url), { type: 'module' }); POOL.workers.push(w); POOL.idle.push(w);
+      w.onmessage = (e) => { const q = POOL.wait.get(e.data.id); POOL.wait.delete(e.data.id); POOL.idle.push(w); if (e.data.error) q.reject(new Error(e.data.error)); else q.resolve(e.data); next(); };
+      w.onerror = (e) => { for (const q of POOL.wait.values()) q.reject(e); POOL.wait.clear(); POOL.jobs.length = 0; stop(); };
     }
+    next();
   });
 }
+function stop() { for (const w of POOL.workers) w.terminate(); POOL.workers.length = POOL.idle.length = 0; }
+function next() {
+  while (POOL.idle.length && POOL.jobs.length) { const w = POOL.idle.shift(), [job, transfer] = POOL.jobs.shift(); w.postMessage(job, transfer); }
+  if (!POOL.jobs.length && !POOL.wait.size) setTimeout(() => { if (!POOL.jobs.length && !POOL.wait.size) stop(); }, 3000);
+}
+const compressLayers = async (layers, size, format) => (await Promise.all(layers.map((rgba) => work({ rgba, size, format }, [rgba.buffer])))).map((r) => r.mips);
+
+// ---- kept between starts (Dec 22, the optimization round). Unpacking and squeezing 116 pictures of 2048 x 2048 took about two
+// minutes of processor time at every start, always with the same answer. The answer now stays in the browser's own store for
+// this page (about 700 MB on disk; the browser may clear it, and then it is worked out again). A file's date and size are part
+// of its name there, so a changed picture is always packed anew. ?texstore=off: as before.
+const STORE = 'peregrine-textures-1';                   // (bcworker.js)
+let storeOk = null;
+function canStore() {
+  return storeOk ??= (async () => {
+    try {
+      if (new URLSearchParams(location.search).get('texstore') === 'off' || !globalThis.caches) return false;
+      for (const k of await caches.keys()) if (/^peregrine-textures-/.test(k) && k !== STORE) await caches.delete(k);
+      const e = await navigator.storage?.estimate?.(); return !e || e.quota - e.usage > 1.2e9 || e.usage > 3e8;
+    } catch { return false; }
+  })();
+}
+async function keyOf(url, what) {
+  if (!(await canStore())) return null;
+  try { const r = await fetch(url, { method: 'HEAD' }), tag = r.headers.get('etag') || r.headers.get('last-modified'); return r.ok && tag ? `${new URL(url, location.href).href.split('?')[0]}?${what}&${encodeURIComponent(tag)}&${r.headers.get('content-length')}` : null; } catch { return null; }
+}
+const inWorkers = () => typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function';
+async function layersFrom(urls, size, format, half) {
+  return Promise.all(urls.map(async (u) => work({ url: new URL(u, location.href).href, size, format, half, key: await keyOf(u, `${format}-${size}${half ? '-h' : ''}`) })));
+}
+
 function compressedArray(perLayer, size, format) {
   const mipmaps = perLayer[0].map((_, lv) => {
     const s = Math.max(1, size >> lv), len = perLayer[0][lv].length, data = new Uint8Array(len * perLayer.length);
@@ -66,18 +97,27 @@ function compressedArray(perLayer, size, format) {
   return t;
 }
 // albUrls / nrmUrls: one per layer; size: the sets' own size (2048, or 1024 for an old set, scaled up to match)
-export async function packedArrays(albUrls, nrmUrls, size, renderer, label = 'textures') {
-  const S = size, H = S >> 1;
+export async function packedArrays(albUrls, nrmUrls, size, renderer, label = 'textures', small = false) {
+  // the Low setting and ?tex=1024: half the size, squeezed too (a quarter of the memory; plain 1024 took as much as squeezed 2048)
+  if (globalThis.PEREGRINE_TEX_1024 === true || new URLSearchParams(location.search).get('tex') === '1024') small = true;
+  const S = small ? Math.min(1024, size) : size, H = S >> 1;
   const can = renderer && renderer.extensions.has('WEBGL_compressed_texture_s3tc') && renderer.extensions.has('EXT_texture_compression_rgtc');
-  const plain = !can || S < 2048 || new URLSearchParams(location.search).get('tex') === '1024' || globalThis.PEREGRINE_TEX_1024 === true;
+  const plain = !can;
+  const t0 = performance.now(), done = (a, n, h, how) => {
+    console.log(`${label}: textures ready in ${((performance.now() - t0) / 1000).toFixed(1)} s (${how})`);
+    return { alb: compressedArray(a, S, THREE.RGBA_S3TC_DXT5_Format), nrm: compressedArray(n, S, THREE.RED_GREEN_RGTC2_Format), hao: compressedArray(h, H, THREE.RED_GREEN_RGTC2_Format), mode: `compressed ${S}` };
+  };
+  if (!plain && inWorkers()) try {
+    const [a, n] = await Promise.all([layersFrom(albUrls, S, 'bc3', false), layersFrom(nrmUrls, S, 'bc5', true)]), all = [...a, ...n], kept = all.filter((x) => x.from === 'store').length;
+    return done(a.map((x) => x.mips), n.map((x) => x.mips), n.map((x) => x.half), `${kept} of ${all.length} kept from the last start`);
+  } catch (e) { console.warn(`${label}: packing in the workers failed, doing it here`, e); }
   const [albPx, nrmPx] = await Promise.all([Promise.all(albUrls.map((u) => loadPixels(u, S))), Promise.all(nrmUrls.map((u) => loadPixels(u, S)))]);
-  const hao = arrayFrom(nrmPx.map((p) => halfTwo(p, S, 2, 3)), H, THREE.RGFormat, 2);
+  const two = nrmPx.map((p) => halfTwo(p, S, 2, 3));
   if (plain) {
     const fit = (p) => (S === 1024 ? p : halfRGBA(p, S));
-    return { alb: arrayFrom(albPx.map(fit), 1024), nrm: arrayFrom(nrmPx.map(fit), 1024), hao, mode: 'plain 1024' };
+    return { alb: arrayFrom(albPx.map(fit), 1024), nrm: arrayFrom(nrmPx.map(fit), 1024), hao: arrayFrom(two, H, THREE.RGFormat, 2), mode: 'plain 1024' };
   }
-  const t0 = performance.now();
-  const a = await compressLayers(albPx, S, 'bc3'), n = await compressLayers(nrmPx, S, 'bc5');
-  console.log(`${label}: compressed in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
-  return { alb: compressedArray(a, S, THREE.RGBA_S3TC_DXT5_Format), nrm: compressedArray(n, S, THREE.RED_GREEN_RGTC2_Format), hao, mode: `compressed ${S}` };
+  const four = two.map((p) => { const o = new Uint8Array(p.length * 2); for (let i = 0, k = 0; i < p.length; i += 2, k += 4) { o[k] = p[i]; o[k + 1] = p[i + 1]; } return o; });
+  const [a, n, h] = await Promise.all([compressLayers(albPx, S, 'bc3'), compressLayers(nrmPx, S, 'bc5'), compressLayers(four, H, 'bc5')]);
+  return done(a, n, h, 'packed now');
 }
