@@ -122,7 +122,7 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
   // Nearest first, both sets (Dec 22, the optimization round): the graphics card draws them in this order, and what a near
   // tree already covers it needn't work out again for the trees behind. The far cards by cell, the near trees by 3 m rings.
   function rebuild(x, y) {
-    for (const b of bufs) b.far.count = 0;
+    for (const b of bufs) { b.far.count = 0; if (b.mirror) b.mirror.count = 0; }
     dyn = [];
     const rings = [], cells = [];
     for (const [key, c] of layers.trees.cache) { const [i, j] = key.split(',').map(Number); if (c.n) cells.push([Math.hypot((i + 0.5) * CELL - x, (j + 0.5) * CELL - y), c]); }
@@ -141,6 +141,8 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
       nFar++;
     }
     for (const g of rings) if (g) for (const e of g) dyn.push(e);
+    // the same near trees as flat cards, for the car's reflection only (reflect.js)
+    for (let a = 0; a < dyn.length; a += 2) { const c = dyn[a], k = dyn[a + 1], B = bufs[c.g[k]].mirror; if (B) put(B, c, k, 0, 1); }
     p0 = [x, y]; st.far = nFar;
   }
 

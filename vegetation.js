@@ -217,11 +217,12 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
       im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.name = name;
       scene.add(im); return im;
     };
-    const far = makeCards(MAXN.far, 'tree-' + v.id + '-far'), dcard = makeCards(MAXN.card, 'tree-' + v.id + '-card');
+    const far = makeCards(MAXN.far, 'tree-' + v.id + '-far'), dcard = makeCards(MAXN.card, 'tree-' + v.id + '-card'), mirror = makeCards(MAXN.card, 'tree-' + v.id + '-mirror');
+    mirror.visible = false;      // (seen in the car's reflection alone: reflect.js)
     const view = (im, max) => ({ mat: im.instanceMatrix.array, col: im.instanceColor.array, fade: im.geometry.attributes.pgFade.array, max, count: 0, im });
     const bview = (b) => ({ mat: b.mat.array, col: b.col.array, fade: b.fade.array, max: b.n, count: 0, band: b });
-    bufs.push({ far: view(far, MAXN.far), card: view(dcard, MAXN.card), close: bview(bands.close), mid: bview(bands.mid) });
-    const k = { ...v, parts: bands.close.meshes, mid: bands.mid.meshes, far, cards: [far, dcard] };
+    bufs.push({ far: view(far, MAXN.far), card: view(dcard, MAXN.card), mirror: view(mirror, MAXN.card), close: bview(bands.close), mid: bview(bands.mid) });
+    const k = { ...v, parts: bands.close.meshes, mid: bands.mid.meshes, far, cards: [far, dcard], mirror };
     (world.variants[v.kind] ||= []).push(k); kinds.push(k);
   });
 
@@ -282,7 +283,7 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
     if (camera) { camera.updateMatrixWorld(); PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(PV); }
     const st = stream.frame(x, y, { force, inView: camera ? inView : null, sun: camera ? sunNow() : null, dt });
     for (const B of bufs) {
-      if (st.rebuilt) { const im = B.far.im; im.count = B.far.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
+      if (st.rebuilt) for (const V of [B.far, B.mirror]) { const im = V.im; im.count = V.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
       { const im = B.card.im; im.count = B.card.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
       for (const V of [B.close, B.mid]) {
         const b = V.band; for (const im of b.meshes) im.count = V.count;

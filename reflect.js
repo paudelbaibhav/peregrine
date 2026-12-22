@@ -50,9 +50,20 @@ function captureWith(renderer, scene, skyK, hide, fn) {
 }
 
 export function createReflections({ renderer, scene, light }) {
-  let skip = [];
+  let skip = [], cheap = { hide: [], show: [], far: [], range: null, ahead: null };
   // ---------- the car
   const carRT = new THREE.WebGLCubeRenderTarget(REFLECT.carSize, { type: THREE.HalfFloatType, generateMipmaps: false });
+  // What the car's picture leaves out or draws simpler (Dec 22, the optimization round). It is 128 pixels a side, but it used
+  // to draw the whole jungle in full: 13 million triangles for one side. hide: full trees, undergrowth, pebbles; show: the
+  // same trees as flat cards (vegstream.js mirror); far: the hills (never above 45 degrees, so not in the sides that look up
+  // or down); range: the Himalaya, only in a side that looks at it (ahead: the compass bearings it spans, degrees).
+  const LOOKS = new THREE.Vector3();
+  function leftOut(cam) {
+    cam.getWorldDirection(LOOKS); if (Math.abs(LOOKS.y) > 0.7) return cheap.range ? [...cheap.far, cheap.range] : cheap.far;
+    if (!cheap.range || !cheap.ahead) return [];
+    const at = Math.atan2(LOOKS.x, -LOOKS.z) * 180 / Math.PI, [a, b] = cheap.ahead;
+    return Math.abs((((at - (a + b) / 2) % 360) + 540) % 360 - 180) > (b - a) / 2 + 50 ? [cheap.range] : [];
+  }
   const carCam = new THREE.CubeCamera(REFLECT.carNear, REFLECT.carFar, carRT);
   scene.add(carCam);
   let car = null, face = 0, primed = false;
@@ -64,17 +75,21 @@ export function createReflections({ renderer, scene, light }) {
     if (!car) return;
     carCam.position.set(car.position.x, car.position.y + REFLECT.carLift, car.position.z);
     carCam.updateMatrixWorld();
-    captureWith(renderer, scene, light.LOOK.skyLight, [car, ...skip], () => {
+    for (const o of cheap.show) o.visible = true;
+    captureWith(renderer, scene, light.LOOK.skyLight, [car, ...skip, ...cheap.hide], () => {
       if (!primed) { carCam.update(renderer, scene); primed = true; return; }
       if (carCam.coordinateSystem !== renderer.coordinateSystem) { carCam.coordinateSystem = renderer.coordinateSystem; carCam.updateCoordinateSystem(); }
       const prev = renderer.getRenderTarget();
       for (let n = 0; n < REFLECT.carFaces; n++) {      // sides redrawn a frame (?carfaces=6: all, every frame)
+        const off = leftOut(carCam.children[face]).filter((o) => o.visible); for (const o of off) o.visible = false;
         renderer.setRenderTarget(carRT, face); renderer.render(scene, carCam.children[face]);
+        for (const o of off) o.visible = true;
         face = (face + 1) % 6;
       }
       renderer.setRenderTarget(prev);
       carRT.texture.needsPMREMUpdate = true;
     });
+    for (const o of cheap.show) o.visible = false;
   }
 
   // ---------- the river
@@ -93,5 +108,5 @@ export function createReflections({ renderer, scene, light }) {
     if (before) before(waterAt);
     captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => waterCam.update(renderer, scene));
   }
-  return { attachCar, updateCar, attachWater, captureWater, setSkip(list) { skip = list; }, carRT };
+  return { attachCar, updateCar, attachWater, captureWater, setSkip(list) { skip = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT };
 }

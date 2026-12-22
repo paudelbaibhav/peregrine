@@ -63,6 +63,6 @@ export function makeHimalaya(buffer, info, { color, shape, sky }) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(up, 3, true));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const mesh = new THREE.Mesh(geo, farMaterial({ color, shape, sky, sun: info.sun, atSky: true }));
-  mesh.name = 'himalaya'; mesh.frustumCulled = false; mesh.renderOrder = 901; mesh.matrixAutoUpdate = false;
+  mesh.name = 'himalaya'; mesh.userData.az = info.az; mesh.frustumCulled = false; mesh.renderOrder = 901; mesh.matrixAutoUpdate = false;
   return mesh;
 }
