@@ -338,14 +338,15 @@ def trims(book, m):
         for z in (.425, .465): q, _ = on_rear(.77, z); fins.append(box((q[0] + .010, .775 * sg, z), (.012, .040, .005), .002, rot((0, 0, 1), 28 * sg)))
         q, n = on_rear(.735, .540); n = n * [1, sg, 1]; book.add('Sabre_Reflector_' + ('L' if sg > 0 else 'R'), move(box((0, 0, 0), (.006, .060, .016), .003, frame_to(n)), None, q * [1, sg, 1] - n * .006), 'Sabre_Reflector', 'Sabre_Bumper_Rear')
         q, n = on_side(-1.745, .505); n = n * [1, sg, 1]; q = q * [1, sg, 1]; mk = plate([(-.016, -.042), (.004, -.045), (.022, .030), (.004, .046)], .004, .001, q + n * .008, V([-1.0, 0, 0]) if sg < 0 else V([1.0, 0, 0]), V([0, 0, 1.0]))
-        mk = Mesh(mk.P, mk.T, N=mk.N); book.more('Sabre_Reflector_' + ('L' if sg > 0 else 'R'), solid(lambda P: np.maximum(poly([(-1.722, .455), (-1.742, .452), (-1.775, .53), (-1.762, .558), (-1.748, .548)], .003)(P[:, 0], P[:, 2]), np.abs(np.abs(P[:, 1]) - abs(q[1]) - .008) - .005), (-1.79, q[1] - .03, .44), (-1.71, q[1] + .03, .57), .007, 20, .003, 0), 'Sabre_Reflector')
+        c, cn = on_side(-1.750, .505); e = V([1.0, 0, 0]) - cn * cn[0]; e /= np.linalg.norm(e); up = np.cross(cn, e); up = up if up[2] > 0 else -up
+        mk = plate(rounded([(.028, -.050), (.008, -.053), (-.025, .025), (-.012, .053), (.002, .043)], 5), .004, .0015, c + cn * .0125, e, up); mk = mk if (mk.N @ cn).sum() > 0 else Mesh(mk.P, mk.T[:, ::-1], N=-mk.N); book.more('Sabre_Reflector_' + ('L' if sg > 0 else 'R'), mk if sg > 0 else mk.mirrored(), 'Sabre_Reflector')
     book.more('Sabre_LowerRear', join(fins), 'Sabre_BlackPlastic')
     # wheel wells
     tubs = []
     for ax_ in (B.AX, -B.AX):
         pr = [(.374, .30), (.374, -.215)]; t = turn([(.376, .0), (.376, .37)], (ax_, .555, B.R_TYRE), (0, 1, 0), 40, 60); t.N, t.T = -t.N, t.T[:, ::-1]
         if (t.N[:, 2] * (t.P[:, 2] - B.R_TYRE)).sum() > 0: t.N, t.T = -t.N, t.T[:, ::-1]
-        t = t.pick(t.P[t.T].mean(1)[:, 2] > .17); w = turn([(0, 0), (.376, 0)], (ax_, .557, B.R_TYRE), (0, 1, 0), 40); w = w if w.N[:, 1].mean() > 0 else Mesh(w.P, w.T[:, ::-1], N=-w.N); w = w.pick(w.P[w.T].mean(1)[:, 2] > .12); tubs += [t, w]
+        t = t.pick(t.P[t.T].mean(1)[:, 2] > .17); w = turn([(0, 0), (.376, 0)], (ax_, .557, B.R_TYRE), (0, 1, 0), 40); w = w if w.N[:, 1].mean() > 0 else Mesh(w.P, w.T[:, ::-1], N=-w.N); w = w.pick(w.P[w.T].mean(1)[:, 2] > .12); w.P[:, 2] = np.maximum(w.P[:, 2], .168); tubs += [t, w]
     book.add('Sabre_WheelWells', both(join(tubs)), 'Sabre_Liner')
     # exhaust: four tips
     for sg in (1, -1):

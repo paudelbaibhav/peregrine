@@ -8,10 +8,11 @@
 //   the fps line shows the setting and the resolution
 export const QUALITY = {
   // dpr: the most screen pixels per CSS pixel; scale: [lowest, highest] share of that while driving
-  low:    { dpr: 1.0, scale: [0.6, 0.85], shadow: 1024, msaa: 2, clouds: 2048, ssao: false, shafts: false, tex1024: true },
-  medium: { dpr: 1.25, scale: [0.65, 1.0], shadow: 2048, msaa: 4, clouds: 3072, ssao: true, shafts: false, tex1024: false },
-  high:   { dpr: 1.5, scale: [0.7, 1.0], shadow: 2048, msaa: 4, clouds: 4096, ssao: true, shafts: true, tex1024: false },
-  ultra:  { dpr: 2.0, scale: [0.75, 1.0], shadow: 4096, msaa: 4, clouds: 5120, ssao: true, shafts: true, tex1024: false },
+  // carRef: a side of the car's own reflection of the world (reflect.js)
+  low:    { dpr: 1.0, scale: [0.6, 0.85], shadow: 1024, msaa: 2, clouds: 2048, ssao: false, shafts: false, tex1024: true, carRef: 128 },
+  medium: { dpr: 1.25, scale: [0.65, 1.0], shadow: 2048, msaa: 4, clouds: 3072, ssao: true, shafts: false, tex1024: false, carRef: 128 },
+  high:   { dpr: 1.5, scale: [0.7, 1.0], shadow: 2048, msaa: 4, clouds: 4096, ssao: true, shafts: true, tex1024: false, carRef: 256 },
+  ultra:  { dpr: 2.0, scale: [0.75, 1.0], shadow: 4096, msaa: 4, clouds: 5120, ssao: true, shafts: true, tex1024: false, carRef: 256 },
 };
 export const ORDER = ['low', 'medium', 'high', 'ultra'];
 export const ADAPT = {

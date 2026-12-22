@@ -75,7 +75,7 @@ const SPEC = SABRE_WRS, CAR_MODEL = './sabre_wrs_v2.glb';
 const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
 // step 13: the quality setting (quality.js): what is fixed at load comes from it; while driving only the resolution moves
 const QNAME = pickQuality(params), QP = QUALITY[QNAME];
-LOOK.shadow.mapSize = QP.shadow; POST.msaa = QP.msaa; if (params.get('taa') === 'off') POST.taa.on = false; CLOUDS.size = [QP.clouds, QP.clouds / 4]; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
+LOOK.shadow.mapSize = QP.shadow; REFLECT.carSize = QP.carRef; POST.msaa = QP.msaa; if (params.get('taa') === 'off') POST.taa.on = false; CLOUDS.size = [QP.clouds, QP.clouds / 4]; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
 const adapter = makeAdapter(QP, { dpr: devicePixelRatio, on: !SHOT && params.get('adapt') !== 'off' });
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
 const POST_ON = params.get('post') !== 'off' && !params.get('pass');
@@ -456,7 +456,7 @@ let ghostShown = false;
 function ghostLook(on) {
   if (!on && !ghostShown) return;
   const turned = on !== ghostShown;
-  if (!ghostMats.length) model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!ghostMats.includes(m)) ghostMats.push(m); });
+  if (!ghostMats.length) model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!ghostMats.includes(m) && !/^Sabre_(Dial|Screen|GearCap)/.test(m.name)) ghostMats.push(m); });   // (the meters stay readable)
   const a = 0.25 + 0.25 * (0.5 + 0.5 * Math.cos(performance.now() / 1000 * 2 * Math.PI * 4));
   for (const m of ghostMats) {
     m.userData.solid ??= { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite };
@@ -611,7 +611,7 @@ function countFrame(now, dtMs) {
 }
 
 // ---------- one frame's drawing: AO first (it needs this frame's depth), then the picture, then the car's reflection
-let lastDraw = performance.now();
+let lastDraw = performance.now(), drawn = 0;
 function drawFrame() {
   const t = performance.now(), dt = SHOT ? 10 : Math.min(0.25, (t - lastDraw) / 1000); lastDraw = t;
   if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) worldLight.adapt(camera, dt);
@@ -623,8 +623,11 @@ function drawFrame() {
     renderer.render(scene, camera);
     if (parts) { parts.setTarget({ depth: null, width: 1, height: 1, softOn: false }); renderer.autoClear = false; renderer.render(parts.scene, camera); renderer.autoClear = true; }
   }
-  if (reflections) { reflections.updateCar(); reflections.updateWater(camera); }
-  carView.drawMirrors(camera, (camMode === 'cockpit' || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene);   // one mirror a frame, for the next one
+  // from the driver's seat two frames in three draw a mirror and the third a side of the car's reflection, never both in one
+  // frame: from inside, the reflection is only the cabin's light
+  const seat = (camMode === 'cockpit' || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
+  if (reflections) { if (!seat || third) reflections.updateCar(); reflections.updateWater(camera); }
+  carView.drawMirrors(camera, seat, !third);
   if (coverFor > 0 && --coverFor === 0) document.getElementById('loading').remove();
 }
 

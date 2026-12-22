@@ -285,15 +285,29 @@ def seats(book):
 
 def linings(book, cell=.030):
     """Roof lining, pillars, doors and floor: the skin again, a hand's thickness further in."""
-    F = lambda P: B.skin(P) + INNER; keep = lambda q: (q[:, 0] > -2.05) & (q[:, 0] < 1.02) & (q[:, 2] > .24) & ~((q[:, 0] > .60) & (q[:, 2] > .86) & (q[:, 2] < 1.0))
+    F = lambda P: B.skin(P) + INNER; keep = lambda q: (q[:, 0] > -2.05) & (q[:, 0] < 1.02) & (q[:, 2] > .24) & ~((q[:, 0] > .60) & (q[:, 2] > .86) & (q[:, 2] < 1.0)) & ~((q[:, 2] < .80) & ((q[:, 0] < -.93) | (q[:, 0] > .90)))     # (the wheels turn there)
     m = nets(F, (-2.10, 0, .20), (1.10, 1.0, 1.46), cell, half=True); refine(m, F, 12, .012, 2); m.fix[:] = False; m.tag[:] = 1
-    for C, tg in ((B.windscreen, 9), (B.backglass, 9)): cut(m, C, F, .004, where=lambda q: np.abs(C(q)) < .2); tag_inside(m, C, tg, [1], .004)
-    cut(m, H.panes, F, .004, where=lambda q: np.abs(H.panes(q)) < .2); tag_inside(m, H.panes, 9, [1], .004)
+    # the glass is asked for where it is, on the skin, not on this surface a hand further in: or the slim front pillars vanish
+    out = lambda P: P + normals(F, P) * INNER
+    for C_ in (B.windscreen, B.backglass, H.panes): C = lambda P, C_=C_: C_(out(P)); cut(m, C, F, -.004, where=lambda q: np.abs(C_(q)) < .2); tag_inside(m, C, 9, [1], -.004)
     B_ = lambda P: P[:, 2] - (B.belt(P[:, 0]) - .030); cut(m, B_, F, 0, where=lambda q: (np.abs(B_(q)) < .2) & (q[:, 1] > .4)); L = lambda P: P[:, 2] - .30; cut(m, L, F, 0)
     m.N = -normals(F, m.P); m.T = m.T[:, ::-1]; m = thin(m, .0012); c = m.P[m.T].mean(1); m = m.pick(keep(c) & (m.tag != 9)); c = m.P[m.T].mean(1); floor = c[:, 2] < .30; up = (B_(c) > 0) & ~floor; both = lambda a: join([a, a.mirrored()])
     book.add('Cabin_RoofLining', both(m.pick(up)), 'Sabre_Headliner'); d = m.pick(~up & ~floor); book.add('Cabin_DoorCards', both(d), 'Sabre_CabinPlastic')
+    # the front pillars' trims: from the edge of the windscreen to the edge of the side window, all the way down to the dash
+    rows = []
+    for x in np.linspace(.98, .02, 26):
+        a = np.radians(np.linspace(4, 86, 165)); O = np.tile([x, 0, .96], (len(a), 1)); D = np.stack([0 * a, np.sin(a), np.cos(a)], 1); p, n = on(lambda P: -B.skin(P), O, D, 1.2, 160)
+        if len(p) < 160: continue
+        s = np.flatnonzero(B.windscreen(p) <= 0)
+        if not len(s): continue
+        lo = s.max(); arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p[lo:], axis=0), axis=1))]; hi = min(lo + int(np.searchsorted(arc, .062)), len(p) - 1)
+        if hi - lo < 2: continue
+        A, Z, d = p[lo], p[hi], n[(lo + hi) // 2]; d = d if d[1] < 0 else -d; ridge = p[(lo + hi) // 2]; rows.append([A + d * .003, A * .75 + ridge * .25 + d * .024, ridge + d * .036, Z * .75 + ridge * .25 + d * .024, Z + d * .003])
+    R = V(rows); xs = np.linspace(.93, .04, 18); R = np.stack([np.stack([np.polyval(np.polyfit(R[:, 2, 0], R[:, j, c], 2), xs) for c in range(3)], 1) for j in range(R.shape[1])], 1); q = R.shape[1]; T = [t for i in range(len(R) - 1) for j in range(q - 1) for t in ((i * q + j, i * q + j + 1, (i + 1) * q + j + 1), (i * q + j, (i + 1) * q + j + 1, (i + 1) * q + j))]; pil = flip_to(shade(R.reshape(-1, 3), V(T), 75), V([-.2, -1.0, -.3])); book.more('Cabin_RoofLining', both(pil), 'Sabre_Headliner')
+    # where the back wheels stand the side comes further in: a plain panel beside the back seat
+    w = plate([(-1.80, .28), (-.90, .28), (-.90, .62), (-1.02, .84), (-1.80, .84)], .004, .002, V([0, .650, 0]), V([1.0, 0, 0]), V([0, 0, 1.0])); w = flip_to(w, V([0, -1.0, 0])); t = shade(V([(-1.80, .650, .838), (-1.02, .650, .838), (-1.02, .90, .838), (-1.80, .90, .838)]), V([(0, 1, 2), (0, 2, 3)]), 30); t = flip_to(t, V([0, 0, 1.0])); u = shade(V([(-1.02, .65, .838), (-.90, .65, .62), (-.90, .90, .62), (-1.02, .90, .838)]), V([(0, 1, 2), (0, 2, 3)]), 30); u = flip_to(u, V([1.0, 0, .5])); k = shade(V([(-.90, .65, .28), (-.90, .90, .28), (-.90, .90, .62), (-.90, .65, .62)]), V([(0, 1, 2), (0, 2, 3)]), 30); k = flip_to(k, V([1.0, 0, 0])); book.more('Cabin_DoorCards', both(join([w, t, u, k])), 'Sabre_CabinPlastic')
     # window reveals: from the lining out to the glass
-    E = border(m.pick(up | (B_(c) > -.05) & ~floor)); q = m.pick(np.ones(len(m.T), bool)); e = hem(q, [(0, -.010, .5), (0, -.029, 1)], lambda p: ((H.panes(p) < .03) | (B.windscreen(p) < .03) | (B.backglass(p) < .03)) & ~((p[:, 0] > .50) & (p[:, 2] < 1.01))); book.more('Cabin_RoofLining', both(e), 'Sabre_CabinPlastic')
+    E = border(m.pick(up | (B_(c) > -.05) & ~floor)); q = m.pick(np.ones(len(m.T), bool)); e = hem(q, [(0, -.010, .5), (0, -.029, 1)], lambda p: ((H.panes(out(p)) < .02) | (B.windscreen(out(p)) < .02) | (B.backglass(out(p)) < .02)) & ~((p[:, 0] > .50) & (p[:, 2] < 1.01))); book.more('Cabin_RoofLining', both(e), 'Sabre_CabinPlastic')
     book.add('Cabin_Floor', thin_floor(), 'Sabre_Carpet')
     # door furniture
     for sg, nm in ((1, 'L'), (-1, 'R')):
@@ -320,8 +334,8 @@ def linings(book, cell=.030):
 
 def thin_floor():
     """Carpet: flat floor, the tunnel in the middle, toe boards rising under the dash."""
-    x = np.linspace(-1.75, .98, 24); y = np.linspace(-.80, .80, 27); X, Y = np.meshgrid(x, y, indexing='ij'); Z = .275 + .13 * np.exp(-(np.abs(Y) / .15) ** 4) + .34 * S((X - .62) / .34) + .14 * S((-.95 - X) / .2); 
-    W = V([on(lambda P: -inner(P), [(a, .2, .31)], [(0, 1, 0)], .9)[0][0][1] if len(on(lambda P: -inner(P), [(a, .2, .31)], [(0, 1, 0)], .9)[0]) else .70 for a in x]); Y = Y / .80 * np.minimum(W + .02, .9)[:, None]; edge = np.abs(Y) > W[:, None] - .03; Z = np.where(edge, .32, Z); P = np.stack([X, Y, Z], -1).reshape(-1, 3); n = len(y); T = []
+    x = np.linspace(-1.75, .98, 24); y = np.linspace(-.80, .80, 27); X, Y = np.meshgrid(x, y, indexing='ij'); Z = .275 + (.13 - .10 * S((-.75 - X) / .2)) * np.exp(-(np.abs(Y) / .15) ** 4) + .34 * S((X - .62) / .34) + .05 * S((-.95 - X) / .2); 
+    W = V([on(lambda P: -inner(P), [(a, .2, .31)], [(0, 1, 0)], .9)[0][0][1] if len(on(lambda P: -inner(P), [(a, .2, .31)], [(0, 1, 0)], .9)[0]) else .70 for a in x]); W = np.where((x < -.88) | (x > .88), np.minimum(W, .64), W); Y = Y / .80 * np.minimum(W + .02, .9)[:, None]; edge = np.abs(Y) > W[:, None] - .03; Z = np.where(edge, .32, Z); P = np.stack([X, Y, Z], -1).reshape(-1, 3); n = len(y); T = []
     for i in range(len(x) - 1): j = np.arange(n - 1); a = i * n + j; T += [np.stack([a, a + n, a + n + 1], 1), np.stack([a, a + n + 1, a + 1], 1)]
     T = np.concatenate(T); m = shade(P, T, 80); return flip_to(m, V([0, 0, 1.0]))
 

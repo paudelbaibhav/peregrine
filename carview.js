@@ -7,6 +7,7 @@ import { PARTS, MIRRORS, createCabin, stepCabin, needleAngle } from './carlive.j
 const DEG = Math.PI / 180;
 // light the cabin gets of the sky's: the roof and the doors keep most of it out (the car's sky light is taken above the roof)
 const INSIDE = { Sabre_Leather: 0.95, Sabre_CabinPlastic: 0.8, Sabre_Suede: 0.95, Sabre_Headliner: 0.8, Sabre_Carpet: 0.45, Sabre_Stitch: 1, Sabre_GearCap: 0.9 };
+const BOUNCE = new THREE.Color(1.12, 1.01, 0.87);     // light inside has been round the seats and the lining, so it is not the sky's blue any more
 const LAMP = { Sabre_BrakeLight: 'brake', Sabre_ReverseLight: 'reverse', Sabre_TailLight: 'tail', Sabre_Indicator_L: 'left', Sabre_Indicator_R: 'right', Sabre_DRL: 'drl', Sabre_HeadBeam: 'head' };
 export const GLOW = { brake: 7, reverse: 6, tail: 2.6, left: 6, right: 6, drl: 5, head: 9, dial: 1.1, needle: 2.4, screen: 1.0, off: 0.012 };
 
@@ -32,7 +33,7 @@ export function createCarView({ car, spec, track, light, reflections, params }) 
       if (LAMP[name]) { (lampMats[LAMP[name]] ??= []).push(m); }
       else if (/^Sabre_Dial/.test(name)) dials.push(m); else if (name === 'Sabre_Needle') needles.push(m);
       else if (name === 'Sabre_ScreenMeters') screens.meters = screen(m, 336, 352); else if (name === 'Sabre_ScreenCentre') screens.centre = screen(m, 480, 660);
-      if (INSIDE[name]) m.envMapIntensity = INSIDE[name];
+      if (INSIDE[name]) { m.envMapIntensity = INSIDE[name]; m.color.multiply(BOUNCE); }
     });
   }
 
@@ -47,9 +48,9 @@ export function createCarView({ car, spec, track, light, reflections, params }) 
   }
   const P = new THREE.Vector3(), T = new THREE.Vector3(), UP = new THREE.Vector3(), M = new THREE.Matrix4(), box = new THREE.Sphere(), fr = new THREE.Frustum();
   // one mirror a frame. draw(cam, target): the scene without what a small picture cannot show (reflect.js behind)
-  function drawMirrors(camera, on) {
+  function drawMirrors(camera, on, now = true) {
     for (const g of Object.values(glass)) { const want = on && g.fresh ? g.pic : g.still; if (g.mesh.material !== want) g.mesh.material = want; if (!on) g.fresh = false; }
-    if (!on || !body || !reflections) return;
+    if (!on || !now || !body || !reflections) return;
     fr.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     seen = Object.keys(glass).filter((k) => { const g = glass[k]; box.center.copy(g.at).applyMatrix4(g.mesh.matrixWorld); box.radius = 0.09; return fr.intersectsSphere(box); });
     if (!seen.length) return;
