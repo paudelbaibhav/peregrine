@@ -21,7 +21,9 @@ for la, lo in ((27, 85), (27, 86), (28, 84), (28, 85), (28, 86)):
     with tifffile.TiffFile(os.path.join(SRC, f'Copernicus_DSM_COG_10_N{la}_00_E{lo:03d}_00_DEM.tif')) as t:
         big[(28 - la) * 3600:(29 - la) * 3600, (lo - 84) * 3600:(lo - 83) * 3600] = t.pages[0].asarray()
 M_LAT, M_LON = 110850.0, 111320.0 * math.cos(math.radians(LAT0))
-def real(x, n): return map_coordinates(big, [(29.0 - LAT0 - n / M_LAT) * 3600, (LON0 + x / M_LON - 84.0) * 3600], order=1, mode='nearest')
+TURN = math.radians(30.0); CT, ST = math.cos(TURN), math.sin(TURN)          # as in bake_himalaya.py: the game's map lies turned
+def real(x, n):
+    x, n = x * CT + n * ST, n * CT - x * ST; return map_coordinates(big, [(29.0 - LAT0 - n / M_LAT) * 3600, (LON0 + x / M_LON - 84.0) * 3600], order=1, mode='nearest')
 def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def r_edge(th):                                             # where the ray from the middle leaves the baked land
     c, s = np.abs(np.cos(th)), np.abs(np.sin(th)); return np.minimum(HX / np.maximum(c, 1e-9), HY / np.maximum(s, 1e-9)) - 18
@@ -65,21 +67,26 @@ def cells(size, seed):                                      # a patchwork: each 
 L = lambda *c: np.array(c, np.float32); mix = lambda a, c, t: a + (c - a) * np.clip(t, 0, 1)[..., None]
 idn, brd = cells(62, 5)                                     # fields after the rice harvest: stubble, bare soil, mustard, young wheat
 pal = np.stack([L(0.205, 0.155, 0.074), L(0.160, 0.118, 0.060), L(0.115, 0.080, 0.045), L(0.085, 0.108, 0.030), L(0.150, 0.138, 0.026), L(0.225, 0.172, 0.086)])
+pal = pal * L(0.86, 0.88, 0.74)
 field = pal[(idn * 5.999).astype(int)]; mean = pal.mean(0); field = mean + (field - mean) * (0.85 * far)[..., None]
 col = field * (1 + 0.12 * fine1 + 0.10 * mid1)[..., None]
 col = mix(col, L(0.050, 0.066, 0.024), 0.75 * ss(0.08, 0.02, brd) * far * ss(-0.3, 0.5, mid1))                 # hedges and bunds
 step = np.abs((Hr / 16 + 0.6 * fine1) % 1 - 0.5) * 2                                                           # terrace walls along the slope
 terr = ss(0.10, 0.22, slope); col = mix(col, L(0.078, 0.078, 0.030), 0.55 * terr * ss(0.62, 0.95, step) * far)
 col = mix(col, L(0.092, 0.094, 0.034), 0.5 * terr)
-wood = ss(-0.12, 0.16, 0.55 * big1 + 0.35 * mid1 + 0.18 * fine1 + 1.7 * (slope - 0.34) + 0.35 * south + (Hr - 1620) / 620 - 0.02)
+wood = ss(-0.12, 0.16, 0.55 * big1 + 0.35 * mid1 + 0.18 * fine1 + 1.7 * (slope - 0.34) - 0.35 * south + (Hr - 1620) / 620 + 0.17)
 wood = np.clip(np.maximum(wood * ss(0.03, 0.09, slope), 0.85 * ss(0.62, 0.8, 0.6 * fine1 + 0.5 * tiny1 + 0.3 * mid1)), 0, 1)     # groves on the flat
 crown = 1 + (0.38 * tiny1 + 0.22 * fine1) * ss(16000, 4000, RR) + 0.10 * mid1
 pine = mix(np.broadcast_to(L(0.036, 0.054, 0.016), X.shape + (3,)), L(0.022, 0.038, 0.014), ss(1900, 2400, Hr + 150 * mid1)) * crown[..., None]
 pine = mix(pine, L(0.072, 0.060, 0.018), 0.35 * ss(0.4, 0.9, fine1 + 0.4 * tiny1))
 col = mix(col, pine, wood)
 col = mix(col, L(0.115, 0.100, 0.078), ss(0.85, 1.2, slope + 0.1 * tiny1) * 0.8)                               # slips and cliffs
+out = ss(14000, 24000, RR)                                  # far out: the range's own colours (bake_himalaya.py), so the two meet unseen
+fir = L(0.026, 0.036, 0.020) * (1 + 0.25 * fine1)[..., None]; hay = L(0.135, 0.108, 0.060) * (1 + 0.2 * mid1)[..., None]
+high = mix(hay, fir, ss(4000, 3700, Hr + 160 * big1 + 120 * mid1 + 220 * south) * ss(1.35, 0.95, slope) * ss(-0.9, 0.1, mid1 - 0.6 * south + 0.5))
+col = mix(col, high, out)
 # towns and hamlets: roofs and walls as specks, thick on the valley floor towards Kathmandu, thin on the spurs
-town = np.clip(ss(0.10, 0.03, slope) * (ss(-0.1, 0.8, big1 + 0.35 * mid1) * 0.55 + 0.45 * ss(-1500, -9000, X) * ss(9000, 3000, np.abs(N - 2000))) + 0.35 * ss(0.45, 0.9, mid1 + 0.3 * big1) * ss(0.30, 0.15, slope), 0, 1) * (1 - wood) * ss(300, 900, S)
+town = np.clip(ss(0.10, 0.03, slope) * (ss(-0.1, 0.8, big1 + 0.35 * mid1) * 0.55 + 0.45 * ss(-1500, -9000, X * CT + N * ST) * ss(9000, 3000, np.abs(N * CT - X * ST - 2000))) + 0.35 * ss(0.45, 0.9, mid1 + 0.3 * big1) * ss(0.30, 0.15, slope), 0, 1) * (1 - wood) * ss(300, 900, S) * (1 - out)
 hid, hb = cells(26, 9); roof = np.stack([L(0.50, 0.47, 0.43), L(0.42, 0.24, 0.15), L(0.36, 0.36, 0.38), L(0.55, 0.45, 0.30), L(0.26, 0.17, 0.12)])[((hid * 977) % 1 * 4.999).astype(int)]
 house = (hid < 0.62 * town) * ss(0.10, 0.30, hb)
 col = mix(col, roof, 0.9 * house * ss(14000, 6000, RR)); col = mix(col, L(0.27, 0.235, 0.20), 0.45 * town * ss(5000, 12000, RR))

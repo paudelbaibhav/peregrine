@@ -1,5 +1,5 @@
 // The far world alone (sky, clouds, the Himalaya, the hills) seen over a plain copy of the near land: a few seconds a picture.
-//   node --expose-gc tools/headless/far_view.mjs out-folder [az:el:fov[:x:north:up] ...]     (W, H, CLOUDS=off, T=seconds, HILLS=off)
+//   node --expose-gc tools/headless/far_view.mjs out-folder [az:el:fov[:x:north:up] ...]     (W, H, CLOUDS=off, T=seconds, HILLS=off, JS=code to run first, to try numbers)
 import { setup, ROOT, savePNG } from './env.mjs';
 const [out = '/tmp/far', ...views] = process.argv.slice(2);
 setup({ w: +(process.env.W || 1600), h: +(process.env.H || 700) });
@@ -19,6 +19,7 @@ if (process.env.HILLS === 'off') far.group.children.forEach((o) => (o.visible = 
   for (let i = 0; i < p.count; i++) { const x = p.getX(i) + cx, y = p.getY(i) + cy; p.setXYZ(i, x, ground.height(x, y) - B, -y); } g.computeVertexNormals();
   scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x5d6038, roughness: 1 }))); }
 const clouds = createClouds({ renderer: r, light, params: new URLSearchParams('clouds=' + (process.env.CLOUDS || '')) }); if (clouds) clouds.still(true); lap('clouds ready');
+if (process.env.JS) await (new (Object.getPrototypeOf(async () => {}).constructor)('THREE', 'light', 'clouds', 'land', 'ROOT', process.env.JS))(THREE, light, clouds, land, ROOT);
 const post = createPost(r, { light }), t = +(process.env.T || 100);
 for (const v of views.length ? views : ['8:4:60', '8:4:30', '50:4:30', '-35:4:30']) {
   const [az, el, fov = 60, x = 0, n = 0, up = 0] = v.split(':').map(Number), a = az * Math.PI / 180, e = el * Math.PI / 180, y = up || ground.height(x, n) - B + 2;

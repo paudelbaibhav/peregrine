@@ -21,10 +21,13 @@ export async function loadFarLand(url, { renderer }) {
 }
 
 // colour from one picture; from the other the ground's slope (east, south) and how much the sun reaches it past the land round it
+// clear: how much of the air's haze it gets (1 all of it, as measured; less is the crisp air of a morning after rain, seen
+// only on the far land, so the near scenery keeps its look and the farthest land still fades into the sky's own colour)
+export const CLEAR = { value: new THREE.Vector2(0.66, 0.5) };      // the hills (2 to 14 km), the range (past 26 km)
 export function farMaterial({ color, shape, sky = null, sun, atSky = false }) {
   const m = new THREE.MeshStandardMaterial({ map: color, roughness: 1, metalness: 0, depthWrite: !atSky });
   // the baked sun shadows belong to the game's own time of day; at another time they fade out
-  const [az, el] = sun.map((d) => d * Math.PI / 180), U = { hShape: { value: shape }, hSky: { value: sky }, hSunAt: { value: new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)) } };
+  const [az, el] = sun.map((d) => d * Math.PI / 180), U = { hShape: { value: shape }, hSky: { value: sky }, hClear: CLEAR, hSunAt: { value: new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)) } };
   m.onBeforeCompile = (sh) => {
     THREE.Material.prototype.onBeforeCompile.call(m, sh);     // the haze (light.js)
     Object.assign(sh.uniforms, U);
@@ -32,12 +35,16 @@ export function farMaterial({ color, shape, sky = null, sun, atSky = false }) {
     const L = THREE.ShaderChunk.lights_fragment_begin, at = 'getSunLightInfo( sunLight, directLight );';
     if (!L.includes(at)) throw new Error('himalaya: three.js sun light chunk changed');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D hShape, hSky; uniform vec3 hSunAt;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D hShape, hSky; uniform vec3 hSunAt; uniform vec2 hClear;')
       .replace('#include <normal_fragment_begin>', `
   vec3 hs = texture2D( hShape, vMapUv ).rgb; vec2 hn = hs.rg * 2.0 - 1.0;
   vec3 normal = normalize( ( viewMatrix * vec4( hn.x, sqrt( max( 0.02, 1.0 - dot( hn, hn ) ) ), hn.y, 0.0 ) ).xyz ), nonPerturbedNormal = normal;`)
       .replace('#include <normal_fragment_maps>', '')
       .replace('#include <lights_fragment_begin>', L.replace(at, at + '\n  directLight.color *= mix( 1.0, hs.b, smoothstep( 0.90, 0.985, dot( hazeSunDir, hSunAt ) ) );'))
+      .replace('#include <tonemapping_fragment>', THREE.ShaderChunk.tonemapping_fragment.replace('gl_FragColor.rgb = applyHaze( gl_FragColor.rgb );', `
+  { vec3 ray = vHazeWorld - cameraPosition; float far = length( ray ); ray /= far;
+    vec3 through = pow( hazeThrough( ray, far ), vec3( mix( mix( 1.0, hClear.x, smoothstep( 2000.0, 9000.0, far ) ), hClear.y, smoothstep( 14000.0, 26000.0, far ) ) ) );
+    gl_FragColor.rgb = gl_FragColor.rgb * through + hazeLight( ray ) * ( 1.0 - through ); }`))
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>' + (sky ? '\n  reflectedLight.indirectDiffuse *= texture2D( hSky, vMapUv ).r;' : ''));
   };
   m.customProgramCacheKey = () => 'far-land' + (sky ? 's' : '') + (atSky ? 'a' : '');

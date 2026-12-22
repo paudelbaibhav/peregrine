@@ -17,7 +17,9 @@ from PIL import Image
 SRC, OUT = sys.argv[1], sys.argv[2]
 LAT0, LON0, BASE, R, BEND = 27.672, 85.428, 1300.0, 6371000.0, 0.13
 RAISE = 1.5
-AZ0, AZ1, R0, R1 = -52.0, 84.0, 27000.0, 168000.0          # degrees from north, metres
+TURN = 30.0                                                 # the game's map lies turned: its north looks to 30 degrees east of
+                                                            # the real one, so Dorje Lakpa stands straight up the road (bake_hills.py too)
+AZ0, AZ1, R0, R1 = -52.0 - TURN, 84.0 - TURN, 27000.0, 168000.0          # degrees from the game's north, metres
 TW, TH = 4096, 2048
 SUN_AZ, SUN_EL = 220.7, 30.9                                # the game's sun (sun.js: Nov 20, 2:15 PM)
 
@@ -30,7 +32,7 @@ for (la, lo), a in tiles.items(): big[(28 - la) * 3600:(29 - la) * 3600, (lo - 8
 hole = np.isnan(big); big[hole] = 900.0                     # 27-28 N, 84-85 E was not asked for: low hills, out of sight
 
 def height(az, r):                                          # metres above the sea at a bearing (deg) and distance (m)
-    a, d = np.radians(az), r / R
+    a, d = np.radians(az + TURN), r / R
     la0, lo0 = math.radians(LAT0), math.radians(LON0)
     la = np.arcsin(math.sin(la0) * np.cos(d) + math.cos(la0) * np.sin(d) * np.cos(a))
     lo = lo0 + np.arctan2(np.sin(a) * np.sin(d) * math.cos(la0), np.cos(d) - math.sin(la0) * np.sin(la))
@@ -136,6 +138,6 @@ Image.fromarray(np.round(np.clip(srgb(col), 0, 1) * 255).astype(np.uint8)[::-1],
 sky_line = np.degrees(np.arctan(ang.max(1)))
 json.dump(dict(note='The Himalaya from Copernicus GLO-30 (tools/far/bake_himalaya.py). mesh: float32 x y z, uint16 u v, uint32 triangles, far to near.',
   credit='produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved',
-  points=len(order), triangles=len(idx) // 3, az=[AZ0, AZ1], range=[R0, R1], raise_=RAISE, sun=[SUN_AZ, SUN_EL],
+  points=len(order), triangles=len(idx) // 3, az=[AZ0, AZ1], range=[R0, R1], raise_=RAISE, turn=TURN, sun=[SUN_AZ, SUN_EL],
   skyline=[round(float(x), 2) for x in sky_line[::10]]), open(os.path.join(OUT, 'hima.json'), 'w'), indent=0)
 print(len(order), 'points', len(idx) // 3, 'triangles; skyline max %.1f deg at %.1f' % (sky_line.max(), caz[sky_line.argmax()]))

@@ -32,10 +32,15 @@ Two tools bake them into `far/` (14 MB, about a minute each):
     python3 -I tools/far/bake_himalaya.py mauntaains far
     python3 -I tools/far/bake_hills.py mauntaains far terrain/terrain.json
 
-- **The range** (27 to 168 km, bearings -52 to 84 degrees): a mesh of 260,000 triangles laid out as it is looked at
+- **The range** (27 to 168 km, real bearings -52 to 84 degrees): a mesh of 260,000 triangles laid out as it is looked at
   (bearing by distance). Each point sits on the highest-looking spot of its cell, so the skyline is the real one, and land
   no spot of the map can see is left out. The Earth's curve is taken off, then heights are raised 1.5 times. Pictures of
   4096 x 2048 hold its colour, its slopes, the sun shadows and the open sky. One texel is about a pixel at 1440p.
+- **The whole real land is turned 30 degrees** against the game's map (`TURN` in both tools): the road runs north from the
+  city gate to the market and the summit's gap in the trees looks north, and the real north is a brown foreground ridge.
+  Turned, Dorje Lakpa (real bearing 30) stands straight up the road, with snow peaks 20 degrees to either side.
+- **Clearer than measured** (himalaya.js `CLEAR`): the far land gets 66 % (hills) to 50 % (range) of the air's haze, the
+  crisp air after rain. The near scenery keeps all of it, and there is no step between them (2 to 9 km).
 - **Snow, rock, forest, grass** come from the real height and slope: snow whole above about 5000 m, lower in gullies and on
   shaded sides, off walls steeper than about 50 degrees. That is a rule of ours, not a satellite picture.
 - **Drawn after the sky at the sky's own depth** (himalaya.js): always behind the near world, not cut by the camera's 80 km
