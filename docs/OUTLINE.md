@@ -174,7 +174,7 @@ His ask: every trick games use, no loss of look. What was wasteful and what chan
 - **Benchmark lap** (bench.js, key L): the car drives itself and the page saves what each pass costs.
 - **Drawing order** (draworder.js), **only what each view sees** (cull.js), **trees in four levels** (vegstream.js,
   tools/vegetation/bake_lods.mjs), **shadows from lighter models**, **a plain picture for the
-  car's reflection** (reflect.js), **the car in 71 pieces instead of 220** (carjoin.js).
+  car's reflection** (reflect.js), **the car in few pieces instead of 220** (carjoin.js; 60 from outside).
 - **Smoothing** (post.js): it read each pixel's history up to half a pixel off, so the picture was soft and moved a little even standing
   still. Fixed, and the scene can now be drawn small and smoothed up to the full screen, so the adaptive resolution hardly shows.
 - **Loading** (texarray.js, bcworker.js): finished textures stay in the browser's store (about 700 MB on disk; ?texstore=off leaves it out),

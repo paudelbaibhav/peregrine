@@ -79,15 +79,15 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 
 **Speed** (High, 1424 x 695, every pass together)
 
-| | Limit | Dec 22, with the new river |
+| | Limit | Dec 22, with the new Sabre and the city's windows |
 |---|---|---|
 | Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
-| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.3, market 6.6, ford 4.4, climb 5.5, summit 5.5; jungle 10.9 |
-| Draws a frame | 1,300 | 769 to 1,089 |
+| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.3, market 6.6, ford 4.7, climb 5.7, summit 5.7; jungle 11.3 (up to 1.5 more in the frame that draws a big side of the car's reflection; from the driver's seat jungle 13.6) |
+| Draws a frame | 1,300 | 792 to 1,287; from the driver's seat with the mirrors 977 to 1,194 |
 | Pictures one material reads | **16, on every quality level** | 15 |
-| Texture memory, High / Low | 1,300 / 700 MB | **1,322** / 630 (High a little over) |
+| Texture memory, High / Low | 1,300 / 700 MB | **1,325** / 630 (High a little over); 6 more for the mirrors once the driver's seat is used |
 | Download | 350 MB | 325 MB |
-| Shaders, all built before the start | 100 | **106** (over: 14 came with the ghost look after R) |
+| Shaders, all built before the start | 100 | 100, one of them for the mirrors |
 | Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.5, jungle 3.9 |
 
 **There is little room left, and every running upgrade shares it.** Where today's number is already over, it may not grow: free as much as you
@@ -126,7 +126,8 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Smoke, dust, spray, sparks, stones, marks | `carfx.js`, `particles.js` (`spawn`, limits in `PARTS`), `marks.js` | same |
 | Wind | `wind.js`: `windAt` in code, `WIND_GLSL` in shaders | same |
 | Birds, flags, leaves, rolling fruit, planes and their trails, butterflies | `envfx_sim.js`, `envfx.js`, `ambient.js` (random waits); cloth on a building: `Builder.hang()` in `fillmesh.js` | same, "The living world" |
-| The car's surface: dirt, wet, brake glow | `carlook.js`, by material name | [car README](../tools/car_sabre/README.md) |
+| The car's surface: paint, dirt, wet, brake glow | `carlook.js`, by material name | [car README](../tools/car_sabre2/README.md) |
+| What moves and glows in the car: wheel, lever, pedals, meters, lamps, mirrors | `carlive.js` (what it does), `carview.js` (draws it) | same |
 | Sound | `sound/`: `hear()` in `signals.js` takes what happens, `event()` in `mixer.js` plays it (`hit`, `bird`, `flap`, `splash`) | [SOUND](../SOUND_NOTES.md) |
 | Cameras and how they shake | `camera.js`, `camfeel.js`, `cockpit.js` | [POST](../POST_NOTES.md) |
 | Driving, road feel, crashes | `physics.js`, `ride.js`, `crash.js`, `cars/` | [PHYSICS](../PHYSICS_NOTES.md), [SURFACE](../SURFACE_NOTES.md), [CRASH](../CRASH_NOTES.md) |
@@ -199,6 +200,11 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 22, the new Sabre** (`tools/car_sabre2`, `carlive.js`, `carview.js`). Reuse: the whole car as one formula, cut into panels (its README has the
+  steps for the next car); `reflections.behind()` for any small extra view. Lesson: a perfect skin beats detail, because the eye reads the
+  reflections; and look at it in the game early, since the studio drew both sides of each triangle and hid parts that were inside out.
+  Cost: 288,000 triangles (208,000 before), 60 pieces from outside (71 before), about 10 MB of textures; shaders went from 106 to 100. From the seat,
+  two frames in three draw a mirror and the third a side of the car's reflection, never both. Not driven by Susheel yet.
 - **Dec 22, the city's windows and shops** (`windows.js`, `housemat.js` OPENINGS). Reuse: any flat pane can show a room, a stall or a shed: model it in
   `tools/houses/make_rooms.py`, it is photographed with its depth and moves as you pass, for no draw and no triangle. Lesson: a hot-swapped shader
   can be the old one (three.js keys its cache on the source text), so change a colour first to see that it took; keep every `dFdx` outside branches.

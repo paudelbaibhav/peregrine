@@ -4,9 +4,8 @@
 // with the car's body on its springs (no made-up shake): what the body does, the driver's head does.
 // Plain maths on the body's world matrix (no Three.js), so the tests can check it in Node.
 
-// in the body's own frame (the model faces +X, y up, +z to the car's right): numbers read from sabre_wrs_v1.glb
-// (seat cushion top 0.47 m, headrest front x -0.49 at 1.03-1.25 m, steering wheel at x 0.24, z -0.37, windscreen
-// from x 0.08 at 1.39 m to x 0.73 at 0.94 m)
+// in the body's own frame (the model faces +X, y up, +z to the car's right): first read from sabre_wrs_v1.glb and kept
+// for the new cabin (tools/car_sabre2/cabin.json: seat cushion top 0.47 m, steering wheel at x 0.205, 0.838 m up)
 export const COCKPIT = { eye: [-0.24, 1.17, -0.37], pitchDeg: 4, fov: 70 };
 
 // m: the body's world matrix as 16 numbers (column-major, as three.js keeps it). Returns the eye's world position

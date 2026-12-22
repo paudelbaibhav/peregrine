@@ -413,6 +413,14 @@ Looks only: none of it touches the driving.
 369. **White trails** of far airliners hang in the sky over 90 % of the time
 370. **The small plane crosses where the camera looks**, clear of the hills
 
+## The new Sabre, what is alive in it (Dec 22 2026)
+
+401. **The steering wheel you see** follows the road wheels at 9 to 1, never faster than a hand (10 rad/s), the same at any frame rate (`test/carlive.mjs`)
+402. **The lever goes through its gate** from any gear to any other, with the clutch down and the throttle lifted, and quick changes end in the right gear
+403. **The meters tell the truth**: speed, engine speed, fuel, heat; the fuel is only to look at, the car never runs dry
+404. **The lamps**: brake lights within a tenth of a second, reverse, handbrake, stability control off, all four corners blinking after a crash
+405. **What moves in the car stays its own piece** when the car is joined, each at its turning point (`test/carjoin.mjs`)
+
 ## The city's windows, doors and shops (test/windows.mjs), Dec 22 2026 (Susheel: "proceed to them as well", the list with "City windows: many are plain black holes")
 
 380. **The houses did not move**: same spots, sizes and walls as before their windows were done
