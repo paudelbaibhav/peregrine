@@ -79,7 +79,7 @@ for (const kmh of [108, 220]) {
       const q = prev.get(k); if (q && Math.abs(e.share - q.share) > dt / FADE_T + 1e-5) jumps++;
       if (e.share < 0.5 && e.dist < NEAR - lag / 2 - 1) cardTooClose++;
       if (e.share > 0.5 && e.dist > NEAR + HYST + lag / 2 + 1) fullTooFar++;
-      if ((e.sets.includes('full') || e.sets.includes('half')) && e.dist >= SHADOW_R + LEVELS[1].hyst + 2 * lag + 1) closeTooFar++;
+      if ((e.sets.includes('full') || e.sets.includes('half')) && e.dist >= LEVELS[1].at + LEVELS[1].hyst + 2 * lag + 1) closeTooFar++;
       if (!e.whole || e.sets.length > 2) setBad++;
       if (q && Math.abs(e.lev - q.lev) > 3 * dt / FADE_T + 1e-5) levJump++;
       if ((e.dist < LEVELS[0].at - 2 * lag - 1 && e.lev > 0) || (e.dist < LEVELS[1].at - 2 * lag - 1 && e.lev > 1)) coarse++;
@@ -99,7 +99,7 @@ for (const kmh of [108, 220]) {
   check(`${kmh} km/h: between detail levels too a tree only dissolves, never jumps`, levJump === 0, `${levJump} jumps`);
   check(`${kmh} km/h: close trees have their detail (level 0 inside ${LEVELS[0].at} m, 1 inside ${LEVELS[1].at} m, allowing two dissolves)`, coarse === 0, `${coarse} too coarse`);
   check(`${kmh} km/h: new cells spread over frames (at most 12 in one frame, none forced by need)`, worstCells <= 12 && mustFrames === 0, `worst ${worstCells} cells in a frame, ${mustFrames} frames forced`);
-  check(`${kmh} km/h: only trees within ${SHADOW_R} m cast shadows (${LEVELS[1].hyst} m more on the way out)`, closeTooFar === 0, `${closeTooFar} too far`);
+  check(`${kmh} km/h: only trees within ${LEVELS[1].at} m have the two fine levels (${LEVELS[1].hyst} m more on the way out)`, closeTooFar === 0, `${closeTooFar} too far`);
 }
 
 // stopping anywhere: within a second no tree is left half-dissolved (the eyes saw the dither on standing trees)

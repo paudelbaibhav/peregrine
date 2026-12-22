@@ -5,7 +5,7 @@
 // round about (an "imposter") for trees far away, drawn as one flat card turned to face the camera.
 // Where trees stand comes from vegplace.js, cell by cell, only for cells near the car; which cells are worked out
 // when, and which tree is drawn how, comes from vegstream.js (the Dec 20 loading fix).
-//   0 .. NEAR m               full trees, instanced; those within SHADOW_R cast shadows; skipped out of view
+//   0 .. NEAR m               full trees, instanced; they cast shadows; skipped out of view
 //   crossing NEAR             card and full tree dissolve into each other over a third of a second (a screen dither), so nothing pops
 //   NEAR .. FAR m             imposter cards, instanced, no shadows, thinning out over the last FAR_FADE metres
 import * as THREE from 'three';
@@ -17,6 +17,7 @@ import { readPNG, inflateBrowser } from './pngread.js';
 import { LOOK } from './light.js';
 import { makeGrass } from './grass.js';
 import { keepLeaves } from './leafcut.js';
+import { Copies, showCopies, shadowCopies, meshCopies } from './cull.js';
 
 export { NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R };
 const MAXN = { full: 1000, half: 3000, low: 9000, card: 9000, far: 24000 };   // (Dec 21: full trees out to 150 m, the jungle's undergrowth)   // (Dec 21: about twice the trees, and the jungle)     // per tree variant
@@ -147,7 +148,7 @@ function imposterMaterial(tex, views, tint = [1, 1, 1], k) {
   return m;
 }
 
-export async function loadVegetation({ scene, track, baked, inHouse = null, dir = './vegetation/' }) {
+export async function loadVegetation({ scene, camera, track, baked, inHouse = null, dir = './vegetation/' }) {
   let man;
   try { const r = await fetch(dir + 'trees.json'); if (!r.ok) return null; man = await r.json(); } catch { return null; }
   const S = baked.meta.splat;
@@ -157,7 +158,7 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
   let grass = null;
   if (new URLSearchParams(globalThis.location?.search || '').get('grass') !== 'off') {
     const near = new Float32Array(await (await fetch('./terrain/' + baked.meta.near.file)).arrayBuffer());
-    grass = await makeGrass({ scene, meta: baked.meta, near, splatA: pa, splatB: pb, road: world.road, dir });
+    grass = await makeGrass({ scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, splatA: pa, splatB: pb, road: world.road, dir });
   }
   const loader = new GLTFLoader(), texLoader = new THREE.TextureLoader();
   // every tree file at once (they used to load one after another), kept in the list's order
@@ -171,10 +172,10 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
   man.variants.forEach((v, g) => {
     const [gltf, imp] = treeFiles[g];
     imp.colorSpace = THREE.SRGBColorSpace; imp.anisotropy = 4;
-    // three detail levels (tools/vegetation/bake_lods.mjs), one material per part; the first two cast shadows (vegstream.js SHADOW_R)
+    // three detail levels (tools/vegetation/bake_lods.mjs), one material per part; all three cast shadows (vegstream.js SHADOW_R)
     const band = (n, shadow, label) => ({ n, shadow, label, mat: new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16),
-      col: new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3), fade: new THREE.InstancedBufferAttribute(new Float32Array(2 * n), 2), meshes: [] });
-    const bands = { full: band(MAXN.full, true, ''), half: band(MAXN.half, true, '-mid'), low: band(MAXN.low, false, '-low') }, list = Object.values(bands), crown = new THREE.Vector3();
+      col: new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3), fade: new THREE.InstancedBufferAttribute(new Float32Array(2 * n), 2), meshes: [], plain: [], box: new THREE.Box3() });
+    const bands = { full: band(MAXN.full, true, ''), half: band(MAXN.half, true, '-mid'), low: band(MAXN.low, true, '-low') }, list = Object.values(bands), crown = new THREE.Vector3();
     const parts = []; gltf.scene.traverse((o) => { if (o.isMesh) parts.push(o); }); parts.sort((a, b) => (a.name < b.name ? -1 : 1));      // (level 0 first: its crown's middle serves them all)
     parts.forEach((o) => {
       const level = +(/_(\d)$/.exec(o.name) || [0, 0])[1];
@@ -204,10 +205,19 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
       { const b = list[level];
         const im = new THREE.InstancedMesh(withFade(geo, b.n, b.fade), m, b.n);
         im.instanceMatrix = b.mat; if (leaf) im.instanceColor = b.col;   // all parts of a tree share one matrix (one upload)
-        im.userData.leaf = leaf; im.count = 0; im.castShadow = b.shadow; im.receiveShadow = true; im.frustumCulled = false;   // (vegstream.js skips trees out of view itself)
+        im.userData.leaf = leaf; im.count = 0; im.castShadow = false; im.receiveShadow = true;
+        geo.computeBoundingBox(); b.box.union(geo.boundingBox); b.plain.push([geo, m]);
         im.name = 'tree-' + v.id + (leaf ? '-leaves' : '-trunk') + b.label;
         scene.add(im); b.meshes.push(im);
       }
+    });
+    // each view gets the copies in it (cull.js). A tree throws its shadow from a lighter level than it shows: fewer, larger
+    // leaf cards hide as much of the sun (bake_lods.mjs), and a shadow is soft. The first two levels throw the same shadow, so
+    // it doesn't change as a tree comes near; the second map, far off, takes the lightest
+    list.forEach((b, l) => {
+      b.copies = new Copies({ mat: b.mat.array, col: b.col.array, fade: b.fade.array, ball: b.box.getBoundingSphere(new THREE.Sphere()), room: 0.8 });
+      showCopies(b.copies, b.meshes);
+      if (b.shadow) shadowCopies(b.copies, list[Math.max(1, l)].plain, { far: list[2].plain, second: 20, scene, camera, name: 'tree-' + v.id + '-shadow' });
     });
     const card = new THREE.PlaneGeometry(v.side, v.side); card.translate(0, v.centerZ, 0);
     const cardMat = imposterMaterial(imp, v.views, v.tint, v.cardK);
@@ -250,7 +260,8 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
       if (new URLSearchParams(globalThis.location?.search || '').get('rockdebug')) { m.emissive.setRGB(1, 0, 0); m.emissiveIntensity = 3; }   // ?rockdebug=1: stones glow red
       const im = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), m, n);
       im.setColorAt(0, new THREE.Color(1, 1, 1)); im.count = 0; im.castShadow = shadow; im.receiveShadow = true;
-      im.frustumCulled = false; im.name = 'tree-rock-' + v.id + '-' + label; scene.add(im); return im;
+      im.name = 'tree-rock-' + v.id + '-' + label; scene.add(im);
+      return meshCopies(im, { scene, camera, shadow: shadow ? meshes.small.geometry.clone().applyMatrix4(meshes.small.matrixWorld) : null });
     };
     rockKinds.push({ ...v, near: make(meshes.big, 800, true, 'near'), far: make(meshes.small, 2500, false, 'far'),
       pebbles: make(meshes.small, 4000, false, 'pebbles', 0.7) });   // pebbles darker still: small bright specks read as litter
@@ -286,8 +297,7 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
       if (st.rebuilt) for (const V of [B.far, B.mirror]) { const im = V.im; im.count = V.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
       { const im = B.card.im; im.count = B.card.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
       for (const V of [B.full, B.half, B.low]) {
-        const b = V.band; for (const im of b.meshes) im.count = V.count;
-        used(b.mat, V.count); used(b.col, V.count); used(b.fade, V.count);
+        V.band.copies.changed(V.count);
       }
     }
     stats.near = st.near; stats.far = st.far + st.cards; stats.queued = st.queued; stats.culled = st.culled;
@@ -299,7 +309,7 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
         P.set(t.x, t.z - BASE - sink, -t.y); SC.setScalar(t.scale); M.compose(P, Q, SC);
         const vr = ((Math.sin(t.x * 91.17 + t.y * 47.71) * 43758.5453) % 1 + 1) % 1;   // each stone a little lighter or darker
         COL.setRGB(0.8 + 0.35 * vr, 0.8 + 0.33 * vr, 0.8 + 0.3 * vr);
-        im.setMatrixAt(im.count, M); im.setColorAt(im.count, COL); im.count++;
+        im.add(M, COL);
       };
       for (const L of stream.cells('rocks').values()) for (const t of L) {
         const d = Math.hypot(t.x - x, t.y - y); if (d > ROCK_FAR) continue;
@@ -312,7 +322,7 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
       }
       let nr = 0, np = 0;
       for (const k of rockKinds) for (const im of [k.near, k.far, k.pebbles]) {
-        used(im.instanceMatrix, im.count); used(im.instanceColor, im.count);
+        im.changed();
         if (im === k.pebbles) np += im.count; else nr += im.count;
       }
       stats.rocks = nr; stats.pebbles = np;

@@ -60,6 +60,7 @@ import { createClouds, CLOUDS } from './clouds.js';
 import { QUALITY, pickQuality, nextQuality, makeAdapter } from './quality.js';
 import { createBench } from './bench.js';
 import { setDrawOrder } from './draworder.js';
+import { splitMesh, watchShadows, meshCopies } from './cull.js';
 
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
 
@@ -114,7 +115,7 @@ if (houses) addCameraBlocker(houses.solid);       // the chase camera stops shor
 window.__houses = houses;
 // the water at the crossing (waterway.js): no tree or stone in the water, and the meadow round the pond kept open
 const way = wayOf(track);
-const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, track, baked, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null;
+const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, camera, track, baked, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null;
   return (x, y) => (h && h(x, y)) || (f && f(x, y)) || way.wet(x, y, 2) || way.meadow(x, y); })() }) : null;
 window.__veg = veg;
 // tree trunks and big stones are solid for the car (solids.js: the same placement the trees and stones are drawn from)
@@ -147,7 +148,7 @@ for (const p of world.parts) {
 const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? houses.plan.cover : null, renderer }) : null;
 // step 6 of the whole-map plan: boulder lines from his scanned boulders where the boundary plan puts boulders, the forest
 // edge and the river's bank (edgekit.js, edgekitmat.js); ?kit=off leaves them out
-const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKit({ scene, track, renderer,
+const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKit({ scene, camera, track, renderer,
   wet: (() => { const M = way.M, f = way.frame.at(way.W.fall.u); return { a: [M.x, -M.y, 210, way.level - BASE], b: [f.x, -f.y, 30, way.reachTop - BASE + 1] }; })(),
   extra: (rocks, height) => [...(params.get('water') !== 'grey' ? waterRocks(track, rocks, height, way) : []), ...mountainRocks(track, rocks, height)] }) : null;
 // Dec 21: the mountain road's rock walls (rockwall.js), and the landslide's rolling stones
@@ -161,7 +162,7 @@ window.__road = road5;
 const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan, track, roadPlan: road5 ? road5.plan : null }) : null;
 window.__fill = fill;
 // step 10: shrubs, ferns and dry branches behind the natural edges (plantkit.js); ?plants=off
-const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ scene, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
+const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ scene, camera, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
 // layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js); the spray from the
 // tyres is now an effect (carfx.js, particles.js); ?water=grey shows the old grey ribbon
 const water = ROAD5 && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt }) : null;
@@ -192,7 +193,7 @@ const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind
     life: o.life || 4, col: o.color || [0.6, 0.54, 0.46], alpha: o.opacity ?? 0.5, drag: 0.6, wind: 1 }) : null }) : null;
 window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
 // ambient life (ambient.js, Dec 21): a small plane now and then, dust devils, butterflies, sun glare; ?ambient=off hides it
-const ambient = params.get('ambient') !== 'off' ? createAmbient({ scene, track, heightAt, BASE, wind,
+const ambient = params.get('ambient') !== 'off' ? createAmbient({ scene, camera, track, heightAt, BASE, wind,
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 1, grow: 0.9,
     life: o.life || 3, col: [0.62, 0.55, 0.45], alpha: o.opacity ?? 0.35, drag: 0.4, buoy: 0.1, wind: 1 }) : null,
   sunDir: () => light.state?.dir || [0.3, 0.8, 0.3] }) : null;
@@ -224,6 +225,13 @@ const waterFx = water && FX ? createWaterFx(track, water.falls, way) : null;
 // from a height map of the land, houses and tree crowns (worldmap.js), AO, reflections of the world; ?light=base turns
 // it all off (the light layer alone, as before)
 const POLISH = baked && params.get('light') !== 'base';
+// big still things in tiles, so each view skips what it can't see (cull.js); ?cull=off draws them whole
+watchShadows(renderer);
+if (params.get('cull') !== 'off') {
+  const TILE = { terrain: 200, 'terrain-far': 600, 'road-layer5': 150, 'wall-layer5': 150, rockwall: 150, rim: 9000 };
+  for (const o of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (TILE[o.name] && o.isMesh) for (const t of splitMesh(o, TILE[o.name])) t.frustumCulled = true;
+  const posts = scene.children.find((o) => o.name === 'wall-posts'); if (posts) meshCopies(posts, { scene, camera });
+}
 let worldLight = null, ssao = null, reflections = null;
 if (POLISH) {
   const t0 = performance.now();

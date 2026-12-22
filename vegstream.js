@@ -17,7 +17,7 @@
 //    dither, no pop). Timed rather than by distance, so a tree never stays half-dissolved when the car is slow
 //    or stopped (the eyes saw the dither pattern on standing trees with a distance band);
 //  - full trees outside the view are skipped, unless the shadow they throw (worked out from the sun's height
-//    and the tree's own height) falls into the view; only full trees within SHADOW_R cast sun shadows;
+//    and the tree's own height) falls into the view; full trees within SHADOW_R cast sun shadows;
 //  - cards thin out over the last FAR_FADE metres, so cells coming into range don't pop in either.
 import { CELL, cellTrees, cellRocks, cellPebbles } from './vegplace.js';
 
@@ -32,7 +32,7 @@ export const DYN_R = NEAR + HYST + STEP + 60;  // m from the last rebuild: trees
 // Detail levels (Dec 22, the optimization round; tools/vegetation/bake_lods.mjs): the full tree, half the leaf cards, a sixth
 // of them, then the flat card past NEAR. A tree goes to a finer level at `at`, back to a coarser one `hyst` further out.
 export const LEVELS = [{ at: 28, hyst: 5 }, { at: 70, hyst: 8 }, { at: NEAR, hyst: HYST }], CARD = LEVELS.length;
-export const SHADOW_R = 70;       // m, full trees nearer than this cast sun shadows
+export const SHADOW_R = NEAR;     // m, full trees nearer than this cast sun shadows (70 before Dec 22: shadows came and went at 70 m in plain view)
 export const SHADOW_KEEP = 12;    // m, full trees this close are always kept
 export const SHADOW_MAX = 60;     // m, longest tree shadow looked for (a low sun)
 export const ROCK_NEAR = 120, ROCK_FAR = 400, PEBBLE_R = 60;   // m: full stones, light stones, pebbles
@@ -184,7 +184,7 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
       if (snap || c.fresh) { c.lev[k] = c.old[k] = target(d, CARD); c.share[k] = 1; }     // a jump, or a cell seen for the first time: the right state at once
       else if (c.share[k] < 1) { c.share[k] = Math.min(1, c.share[k] + stepF); if (c.share[k] === 1) c.old[k] = c.lev[k]; }
       else { const tg = target(d, c.lev[k]); if (tg !== c.lev[k]) { c.old[k] = c.lev[k]; c.lev[k] = tg; c.share[k] = Math.min(1, stepF); if (c.share[k] === 1) c.old[k] = tg; } }
-      const l = c.lev[k], o = c.old[k], casts = Math.min(l, o) < 2 && d < SHADOW_R + LEVELS[1].hyst;
+      const l = c.lev[k], o = c.old[k], casts = Math.min(l, o) < CARD;
       if (inView && (d > SHADOW_KEEP || l === CARD) && !inView(c.x[k], c.y[k], c.hc[k], c.r[k] + 2) && !(casts && shadowInView(inView, sun, c, k))) { culled++; continue; }
       if (l === o) { if (put(B[SETS[l]], c, k, 0, 1)) { seen[l]++; if (l < CARD) nNear++; } continue; }
       const f = l < o ? c.share[k] : 1 - c.share[k], lo = Math.min(l, o), hi = Math.max(l, o);

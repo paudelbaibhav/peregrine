@@ -20,8 +20,9 @@ export const ROAD_CLEAR = 1.2, ROAD_FADE = 1.8, FAR = 140;   // (Dec 21, his dri
 // 0.3-0.8 m clumps, so tufts are drawn bigger and tussocks smaller.
 const SIZE = [2.8, 3.2, 0.5, 0.45];
 const PATCHES = [                         // n x n clumps, spacing m, size boost, fade in/out by distance (m)
-  { n: 200, step: 0.32, boost: 1.0, from: 0, to: 30 },
-  { n: 370, step: 0.75, boost: 1.35, from: 26, to: FAR },
+  // blocks: the grid is cut into blocks x blocks pieces, so what lies behind the camera or past the last blade isn't drawn
+  { n: 200, step: 0.32, boost: 1.0, from: 0, to: 30, blocks: 5 },
+  { n: 370, step: 0.75, boost: 1.35, from: 26, to: FAR, blocks: 10 },
 ];
 
 function clumpGeometry() {
@@ -54,7 +55,7 @@ function roadTexture(meta, road) {
   return { tex: t, rect: new THREE.Vector4(N.minX, N.minY, (nx - 1) * step, (ny - 1) * step) };
 }
 
-export async function makeGrass({ scene, meta, near, splatA, splatB, road, dir = './vegetation/' }) {
+export async function makeGrass({ scene, camera = null, heightAt = null, meta, near, splatA, splatB, road, dir = './vegetation/' }) {
   let info;
   try { const r = await fetch(dir + 'grass.json'); if (!r.ok) return null; info = await r.json(); } catch { return null; }
   const cards = await new THREE.TextureLoader().loadAsync(dir + 'grass_cards.png');
@@ -80,11 +81,6 @@ export async function makeGrass({ scene, meta, near, splatA, splatB, road, dir =
   };
   const meshes = [];
   for (const P of PATCHES) {
-    const geo = clumpGeometry();
-    const cell = new Float32Array(P.n * P.n * 2);
-    for (let j = 0, k = 0; j < P.n; j++) for (let i = 0; i < P.n; i++) { cell[k++] = i - P.n / 2; cell[k++] = j - P.n / 2; }
-    geo.setAttribute('pgCell', new THREE.InstancedBufferAttribute(cell, 2));
-    geo.instanceCount = P.n * P.n;
     const m = new THREE.MeshStandardMaterial({ map: cards, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, metalness: 0 });
     m.onBeforeCompile = (sh) => {
       THREE.Material.prototype.onBeforeCompile.call(m, sh);   // the haze (light.js)
@@ -163,9 +159,24 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= 1.0; reflectedLight.indirectSpecular *= 0.0; reflectedLight.directSpecular *= 0.3;');
     };
     m.customProgramCacheKey = () => 'pg-grass-' + P.n + '-' + P.step;
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = 'tree-grass-' + P.step;
-    scene.add(mesh); meshes.push(mesh);
+    const one = clumpGeometry(), B = P.blocks, b = P.n / B, half = b * P.step / 2;
+    for (let bj = 0; bj < B; bj++) for (let bi = 0; bi < B; bi++) {
+      const geo = new THREE.InstancedBufferGeometry(); for (const [k, a] of Object.entries(one.attributes)) geo.setAttribute(k, a); geo.setIndex(one.index);
+      const cell = new Float32Array(b * b * 2); for (let j = 0, k = 0; j < b; j++) for (let i = 0; i < b; i++) { cell[k++] = bi * b + i - P.n / 2; cell[k++] = bj * b + j - P.n / 2; }
+      geo.setAttribute('pgCell', new THREE.InstancedBufferAttribute(cell, 2)); geo.instanceCount = b * b;
+      // where the block's middle stands from the camera, and the nearest and furthest of its ground
+      const ox = (bi * b + b / 2 - P.n / 2) * P.step, oz = (bj * b + b / 2 - P.n / 2) * P.step, nearest = Math.hypot(Math.max(0, Math.abs(ox) - half), Math.max(0, Math.abs(oz) - half)), furthest = Math.hypot(Math.abs(ox) + half, Math.abs(oz) + half);
+      if (nearest > P.to + P.step || furthest < P.from - 4 - P.step) continue;                       // (its shader draws none there: grass.js fade)
+      const mesh = new THREE.Mesh(geo, m), ball = geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
+      mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = 'tree-grass-' + P.step; mesh.matrixAutoUpdate = false;
+      if (camera) mesh.intersectsFrustum = function (f) {
+        const x = camera.position.x + ox, z = camera.position.z + oz, h = heightAt ? heightAt(x, -z) : camera.position.y;
+        ball.center.set(x, h, z); ball.radius = half * 1.5 + 2.5 + (heightAt ? half * 0.8 : 60);     // (the ground's rise across the block, a tussock's height)
+        return f.intersectsSphere(ball);
+      };
+      else mesh.frustumCulled = false;
+      scene.add(mesh); meshes.push(mesh);
+    }
   }
   return { meshes, uniforms, clumps: PATCHES.reduce((n, P) => n + P.n * P.n, 0), update(t) { uniforms.pgTime.value = t; } };
 }

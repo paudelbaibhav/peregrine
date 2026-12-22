@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { packedArrays } from './texarray.js';
 import { placeKit } from './edgekit.js';
 import { BASE } from './trackmesh.js';
+import { meshCopies } from './cull.js';
 
 export const EDGE_TEX = ['rock', 'cliff', 'rockwall', 'mossy', 'drystone', 'rustic', 'retain', 'concrete', 'field'];
 export const KIT_LOD = { near: 120, far: 700, every: 8 };   // m: near version within, far version within, rebuild every
@@ -106,7 +107,7 @@ ${EK_GLSL}`)
 }
 
 // Builds the boulder lines into the scene. Returns { update(camX, camZ), pieces } (call update every frame).
-export async function loadEdgeKit({ scene, track, renderer, dir = './edges/', extra = null, wet = null }) {
+export async function loadEdgeKit({ scene, camera, track, renderer, dir = './edges/', extra = null, wet = null }) {
   let rocks;
   try { rocks = (await (await fetch(dir + 'rocks/rocks.json')).json()).rocks; } catch { return null; }
   const height = track.ground ? track.ground.height : null;
@@ -127,8 +128,8 @@ export async function loadEdgeKit({ scene, track, renderer, dir = './edges/', ex
     for (const lod of ['near', 'far']) {
       if (!geo[lod]) continue;
       const im = new THREE.InstancedMesh(geo[lod], mat, Math.max(1, count));
-      im.count = 0; im.frustumCulled = false; im.castShadow = lod === 'near'; im.receiveShadow = true; im.name = `edgekit-${name}-${lod}`;
-      scene.add(im); models[name][lod] = im;
+      im.count = 0; im.castShadow = lod === 'near'; im.receiveShadow = true; im.name = `edgekit-${name}-${lod}`;
+      scene.add(im); models[name][lod] = meshCopies(im, { scene, camera, shadow: geo.far });      // (only the copies in view: cull.js)
     }
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), T = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -146,9 +147,9 @@ export async function loadEdgeKit({ scene, track, renderer, dir = './edges/', ex
       const d = Math.hypot(p.x - cx, -p.y - cz), lod = d < KIT_LOD.near ? 'near' : d < KIT_LOD.far ? 'far' : null;
       const im = lod && models[p.model][lod];
       if (!im) return;
-      im.setMatrixAt(im.count++, mats[k]);
+      im.add(mats[k]);
     });
-    for (const name in models) for (const lod in models[name]) models[name][lod].instanceMatrix.needsUpdate = true;
+    for (const name in models) for (const lod in models[name]) models[name][lod].changed();
   }
   return { update, pieces, mat, nearGeo, rocks };
 }

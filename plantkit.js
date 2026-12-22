@@ -65,10 +65,10 @@ export function placePlants(track, height, avoid = null, riverPts = []) {
 }
 
 // browser: load the plants and draw them instanced, near and far versions round the camera
-export async function loadPlants({ scene, track, avoid = null, riverPts = [], dir = './fill/plants/' }) {
+export async function loadPlants({ scene, camera, track, avoid = null, riverPts = [], dir = './fill/plants/' }) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { leafMaterial } = await import('./leafcut.js');
+  const { leafMaterial } = await import('./leafcut.js'), { meshCopies } = await import('./cull.js');
   let kit;
   try { kit = (await (await fetch(dir + 'plants.json')).json()).plants; } catch { return null; }
   const height = track.ground && track.ground.height;
@@ -83,9 +83,13 @@ export async function loadPlants({ scene, track, avoid = null, riverPts = [], di
       const lod = o.name.endsWith('far') ? 'far' : 'near', count = items.filter((p) => p.plant === name).length;
       const m = o.material; m.side = THREE.DoubleSide; if (m.transparent || m.alphaTest > 0 || m.map) { m.alphaTest = Math.max(m.alphaTest, 0.45); m.transparent = false; m.depthWrite = true; if (m.map) leafMaterial(m); }
       const im = new THREE.InstancedMesh(o.geometry, m, Math.max(1, count));
-      im.count = 0; im.frustumCulled = false; im.castShadow = lod === 'near'; im.receiveShadow = true; im.name = `plants-${name}-${lod}`;
+      im.count = 0; im.castShadow = lod === 'near'; im.receiveShadow = true; im.name = `plants-${name}-${lod}`;
       scene.add(im); models[name][lod] = im;
     });
+    // only the copies in view (cull.js); the shadow from the lighter model
+    for (const lod of Object.keys(models[name])) models[name][lod] = [models[name][lod], lod];
+    const light = models[name].far ? models[name].far[0].geometry : null;
+    for (const lod of Object.keys(models[name])) models[name][lod] = meshCopies(models[name][lod][0], { scene, camera, shadow: light });
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), T = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   const mats = items.map((p) => { Q.setFromAxisAngle(UP, p.yaw); S.setScalar(p.s); T.set(p.x, p.z - BASE, -p.y); return M.compose(T, Q, S).clone(); });
@@ -97,9 +101,9 @@ export async function loadPlants({ scene, track, avoid = null, riverPts = [], di
     items.forEach((p, k) => {
       const d = Math.hypot(p.x - cx, -p.y - cz), lod = d < PLANT_RULES.near ? 'near' : d < PLANT_RULES.far ? 'far' : null;
       const im = lod && models[p.plant][lod]; if (!im) return;
-      im.setMatrixAt(im.count++, mats[k]);
+      im.add(mats[k]);
     });
-    for (const n in models) for (const l in models[n]) models[n][l].instanceMatrix.needsUpdate = true;
+    for (const n in models) for (const l in models[n]) models[n][l].changed();
   }
   return { update, items };
 }
