@@ -431,8 +431,9 @@ def linings(book, cell=.030):
     E = border(m.pick(up | (B_(c) > -.05) & ~floor)); q = m.pick(np.ones(len(m.T), bool)); e = hem(q, [(0, -.010, .5), (0, -.029, 1)], lambda p: ((H.panes(out(p)) < .02) | (B.windscreen(out(p)) < .02) | (B.backglass(out(p)) < .02)) & ~((p[:, 0] > .50) & (p[:, 2] < 1.01)))
     tuck(e); book.more('Cabin_RoofLining', both(e), 'Sabre_CabinPlastic')
     book.add('Cabin_Floor', thin_floor(), 'Sabre_Carpet')
-    # the boot's floor: nobody sees it, but without it the sun shines through the back window onto the road under the car
-    bf = shade(V([(-2.14, -.54, .33), (-.98, -.54, .30), (-.98, .54, .30), (-2.14, .54, .33)]), V([(0, 1, 2), (0, 2, 3)]), 30); book.more('Cabin_Floor', flip_to(bf, V([0, 0, 1.0])), 'Sabre_Carpet')
+    # the boot's floor and the sills' tops: nobody sees them, but without them the sun shines through the windows onto the road under the car
+    o = [(-2.14, .66), (-2.0, .75), (-1.9, .79), (-1.72, .83), (-1.715, .54), (-.98, .54)]; bf = shade(V([(x, y, .345) for x, y in o] + [(x, -y, .345) for x, y in o]), V([t for i in range(5) for t in ((i, i + 1, i + 7), (i, i + 7, i + 6))]), 30)
+    sl = shade(V([(-.95, -.85, .24), (.93, -.85, .24), (.93, .85, .24), (-.95, .85, .24)]), V([(0, 1, 2), (0, 2, 3)]), 30); book.more('Cabin_Floor', join([flip_to(q_, V([0, 0, 1.0])) for q_ in (bf, sl)]), 'Sabre_Carpet')
     doors(book)
     # sun visors, roof console, the inside mirror
     for sg in (1, -1):

@@ -23,8 +23,6 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
   const hands = { lever: null, clutch: null, pull: null, move: null, mirror: null };
   // too small to see from outside: drawn only from the seat
   const SMALL = /^Sabre_(Stitch|Dial\w*|Needle|GearCap|HazardLight|DomeLight|Screen\w+)$/, small = [];
-  // seats, cards, lining: from outside the roof and the doors throw their shadow for them (the shelf under the back window, of carpet, has to)
-  const ROOM = /^Sabre_(Leather|Suede\w*|CabinPlastic|Headliner|Carbon)$/, room = [];
   let root = null, body = null, turn = 1, seen = [], live = false, lastMeters = '', sinceMap = 9, sinceMeters = 9;
 
   function attach(model) {
@@ -35,7 +33,7 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
     model.traverse((o) => {
       if (!o.isMesh) return; const m = o.material, name = m.name || '';
       const mir = /^Sabre_Mirror_([LRC])$/.exec(name); if (mir) { mirror(mir[1], o); return; }
-      if (SMALL.test(name)) { small.push(o); o.castShadow = false; } else if (ROOM.test(name)) room.push(o);
+      if (SMALL.test(name)) { small.push(o); o.castShadow = false; }
       if (done.has(m)) return; done.add(m);
       if (LAMP[name]) { (lampMats[LAMP[name]] ??= []).push(m); }
       else if (/^Sabre_Dial/.test(name)) dials.push(m); else if (name === 'Sabre_Needle') needles.push(m);
@@ -233,7 +231,7 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
     if (root) { root.updateWorldMatrix(true, false); placeLamps(root, cabin.lamps); }
     for (const k in lampMats) for (const m of lampMats[k]) m.emissiveIntensity = GLOW.off + (GLOW[k] - GLOW.off) * cabin.lamps[k] + (k === 'head' ? GLOW.high * cabin.lamps.high : 0);
     for (const m of dials) m.emissiveIntensity = GLOW.dial; for (const m of needles) m.emissiveIntensity = GLOW.needle;
-    for (const o of small) o.visible = inside; for (const o of room) o.castShadow = inside; for (const k in N) if (N[k] && /^(Pedal|Needle|Button|Stalk)_|^Handbrake$/.test(k)) N[k].visible = inside;
+    for (const o of small) o.visible = inside; for (const k in N) if (N[k] && /^(Pedal|Needle|Button|Stalk)_|^Handbrake$/.test(k)) N[k].visible = inside;
     if (!inside) return;
     sinceMeters += dt; sinceMap += dt; if (sinceMeters > 0.07) { sinceMeters = 0; paintMeters(); } if (sinceMap > 0.2) { sinceMap = 0; paintCentre(); }
   }
