@@ -437,6 +437,8 @@ Looks only: none of it touches the driving.
 383. **No two houses alike**, the same on every start and every computer; neighbours sell different things
 384. **Nothing new in the car's way**: goods, shutters and boards stay behind the front of the stone step
 385. **Signs fit the shops and face the street** (until now every shop sign faced into its house and read backwards)
+386. **No flat dark window is left outside the city**: every window and door of the 40 village houses, farms, tea shop and mill is drawn, near and far
+387. **The village houses differ, and somebody lives in each**: no two alike, none with every shutter closed, the same on every start
 
 ## The hills and the gravel at the ford (test/hills.mjs), Dec 22 2026 (numbered from 420)
 

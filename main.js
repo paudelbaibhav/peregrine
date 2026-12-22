@@ -180,7 +180,7 @@ const rollers = edgeKit && track.ground && params.get('rollers') === 'on' ? crea
 if (rollers) scene.add(rollers.mesh);
 window.__road = road5;
 loadStep('farms');
-const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan, track, roadPlan: road5 ? road5.plan : null }) : null;
+const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan, track, roadPlan: road5 ? road5.plan : null, houses }) : null;
 window.__fill = fill;
 // step 10: shrubs, ferns and dry branches behind the natural edges (plantkit.js); ?plants=off
 const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ scene, camera, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
@@ -830,6 +830,7 @@ function frame(now) {
     camera.lookAt(...VIEW.cam.target);
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
     if (houses) houses.update(camera);
+    if (fill) fill.update(camera);
     if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
     if (rollers) rollers.update(0.4, camera.position, rollerPuff);
     if (plants) plants.update(camera.position.x, camera.position.z);
@@ -883,6 +884,7 @@ function frame(now) {
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   TREE_WIND.pgWindT.value = now / 1000;
   if (houses) houses.update(camera);
+  if (fill) fill.update(camera);
   if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
   if (rollers) rollers.update(dt, camera.position, rollerPuff);
   if (plants) plants.update(camera.position.x, camera.position.z);
