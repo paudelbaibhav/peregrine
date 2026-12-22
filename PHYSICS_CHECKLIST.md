@@ -429,6 +429,16 @@ Looks only: none of it touches the driving.
 404. **The lamps**: brake lights within a tenth of a second, reverse, handbrake, stability control off, all four corners blinking after a crash
 405. **What moves in the car stays its own piece** when the car is joined, each at its turning point (`test/carjoin.mjs`)
 
+## The driver (test/driver.mjs), Dec 22 2026 (Susheel: "while changing the gear, the driver should go on hand on gear and change. While turning the steering should turn with the driver hand")
+
+460. **The driver fits this cabin**: wheel, knob, handbrake and pedals are where `tools/car_sabre2/cabin.json` says; a moved cabin fails here
+461. **Hands on the wheel**: lock to lock both arms reach, the flat bottom is followed, one hand always holds, and hands take new holds
+462. **Every gear change by hand**: all 56, the hand on the knob while the lever moves, the clutch down, the hand back on the wheel; quick ones end in the right gear
+463. **The handbrake** is pulled by the right hand while the left steers; a gear change waits
+464. **The feet**: a pedal goes down only when the foot is on it
+465. **A crash** throws the driver into the belts and back; after R they sit as at the start
+466. **100 seconds of wild driving** at 30, 60 and 144 frames a second: no broken number, the arms stay on
+
 ## The city's windows, doors and shops (test/windows.mjs), Dec 22 2026 (Susheel: "proceed to them as well", the list with "City windows: many are plain black holes")
 
 380. **The houses did not move**: same spots, sizes and walls as before their windows were done
@@ -473,3 +483,18 @@ Looks only: none of it touches the driving.
 453. **No code names one world's turns or one car's file**
 454. **A car with any number of gears** changes up to its last
 455. **Every world in the list can be driven**: the lap closes and nowhere touches itself, no land in the road, the edges fit, a careful driver gets round (`tools/worlds/check_world.mjs`)
+
+## The camera's views (test/cameras.mjs), Dec 22 2026 (Susheel: "different camera angle on V")
+
+460. **The chase view is as it was**: the old camera's own sums, run beside it for a whole lap, to a thousandth of a metre
+461. **Six views, ahead, left, right and behind, round the lap at speed**: never inside the car, a wall, a house, a tree, a stone, the land or water
+462. **No view looks straight down on the roof**, also when a wall pushes it in
+463. **The views glide**: no jump against the car between two pictures
+464. **Reversing into a wall, sliding against it, a hard crash, a roll, a spin, R**, at ten places: never inside anything
+465. **Looking round the parked car**, near and far, low and high, also against a wall: the same
+466. **A trunk in the camera's way**: it slides round it
+467. **The look round stays while the car stands and goes home when you drive**
+468. **With the game paused it still turns**, by mouse and by stick
+469. **Only the driver's seat is inside the car** (the cabin's sound, the mirrors, the hidden head)
+470. **V goes through all and back to the first; the choice is remembered**, and blocked storage does no harm
+471. **A car brings its own numbers**, and one that brings none gets them from its size

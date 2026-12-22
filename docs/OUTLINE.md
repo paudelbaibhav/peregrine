@@ -46,7 +46,7 @@ everything up to the combined crash and effects build).
 - AWD, tyre grip, gearbox, stability control.
 - The physics checklist: 300+ checks, one command, CI on every push.
 ### Cameras
-- Chase camera that keeps out of walls, first person on V.
+- Six camera views on V (chase, first person, bonnet, bumper, far, beside the car), glance and look behind on Z / X, look round with the mouse; none ever inside anything.
 
 ## 3. Gameplay
 ### Crashes and reset

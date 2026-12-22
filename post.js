@@ -201,7 +201,12 @@ void main() {
   gl_FragColor = vec4( unsq( rgb( o ) ), 1.0 );
 }`;
 // the car mask: its distance from the camera (m), so a tree in front of the car still counts as tree
-const MASK_VERT = 'varying float vD; void main() { vec4 v = modelViewMatrix * vec4( position, 1.0 ); vD = -v.z; gl_Position = projectionMatrix * v; }';
+const MASK_VERT = `
+#include <skinning_pars_vertex>
+varying float vD; void main() { vec3 transformed = position;     // (the driver's arms move with their bones)
+#include <skinbase_vertex>
+#include <skinning_vertex>
+vec4 v = modelViewMatrix * vec4( transformed, 1.0 ); vD = -v.z; gl_Position = projectionMatrix * v; }`;
 const MASK_FRAG = 'uniform float wheelId; varying float vD; void main() { gl_FragColor = vec4( 1.0, vD, wheelId, 1.0 ); }';
 
 const FINAL = `

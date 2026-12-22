@@ -120,6 +120,10 @@ export default {
   chautari: [2560, 1540],                          // the porters' rest platforms with a big tree: on the pass and on the climb
   noFarms: [[620, 1190]],                          // the village houses and then the jungle hold this stretch
 
+  // where the car stands for the garage: metres round the lap, and which way the camera looks at it first (degrees from east, 90 = north).
+  // The summit, with the Himalaya behind it
+  garage: [2620, 78],
+
   // names for the benchmark lap's places (the last one that starts at or before the car)
   spots: [[0, 'city'], [601, 'gate and market'], [850, 'jungle'], [1130, 'river crossing'], [1450, 'climb'], [2364, 'summit'],
     [3056, 'descent'], [3701, 'old city']],

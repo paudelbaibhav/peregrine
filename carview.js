@@ -3,20 +3,22 @@
 // person, and one mirror is drawn a frame, in turns, and only when the driver's eye can see it.
 import * as THREE from 'three';
 import { PARTS, MIRRORS, createCabin, stepCabin, needleAngle } from './carlive.js';
+import { SEAT } from './driverseat.js';
 
 const DEG = Math.PI / 180;
 // light the cabin gets of the sky's: the roof and the doors keep most of it out (the car's sky light is taken above the roof)
-const INSIDE = { Sabre_Leather: 0.95, Sabre_CabinPlastic: 0.8, Sabre_Suede: 0.95, Sabre_Headliner: 0.8, Sabre_Carpet: 0.45, Sabre_Stitch: 1, Sabre_GearCap: 0.9 };
+const INSIDE = { Sabre_Leather: 0.95, Sabre_CabinPlastic: 0.8, Sabre_Suede: 0.95, Sabre_Headliner: 0.8, Sabre_Carpet: 0.45, Sabre_Stitch: 1, Sabre_GearCap: 0.9, Driver: SEAT.sky };
 const BOUNCE = new THREE.Color(1.12, 1.01, 0.87);     // light inside has been round the seats and the lining, so it is not the sky's blue any more
 const LAMP = { Sabre_BrakeLight: 'brake', Sabre_ReverseLight: 'reverse', Sabre_TailLight: 'tail', Sabre_Indicator_L: 'left', Sabre_Indicator_R: 'right', Sabre_DRL: 'drl', Sabre_HeadBeam: 'head' };
 export const GLOW = { brake: 7, reverse: 6, tail: 2.6, left: 6, right: 6, drl: 5, head: 9, dial: 1.1, needle: 2.4, screen: 1.0, off: 0.012 };
 
-export function createCarView({ car, spec, track, light, reflections, params }) {
+export function createCarView({ car, spec, track, light, reflections, params, camera = null }) {
   const cabin = createCabin(), nodes = {}, lampMats = {}, glass = {}, screens = {}, dials = [], needles = [];
   const axisW = new THREE.Vector3(...PARTS.wheelAxis), axisD = new THREE.Vector3(...PARTS.dialAxis);
   // a driver in the seat moves the lever and the clutch, so hand and lever never come apart: set hands.lever
   // = { fore (-1..1), lane (-1..2) } and hands.clutch (0..1) each frame, or leave them null
-  const hands = { lever: null, clutch: null };
+  // (driverseat.js: move() reads this frame's cabin and sets them; pull: the handbrake; mirror(): how the mirrors see the driver)
+  const hands = { lever: null, clutch: null, pull: null, move: null, mirror: null };
   // too small to see from outside: drawn only from the seat
   const SMALL = /^Sabre_(Stitch|Dial\w*|Needle|GearCap|Screen\w+)$/, small = [];
   let body = null, turn = 0, seen = [], live = false, lastMeters = '', sinceMap = 9, sinceMeters = 9;
@@ -56,9 +58,10 @@ export function createCarView({ car, spec, track, light, reflections, params }) 
     if (!seen.length) return;
     const g = glass[seen[turn++ % seen.length]], e = g.mesh.matrixWorld;
     P.copy(g.at).applyMatrix4(e); T.copy(g.look).transformDirection(e).add(P); UP.set(0, 1, 0).transformDirection(e);
-    g.cam.position.copy(P); g.cam.up.copy(UP); g.cam.lookAt(T); g.cam.updateMatrix(); g.cam.updateMatrixWorld(true);
+    g.cam.position.copy(P); g.cam.updateMatrix(); g.cam.up.copy(UP); g.cam.lookAt(T);      // (lookAt looks from the place in its matrix: without this, from where the car was when this mirror was last drawn)
+    g.cam.updateMatrix(); g.cam.updateMatrixWorld(true);
     for (const k in glass) glass[k].mesh.visible = false;
-    reflections.behind(g.cam, g.rt);
+    if (hands.mirror) hands.mirror(true); reflections.behind(g.cam, g.rt); if (hands.mirror) hands.mirror(false);
     for (const k in glass) glass[k].mesh.visible = true;
     g.fresh = true;
   }
@@ -120,7 +123,8 @@ export function createCarView({ car, spec, track, light, reflections, params }) 
   function update(dt, { input, steer, crashed, inside }) {
     if (!body) return;
     stepCabin(cabin, car, spec, input || {}, { steer, crashed, night: night() }, dt); live = inside;
-    const N = nodes, L = PARTS.lever; if (hands.lever) { cabin.fore = hands.lever.fore; cabin.lane = hands.lever.lane; } if (hands.clutch != null) cabin.clutch = hands.clutch;
+    if (hands.move) hands.move(cabin, dt, { car, input: input || {}, inside, camera, hands });
+    const N = nodes, L = PARTS.lever; if (hands.lever) { cabin.fore = hands.lever.fore; cabin.lane = hands.lever.lane; } if (hands.clutch != null) cabin.clutch = hands.clutch; if (hands.pull != null) cabin.hand = hands.pull;
     if (N.Steer_Wheel) N.Steer_Wheel.quaternion.setFromAxisAngle(axisW, cabin.wheel);
     if (N.Gear_Lever) N.Gear_Lever.rotation.set(cabin.lane * L.across * DEG, 0, -cabin.fore * L.travel * DEG);
     if (N.Gear_Boot) N.Gear_Boot.rotation.set(cabin.lane * L.across * 0.5 * DEG, 0, -cabin.fore * L.travel * 0.5 * DEG);

@@ -26,9 +26,15 @@ The physics knows cars that drive the rear wheels or all four, with any number o
 Listen without the game: `node tools/sound/render_drive.mjs`.
 
 ## 4. From the driver's seat
-Its own seat, wheel, lever gate and dials. What is measured from the car and where it stands: the driver's eye in `cockpit.js`, the lever, pedals, dials and mirrors in
+Its own seat, wheel, lever gate and dials. What is measured from the car and where it stands: the lever, pedals, dials and mirrors in
 `PARTS` and `MIRRORS` of `carlive.js`. These still hold the Sabre's measures. The next car moves them into its `LOOK`, with the Sabre's as they are now, and
 `node tools/measure/fingerprint.mjs` proves the Sabre did not change.
+
+**The camera views** (V) come from the car's size by themselves. Only the driver's eye has to be measured; set it, and any view you want different, in a `views`
+block in the car's file: `views: { cockpit: { eye: [forward, up, right] } }`. All the numbers: [CAMERA_NOTES.md](../CAMERA_NOTES.md), "A new car".
+
+The person in the seat is made for one cabin: `driver: './driver/'` in `LOOK` names their folder, and [driver/README.md](../driver/README.md) says how to make them fit
+another. Until then leave the line out, and the seat is empty.
 
 ## 5. Finished
 - The bar, every line, and the budgets: about 290,000 triangles, 60 pieces from outside, 10 MB of pictures.

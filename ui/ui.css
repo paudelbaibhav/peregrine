@@ -47,6 +47,7 @@ dl { margin: 18px 0 0 15px; max-width: 400px; } dl div { display: flex; justify-
 .keys div span:first-child { width: 230px; color: rgba(255,255,255,.9); } .keys div b { width: 104px; font-weight: 600; } .keys div span:last-child { flex: 1; color: var(--soft); }
 .text { font-size: 16px; line-height: 1.6; color: rgba(255,255,255,.9); }
 
+#menu.side { background: linear-gradient(90deg, rgba(12,15,18,.84) 0%, rgba(12,15,18,.66) 30%, rgba(12,15,18,0) 50%); }
 #menu.free { background: none; cursor: grab; } #menu.free:active { cursor: grabbing; }
 .help { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 5px; background: rgba(14,16,19,.5); font-size: 14px; white-space: nowrap; }
 

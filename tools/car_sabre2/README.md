@@ -39,3 +39,4 @@ Lamps, screens and mirrors are found by their material: `Sabre_BrakeLight`, `Sab
 4. Keep the node and material names above, and everything inside works at once: meters, lamps, mirrors, lever.
 5. Give it its own file in `cars/` for how it drives.
 6. If its gear lever or its dials differ, change `PARTS` in `carlive.js`.
+7. The camera views come from its size; set the driver's eye, and any view you want different, in a `views` block in its `cars/` file (`CAMERA_NOTES.md`).
