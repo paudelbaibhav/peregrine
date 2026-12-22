@@ -17,7 +17,7 @@ import { wheelBlurAngle } from './wheelblur.js';
 export const POST = {
   msaa: 4,
   bloom: { levels: 6, strength: 0.045, clamp: 16 },   // strength: share mixed in; clamp: brightest value it takes (after exposure)
-  glare: { halo: 0.35, haloSize: 0.01, wide: 0.03, wideSize: 0.06, ghosts: 0.035 },   // after exposure: 1 = white
+  glare: { halo: 16, haloSize: 0.017, wide: 1.6, wideSize: 0.085, ghosts: 0.03 },   // after exposure: 1 = white
   // motion blur: shutter time (s), samples, longest streak (share of screen width). Like Forza Horizon 6's Short / Long
   // setting: long = 1/50 s, the film look (movie cameras shoot 1/48-1/50 s); short = 1/120 s, the sharper video look
   blur: { on: true, mode: 'long', shutter: 1 / 50, samples: 14, maxShare: 0.06, wheelSamples: 16, wheelMaxAngle: 2.5 },
@@ -123,7 +123,7 @@ void main() {
 }`;
 // how much of the sun's disc is uncovered: 24 depth taps on its disc, 1x1 result
 const SUNVIS = `
-uniform sampler2D tDepth; uniform vec2 sunUv, radius;
+uniform sampler2D tDepth, tColor; uniform vec2 sunUv, radius;
 varying vec2 vUv;
 void main() {
   float v = 0.0;
@@ -131,7 +131,8 @@ void main() {
     float a = float( i ) * 2.39996, r = sqrt( ( float( i ) + 0.5 ) / 24.0 );
     vec2 p = sunUv + vec2( cos( a ), sin( a ) ) * r * radius;
     float inside = step( 0.0, p.x ) * step( p.x, 1.0 ) * step( 0.0, p.y ) * step( p.y, 1.0 );
-    v += inside * step( 0.99999, texture2D( tDepth, clamp( p, 0.0, 1.0 ) ).r );
+    // (a cloud over the sun is part of the sky, with no depth: there the disc itself is no longer blinding, sky.js)
+    v += inside * step( 0.99999, texture2D( tDepth, clamp( p, 0.0, 1.0 ) ).r ) * smoothstep( 40.0, 1200.0, texture2D( tColor, clamp( p, 0.0, 1.0 ) ).g );
   }
   gl_FragColor = vec4( v / 24.0, 0.0, 0.0, 1.0 );
 }`;
@@ -354,7 +355,7 @@ export function createPost(renderer, { light } = {}) {
     texel: { value: new THREE.Vector2() }, histOn: { value: 0 }, feedback: { value: POST.taa.feedback }, moving: { value: POST.taa.moving }, near: { value: 0.1 }, far: { value: 1000 } });
   const downMat = mat(DOWN, { src: { value: null }, texel: { value: new THREE.Vector2() }, first: { value: 0 }, exposure: { value: 1 }, clampMax: { value: POST.bloom.clamp } });
   const upMat = mat(UP, { src: { value: null }, add: { value: null }, texel: { value: new THREE.Vector2() } });
-  const sunMat = mat(SUNVIS, { tDepth: { value: hdr.depthTexture }, sunUv: { value: new THREE.Vector2() }, radius: { value: new THREE.Vector2() } });
+  const sunMat = mat(SUNVIS, { tDepth: { value: hdr.depthTexture }, tColor: { value: hdr.texture }, sunUv: { value: new THREE.Vector2() }, radius: { value: new THREE.Vector2() } });
   const grades = GRADES.map((g) => makeGradeTable(g));
   const finalMat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FINAL, depthTest: false, depthWrite: false,
@@ -498,7 +499,7 @@ export function createPost(renderer, { light } = {}) {
       sunFront = toSun > 0 ? Math.min(1, toSun * 4) : 0;
       sunMat.uniforms.sunUv.value.set(sunP.x * 0.5 + 0.5, sunP.y * 0.5 + 0.5);
       const rad = Math.tan(0.0047) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.5;   // sun disc radius, share of screen height
-      sunMat.uniforms.radius.value.set(rad / camera.aspect * 1.5, rad * 1.5);
+      sunMat.uniforms.radius.value.set(rad / camera.aspect * 0.8, rad * 0.8);
       if (sunFront > 0) draw(sunMat, sunRT);
       fu.sunColor.value.copy(light.sun.color);
     }

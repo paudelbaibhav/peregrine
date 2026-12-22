@@ -447,6 +447,6 @@ export function createWorldLight({ renderer, light, map }) {
   }
   refresh();
   readVis();
-  light.onTime = () => { refresh(); readVis(); };
+  const before = light.onTime; light.onTime = () => { if (before) before(); refresh(); readVis(); };
   return { refresh, adapt, visRT, groundRT, map, textures: { height: hTex, crown: cTex, albedo: aTex } };
 }

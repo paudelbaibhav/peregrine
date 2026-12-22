@@ -68,7 +68,7 @@ const SPEC = SABRE_WRS, CAR_MODEL = './sabre_wrs_v1.glb';
 const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
 // step 13: the quality setting (quality.js): what is fixed at load comes from it; while driving only the resolution moves
 const QNAME = pickQuality(params), QP = QUALITY[QNAME];
-LOOK.shadow.mapSize = QP.shadow; POST.msaa = QP.msaa; if (params.get('taa') === 'off') POST.taa.on = false; CLOUDS.steps = QP.clouds; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
+LOOK.shadow.mapSize = QP.shadow; POST.msaa = QP.msaa; if (params.get('taa') === 'off') POST.taa.on = false; CLOUDS.size = [QP.clouds, QP.clouds / 4]; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
 const adapter = makeAdapter(QP, { dpr: devicePixelRatio, on: !SHOT && params.get('adapt') !== 'off' });
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
 const POST_ON = params.get('post') !== 'off' && !params.get('pass');
@@ -84,8 +84,9 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 const light = createLight(renderer, scene, params.get('hour') ? { time: { ...TIME, hour: +params.get('hour') } } : {});
-// step 11 of the whole-map plan: fair-weather cumulus in a real layer over the valley (clouds.js); ?clouds=off
-const clouds = createClouds({ scene, light, params });
+// fair-weather cumulus and high cirrus, traced into a map of the sky (clouds.js); ?clouds=off
+const clouds = createClouds({ renderer, light, params });
+if (clouds && SHOT) clouds.still(true);     // snapshots: the clouds stand still, so two shots of a spot match
 
 // ---------- track v1 in grey (track.js = the shape and the physics of the ground, trackmesh.js = its grey geometry) ----------
 const track = makeTrack();
@@ -687,7 +688,7 @@ function frame(now) {
     if (plants) plants.update(camera.position.x, camera.position.z);
     if (props) props.update(0, null, camera);
     if (water) water.update(100);
-    light.update(camera, 100); if (clouds) clouds.update(camera, 100);
+    light.update(camera); if (clouds) clouds.update(camera, 100);
     drawFrame();
     if (model && ++shotFrames === (POST.taa.on ? 12 : 4)) window.__shotReady = true;   // (12: the smoothing settles)
     requestAnimationFrame(frame);
@@ -730,7 +731,7 @@ function frame(now) {
   if (props) props.update(dt, pose, camera);
   if (water) water.update(now / 1000);
   updateEffects(dt);
-  light.update(camera, now / 1000); if (clouds) clouds.update(camera, now / 1000);
+  light.update(camera); if (clouds) clouds.update(camera, now / 1000);
   postNote.t -= dt;
   hud();
   lapHud(dt);

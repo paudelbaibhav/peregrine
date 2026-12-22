@@ -1,6 +1,6 @@
 // Step 13 of the whole-map plan: four quality settings and adaptive resolution.
 // Rule from the plan: the resolution drops before the scenery does. Each setting fixes what is costly to change while
-// driving (shadow map size, cloud steps, MSAA, texture size) at load; while driving, only the render resolution moves,
+// driving (shadow map size, the cloud map's size, MSAA, texture size) at load; while driving, only the render resolution moves,
 // between the setting's lowest and highest, to hold 60 frames a second: down a step when frames run long, back up
 // slowly when there is room (never see-sawing: a change is a hitch of its own, so they are spaced 8 s, and a minute
 // after a step down before any step up). Trees, houses, the edges and their distances are the same in every setting.
@@ -8,10 +8,10 @@
 //   the fps line shows the setting and the resolution
 export const QUALITY = {
   // dpr: the most screen pixels per CSS pixel; scale: [lowest, highest] share of that while driving
-  low:    { dpr: 1.0, scale: [0.6, 0.85], shadow: 1024, msaa: 2, clouds: 12, ssao: false, shafts: false, tex1024: true },
-  medium: { dpr: 1.25, scale: [0.65, 1.0], shadow: 2048, msaa: 4, clouds: 16, ssao: true, shafts: false, tex1024: false },
-  high:   { dpr: 1.5, scale: [0.7, 1.0], shadow: 2048, msaa: 4, clouds: 20, ssao: true, shafts: true, tex1024: false },
-  ultra:  { dpr: 2.0, scale: [0.75, 1.0], shadow: 4096, msaa: 4, clouds: 32, ssao: true, shafts: true, tex1024: false },
+  low:    { dpr: 1.0, scale: [0.6, 0.85], shadow: 1024, msaa: 2, clouds: 2048, ssao: false, shafts: false, tex1024: true },
+  medium: { dpr: 1.25, scale: [0.65, 1.0], shadow: 2048, msaa: 4, clouds: 3072, ssao: true, shafts: false, tex1024: false },
+  high:   { dpr: 1.5, scale: [0.7, 1.0], shadow: 2048, msaa: 4, clouds: 4096, ssao: true, shafts: true, tex1024: false },
+  ultra:  { dpr: 2.0, scale: [0.75, 1.0], shadow: 4096, msaa: 4, clouds: 5120, ssao: true, shafts: true, tex1024: false },
 };
 export const ORDER = ['low', 'medium', 'high', 'ultra'];
 export const ADAPT = {

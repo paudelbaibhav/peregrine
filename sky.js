@@ -133,6 +133,7 @@ void main() {
   vec4 w = modelMatrix * vec4( position, 1.0 ); vDir = w.xyz - cameraPosition;
   gl_Position = projectionMatrix * viewMatrix * w; gl_Position.z = gl_Position.w;     // behind everything, whatever its distance
 }`;
+// (clouds.js puts the clouds in at the two CLOUDS_ places)
 const DOME_FRAG = /* glsl */`
 #include <common>
 uniform sampler2D tView, tTrans; uniform vec3 sunDir; uniform float skyGain, sunOn, sunE, skyFill, wlSkyScale;
@@ -153,7 +154,7 @@ void main() {
     if ( capture ) col += sunL * ${f(0.5 / 9.57e-4)} * ( 1.0 - smoothstep( 3.2, 4.3, a ) );
     else {                                           // the sun's disc: 0.53 degrees across, darker towards its edge
       vec3 disc = sunL / 6.72e-5 * ( 0.4 + 0.6 * sqrt( max( 0.0, 1.0 - a * a ) ) );
-      col += min( disc, vec3( 4.0e4 ) ) * ( 1.0 - smoothstep( 0.97, 1.03, a ) );
+      col += min( disc, vec3( 2.5e3 ) ) * ( 1.0 - smoothstep( 0.97, 1.03, a ) );
     }
   }
   //CLOUDS_MAIN

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 const root = new URL('../', import.meta.url);
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) {
   if (s === 'three') return { url: ${JSON.stringify(new URL('vendor/three/three.module.js', root).href)}, shortCircuit: true };
+  if (s.startsWith('three/addons/')) return { url: ${JSON.stringify(new URL('vendor/three/addons/', root).href)} + s.slice(13), shortCircuit: true };
   return n(s, c); }`));
 const THREE = await import('three');
 const { buildFarWorld, FAR } = await import('../farworld.js');
@@ -90,6 +91,19 @@ const { rim } = fw, { H, NA, NR, S } = rim;
   const s = sunThrough(sunDirection());
   check('the air is clean: over 150 km of visibility at the valley floor', vis > 150 && vis < 330, `${vis.toFixed(0)} km (perfectly clean air: ${(3.912 / (green - AIR.mie - AIR.mieAbs) / 1000).toFixed(0)} km)`);
   check('the sun is warm white after its way through that air', s[0] > s[1] && s[1] > s[2] && s[2] > 0.5, `red ${s[0].toFixed(2)}, green ${s[1].toFixed(2)}, blue ${s[2].toFixed(2)} of its strength above the air`);
+}
+// 8. the clouds (clouds.js): part of the sky, never a thing in the scene; fair weather; clear over the snow range
+{
+  const { CLOUDS, weatherMap } = await import('../clouds.js');
+  const w = weatherMap(256); let n = 0; for (let k = 0; k < w.length; k += 4) if (w[k] / 255 > 1 - CLOUDS.coverage) n++;
+  const share = n / (w.length / 4);
+  check('the weather map holds as much cloud as asked', Math.abs(share - CLOUDS.coverage) < 0.02, `${(100 * share).toFixed(0)} % for ${(100 * CLOUDS.coverage).toFixed(0)} %`);
+  const low = Math.atan2(CLOUDS.base, CLOUDS.north[1]) * 180 / Math.PI;
+  check('no cloud hangs in front of the snow range', low > 9, `to the north the lowest cloud stands ${low.toFixed(1)} degrees up`);
+  const src = fs.readFileSync(new URL('../clouds.js', import.meta.url), 'utf8');
+  check('clouds are part of the sky, never drawn over a tree or a hill', !/scene\.add/.test(src) && /CLOUDS_MAIN/.test(src), 'traced into a sky map that the sky dome reads');
+  // drifting, and changing shape, fast enough to see: 10 m/s at 1.7 km up is a third of a degree a second overhead
+  check('clouds drift and change', Math.hypot(...CLOUDS.wind) > 8 && CLOUDS.churn > 1, `${Math.hypot(...CLOUDS.wind).toFixed(1)} m/s, billows climbing ${CLOUDS.churn} m/s`);
 }
 console.log(`\nfarworld: ${fails ? fails + ' failed' : 'all passed'}`);
 process.exit(fails ? 1 : 0);
