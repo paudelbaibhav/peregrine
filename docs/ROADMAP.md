@@ -51,8 +51,8 @@ Track each finished item here (what was done, branch, commit).
       species (vegplace.js SPECIES: broadleaf, sal, peepal; chir and blue pine; shrubs), the same form at every
       detail level. Left: the dead tree trunk; dead_tree_trunk_02 is on no branch of the repo (checked Dec 21).
   11. Sky and the far world: done again on Dec 22 (FAR_NOTES.md). A real sky and haze (sky.js, Hillaire's method), 3D
-      clouds that drift, change and throw shadows (clouds.js), the real Himalaya and the real hills round Bhaktapur
-      from the Copernicus height files (himalaya.js, farworld.js, tools/far/). Trees keep their leaves with distance
+      clouds that drift, change and throw shadows (clouds.js), the real Himalaya from close by (seen from Helambu, his
+      ask for bigger peaks) from the Copernicus height files (himalaya.js, farworld.js, tools/far/). Trees keep their leaves with distance
       (leafcut.js), and clouds can no longer show through them.
   12. Look pass (camera, grade, sun shafts): done as a first best version on Dec 22: clearer air on the far land only,
       whiter clouds, a new sun glare, the snow peaks turned to face the road, a dark stripe low on the screen fixed

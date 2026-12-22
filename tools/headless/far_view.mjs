@@ -1,5 +1,5 @@
 // The far world alone (sky, clouds, the Himalaya, the hills) seen over a plain copy of the near land: a few seconds a picture.
-//   node --expose-gc tools/headless/far_view.mjs out-folder [az:el:fov[:x:north:up] ...]     (W, H, CLOUDS=off, T=seconds, HILLS=off, JS=code to run first, to try numbers)
+//   node --expose-gc tools/headless/far_view.mjs out-folder [az:el:fov[:x:north:up] ...]     (W, H, CLOUDS=off, T=seconds, FRAMES=3, HILLS=off, JS=code to run first, to try numbers)
 import { setup, ROOT, savePNG } from './env.mjs';
 const [out = '/tmp/far', ...views] = process.argv.slice(2);
 setup({ w: +(process.env.W || 1600), h: +(process.env.H || 700) });
@@ -25,7 +25,7 @@ for (const v of views.length ? views : ['8:4:60', '8:4:30', '50:4:30', '-35:4:30
   const [az, el, fov = 60, x = 0, n = 0, up = 0] = v.split(':').map(Number), a = az * Math.PI / 180, e = el * Math.PI / 180, y = up || ground.height(x, n) - B + 2;
   cam.position.set(x, y, -n); cam.fov = fov; cam.updateProjectionMatrix(); cam.lookAt(x + Math.sin(a) * Math.cos(e) * 100, y + Math.sin(e) * 100, -n - Math.cos(a) * Math.cos(e) * 100); cam.updateMatrixWorld();
   light.update(cam); if (clouds) clouds.update(cam, t);
-  for (let k = 0; k < 3; k++) post.render(scene, cam, 1 / 60);
+  for (let k = 0; k < +(process.env.FRAMES || 3); k++) post.render(scene, cam, 1 / 60);
   savePNG(r.getContext(), `${out}/${v.replace(/:/g, '_')}.png`); lap(v);
 }
 process.exit(0);

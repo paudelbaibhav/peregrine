@@ -1,7 +1,6 @@
 // The far land from real height files (Dec 22, the far-scenery round), baked into far/ from Copernicus GLO-30:
-//   the Himalaya (tools/far/bake_himalaya.py): 27 to 168 km away, 227,000 triangles and pictures of 4096 x 2048. What stands
-//     to the north is the range as it is seen from Bhaktapur: Ganesh, Langtang, Dorje Lakpa, Gaurishankar, out to the
-//     Everest group.
+//   the Himalaya (tools/far/bake_himalaya.py): 7.5 to 105 km away, 423,000 triangles and pictures of 5120 x 1536. What stands
+//     to the north is the range as it is seen from Helambu, the valley under it: Langtang Lirung, Dorje Lakpa and the Jugal peaks.
 //   the hills (tools/far/bake_hills.py): a ring from the edge of the baked land to 30 km, built in farworld.js
 // Both get their colour and their slopes from a picture; the light, the haze and the sky light are the same as on everything else.
 //   credit for the height files: far/hima.json, shown in the game's help panel
@@ -23,7 +22,7 @@ export async function loadFarLand(url, { renderer }) {
 // colour from one picture; from the other the ground's slope (east, south) and how much the sun reaches it past the land round it
 // clear: how much of the air's haze it gets (1 all of it, as measured; less is the crisp air of a morning after rain, seen
 // only on the far land, so the near scenery keeps its look and the farthest land still fades into the sky's own colour)
-export const CLEAR = { value: new THREE.Vector2(0.66, 0.5) };      // the hills (2 to 14 km), the range (past 26 km)
+export const CLEAR = { value: new THREE.Vector2(0.66, 0.5) };      // the hills (2 to 9 km), the range (past 18 km)
 export function farMaterial({ color, shape, sky = null, sun, atSky = false }) {
   const m = new THREE.MeshStandardMaterial({ map: color, roughness: 1, metalness: 0, depthWrite: !atSky });
   // the baked sun shadows belong to the game's own time of day; at another time they fade out
@@ -35,15 +34,16 @@ export function farMaterial({ color, shape, sky = null, sun, atSky = false }) {
     const L = THREE.ShaderChunk.lights_fragment_begin, at = 'getSunLightInfo( sunLight, directLight );';
     if (!L.includes(at)) throw new Error('himalaya: three.js sun light chunk changed');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D hShape, hSky; uniform vec3 hSunAt; uniform vec2 hClear;')
+      .replace('#include <common>', '#include <common>\n#define FAR_SOFT 0.5      // a touch soft: finer than a pixel, snow against rock shimmered\nuniform sampler2D hShape, hSky; uniform vec3 hSunAt; uniform vec2 hClear;')
       .replace('#include <normal_fragment_begin>', `
-  vec3 hs = texture2D( hShape, vMapUv ).rgb; vec2 hn = hs.rg * 2.0 - 1.0;
+  vec3 hs = texture2D( hShape, vMapUv, FAR_SOFT ).rgb; vec2 hn = hs.rg * 2.0 - 1.0;
   vec3 normal = normalize( ( viewMatrix * vec4( hn.x, sqrt( max( 0.02, 1.0 - dot( hn, hn ) ) ), hn.y, 0.0 ) ).xyz ), nonPerturbedNormal = normal;`)
       .replace('#include <normal_fragment_maps>', '')
+      .replace('#include <map_fragment>', 'diffuseColor *= texture2D( map, vMapUv, FAR_SOFT );')
       .replace('#include <lights_fragment_begin>', L.replace(at, at + '\n  directLight.color *= mix( 1.0, hs.b, smoothstep( 0.90, 0.985, dot( hazeSunDir, hSunAt ) ) );'))
       .replace('#include <tonemapping_fragment>', THREE.ShaderChunk.tonemapping_fragment.replace('gl_FragColor.rgb = applyHaze( gl_FragColor.rgb );', `
   { vec3 ray = vHazeWorld - cameraPosition; float far = length( ray ); ray /= far;
-    vec3 through = pow( hazeThrough( ray, far ), vec3( mix( mix( 1.0, hClear.x, smoothstep( 2000.0, 9000.0, far ) ), hClear.y, smoothstep( 14000.0, 26000.0, far ) ) ) );
+    vec3 through = pow( hazeThrough( ray, far ), vec3( mix( mix( 1.0, hClear.x, smoothstep( 2000.0, 9000.0, far ) ), hClear.y, smoothstep( 9000.0, 18000.0, far ) ) ) );
     gl_FragColor.rgb = gl_FragColor.rgb * through + hazeLight( ray ) * ( 1.0 - through ); }`))
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>' + (sky ? '\n  reflectedLight.indirectDiffuse *= texture2D( hSky, vMapUv ).r;' : ''));
   };

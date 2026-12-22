@@ -1,17 +1,17 @@
-# Bakes the real hills round Bhaktapur (1.4 to 30 km out: Nagarkot, Shivapuri, Phulchowki, Chandragiri and the valley
-# floor between them) from the same Copernicus GLO-30 height files as bake_himalaya.py.
-#   python3 -I tools/far/bake_hills.py mauntaains far terrain/terrain.json
-# Out: far/hills.bin (heights, int16, see far/hills.json), far/hills_color.webp, far/hills_shape.webp
-#      (normal x and z, sun reaches it). Laid out as farworld.js lays its ring: across = bearing from the middle of the
-#      baked land (counter-clockwise from east), up = distance past its edge, s = out * v^2.1
+# Bakes the real hills round the map (1.4 to 30 km out) from the same Copernicus GLO-30 height files, seen from the same
+# spot as bake_himalaya.py (place.json). Where the range's own mesh starts, farworld.js leaves the ring out (ringSector).
+#   python3 -I tools/far/bake_hills.py mauntaains far terrain/terrain.json tools/far/place.json
+# Out: far/hills.bin (heights, int16, see far/hills.json), far/hills_color.webp, far/hills_shape.webp (normal x and z, sun
+#      reaches it). Laid out as farworld.js lays its ring: across = bearing from the middle of the baked land
+#      (counter-clockwise from east), up = distance past its edge, s = out * v^2.1
 import json, math, os, sys
 import numpy as np, tifffile
 from scipy.ndimage import map_coordinates, gaussian_filter, maximum_filter
 from PIL import Image
 
-SRC, OUT, META = sys.argv[1:4]
-LAT0, LON0, BASE, R, BEND = 27.672, 85.428, 1300.0, 6371000.0, 0.13
-ROUT, POW, NA, NR, BLEND, EDGE = 30000.0, 2.1, 1200, 121, 1400.0, -6.0
+SRC, OUT, META = sys.argv[1:4]; P = json.load(open(sys.argv[4]))
+LAT0, LON0, FLOOR, R, BEND = P['lat'], P['lon'], P['floor'], 6371000.0, 0.13
+ROUT, POW, NA, NR, BLEND, EDGE = 30000.0, 2.1, 1200, 151, 1400.0, -6.0
 TW, TH = 6144, 1024
 SUN_AZ, SUN_EL = 220.7, 30.9
 b = json.load(open(META))['bounds']; HX, HY = (b['maxX'] - b['minX']) / 2, (b['maxY'] - b['minY']) / 2
@@ -21,14 +21,15 @@ for la, lo in ((27, 85), (27, 86), (28, 84), (28, 85), (28, 86)):
     with tifffile.TiffFile(os.path.join(SRC, f'Copernicus_DSM_COG_10_N{la}_00_E{lo:03d}_00_DEM.tif')) as t:
         big[(28 - la) * 3600:(29 - la) * 3600, (lo - 84) * 3600:(lo - 83) * 3600] = t.pages[0].asarray()
 M_LAT, M_LON = 110850.0, 111320.0 * math.cos(math.radians(LAT0))
-TURN = math.radians(30.0); CT, ST = math.cos(TURN), math.sin(TURN)          # as in bake_himalaya.py: the game's map lies turned
+TURN = math.radians(P['turn']); CT, ST = math.cos(TURN), math.sin(TURN)        
 def real(x, n):
     x, n = x * CT + n * ST, n * CT - x * ST; return map_coordinates(big, [(29.0 - LAT0 - n / M_LAT) * 3600, (LON0 + x / M_LON - 84.0) * 3600], order=1, mode='nearest')
 def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def r_edge(th):                                             # where the ray from the middle leaves the baked land
     c, s = np.abs(np.cos(th)), np.abs(np.sin(th)); return np.minimum(HX / np.maximum(c, 1e-9), HY / np.maximum(s, 1e-9)) - 18
-def scene(h, r):                                            # above BASE, less the Earth's curve; raised towards the range's 1.5
-    return (h - BASE - r * r / (2 * R) * (1 - BEND)) * (1 + 0.5 * ss(15000, 27000, r))
+def scene(h, r):                                            # as in bake_himalaya.py; ground under the valley floor less deep
+    (a, b, k), (c, d, m) = P['near'], P['raise']; y = (h - FLOOR - r * r / (2 * R) * (1 - BEND)) * (k + (1 - k) * ss(a, b, r)) * (1 + (m - 1) * ss(c, d, r))
+    return np.where(y < 0, y * (0.25 + 0.75 * ss(6000, 14000, r)), y)
 def grid(nx, ny, half):
     th = (np.arange(nx) + half) / nx * 2 * np.pi; v = (np.arange(ny) + half) / (ny if half else ny - 1)
     T, V = np.meshgrid(th, v); S = ROUT * V ** POW; RR = r_edge(T) + S; return T, V, S, RR
@@ -53,7 +54,7 @@ def noise(size, seed):                                      # soft noise in the 
     g = gaussian_filter(np.random.default_rng(seed).standard_normal((1024, 1024)).astype(np.float32), 1.5, mode='wrap'); g /= 2 * g.std()
     return map_coordinates(g, [N / size * 4 % 1024, X / size * 4 % 1024], order=1, mode='wrap')
 big1, mid1, fine1, tiny1 = noise(2600, 1), noise(700, 2), noise(170, 3), noise(45, 4)
-gx, gn = slope_of(Y); rx, rn = slope_of(Hr); slope = np.hypot(rx, rn); south = np.clip(rn, -1, 1)
+gx, gn = slope_of(Y); rx, rn = slope_of(Hr); slope = np.hypot(rx, rn); He = Hr - FLOOR + 1340; south = np.clip(rn, -1, 1)
 far = ss(9000, 3000, RR)                                    # fields and crowns only show close by
 # trees stand on the land: a rough skin on the forest's normals
 def cells(size, seed):                                      # a patchwork: each point's nearest random dot, as a number 0-1, and how near its border is
@@ -74,19 +75,19 @@ col = mix(col, L(0.050, 0.066, 0.024), 0.75 * ss(0.08, 0.02, brd) * far * ss(-0.
 step = np.abs((Hr / 16 + 0.6 * fine1) % 1 - 0.5) * 2                                                           # terrace walls along the slope
 terr = ss(0.10, 0.22, slope); col = mix(col, L(0.078, 0.078, 0.030), 0.55 * terr * ss(0.62, 0.95, step) * far)
 col = mix(col, L(0.092, 0.094, 0.034), 0.5 * terr)
-wood = ss(-0.12, 0.16, 0.55 * big1 + 0.35 * mid1 + 0.18 * fine1 + 1.7 * (slope - 0.34) - 0.35 * south + (Hr - 1620) / 620 + 0.17)
+wood = ss(-0.12, 0.16, 0.55 * big1 + 0.35 * mid1 + 0.18 * fine1 + 1.7 * (slope - 0.34) - 0.35 * south + (He - 1950) / 800 + 0.05)
 wood = np.clip(np.maximum(wood * ss(0.03, 0.09, slope), 0.85 * ss(0.62, 0.8, 0.6 * fine1 + 0.5 * tiny1 + 0.3 * mid1)), 0, 1)     # groves on the flat
 crown = 1 + (0.38 * tiny1 + 0.22 * fine1) * ss(16000, 4000, RR) + 0.10 * mid1
-pine = mix(np.broadcast_to(L(0.036, 0.054, 0.016), X.shape + (3,)), L(0.022, 0.038, 0.014), ss(1900, 2400, Hr + 150 * mid1)) * crown[..., None]
+pine = mix(np.broadcast_to(L(0.036, 0.054, 0.016), X.shape + (3,)), L(0.022, 0.038, 0.014), ss(1900, 2400, He + 150 * mid1)) * crown[..., None]
 pine = mix(pine, L(0.072, 0.060, 0.018), 0.35 * ss(0.4, 0.9, fine1 + 0.4 * tiny1))
 col = mix(col, pine, wood)
 col = mix(col, L(0.115, 0.100, 0.078), ss(0.85, 1.2, slope + 0.1 * tiny1) * 0.8)                               # slips and cliffs
-out = ss(14000, 24000, RR)                                  # far out: the range's own colours (bake_himalaya.py), so the two meet unseen
+out = ss(4500, 7500, RR)                                  # far out: the range's own colours (bake_himalaya.py), so the two meet unseen
 fir = L(0.026, 0.036, 0.020) * (1 + 0.25 * fine1)[..., None]; hay = L(0.135, 0.108, 0.060) * (1 + 0.2 * mid1)[..., None]
 high = mix(hay, fir, ss(4000, 3700, Hr + 160 * big1 + 120 * mid1 + 220 * south) * ss(1.35, 0.95, slope) * ss(-0.9, 0.1, mid1 - 0.6 * south + 0.5))
 col = mix(col, high, out)
-# towns and hamlets: roofs and walls as specks, thick on the valley floor towards Kathmandu, thin on the spurs
-town = np.clip(ss(0.10, 0.03, slope) * (ss(-0.1, 0.8, big1 + 0.35 * mid1) * 0.55 + 0.45 * ss(-1500, -9000, X * CT + N * ST) * ss(9000, 3000, np.abs(N * CT - X * ST - 2000))) + 0.35 * ss(0.45, 0.9, mid1 + 0.3 * big1) * ss(0.30, 0.15, slope), 0, 1) * (1 - wood) * ss(300, 900, S) * (1 - out)
+# towns and hamlets: roofs and walls as specks, thicker on flat ground, thin on the spurs
+town = np.clip(ss(0.10, 0.03, slope) * (ss(-0.1, 0.8, big1 + 0.35 * mid1) * 0.55) + 0.35 * ss(0.45, 0.9, mid1 + 0.3 * big1) * ss(0.30, 0.15, slope), 0, 1) * (1 - wood) * ss(300, 900, S) * (1 - out)
 hid, hb = cells(26, 9); roof = np.stack([L(0.50, 0.47, 0.43), L(0.42, 0.24, 0.15), L(0.36, 0.36, 0.38), L(0.55, 0.45, 0.30), L(0.26, 0.17, 0.12)])[((hid * 977) % 1 * 4.999).astype(int)]
 house = (hid < 0.62 * town) * ss(0.10, 0.30, hb)
 col = mix(col, roof, 0.9 * house * ss(14000, 6000, RR)); col = mix(col, L(0.27, 0.235, 0.20), 0.45 * town * ss(5000, 12000, RR))
@@ -106,4 +107,4 @@ srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-6)
 enc = lambda a, lo, hi: np.round(np.clip((a - lo) / (hi - lo), 0, 1) * 255).astype(np.uint8)
 Image.fromarray(enc(srgb(col), 0, 1)[::-1], 'RGB').save(os.path.join(OUT, 'hills_color.webp'), quality=86, method=4)
 Image.fromarray(np.stack([enc(NX, -1, 1), enc(NZ, -1, 1), enc(sun, 0, 1)], 2)[::-1], 'RGB').save(os.path.join(OUT, 'hills_shape.webp'), quality=90, method=4)
-json.dump(dict(note='The hills round Bhaktapur from Copernicus GLO-30 (tools/far/bake_hills.py): int16 eighths of a metre above BASE, around x out', around=NA, rings=NR, out=ROUT, pow=POW, unit=0.125, sun=[SUN_AZ, SUN_EL]), open(os.path.join(OUT, 'hills.json'), 'w'))
+json.dump(dict(note='The hills round Bhaktapur from Copernicus GLO-30 (tools/far/bake_hills.py): int16 eighths of a metre above BASE, around x out', around=NA, rings=NR, out=ROUT, pow=POW, unit=0.125, cut=[P['rangeFrom'] + 700, *P['ringSector']], sun=[SUN_AZ, SUN_EL]), open(os.path.join(OUT, 'hills.json'), 'w'))

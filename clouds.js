@@ -28,8 +28,8 @@ export const CLOUDS = {
   wind: [10.5, 4.0],         // m/s, the drift aloft (scene x east, z south): a westerly
   churn: 2.2,                // m/s the billows climb through a cloud: this is what makes it change shape
   far: 60000,                // m, no cloud past this
-  north: [2500, 9500],       // m north of us over which clouds thin out to none: the snow range keeps clear sky
-  range: [8500, 12500],      // m: past this no cloud from west to north-east either, where the range fills the skyline
+  north: [1800, 4300],       // m north of us over which clouds thin out to none: the snow range keeps clear sky
+  range: [2800, 4300],      // m: past this no cloud anywhere from west to east round by the north, where the range fills the skyline
   size: [4096, 1024],        // the sky map (quality.js)
   tiles: [16, 4],            // tiles a map is traced in, one a frame
   steps: 110, sunSteps: 6,
@@ -135,7 +135,7 @@ float cloudAt( vec3 p, float y, bool fine ) {
   vec4 w = textureLod( nWeather, q / ${fl(CLOUDS.weather)}, 0.0 );
   float c = cCover * ( 1.0 - smoothstep( ${fl(CLOUDS.north[0])}, ${fl(CLOUDS.north[1])}, - p.z ) );
   float away = length( p.xz );                                            // none low down in front of the rest of the range either
-  c *= 1.0 - smoothstep( ${fl(CLOUDS.range[0])}, ${fl(CLOUDS.range[1])}, away ) * smoothstep( 0.2, 0.31, dot( p.xz, vec2( - 0.2419, - 0.9703 ) ) / max( away, 1.0 ) );
+  c *= 1.0 - smoothstep( ${fl(CLOUDS.range[0])}, ${fl(CLOUDS.range[1])}, away ) * smoothstep( - 0.25, - 0.1, - p.z / max( away, 1.0 ) );
   float cov = rm( w.r, 1.0 - c, 1.0 - c + 0.22 );                         // 0 at a cloud field's edge, 1 well inside
   if ( cov <= 0.0 ) return 0.0;
   // a cumulus: a flat base, a rounded top, taller where the weather map says so and where the cloud is thick

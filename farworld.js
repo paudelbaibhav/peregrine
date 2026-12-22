@@ -1,7 +1,6 @@
 // Step 11 of the whole-map plan, redone on Dec 22 from real heights: the far world. The baked land is only about 3 x 3 km;
-// past it the valley is closed in by the hills that really stand round Bhaktapur (Nagarkot, Shivapuri, Phulchowki and
-// Chandragiri, 2200 to 2800 m over a 1300 m floor), with villages on the gentler ground, and the high Himalaya stands to
-// the north. The heights and the pictures are baked from the Copernicus GLO-30 files (himalaya.js, tools/far/).
+// past it the valley is closed in by the hills that really stand in Helambu, a valley under the Langtang and
+// Jugal ranges (tools/far/place.json), with villages on the gentler ground, and the high Himalaya stands close to the north. The heights and the pictures are baked from the Copernicus GLO-30 files (himalaya.js, tools/far/).
 //   ?far=old  keeps the old sawtooth ridge and no hills
 import * as THREE from 'three';
 
@@ -32,10 +31,12 @@ function buildRim(meta, heightAt, BASE, hills) {
   }
   // (one more column than there are bearings: the picture's last edge meets its first)
   const n = (NA + 1) * NR, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), up = new Int8Array(n * 3), idx = [];
+  // where the range's own mesh stands (himalaya.js) the ring stops just past the place it starts
+  const gone = (a, k) => { if (!hills.cut) return false; const [r, b0, b1] = hills.cut, v = (a % NA) * NR + k, b = Math.atan2(XY[v * 2] - cx, XY[v * 2 + 1] - cy) * 180 / Math.PI; return R0[a % NA] + S[v] > r && b > b0 && b < b1; };
   for (let a = 0; a <= NA; a++) for (let k = 0; k < NR; k++) {
     const v = (a % NA) * NR + k, w = a * NR + k;
     pos[w * 3] = XY[v * 2]; pos[w * 3 + 1] = H[v]; pos[w * 3 + 2] = -XY[v * 2 + 1]; uv[w * 2] = a / NA; uv[w * 2 + 1] = k / (NR - 1); up[w * 3 + 1] = 127;
-    if (a < NA && k < NR - 1) idx.push(w, w + 1, w + NR, w + NR, w + 1, w + NR + 1);
+    if (a < NA && k < NR - 1 && !(gone(a, k) && gone(a + 1, k))) idx.push(w, w + 1, w + NR, w + NR, w + 1, w + NR + 1);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(up, 3, true));
@@ -93,6 +94,8 @@ export function buildFarWorld({ meta, heightAt, BASE, hills, himalaya }) {
   const rim = buildRim(meta, heightAt, BASE, hills);
   const rimMesh = new THREE.Mesh(rim.geo, hills.material); rimMesh.name = 'rim'; rimMesh.frustumCulled = false;
   const villages = buildVillages(rim); villages.name = 'far-villages';
-  group.add(rimMesh, villages); if (himalaya) group.add(himalaya);
+  group.add(rimMesh, villages); 
+  // (the range is laid out from the same middle as the ring, so the two are one land where they meet)
+  if (himalaya) { himalaya.position.set(rim.cx, 0, -rim.cy); himalaya.updateMatrix(); group.add(himalaya); }
   return { group, rim };
 }

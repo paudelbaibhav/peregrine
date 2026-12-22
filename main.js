@@ -98,7 +98,7 @@ if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 // step 3 of the whole-map plan: past the verge the car drives on the baked land itself (ground.js), not the road's lean
 if (baked) track.ground = baked.ground;
-// step 11 of the whole-map plan: the real hills round Bhaktapur, villages on them, and the real Himalaya to the
+// step 11 of the whole-map plan: the real hills of Helambu, villages on them, and the real Himalaya to the
 // north (farworld.js, himalaya.js); ?far=old keeps the old sawtooth ridge
 // steps 7-9 of the whole-map plan: farms, sheds, straw stacks, a tea shop, a mill, a bridge, a chorten and a mani wall
 // past the edges (fill.js places them, fillmesh.js builds them); ?fill=off leaves them out. Planned now: no tree grows in them.

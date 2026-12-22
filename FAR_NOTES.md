@@ -26,31 +26,35 @@ See LIGHT_NOTES.md, Dec 22.
 ## The real Himalaya and the real hills (Dec 22)
 
 Susheel put five Copernicus GLO-30 height files in `mauntaains/` (30 m between points, 206 MB; the game never loads them).
-Two tools bake them into `far/` (14 MB, about a minute each):
+Two tools bake them into `far/` (about 17 MB, a minute each):
 
     python3 -m pip install tifffile imagecodecs numpy scipy pillow
-    python3 -I tools/far/bake_himalaya.py mauntaains far
-    python3 -I tools/far/bake_hills.py mauntaains far terrain/terrain.json
+    python3 -I tools/far/bake_himalaya.py mauntaains far tools/far/place.json
+    python3 -I tools/far/bake_hills.py mauntaains far terrain/terrain.json tools/far/place.json
 
-- **The range** (27 to 168 km, real bearings -52 to 84 degrees): a mesh of 260,000 triangles laid out as it is looked at
-  (bearing by distance). Each point sits on the highest-looking spot of its cell, so the skyline is the real one, and land
-  no spot of the map can see is left out. The Earth's curve is taken off, then heights are raised 1.5 times. Pictures of
-  4096 x 2048 hold its colour, its slopes, the sun shadows and the open sky. One texel is about a pixel at 1440p.
-- **The whole real land is turned 30 degrees** against the game's map (`TURN` in both tools): the road runs north from the
-  city gate to the market and the summit's gap in the trees looks north, and the real north is a brown foreground ridge.
-  Turned, Dorje Lakpa (real bearing 30) stands straight up the road, with snow peaks 20 degrees to either side.
-- **Clearer than measured** (himalaya.js `CLEAR`): the far land gets 66 % (hills) to 50 % (range) of the air's haze, the
-  crisp air after rain. The near scenery keeps all of it, and there is no step between them (2 to 9 km).
-- **Snow, rock, forest, grass** come from the real height and slope: snow whole above about 5000 m, lower in gullies and on
-  shaded sides, off walls steeper than about 50 degrees. That is a rule of ours, not a satellite picture.
+- **Where it is seen from** (`tools/far/place.json`). First from Bhaktapur, 66 km from the peaks: true, but a thin strip over the
+  market. Susheel asked for bigger and closer ("like we are near" the mountains), so the map now lies in Helambu (28.04 N,
+  85.65 E), a valley 43 km nearer: Dorje Lakpa is 20 km away and stands 18 degrees up, Langtang Lirung 27 km and 14 degrees.
+  The spot was chosen by a search over the whole height map for snow all round the north side at 11 km and more.
+- **Heights**: `floor` is the height the map's own ground stands at there; `near` makes the land gentler close by (0.3 of its real
+  relief at 3 km, all of it from 14 km), so the valley is open and near ridges don't hide the peaks; `raise` makes it 1.4 times
+  taller from 10 to 19 km out. 1.55 pushed the peaks out of the top of the chase camera's picture.
+- **The range** (7.5 to 105 km, 202 degrees of the view): a mesh of 423,000 triangles laid out as it is looked at (bearing by
+  distance). Each point sits on the highest-looking spot of its cell, so the skyline is the real one, and land no spot of
+  the map can see is left out. Pictures of 5120 x 1536 hold its colour, its slopes, the sun shadows and the open sky.
+- **Snow, rock, forest, grass** come from the real height and slope: snow whole above about 4300 m (a winter with fresh snow; in
+  most Novembers it lies some hundred metres higher), off walls steeper than about 47 degrees. Ribs and gullies finer than
+  30 m are ours (`ribs`), in the colours and slopes only. All of it is a rule, not a satellite picture.
 - **Drawn after the sky at the sky's own depth** (himalaya.js): always behind the near world, not cut by the camera's 80 km
   limit, no depth fighting. The triangles are stored far to near, so near land covers far land.
-- **The hills** (the baked land's edge to 30 km): Bhaktapur's own surroundings at their real height, turning into the range's
-  1.5 times from 15 to 27 km. The baked land's edge is flat at 1296 m and so is the real valley floor, so they join. Fields,
-  terraces, woods and towns are painted by rule from slope and height. 1200 x 121 points; farworld.js.
+- **The hills**: a ring from the baked land's edge to 30 km, left out to the north past 8.2 km where the range's own mesh stands
+  (`cut`). Both are laid out from the middle of the baked land; farworld.js moves the range there. (Before, the two were 555 m apart
+  and sky showed through where they met.)
+- **Clearer than measured** (himalaya.js `CLEAR`): the far land gets 66 % (hills) to 50 % (range) of the air's haze, the crisp air
+  after rain. The near scenery keeps all of it, and there is no step between them (2 to 9 km).
 - **The baked sun shadows** are for the game's own time (Nov 20, 2:15 PM) and fade out when the sun is moved.
-- **Clouds** keep out of the bearings where the range stands (clouds.js `range`), past 12.5 km.
-- The height file rounds sharp tips off: Dorje Lakpa reads 6771 m (6966), Gaurishankar 6909 m (7134).
+- **Clouds** keep out of the whole north side past 4.3 km (clouds.js `range`), so none hangs lower than the highest peak there.
+- **Steady**: standing still or at 40 m/s the range changes the same from frame to frame (the smoothing at edges, as on any edge).
 - **Credit** (the licence asks for it): in the game's help panel, checked by test/farworld.mjs.
 - Quick pictures: `tools/headless/far_view.mjs`.
 

@@ -49,24 +49,27 @@ const { rim } = fw, { H, NA, NR, S } = rim;
 {
   const P = makeTrack().points, top = P.reduce((a, b) => (b.h > a.h ? b : a)), eye = top.h - BASE + 1.2;
   // the peaks a driver sees looking north to north-east: each mesh point's angle from the eye, in steps of a degree of bearing
-  const peak = new Map(), hill = new Map(), put = (m, x, y, h) => { const a = Math.round(Math.atan2(x - top.x, y - top.y) * 180 / Math.PI), e = Math.atan2(h - eye, Math.hypot(x - top.x, y - top.y)); if (a >= -65 && a <= 40 && !(m.get(a) >= e)) m.set(a, e); };
-  for (let k = 0; k < hima.pos.length; k += 3) put(peak, hima.pos[k], -hima.pos[k + 2], hima.pos[k + 1]);
-  for (let v = 0; v < NA * NR; v++) if (S[v] > 200) put(hill, rim.XY[v * 2], rim.XY[v * 2 + 1], H[v]);
+  const peak = new Map(), hill = new Map(), put = (m, x, y, h) => { const a = Math.round(Math.atan2(x - top.x, y - top.y) * 180 / Math.PI), e = Math.atan2(h - eye, Math.hypot(x - top.x, y - top.y)); if (a >= -80 && a <= 65 && !(m.get(a) >= e)) m.set(a, e); };
+  for (let k = 0; k < hima.pos.length; k += 3) put(peak, hima.pos[k] + rim.cx, -hima.pos[k + 2] + rim.cy, hima.pos[k + 1]);
+  for (let v = 0; v < NA * NR; v++) if (S[v] > 200 && Math.hypot(rim.XY[v * 2] - rim.cx, rim.XY[v * 2 + 1] - rim.cy) < hills.cut[0]) put(hill, rim.XY[v * 2], rim.XY[v * 2 + 1], H[v]);
   const over = [...peak].filter(([a, e]) => e > hill.get(a)).length / peak.size, himaA = Math.max(...peak.values()), rimA = Math.max(...hill.values());
   const deg = (r) => (r * 180 / Math.PI).toFixed(1);
-  check('the snow peaks stand well over the northern hills', himaA > rimA + 2 * Math.PI / 180 && over > 0.9, `peaks up to ${deg(himaA)} degrees, the hills at most ${deg(rimA)}; the range shows over them in ${(100 * over).toFixed(0)} % of the view from west-north-west to north-east`);
+  check('the snow peaks stand well over the northern hills', himaA > rimA + 2 * Math.PI / 180 && over > 0.85, `peaks up to ${deg(himaA)} degrees, the hills at most ${deg(rimA)}; the range shows over them in ${(100 * over).toFixed(0)} % of the view from west to east-north-east`);
 }
 // 3b. it is the real range: the great peaks stand where they do from Bhaktapur, at the height file's own height (it rounds the sharpest tips off by up to 200 m; raised 1.5 times, over the Earth's curve)
 {
-  const PEAKS = [['Langtang Lirung', 28.2561, 85.5172, 7216], ['Dorje Lakpa', 28.1742, 85.7794, 6771], ['Gaurishankar', 27.9561, 86.3367, 6909]], rad = Math.PI / 180, D = [];
-  for (const [name, la, lo, h] of PEAKS) {
-    const n = (la - 27.672) * 110850, e = (lo - 85.428) * 111320 * Math.cos(27.95 * rad), r = Math.hypot(n, e), want = (h - 1300 - r * r / 2 / 6371000 * 0.87) * info.raise_, az = Math.atan2(e, n) - info.turn * rad;
-    let got = -1e9; for (let k = 0; k < hima.pos.length; k += 3) { const q = Math.hypot(hima.pos[k], hima.pos[k + 2]); if (Math.abs(Math.atan2(hima.pos[k], -hima.pos[k + 2]) - az) * r < 1500 && Math.abs(q - r) < 2500) got = Math.max(got, hima.pos[k + 1]); }
-    D.push([name, got / info.raise_ - want / info.raise_, r]);
+  // place.json: where it is looked at from (Helambu, in the valley under the range), how the map lies turned, and how
+  // heights are shaped (gentler close by, taller from 10 km out)
+  const P = info.place, rad = Math.PI / 180, D = [], ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const shape = (r) => (P.near[2] + (1 - P.near[2]) * ss(P.near[0], P.near[1], r)) * (1 + (P.raise[2] - 1) * ss(P.raise[0], P.raise[1], r));
+  for (const [name, la, lo, h] of [['Langtang Lirung', 28.2567, 85.5169, 7216], ['Dorje Lakpa', 28.1756, 85.7783, 6771]]) {
+    const n = (la - P.lat) * 110850, e = (lo - P.lon) * 111320 * Math.cos(28.15 * rad), r = Math.hypot(n, e), az = Math.atan2(e, n) - P.turn * rad, want = (h - P.floor - r * r / 2 / 6371000 * 0.87) * shape(r);
+    let got = -1e9; for (let k = 0; k < hima.pos.length; k += 3) { const q = Math.hypot(hima.pos[k], hima.pos[k + 2]); if (Math.abs(Math.atan2(hima.pos[k], -hima.pos[k + 2]) - az) * r < 700 && Math.abs(q - r) < 1500) got = Math.max(got, hima.pos[k + 1]); }
+    D.push([name, (got - want) / shape(r), r, Math.atan2(want, r) / rad]);
   }
-  check('the peaks are the real ones, in their real places', D.every((d) => Math.abs(d[1]) < 80), D.map((d) => `${d[0]} ${(d[2] / 1000).toFixed(0)} km away, ${d[1].toFixed(0)} m off its height`).join('; '));
+  check('the peaks are the real ones, in their real places', D.every((d) => Math.abs(d[1]) < 90), D.map((d) => `${d[0]} ${(d[2] / 1000).toFixed(0)} km away and ${d[3].toFixed(0)} degrees up, ${d[1].toFixed(0)} m off the height file`).join('; '));
   let bad = 0; const last = info.points; for (const i of hima.idx) if (i >= last) bad++;
-  check('the range is one light mesh', bad === 0 && info.triangles < 300000, `${info.triangles} triangles, ${bad} broken`);
+  check('the range is one light mesh', bad === 0 && info.triangles < 450000, `${info.triangles} triangles, ${bad} broken`);
   const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   check("the height files' makers are named in the game", page.includes('Copernicus WorldDEM-30') && page.includes('European Union and ESA'), 'in the help panel');
 }
@@ -114,8 +117,9 @@ const { rim } = fw, { H, NA, NR, S } = rim;
   const w = weatherMap(256); let n = 0; for (let k = 0; k < w.length; k += 4) if (w[k] / 255 > 1 - CLOUDS.coverage) n++;
   const share = n / (w.length / 4);
   check('the weather map holds as much cloud as asked', Math.abs(share - CLOUDS.coverage) < 0.02, `${(100 * share).toFixed(0)} % for ${(100 * CLOUDS.coverage).toFixed(0)} %`);
-  const low = Math.atan2(CLOUDS.base, CLOUDS.north[1]) * 180 / Math.PI;
-  check('no cloud hangs in front of the snow range', low > 9, `to the north the lowest cloud stands ${low.toFixed(1)} degrees up`);
+  const low = Math.atan2(CLOUDS.base, Math.max(CLOUDS.north[1], CLOUDS.range[1])) * 180 / Math.PI;
+  let high = 0; for (let k = 0; k < hima.pos.length; k += 3) high = Math.max(high, Math.atan2(hima.pos[k + 1], Math.hypot(hima.pos[k], hima.pos[k + 2])) * 180 / Math.PI);
+  check('no cloud hangs in front of the snow range', low > high, `to the north the lowest cloud stands ${low.toFixed(1)} degrees up, the highest peak ${high.toFixed(1)}`);
   const src = fs.readFileSync(new URL('../clouds.js', import.meta.url), 'utf8');
   check('clouds are part of the sky, never drawn over a tree or a hill', !/scene\.add/.test(src) && /CLOUDS_MAIN/.test(src), 'traced into a sky map that the sky dome reads');
   // drifting, and changing shape, fast enough to see: 10 m/s at 1.7 km up is a third of a degree a second overhead
