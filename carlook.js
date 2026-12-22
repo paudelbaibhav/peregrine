@@ -48,19 +48,20 @@ float clNoise( vec3 p ) {
 export function createCarLook() {
   const U = {   // shared by every car material
     uCarInv: { value: new THREE.Matrix4() },
+    uBodyInv: { value: new THREE.Matrix4() },                 // (the dirt stays on its panel when the body leans on its springs)
     uDirt: { value: new THREE.Vector4(0, 0, 0, 0) },        // low, arch, rear, wet
     uDirtCol: { value: new THREE.Color(0.58, 0.5, 0.4) },
     uDrops: { value: new THREE.Vector2(0, 0) },              // water drops left on the paint: low panels, upper body
     uDropShift: { value: new THREE.Vector2(0, 0) },          // how far the beads have been blown back (m): low, upper
   };
   const discs = [];
-  let patch = null;
+  let patch = null, bodyNode = null;
   function patchMaterial(m, kind, extra = {}) {
     const before = m.onBeforeCompile;
     m.onBeforeCompile = (sh, r) => {
       (before && before !== THREE.Material.prototype.onBeforeCompile ? before : THREE.Material.prototype.onBeforeCompile).call(m, sh, r);
       Object.assign(sh.uniforms, U, extra);
-      sh.vertexShader = 'uniform mat4 uCarInv;\nvarying vec3 vCarP;\n' + (kind === 'tyre' ? 'uniform vec3 uWheelC; uniform float uWheelR, uSag, uBulge;\n' : '') + sh.vertexShader;
+      sh.vertexShader = 'uniform mat4 uCarInv, uBodyInv;\nvarying vec3 vCarP;\n' + (kind === 'tyre' ? 'uniform vec3 uWheelC; uniform float uWheelR, uSag, uBulge;\n' : '') + sh.vertexShader;
       let flat = '';
       if (kind === 'tyre') flat = `
         {   // flatten the bottom where the tyre meets the road, bulge the sidewall a little (world space)
@@ -77,7 +78,7 @@ export function createCarLook() {
           }
         }`;
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + flat)
-        .replace('#include <project_vertex>', '#include <project_vertex>\n vCarP = ( uCarInv * modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+        .replace('#include <project_vertex>', '#include <project_vertex>\n vCarP = ( ' + (kind === 'body' ? 'uBodyInv' : 'uCarInv') + ' * modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
       sh.fragmentShader = 'uniform vec4 uDirt; uniform vec3 uDirtCol; uniform vec2 uDrops, uDropShift;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + NOISE + '\n' + sh.fragmentShader;
       const dirt = kind === 'disc' ? '' : `
         ${kind === 'body' ? `diffuseColor.rgb *= mix( ${LOOK.lowAO.toFixed(2)}, 1.0, smoothstep( 0.14, 0.5, vCarP.y ) );   // less sky reaches the low panels (the baked grey gradient car artists add)` : ''}
@@ -127,7 +128,7 @@ export function createCarLook() {
   function buildScreen(glass) {
     const geo = glass.geometry; geo.computeBoundingBox();
     const tmp = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-    const base = new THREE.Vector3(0.73, 0.94, 0), top = new THREE.Vector3(0.08, 1.39, 0);
+    const base = new THREE.Vector3(...SCREEN.base), top = new THREE.Vector3(...SCREEN.top);
     const t = top.clone().sub(base).normalize(), n = new THREE.Vector3(t.y, -t.x, 0);   // out of the glass: forward and up
     const NS = 12, NU = 13, pts = [], nrm = [], ray = new THREE.Raycaster();
     for (let i = 0; i <= NS; i++) for (let j = 0; j <= NU; j++) {
@@ -213,7 +214,7 @@ export function createCarLook() {
   }
   // model: the car (main.js); faces +X, wheel bottoms at y = 0
   function attach(model) {
-    const done = new Map();
+    const done = new Map(); bodyNode = model.getObjectByName('Car_Body') || model;
     model.traverse((o) => {
       if (!o.isMesh) return;
       if (o.name === 'Sabre_Glass_Windscreen' && !screenFx) buildScreen(o);
@@ -230,7 +231,7 @@ export function createCarLook() {
         const m = o.material.clone(), g = { value: 0 };
         patchMaterial(m, 'disc', { uGlow: g });
         o.material = m; discs[wheel] = g;
-      } else if (/Paint|BlackPlastic|Liner|Rim|GlossBlack|Plate/.test(name)) {
+      } else if (/Paint|BlackPlastic|Liner|Rim|GlossBlack|Plate|Kit/.test(name)) {
         if (!done.has(o.material)) { patchMaterial(o.material, /Rim/.test(name) ? 'rim' : 'body'); done.set(o.material, true); }
       }
     });
@@ -248,7 +249,7 @@ export function createCarLook() {
   function update(model, body, discT, air = 0, screen = null) {
     if (!model) return;
     model.updateMatrixWorld();
-    U.uCarInv.value.copy(model.matrixWorld).invert();
+    U.uCarInv.value.copy(model.matrixWorld).invert(); U.uBodyInv.value.copy((bodyNode || model).matrixWorld).invert();
     U.uDirt.value.set(body.dirtLow, body.dirtArch, body.dirtRear, body.wet);
     U.uDirtCol.value.setRGB(body.dirtCol[0], body.dirtCol[1], body.dirtCol[2]);
     U.uDrops.value.set(body.dropsLow || 0, body.dropsHigh || 0);

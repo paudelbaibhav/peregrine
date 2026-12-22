@@ -7,6 +7,7 @@ import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node
 register('./hooks.mjs', import.meta.url);
 export const ROOT = process.env.GAME || path.resolve(import.meta.dirname, '../..');
 const req = createRequire((process.env.GLENV || ROOT) + '/x.js'), createGL = req('gl'), napi = req('@napi-rs/canvas');
+globalThis.Path2D ??= napi.Path2D;   // (the car's map screen)
 const CACHE = '/tmp/imgcache'; fs.mkdirSync(CACHE, { recursive: true });
 let nd = 0;
 export function decode(buf) {

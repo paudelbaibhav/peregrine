@@ -61,6 +61,7 @@ import { QUALITY, pickQuality, nextQuality, makeAdapter } from './quality.js';
 import { createBench } from './bench.js';
 import { setDrawOrder } from './draworder.js';
 import { joinCar } from './carjoin.js';
+import { createCarView } from './carview.js';
 import { splitMesh, watchShadows, meshCopies, nearShadow } from './cull.js';
 import { createSound } from './sound/sound.js';
 
@@ -68,9 +69,9 @@ const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the 
 
 // ---------- renderer, sky, light (light.js: the sun for Bhaktapur at the chosen time, the sky, the haze) ----------
 const params = new URLSearchParams(location.search);
-// The car: the Sabre WRS, all-wheel drive (cars/sabre_wrs.js, model sabre_wrs_v1.glb). A car picker comes later;
+// The car: the Sabre WRS, all-wheel drive (cars/sabre_wrs.js, model sabre_wrs_v2.glb, built by tools/car_sabre2). A car picker comes later;
 // the old roadster (cars/mx5_nd2.js, car_v3.glb) stays in the physics checks but is not loaded.
-const SPEC = SABRE_WRS, CAR_MODEL = './sabre_wrs_v1.glb';
+const SPEC = SABRE_WRS, CAR_MODEL = './sabre_wrs_v2.glb';
 const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
 // step 13: the quality setting (quality.js): what is fixed at load comes from it; while driving only the resolution moves
 const QNAME = pickQuality(params), QP = QUALITY[QNAME];
@@ -416,6 +417,7 @@ function setPass(pass) {           // '' normal, 'nosun' the sun switched off, '
 if (params.get('pass')) setPass(params.get('pass'));
 window.__setPass = setPass;
 let model = null, body = null, coverFor = 0;
+const carView = createCarView({ car, spec: SPEC, track, light, reflections, params });
 const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 
 new GLTFLoader().load(CAR_MODEL, (gltf) => {
@@ -424,6 +426,7 @@ new GLTFLoader().load(CAR_MODEL, (gltf) => {
   joinCar(model);                    // 222 pieces -> about 60 (carjoin.js)
   oneGo(model); model.traverse((o) => { if (o.isMesh) nearShadow(o); });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
+  carView.attach(model);             // what moves and glows in it: wheel, lever, pedals, meters, lamps, mirrors (carview.js)
   if (post) post.attachCar(model);   // the car mask: motion blur keeps the car sharp
   if (ssao) { const glass = []; model.traverse((o) => { if (seeThrough(o)) glass.push(o); }); ssao.addSkip(glass); }   // (the corner shading looks through it too)
   if (FX) carLook.attach(model);      // the patch under the car, flat tyre bottoms, dirt, wet, brake glow
@@ -621,6 +624,7 @@ function drawFrame() {
     if (parts) { parts.setTarget({ depth: null, width: 1, height: 1, softOn: false }); renderer.autoClear = false; renderer.render(parts.scene, camera); renderer.autoClear = true; }
   }
   if (reflections) { reflections.updateCar(); reflections.updateWater(camera); }
+  carView.drawMirrors(camera, (camMode === 'cockpit' || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene);   // one mirror a frame, for the next one
   if (coverFor > 0 && --coverFor === 0) document.getElementById('loading').remove();
 }
 
@@ -736,6 +740,7 @@ function frame(now) {
   if (VIEW) {                                   // snapshot: everything still, camera at the view's spot
     capture(car, pose);
     placeModel(1);
+    carView.update(0.1, { input: VIEW.input, steer: pose.steer, crashed: false, inside: !!VIEW.inside });   // (VIEW.inside: the driver's eye, with the mirrors and screens)
     camera.position.set(...VIEW.cam.pos); camera.fov = VIEW.cam.fov; camera.updateProjectionMatrix();
     camera.lookAt(...VIEW.cam.target);
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
@@ -780,6 +785,7 @@ function frame(now) {
   }
   blend(poseA, capture(car, poseB), acc / PHYSICS_DT, pose);   // the car at this frame's exact moment
   placeModel(dt);
+  carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: camMode === 'cockpit' });
   moveCamera(dt);
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   TREE_WIND.pgWindT.value = now / 1000;

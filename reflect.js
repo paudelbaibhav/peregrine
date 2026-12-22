@@ -94,6 +94,15 @@ export function createReflections({ renderer, scene, light }) {
     for (const o of cheap.show) o.visible = false;
   }
 
+  // ---------- the car's mirrors (carview.js): the road behind, the car in it, trees as flat cards as in the paint
+  function behind(cam, target) {
+    for (const o of cheap.show) o.visible = true;
+    const off = [...skip, ...cheap.hide, ...leftOut(cam)].filter((o) => o.visible); for (const o of off) o.visible = false;
+    const sh = renderer.shadowMap.autoUpdate, ao = wlUniforms.wlAOOn.value, prev = renderer.getRenderTarget(); renderer.shadowMap.autoUpdate = false; wlUniforms.wlAOOn.value = 0;
+    renderer.setRenderTarget(target); renderer.render(scene, cam); renderer.setRenderTarget(prev);
+    renderer.shadowMap.autoUpdate = sh; wlUniforms.wlAOOn.value = ao; for (const o of off) o.visible = true; for (const o of cheap.show) o.visible = false;
+  }
+
   // ---------- the river
   let waterRT = null, waterCam = null, waterAt = null, waterMat = null;
   function attachWater(material, at) {
@@ -128,5 +137,5 @@ export function createReflections({ renderer, scene, light }) {
     if (before) before(waterAt);
     captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => waterCam.update(renderer, scene));
   }
-  return { attachCar, updateCar, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT };
+  return { attachCar, updateCar, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT };
 }

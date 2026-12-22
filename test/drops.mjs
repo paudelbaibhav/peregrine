@@ -18,9 +18,9 @@ const rng = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }
 // 2. A parked car's windscreen: small drops stay, big ones run down (Hooshanginejad & Lee 2022)
 {
-  const sm = dropForces(5 * uL, DROPS.glass, parkedScreen, 0), big = dropForces(40 * uL, DROPS.glass, parkedScreen, 0);
+  const sm = dropForces(5 * uL, DROPS.glass, parkedScreen, 0), big = dropForces(50 * uL, DROPS.glass, parkedScreen, 0);
   check('drops: parked, small drops stay on the windscreen and big ones run down', !sm.moves && big.moves && big.fa < 0,
-    `a 5 uL drop is held (${(sm.f * 1e6).toFixed(0)} uN of gravity against ${(sm.hold * 1e6).toFixed(0)} uN of hold); a 40 uL drop runs down (${(big.f * 1e6).toFixed(0)} against ${(big.hold * 1e6).toFixed(0)} uN)`);
+    `a 5 uL drop is held (${(sm.f * 1e6).toFixed(0)} uN of gravity against ${(sm.hold * 1e6).toFixed(0)} uN of hold); a 50 uL drop runs down (${(big.f * 1e6).toFixed(0)} against ${(big.hold * 1e6).toFixed(0)} uN)`);
 }
 // 3. Driving: drops hold at town speed and are pushed up the glass at speed, the top of the screen first (fast air there),
 // the base last (slow air at the base of a windscreen)
@@ -41,14 +41,14 @@ const rng = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }
 // 5. Drops that touch merge into one, keeping the water; the merged drop is heavy enough to run as a stream
 {
-  const list = [{ s: 0.3, u: 0, vol: 18 * uL }, { s: 0.3, u: 0.003, vol: 18 * uL }];
+  const list = [{ s: 0.3, u: 0, vol: 25 * uL }, { s: 0.3, u: 0.003, vol: 25 * uL }];
   const before = list.reduce((m, d) => m + d.vol, 0);
   mergeDrops(list, DROPS.glass);
   const left = list.filter((d) => d.vol > 0);
   const runs = dropForces(left[0].vol, DROPS.glass, parkedScreen, 0).moves;
-  const alone = dropForces(18 * uL, DROPS.glass, parkedScreen, 0).moves;
+  const alone = dropForces(25 * uL, DROPS.glass, parkedScreen, 0).moves;
   check('drops: touching drops merge and run down', left.length === 1 && Math.abs(left[0].vol - before) < 1e-15 && runs && !alone,
-    `two 18 uL drops 3 mm apart become one of ${(left[0].vol / uL).toFixed(0)} uL; each alone holds, together they run down`);
+    `two 25 uL drops 3 mm apart become one of ${(left[0].vol / uL).toFixed(0)} uL; each alone holds, together they run down`);
 }
 // 6. Drying: a 5 uL drop takes tens of minutes in still air and a few minutes in fast air (Hu & Larson; Ranz-Marshall)
 {

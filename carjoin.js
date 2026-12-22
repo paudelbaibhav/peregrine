@@ -4,14 +4,15 @@
 // Kept apart: see-through parts (three.js draws those far to near, piece by piece), and the parts others look for by name.
 import * as THREE from 'three';
 
-const MOVES = /^(Car_Body|Wheel_(FL|FR|RL|RR)(_(Spin|Steer))?)$/;     // main.js and post.js move or read these nodes
+// main.js, post.js and carview.js move or read these nodes
+const MOVES = /^(Car_Body|Wheel_(FL|FR|RL|RR)(_(Spin|Steer))?|Steer_Wheel|Gear_(Lever|Boot)|Handbrake|Pedal_(Clutch|Brake|Throttle)|Needle_(Rpm|Speed))$/;
 const NAMED = /Exhaust|Windscreen/;                                    // main.js (smoke), carlook.js (drops on the glass)
 
 export function joinCar(model) {
   model.updateMatrixWorld(true);
   const groups = new Map();
   model.traverse((o) => {
-    if (!o.isMesh || Array.isArray(o.material) || o.material.transparent || NAMED.test(o.name) || o.isSkinnedMesh || o.children.length) return;
+    if (!o.isMesh || Array.isArray(o.material) || o.material.transparent || NAMED.test(o.name) || MOVES.test(o.name) || o.isSkinnedMesh || o.children.length) return;
     let home = o.parent; while (home !== model && !MOVES.test(home.name)) { if (NAMED.test(home.name)) return; home = home.parent; }
     const k = home.uuid + '|' + o.material.uuid; (groups.get(k) || groups.set(k, { home, material: o.material, list: [] }).get(k)).list.push(o);
   });
