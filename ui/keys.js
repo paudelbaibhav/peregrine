@@ -14,12 +14,21 @@ export const LIST = [
     ['Camera lens', 'C', ''],
     ['Mini map', 'N', ''],
   ]],
+  ['The car', [
+    ['Turn signals, left and right', ', and .', 'left and right on the cross'],
+    ['Hazard lights', '/', 'view button'],
+    ['Lights: auto, low, side, off', 'I', 'up on the cross'],
+    ['High beam', 'Y', 'right stick, pressed'],
+    ['Horn', 'J', 'left stick, pressed'],
+    ['Wipers, washer', 'P, ;', 'down on the cross'],
+    ['Cabin light, fog lamps, windows', '1, 2, 3', ''],
+  ]],
   ['The game', [
-    ['Pause and settings', 'Esc or P', 'menu button'],
+    ['Pause and settings', 'Esc', 'menu button'],
     ['Timed lap, start and end', 'Enter', ''],
     ['Full screen', 'F', ''],
     ['Sound off or on, quieter, louder', 'U, −, =', ''],
-    ['Frame rate and driving details', 'I', ''],
+    ['Frame rate and driving details', '0', ''],
     ['Test lap that measures the game', 'L', ''],
   ]],
 ];

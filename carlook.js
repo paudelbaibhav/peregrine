@@ -11,17 +11,20 @@
 import * as THREE from 'three';
 import { glowOf } from './carfx.js';
 import { SCREEN, dropShape, DROPS } from './waterdrops.js';
+import { CAR } from './car.js';
+
+const W = CAR.look.wheel, REAR = CAR.look.rear, PATCH = CAR.look.patch, gl = (x) => (Number.isInteger(x) ? x + '.0' : String(x));     // the car's own measures (its file in cars/)
 
 export const LOOK = { lowAO: 0.6, patch: 0.68, spot: 0.88, sag: 0.016, bulge: 0.35, dirt: 0.9, wetDark: 0.3, wetGloss: 0.65, glow: 9,
   flake: [0.0005, 0.0035, 850, 0.30] };   // seen fully / not at all (metres a pixel), flakes a metre, tilt
 
-function patchTexture(W = 128, H = 256, wheel = { x: 1.336, z: 0.78 }, size = { x: 5.0, z: 2.3 }) {
+function patchTexture(NW = 128, H = 256, wheel = CAR.look.wheel, size = PATCH) {
   // the car seen from below: long axis down the texture. Dark core under the floor, soft falloff past the sills,
   // a darker oval under each tyre (the contact)
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d'), img = g.createImageData(W, H);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const x = ((j + 0.5) / H - 0.5) * size.x, z = ((i + 0.5) / W - 0.5) * size.z;     // metres, car frame
+  const c = document.createElement('canvas'); c.width = NW; c.height = H;
+  const g = c.getContext('2d'), img = g.createImageData(NW, H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < NW; i++) {
+    const x = ((j + 0.5) / H - 0.5) * size.x, z = ((i + 0.5) / NW - 0.5) * size.z;     // metres, car frame
     const bx = Math.max(0, Math.abs(x) - 1.75), bz = Math.max(0, Math.abs(z) - 0.62);
     const floor = Math.exp(-((bx / 0.45) ** 2) - ((bz / 0.22) ** 2));
     let spot = 0;
@@ -30,7 +33,7 @@ function patchTexture(W = 128, H = 256, wheel = { x: 1.336, z: 0.78 }, size = { 
       spot = Math.max(spot, Math.exp(-(dx * dx + dz * dz)));
     }
     const dark = Math.min(1, floor * LOOK.patch + spot * LOOK.spot);
-    const v = Math.round(255 * (1 - dark)), k = (j * W + i) * 4;
+    const v = Math.round(255 * (1 - dark)), k = (j * NW + i) * 4;
     img.data[k] = img.data[k + 1] = img.data[k + 2] = v; img.data[k + 3] = 255;
   }
   g.putImageData(img, 0, 0);
@@ -93,10 +96,10 @@ export function createCarLook() {
           float low = 1.0 - smoothstep( 0.22, ${kind === 'tyre' ? '0.9' : '0.78'}, vCarP.y );
           float arch = 0.0;
           for ( int i = 0; i < 4; i ++ ) {
-            vec3 w = vec3( i < 2 ? 1.336 : - 1.336, 0.33, ( i == 0 || i == 2 ) ? 0.78 : - 0.78 );
+            vec3 w = vec3( i < 2 ? ${gl(W.x)} : - ${gl(W.x)}, ${gl(W.r)}, ( i == 0 || i == 2 ) ? ${gl(W.z)} : - ${gl(W.z)} );
             arch = max( arch, 1.0 - smoothstep( 0.32, 0.75, length( vCarP.xy - w.xy ) ) );
           }
-          float rear = smoothstep( - 1.5, - 2.35, vCarP.x ) * ( 1.0 - smoothstep( 0.4, 1.1, vCarP.y ) );
+          float rear = smoothstep( - ${gl(REAR[0])}, - ${gl(REAR[1])}, vCarP.x ) * ( 1.0 - smoothstep( 0.4, 1.1, vCarP.y ) );
           float n = clNoise( vCarP * 7.0 ) * 0.6 + clNoise( vCarP * 23.0 ) * 0.4;
           float d = clamp( low * uDirt.x + arch * uDirt.y + rear * uDirt.z, 0.0, 1.0 );
           d = smoothstep( 0.0, 1.0, d * ( 0.55 + 0.9 * n ) ) * ${LOOK.dirt.toFixed(2)};
@@ -252,7 +255,7 @@ export function createCarLook() {
       }
     });
     // the patch under the car, lying on the road with the car (it tilts with the ground like the model's root)
-    const geo = new THREE.PlaneGeometry(2.3, 5.0); geo.rotateX(-Math.PI / 2); geo.rotateY(Math.PI / 2);
+    const geo = new THREE.PlaneGeometry(PATCH.z, PATCH.x); geo.rotateX(-Math.PI / 2); geo.rotateY(Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({ map: patchTexture(), transparent: true, depthWrite: false, toneMapped: false, fog: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
       blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });

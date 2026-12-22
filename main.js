@@ -1,10 +1,11 @@
 // The browser side: draws the track and the car, reads the keys, runs physics.js on track.js, moves the camera.
-// No physics lives here. The car's numbers live in cars/sabre_wrs.js (the Sabre WRS, the game's car).
+// No physics lives here, and nothing that belongs to one world or one car: those are picked by world.js (worlds/) and car.js (cars/).
 import * as THREE from 'three';
 import './specaa.js';            // specular anti-aliasing on every standard material (Dec 21: the shimmer fix)
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { SABRE_WRS } from './cars/sabre_wrs.js';
+import { CAR, SPEC } from './car.js';     // which car and setup this is (cars/): ?car= ?setup=
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
+import { WORLD } from './world.js';      // which world this is (worlds/): ?world=
 import { makeTrack, trackStep, placeOnGrid, resetCar, START_FINISH_AT } from './track.js';
 import { cgHeightAt, isGhost, createWatch, stepWatch, CRASH } from './crash.js';
 import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
@@ -66,7 +67,7 @@ import { splitMesh, watchShadows, meshCopies, nearShadow } from './cull.js';
 import { createSound } from './sound/sound.js';
 import { loadStep } from './ui/loading.js';
 import { createSettings } from './ui/settings.js';
-import { fromKeys, together, createPad, createRumble, rumbleOf, IDLE, DRIVE_KEYS, PAD_KEYS } from './ui/controls.js';
+import { fromKeys, together, createPad, createRumble, rumbleOf, IDLE, DRIVE_KEYS, PAD_KEYS, PAD_HELD } from './ui/controls.js';
 import { createMenu } from './ui/menu.js';
 import { createDash } from './ui/dash.js';
 import { createLapHud, lapWords } from './ui/racehud.js';
@@ -75,9 +76,7 @@ const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the 
 
 // ---------- renderer, sky, light (light.js: the sun for Bhaktapur at the chosen time, the sky, the haze) ----------
 const params = new URLSearchParams(location.search);
-// The car: the Sabre WRS, all-wheel drive (cars/sabre_wrs.js, model sabre_wrs_v2.glb, built by tools/car_sabre2). A car picker comes later;
-// the old roadster (cars/mx5_nd2.js, car_v3.glb) stays in the physics checks but is not loaded.
-const SPEC = SABRE_WRS, CAR_MODEL = './sabre_wrs_v2.glb';
+const CAR_MODEL = CAR.look.model;
 const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
 // step 13: the quality setting (quality.js): what is fixed at load comes from it; while driving only the resolution moves
 const QNAME = pickQuality(params), QP = QUALITY[QNAME];
@@ -107,7 +106,7 @@ loadStep('land');
 // ---------- track v1 in grey (track.js = the shape and the physics of the ground, trackmesh.js = its grey geometry) ----------
 const track = makeTrack();
 // layer 3: the land made in Blender (terrain/, from the Peregrine Terrain add-on); ?terrain=grey shows the old grey hills
-const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain('./terrain/', { renderer });
+const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain(WORLD.files.land, { renderer });
 const world = buildTrackMesh(track, { land: !baked });          // (the grey hills only where they show)
 if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
@@ -119,7 +118,7 @@ if (baked) track.ground = baked.ground;
 // past the edges (fill.js places them, fillmesh.js builds them); ?fill=off leaves them out. Planned now: no tree grows in them.
 const fillPlan = baked && params.get('fill') !== 'off' ? planFill(track) : null;
 if (baked) loadStep('hills');
-const farWorld = baked && params.get('far') !== 'old' ? buildFarWorld({ meta: baked.meta, heightAt: baked.heightAt, BASE, ...await loadFarLand('./far/', { renderer }) }) : null;
+const farWorld = baked && WORLD.files.far && params.get('far') !== 'old' ? buildFarWorld({ meta: baked.meta, heightAt: baked.heightAt, BASE, ...await loadFarLand(WORLD.files.far, { renderer }) }) : null;
 if (farWorld) scene.add(farWorld.group);
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
 // layer 6: the city's Newari houses (houses/, made in Blender), standing on the city's wall line; ?houses=off shows the old walls
@@ -166,7 +165,7 @@ const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? 
 // edge and the river's bank (edgekit.js, edgekitmat.js); ?kit=off leaves them out
 loadStep('edges');
 const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKit({ scene, camera, track, renderer,
-  wet: (() => { const M = way.M, f = way.frame.at(way.W.fall.u); return { a: [M.x, -M.y, 210, way.level - BASE], b: [f.x, -f.y, 30, way.reachTop - BASE + 1] }; })(),
+  wet: !track.river ? null : (() => { const M = way.M, f = way.frame.at(way.W.fall.u); return { a: [M.x, -M.y, 210, way.level - BASE], b: [f.x, -f.y, 30, way.reachTop - BASE + 1] }; })(),
   water: params.get('water') !== 'grey' ? way.waterOver : null,
   extra: (rocks, height) => [...(params.get('water') !== 'grey' ? waterRocks(track, rocks, height, way) : []), ...mountainRocks(track, rocks, height)] }) : null;
 // Dec 21: the mountain road's rock walls (rockwall.js), and the landslide's rolling stones
@@ -185,7 +184,7 @@ const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlan
 // layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js); the spray from the
 // tyres is now an effect (carfx.js, particles.js); ?water=grey shows the old grey ribbon
 loadStep('river');
-const water = ROAD5 && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt, renderer }) : null;
+const water = ROAD5 && track.river && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt, renderer }) : null;
 window.__water = water;
 // the old wooden bridge at the crossing, half drowned (waterbridge.js): only looks, the car drives on the road as before
 const bridge = water && params.get('bridge') === 'on' ? await loadBridge({ scene, track }) : null;   // (Dec 21: gone, his call; ?bridge=on shows it)
@@ -318,7 +317,7 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
 const GAME_KEYS = ['KeyL', 'KeyK', 'KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'KeyU', 'Minus', 'Equal', 'Enter', 'ShiftLeft',
-  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace', 'KeyI', 'KeyP', 'ShiftRight', 'NumpadEnter'];
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace', 'Digit0', 'ShiftRight', 'NumpadEnter'];
 const held = new Set(), pad = createPad(() => (navigator.getGamepads ? navigator.getGamepads() : [])), rumble = createRumble();
 let padNow = pad.read(), details = !!kept.details, shaking = kept.shaking !== false;
 let bench = null;     // made below, before the first frame (bench.js)
@@ -330,7 +329,7 @@ addEventListener('keydown', (e) => {
   if (GAME_KEYS.includes(e.code) || (gameMode && (e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
   if (e.repeat) return;
   held.add(e.code);
-  if (e.code === 'KeyI') details = !details;         // the frame rate and what the car is doing, in words
+  if (e.code === 'Digit0') details = !details;         // the frame rate and what the car is doing, in words
   if (e.code === 'KeyR') pressedOnce.reset = true;   // R: back on the road behind, as a ghost for 2 s (crash.js)
   if (e.code === 'KeyQ') pressedOnce.up = true;
   if (e.code === 'KeyE') pressedOnce.down = true;
@@ -401,11 +400,11 @@ const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FIN
 capture(car, pose); capture(car, poseA);
 // ---------- time lap mode (laps.js): Enter takes the car to the start line and starts the clock; Enter again ends it
 const laps = createLaps(track.length, START_FINISH_AT);
-const BEST_KEY = `peregrine.bestLap.track1.${SPEC.name || 'car'}`;
+const BEST_KEY = `peregrine.bestLap.${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}`;
 try { unpackBest(laps, localStorage.getItem(BEST_KEY)); } catch (e) { /* storage blocked */ }
 let lapGo = 0, lapResult = null; const wrongWay = createWrongWay();
 if (kept.gearbox) car.mode = kept.gearbox;
-car.dscOff = kept.stability === false;
+car.dscOff = kept.stability === false || !!(SPEC.setup && SPEC.setup.stability === false);
 // extra snapshot passes for the light eye (tools/light_eye.py): distance to every pixel, and the same view without sun
 const depthMat = new THREE.ShaderMaterial({ // distance from the camera in metres, log scale, packed into 24 bits
   vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -587,7 +586,7 @@ function moveCamera(dt) {
 
 // ---------- readout ----------
 const SURFACE_NAMES = { asphalt: 'asphalt', brick: 'brick paving', slabs: 'stone slabs', gravel: 'gravel', verge: 'off the road (loose verge)' };
-const SECTION_NAMES = { city: 'City', river: 'River crossing', mountain: 'Mountain' };
+const SECTION_NAMES = Object.fromEntries(WORLD.sections.map((x) => [x.name, x.label || x.name]));
 const $ = (id) => document.getElementById(id);
 const dash = SHOT ? null : createDash(), lapPaint = createLapHud($('laps')); let toast = null, words = null;
 const say = (id, text, was) => { if (text !== was) { $(id).textContent = text; $(id).style.display = text ? 'block' : 'none'; } return text; };
@@ -617,7 +616,7 @@ function hud(quiet) {        // quiet: nothing on the picture (the start screen,
 // ---------- mini map (minimap.js): round, top right, turns with the car; N shows or hides it ----------
 miniMap = SHOT || params.get('map') === 'off' ? null : createMiniMap(track, START_FINISH_AT);
 
-// ---------- frame-rate counter (I shows it): frames drawn per second, and the slowest frame in that second ----------
+// ---------- frame-rate counter (0 shows it): frames drawn per second, and the slowest frame in that second ----------
 let fpsText = '-- fps';
 const fpsMeter = { frames: 0, since: performance.now(), worst: 0 };
 function countFrame(now, dtMs) {
@@ -737,7 +736,7 @@ window.__fxCost = () => fxCost;
 
 // ---------- sound (sound/, SOUND_NOTES.md): the engine, the tyres, hits and the world, made while you drive; ?sound=off ----------
 const earDir = new THREE.Vector3();
-sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: SPEC, track, state: trackState, way, params, land: { pieces: fillPlan && fillPlan.pieces, houses, washing: propPlan && propPlan.washing, poles: propPlan && propPlan.poles, river: water && water.data }, note: (t) => { postNote.text = t; postNote.t = 2; },
+sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: SPEC, track, state: trackState, way: track.river ? way : null, params, land: { pieces: fillPlan && fillPlan.pieces, houses, washing: propPlan && propPlan.washing, poles: propPlan && propPlan.poles, river: water && water.data }, note: (t) => { postNote.text = t; postNote.t = 2; },
   world() {
     const p = camera.position, x = p.x, y = -p.z, z = p.y + BASE, w = windAt(wind, x, y, z), sim = envfx ? envfx.sim : {};
     camera.getWorldDirection(earDir);
@@ -748,7 +747,7 @@ sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: 
 window.__sound = sound;
 
 // ---------- the start screen, the pause menu (Esc) and what is kept (ui/) ----------
-const press = (code) => { for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })); };
+const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })), press = (code) => { key('keydown', code); key('keyup', code); }, padHeld = {};
 const now = () => ({ lens: camLens, blur: POST.blur.mode, grade: POST.grade, shafts: POST.shafts.on, smooth: POST.taa.on, gearbox: car.mode, stability: !car.dscOff, details, shaking });
 function keepSettings() { settings.watch(now()); }
 keepSettings();
@@ -833,6 +832,7 @@ function frame(now) {
   if (menu.paused) { pausedFrame(dt); requestAnimationFrame(frame); return; }
   if (padNow.lost && menu.driving) menu.open();                                          // the controller went away: wait for the player
   if (wasDriving && menu.driving) for (const b of padNow.pressed) if (PAD_KEYS[b]) press(PAD_KEYS[b]);  // a button does what its key does
+  for (const [b, code] of Object.entries(PAD_HELD)) { const on = menu.driving && padNow.on && padNow.down[b]; if (on !== !!padHeld[b]) { padHeld[b] = on; key(on ? 'keydown' : 'keyup', code); } }
   keepSettings();
   acc += dt;
   if (pressedOnce.lapMode) { pressedOnce.lapMode = false; toggleLapMode(); }

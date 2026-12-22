@@ -7,6 +7,7 @@
 // the car already hits (track.js), so driving is the same as with the old stand-in walls and what you hit is the
 // house you see. Coordinates as track.js: x east, y north (ground plane), heights in metres above sea level.
 import { SECTIONS } from './track.js';
+import { WORLD } from './world.js';
 import { computeSigns } from './signs.js';
 
 // Each third house has a brown roof, the other two red (his words, Dec 20: "one brown and two red").
@@ -23,7 +24,7 @@ export const SIGN_GAP = 2.5;
 // Rows of houses behind the street's own (no collision: the car can't reach them), so the city is a town and not
 // a film set: up to BACK.rows more rows, each across a narrow lane, fewer toward the city's ends.
 export const BACK = { rows: 3, lane: [1.2, 3.0] };
-export const SQUARE = { turns: ['T18 Temple square', 'T19 Temple square'], pad: 4, platform: 0.45, back: 2.2 };   // m into the city: no houses before `none`, all houses from `full` on
+export const SQUARE = { turns: WORLD.square, pad: 4, platform: 0.45, back: 2.2 };   // m into the city: no houses before `none`, all houses from `full` on
 const MAX_ENDGAP = 0.22;     // m: most a front may stand back from the wall line at its ends on a bend (invisible wall)
 const BACK_CLEAR = 1.2;      // m a house's back keeps from another street's wall line
 const MIN_DEPTH = 3.5;

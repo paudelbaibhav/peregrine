@@ -9,14 +9,14 @@ export const startHtml = ({ best = '', pad = false } = {}) => `<div class="start
 <p class="how">${pad ? '<b>Triggers</b> to go and stop <b>Left stick</b> to steer <b>Menu</b> for everything else' : '<b>W A S D</b> or the arrows to drive <b>Esc</b> for everything else'}</p>${best ? `<p class="best">Your best lap ${esc(best)}</p>` : ''}</div>`;
 export const listHtml = (title, rows, at) => `<div class="panel"><h2>${esc(title)}</h2><div class="rows" role="menu">${rows.map((r, i) =>
   `<button role="menuitem" data-i="${i}" class="${i === at ? 'at' : ''}"${i === at ? ' aria-current="true"' : ''}><span>${esc(r.label)}</span>${r.value ? `<span class="v">${r.change ? '<i data-by="-1">‹</i>' : ''}<em>${esc(r.value())}</em>${r.change ? '<i data-by="1">›</i>' : ''}</span>` : ''}</button>`).join('')}</div>${rows[at] && rows[at].note ? `<p class="note">${esc(rows[at].note)}</p>` : '<p class="note"></p>'}</div>`;
-export const keysHtml = () => `<div class="panel wide"><h2>Keys and controller</h2><div class="keys">${LIST.map(([head, rows]) => `<h3>${esc(head)}</h3>${rows.map(([w, k, p]) => `<div><span>${esc(w)}</span><b>${esc(k)}</b><span>${esc(p)}</span></div>`).join('')}`).join('')}</div><p class="note">Esc to go back</p></div>`;
+export const keysHtml = () => `<div class="panel wide two"><h2>Keys and controller</h2><div class="keys">${LIST.map(([head, rows]) => `<section><h3>${esc(head)}</h3>${rows.map(([w, k, p]) => `<div><span>${esc(w)}</span><b>${esc(k)}</b><span>${esc(p)}</span></div>`).join('')}</section>`).join('')}</div><p class="note">Esc to go back</p></div>`;
 export const textHtml = (title, html) => `<div class="panel wide"><h2>${esc(title)}</h2><div class="text">${html}</div><p class="note">Esc to go back</p></div>`;
 
 export function createMenu({ el, pages, titles, credits = '', on = {}, best = () => '', stickPress = 0.55 }) {
   let state = 'drive', page = null, at = 0, trail = [], pad = false, held = 0, wait = 0;
   const rows = () => (typeof pages[page] === 'function' ? pages[page]() : []);
   function show() {
-    el.className = state === 'drive' ? '' : state; el.style.display = state === 'drive' ? 'none' : 'block';
+    el.className = state === 'drive' ? '' : state === 'menu' && page === 'keys' ? 'menu full' : state; el.style.display = state === 'drive' ? 'none' : 'block';
     if (state === 'start') el.innerHTML = startHtml({ best: best(), pad });
     else if (state === 'menu') { const r = rows(); at = Math.max(0, Math.min(at, r.length - 1)); el.innerHTML = page === 'keys' ? keysHtml() : page === 'credits' ? textHtml('Credits', credits) : listHtml(titles[page] || page, r, at); }
   }
@@ -33,11 +33,11 @@ export function createMenu({ el, pages, titles, credits = '', on = {}, best = ()
     pick() { const r = rows()[at]; if (!r) return; if (r.page) M.to(r.page); else if (r.go) r.go(); else if (r.change) M.change(1); },
     // a key while the menu shows; true: the menu took it, the game must not see it
     key(code, repeat = false) {
-      if (state === 'drive') { if ((code === 'Escape' || code === 'KeyP') && !repeat) { M.open(); return true; } return false; }
-      if (state === 'start') { if (repeat || /^(Meta|Alt|Control|Caps|F\d)/.test(code)) return false; if (code === 'Escape' || code === 'KeyP') { M.open(); return true; } M.drive(); return code === 'Enter' || code === 'NumpadEnter'; }
+      if (state === 'drive') { if ((code === 'Escape') && !repeat) { M.open(); return true; } return false; }
+      if (state === 'start') { if (repeat || /^(Meta|Alt|Control|Caps|F\d)/.test(code)) return false; if (code === 'Escape') { M.open(); return true; } M.drive(); return code === 'Enter' || code === 'NumpadEnter'; }
       if (code === 'ArrowUp' || code === 'KeyW') M.move(-1); else if (code === 'ArrowDown' || code === 'KeyS') M.move(1);
       else if (code === 'ArrowLeft' || code === 'KeyA') M.change(-1); else if (code === 'ArrowRight' || code === 'KeyD') M.change(1);
-      else if (repeat) return true; else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') M.pick(); else if (code === 'Escape' || code === 'Backspace') M.back(); else if (code === 'KeyP') M.drive();
+      else if (repeat) return true; else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') M.pick(); else if (code === 'Escape' || code === 'Backspace') M.back();
       return code !== 'KeyF' && code !== 'F11';
     },
     // the controller while the menu shows: p from controls.js' read()

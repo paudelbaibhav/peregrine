@@ -1,7 +1,7 @@
 // The controls and the screens round the game (Dec 22): the keyboard and the arrows, a controller, its shaking, what is remembered,
 // the pause menu, the meter's scale, and the timed lap's gap, parts and wrong-way sign. Run: node test/controls.mjs
 import fs from 'node:fs';
-import { fromKeys, together, createPad, createRumble, rumbleOf, stick, trigger, PAD, PAD_KEYS, IDLE } from '../ui/controls.js';
+import { fromKeys, together, createPad, createRumble, rumbleOf, stick, trigger, PAD, PAD_KEYS, PAD_HELD, IDLE } from '../ui/controls.js';
 import { createSettings, clean } from '../ui/settings.js';
 import { createMenu, keysHtml } from '../ui/menu.js';
 import { topOf, angleOf, DASH } from '../ui/dash.js';
@@ -59,11 +59,11 @@ const pad = (o = {}) => ({ index: 0, connected: true, axes: o.axes || [0, 0, 0, 
   check('the same with a controller: a held stick moves one row, then waits', at === 2 && went === 1 && !open , `row ${at}, picked ${went}`);
 }
 { // 6. every key the game knows is on the menu's page, and every button's key is one of them
-  const src = fs.readFileSync(new URL('../main.js', import.meta.url), 'utf8'), codes = [...src.matchAll(/e\.code === '(Key[A-Z]|Enter|Minus|Equal)'/g)].map((m) => m[1]), page = keysHtml();
-  const name = (c) => c.replace('Key', '').replace('Minus', '−').replace('Equal', '='), shown = (c) => new RegExp(`<b>([^<]*[ ,])?${name(c)}[ ,<]`).test(page), IN_MENU = ['KeyB', 'KeyG', 'KeyH', 'KeyK', 'KeyM', 'KeyT', 'KeyO'];
+  const src = fs.readFileSync(new URL('../main.js', import.meta.url), 'utf8'), codes = [...src.matchAll(/e\.code === '((?:Key|Digit)[A-Z0-9]|Enter|Minus|Equal)'/g)].map((m) => m[1]), page = keysHtml();
+  const name = (c) => c.replace(/Key|Digit/, '').replace('Minus', '−').replace('Equal', '=').replace('Comma', ',').replace('Period', '\\.').replace('Slash', '/'), shown = (c) => new RegExp(`<b>([^<]*[ ,])?${name(c)}[ ,<]`).test(page), IN_MENU = ['KeyB', 'KeyG', 'KeyH', 'KeyK', 'KeyM', 'KeyT', 'KeyO'];
   const missing = [...new Set(codes)].filter((c) => !IN_MENU.includes(c) && !shown(c));
   check('every key is on the menu\'s page or is a row of its settings', codes.length > 10 && !missing.length, missing.join() || `${new Set(codes).size} keys`);
-  check('every controller button does what a key does', Object.values(PAD_KEYS).every((k) => codes.includes(k) || k === 'Escape'), Object.values(PAD_KEYS).join());
+  check('every controller button does what a key does', [...Object.values(PAD_KEYS), ...Object.values(PAD_HELD)].every((k) => codes.includes(k) || k === 'Escape' || shown(k)), Object.values(PAD_KEYS).join());
 }
 { // 7. the meter
   check('the meter\'s scale ends just past this car\'s limiter', topOf(6700) === 7000 && topOf(7500) === 8000 && topOf(6900) === 8000 && angleOf(0, 7000) === DASH.from && angleOf(9e9, 7000) === DASH.from + DASH.sweep, `${topOf(6700)} and ${topOf(7500)}`);

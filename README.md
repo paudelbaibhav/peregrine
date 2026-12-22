@@ -25,7 +25,7 @@ then open http://localhost:8000 in Chrome or Edge. No install or internet needed
 
 ## Keys and controller
 
-Press any key on the start screen and drive. **Esc** (or P) stops the game: settings, all keys, credits. Everything you change is remembered.
+Press any key on the start screen and drive. **Esc** stops the game: settings, all keys, credits. Everything you change is remembered.
 
 | | Keys | Controller (Xbox names) |
 |---|---|---|
@@ -36,8 +36,11 @@ Press any key on the start screen and drive. **Esc** (or P) stops the game: sett
 | Back on the road | R | Y |
 | Camera; lens | V; C | right bumper |
 | Timed lap, start and end | Enter | in the pause menu |
-| Pause and settings | Esc or P | menu button |
-| Full screen; mini map; frame rate and details | F; N; I | in the pause menu |
+| Signals, hazards | , . / | left, right on the cross; view |
+| Lights; high beam; horn | I; Y; J | up on the cross; right stick; left stick (pressed) |
+| Wipers, washer; cabin light, fog lamps, windows | P, ;; 1, 2, 3 | down on the cross |
+| Pause and settings | Esc | menu button |
+| Full screen; mini map; frame rate and details | F; N; 0 | in the pause menu |
 | Sound off or on, quieter, louder | U, -, = | in the pause menu |
 
 Also as keys: M gearbox, T stability control, G colours, B motion blur, H light shafts, K smoothing, O quality, L benchmark lap. A controller works as

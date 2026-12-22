@@ -2,9 +2,10 @@
 // Plain arrays, no Three.js, so the browser (main.js) and the snapshot tool (tools/snapshot.mjs) draw the
 // exact same geometry. Coordinates are Three.js style: x = east, y = up, z = -north (physics' y is -z here).
 // Heights are relative to BASE so the numbers stay small.
-import { EDGES } from './track.js';
+import { EDGES, START_FINISH_AT } from './track.js';
+import { WORLD } from './world.js';
 
-export const BASE = 1300; // m above sea level = 0 in the scene (the city's height)
+export const BASE = WORLD.base; // m above sea level = 0 in the scene (the city's height)
 
 // grey shades (0 black .. 1 white). Each surface gets its own grey so later layers know what to paint.
 export const SHADE = { asphalt: 0.34, stone: 0.52, gravel: 0.64, verge: 0.46, wall: 0.78, rail: 0.72, barrier: 0.70,
@@ -35,7 +36,7 @@ const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wa
 // ---------------------------------------------------------------- the river (springs inside the loop about 200 m above the ford, crosses the road only there)
 export function riverPath(track) {
   const F = track.points.filter((p) => p.ford);
-  const M = F[Math.floor(F.length / 2)];
+  const M = F[Math.floor(F.length / 2)]; if (!M) return { pts: [], ford: null };      // (a lap without a river)
   const hx = Math.cos(M.heading), hy = Math.sin(M.heading), lx = -hy, ly = hx; // left = inside the loop
   const pts = [];
   for (let u = -200; u <= 950; u += 10) {           // u > 0 downstream (outside the loop), metres from the ford
@@ -201,7 +202,7 @@ export function buildTrackMesh(track, opts = {}) {
   }
   // start/finish line
   {
-    const sf = part('start-line'), q = track.points[150], w = q.width / 2;
+    const sf = part('start-line'), q = track.points[START_FINISH_AT], w = q.width / 2;
     const c = Math.cos(q.heading), s = Math.sin(q.heading), nx = -s, ny = c;
     const corner = (a, d) => vert(sf, q.x + c * a + nx * d, roadH(q, d) - BASE + 0.03, -(q.y + s * a + ny * d), SHADE.line);
     const A = corner(-0.4, -w), B = corner(-0.4, w), Cc = corner(0.4, w), D = corner(0.4, -w);

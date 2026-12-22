@@ -118,3 +118,14 @@ export const SABRE_WRS = {
   // Top speed: Subaru USA publishes none (Guide Auto lists 236 km/h), so the check only asks for a sane figure.
   published: { zeroTo100s: 6.3, brake100m: 36.8, skidpadG: [0.95, 0.98] },
 };
+
+// How the car is shown: the model and the few measures the effects need to sit right on it, all in the model's own metres (x forward,
+// y up, z to the right, 0 halfway between the axles on the ground). The names of its parts are the game's own: tools/car_sabre2/README.md.
+export const LOOK = {
+  model: './sabre_wrs_v2.glb',
+  wheel: { x: 1.336, z: 0.78, r: 0.33 },         // a wheel's middle, and its radius: the dirt round the arches, the dark spots under the tyres
+  patch: { x: 5.0, z: 2.3 },                     // the dark patch under the car: length and width
+  rear: [1.5, 2.35],                             // dust gathers on the back from here to here, m behind the middle
+  // the windscreen, for the drops on it: from its foot to the roof's edge, its slope in degrees, half its width at the foot and at the top
+  screen: { length: 0.98, slope: 26.3, base: [1.0, 0.965, 0], top: [0.12, 1.40, 0], halfBase: 0.58, halfTop: 0.52 },
+};

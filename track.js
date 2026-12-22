@@ -9,7 +9,8 @@ import { contact, restitution, rollKick, sideways, stepTip, slideBody, onWheels,
 import { step, FLAT, createCar } from './physics.js';
 import { makeProfile, tyreBump, createRide, rideStep } from './ride.js';
 import { unpackPlan } from './edges.js';
-import { EDGE_PLAN } from './edges/plan.js';
+import { WORLD } from './world.js';
+const EDGE_PLAN = WORLD.plan;
 
 const G = 9.81;
 const RAD = Math.PI / 180;
@@ -17,67 +18,19 @@ const RAD = Math.PI / 180;
 // ---------------------------------------------------------------- the layout (same as track_design.py)
 // ['S', length m, surface]                straight
 // ['A', radius m, angle deg (+left), surface, turn name]   arc
-export const LAYOUT = [
-  ['S', 600, 'stone'],                          // start/finish straight (city ring road)
-  ['A', 22, 90, 'stone', 'T1 Gate'],
-  ['S', 160, 'asphalt'],
-  ['A', 160, -30, 'asphalt', 'T2 Valley kink'],
-  ['S', 90, 'asphalt'],
-  ['A', 80, 40, 'gravel', 'T3 Gravel left'],     // asphalt turns to gravel in this corner
-  ['S', 130, 'gravel'],
-  ['A', 40, -70, 'gravel', 'T4 Ford entry'],
-  ['S', 230, 'gravel'],                          // the ford: river crossing
-  ['A', 30, 120, 'gravel', 'T5 Far bank'],
-  ['S', 90, 'asphalt'],
-  ['A', 130, 25, 'asphalt', 'T6 Ridge crest'],
-  ['A', 130, -25, 'asphalt', null],
-  ['S', 170, 'asphalt'],
-  ['A', 18, -160, 'asphalt', 'T7 Switchback 1'],
-  ['S', 230, 'asphalt'],
-  ['A', 18, 170, 'asphalt', 'T8 Switchback 2'],
-  ['S', 160, 'asphalt'],
-  ['A', 120, 20, 'asphalt', 'T9 Summit kink'],
-  ['S', 330, 'asphalt'],                         // summit straight (length solved so the loop closes)
-  ['A', 55, 45, 'asphalt', 'T10 Summit left'],
-  ['S', 90, 'asphalt'],
-  ['A', 38, -45, 'asphalt', 'T11 The Drop'],
-  ['A', 32, 60, 'asphalt', 'T12 The Drop'],
-  ['S', 200, 'asphalt'],
-  ['A', 150, -40, 'asphalt', 'T13 Long sweeper'],
-  ['S', 160, 'asphalt'],
-  ['A', 17, 160, 'asphalt', 'T14 Valley hairpin'],
-  ['S', 70, 'asphalt'],
-  ['A', 30, -90, 'stone', 'T15 City gate'],
-  ['S', 200, 'stone'],                           // (length solved)
-  ['A', 60, 45, 'stone', 'T16 The Alley'],
-  ['S', 70, 'stone'],
-  ['A', 60, -45, 'stone', 'T17 The Alley'],
-  ['S', 80, 'stone'],
-  ['A', 30, 70, 'stone', 'T18 Temple square'],
-  ['A', 30, -70, 'stone', 'T19 Temple square'],
-  ['S', 90, 'stone'],
-  ['A', 55, 'CLOSE', 'stone', 'T20 Last corner'], // angle solved so the loop turns exactly 360
-  ['S', 100, 'stone'],
-];
-const ADJUST = [19, 30];   // the two straights whose lengths are solved to close the loop
-const FORD_SEGMENT = 8;
+export const LAYOUT = WORLD.layout;
+const ADJUST = WORLD.adjust;   // the two straights whose lengths are solved to close the loop
+const FORD_SEGMENT = WORLD.ford ?? -1;
 
 // Height (m) by distance round the lap, from the plan: city 1,300, river ~1,270, summit ~1,360.
-const ELEV_PTS = [[0, 1300], [640, 1300], [900, 1286], [1156, 1272], [1300, 1269], [1435, 1271],
-  [1590, 1286], [1720, 1308], [1872, 1318], [2152, 1338], [2365, 1355], [2600, 1360],
-  [2941, 1358], [3074, 1353], [3104, 1349], [3160, 1341], [3338, 1330], [3603, 1311],
-  [3720, 1302], [3850, 1300], [99999, 1300]];
+const ELEV_PTS = WORLD.heights;
 // Gentle rolling on top of the big profile so no part of the road is ever dead flat: [height m, wavelength m, phase].
 // Kept small so a crest at full speed only lightens the car a little (see test/track.mjs).
 const ROLL_WAVES = [[0.45, 170, 0.0], [0.18, 85, 1.7]];
 
 // Parts of the lap (metres from the start of the first straight). Later layers paint by these.
-export const SECTIONS = [
-  { name: 'city', label: 'City', from: 3720, to: 640 },
-  { name: 'river', label: 'River crossing', from: 640, to: 1500 },
-  { name: 'mountain', label: 'Mountain', from: 1500, to: 3720 },
-];
-export const START_FINISH_AT = 150; // metres along the first straight
+export const SECTIONS = WORLD.sections;
+export const START_FINISH_AT = WORLD.start; // metres along the first straight
 
 // How each surface drives. Differences kept gentle on purpose (his words: "should not disturb the driving too much").
 // Research and numbers: SURFACE_NOTES.md (Wong, Bosch Automotive Handbook, ISO 8608).
@@ -93,7 +46,7 @@ export const SURFACES = {
   gravel:  { grip: 0.78, slip: 1.40, slide: 1.06, roll: 0.012, rough: 160, joints: 0, ruts: 1, width: 12, maxBankDeg: 3 },
 };
 // the narrow alley of the city: stone slabs from the first alley turn to 70 m past the start of the second
-export const ALLEY = ['T16 The Alley', 'T17 The Alley'];
+export const ALLEY = WORLD.alley || [];
 // The strip between the road edge and the wall or rail: loose and slow, so leaving the road costs time.
 export const VERGE = { grip: 0.62, slip: 1.4, slide: 1.06, roll: 0.03 };
 // Edges per part: how far past the road edge the wall stands, and how tall it is.
@@ -114,7 +67,7 @@ export const EDGES = {
 //   clear   m a yard keeps from any other street's wall line (so a yard never reaches toward another road)
 //   keepOff turns with no yards (the narrow alley stays tight; the temple square keeps its platforms), pad m round them
 export const YARDS = { every: 34, depths: [0, 0, 0.9, 1.7, 2.6, 3.4], step: 2, ends: 60, clear: 6,
-  keepOff: ['T16 The Alley', 'T17 The Alley', 'T18 Temple square', 'T19 Temple square'], pad: 14 };
+  keepOff: WORLD.noYards, pad: 14 };
 export const wallOf = (q, side) => (side > 0 ? q.wallL : q.wallR);    // the wall line on one side (+1 left)
 export const wallHOf = (q, side) => (side > 0 ? q.wallHL ?? q.wallH : q.wallHR ?? q.wallH);   // how tall the edge is there
 export const edgeOf = (q, side) => (side > 0 ? q.edgeL ?? q.edge : q.edgeR ?? q.edge);       // what stands there (edges.js kinds)
@@ -179,8 +132,7 @@ export const carBoxAhead = (car) => (car.a - car.b) / 2 + (car.spec.bodyHalf?.ce
 //   from, to   metres round the lap from the river's centre line where the water starts and ends on the road
 //   fadeLow, fadeHigh   metres over which it shallows to nothing at the river end and at the upstream end
 // The water drag on the tyres is in physics.js (waterDragCoef).
-export const WATER = { depth: 0.006, refSlope: 0.023, minSlope: 0.006, maxDepth: 0.0066,
-  from: -14, to: 90, fadeLow: 8, fadeHigh: 12 };
+export const WATER = WORLD.roadWater || { depth: 0, refSlope: 1, minSlope: 1, maxDepth: 0, from: 0, to: 0, fadeLow: 1, fadeHigh: 1 };
 // The old wooden bridge at the crossing, half drowned (his call, Dec 21: "the old bridge is almost drowned in the
 // river... water flowing above the wooden bridge from the waterfall", "splashes but no slip"). The river behind the
 // bridge stands just over the deck's lowest planks, so it spills across the deck and off its downstream edge
@@ -256,7 +208,7 @@ export function sectionAt(s) {
   for (const sec of SECTIONS) {
     if (sec.from < sec.to ? (s >= sec.from && s < sec.to) : (s >= sec.from || s < sec.to)) return sec.name;
   }
-  return 'city';
+  return SECTIONS[0].name;
 }
 
 export function makeTrack(opts = {}) {
@@ -332,9 +284,10 @@ export function makeTrack(opts = {}) {
   for (let i = 0; i < n; i++) { const a = P[(i - 1 + n) % n], c = P[(i + 1) % n]; P[i].dbank = (c.bank - a.bank) / (a.ds + P[i].ds); }
 
   // --- water on the road at the river (WATER above), blended so it never changes in one step ---
-  const F = P.filter((p) => p.ford), M = F[Math.floor(F.length / 2)];
+  const F = P.filter((p) => p.ford), M = F[Math.floor(F.length / 2)] || null;      // (null: a lap without a river)
   const sm = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   const wet = P.map((p) => {
+    if (!M) return 0;
     let rel = p.s - M.s; if (rel > length / 2) rel -= length; if (rel < -length / 2) rel += length;
     if (rel <= WATER.from || rel >= WATER.to) return 0;
     const h = Math.min(WATER.maxDepth, WATER.depth * Math.pow(WATER.refSlope / Math.max(Math.abs(p.grade), WATER.minSlope), 0.3));
@@ -342,9 +295,9 @@ export function makeTrack(opts = {}) {
   });
   // the bridge: the river's level is the deck's lowest point plus BRIDGE.over; each plank under it is under water
   const relOf = (p) => { let rel = p.s - M.s; if (rel > length / 2) rel -= length; if (rel < -length / 2) rel += length; return rel; };
-  const deck = P.filter((p) => Math.abs(relOf(p)) <= BRIDGE.half), deckLow = Math.min(...deck.map((p) => p.h));
+  const deck = !M ? [] : P.filter((p) => Math.abs(relOf(p)) <= BRIDGE.half), deckLow = Math.min(...deck.map((p) => p.h));
   const riverLevel = deckLow + BRIDGE.over;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; M && i < n; i++) {
     const rel = relOf(P[i]); if (Math.abs(rel) > BRIDGE.half) continue;
     wet[i] = Math.max(wet[i], Math.max(0, Math.min(BRIDGE.over, riverLevel - P[i].h)) * sm((BRIDGE.half - Math.abs(rel)) / BRIDGE.fade));
   }
@@ -353,7 +306,7 @@ export function makeTrack(opts = {}) {
 
   const turns = [];
   for (let i = 0; i < n; i++) if (P[i].turn && P[(i - 1 + n) % n].turn !== P[i].turn) turns.push({ name: P[i].turn, s: P[i].s, i });
-  return { points: P, length, segs, turns, edgePlan, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: { s: M.s, i: P.indexOf(M), level: riverLevel, deckLow } };
+  return { points: P, length, segs, turns, edgePlan, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: M ? { s: M.s, i: P.indexOf(M), level: riverLevel, deckLow } : null };
 }
 
 // ---------------------------------------------------------------- finding the car on the track

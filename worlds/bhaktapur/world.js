@@ -1,0 +1,126 @@
+// The first world: Bhaktapur, the river, the mountain road and the Himalaya. One loop of 4.45 km, 20 turns, driven anticlockwise:
+// city (stone) -> river crossing (gravel ford) -> mountain (asphalt, climbs ~90 m) -> back to the city.
+// Everything that is this place and no other stands in this file, in metres round the lap; how a road, an edge, a wood or a river
+// is drawn is in the game's own files. A new world is a folder like this one: docs/NEW_WORLD.md.
+import { EDGE_PLAN } from '../../edges/plan.js';
+
+export default {
+  name: 'Bhaktapur', place: { name: 'Bhaktapur, Nepal', lat: 27.672, lon: 85.428, tz: 5.75 },
+  // the time the world is lit at (chosen by a sweep of times, LIGHT_NOTES.md): 2:15 PM, the sun 31 degrees up in the south-west
+  time: { year: 2026, month: 11, day: 20, hour: 14.25 },
+  base: 1300,                                      // m above the sea that is 0 in the scene (the city's height)
+  // the baked files. plan: what stands at each metre of the edge (tools/edges/make_edge_plan.mjs writes it)
+  files: { land: './terrain/', far: './far/', river: './water/river.bin', plan: './edges/plan.js' },
+  plan: EDGE_PLAN,
+  // the parts of the lap, by the kind of land they are: 'city', 'river' (valley, farms, forest) or 'mountain'. Everything looks at these.
+  sections: [
+    { name: 'city', label: 'City', from: 3720, to: 640 },
+    { name: 'river', label: 'River crossing', from: 640, to: 1500 },
+    { name: 'mountain', label: 'Mountain', from: 1500, to: 3720 },
+  ],
+
+  // ---------------------------------------------------------------- the lap (track.js)
+  // ['S', length m, surface]  a straight        ['A', radius m, angle deg (+left), surface, turn name]  an arc
+  // (the same as game-map/track/track_design.py, which drew it first)
+  layout: [
+    ['S', 600, 'stone'],                          // start/finish straight (city ring road)
+    ['A', 22, 90, 'stone', 'T1 Gate'],
+    ['S', 160, 'asphalt'],
+    ['A', 160, -30, 'asphalt', 'T2 Valley kink'],
+    ['S', 90, 'asphalt'],
+    ['A', 80, 40, 'gravel', 'T3 Gravel left'],     // asphalt turns to gravel in this corner
+    ['S', 130, 'gravel'],
+    ['A', 40, -70, 'gravel', 'T4 Ford entry'],
+    ['S', 230, 'gravel'],                          // the ford: river crossing
+    ['A', 30, 120, 'gravel', 'T5 Far bank'],
+    ['S', 90, 'asphalt'],
+    ['A', 130, 25, 'asphalt', 'T6 Ridge crest'],
+    ['A', 130, -25, 'asphalt', null],
+    ['S', 170, 'asphalt'],
+    ['A', 18, -160, 'asphalt', 'T7 Switchback 1'],
+    ['S', 230, 'asphalt'],
+    ['A', 18, 170, 'asphalt', 'T8 Switchback 2'],
+    ['S', 160, 'asphalt'],
+    ['A', 120, 20, 'asphalt', 'T9 Summit kink'],
+    ['S', 330, 'asphalt'],                         // summit straight (length solved so the loop closes)
+    ['A', 55, 45, 'asphalt', 'T10 Summit left'],
+    ['S', 90, 'asphalt'],
+    ['A', 38, -45, 'asphalt', 'T11 The Drop'],
+    ['A', 32, 60, 'asphalt', 'T12 The Drop'],
+    ['S', 200, 'asphalt'],
+    ['A', 150, -40, 'asphalt', 'T13 Long sweeper'],
+    ['S', 160, 'asphalt'],
+    ['A', 17, 160, 'asphalt', 'T14 Valley hairpin'],
+    ['S', 70, 'asphalt'],
+    ['A', 30, -90, 'stone', 'T15 City gate'],
+    ['S', 200, 'stone'],                           // (length solved)
+    ['A', 60, 45, 'stone', 'T16 The Alley'],
+    ['S', 70, 'stone'],
+    ['A', 60, -45, 'stone', 'T17 The Alley'],
+    ['S', 80, 'stone'],
+    ['A', 30, 70, 'stone', 'T18 Temple square'],
+    ['A', 30, -70, 'stone', 'T19 Temple square'],
+    ['S', 90, 'stone'],
+    ['A', 55, 'CLOSE', 'stone', 'T20 Last corner'], // angle solved so the loop turns exactly 360
+    ['S', 100, 'stone'],
+  ],
+  adjust: [19, 30],                                // the two straights whose lengths are solved to close the loop
+  ford: 8,                                         // the straight that crosses the river (null: no river on the lap)
+  start: 150,                                      // the start and finish line, metres along the first straight
+  // height (m above the sea) by distance round the lap: city 1,300, river ~1,270, summit ~1,360
+  heights: [[0, 1300], [640, 1300], [900, 1286], [1156, 1272], [1300, 1269], [1435, 1271],
+    [1590, 1286], [1720, 1308], [1872, 1318], [2152, 1338], [2365, 1355], [2600, 1360],
+    [2941, 1358], [3074, 1353], [3104, 1349], [3160, 1341], [3338, 1330], [3603, 1311],
+    [3720, 1302], [3850, 1300], [99999, 1300]],
+  alley: ['T16 The Alley', 'T17 The Alley'],       // the narrow alley of the city: stone slabs from the first turn to 70 m past the start of the second
+  square: ['T18 Temple square', 'T19 Temple square'],   // turns with a temple on their inside (houses.js)
+  noYards: ['T16 The Alley', 'T17 The Alley', 'T18 Temple square', 'T19 Temple square'],   // turns where the houses stand right at the road
+  hairpins: ['T7 Switchback 1', 'T8 Switchback 2', 'T14 Valley hairpin'],   // a stone parapet on the outside
+
+  // ---------------------------------------------------------------- what stands at the edges (edges.js)
+  // set by hand (his drive, Dec 21). Leaving by the gate: a wooden fence close to the road with the market behind it, then deep
+  // ditches (khalto) behind the fence on both sides, then the jungle right up to the road (its first trunks are the barrier) until
+  // the river. Coming in from the mountain: the same fence and market before the city gate. A rail over a real drop stays a rail.
+  setpieces: [
+    { from: 641, to: 762, kind: 'fence', gap: 3.0, market: true },
+    { from: 762, to: 905, kind: 'fence', gap: 2.7, ditch: true },
+    { from: 905, to: 1178, kind: 'forest', gap: [2.6, 4.2], noStones: true },
+    { from: 3598, to: 3721, kind: 'fence', gap: 3.0, market: true },
+  ],
+  stretches: { switchbacks: [1870, 2203], ridgeDrop: [1675, 1774], summit: [2406, 2922] },
+  // the mountain road: a rock wall uphill, a rail or a parapet downhill. openLeft: where the left side looks down on the pond, so it
+  // stays open rails ([rails, no rock])
+  mountain: { from: 1505, to: 3590, openLeft: [[1575, 1865], [1580, 1860]] },
+  puddles: [1120, 1300, 1405, 1540],               // two stretches with puddles in the road, before and after the crossing
+
+  // ---------------------------------------------------------------- the river (waterway.js, track.js)
+  river: {
+    dir: -1,                                                 // +1: the old way (falls inside the loop); -1: flipped (falls to the right)
+    Q: 52,                                                   // m^3/s: high water (his "fast, high-flowing river")
+    upper: { slope: 0.016, from: -235, half: 7.5, depth: 1.4, ramp: 75 },   // the stream on its shelf; springs at `from`, the shelf rising over `ramp` m
+    fall: { u: -44, drop: 10, width: 17 },                    // the lip (u), its height over the pool, the sheet's width
+    pool: { u: -35, r: 12, depth: 3.4 },                     // the plunge pool: centre, radius, depth in the middle
+    reach: { half: 12, depth: 1.9, rise: 0.05 },             // from the pool to the bridge; surface `rise` over the bridge
+    spill: 0.45,                                             // m down from the deck's river to the channel below it
+    down: { slope: 0.006, half: 9, depth: 1.5 },
+    pond: { u0: 60, u1: 182, half: 31, depth: 3.0, field: 18, fade: 20, from: 46 },
+    outlet: { u1: 197 },
+    bank: 0.25,                                              // land rise per metre beyond a channel's edge
+    keepPool: [3.5, 10],                                      // m off a road's boundary where the pool's shaping fades in (the rest: 22-40)
+  },
+  // the water on the road at the crossing (what it is and why 6 mm: track.js)
+  roadWater: { depth: 0.006, refSlope: 0.023, minSlope: 0.006, maxDepth: 0.0066,
+    from: -14, to: 90, fadeLow: 8, fadeHigh: 12 },
+
+  // ---------------------------------------------------------------- trees (vegplace.js)
+  jungle: { from: 690, full: 905, thin: 1120, to: 1230 },   // young trees from `from`, full jungle from `full`, thinning from `thin`, gone by `to`
+  views: [1672, 1702, 1732, 1762, 1792, 1822],     // points on the climb that look down on the pond: no tree in between
+
+  // ---------------------------------------------------------------- farms and houses past the edges (fill.js)
+  chautari: [2560, 1540],                          // the porters' rest platforms with a big tree: on the pass and on the climb
+  noFarms: [[620, 1190]],                          // the village houses and then the jungle hold this stretch
+
+  // names for the benchmark lap's places (the last one that starts at or before the car)
+  spots: [[0, 'city'], [601, 'gate and market'], [850, 'jungle'], [1130, 'river crossing'], [1450, 'climb'], [2364, 'summit'],
+    [3056, 'descent'], [3701, 'old city']],
+};

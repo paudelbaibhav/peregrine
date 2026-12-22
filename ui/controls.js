@@ -11,7 +11,9 @@ export const fromKeys = (held) => ({ throttle: any(held, KEYS.throttle) ? 1 : 0,
 // ---------- the controller, by the browsers' standard layout (Xbox names; PlayStation: A cross, B circle, X square, Y triangle)
 export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, view: 8, menu: 9, LS: 10, RS: 11, up: 12, down: 13, left: 14, right: 15 };
 // the key each button stands for while driving; the triggers, the left stick, A (handbrake) and LB (clutch) are read as they are
-export const PAD_KEYS = { [PAD.B]: 'KeyQ', [PAD.X]: 'KeyE', [PAD.Y]: 'KeyR', [PAD.RB]: 'KeyV', [PAD.menu]: 'Escape' };
+export const PAD_KEYS = { [PAD.B]: 'KeyQ', [PAD.X]: 'KeyE', [PAD.Y]: 'KeyR', [PAD.RB]: 'KeyV', [PAD.menu]: 'Escape',
+  [PAD.left]: 'Comma', [PAD.right]: 'Period', [PAD.up]: 'KeyI', [PAD.down]: 'KeyP', [PAD.view]: 'Slash', [PAD.RS]: 'KeyY' };
+export const PAD_HELD = { [PAD.LS]: 'KeyJ' };      // held as long as the button is: the horn
 export const PAD_TUNE = { dead: 0.12, curve: 1.5, trigger: 0.04, sticky: 0.35 };   // sticky: how far a stick goes before it counts as a press in a menu
 // a stick: nothing inside the dead zone, then fine near the middle and full at the rim
 export const stick = (x, T = PAD_TUNE) => { const a = Math.abs(x); return a <= T.dead ? 0 : Math.sign(x) * Math.min(1, (a - T.dead) / (0.97 - T.dead)) ** T.curve; };
@@ -32,9 +34,9 @@ export function createPad(list) {
       was.set(p.index, b);
     }
     const p = pads.find((q) => q.index === id);
-    if (!p) { const lost = id !== null; id = null; was.clear(); return { on: false, lost, pressed: [], throttle: 0, brake: 0, steer: 0, handbrake: false, clutch: false, look: { x: 0, y: 0 }, busy: false }; }
+    if (!p) { const lost = id !== null; id = null; was.clear(); return { on: false, lost, pressed: [], down: [], throttle: 0, brake: 0, steer: 0, handbrake: false, clutch: false, look: { x: 0, y: 0 }, busy: false }; }
     const ax = (i) => p.axes[i] || 0, b = p.buttons, steer = -stick(ax(0)) || 0, throttle = trigger(val(b[PAD.RT])), brake = trigger(val(b[PAD.LT]));
-    return { on: true, lost: false, pad: p, pressed, throttle, brake, steer, handbrake: down(b[PAD.A]), clutch: down(b[PAD.LB]), look: { x: stick(ax(2)), y: stick(ax(3)) },
+    return { on: true, lost: false, pad: p, pressed, down: b.map(down), throttle, brake, steer, handbrake: down(b[PAD.A]), clutch: down(b[PAD.LB]), look: { x: stick(ax(2)), y: stick(ax(3)) },
       nav: { x: ax(0), y: ax(1) }, busy: throttle > 0 || brake > 0 || steer !== 0 || pressed.length > 0 };
   }
   return { read };

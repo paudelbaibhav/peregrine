@@ -462,3 +462,11 @@ Looks only: none of it touches the driving.
 447. **Wrong way** shows only when driving nose first against the lap for a moment
 448. **Tyre marks at any frame rate**: unbroken at 60, 20 and 12 frames a second (`test/vfx.mjs`)
 449. **The sun's flare stops at a house** and dims in a tree (`test/worldmap.mjs`); the camera jolts on a tree or a stone as on a wall
+
+## The template: worlds, cars and setups as files (test/template.mjs), Dec 22 2026 (Susheel: "complete template of how to make more worlds tunes and cars")
+
+450. **Every world, car and setup in the lists is sound**: nothing missing, nothing misspelt, the model is there
+451. **Every setup stays within its limits**, drives, and leaves the car itself as it is
+452. **A mistake is said in words**, with where it is, instead of a frozen or black page
+453. **No code names one world's turns or one car's file**
+454. **A car with any number of gears** changes up to its last

@@ -5,6 +5,7 @@
 // triangles, not a smooth blend: what the tyres touch is exactly the surface you see.
 // Coordinates: x east, y north, heights in metres above sea level (BASE + the baked value), as trackmesh.js heightAt.
 import { BASE } from './trackmesh.js';
+import { WORLD } from './world.js';
 import { addRelief, unpackHills, HILLS_FILE } from './hills.js';
 
 export function makeGround(meta, near, far, hills = null) {
@@ -33,7 +34,7 @@ export function makeGround(meta, near, far, hills = null) {
 // base: true reads the Blender bake as it came (before tools/edges/shape_land.mjs shaped the land behind the
 // boundaries): the boundary plan is worked out from that, so shaping never feeds back into the plan.
 // hills: false leaves out the carved hills (hills.js).
-export async function loadGroundNode(dir = new URL('./terrain/', import.meta.url).pathname, { base = false, hills = true } = {}) {
+export async function loadGroundNode(dir = new URL(WORLD.files.land, import.meta.url).pathname, { base = false, hills = true } = {}) {
   const fs = await import('node:fs');
   if (!fs.existsSync(dir + 'terrain.json')) return null;
   const meta = JSON.parse(fs.readFileSync(dir + 'terrain.json'));

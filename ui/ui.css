@@ -37,10 +37,13 @@ canvas { display: block; }
 .rows .v i { padding: 0 8px; font-style: normal; opacity: 0; }
 .rows .at .v { color: #fff; } .rows .at .v i { opacity: .9; }
 .note { min-height: 22px; margin: 14px 0 0 15px; font-size: 15px; line-height: 1.45; color: var(--soft); }
+#menu.full { background: rgba(12,15,18,.84); }
+.panel.two { width: 1120px; } .two .keys { columns: 2; column-gap: 56px; } .keys section { break-inside: avoid; padding-bottom: 14px; }
+@media (max-width: 1100px) { .two .keys { columns: 1; } .panel.two { width: 620px; } }
 .keys h3 { margin: 12px 0 4px; font-size: 15px; font-weight: 600; color: var(--gold); }
-.keys h3:first-child { margin-top: 0; }
+.keys h3 { margin-top: 0; }
 .keys div { display: flex; padding: 3px 0; font-size: 15px; border-bottom: 1px solid var(--line); }
-.keys div span:first-child { width: 290px; color: rgba(255,255,255,.9); } .keys div b { width: 150px; font-weight: 600; } .keys div span:last-child { flex: 1; color: var(--soft); }
+.keys div span:first-child { width: 230px; color: rgba(255,255,255,.9); } .keys div b { width: 104px; font-weight: 600; } .keys div span:last-child { flex: 1; color: var(--soft); }
 .text { font-size: 16px; line-height: 1.6; color: rgba(255,255,255,.9); }
 
 /* the timed lap */

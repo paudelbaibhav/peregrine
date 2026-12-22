@@ -5,6 +5,7 @@
 // Plan and reasons: game-map/road/PLAN.md. Coordinates as trackmesh.js (x east, y up, z = -north, heights - BASE).
 import { BASE } from './trackmesh.js';
 import { ALLEY, verge, BRIDGE, FORD } from './track.js';
+import { WORLD } from './world.js';
 import { BOUNDARY_H } from './edges.js';
 import { isRockWall } from './rockwall.js';
 // the wall line on one side (+1 left): where the city's house fronts stand, past their front yards (track.js YARDS)
@@ -22,7 +23,7 @@ export const TILE = { asphalt: 4.0, herringbone: 3.0, slabs: 4.0, gravel: 2.5, s
 // the narrow alley of the city (C1): stone slabs; the rest of the city: herringbone brick (C2-C4).
 // track.js decides which is which (its 'slabs' and 'brick' surfaces), so the paint and the grip always agree.
 export { ALLEY };
-export const HAIRPINS = ['T7 Switchback 1', 'T8 Switchback 2', 'T14 Valley hairpin'];
+export const HAIRPINS = WORLD.hairpins;
 
 // Edge kinds. Each is a cross-section swept along the side's wall line. The face toward the road always stands
 // exactly on the wall line the physics uses (out = 0), so what you hit is what you see.
