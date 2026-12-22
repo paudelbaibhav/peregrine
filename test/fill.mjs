@@ -51,7 +51,8 @@ const clearOf = (x, y) => { let m = Infinity; for (const q of P) m = Math.min(m,
   let gap = 0; const open = P.map((q, i) => q.section !== 'city' && !(i >= STRETCHES.summit[0] && i <= STRETCHES.summit[1]));
   let run = 0; for (let i = 0; i < n; i++) { if (!open[i] || farms.some((s) => Math.abs(s - i) < 450)) { run = 0; continue; } run++; gap = Math.max(gap, run); }
   const want = ['farmhouse', 'shed', 'stack', 'teashop', 'mill', 'bridge', 'chorten', 'maniwall'];
-  check('a farm on every stretch outside the city, and every kind of set piece', gap < 500 && want.every((k) => kids(k)), `${farms.length} farmhouses, the longest open stretch with no farm within 450 m: ${gap} m; ${[...kinds].join(', ')}`);
+  // (at least 8 farmhouses, Dec 22: steeper hills once cost three of them and no test said so)
+  check('a farm on every stretch outside the city, and every kind of set piece', gap < 500 && farms.length >= 8 && want.every((k) => kids(k)), `${farms.length} farmhouses, the longest open stretch with no farm within 450 m: ${gap} m; ${[...kinds].join(', ')}`);
   function kids(k) { return kinds.has(k); }
 }
 // 5. plants: all past the boundaries, none in a piece
@@ -69,9 +70,9 @@ const clearOf = (x, y) => { let m = Infinity; for (const q of P) m = Math.min(m,
   const field = (x, y) => { const i = Math.round((x - S.minX) / S.step), j = Math.round((y - S.minY) / S.step); return 1 - B[(j * S.nx + i) * 4 + 3] / 255; };
   let onRoad = 0;
   for (let i = 0; i < n; i += 2) for (const s of [1, -1]) { const q = P[i], w = (s > 0 ? q.wallL : q.wallR) ?? q.wall; for (let d = 0; d <= w + 1; d += 1) { const x = q.x - Math.sin(q.heading) * d * s, y = q.y + Math.cos(q.heading) * d * s; if (field(x, y) > 0.3) onRoad++; } }
-  const farms = plan.filter((p) => p.kind === 'farmhouse'), round = farms.filter((p) => [0, 1, 2, 3].some((a) => field(p.x + 20 * Math.cos(a * 1.57), p.y + 20 * Math.sin(a * 1.57)) > 0.5)).length;
+  const farms = plan.filter((p) => p.kind === 'farmhouse'), round = farms.filter((p) => [15, 22, 30, 38].flatMap((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((a) => field(p.x + r * Math.cos(a * 0.785), p.y + r * Math.sin(a * 0.785)) > 0.5)).filter(Boolean).length >= 4).length;
   let cells = 0, total = 0; for (let k = 3; k < B.length; k += 4 * 7) { total++; if (B[k] < 128) cells++; }
-  check('farmland stays off the road and shoulders, round the farms, a real share of the land', onRoad === 0 && round >= farms.length * 0.5 && cells / total > 0.08,   // (Dec 21: 0.7 -> 0.5: the mountain's new walls and drops leave some farms on benches)
+  check('farmland stays off the road and shoulders, round the farms, a real share of the land', onRoad === 0 && round >= farms.length * 0.5 && cells / total > 0.08,   // (Dec 21: 0.7 -> 0.5: the mountain's new walls and drops leave some farms on benches; Dec 22: looked for all round, 15 to 38 m out, not at four spots)
     `${onRoad} road or shoulder spots in a field; fields beside ${round} of ${farms.length} farms; ${(100 * cells / total).toFixed(0)} % of the land farmed`);
 }
 void FILL_KINDS;

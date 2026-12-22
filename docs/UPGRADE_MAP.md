@@ -217,7 +217,7 @@ change the rule instead of adding to it, so this page stays short enough to read
 - **Dec 22, the city's windows and shops** (`windows.js`, `housemat.js` OPENINGS). Reuse: any flat pane can show a room, a stall or a shed: model it in
   `tools/houses/make_rooms.py`, it is photographed with its depth and moves as you pass, for no draw and no triangle. Lesson: a hot-swapped shader
   can be the old one (three.js keys its cache on the source text), so change a colour first to see that it took; keep every `dFdx` outside branches.
-  Cost: textures and shaders as before (two layers of one flat colour each made room), 0.3 M triangles, 1.5 MB of download. Then the 37 houses outside the city (`villagewindows.js`), in the same material: at most 7 draws a frame, after a first try
+  Cost: textures and shaders as before (two layers of one flat colour each made room), 0.3 M triangles, 1.5 MB of download. Then the 41 houses outside the city (`villagewindows.js`), in the same material: at most 7 draws a frame, after a first try
   cost 21: the full windows only within 120 m, all others as flat panes in one mesh whose triangle list is rewritten when a block comes near, one more
   for the reflections, none in the corner shading. Do the same for anything small that stands all over the map. Not driven by Susheel yet.
 - **Dec 22, the river's flow** (`watermat.js`, `riverfoam.js`, `tools/water`). Reuse: `riverfoam.js` for anything that is carried along and fades (dust,

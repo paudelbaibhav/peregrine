@@ -47,7 +47,9 @@ for (let gj = 0; gj < gh; gj++) for (let gi = 0; gi < gw; gi++) {
   const city = B[o] / 255, wet = B[o + 1] / 255, rock = A[o + 2] / 255;
   if (city > 0.05 || wet > 0.25 || rock > 0.55) continue;
   const g = ground.sample(x, y), slope = Math.hypot(g.gx, g.gy);
-  if (slope > 0.42) continue;
+  // (Dec 22) close round a hill farm the terraces climb steeper ground than elsewhere, as they do up there
+  let home = 0; for (const p of farms) home = Math.max(home, 1 - smooth(28, 45, Math.hypot(p.x - x, p.y - y))); const steep = 0.42 + 0.2 * home;
+  if (slope > steep) continue;
   const rc = roadClear(x, y); if (rc < 3) continue;
   if (inPiece(x, y)) continue;
   const ck = `${Math.floor(x / 80)},${Math.floor(y / 80)}`; if (!secCache.has(ck)) secCache.set(ck, nearestSection(x, y));
@@ -60,7 +62,7 @@ for (let gj = 0; gj < gh; gj++) for (let gi = 0; gi < gw; gi++) {
   // patches of farmland on the gentle land (about a third of it), more on the gentlest
   const n = 0.65 * vnoise(x / 95, y / 95) + 0.35 * vnoise(x / 31 + 7, y / 31);
   f = Math.max(f, smooth(0.54, 0.62, n + 0.25 * (0.3 - slope)));
-  f *= 1 - smooth(0.3, 0.42, slope);
+  f *= 1 - smooth(steep - 0.12, steep, slope);
   f *= smooth(3, 8, rc);                                  // the shoulder and the boundary stay as they are
   F[gj * gw + gi] = f;
 }

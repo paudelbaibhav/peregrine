@@ -89,7 +89,7 @@ shops had never been open (the wall ran across in front of their dark room, so y
   through the opening and lies on the floor and walls inside. Same material, same shader, no extra draws.
 - **Bits of a pane's numbers** ride in `hsLook` (below zero means opening): see the head of `windows.js`. Painted wood: w = -(1 + paint).
 - Signs: every shop sign faced into its house (mirror writing, half hidden by the lintel). Turned round and hung in front of the lintel (`props.js`).
-- **Outside the city** (`villagewindows.js`, Dec 22; Susheel asked for every such place): the 37 houses of the village, the farms, the hillsides, the tea shop and
+- **Outside the city** (`villagewindows.js`, Dec 22; Susheel asked for every such place): the 41 houses of the village, the farms, the hillsides, the tea shop and
   the mill had a flat dark board for every window. `fillmesh.js` now only notes the spot (`openingAt`) and `dressVillage` fills it with the city's
   panes in the houses' own material: small wooden windows with a sill and lintel past the frame, board shutters shut, half open or open, wooden bars, seldom
   glass, doors of boards (some ajar), dark farm rooms, a real tea shop over its counter. The full windows of a 250 m block are drawn within
