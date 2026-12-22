@@ -82,8 +82,8 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 | | Limit | Dec 22, with the new trees, the driver, the hills, the new Sabre and the city's windows |
 |---|---|---|
 | Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
-| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.2, market 6.3, ford 5.9, summit 6.7; climb (now forest) 7.3, jungle 11.4 (up to 1.5 more in the frame that draws a big side of the car's reflection); from the driver's seat city 5.7, market 7.9, ford 6.6, climb 8.3, summit 7.7, jungle **12.4** |
-| Draws a frame | 1,300 | 876 to 1,195, and 1,284 at the lap's busiest place (metre 1,600); from the driver's seat with the mirrors 1,283 at most |
+| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.2, market 6.2, ford 5.8, summit 6.6; climb (now forest) 7.2, jungle 11.1 (up to 1.5 more in the frame that draws a big side of the car's reflection); from the driver's seat city 5.7, market 7.8, ford 6.6, climb 8.2, summit 7.7, jungle **12.0** |
+| Draws a frame | 1,300 | 860 to 1,180, and **1,298** at the lap's busiest place (metre 1,600); from the driver's seat with the mirrors 1,280 at most (metre 4,400) |
 | Pictures one material reads | **16, on every quality level** | 15 |
 | Texture memory, High / Low | 1,300 / 700 MB | 1,168 / 618; 6 more for the mirrors once the driver's seat is used |
 | Download | 350 MB | 332 MB |

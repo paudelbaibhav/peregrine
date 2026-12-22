@@ -6,6 +6,7 @@
 // Pots, baskets, crates, fences, poles and cables use the houses' own material and texture array (housemat.js), so
 // they pick up the same light, wear and haze; signs and washing are painted at start on one canvas (no image files).
 import * as THREE from 'three';
+import { nearShadow } from './cull.js';
 import { PROPS } from './props.js';
 
 const G = 9.81, POLE_H = 7.5;   // the pole model's height (each pole scaled to its own)
@@ -106,6 +107,7 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
       const im = new THREE.InstancedMesh(geo[k], mat, mine.length);
       mine.forEach((it, i) => { im.setMatrixAt(i, place(it, 1)); slot[it.id] = { im, i }; });
       im.castShadow = true; im.receiveShadow = true; im.name = 'props-' + k; im.userData.solid = true;
+      if (/^(pot|potS|wood|doko|crate)$/.test(k)) nearShadow(im);        // (knee-high: past 88 m their shadow is finer than the second shadow map can show)
       im.computeBoundingSphere(); g.add(im);
     }
     const cx = list.reduce((a, it) => a + it.x, 0) / list.length, cy = list.reduce((a, it) => a + it.y, 0) / list.length, cz = list[0].z - BASE;

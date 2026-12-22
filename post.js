@@ -207,6 +207,8 @@ varying float vD; void main() { vec3 transformed = position;     // (the driver'
 #include <skinbase_vertex>
 #include <skinning_vertex>
 vec4 v = modelViewMatrix * vec4( transformed, 1.0 ); vD = -v.z; gl_Position = projectionMatrix * v; }`;
+// the small things of the cabin and the lamps: whatever has a bigger part of the car close behind it (up to 0.6 m, isCar below) is "car" there already
+const ON_A_PANEL = /^(Needle|Lamp|Button|Meter|Screen|Horn_Pad|Pedal|Stalk)_|^car-\w*_(Stitch|DRL|Indicator|FogBeam|HeadBeam|Reflector)/;
 const MASK_FRAG = 'uniform float wheelId; varying float vD; void main() { gl_FragColor = vec4( 1.0, vD, wheelId, 1.0 ); }';
 
 const FINAL = `
@@ -434,7 +436,7 @@ export function createPost(renderer, { light } = {}) {
     model.traverse((o) => {
       // glass is not part of the mask (Dec 22): the mask said "car" for the road seen through the windscreen, so in first person
       // the road was smoothed and blurred as if it moved with the car. What is behind the glass speaks for itself.
-      if (seeThrough(o)) return;
+      if (seeThrough(o) || ON_A_PANEL.test(o.name)) return;
       o.layers.enable(5);
       if (!o.isMesh) return;
       let id = 0;
