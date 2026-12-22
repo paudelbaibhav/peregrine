@@ -1,0 +1,21 @@
+// What the player chose, kept between visits in one place (localStorage 'peregrine.settings'). Only what they changed is kept, so
+// a later change of the game's own start values still reaches everyone who never touched that setting.
+// (The quality, the mini map and the sound volume kept their own places from before: quality.js, minimap.js, sound/sound.js.)
+const KEY = 'peregrine.settings';
+const one = (...v) => (x) => v.includes(x), bool = (x) => typeof x === 'boolean', num = (a, b) => (x) => Number.isInteger(x) && x >= a && x <= b;
+export const FIELDS = { lens: one('long', 'classic'), blur: one('long', 'short', 'off'), grade: num(0, 20), shafts: bool, smooth: bool, gearbox: one('auto', 'manual', 'clutch'),
+  stability: bool, details: bool, shaking: bool, view: (x) => typeof x === 'string' && /^[a-z]{1,16}$/.test(x) };
+export const clean = (o) => { const r = {}; if (o && typeof o === 'object') for (const k in FIELDS) if (k in o && FIELDS[k](o[k])) r[k] = o[k]; return r; };
+
+export function createSettings(store = () => localStorage) {
+  let kept = {}, seen = null; try { kept = clean(JSON.parse(store().getItem(KEY))); } catch { /* storage blocked, or not ours */ }
+  const save = () => { try { store().setItem(KEY, JSON.stringify(kept)); } catch { /* storage blocked */ } };
+  return {
+    get kept() { return { ...kept }; },
+    get: (k, start) => (k in kept ? kept[k] : start),
+    set(k, v) { if (!FIELDS[k] || !FIELDS[k](v) || kept[k] === v) return false; kept[k] = v; save(); return true; },
+    // the game's settings as they are now, looked at often: whichever moved since the last look, by a key or a menu, is kept
+    watch(now) { const was = seen; seen = { ...now }; if (!was) return []; const moved = Object.keys(now).filter((k) => now[k] !== was[k]); for (const k of moved) this.set(k, now[k]); return moved; },
+    clear() { kept = {}; save(); },
+  };
+}

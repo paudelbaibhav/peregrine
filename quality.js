@@ -37,11 +37,8 @@ export function pickQuality(params) {
   try { const s = localStorage.getItem(KEY); if (s && QUALITY[s]) return s; } catch { /* private mode */ }
   return 'high';
 }
-export function nextQuality(name) {
-  const n = ORDER[(ORDER.indexOf(name) + 1) % ORDER.length];
-  try { localStorage.setItem(KEY, n); } catch { /* private mode */ }
-  return n;
-}
+export function chooseQuality(n) { try { localStorage.setItem(KEY, n); } catch { /* private mode */ } return n; }   // (the menu's row; the page loads again)
+export const nextQuality = (name) => chooseQuality(ORDER[(ORDER.indexOf(name) + 1) % ORDER.length]);
 
 // pure logic (test/farworld.mjs drives it with made-up frame times): returns the new scale, or the same one
 export function makeAdapter(preset, { dpr = 1, on = true } = {}) {

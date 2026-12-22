@@ -448,3 +448,16 @@ Looks only: none of it touches the driving.
 426. **In deep water beside the ford the car wades**, no deeper than its sills
 427. **No kerb between road, gravel and river**, only the slope of the bank
 428. **On the ford's approaches the shoulder runs out onto the land**, drawn and driven the same
+
+## Round the game: controls, screens, timed lap (test/controls.mjs), Dec 22 2026 (Susheel: "wrap up everything")
+
+420. **The arrows drive like W A S D**, and keys and a controller work together
+421. **A controller**: triggers and stick as far as they are pressed, nothing at rest, a button counts once, pulling it out pauses the game
+422. **It shakes** with rough road, slides and hits, never at rest, at most ten times a second, and can be switched off
+423. **What the player changes is remembered**, only that, and a blocked or broken storage does no harm
+424. **The first key drives**, and still counts as pressed; Esc stops time, the menu takes the keys, Esc leads back out; the same with a controller
+425. **Every key is on the menu's page** or is a row of its settings
+426. **The timed lap**: the gap to the best lap while driving, a time for each third, the parts add up, an older kept best lap still counts
+427. **Wrong way** shows only when driving nose first against the lap for a moment
+428. **Tyre marks at any frame rate**: unbroken at 60, 20 and 12 frames a second (`test/vfx.mjs`)
+429. **The sun's flare stops at a house** and dims in a tree (`test/worldmap.mjs`); the camera jolts on a tree or a stone as on a wall

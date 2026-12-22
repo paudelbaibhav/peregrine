@@ -87,7 +87,7 @@ export function setup({ query = '', w = 960, h = 540 } = {}) {
   G.innerWidth = w; G.innerHeight = h; G.devicePixelRatio = 1; G.window = G; G.self = G;
   G.addEventListener = win.addEventListener.bind(win); G.removeEventListener = win.removeEventListener.bind(win); G.__win = win;
   G.location = { search: query, href: 'http://localhost/index.html' + query, reload() {} };
-  G.localStorage = { getItem: () => null, setItem() {} };
+  const kept = {}; G.localStorage = { getItem: (k) => kept[k] ?? null, setItem(k, v) { kept[k] = String(v); } };
   const doc = new Ev(); Object.assign(doc, { body: new El('body'), documentElement: new El('html'), hidden: false,
     getElementById: (i) => (byId[i] ||= new El('div')), createElement: (t) => (t === 'canvas' ? new Canvas() : t === 'img' ? new Img() : new El(t)), createElementNS: (n, t) => doc.createElement(t) });
   G.document = doc; G.Image = Img; G.HTMLImageElement = Img; G.HTMLCanvasElement = Canvas;

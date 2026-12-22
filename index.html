@@ -3,31 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Peregrine: track v1 (grey, daylight)</title>
-<style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #9db4cc; font-family: system-ui, sans-serif; }
-  #hud { position: fixed; right: 24px; bottom: 24px; color: #fff; text-align: right; text-shadow: 0 1px 4px #0008; pointer-events: none; }
-  #speed { font-size: 64px; font-weight: 700; line-height: 1; }
-  #speed small { font-size: 18px; font-weight: 500; margin-left: 4px; }
-  #gear { font-size: 40px; font-weight: 700; margin-top: 6px; }
-  #mode { font-size: 14px; opacity: .85; letter-spacing: .08em; }
-  #rpmbar { width: 240px; height: 10px; background: #0005; border-radius: 5px; margin: 8px 0 0 auto; overflow: hidden; }
-  #rpmfill { height: 100%; width: 0; background: #fff; }
-  #rpmtext { font-size: 13px; opacity: .85; margin-top: 3px; }
-  #flags { font-size: 14px; margin-top: 4px; min-height: 18px; color: #ffd166; }
-  #ground { font-size: 13px; opacity: .85; margin-top: 2px; }
-  #help { position: fixed; left: 20px; top: 16px; color: #fff; font-size: 13px; line-height: 1.6; text-shadow: 0 1px 3px #0009; pointer-events: none; }
-  #credit { font-size: 9px; line-height: 1.3; opacity: .55; max-width: 330px; margin-top: 6px; }
-  #minimap { position: fixed; right: 14px; top: 14px; width: 190px; height: 190px; pointer-events: none; filter: drop-shadow(0 2px 6px #0007); }
-  #laps { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); color: #fff; text-align: center; text-shadow: 0 1px 4px #0009; pointer-events: none; display: none; font-family: ui-monospace, monospace; }
-  #laps .cur { font-size: 34px; font-weight: 700; }
-  #laps .done { font-size: 28px; font-weight: 700; color: #ffd166; font-family: system-ui, sans-serif; }
-  #laps .count { font-size: 72px; font-weight: 800; color: #ffd166; line-height: 1; }
-  #laps .row { font-size: 14px; opacity: .9; display: flex; gap: 18px; justify-content: center; }
-  #laps .flash { font-size: 15px; color: #ffd166; min-height: 18px; margin-top: 2px; font-family: system-ui, sans-serif; }
-  #fps { position: fixed; right: 16px; top: 212px; color: #fff; font: 600 14px ui-monospace, monospace; text-shadow: 0 1px 3px #0009; pointer-events: none; }
-  #loading { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; line-height: 1.6; padding: 0 24px; color: #fff; font-size: 18px; text-shadow: 0 1px 3px #0009; }
-</style>
+<title>Peregrine</title>
+<link rel="stylesheet" href="./ui/ui.css">
 <script>
 // anything that goes wrong while the game loads is said on the loading screen (Dec 22): one failed download used to leave
 // "Loading the car..." there for good. Once the game runs the loading text is gone, and so is this.
@@ -37,7 +14,7 @@
     if (e.target && e.target !== window && !/^(SCRIPT|LINK)$/.test(e.target.tagName || '')) return;
     el.dataset.failed = '1';
     const what = String(why.message || e.message || (e.target && e.target.src) || (typeof why === 'string' ? why : '')).slice(0, 200);
-    el.innerHTML = '<div><b>The game could not finish loading.</b><br>Check that its server is running and the connection is up, then reload the page.<br><small></small></div>';
+    el.innerHTML = '<div class="failed"><b>The game could not finish loading.</b><br>Check that its server is running and the connection is up, then reload the page.<br><small></small></div>';
     el.querySelector('small').textContent = what;
   };
   addEventListener('error', say, true); addEventListener('unhandledrejection', say);
@@ -48,34 +25,15 @@
 </script>
 </head>
 <body>
-<div id="loading">Loading the car…</div>
-<div id="help">
-  <b>W</b> throttle &nbsp; <b>S</b> brake (hold at a stop for reverse in automatic)<br>
-  <b>A / D</b> steer &nbsp; <b>Space</b> handbrake<br>
-  <b>Q</b> gear up &nbsp; <b>E</b> gear down &nbsp; <b>M</b> automatic / manual / manual + clutch<br>
-  <b>Left Shift</b> clutch (in manual + clutch)<br>
-  <b>N</b> mini map on / off &nbsp; <b>T</b> stability control on / off (off for drifting)<br>
-  <b>V</b> camera: chase / first person (driver's eye)<br>
-  <b>B</b> motion blur short / off / long &nbsp; <b>G</b> next colour look<br>
-  <b>C</b> camera lens: long / classic &nbsp; <b>H</b> light shafts on / off &nbsp; <b>K</b> smoothing on / off &nbsp; <b>O</b> quality: low / medium / high / ultra<br>
-  <b>Enter</b> time lap mode (from the start line) / end it<br>
-  <b>R</b> back on the road after a crash (a ghost for 2 s)<br>
-  <b>U</b> sound off / on &nbsp; <b>- / =</b> quieter / louder<br>
-  <b>L</b> benchmark lap: the car drives itself and saves how fast the game runs<br>
-  <span id="gamemode">F: game mode (fullscreen, browser keys blocked)</span>
-  <div id="credit">Far hills and Himalaya produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Those organisations accept no liability for this use of the data.</div>
-</div>
+<div id="loading"><div class="start"><h1>Peregrine</h1><p class="go" id="loadtext">Loading the game</p><div class="bar"><div id="loadbar"></div></div></div></div>
+<div id="menu"></div>
 <div id="laps"></div>
-<div id="fps">-- fps</div>
-<div id="hud">
-  <div id="speed">0<small>km/h</small></div>
-  <div id="gear">D1</div>
-  <div id="mode">AUTOMATIC</div>
-  <div id="rpmbar"><div id="rpmfill"></div></div>
-  <div id="rpmtext">800 rpm</div>
-  <div id="flags"></div>
-  <div id="ground"></div>
-</div>
+<div id="toast"></div>
+<div id="details"></div>
+<template id="credits">
+<p>Far hills and Himalaya produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Those organisations accept no liability for this use of the data.</p>
+<p>Drawn with three.js. The pictures, models and sounds used, with their licences, are listed in the notes that come with the game.</p>
+</template>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

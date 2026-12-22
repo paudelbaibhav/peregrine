@@ -369,4 +369,15 @@ function slideOn(surface, T = 6) {
     `dust left on the arches after 2 s in the ford: ${slow.body.dirtArch.toFixed(2)} at 11 km/h, ${fast.body.dirtArch.toFixed(2)} at 36 km/h, ${deep.body.dirtArch.toFixed(2)} twice as deep; cover low ${fast.body.dropsLow.toFixed(2)} high ${fast.body.dropsHigh.toFixed(2)} (deep ${deep.body.dropsHigh.toFixed(2)}); drops on the sides: ${n(fast)} out of the ford, ${n(still)} after a minute parked, ${n(quick)} after a minute at 100 km/h`);
 }
 
+// Tyre marks at any frame rate (Dec 22): below 30 frames a second every piece stood alone, and a piece alone draws nothing
+{
+  const joined = (fps) => {
+    const car = createCar(spec), st = createCarFx(7), sig = makeSignals(), r = recorder(); car.vx = 28; car.gear = 3; let acc = 0;
+    for (let t = 0; t < 1.5; t += DT) { const inp = { throttle: 0, brake: 0, steer: 0, handbrake: true, clutch: false }; step(car, inp, DT, FLAT); acc += DT;
+      if (acc >= 1 / fps) { readSignals(sig, car, spec, inp, 1); stepCarFx(st, sig, { surface: 'asphalt', water: 0, car, spec, input: inp, hitWall: 0, hitSolid: 0, scrape: null, exhaust: null, back: { x: -1, y: 0 } }, acc, r.fx); acc = 0; } }
+    const m = r.marks.map((x) => x.piece || x); return m.filter((x) => x.join).length / m.length;
+  };
+  const a = joined(60), b = joined(20), c = joined(12);
+  check('a locked wheel leaves an unbroken mark at 60, 20 and 12 frames a second', a > 0.9 && b > 0.85 && c > 0.8, [a, b, c].map((x) => `${Math.round(100 * x)}%`).join(', ') + ' of the pieces join the one before');
+}
 if (fails) process.exit(1);

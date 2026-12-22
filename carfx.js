@@ -275,7 +275,7 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
     if (kind < 0 || strength < 0.03) { st.lastMark[i] = null; continue; }
     if (moved >= CARFX.markStep) {
       fx.mark(i, { x: w.x, y: w.y, z: w.z, hx: w.hx, hy: w.hy, width: (spec.tyreWidth || 0.245) * (0.9 + 0.2 * Math.min(1, w.load / 5000)),
-        strength, kind, join: !!last && moved < 1.5 });
+        strength, kind, join: !!last && moved < Math.max(1.5, 2.5 * Math.hypot(w.vx, w.vy) * dt) });   // (as far as the tyre goes in this frame, however long the frame: at 20 fps no mark ever joined)
       st.lastMark[i] = { x: w.x, y: w.y };
       st.counts.marks++;
     }
