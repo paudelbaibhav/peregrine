@@ -158,7 +158,7 @@ export async function loadVegetation({ scene, camera, track, baked, inHouse = nu
   let grass = null;
   if (new URLSearchParams(globalThis.location?.search || '').get('grass') !== 'off') {
     const near = new Float32Array(await (await fetch('./terrain/' + baked.meta.near.file)).arrayBuffer());
-    grass = await makeGrass({ scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, splatA: pa, splatB: pb, road: world.road, ground: baked.ground, cover: world.ground, dir });
+    grass = await makeGrass({ scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, splatA: pa, splatB: pb, maps: baked.material && baked.material.userData.uniforms, road: world.road, ground: baked.ground, cover: world.ground, dir });
   }
   const loader = new GLTFLoader(), texLoader = new THREE.TextureLoader();
   // every tree file at once (they used to load one after another), kept in the list's order

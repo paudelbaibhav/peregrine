@@ -429,6 +429,16 @@ Looks only: none of it touches the driving.
 404. **The lamps**: brake lights within a tenth of a second, reverse, handbrake, stability control off, all four corners blinking after a crash
 405. **What moves in the car stays its own piece** when the car is joined, each at its turning point (`test/carjoin.mjs`)
 
+## The driver (test/driver.mjs), Dec 22 2026 (Susheel: "while changing the gear, the driver should go on hand on gear and change. While turning the steering should turn with the driver hand")
+
+460. **The driver fits this cabin**: wheel, knob, handbrake and pedals are where `tools/car_sabre2/cabin.json` says; a moved cabin fails here
+461. **Hands on the wheel**: lock to lock both arms reach, the flat bottom is followed, one hand always holds, and hands take new holds
+462. **Every gear change by hand**: all 56, the hand on the knob while the lever moves, the clutch down, the hand back on the wheel; quick ones end in the right gear
+463. **The handbrake** is pulled by the right hand while the left steers; a gear change waits
+464. **The feet**: a pedal goes down only when the foot is on it
+465. **A crash** throws the driver into the belts and back; after R they sit as at the start
+466. **100 seconds of wild driving** at 30, 60 and 144 frames a second: no broken number, the arms stay on
+
 ## The city's windows, doors and shops (test/windows.mjs), Dec 22 2026 (Susheel: "proceed to them as well", the list with "City windows: many are plain black holes")
 
 380. **The houses did not move**: same spots, sizes and walls as before their windows were done

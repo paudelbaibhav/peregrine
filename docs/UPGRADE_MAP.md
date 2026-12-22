@@ -79,15 +79,15 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 
 **Speed** (High, 1424 x 695, every pass together)
 
-| | Limit | Dec 22, with the hills, the new Sabre and the city's windows |
+| | Limit | Dec 22, with the driver, the hills, the new Sabre and the city's windows |
 |---|---|---|
 | Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
-| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.1, market 6.3, ford 5.8, summit 6.6; climb (now forest) 7.5, jungle **12.3** (a little over; up to 1.5 more in the frame that draws a big side of the car's reflection) |
-| Draws a frame | 1,300 | 849 to 1,169 (from the driver's seat with the mirrors not counted again) |
+| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.1, market 6.3, ford 5.8, summit 6.6; climb (now forest) 7.5, jungle **12.3** (a little over; up to 1.5 more in the frame that draws a big side of the car's reflection); from the driver's seat city 5.5, market 7.9, ford 6.6, climb 8.6, summit 7.7, jungle 13.4 |
+| Draws a frame | 1,300 | 852 to 1,172; from the driver's seat with the mirrors about 1,170 at most |
 | Pictures one material reads | **16, on every quality level** | 15 |
-| Texture memory, High / Low | 1,300 / 700 MB | 1,209 / 688; 6 more for the mirrors once the driver's seat is used |
-| Download | 350 MB | 332 MB |
-| Shaders, all built before the start | 100 | 100, one of them for the mirrors |
+| Texture memory, High / Low | 1,300 / 700 MB | 1,205 / 627; 6 more for the mirrors once the driver's seat is used |
+| Download | 350 MB | 336 MB |
+| Shaders, all built before the start | 100 | 95, two more in the driver's seat |
 | Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.5, climb 2.8, jungle 3.9 |
 
 **There is little room left, and every running upgrade shares it.** Where today's number is already over, it may not grow: free as much as you
@@ -130,12 +130,14 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | The car's surface: paint, dirt, wet, brake glow | `carlook.js`, by material name | [car README](../tools/car_sabre2/README.md) |
 | What moves and glows in the car: wheel, lever, pedals, meters, lamps, mirrors | `carlive.js` (what it does), `carview.js` (draws it) | same |
 | Sound | `sound/`: `hear()` in `signals.js` takes what happens, `event()` in `mixer.js` plays it (`hit`, `bird`, `flap`, `splash`); what stands along the lap: `around.js`; the car's switches: `controls.js` | [SOUND](../SOUND_NOTES.md) |
+| The person at the wheel, hands and all | `driver.js` (what they do), `driverseat.js` (in the car), `driver/` | [driver](../driver/README.md) |
 | Cameras: the six views on V, looking about, how they shake | `cameras.js` (numbers in `VIEWS`, ask `cams.inside`), `camera.js`, `camfeel.js`, `cockpit.js` | [CAMERA](../CAMERA_NOTES.md) |
 | Driving, road feel, crashes | `physics.js`, `ride.js`, `crash.js`, `cars/` | [PHYSICS](../PHYSICS_NOTES.md), [SURFACE](../SURFACE_NOTES.md), [CRASH](../CRASH_NOTES.md) |
 | Speed | `draworder.js`, `cull.js`, `carjoin.js`, `quality.js`, `bench.js` | [stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start) |
 
 **Hooks that bite when forgotten**
 - **New mesh:** give it a name and a line in `draworder.js`. If it never moves, its name must match `STILL` in main.js or it is worked out every frame.
+- **New camera:** tell `carView.update` whether the eye is in the driver's head (`inside`). In every other view the driver has their helmet on by itself.
 - **New moving part on the car:** add its node to `MOVES` in `carjoin.js`, or it is melted into the body and stops moving.
 - **Car model:** faces +X, y up, metres, `Car_Body`, `Wheel_FL/FR/RL/RR` each with `_Steer` and `_Spin`; materials named `Tyre`, `Disc`, `Rim`,
   `Paint`, `Glass`; plain see-through glass; no Draco or Meshopt.
@@ -201,6 +203,11 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 22, the driver** (`driver.js`, `driverseat.js`, `driver/`). Reuse: the hand solver and cloth scripts for any person who sits or holds something;
+  `NoBlending` on a solid material gives it the same shader solid and as a ghost (five shaders fewer). Lesson: whatever a hand holds is moved by the
+  hand, or they come apart; and look at the mirrors while driving: standing still they were right, moving they pointed anywhere (`lookAt` reads the old
+  matrix when `matrixAutoUpdate` is off). Cost: 0.03 M triangles from outside, 0.12 M from the seat, 3 to 6 draws, 12 MB of textures, paid with a second
+  copy of the ground's two maps (17 MB). Not driven by Susheel yet.
 - **Dec 22, the template and what is round the picture** (`world.js`, `car.js`, `setup.js`, `ui/`, `tools/worlds/`). Reuse: a world, a car or a setup is a file, checked in
   words before anything runs; `ui/` holds the menu, the keys, the controller and what is remembered, and a new key goes in `ui/keys.js`. A second world came up in the whole game with
   no change in it. Lesson: hash every call to the graphics card before and after (`tools/measure/fingerprint.mjs`, 35 s): "the same picture" is then a fact, and a big
