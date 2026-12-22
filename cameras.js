@@ -112,6 +112,10 @@ export function createCameras({ spec, track, heightAt, water = null, keep = null
     }
     return p;
   }
+  function overPots(p) {                                              // over the pots, crates and fences of the city's front yards
+    let z = p.z; for (const o of track.props && track.props.tops ? track.props.tops(p.x, p.y) : []) { const deep = o.r + 0.7 - Math.hypot(p.x - o.x, p.y - o.y); if (deep > 0 && p.z < o.top + 0.35) z = Math.max(z, mix(p.z, o.top + 0.35, smooth(deep / 0.35))); }
+    p.z = z;
+  }
   // above the roof when something pushes it into the car (a wall right behind the tail)
   function offCar(p, pose, hull = HULL) {
     const cs = Math.cos(pose.yaw), sn = Math.sin(pose.yaw), dx = p.x - pose.x, dy = p.y - pose.y, u = dx * cs + dy * sn - middle, w = -dx * sn + dy * cs;
@@ -131,7 +135,7 @@ export function createCameras({ spec, track, heightAt, water = null, keep = null
     return [{ x: mix(eye.x, spot.x, s), y: mix(eye.y, spot.y, s), z: mix(eye.z, spot.z, s) }, s];
   }
   function clean(p, pose, hint, hull = HULL) {
-    offTrunks(p); offCar(p, pose, hull); const f = floorAt(p.x, p.y, hint) + 0.42; if (p.z < f) p.z = f;
+    offTrunks(p); overPots(p); offCar(p, pose, hull); const f = floorAt(p.x, p.y, hint) + 0.42; if (p.z < f) p.z = f;
     for (let k = 0; k < 12 && solidAt(track, heightAt, p.x, p.y, p.z, hint); k++) { p.x = mix(p.x, pose.x, 0.18); p.y = mix(p.y, pose.y, 0.18); offCar(p, pose); }   // (pushed off a trunk into a wall: back over the car)
     return p;
   }

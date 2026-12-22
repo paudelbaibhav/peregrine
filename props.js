@@ -240,5 +240,8 @@ export function makePropHits(items, cell = 8) {
     }
     return any;
   }
-  return { hit, events, isBroken: (id) => !!broken[id], restore: (id) => { broken[id] = 0; }, count: items.length };
+  // what still stands within 1.5 m of a point, with its top (m above the sea): for the camera (cameras.js)
+  const all = new Map(); for (const it of items) for (const c of it.circles || []) { const k = Math.round(c.x / 3) + ',' + Math.round(c.y / 3); if (!all.has(k)) all.set(k, []); all.get(k).push({ id: it.id, x: c.x, y: c.y, r: c.r, top: it.z + PROPS.kinds[it.kind].h * it.s }); }
+  const tops = (x, y) => { const out = [], i = Math.round(x / 3), j = Math.round(y / 3); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const o of all.get(a + ',' + b) || []) if (!broken[o.id]) out.push(o); return out; };
+  return { hit, tops, events, isBroken: (id) => !!broken[id], restore: (id) => { broken[id] = 0; }, count: items.length };
 }
