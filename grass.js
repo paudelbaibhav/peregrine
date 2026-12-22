@@ -57,7 +57,7 @@ function roadTexture(meta, road) {
   return { tex: t, rect: new THREE.Vector4(N.minX, N.minY, (nx - 1) * step, (ny - 1) * step) };
 }
 
-export async function makeGrass({ scene, camera = null, heightAt = null, meta, near, splatA, splatB, road, ground = null, cover = null, dir = './vegetation/' }) {
+export async function makeGrass({ scene, camera = null, heightAt = null, meta, near, splatA, splatB, maps = null, road, ground = null, cover = null, dir = './vegetation/' }) {
   let info;
   try { const r = await fetch(dir + 'grass.json'); if (!r.ok) return null; info = await r.json(); } catch { return null; }
   const cards = await new THREE.TextureLoader().loadAsync(dir + 'grass_cards.png');
@@ -72,7 +72,8 @@ export async function makeGrass({ scene, camera = null, heightAt = null, meta, n
   }
   const hTex = new THREE.DataTexture(hd, hx, hy, THREE.RGFormat, THREE.FloatType);
   hTex.minFilter = hTex.magFilter = THREE.NearestFilter; hTex.needsUpdate = true;
-  const sTex = [splatA, splatB].map((px) => {
+  // the ground's own two maps where they are loaded (the same pixels; a second copy took 17 MB), else made here
+  const sTex = maps && maps.pgSplatA ? [maps.pgSplatA.value, maps.pgSplatB.value] : [splatA, splatB].map((px) => {
     const t = new THREE.DataTexture(px, S.nx, S.ny, THREE.RGBAFormat, THREE.UnsignedByteType);
     t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
   });

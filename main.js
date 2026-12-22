@@ -62,6 +62,7 @@ import { QUALITY, ORDER, pickQuality, nextQuality, chooseQuality, makeAdapter } 
 import { createBench } from './bench.js';
 import { setDrawOrder } from './draworder.js';
 import { joinCar } from './carjoin.js';
+import { loadDriver } from './driverseat.js';
 import { createCarView } from './carview.js';
 import { splitMesh, watchShadows, meshCopies, nearShadow } from './cull.js';
 import { createSound } from './sound/sound.js';
@@ -439,18 +440,24 @@ function setPass(pass) {           // '' normal, 'nosun' the sun switched off, '
 if (params.get('pass')) setPass(params.get('pass'));
 window.__setPass = setPass;
 let model = null, body = null, coverFor = 0;
-const carView = createCarView({ car, spec: SPEC, track, light, reflections, params });
+const carView = createCarView({ car, spec: SPEC, track, light, reflections, params, camera });
 const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 
+const driverComes = loadDriver({ dir: CAR.look.driver, renderer, params });         // the person at the wheel (driverseat.js), or null
 loadStep('car');
-new GLTFLoader().load(CAR_MODEL, (gltf) => {
+new GLTFLoader().load(CAR_MODEL, async (gltf) => {
+  const seat = await driverComes;
   model = gltf.scene;
+  // drawn solid without blending: the same shader then serves the ghost after R as well (half the car's shaders were copies for it)
+  model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.transparent) m.blending = THREE.NoBlending; });
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   joinCar(model);                    // 222 pieces -> about 60 (carjoin.js)
+  if (seat) { seat.material.blending = seat.shade.material.blending = THREE.NoBlending; model.getObjectByName('Car_Body').add(seat.root); Object.assign(carView.hands, { move: seat.move, mirror: seat.mirror }); }
   oneGo(model); model.traverse((o) => { if (o.isMesh) nearShadow(o); });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
   carView.attach(model);             // what moves and glows in it: wheel, lever, pedals, meters, lamps, mirrors (carview.js)
   if (post) post.attachCar(model);   // the car mask: motion blur keeps the car sharp
+  if (seat) { seat.shade.layers.disable(5); if (ssao) ssao.addSkip([seat.shade]); }   // (it only throws a shadow)
   if (ssao) { const glass = []; model.traverse((o) => { if (seeThrough(o)) glass.push(o); }); ssao.addSkip(glass); }   // (the corner shading looks through it too)
   if (FX) carLook.attach(model);      // the patch under the car, flat tyre bottoms, dirt, wet, brake glow
   if (['ground', 'road', 'houses'].includes(params.get('pass'))) model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
@@ -482,10 +489,10 @@ function ghostLook(on) {
   if (!ghostMats.length) model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!ghostMats.includes(m) && !/^Sabre_(Dial|Screen|GearCap)/.test(m.name)) ghostMats.push(m); });   // (the meters stay readable)
   const a = 0.25 + 0.25 * (0.5 + 0.5 * Math.cos(performance.now() / 1000 * 2 * Math.PI * 4));
   for (const m of ghostMats) {
-    m.userData.solid ??= { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite };
+    m.userData.solid ??= { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite, blending: m.blending };
     const g = m.userData.solid;
-    if (on) { m.transparent = true; m.opacity = g.opacity * a; m.depthWrite = false; }
-    else { m.transparent = g.transparent; m.opacity = g.opacity; m.depthWrite = g.depthWrite; }
+    if (on) { m.transparent = true; if (g.blending === THREE.NoBlending) m.blending = THREE.NormalBlending; m.opacity = g.opacity * a; m.depthWrite = false; }
+    else { m.transparent = g.transparent; m.blending = g.blending; m.opacity = g.opacity; m.depthWrite = g.depthWrite; }
     if (turned) m.needsUpdate = true;       // pick the right shaders again (built already, so only a look-up)
   }
   ghostShown = on;

@@ -123,6 +123,7 @@ export const SABRE_WRS = {
 // y up, z to the right, 0 halfway between the axles on the ground). The names of its parts are the game's own: tools/car_sabre2/README.md.
 export const LOOK = {
   model: './sabre_wrs_v2.glb',
+  driver: './driver/',                           // who sits in it, made for this cabin (driver/README.md); leave it out: an empty seat
   wheel: { x: 1.336, z: 0.78, r: 0.33 },         // a wheel's middle, and its radius: the dirt round the arches, the dark spots under the tyres
   patch: { x: 5.0, z: 2.3 },                     // the dark patch under the car: length and width
   rear: [1.5, 2.35],                             // dust gathers on the back from here to here, m behind the middle
