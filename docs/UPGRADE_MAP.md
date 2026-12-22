@@ -79,16 +79,16 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 
 **Speed** (High, 1424 x 695, every pass together)
 
-| | Limit | Dec 22, with the new river |
+| | Limit | Dec 22, with the river and the hills |
 |---|---|---|
 | Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
-| Triangles a frame | 7 million in the open, 12 million in dense forest | city 3.7, market 6.2, ford 4.4, climb 5.5, summit 5.5; jungle 10.9 |
-| Draws a frame | 1,300 | 769 to 1,063 |
+| Triangles a frame | 7 million in the open, 12 million in dense forest | city 3.4, market 5.8, ford 5.5, summit 6.4; climb (now forest) 7.3, jungle 12.0 |
+| Draws a frame | 1,300 | 821 to 1,141 |
 | Pictures one material reads | **16, on every quality level** | 15 |
-| Texture memory, High / Low | 1,300 / 700 MB | **1,315** / 670 (High a little over) |
-| Download | 350 MB | 320 MB |
+| Texture memory, High / Low | 1,300 / 700 MB | 1,199 / 680 |
+| Download | 350 MB | 327 MB |
 | Shaders, all built before the start | 100 | **106** (over: 14 came with the ghost look after R) |
-| Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.5, jungle 3.9 |
+| Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.5, climb 2.8, jungle 3.9 |
 
 **There is little room left, and every running upgrade shares it.** Where today's number is already over, it may not grow: free as much as you
 add. Count again after your last pull, not only on your own copy. Something big and new (a detailed car, a driver) pays with close-up detail
@@ -118,7 +118,8 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Colour, bloom, motion blur, smoothing, shafts | `post.js`, `specaa.js` | [POST](../POST_NOTES.md) |
 | Clouds, Himalaya, far hills | `clouds.js`, `himalaya.js`, `farworld.js` | [FAR](../FAR_NOTES.md) |
 | Photo textures, packed | `texarray.js`, `tools/texpack.py`, the `pack_*.py` tools; unused 4K sets are listed in [OUTLINE](OUTLINE.md) section 5 (open the zip first: some hold only a preview) | [ROAD](../ROAD_NOTES.md), [TERRAIN](../TERRAIN_NOTES.md) |
-| Land, rock walls, edges | `terrain.js`, `rockwall.js`, `edges.js`, `edgekit.js` | [EDGES](../EDGES_NOTES.md) |
+| Land, rock walls, edges | `terrain.js`, `rockwall.js`, `edges.js`, `edgekit.js`; every step after Blender in one go: `tools/edges/make_land.mjs` | [EDGES](../EDGES_NOTES.md) |
+| Hills: gullies, ledges, scree, scrub | `tools/edges/carve_hills.mjs` makes them, `hills.js` reads them (land, plants and grass ask `hillGround` what lies there) | [TERRAIN](../TERRAIN_NOTES.md#the-hills-dec-22) |
 | Trees, plants, grass, cut-out leaves | `vegstream.js`, `vegplace.js`, `plantkit.js`, `grass.js`, `leafcut.js` | [VEGETATION](../VEGETATION_NOTES.md) |
 | Houses, farms, stalls, shrines | `houses.js`, `fill.js`, `fillmesh.js`, `props.js` | [HOUSES](../HOUSES_NOTES.md) |
 | Water and drops on the car | `waterway.js`, `watermat.js`, `riverflow.js`, `riverfoam.js`, `waterfx.js`, `waterdrops.js`. Moved land, levels or stones at the river: bake its current again (test 370 says so) | [WATER](../WATER_NOTES.md) |
@@ -158,8 +159,8 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | 41.5 million triangles in the jungle, most of them never seen | Budget from the first day, not in a round of its own | [OUTLINE](OUTLINE.md) 6 |
 | A picture batch failed because the land was being rebuilt | One of the two at a time | [OUTLINE](OUTLINE.md) 5 |
 
-**Still open, so watch out:** rebuilding the land by the guide breaks the game, and the next step paints the old ground maps
-back over the new ones (`tools/water/paint_water_ground.mjs` always starts from `splat_*_base.png`). Fix that before a second track or a new land bake.
+**Still open, so watch out:** a new Blender bake is rehearsed only from the kept bake (there is no Blender here): the steps after it start
+from the new land and give the same files, and the bake no longer drops the photo grounds. Look at the first real one before you build on it.
 Poly Haven, Sketchfab and other asset sites can't be reached from the cloud machine: Susheel downloads, from one short list with exact names.
 
 ## 5. What Susheel loves, and what they turned down
@@ -198,6 +199,10 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 22, the bare hills and the gravel at the ford** (`hills.js`, `tools/edges/carve_hills.mjs`). Reuse: running water shapes a hill (one run here, baked,
+  2 MB); a mesh as fine as the eye can use from the road; one rule for what lies on a slope, read by ground, grass and shrubs alike. Lesson: the round mounds
+  were the far land drawn on underneath, and the "smears" were in the photo texture itself, so look for the cause before you add detail. Cost: about 0.5 M triangles a view (1.5 on the climb, which is forest now),
+  paid by ending the corner shade's view where its shade ends (`ssao.js`); memory 116 MB down. Not driven by Susheel yet.
 - **Dec 22, the river's flow** (`watermat.js`, `riverfoam.js`, `tools/water`). Reuse: `riverfoam.js` for anything that is carried along and fades (dust,
   leaves on water, mud); a simulation run once here and baked costs a laptop nothing. Lesson: Susheel's "not beautiful" was a wrong way of
   drawing, not a wrong number, so tuning would never have fixed it. Look at frames in a row: stripes that hide in a still show in motion.

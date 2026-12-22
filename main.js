@@ -233,7 +233,7 @@ const POLISH = baked && params.get('light') !== 'base';
 // big still things in tiles, so each view skips what it can't see (cull.js); ?cull=off draws them whole
 watchShadows(renderer);
 if (params.get('cull') !== 'off') {
-  const TILE = { terrain: 200, 'terrain-far': 600, 'road-layer5': 150, 'wall-layer5': 150, rockwall: 150, rim: 9000 };
+  const TILE = { terrain: 140, 'terrain-far': 600, 'road-layer5': 150, 'wall-layer5': 150, rockwall: 150, rim: 9000 };
   for (const o of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (TILE[o.name] && o.isMesh) for (const t of splitMesh(o, TILE[o.name])) t.frustumCulled = true;
   const posts = scene.children.find((o) => o.name === 'wall-posts'); if (posts) meshCopies(posts, { scene, camera });
 }

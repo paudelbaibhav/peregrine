@@ -68,8 +68,8 @@ const lerp = (a, b, f) => a + (b - a) * f;
 const pick = (R, [a, b]) => a + (b - a) * R();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const roadH = (q, d) => q.h - d * Math.tan(q.bank || 0);
-// the drawn road (road.js): the road itself at roadH, its shoulders out to the wall 2 cm lower (50 cm at the ford)
-const roadSurf = (q, d) => roadH(q, d) - (Math.abs(d) > q.width / 2 + 0.01 ? (q.ford ? 0.5 : 0.02) : 0);
+// the drawn road (road.js): the road itself at roadH, its shoulders out to the wall 2 cm lower
+const roadSurf = (q, d) => roadH(q, d) - (Math.abs(d) > q.width / 2 + 0.01 ? 0.02 : 0);
 
 // ---------------------------------------------------------------- the road under a point
 // nearest track point (within ~10 m) and the ground height there: the road's own surface (with its bank) out to the

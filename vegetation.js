@@ -153,12 +153,12 @@ export async function loadVegetation({ scene, camera, track, baked, inHouse = nu
   try { const r = await fetch(dir + 'trees.json'); if (!r.ok) return null; man = await r.json(); } catch { return null; }
   const S = baked.meta.splat;
   const [pa, pb] = await Promise.all(S.files.map((f) => pixelsOf('./terrain/' + f)));
-  const world = { heightAt: baked.heightAt, road: roadIndex(track), track, ground: splatSampler(baked.meta, pa, pb), vistas: vistas(track), variants: {}, inHouse };
+  const world = { heightAt: baked.heightAt, road: roadIndex(track), track, ground: splatSampler(baked.meta, pa, pb, baked.ground), vistas: vistas(track), variants: {}, inHouse };
   // layer 4b: grass round the camera (grass.js); ?grass=off hides it
   let grass = null;
   if (new URLSearchParams(globalThis.location?.search || '').get('grass') !== 'off') {
     const near = new Float32Array(await (await fetch('./terrain/' + baked.meta.near.file)).arrayBuffer());
-    grass = await makeGrass({ scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, splatA: pa, splatB: pb, road: world.road, dir });
+    grass = await makeGrass({ scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, splatA: pa, splatB: pb, road: world.road, ground: baked.ground, cover: world.ground, dir });
   }
   const loader = new GLTFLoader(), texLoader = new THREE.TextureLoader();
   // every tree file at once (they used to load one after another), kept in the list's order

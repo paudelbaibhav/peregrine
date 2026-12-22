@@ -57,7 +57,7 @@ export function crownsFromTrees(trees, variants) {
   const out = [];
   for (const t of trees) {
     const k = variants[t.kind] && variants[t.kind][t.v];
-    if (!k) continue;
+    if (!k || t.hill) continue;          // (the hills' low scrub shades its own foot, not the slope round it: Dec 22)
     const sc = t.scale * (k.scale || 1);
     out.push({ x: t.x, y: t.y, r: (k.side || 6) / 2 * sc * MAP.crown, top: (k.height || 8) * sc });
   }

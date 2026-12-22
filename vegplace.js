@@ -16,6 +16,7 @@
 import { makeFillPlan } from './fill.js';
 import { riverPath } from './trackmesh.js';
 import { makeWaterway, WATERWAY } from './waterway.js';
+import { coverAt, hillGround } from './hills.js';
 
 export const CELL = 48;          // m, one cell of trees
 export const SPACING = 5.2;      // m, the finest grid a tree can stand on (jittered); Dec 21: 7 -> 5.2, about twice the trees (his ask: far more trees, the whole map)
@@ -150,14 +151,21 @@ export function inVista(V, x, y) {
 
 // ---------------------------------------------------------------- the ground maps (splat) from the terrain bake
 // pixels: RGBA bytes, rows from the SOUTH (row 0 = minY), as decoded and flipped by the caller.
-export function splatSampler(meta, pixA, pixB) {
+// ground: ground.js' land, for the carved hills (hills.js): there the cover follows the slope's own shape, metre by metre
+export function splatSampler(meta, pixA, pixB, land = null) {
   const S = meta.splat;
-  return (x, y) => {
+  const H = land && land.hills;
+  const map = (x, y) => {
     const i = Math.round((x - S.minX) / S.step), j = Math.round((y - S.minY) / S.step);
     if (i < 0 || j < 0 || i >= S.nx || j >= S.ny) return null;
     const k = (j * S.nx + i) * 4;
     return { grass: pixA[k] / 255, soil: pixA[k + 1] / 255, rock: pixA[k + 2] / 255, gravel: pixA[k + 3] / 255,
       city: pixB[k] / 255, wet: pixB[k + 1] / 255, field: 1 - pixB[k + 3] / 255 };   // field: step 7's farmland
+  };
+  if (!H) return map;
+  return (x, y) => {
+    const g = map(x, y), c = g && coverAt(H, x, y); if (!c) return g;
+    const s = land.sample(x, y), l = 1 / Math.hypot(s.gx, s.gy, 1), o = hillGround(c, l, Math.max(0, s.gy * l < 0 ? -s.gy * l : 0)); g.grass = o.grass; g.soil = o.soil; g.rock = o.rock; g.gravel = 0; g.hill = 1; g.gully = c.gully; g.crag = o.crag; return g;
   };
 }
 
@@ -232,7 +240,9 @@ export function cellTrees(world, ci, cj, seed = 1) {
     // slope from the land itself
     const h = world.heightAt, e = 2;
     const sx = (h(x + e, y) - h(x - e, y)) / (2 * e), sy = (h(x, y + e) - h(x, y - e)) / (2 * e);
-    const slope = Math.atan(Math.hypot(sx, sy)) * 180 / Math.PI;
+    let slope = Math.atan(Math.hypot(sx, sy)) * 180 / Math.PI;
+    // (Dec 22) on the carved hills a tree stands on the slope at large, never on bare rock: a ledge or a rill beside it is no matter
+    if (g.hill) { if (g.crag > 0.35) continue; slope = Math.max(0, Math.min(slope, Math.atan(Math.hypot(h(x + 6, y) - h(x - 6, y), h(x, y + 6) - h(x, y - 6)) / 12) * 180 / Math.PI) - 5); }
     if (slope > MAX_SLOPE) continue;
     // clumps and clearings
     let clump = smooth(0.46, 0.64, 0.65 * noise(x, y, 80, seed + 11) + 0.35 * noise(x, y, 25, seed + 12));   // woods with clear gaps
@@ -279,7 +289,31 @@ export function cellTrees(world, ci, cj, seed = 1) {
       }
     }
   }
+  hillShrubs(world, ci, cj, seed, out);
   return out;
+}
+// Dec 22, the bare hills: the scrub of a mid-hill slope. Barberry, wormwood and thorn stand knee to chest high wherever
+// the grass is not mown: thick in the gullies and at the foot of the ledges, thinning out over the open spurs, in every
+// colour from November's rust to dull green. Low enough to stand in the views that are kept open, a little off the road.
+export const SCRUB = { spacing: 3.2, density: 0.62, from: 5, to: 135, view: 14, steep: 57 };
+function hillShrubs(world, ci, cj, seed, out) {
+  const list = world.variants.bush; if (!list || !list.length) return;
+  const R = rng(hash2(ci, cj, seed + 303)), m = Math.floor(CELL / SCRUB.spacing), step = CELL / m;
+  for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) {
+    const x = ci * CELL + (a + 0.05 + 0.9 * R()) * step, y = cj * CELL + (b + 0.05 + 0.9 * R()) * step, roll = R(), sc = R(), vr = R(), yaw = R() * 6.283, hue = R();
+    const g = world.ground(x, y); if (!g || !g.hill || g.crag > 0.4 || g.field > 0.3 || g.city > 0.2) continue;
+    const road = world.road(x, y); if (!road.section || road.section === 'city' || road.edge > SCRUB.to || pastWall(road) < 1.5 || road.edge < SCRUB.from) continue;
+    if (road.p && road.section === 'river' && jungleAt(road.p.s) > 0.3) continue;                        // (the jungle has its own undergrowth)
+    if (world.inHouse && world.inHouse(x, y)) continue;
+    const open = inVista(world.vistas, x, y); if (open && road.edge < SCRUB.view) continue;
+    const slope = slopeAt(world.heightAt, x, y); if (slope > SCRUB.steep) continue;
+    const patch = smooth(0.4, 0.62, 0.6 * noise(x, y, 34, seed + 33) + 0.4 * noise(x, y, 11, seed + 34));
+    const p = SCRUB.density * smooth(9, 24, slope) * (0.12 + 0.88 * Math.max(patch, 0.9 * (g.gully || 0), 0.7 * smooth(0.05, 0.3, g.rock))) * (1 - smooth(SCRUB.to - 45, SCRUB.to, road.edge));
+    if (roll >= p) continue;
+    const scale = (0.42 + 0.75 * sc * sc + 0.3 * (g.gully || 0)) * (open ? 0.65 : 1);
+    const tint = hue < 0.16 ? [1.5, 0.82, 0.62] : hue < 0.5 ? [1.28, 1.05, 0.72] : hue < 0.75 ? [0.95, 1.0, 0.85] : [0.8, 0.95, 0.74];
+    out.push({ x, y, z: world.heightAt(x, y), yaw, scale, kind: 'bush', v: Math.floor(vr * list.length), hill: true, sy: 0.8 + 0.5 * vr, sxz: 1.05, tint, species: 'scrub' });
+  }
 }
 
 // All trees within `radius` metres of (x, y), cell by cell.

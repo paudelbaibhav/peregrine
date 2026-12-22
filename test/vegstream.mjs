@@ -77,7 +77,7 @@ for (const kmh of [108, 220]) {
     const D = nearDrawn(bufs, p);
     for (const [k, e] of D) {
       const q = prev.get(k); if (q && Math.abs(e.share - q.share) > dt / FADE_T + 1e-5) jumps++;
-      if (e.share < 0.5 && e.dist < NEAR - lag / 2 - 1) cardTooClose++;
+      if (e.share < 0.5 && e.dist < NEAR - lag / 2 - 1 - v / 60) cardTooClose++;     // (a dissolve can start only on the next frame: one frame's way more)
       if (e.share > 0.5 && e.dist > NEAR + HYST + 1.5 * lag + 1) fullTooFar++;       // (it may first have to finish the dissolve it is in)
       if ((e.sets.includes('full') || e.sets.includes('half')) && e.dist >= LEVELS[1].at + LEVELS[1].hyst + 2 * lag + 1) closeTooFar++;
       if (!e.whole || e.sets.length > 2) setBad++;

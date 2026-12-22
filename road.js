@@ -4,7 +4,7 @@
 // same numbers. Nothing here changes how the road drives: grip, width and the wall line all come from track.js.
 // Plan and reasons: game-map/road/PLAN.md. Coordinates as trackmesh.js (x east, y up, z = -north, heights - BASE).
 import { BASE } from './trackmesh.js';
-import { ALLEY, verge, BRIDGE } from './track.js';
+import { ALLEY, verge, BRIDGE, FORD } from './track.js';
 import { BOUNDARY_H } from './edges.js';
 import { isRockWall } from './rockwall.js';
 // the wall line on one side (+1 left): where the city's house fronts stand, past their front yards (track.js YARDS)
@@ -32,7 +32,7 @@ export const EDGE_KINDS = ['rail', 'retain', 'parapet', 'drystone', 'gabion', 'b
 export const PLATFORM_KIND = 9;
 // the boundary plan's grey shapes (step 2): kind ids 10 and up, in this order
 // the river crossing (Dec 21): no road surface drawn within `half` m of the river's line, a ragged `rag` m end on each bank
-export const FORD_OPEN = { half: 17, rag: 4 };
+export const FORD_OPEN = { half: FORD.half, rag: FORD.rag, fray: FORD.fray };   // (track.js: the wheels stand on the gravel there)
 export const GREY_KINDS = ['rock', 'outcrop', 'terrace', 'riverbank', 'boulders', 'pen', 'forest'];
 // kinds drawn by the rock kit's placed boulders instead of a swept shape (edgekit.js KIT)
 export const KIT_KINDS = new Set(['boulders', 'forest', 'riverbank']);
@@ -187,13 +187,13 @@ export function buildRoadSurface(track, plan, heightAt = null) {
   const rows = [];
   for (let i = 0; i <= n; i++) {           // one extra row closes the loop with s = length (no texture seam jump)
     const q = P[i % n], s = i < n ? q.s : track.length, hw = q.width / 2;
-    const open = land && q.section !== 'city' && !q.ford, V = open ? verge(q) : 0;
+    const open = land && q.section !== 'city', V = open ? verge(q) : 0;
     const cols = [open ? V : sideWall(q, 1), hw + 0.6, hw + 0.25, hw, hw - 0.5, hw / 2, 0, -hw / 2, -hw + 0.5, -hw, -hw - 0.25, -hw - 0.6, open ? -V : -sideWall(q, -1)];
     const nx = -Math.sin(q.heading), ny = Math.cos(q.heading), tx = Math.cos(q.heading), ty = Math.sin(q.heading);
     const r = [];
     for (const d of cols) {
-      // at the ford the shoulders sink under the water, as before (trackmesh.js); elsewhere they sit 2 cm under the road
-      const off = Math.abs(d) > hw + 0.01 ? (q.ford ? 0.5 : 0.02) : 0;
+      // the shoulders sit 2 cm under the road and run out onto the land (Dec 22: at the ford too)
+      const off = Math.abs(d) > hw + 0.01 ? 0.02 : 0;
       const onLand = open && Math.abs(d) > hw + 0.61;
       pos.push(q.x + nx * d, (onLand ? land(q.x + nx * d, q.y + ny * d) : roadH(q, d) - off) - BASE, -(q.y + ny * d));
       uv.push(d, s);

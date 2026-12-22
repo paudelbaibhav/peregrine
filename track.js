@@ -408,9 +408,9 @@ export function groundAt(track, loc) {
   // same triangles it is drawn with. From the verge's outer edge back to 0.6 m past the road edge the drawn shoulder
   // slopes from the road down onto the land, and so does this. (The city's yards carry on at the road's lean.)
   g.land = 0;
-  if (track.ground && g.section !== 'city' && !g.ford) {
-    const ad = Math.abs(loc.d), in0 = g.width / 2 + 0.6;
-    if (ad > in0) {
+  if (track.ground && g.section !== 'city') {
+    const ad = Math.abs(loc.d), in0 = g.width / 2 + 0.6, bare = g.ford ? 1 - fordRoad(track, loc.s, ad, g.width / 2) : 0;
+    if (ad > in0 || bare > 0) {
       const P = track.points, p = P[loc.a], q = P[(loc.a + 1) % P.length];
       const hx = Math.cos(p.heading) * (1 - f) + Math.cos(q.heading) * f, hy = Math.sin(p.heading) * (1 - f) + Math.sin(q.heading) * f, hl = Math.hypot(hx, hy);
       const tx = hx / hl, ty = hy / hl, x = loc.x ?? p.x + (q.x - p.x) * f - ty * loc.d, y = loc.y ?? p.y + (q.y - p.y) * f + tx * loc.d;
@@ -419,14 +419,24 @@ export function groundAt(track, loc) {
       const sg = Math.sign(loc.d) || 1, out = verge(g);
       let t = 1, hS = L.h, along = L.gx * tx + L.gy * ty, left = -L.gx * ty + L.gy * tx;
       if (ad < out) {
-        t = (ad - in0) / (out - in0);
+        t = Math.max(0, (ad - in0) / (out - in0));
         const xo = p.x + (q.x - p.x) * f - ty * sg * out, yo = p.y + (q.y - p.y) * f + tx * sg * out;
         const hi = g.h - sg * in0 * tb - 0.02, ho = track.ground.height(xo, yo);
         hS = hi + (ho - hi) * t;
         left = sg * (ho - hi) / (out - in0); along = g.slopeAlong;
+        if (ad <= in0) { hS = g.height; left = g.slopeSide; }
+        // the river crossing (Dec 22): no road is drawn in the river and only its frayed middle on the banks (roadmat.js),
+        // so there the wheels stand on the gravel itself; past the bar the bed falls away and the car wades, never deeper
+        // than FORD.wade under the river's level
+        if (bare > 0) {
+          const floor = track.river.level - FORD.wade, deep = L.h < floor;
+          hS += (Math.max(L.h, floor) - hS) * bare;
+          along += ((deep ? 0 : L.gx * tx + L.gy * ty) - along) * bare; left += ((deep ? 0 : -L.gx * ty + L.gy * tx) - left) * bare;
+          t = Math.max(t, bare);
+        }
       }
       g.height = hS; g.slopeAlong = along; g.slopeSide = left; g.land = t;
-      g.vcurv *= 1 - t; g.joints = 0; g.ruts *= 1 - t; g.rough = g.rough + (LAND.rough - g.rough) * t;
+      g.vcurv *= 1 - t; g.joints *= ad > in0 ? 0 : 1 - bare; g.ruts *= 1 - t; g.rough = g.rough + (LAND.rough - g.rough) * (ad > in0 ? t : 0);
     }
   }
   return g;
@@ -436,6 +446,17 @@ export const LAND = { rough: 400, shoulder: 2.6 };
 // where the drawn shoulder meets the land, metres from the centre line (road.js draws the same): the old verge's edge,
 // or 2.6 m past the road edge where that was closer, so the 25 cm step down onto the land is a gentle slope
 export const verge = (q) => Math.max(q.wall, q.width / 2 + LAND.shoulder);
+// the river crossing: no road is drawn within `half` m of the river's line (`rag` m ragged), and over `fray` m on each bank
+// it narrows into the gravel bar (roadmat.js draws the same). wade: the deepest a wheel stands under the river's level.
+export const FORD = { half: 17, rag: 4, fray: 24, wade: 0.12 };
+// how much of the road is there (0 bare gravel or river, 1 road) at s, ad metres off the centre line
+export function fordRoad(track, s, ad, hw) {
+  let r = Math.abs(s - track.points[track.river.i].s); r = Math.min(r, track.length - r);
+  if (r >= FORD.half + FORD.fray) return 1;
+  const k = Math.max(0, Math.min(1, (r - FORD.half + 3) / (FORD.fray + 3))), keep = 0.4 + (hw + 2.8) * k * k * (3 - 2 * k);
+  const e = Math.max(0, Math.min(1, (keep + 1 - ad) / 2)) * Math.max(0, Math.min(1, (r - FORD.half + FORD.rag) / FORD.rag)), b = (r - FORD.half - FORD.fray + 4) / 4;
+  return Math.max(e, b);   // (the last 4 m fade into the whole road)
+}
 
 // The ground as physics.js wants it (see FLAT in physics.js), for a car at a located spot.
 export function envFor(track, car, loc) {

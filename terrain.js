@@ -11,53 +11,20 @@
 // - a large, slow colour variation, darker wet ground by the river and darker hollows break up big areas.
 import { makeGround } from './ground.js';
 import * as THREE from 'three';
-import { BASE } from './trackmesh.js';
 import { packedArrays } from './texarray.js';
+import { hillMesh, loadHills, HILLS_FILE } from './hills.js';
+import { inflateBrowser } from './pngread.js';
 
-export const GROUNDS = ['grass', 'soil', 'rock', 'gravel', 'city', 'field', 'furrows'];   // field, furrows: step 7 (terraced farmland, splat B alpha)
+export const GROUNDS = ['grass', 'soil', 'rock', 'gravel', 'city', 'field', 'furrows', 'crag', 'dry'];   // field, furrows: step 7 (terraced farmland, splat B alpha)
+// Dec 22, the bare hills: crag = the rock that comes out of the slopes, dry = November's straw-coloured hill grass (both already
+// loaded for the walls, so nothing more to download), and bare soil is now his dry ground with stones. The set it used before
+// (mountainside) is a scan with torn, stretched edges baked into the picture: those were the long smears down every steep slope
+const OWN = { soil: { albedo: '../fill/tex/dryrocks_albedo.webp', normal: '../fill/tex/dryrocks_normal.webp', tile_m: 3 },
+  crag: { albedo: '../edges/tex/cliff_albedo.webp', normal: '../edges/tex/cliff_normal.webp', tile_m: 6 },
+  dry: { albedo: '../edges/tex/field_albedo.webp', normal: '../edges/tex/field_normal.webp', tile_m: 3 } };
 
-async function loadPixels(url, size) {
-  const img = new Image();
-  img.src = url;
-  await img.decode();
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(img, 0, 0, size, size);
-  const d = g.getImageData(0, 0, size, size).data;
-  // rows bottom-up, so texture t grows to the north like the world (the PNGs are saved top = north)
-  const out = new Uint8Array(size * size * 4), row = size * 4;
-  for (let y = 0; y < size; y++) out.set(d.subarray((size - 1 - y) * row, (size - y) * row), y * row);
-  return out;
-}
-
-async function arrayTexture(urls, size) {
-  const layers = await Promise.all(urls.map((u) => loadPixels(u, size)));
-  const data = new Uint8Array(size * size * 4 * layers.length);
-  layers.forEach((l, i) => data.set(l, i * size * size * 4));
-  const t = new THREE.DataArrayTexture(data, size, size, layers.length);
-  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 16;
-  t.needsUpdate = true;
-  return t;
-}
-
-// ---------------------------------------------------------------- heights
-function heightField(meta, near, far) {
-  const bil = (G, H, x, y) => {
-    const fx = Math.max(0, Math.min(G.nx - 1.001, (x - G.minX) / G.step)), fy = Math.max(0, Math.min(G.ny - 1.001, (y - G.minY) / G.step));
-    const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * G.nx + i;
-    return H[k] * (1 - u) * (1 - v) + H[k + 1] * u * (1 - v) + H[k + G.nx] * (1 - u) * v + H[k + G.nx + 1] * u * v;
-  };
-  const N = meta.near, F = meta.far;
-  const inNear = (x, y) => x >= N.minX && x <= N.minX + (N.nx - 1) * N.step && y >= N.minY && y <= N.minY + (N.ny - 1) * N.step;
-  // metres above sea level, like trackmesh.js' heightAt (x east, y north)
-  return (x, y) => BASE + (inNear(x, y) ? bil(N, near, x, y) : bil(F, far, x, y));
-}
-
-function gridMesh(G, H, under) {
+// ---------------------------------------------------------------- the land's shape
+export function gridMesh(G, H, under) {
   const pos = new Float32Array(G.nx * G.ny * 3);
   let k = 0;
   for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) {
@@ -68,24 +35,38 @@ function gridMesh(G, H, under) {
   k = 0;
   for (let j = 0; j < G.ny - 1; j++) for (let i = 0; i < G.nx - 1; i++) {
     const a = j * G.nx + i, b = a + 1, c = a + G.nx, d = c + 1;   // faces up (x east, z south)
+    // (Dec 22) nothing of it under the fine land. It used to lie there 3 m lower, and wherever the fine land had been cut deeper than
+    // that (the pond's basin, the drops beside the mountain road) its 16 m facets stood out: those were the big smooth mounds
+    if (under) { const x = G.minX + i * G.step, y = G.minY + j * G.step, s = G.step; if (under(x, y) && under(x + s, y) && under(x, y + s) && under(x + s, y + s)) continue; }
     idx[k++] = a; idx[k++] = b; idx[k++] = c; idx[k++] = b; idx[k++] = d; idx[k++] = c;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.setAttribute('pgHill', new THREE.BufferAttribute(new Uint8Array(G.nx * G.ny * 4), 4, true));
+  geo.setIndex(new THREE.BufferAttribute(k < idx.length ? idx.slice(0, k) : idx, 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   return geo;
 }
 
+// the land near the track with its carved hills (hills.js): every point also carries what lies there
+export function hillsMesh(N, near, H) {
+  const m = hillMesh(N, near, H), geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.pos), 3));
+  geo.setAttribute('pgHill', new THREE.BufferAttribute(new Uint8Array(m.hill), 4, true));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(m.idx), 1));
+  geo.computeVertexNormals(); geo.computeBoundingSphere();
+  return geo;
+}
+
 // ---------------------------------------------------------------- the ground material
-function groundMaterial(meta, tex) {
+export function groundMaterial(meta, tex) {
   const S = meta.splat;
   const uniforms = {
     pgSplatA: { value: tex.splatA }, pgSplatB: { value: tex.splatB },
     pgAlb: { value: tex.alb }, pgNrm: { value: tex.nrm }, pgHao: { value: tex.hao },
     pgSplatRect: { value: new THREE.Vector4(S.minX - S.step / 2, S.minY - S.step / 2, S.nx * S.step, S.ny * S.step) },
-    pgTile: { value: GROUNDS.map((g) => meta.grounds[g].tile_m) },
+    pgTile: { value: GROUNDS.map((g) => (OWN[g] || meta.grounds[g]).tile_m) },
     pgDebug: { value: +(new URLSearchParams(globalThis.location?.search || '').get('pgdebug') || 0) }, // 1: show which ground is where
     pgLook: { value: new THREE.Vector4(1.6, 0.55, 0.9, 1.0) }, // x bump strength, y wet darkening, z cavity, w macro variation
     pgAlt: { value: new THREE.Vector2(meta.altLow ?? 0, meta.altHigh ?? 100) },   // (Dec 21) the valley floor and the high ground, drawing metres
@@ -95,45 +76,67 @@ function groundMaterial(meta, tex) {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);   // the haze uniforms (light.js)
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPgWorld; varying vec3 vPgUp;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvPgWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vPgUp = normalize(mat3(modelMatrix) * objectNormal);');
+      .replace('#include <common>', '#include <common>\nattribute vec4 pgHill; varying vec4 vPgHill;\nvarying vec3 vPgWorld; varying vec3 vPgUp;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvPgHill = pgHill; vPgWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vPgUp = normalize(mat3(modelMatrix) * objectNormal);');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vPgWorld; varying vec3 vPgUp;
+varying vec3 vPgWorld; varying vec3 vPgUp; varying vec4 vPgHill;
 uniform sampler2D pgSplatA, pgSplatB;
 uniform highp sampler2DArray pgAlb, pgNrm, pgHao;
 uniform vec4 pgSplatRect, pgLook;
 uniform vec2 pgAlt;
 uniform float pgDebug;
-uniform float pgTile[7];
-float pgRough; vec3 pgN;
+#define PG_N ${GROUNDS.length}
+uniform float pgTile[PG_N];
+float pgRough; vec3 pgN; float pgAway;
 float pgHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float pgNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(pgHash(i), pgHash(i + vec2(1, 0)), f.x), mix(pgHash(i + vec2(0, 1)), pgHash(i + vec2(1, 1)), f.x), f.y);
 }
-// read a ground texture with no visible repeat: two copies at offsets chosen by a slow noise, blended
-vec4 pgRead(highp sampler2DArray t, vec2 uv, float layer, float k) {
-  k = fract(k + pgNoise(uv * 0.6 + layer * 17.0));              // changes every tile or two, so neighbours differ
+// read a ground texture with no visible repeat: two copies at offsets chosen by a slow noise, blended. Further off, where
+// a tile is a few pixels and all its detail averages out to one flat colour, the same picture four times as large comes in
+vec4 pgRead(highp sampler2DArray t, vec2 uv, vec2 dx, vec2 dy, float layer, float k) {
+  k = fract(k + pgNoise(uv * (layer == 7.0 ? 0.13 : 0.6) + layer * 17.0));   // changes every tile or two, so neighbours differ (rock's beds: far slower, or the change-overs draw rings)
   float l = k * 8.0, f = fract(l), ia = floor(l);
   vec2 oa = sin(vec2(3.0, 7.0) * ia), ob = sin(vec2(3.0, 7.0) * (ia + 1.0));
-  vec2 dx = dFdx(uv), dy = dFdy(uv);
-  vec4 a = textureGrad(t, vec3(uv + oa, layer), dx, dy), b = textureGrad(t, vec3(uv + ob, layer), dx, dy);
-  return mix(a, b, smoothstep(0.2, 0.8, f));
+  vec4 a = textureGrad(t, vec3(uv + oa, layer), dx, dy), b = textureGrad(t, vec3(uv + ob, layer), dx, dy), v = mix(a, b, smoothstep(0.2, 0.8, f));
+  return pgAway > 0.01 ? mix(v, textureGrad(t, vec3(uv * 0.23 + ob.yx, layer), dx * 0.23, dy * 0.23), pgAway * 0.6) : v;
+}
+// one ground seen from one side: s, u = the two world directions its picture runs along. Adds colour, roughness, height, shade
+// and the way its bumps lean, in the world's own directions, by weight
+struct PgSum { vec4 a; vec2 h; vec3 n; };
+void pgSide(inout PgSum o, float layer, vec2 uv, vec3 s, vec3 u, float k, float w) {
+  vec2 dx = dFdx(uv), dy = dFdy(uv), n = pgRead(pgNrm, uv, dx, dy, layer, k).rg * 2.0 - 1.0;
+  o.a += w * pgRead(pgAlb, uv, dx, dy, layer, k); o.h += w * pgRead(pgHao, uv, dx, dy, layer, k).rg; o.n += w * (n.x * s + n.y * u);
 }
 vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }`)
       .replace('#include <map_fragment>', `
   vec2 pgW = vec2(vPgWorld.x, -vPgWorld.z);                      // east, north (metres)
   vec2 suv = (pgW - pgSplatRect.xy) / pgSplatRect.zw;
   vec4 sa = texture(pgSplatA, suv), sb = texture(pgSplatB, suv);
-  float w[7]; w[0] = sa.r; w[1] = sa.g; w[2] = sa.b; w[3] = sa.a; w[4] = sb.r;
-  float k = pgNoise(pgW * 0.11);
+  float w[PG_N]; w[0] = sa.r; w[1] = sa.g; w[2] = sa.b; w[3] = sa.a; w[4] = sb.r; w[7] = 0.0; w[8] = 0.0;
+  float k = pgNoise(pgW * 0.11), pgN1 = pgNoise(pgW * 0.37 + 3.0), pgN2 = pgNoise(pgW * 1.3 - 9.0);
+  pgAway = smoothstep(35.0, 170.0, length(vPgWorld - cameraPosition));
   vec3 pgUpN = normalize(vPgUp);
-  // Dec 21: a slope steeper than about 40 degrees is bare rock whatever the ground map says (the mountain road's new
-  // walls and drops: no grass hangs on a cliff), soil showing between on the way to it
-  { float cl = smoothstep(0.80, 0.62, pgUpN.y), sl = smoothstep(0.9, 0.78, pgUpN.y) * (1.0 - cl);
-    for (int i = 0; i < 5; i++) if (i != 2) w[i] *= 1.0 - cl;
-    w[2] = max(w[2], cl); w[1] = max(w[1], sl * 0.6 * (1.0 - w[4])); }
+  // the hills (Dec 22): what lies on a slope follows from its shape, not from a map with a point every 2 m. Rock where a bed
+  // comes out or it is too steep to hold anything; loose stones under the ledges; bare earth where it is steep and torn;
+  // grass on all the rest, dry and pale on the open spurs, greener down in the gullies
+  float pgHl = vPgHill.a, pgCr = 0.0, pgTurf = 1.0;
+  {
+    float up = pgUpN.y + 0.10 * (pgN1 - 0.5) + 0.08 * (pgN2 - 0.5), away = 1.0 - w[4];
+    float crag = max(smoothstep(0.30, 0.62, vPgHill.r + 0.45 * (pgN1 - 0.5) + 0.3 * (pgN2 - 0.5)), smoothstep(0.60, 0.50, up));
+    float stones = clamp(vPgHill.b * 1.3 + 0.8 * smoothstep(0.08, 0.3, vPgHill.r), 0.0, 1.0) * (1.0 - crag) * smoothstep(0.25, 0.6, pgN1 + 0.2 * pgN2 + 0.3 * vPgHill.b);
+    float torn = 0.85 * smoothstep(0.75, 0.60, up + 0.11 * max(0.0, -pgUpN.z) + 0.16 * (pgNoise(pgW * 0.09 + 21.0) - 0.4)) * (1.0 - crag) * (1.0 - 0.7 * vPgHill.g);
+    float turf = (1.0 - crag) * (1.0 - 0.9 * stones) * (1.0 - 0.85 * torn), dry = smoothstep(0.35, 0.7, pgNoise(pgW * 0.055 + 40.0) * 0.6 + pgN1 * 0.4 + 0.25 * (0.86 - up) - 0.45 * vPgHill.g);
+    pgCr = crag * pgHl; pgTurf = mix(1.0, turf, pgHl);
+    w[0] = mix(w[0], turf * (1.0 - 0.8 * dry), pgHl); w[1] = mix(w[1], torn, pgHl); w[2] = mix(w[2], stones, pgHl); w[3] = mix(w[3], 0.0, pgHl); w[7] = crag * pgHl; w[8] = turf * dry * pgHl;
+  }
+  // Dec 21: elsewhere too a slope steeper than about 40 degrees is bare rock whatever the ground map says (the drops and
+  // walls near the road and by the falls: no grass hangs on a cliff), soil showing between on the way to it
+  { float cl = smoothstep(0.80, 0.62, pgUpN.y) * (1.0 - pgHl), sl = smoothstep(0.9, 0.78, pgUpN.y) * (1.0 - smoothstep(0.80, 0.62, pgUpN.y)) * (1.0 - pgHl);
+    for (int i = 0; i < 5; i++) w[i] *= 1.0 - cl;
+    w[7] = max(w[7], cl); w[1] = max(w[1], sl * 0.6 * (1.0 - w[4])); }
   // step 7: terraced farmland where the field map (splat B alpha) says, harvested rice stubble or ploughed plots by plot
   float pgFld = (1.0 - sb.a) * (1.0 - w[4]) * smoothstep(0.55, 0.8, pgUpN.y);
   for (int i = 0; i < 5; i++) w[i] *= 1.0 - pgFld;
@@ -145,8 +148,6 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   w[0] += pgRiser * 0.9; w[5] *= 1.0 - pgRiser; w[6] *= 1.0 - pgRiser;
   // furrows run along the contour: their texture turned to the slope's own direction
   vec2 pgDown = pgUpN.xz * vec2(1.0, -1.0); pgDown = length(pgDown) > 0.02 ? normalize(pgDown) : vec2(0.0, 1.0);
-  float pgSteep = smoothstep(0.82, 0.6, pgUpN.y);                 // 0 below ~35 degrees, 1 past ~53
-  vec2 pgSideW = pow(abs(pgUpN.xz), vec2(4.0)); pgSideW /= max(pgSideW.x + pgSideW.y, 1e-4);
   // Dec 21 (his drive: "the mountains are all one colour and texture"): the land's own rules, not noise alone.
   // Height above the valley floor (0 by the river, 1 on the high ground), which way a slope faces (the sun is in the
   // south: south faces dry out golden, north faces stay dark green and wooded), wetness (the ground map's wet layer
@@ -155,7 +156,7 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   float pgAltT = clamp((vPgWorld.y - pgAlt.x) / max(pgAlt.y - pgAlt.x, 1.0), 0.0, 1.0);
   float pgHoriz = max(length(pgUpN.xz), 1e-3), pgSouth = clamp(pgUpN.z / pgHoriz, -1.0, 1.0) * smoothstep(0.995, 0.85, pgUpN.y);
   float pgPatch = pgNoise(pgW * 0.009 + 11.0) * 0.65 + pgNoise(pgW * 0.031 - 5.0) * 0.35;
-  float pgWetL = clamp(sb.g * 1.4 + smoothstep(0.22, 0.0, pgAltT) * 0.7, 0.0, 1.0);
+  float pgWetL = clamp(sb.g * 1.4 + 0.55 * vPgHill.g * pgHl + smoothstep(0.22, 0.0, pgAltT) * 0.7, 0.0, 1.0);
   float pgDry = clamp(0.35 + 0.45 * pgSouth + 0.35 * (pgPatch - 0.5) * 2.0 + 0.25 * pgAltT - 0.9 * pgWetL, 0.0, 1.0);
   vec3 pgLush = vec3(0.70, 1.02, 0.62), pgGold = vec3(1.14, 1.0, 0.70), pgShade = vec3(0.68, 0.86, 0.66);
   vec3 pgGrassTint = mix(pgLush, pgGold, pgDry);
@@ -165,55 +166,62 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   pgGrassTint *= mix(1.0, 0.93, smoothstep(0.1, 0.7, -pgSouth)) / dot(pgGrassTint, vec3(0.299, 0.587, 0.114));
   // high and stony: rock and scree break through the grass on the upper slopes, in drifts along the contour
   float pgScree = smoothstep(0.45, 0.95, pgAltT) * smoothstep(0.42, 0.72, pgNoise(vec2(pgW.x * 0.05, vPgWorld.y * 0.35) + pgPatch)) * smoothstep(0.98, 0.86, pgUpN.y);
-  w[2] = max(w[2], pgScree * 0.85 * (1.0 - w[4]) * (1.0 - pgFld)); w[0] *= 1.0 - pgScree * 0.7;
-  vec4 A[7], NR[7]; float hb[7]; float hmax = -1.0;
-  for (int i = 0; i < 7; i++) {
-    A[i] = vec4(0.0); NR[i] = vec4(0.5, 0.5, 0.0, 1.0); hb[i] = -1.0;
+  pgScree *= 1.0 - pgHl; w[2] = max(w[2], pgScree * 0.85 * (1.0 - w[4]) * (1.0 - pgFld)); w[0] *= 1.0 - pgScree * 0.7;
+  // each ground is painted from above on gentle land and from the side on steep land, the change-over a ragged line a few degrees
+  // wide: a picture laid from above runs down a steep slope in long smears, and two of them mixed over a wide band go soft
+  float pgTop = smoothstep(0.66, 0.74, pgUpN.y + 0.10 * (pgN2 - 0.5)), pgEast = smoothstep(0.42, 0.58, abs(pgUpN.x) / max(abs(pgUpN.x) + abs(pgUpN.z), 1e-4) + 0.2 * (pgN1 - 0.5));
+  PgSum g[PG_N]; float hb[PG_N]; float hmax = -1.0;
+  for (int i = 0; i < PG_N; i++) {
+    g[i] = PgSum(vec4(0.0), vec2(0.0), vec3(0.0)); hb[i] = -1.0;
     if (w[i] < 0.02) continue;
-    vec2 uv = pgW / pgTile[i];
-    if (i == 6) uv = vec2(dot(pgW, vec2(pgDown.y, -pgDown.x)), dot(pgW, pgDown)) / pgTile[i];
-    A[i] = pgRead(pgAlb, uv, float(i), k);
-    NR[i] = vec4(pgRead(pgNrm, uv, float(i), k).rg, pgRead(pgHao, uv, float(i), k).rg);   // normal x, y | height, AO
-    // steep faces (rock and bare soil): read from the sides too, so a cut face never shows the texture stretched
-    // down it (a three-way projection, weighted by how much the ground faces each way)
-    if ((i == 1 || i == 2) && pgSteep > 0.01) {
-      vec2 ux = vec2(vPgWorld.z, vPgWorld.y) / pgTile[i], uz = vec2(vPgWorld.x, vPgWorld.y) / pgTile[i];
-      vec4 Ax = pgRead(pgAlb, ux, float(i), k + 0.3), Az = pgRead(pgAlb, uz, float(i), k + 0.6);
-      vec2 Hx = pgRead(pgHao, ux, float(i), k + 0.3).rg, Hz = pgRead(pgHao, uz, float(i), k + 0.6).rg;
-      vec2 side = pgSideW.x * Hx + pgSideW.y * Hz; vec4 As = pgSideW.x * Ax + pgSideW.y * Az;
-      A[i] = mix(A[i], As, pgSteep); NR[i].ba = mix(NR[i].ba, side, pgSteep); NR[i].rg = mix(NR[i].rg, vec2(0.5), pgSteep * 0.6);
+    float L = float(i), T = 1.0 / pgTile[i], tp = i == 7 ? pgTop * 0.999 : pgTop;
+    if (tp > 0.01) {
+      if (i == 6) pgSide(g[i], L, vec2(dot(pgW, vec2(pgDown.y, -pgDown.x)), dot(pgW, pgDown)) * T, vec3(pgDown.y, 0.0, pgDown.x), vec3(pgDown.x, 0.0, -pgDown.y), k, tp);
+      else pgSide(g[i], L, pgW * T, vec3(1, 0, 0), vec3(0, 0, -1), k, tp);
     }
-    hb[i] = w[i] + NR[i].b * 0.35;                                // height-aware blend
+    if (tp < 0.99) {
+      if (pgEast > 0.01) pgSide(g[i], L, vec2(vPgWorld.z, vPgWorld.y) * T, vec3(0, 0, 1), vec3(0, 1, 0), k + 0.3, (1.0 - tp) * pgEast);
+      if (pgEast < 0.99) pgSide(g[i], L, vec2(vPgWorld.x, vPgWorld.y) * T, vec3(1, 0, 0), vec3(0, 1, 0), k + 0.6, (1.0 - tp) * (1.0 - pgEast));
+    }
+    hb[i] = w[i] + g[i].h.x * 0.35;                                // height-aware blend
     hmax = max(hmax, hb[i]);
   }
   vec3 alb = vec3(0.0); vec3 nt = vec3(0.0); float rough = 0.0, ao = 0.0, ws = 0.0;
-  for (int i = 0; i < 7; i++) {
-    float b = max(hb[i] - (hmax - 0.18), 0.0);
-    vec3 pgC = pgLinear(A[i].rgb); if (i == 0) pgC *= pgGrassTint; else if (i == 2) pgC *= mix(vec3(1.0), vec3(1.02, 1.03, 1.06), pgAltT) * mix(1.0, 0.9, pgWetL);
-    alb += pgC * b; rough += A[i].a * b; ao += NR[i].a * b;
-    nt += vec3(NR[i].rg * 2.0 - 1.0, 0.0) * b; ws += b;
+  for (int i = 0; i < PG_N; i++) {
+    float b = max(hb[i] - (hmax - 0.18), 0.0); if (b <= 0.0) continue;
+    vec3 pgC = pgLinear(g[i].a.rgb);
+    if (i == 0) pgC *= pgGrassTint;
+    else if (i == 1) pgC *= vec3(1.10, 0.96, 0.78);                 // (the valley's red-brown earth: as light as the soil before it)
+    else if (i == 2) pgC *= mix(vec3(1.0), vec3(1.02, 1.03, 1.06), pgAltT) * mix(1.0, 0.9, pgWetL);
+    else if (i == 7) {                                             // Helambu's gneiss: grey, bed by bed warmer or cooler, rust where water seeps out, lichen on its sunny tops
+      float bed = pgNoise(vec2(vPgWorld.y * 0.55 + 0.06 * (pgW.x - pgW.y), 3.0)), seep = smoothstep(0.62, 0.8, pgNoise(vec2(dot(pgW, vec2(0.7, 0.7)) * 0.5, vPgWorld.y * 0.09)));
+      pgC *= 1.75 * mix(vec3(1.10, 1.0, 0.88), vec3(0.93, 0.98, 1.04), bed); pgC = mix(pgC, pgC * vec3(1.18, 0.94, 0.70), 0.7 * seep);
+      pgC = mix(pgC, vec3(0.13, 0.135, 0.075), 0.55 * smoothstep(0.6, 0.85, pgUpN.y + 0.25 * pgN2) * smoothstep(0.45, 0.7, pgN1));
+    } else if (i == 8) pgC *= mix(vec3(0.62, 0.60, 0.50), vec3(0.56, 0.62, 0.42), pgWetL);   // straw, under shrubs and dust: never as pale as cut hay
+    alb += pgC * b; rough += g[i].a.a * b; ao += g[i].h.y * b; nt += g[i].n * b; ws += b;
   }
   alb /= ws; rough /= ws; ao /= ws; nt /= ws;
   // big slow colour drift (no two hills the same), wet ground by the river, darker hollows
   float macro = 0.6 * pgNoise(pgW * 0.004) + 0.4 * pgNoise(pgW * 0.019 + 7.0);
   alb *= mix(1.0, 0.8 + 0.4 * macro, pgLook.w);
+  // past the last tufts and bushes (grass.js FAR, vegplace.js SCRUB) their places go on as dark olive dots, one in most
+  // 2.4 m squares, so a hillside stays shaggy as far as you see it; smaller than a pixel they turn into their own mean
+  { vec2 q = pgW / 2.4, c = floor(q), o = vec2(pgHash(c), pgHash(c + 31.7)); float r = 0.14 + 0.2 * pgHash(c + 77.1), wide = max(length(dFdx(q)), length(dFdy(q)));
+    float dot1 = smoothstep(r, r * 0.55, length(fract(q) - 0.36 - 0.28 * o)) * step(0.3, pgHash(c + 5.3)), many = smoothstep(0.25, 0.6, pgNoise(pgW * 0.06 + 13.0) * 0.6 + pgN1 * 0.4);
+    float turf = clamp(w[0] + w[8], 0.0, 1.0) * (1.0 - pgFld) * smoothstep(100.0, 150.0, length(vPgWorld - cameraPosition));
+    alb *= mix(vec3(1.0), vec3(0.42, 0.50, 0.36), turf * many * mix(dot1, 0.13, smoothstep(0.3, 0.8, wide))); }
   alb *= mix(1.0, 1.0 - pgLook.y, sb.g); rough *= mix(1.0, 0.6, sb.g);
   alb *= clamp(1.0 - (sb.b - 0.5) * pgLook.z, 0.65, 1.15);
   alb *= mix(1.0, ao, 0.7);
-  if (pgDebug > 0.5) alb = 0.25 * (w[0] * vec3(0.1, 0.6, 0.1) + w[1] * vec3(0.6, 0.3, 0.1) + w[2] * vec3(0.2, 0.2, 0.8) + w[3] * vec3(0.9, 0.9, 0.9) + w[4] * vec3(0.9, 0.5, 0.0));
+  if (pgDebug > 0.5) alb = 0.25 * (w[0] * vec3(0.1, 0.6, 0.1) + w[1] * vec3(0.6, 0.3, 0.1) + w[2] * vec3(0.2, 0.2, 0.8) + w[3] * vec3(0.9, 0.9, 0.9) + w[4] * vec3(0.9, 0.5, 0.0) + w[7] * vec3(0.6, 0.6, 0.65) + w[8] * vec3(0.8, 0.75, 0.3));
   diffuseColor.rgb *= alb;
   pgRough = clamp(rough, 0.3, 1.0);
-  nt.xy *= pgLook.x; pgN = normalize(vec3(nt.xy, 1.0));`)
+  pgN = normalize(pgUpN + nt * pgLook.x);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pgRough;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  {
-    vec3 T = normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
-    T = normalize(T - normal * dot(normal, T));
-    vec3 B = cross(normal, T);
-    normal = normalize(T * pgN.x + B * pgN.y + normal * pgN.z);
-  }`);
+  normal = normalize((viewMatrix * vec4(pgN, 0.0)).xyz);`);
   };
-  m.customProgramCacheKey = () => 'peregrine-ground-4';
+  m.customProgramCacheKey = () => 'peregrine-ground-6';
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -223,19 +231,22 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   let meta;
   try { const r = await fetch(dir + 'terrain.json'); if (!r.ok) return null; meta = await r.json(); } catch { return null; }
   const bin = async (f) => new Float32Array(await (await fetch(dir + f)).arrayBuffer());
-  const [near, far] = await Promise.all([bin(meta.near.file), bin(meta.far.file)]);
+  const [near, far, hills] = await Promise.all([bin(meta.near.file), bin(meta.far.file), loadHills(dir + HILLS_FILE, meta.near, inflateBrowser).catch(() => null)]);
+  if (!hills) console.warn('terrain: no carved hills (terrain/hills.png)');
   const tl = new THREE.TextureLoader();
   const splat = (f) => tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 16; return t; });
   // the five grounds at 2048, compressed on the graphics card (texarray.js), as the houses
   const [splatA, splatB, tex] = await Promise.all([splat(meta.splat.files[0]), splat(meta.splat.files[1]),
-    packedArrays(GROUNDS.map((g) => dir + meta.grounds[g].albedo), GROUNDS.map((g) => dir + meta.grounds[g].normal), texSize, renderer, 'ground')]);
+    packedArrays(GROUNDS.map((g) => dir + (OWN[g] || meta.grounds[g]).albedo), GROUNDS.map((g) => dir + (OWN[g] || meta.grounds[g]).normal), texSize, renderer, 'ground')]);
   { const hs = []; for (let k = 0; k < near.length; k += 97) if (Number.isFinite(near[k])) hs.push(near[k]); hs.sort((a, b) => a - b);
     meta.altLow = hs[Math.floor(hs.length * 0.08)]; meta.altHigh = hs[Math.floor(hs.length * 0.97)]; }
   const material = groundMaterial(meta, { splatA, splatB, ...tex });
   const N = meta.near;
   const inside = (x, y) => x > N.minX + 20 && x < N.minX + (N.nx - 1) * N.step - 20 && y > N.minY + 20 && y < N.minY + (N.ny - 1) * N.step - 20;
-  const meshes = [new THREE.Mesh(gridMesh(meta.near, near), material), new THREE.Mesh(gridMesh(meta.far, far, inside), material)];
+  const meshes = [new THREE.Mesh(hills ? hillsMesh(meta.near, near, hills) : gridMesh(meta.near, near), material), new THREE.Mesh(gridMesh(meta.far, far, inside), material)];
   meshes[0].name = 'terrain'; meshes[1].name = 'terrain-far';
   for (const m of meshes) { m.receiveShadow = true; m.castShadow = true; }
-  return { meta, meshes, material, heightAt: heightField(meta, near, far), ground: makeGround(meta, near, far) };
+  // (Dec 22) one ground for everyone: what stands on the land is set on the same triangles as the land is drawn with
+  const ground = makeGround(meta, near, far, hills);
+  return { meta, meshes, material, heightAt: ground.height, ground, hills };
 }

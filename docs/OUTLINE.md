@@ -100,7 +100,7 @@ steps in this order on a new track and it comes out right the first time. Everyt
 3. **Shape the land after the plan** (tools/edges/shape_land.mjs): raise behind walls (the hill keeps climbing,
    capped at 38 m), cut valley drops behind rails starting 3.5 m past the deepest boundary within 10 m and never under
    the drawn shoulder, ditches kept clear of the shoulder, a final guard that puts back anything in front of a
-   boundary. Then always re-run, in order: shape_land, tools/water/paint_water_ground.mjs, tools/fill/make_fields.mjs.
+   boundary. Then always re-run it all: `node tools/edges/make_land.mjs`.
 4. **Rock walls as their own mesh** (rockwall.js): noise-displaced strata, joints and blocks, leaning back, the top
    rounding into the hill, ends sinking into the land. Never a swept box profile.
 5. **Ground colour by the land's own rules** (terrain.js): height above the valley floor, sun-facing (south) dry

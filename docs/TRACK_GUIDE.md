@@ -84,8 +84,9 @@ perfect on the test machine, which allows 32. Before you add a picture to every 
 node tools/export_terrain_fields.mjs
 blender -b -P tools/build_terrain.py -- --ant <folder with ant_landscape>
 ```
-- **Not safe to run again yet** (code scan, Dec 22): a new bake breaks the game as it stands, and stage 3's paint_water_ground.mjs then paints the first
-  bake's ground maps over the new ones, because it always starts from `terrain/splat_*_base.png`. Fix both before a second track.
+- Then `node tools/edges/make_land.mjs`: it notices the new bake, keeps it as it came (`terrain/*_base.*`, heights and ground maps
+  together) and runs every step of stage 3 on it. The bake keeps the photo grounds the game already has. (Rehearsed on the first bake: the
+  same files came out. Not yet with a really new one: look at it well.)
 - The road decides the height under and beside itself; Blender only adds the land between (test/terrain.mjs: the same to 0.01 cm).
 - Land types that worked: city 9 m gentle, river 24 m rolling with 2 erosion passes, mountain 80 m ridged with 4. Grid 4 m near the
   road, 16 m further out.
@@ -94,19 +95,20 @@ blender -b -P tools/build_terrain.py -- --ant <folder with ant_landscape>
   that looked like camouflage (plots with banks fixed it).
 
 ## Stage 3. What stands at every metre of the edge
-Order matters. Run all four again after any change to the land, the lap or the edges:
+Order matters, so one command runs it all (50 s), after any change to the land, the lap or the edges:
 ```
-node tools/edges/make_edge_plan.mjs
-node tools/edges/shape_land.mjs
-node tools/water/paint_water_ground.mjs
-node tools/fill/make_fields.mjs
+node tools/edges/make_land.mjs plan
 ```
+It runs make_edge_plan (what stands where), shape_land (walls, drops, the ford), paint_water_ground (pebbles, cliffs, the gravel banks),
+make_fields and carve_hills (gullies, ledges and scree on every slope no car can reach). Then, if test 370 fails, bake the river's current again (stage 8).
 - The land chooses: it falls 3.5 m within 10 m -> rail or stone parapet 1 m past the edge; it rises 4 m within 10 m -> a rock wall 2 m
   past the edge; gentle or flat -> open ground of **4.5 to 7.5 m** to trees, boulders, a fence or a terrace wall.
 - On a mountain road: wall uphill, rail or parapet downhill, in turns of about 120 m, the land behind the rail cut to a real drop,
   the hill behind the wall climbing on (38 m at most). No rock run under 22 m, no rock over land that falls away behind it.
 - Rock walls are their own mesh (rockwall.js): beds, joints and blocks from 3D noise, leaning back, rounding into the hill.
-- Checks: test 340 (a visible thing on every metre), 333 and 335 (open ground drivable), 96 and 96c (no sign in rock).
+- Bare slopes come out right by themselves: carve_hills runs water over them, `hills.js` says what lies where, grass and scrub follow. Never
+  place mounds or rocks by hand there. The far land is not drawn under the near one, or it comes up through the valleys as smooth mounds.
+- Checks: tests 410 to 418 (the hills and the ford), test 340 (a visible thing on every metre), 333 and 335 (open ground drivable), 96 and 96c (no sign in rock).
 - Mistakes: open ground 12 to 22 m wide felt like an invisible wall; a boundary kept across the water after the bridge was gone.
 
 ## Stage 4. The road

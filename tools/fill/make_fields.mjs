@@ -16,7 +16,7 @@ import zlib from 'node:zlib';
 
 const root = new URL('../../', import.meta.url).pathname;
 const meta = JSON.parse(fs.readFileSync(root + 'terrain/terrain.json'));
-const ground = await loadGroundNode(), base = await loadGroundNode(undefined, { base: true });
+const ground = await loadGroundNode(undefined, { hills: false }), base = await loadGroundNode(undefined, { base: true });
 const track = makeTrack(); track.ground = ground;
 const P = track.points, plan = makeFillPlan(track, ground.height, riverPath(track)), inPiece = fillLookup(plan, 1.5);
 const farms = plan.filter((p) => p.kind === 'farmhouse');

@@ -397,3 +397,15 @@ Nobody can listen inside a test, so the sound is measured, from the same code th
 398. **Everything at once costs the audio thread under a third of one core**
 399. **It runs in the browser's bare audio thread**, at 44.1 kHz too
 400. **A recording plays only in its place, with no hole where it starts again**
+
+## The hills and the gravel at the ford (test/hills.mjs), Dec 22 2026 (numbered from 410)
+
+410. **Nothing is carved where a car can come**, or in the river
+411. **No farm, house or set piece had the ground carved from under it**
+412. **The drawn hills have no crack** between fine and coarse
+413. **What stands on the land stands on the drawn land**
+414. **The hills' scrub grows on earth, on the ground, clear of the road**
+415. **Beside the road at the river the wheels stand on the gravel you see** (they floated 25 cm over it)
+416. **In deep water beside the ford the car wades**, no deeper than its sills
+417. **No kerb between road, gravel and river**, only the slope of the bank
+418. **On the ford's approaches the shoulder runs out onto the land**, drawn and driven the same

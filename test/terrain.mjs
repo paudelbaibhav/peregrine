@@ -61,7 +61,7 @@ const inWater = (x, y) => { const a = way.frame.locate(x, y, 6); return a && a.u
     if (inWater(N.minX + i * N.step, N.minY + j * N.step) && way.offRoad(N.minX + i * N.step, N.minY + j * N.step) >= 22) continue;   // the water's (above)
     // (Dec 21, his call: the ford under the drive line at the river crossing, road.js FORD_OPEN: shaped on purpose)
     { const xx = N.minX + i * N.step, yy = N.minY + j * N.step, R = track.points[track.river.i];
-      if (Math.hypot(xx - R.x, yy - R.y) < FORD_OPEN.half + 32) continue; }
+      if (Math.hypot(xx - R.x, yy - R.y) < FORD_OPEN.half + FORD_OPEN.fray + 18) continue; }   // (Dec 22: and the banks, where the road frays out onto the gravel)
     const ditch = shaped[k] < H[k] - 1e-6;   // the ditches outside the city gate (edges.js DITCH): cut, but only behind the fence
     up++;
     const x = N.minX + i * N.step, y = N.minY + j * N.step;

@@ -37,6 +37,7 @@ const hash = (a, b) => { let h = Math.imul(a * 2654435761 + b * 40503, 224682251
 
 // height(x, y): the baked land (above the sea); river: trackmesh.js riverPath(track)
 export function makeFillPlan(track, height, river) {
+  if (track.ground && track.ground.plain) height = track.ground.plain;      // (placed on the land before its hills were carved, which keep clear of every piece: hills.js)
   const P = track.points, n = P.length, R = FILL_RULES, V = vistas(track);
   const pieces = [];
   // spatial hash of the centre line: each point with the larger of its two boundary offsets

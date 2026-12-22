@@ -185,6 +185,13 @@ def preview_material():
     return m
 
 # ---------------------------------------------------------------- 5. bake for the game
+def kept_grounds(out_dir):
+    """The ground textures the game already has (packed from photo sets by the tools, field and furrows among them): a new
+    bake changes the land's shape and maps, never these. (Dec 22: a bake used to drop them and the game no longer started.)"""
+    try: g = json.load(open(os.path.join(out_dir, 'terrain.json')))['grounds']
+    except (OSError, ValueError, KeyError): return {}
+    return {k: v for k, v in g.items() if all(os.path.exists(os.path.join(out_dir, v[f])) for f in ('albedo', 'normal'))}
+
 def bake_for_game(out_dir, tex_size=1024, splat_m=2.0):
     F, res, lands = build(preview=False)
     os.makedirs(out_dir, exist_ok=True)
@@ -210,16 +217,17 @@ def bake_for_game(out_dir, tex_size=1024, splat_m=2.0):
         Image.fromarray((np.clip(a[::-1], 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(out_dir, name))
     png(Wg[:, :, :4], 'splat_a.png')                                    # grass, soil, rock, gravel
     png(np.dstack([Wg[:, :, 4], wet, cav * 0.5 + 0.5, np.ones_like(wet)]), 'splat_b.png')  # city, wet, cavity
-    grounds.build_all()
-    for gname in core.GROUNDS: grounds.bake_ground(gname, tex_size, out_dir)
+    kept = kept_grounds(out_dir); grounds.build_all()
+    for gname in core.GROUNDS:
+        if gname not in kept: grounds.bake_ground(gname, tex_size, out_dir)
     manifest = dict(note='Baked by the Peregrine Terrain Blender add-on. Heights in metres above BASE; x east, y north; rows from the south.',
                     BASE=meta['BASE'], bounds=b,
                     near=dict(file='height_near.f32', **{k: Gn[k] for k in ('minX', 'minY', 'step', 'nx', 'ny')}),
                     far=dict(file='height_far.f32', **{k: Gf[k] for k in ('minX', 'minY', 'step', 'nx', 'ny')}),
                     splat=dict(files=['splat_a.png', 'splat_b.png'], minX=b['minX'], minY=b['minY'], step=splat_m, nx=nx, ny=ny,
                                channels=['grass', 'soil', 'rock', 'gravel', 'city', 'wet', 'cavity']),
-                    grounds={gname: dict(albedo=f'{gname}_albedo.png', normal=f'{gname}_normal.png', tile_m=grounds.TILE_M[gname])
-                             for gname in core.GROUNDS},
+                    grounds={**{gname: dict(albedo=f'{gname}_albedo.png', normal=f'{gname}_normal.png', tile_m=grounds.TILE_M[gname])
+                                for gname in core.GROUNDS}, **kept},
                     zones=zones_in_scene(), presets={t: dict(land_m=core.PRESETS[t]['land_m'], ant=core.PRESETS[t]['ant'],
                                                               erode=core.PRESETS[t]['erode']) for t in core.TYPES})
     json.dump(manifest, open(os.path.join(out_dir, 'terrain.json'), 'w'), indent=1)
