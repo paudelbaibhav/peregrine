@@ -451,13 +451,13 @@ Looks only: none of it touches the driving.
 
 ## Round the game: controls, screens, timed lap (test/controls.mjs), Dec 22 2026 (Susheel: "wrap up everything")
 
-420. **The arrows drive like W A S D**, and keys and a controller work together
-421. **A controller**: triggers and stick as far as they are pressed, nothing at rest, a button counts once, pulling it out pauses the game
-422. **It shakes** with rough road, slides and hits, never at rest, at most ten times a second, and can be switched off
-423. **What the player changes is remembered**, only that, and a blocked or broken storage does no harm
-424. **The first key drives**, and still counts as pressed; Esc stops time, the menu takes the keys, Esc leads back out; the same with a controller
-425. **Every key is on the menu's page** or is a row of its settings
-426. **The timed lap**: the gap to the best lap while driving, a time for each third, the parts add up, an older kept best lap still counts
-427. **Wrong way** shows only when driving nose first against the lap for a moment
-428. **Tyre marks at any frame rate**: unbroken at 60, 20 and 12 frames a second (`test/vfx.mjs`)
-429. **The sun's flare stops at a house** and dims in a tree (`test/worldmap.mjs`); the camera jolts on a tree or a stone as on a wall
+440. **The arrows drive like W A S D**, and keys and a controller work together
+441. **A controller**: triggers and stick as far as they are pressed, nothing at rest, a button counts once, pulling it out pauses the game
+442. **It shakes** with rough road, slides and hits, never at rest, at most ten times a second, and can be switched off
+443. **What the player changes is remembered**, only that, and a blocked or broken storage does no harm
+444. **The first key drives**, and still counts as pressed; Esc stops time, the menu takes the keys, Esc leads back out; the same with a controller
+445. **Every key is on the menu's page** or is a row of its settings
+446. **The timed lap**: the gap to the best lap while driving, a time for each third, the parts add up, an older kept best lap still counts
+447. **Wrong way** shows only when driving nose first against the lap for a moment
+448. **Tyre marks at any frame rate**: unbroken at 60, 20 and 12 frames a second (`test/vfx.mjs`)
+449. **The sun's flare stops at a house** and dims in a tree (`test/worldmap.mjs`); the camera jolts on a tree or a stone as on a wall
