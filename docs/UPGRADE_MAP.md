@@ -1,0 +1,206 @@
+# The upgrade map: how anything new gets into Peregrine
+
+Read this whole page before you start any upgrade: a car, a driver, a sound, an effect, an animal, water, a track. It is the
+way the game got its look, made into one path. Details sit behind the links. For a whole new track, follow
+[TRACK_GUIDE.md](TRACK_GUIDE.md) and hold it to the bar below.
+
+**The deal (Susheel, Dec 22 2026).** They ask once. The work goes from 0 % to 100 % here, and the next thing they do is play it.
+They should never have to ask for hyper-realism, effects, a finishing pass, optimization or a second look: those are part of every
+upgrade. What this page already solves is not solved again. What it doesn't cover is researched, built, and added to it.
+
+- **Decide yourself.** Ask only when you can't do a thing or aren't allowed to (Dec 22). Settle taste questions from section 5.
+- **No first version.** "We always work on the best version" (Dec 21). No placeholders, no "effects later", no "faster later".
+- **Look while you build.** "Don't go blind and make it" (Dec 21). Pictures all the way through, not one long round at the end.
+- **They do the last check, once, on their laptop.** There is no graphics card here, so real frame rate is only known there.
+
+## 1. The path
+
+**1. Settle it (before any code).**
+- Say in three lines what will be there when it is done, what it touches, and what stays as it is. Cameras, physics and the colour
+  look stay unless the ask is about them.
+- `git pull`. Read the notes file of the system you touch and section 4. See who else is working: one owner for each file.
+- Take the "before": pictures at the fixed spots (`views.js`) and the counts (section 2). You compare with these, not with memory.
+
+**2. Study the real thing.** Photos and film of the real object in the same light, real sizes and numbers with their source, and how
+the best games draw it. Write down the five things that make it read as real, and the five that would give it away as computer-made.
+Physics takes numbers from real sources only. Check the licence of everything you take: CC0 or our own work first, credit where it is
+asked for, nothing that binds the game's own code (AGPL).
+
+**3. Reuse before you make.** Section 3. New code is for what isn't there.
+
+**4. Build the whole thing, looking at it in the real game.** Shape first, then surface, then light on it, then movement. A viewer
+or a scratch page is fine for a part; the judgement is made in the game, from the chase camera, close up, far off, in sun and in shade.
+
+**5. Make it belong.** It must take the game's own light, or it looks pasted in:
+- standard three.js materials get sun, sky light, haze, bounce light and sparkle control by themselves. If you write your own
+  `onBeforeCompile`, call `THREE.Material.prototype.onBeforeCompile.call(m, shader)` first, or the haze and light are lost;
+- it casts and takes shadows, darkens where it touches the ground, shows in reflections if the eye would expect it;
+- colours come from photos and are judged after the game's grade (AgX, soft film), never tuned to look right without it;
+- anything that moves in air reads the one wind (`wind.js`); anything on the car is drawn from the same pose as the car (`drawpose.js`).
+
+**6. The finishing pass (what they call After Effects and VFX).** Ask both ways, and build every answer that a person would notice:
+- **What does it do to the world?** Dust, spray, splashes, marks, sparks, smoke, leaves pushed aside, birds taking off, glow, sound.
+- **What does the world do to it?** Dirt, water, wear, wind, heat, dents, dust in the air between it and the eye, echo.
+- **What does it do when nothing happens?** Idle, sway, flicker, blink; at random times, never a loop someone can learn.
+- Then the camera's side: motion blur, bloom, glare, smoothing. Tell `post.cut()` about jumps.
+
+**7. Pay for it.** Every upgrade stays inside section 2's table, together with what was there before. Same picture for less work, never
+a worse picture: draw order, only what a view sees, lighter versions far off, lighter shadows, joined pieces
+([stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start)). If it is over, make something cheaper first.
+
+**8. Prove it, then hand over.** Go through the bar, line by line. Pull again, push one change to the working branch, and write down
+what you learned (section 7). Tell Susheel three things: what is new, the pull command, and what to look at. Say plainly what you could
+not check.
+
+### The same path, by kind
+
+| Kind | Study | Easy to forget |
+|---|---|---|
+| **Car** | drawings and photos from every side, the maker's spec sheet | panels as separate parts, lamps that work, wear and dirt, the view from the driver's seat, its crash behaviour |
+| **Driver** | how hands, head and shoulders move at the wheel | both views, both arms on every gear change and turn, glass in front, what a crash does |
+| **Sound** | recordings of that very engine and surface; what each part of it does with revs and load | distance, walls, first person against chase, no hearable loop, silence before the first key press (browsers demand it), a volume |
+| **Effect** | slow-motion film of it | what sets it off (a real signal, not a key), dust colour by ground, wind, a cap on how many |
+| **Animal, person** | how it moves when calm and when scared | flies or steps away in time, never through a wall or a tree, no two in step |
+| **Water** | the same kind of river, from the same height | one direction, no straight edge, what it does round stones, seen from the road |
+| **Place, track** | [TRACK_GUIDE.md](TRACK_GUIDE.md) | a real thing you can see at every metre that stops the car |
+
+## 2. The bar: what 100 % means
+
+It is ready when **every** line is true. A line you can't check is told to Susheel, not skipped.
+
+**Look**
+- [ ] Beside a real photo it holds up; beside the city's brick paving, their favourite part, it doesn't look poorer.
+- [ ] Nothing gives it away: no straight or square edge nature wouldn't make, no visible repeat, no grid, no flat colour, no hard line where
+      it meets the ground, no shimmer.
+- [ ] Seen from the chase camera, first person, close up, far off, against the sun and in shade.
+- [ ] Seen **moving**: a stretch of driving past it with no pop, jump or flicker. And once more with the game open for two minutes or more.
+- [ ] The old spots still look as they did, apart from what you meant to change.
+- [ ] Step 6 is answered: it acts on the world and the world acts on it.
+
+**Speed** (High, 1424 x 695, every pass together)
+
+| | Limit | Dec 22, `88cbebc` |
+|---|---|---|
+| Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
+| Triangles a frame | 7 million in the open, 12 million in dense forest | city 3.7, market 6.2, ford 4.3, climb 5.4, summit 5.4; jungle 10.9 |
+| Draws a frame | 1,300 | 769 to 1,063 |
+| Pictures one material reads | **16, on every quality level** | 15 |
+| Texture memory, High / Low | 1,300 / 700 MB | **1,322** / 611 (High a little over) |
+| Download | 350 MB | 325 MB |
+| Shaders, all built before the start | 100 | **106** (over: 14 came with the ghost look after R) |
+| Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.5, jungle 3.9 |
+
+**There is little room left, and every running upgrade shares it.** Where today's number is already over, it may not grow: free as much as you
+add. Count again after your last pull, not only on your own copy. Something big and new (a detailed car, a driver) pays with close-up detail
+only close up, one picture set for several parts, and lighter versions elsewhere.
+
+- [ ] Inside the table at city, market, jungle, ford, climb and summit.
+- [ ] Nothing freezes the first time it happens: shaders built while loading (`compileFor` in main.js), textures packed at 2048.
+- [ ] Right on all four quality levels. A level changes resolution, shadows, texture size and effects, never what stands in the world.
+
+**Works**
+- [ ] `node test/all.mjs cars/sabre_wrs.js` and `node test/all.mjs` pass. `test/crash.mjs` times itself: run it alone before believing a failure.
+- [ ] It has a check of its own that fails without it, listed in [PHYSICS_CHECKLIST.md](../PHYSICS_CHECKLIST.md).
+- [ ] The awkward moments: R, Enter, V, a roll, a hard crash, driving off, a second lap, a change of quality. The tests miss most of these.
+- [ ] A file that doesn't load says so, and the game still starts where it can.
+
+**Tools for the bar.** Pictures without a graphics card: `tools/headless/serve.mjs` (needs `gl@9.0.0-rc.10` and `@napi-rs/canvas` in a folder
+outside the repo; one game at a time, about 6.5 GB). Scores: the eyes in `tools/`; they point at problems, your own look decides.
+Counts: `measure.mjs` in the project's shared files (`research/optimization/measure/`, copy the folder first). It takes 15 seconds and needs only
+Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jungle out.json`, and a last word `raster` for the lit pixels.
+
+## 3. Already there: use it
+
+| For | Use | Notes |
+|---|---|---|
+| Sun, sky, haze, shade, bounce light | `light.js`, `sky.js`, `sun.js`, `worldlight.js`, `ssao.js` | [LIGHT](../LIGHT_NOTES.md), [LIGHTING](../LIGHTING_NOTES.md) |
+| Reflections on car and water | `reflect.js` (128 pixels, one side a frame) | same |
+| Colour, bloom, motion blur, smoothing, shafts | `post.js`, `specaa.js` | [POST](../POST_NOTES.md) |
+| Clouds, Himalaya, far hills | `clouds.js`, `himalaya.js`, `farworld.js` | [FAR](../FAR_NOTES.md) |
+| Photo textures, packed | `texarray.js`, `tools/texpack.py`, the `pack_*.py` tools; unused 4K sets are listed in [OUTLINE](OUTLINE.md) section 5 (open the zip first: some hold only a preview) | [ROAD](../ROAD_NOTES.md), [TERRAIN](../TERRAIN_NOTES.md) |
+| Land, rock walls, edges | `terrain.js`, `rockwall.js`, `edges.js`, `edgekit.js` | [EDGES](../EDGES_NOTES.md) |
+| Trees, plants, grass, cut-out leaves | `vegstream.js`, `vegplace.js`, `plantkit.js`, `grass.js`, `leafcut.js` | [VEGETATION](../VEGETATION_NOTES.md) |
+| Houses, farms, stalls, shrines | `houses.js`, `fill.js`, `fillmesh.js`, `props.js` | [HOUSES](../HOUSES_NOTES.md) |
+| Water and drops on the car | `waterway.js`, `watermat.js`, `waterfx.js`, `waterdrops.js` | [WATER](../WATER_NOTES.md) |
+| What each tyre is doing right now | `vfxsignals.js`: slide, load, power, read from the physics. Take effects and sound from here, never from the keys | [VFX](../VFX_NOTES.md) |
+| Smoke, dust, spray, sparks, stones, marks | `carfx.js`, `particles.js` (`spawn`, limits in `PARTS`), `marks.js` | same |
+| Wind | `wind.js`: `windAt` in code, `WIND_GLSL` in shaders | same |
+| Birds, flags, leaves, plane, butterflies | `envfx_sim.js`, `envfx.js`, `ambient.js` (random waits) | same |
+| The car's surface: dirt, wet, brake glow | `carlook.js`, by material name | [car README](../tools/car_sabre/README.md) |
+| Cameras and how they shake | `camera.js`, `camfeel.js`, `cockpit.js` | [POST](../POST_NOTES.md) |
+| Driving, road feel, crashes | `physics.js`, `ride.js`, `crash.js`, `cars/` | [PHYSICS](../PHYSICS_NOTES.md), [SURFACE](../SURFACE_NOTES.md), [CRASH](../CRASH_NOTES.md) |
+| Speed | `draworder.js`, `cull.js`, `carjoin.js`, `quality.js`, `bench.js` | [stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start) |
+
+**Hooks that bite when forgotten**
+- **New mesh:** give it a name and a line in `draworder.js`. If it never moves, its name must match `STILL` in main.js or it is worked out every frame.
+- **New moving part on the car:** add its node to `MOVES` in `carjoin.js`, or it is melted into the body and stops moving.
+- **Car model:** faces +X, y up, metres, `Car_Body`, `Wheel_FL/FR/RL/RR` each with `_Steer` and `_Spin`; materials named `Tyre`, `Disc`, `Rim`,
+  `Paint`, `Glass`; plain see-through glass; no Draco or Meshopt.
+- **See-through things and effects:** names starting `fx-` or `envfx-` stay out of the corner shade and the reflections.
+- **Thousands of copies:** `meshCopies` in `cull.js`, never `frustumCulled = false`.
+
+## 4. Already paid for: don't pay again
+
+| What went wrong | What to do | Where |
+|---|---|---|
+| Hills see-through on their laptop, perfect here: a material read more than 16 pictures | Count them on every quality level. `env.mjs` prints "A MATERIAL WITH n PICTURES" | `533b5ef` |
+| A dark square on screen; once a black car: one broken pixel spread by the bloom | Every material writes a finite colour (`reflect.js` guards the standard ones; guard your own) | `bd698df`, `4d5ae63` |
+| Clouds in front of trees. The first explanation was wrong and cost a round | Find the cause in the full game before fixing. Believe Susheel over the scores | `86e6115`, then `1e55e0e` |
+| Trees popping | Never bring the 150 m or the 0.8 s dissolve down | [stage 7](TRACK_GUIDE.md#stage-7-trees-grass-and-plants) |
+| Invisible walls | Open ground 4.5 to 7.5 m wide, then a thing you can see; test 340 | [EDGES](../EDGES_NOTES.md) |
+| Half the map went dark from tints | Tints change the hue, never the brightness | [OUTLINE](OUTLINE.md) 5 |
+| Straight, thin, still or two-way water | One body of water, one direction, ragged edges | [WATER](../WATER_NOTES.md) |
+| A push nobody had looked at (water, Dec 21) | Look while you build | Susheel, Dec 21 |
+| The picture soft for days: smoothing read its history half a pixel off | Look at a still picture at full size too; `test/smoothing.mjs` | `56bdf1b` |
+| Foam turned to static after about 100 seconds | Nothing may stretch with the clock; look again after two minutes | code scan, Dec 22 |
+| Eight faults a player would notice, with every test passing: lap clock, Enter on the roof, a freeze on the first R | Play the awkward moments (the bar, "Works") | `88cbebc` |
+| 41.5 million triangles in the jungle, most of them never seen | Budget from the first day, not in a round of its own | [OUTLINE](OUTLINE.md) 6 |
+| A picture batch failed because the land was being rebuilt | One of the two at a time | [OUTLINE](OUTLINE.md) 5 |
+
+**Still open, so watch out:** rebuilding the land by the guide breaks the game, and the next step paints the old ground maps
+back over the new ones (`tools/water/paint_water_ground.mjs` always starts from `splat_*_base.png`). Fix that before a second track or a new land bake.
+Poly Haven, Sketchfab and other asset sites can't be reached from the cloud machine: Susheel downloads, from one short list with exact names.
+
+## 5. What Susheel loves, and what they turned down
+
+**Loves:** the brick-paved city ("beautiful", Dec 21); small houses on the mountain; the waterfall (Dec 21); the map as it is ("looks
+perfect", "I love the visuals", Dec 22); real peaks, big and close; the long lens, soft film colour and short motion blur (Dec 22).
+These are picks, so leave them as they are.
+
+**Turned down, don't bring back:**
+- *Shapes:* pointy or boxy rock, wedge and triangle mounds, mountains that all look the same, straight or square water, filler with no reason.
+- *At the road:* banners, breakable edges, invisible walls, empty land you can see and can't reach, stones in front of the jungle's trees,
+  rolling boulders, a road or bridge at the river.
+- *Picture:* dark slopes, dirty-looking haze, shimmer, clouds over trees, trees that pop or vanish at a line.
+- *Driving:* made-up physics, hidden help (`80a7201`), slipping in the water.
+- *Working:* rough first versions, building blind, long test rounds at the end, questions that this page answers.
+
+## 6. How the game got here
+
+Each layer was finished on top of the one before, and that order still holds inside any upgrade: **true first, then beautiful, then fast.**
+
+1. **Physics** from real sources, checked in tests before there was a world (Dec 19).
+2. **A grey track** at real scale, then **one real sun**: Bhaktapur, November 20, 2:15 PM. Everything since is judged in that light.
+3. **Land, trees, road, houses, river**, each with real photo textures, an eye to score it and a notes file (Dec 19 and 20).
+4. **Light that ties it together:** soft shadows, bounce light, corner shade, reflections. Then **the camera's side**, `9ef2a41`, and **effects** driven
+   by the physics, `12aedf9`, then crashes, `7b0650a` (Dec 20).
+5. **The whole map to the city's level**, in five pushes that Susheel drove in one day (Dec 21).
+6. **Sky, clouds and the real Himalaya** from height data (Dec 22).
+7. **Speed without losing the look:** the jungle from 41.5 to 12 million triangles, draws down by a third (Dec 22).
+
+The gain came from the same four habits each time: real references and real data, everything under one light and one wind, looking at every step,
+and fixing the cause instead of hiding it. The full story: [OUTLINE.md](OUTLINE.md) and `git log --reverse`.
+
+## 7. What each upgrade learned
+
+Add one entry when yours is pushed and checked, newest first. Five lines at most: what it is and the commit; what to reuse from it; what went wrong
+and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
+change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
+
+- **Dec 22, the eight fixes** (`88cbebc`). Reuse: `test/loading.mjs`, and shaders built ahead for a look that only shows later (the ghost after R).
+  Lesson: passing tests don't show what a player sees; play the awkward moments. Cost: 14 shaders, built while
+  loading. Not driven by Susheel yet.
+- **Dec 22, optimization** (`1a62d1d` to `b15b69a`). Reuse: everything in the "Speed" row. Lesson: count before changing anything, since most of the
+  waste was drawing what nobody sees. A sixth of the leaf cards far off looked spiky, and tree shadows to 150 m turned the hills dark: both taken back.
+- **Dec 22, sky and Himalaya** (`4fd469d` to `e8d272e`). Reuse: haze and sky from the same air; clouds drawn into the sky, never over the world.
+  Lesson: true to the map can still look small, so the view moved closer until it felt right.

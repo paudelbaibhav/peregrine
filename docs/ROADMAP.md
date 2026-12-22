@@ -1,15 +1,15 @@
-# Peregrine: where we are and what's left (Dec 21 2026)
+# Peregrine: where we are and what's left (Dec 22 2026)
 
-For the next agent. What is already built is listed in [OUTLINE.md](OUTLINE.md) (same folder): read it first.
+For the next agent. How to work is in [UPGRADE_MAP.md](UPGRADE_MAP.md): read that first. What is already built is listed in [OUTLINE.md](OUTLINE.md) (same folder): read it first.
 This file says what is done and what is left, in Baibhav's order. Keep it up to date as each step finishes.
 
-## His working rules (read before anything else)
-- Research first, then his yes, then build. Discuss a step with him before research starts.
+## His working rules (how they became a method: UPGRADE_MAP.md)
+- Research first, then build the best version in one go. Decide for yourself; ask only when you can't do a thing or aren't allowed to
+  (Dec 21 and 22; before that every step waited for his yes).
 - Real physics only, from real sources: no made-up values, no non-physical driving assists.
-- One step at a time. Don't add things he only thinks aloud about; wait for a clear ask to build.
-- He tests by driving and reports; you fix. Skip slow self-testing before pushing, but always run the physics
-  checklist and push only when it passes, with a short list of what to try.
-- Look and check with the eyes only while making 3D models (cars, houses).
+- Don't add things he only thinks aloud about; build what he clearly asks for, whole.
+- Look at pictures of everything while you build it (Dec 21: "don't go blind and make it"), instead of long rounds at the end. Always run
+  the physics checklist and push only when it passes, with a short list of what to try. He does the last check by driving.
 - Every new physics feature adds its checks to PHYSICS_CHECKLIST.md; CI runs them on every push.
 - Work on claude/... branches, never main. Keep the repo clean (only needed textures).
 - Cars are inspired by real ones, with our own names and no real logos.
@@ -22,15 +22,13 @@ Latest combined build: branch `claude/project-thread-zerpox` (crashes + effects)
 
 ## Left, in order
 
-### 1. Environment polish (next)
-Make the environment look good at high quality (4K textures, looking right everywhere).
-Baibhav guides this himself, one item at a time; he has the whole plan. Do not start items on your own.
-Things he has named so far (his words, as a starting list, not the full plan):
+### 1. Environment polish (done Dec 22; kept as the record)
+What he named at the start:
 - Irregular houses: varied fronts, balconies and the like, not symmetric.
 - Houses must not clash with the real track and stay set back from it.
 - Mountains that look beautiful.
 - More trees, and better tree making.
-Track each finished item here (what was done, branch, commit).
+What was done:
 - City (brick paving, houses, 4K textures): done.
 - Whole-map master plan (Claude Doc "Peregrine master plan: the whole map, hyper-real", his "proceed all"), on
   `claude/project-thread-zerpox`. Each step checked against the code and assets on Dec 21:
@@ -76,8 +74,12 @@ Track each finished item here (what was done, branch, commit).
   rebuilt to his notes; the recipe for the next track, his rejections and the pitfalls are in OUTLINE.md section 5.
   Environment section closed by him; the later round (sky, Himalayas, far views, clouds) was built on Dec 22.
 
-### 2. Cars
-- Car modelling: add more cars, each with its own physics.
+### 2. Cars (now)
+- First the Sabre WRS itself, made to look and work like a real car; no new car for now (his call, Dec 22). The five ties to the Sabre that a
+  second car needs loosened are in the code scan of Dec 22 (project files, research/code-scan, section 3).
+- Asked for on Dec 22 beside the car, each a task of its own: a driver, real sound for the car and the world, a better river flow, more life
+  in the world. Later: his own paint textures, crash damage. Each gets its line here when it is pushed and checked.
+- Car modelling, later: add more cars, each with its own physics.
 - Every car's physics tracked and labelled in the physics checklist, like the Sabre WRS and MX-5 today.
 - The crash mechanism and the other systems built so far must work on every car model.
 - Realistic crash models for the cars (dents, broken parts).

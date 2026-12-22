@@ -18,7 +18,8 @@ Until it exists, a second track means working on a copy of those tables, not fil
 | **His laptop**: a drive after each push and one benchmark lap at the end (key L) | the cloud machine has no graphics card | nothing replaces it |
 
 Everything else is yours: the lap's shape, the land, the edges, plants, water, sky, sounds of wind in the trees, optimization,
-tests, notes. Agree the plan first (one page: the lap, its stretches, what stands beside each), get his yes, then build it all.
+tests, notes. Write the plan first (one page: the lap, its stretches, what stands beside each) and show it, then build it all in one go: "all you
+need is track idea" (Dec 22).
 Push often, each time with the pull command and one line on what's new. He finds what's wrong by driving, so believe him over the scores.
 
 ## What he wants, every time
@@ -37,9 +38,9 @@ Push often, each time with the pull command and one line on what's new. He finds
 | Draws a frame | 1,300 | 1,513 to 1,694 -> 986 to 1,310 |
 | Fully lit pixels per screen pixel | under 3, forest under 5 | 3.6 to 6.7 -> 1.8 to 4.8 |
 | **Pictures (textures) a material reads** | **16 at most, on every quality level. No exceptions** | at most 15 |
-| Texture memory | 1.3 GB on High, 0.7 GB on Low | 1,400 -> 1,274 MB; Low 1,259 -> 611 MB |
+| Texture memory | 1.3 GB on High, 0.7 GB on Low | 1,400 -> 1,274 MB in the city, 1,322 once the jungle has been in view; Low 1,259 -> 611 MB |
 | Download | under 350 MB | 323 MB |
-| Shaders | under 100, all built before the lap | 135 -> 92 |
+| Shaders | under 100, all built before the lap | 135 -> 92; 106 since the ghost look is built while loading |
 | One tree | 5,000 to 8,500 triangles close by, a half and a third of its cards further out | |
 
 The 16 is a hard limit of Windows graphics cards. Past it a material simply isn't drawn: the hills were see-through on his laptop and
@@ -48,7 +49,7 @@ perfect on the test machine, which allows 32. Before you add a picture to every 
 ---
 
 ## Stage 0. Copy the setup
-1. Branch from the newest `claude/...` branch, never main. Read HANDOVER.md, OUTLINE.md, this file, ROADMAP.md.
+1. Branch from the newest `claude/...` branch, never main. Read UPGRADE_MAP.md first (the path and the bar for anything new), then HANDOVER.md, OUTLINE.md, this file, ROADMAP.md.
 2. `node test/all.mjs` and `node test/all.mjs cars/sabre_wrs.js` pass before you change anything. The crash file times itself, so it
    fails when something heavy runs beside it: run it alone before believing it.
 3. The drawing machine without a graphics card: `tools/headless/env.mjs` (the real game in Node, drawn on the processor). It needs the
@@ -83,6 +84,8 @@ perfect on the test machine, which allows 32. Before you add a picture to every 
 node tools/export_terrain_fields.mjs
 blender -b -P tools/build_terrain.py -- --ant <folder with ant_landscape>
 ```
+- **Not safe to run again yet** (code scan, Dec 22): a new bake breaks the game as it stands, and stage 3's paint_water_ground.mjs then paints the first
+  bake's ground maps over the new ones, because it always starts from `terrain/splat_*_base.png`. Fix both before a second track.
 - The road decides the height under and beside itself; Blender only adds the land between (test/terrain.mjs: the same to 0.01 cm).
 - Land types that worked: city 9 m gentle, river 24 m rolling with 2 erosion passes, mountain 80 m ridged with 4. Grid 4 m near the
   road, 16 m further out.

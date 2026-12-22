@@ -1,39 +1,18 @@
 # Peregrine
 
-A browser racing game, built one small step at a time.
+A browser driving game: the Sabre WRS on a 4.45 km loop near Bhaktapur on a late-November afternoon. It runs from a brick-paved
+city through a jungle, across a river and over a mountain road, with the real Himalaya in the distance.
 
-**Step 1 (done):** one car with its controls and real-car physics.
+**Working on it? Start with [docs/UPGRADE_MAP.md](docs/UPGRADE_MAP.md)**: the one path from an idea to finished for anything new, the bar it
+must meet, what to reuse and the mistakes already paid for. Then `docs/HANDOVER.md`. What exists: `docs/OUTLINE.md`. What's
+left: `docs/ROADMAP.md`. A whole new track: `docs/TRACK_GUIDE.md`.
 
-**Now: track v1, layer 1 (grey shapes).** The first map as plain grey shapes at real scale: a 4.45 km loop
-through a city (stone), a river crossing (gravel ford) and a mountain (asphalt, climbs about 90 m), with hills,
-banked turns, crests and dips, walls and rails, and the Himalayas far to the north. Each surface grips a little
-differently. No colours, textures, buildings or trees yet.
+**How it is made.** Three.js and WebGL 2 with no build step, and our own physics at 240 steps a second. The world was built in layers, each with
+its notes file in this folder: the road and its physics, the sun and sky, the land, trees and grass, the houses, the river, the far mountains, then
+light, camera effects, tyre and weather effects, and speed.
 
-**Layer 2 (base light):** the grey track under a real sun for Bhaktapur on a late-November afternoon (2:15 PM),
-a physical sky with a few clouds, shadows from hills, walls and the car, and valley haze that fades the far hills
-into the sky. What was chosen and why: `LIGHT_NOTES.md`. Add `?hour=16` to the address to see another time.
-
-**Layer 3 (the land and its grounds):** the grey hills are replaced by land made in Blender with our own add-on,
-**Peregrine Terrain** (`blender/peregrine_terrain/`), built on Blender's free A.N.T. Landscape add-on and its eroder.
-City, river and mountain zones you can drag decide the shape; five ground textures made from Blender's own texture
-nodes (grass, soil, rock, river gravel, city ground) are painted where they belong and baked into `terrain/`.
-The road and the driving are exactly as before (`test/terrain.mjs` checks it to the centimetre).
-Add `?terrain=grey` to see the old grey hills, `?pgdebug=1` to see which ground is where.
-Rebuild: `node tools/export_terrain_fields.mjs`, then `blender -b -P tools/build_terrain.py` (see the add-on's README).
-
-**Layer 4 (trees, in progress):** trees made in Blender by Infinigen (pine, broadleaf, bush), cut down for the browser
-and worked out only round the camera, so the same tree stands in the same place every lap but nothing is stored for
-the whole map. Full trees within 90 m, flat pictures of them out to 650 m. See `VEGETATION_NOTES.md`; `?trees=off`
-hides them. Grass (grass.js) is made by the graphics card round the camera out to 80 m; `?grass=off` hides it.
-Stones (6 Infinigen boulders) within 400 m and pebbles within 60 m, also round the camera only; `?rocks=off` hides them.
-
-**Review fixes (Dec 20):** tree trunks and big stones are solid (`solids.js`, physics cases 78-89), an fps counter
-top right (frames a second and the slowest frame), a new rock ground without tile outlines, and more sky light in shade.
-
-**Polish, part 1 (lighting):** soft shadows that harden where things touch, hill and house shadows to the horizon,
-bounce light and sky blocking from a height map of the land, houses and trees (a shaded street is lit warm by its
-sunlit walls), ambient occlusion, and reflections of the world on the car, the river and the road. What and why:
-`LIGHTING_NOTES.md`. `?light=base` shows the light layer alone to compare.
+**Addresses for looking at one part:** `?view=06_the_drop` (fixed spots, `views.js`), `?hour=16` (another time of day), `?q=low|medium|high|ultra`,
+`?light=base`, `?post=off`, `?fx=off`, `?trees=off`, `?grass=off`, `?rocks=off`, `?terrain=grey`, `?pgdebug=1`.
 
 ## Play it on your laptop
 
@@ -47,7 +26,9 @@ then open http://localhost:8000 in Chrome or Edge. No install or internet needed
 ## Keys
 
 W throttle · S brake (hold at a stop for reverse in automatic) · A/D steer · Space handbrake ·
-Q gear up · E gear down · M automatic/manual · L benchmark lap
+Q gear up · E gear down · Left Shift clutch · M automatic/manual · T stability control · R back on the road · Enter timed lap ·
+V first person · C camera lens · N mini map · G colour look · B motion blur · H light shafts · K smoothing · O quality · F full screen ·
+L benchmark lap
 
 **Benchmark lap (`bench.js`):** press L, or open `http://localhost:8000/?bench=1`. The car drives itself once round (3 minutes),
 and the page saves `peregrine-benchmark-<date>.json` in the Downloads folder: frames a second, the processor's and the graphics
@@ -61,25 +42,29 @@ for another car). GitHub runs it on every push.
 
 ## Files
 
+The main ones. Which file to reuse for what: section 3 of `docs/UPGRADE_MAP.md`.
+
 | File | What it is |
 |---|---|
 | `terrain.js` | Loads the baked land (terrain/) and draws it: blends the five grounds, no visible texture repeat. |
 | `blender/peregrine_terrain/` | The Blender terrain add-on (zones, A.N.T. land, road carving, grounds, bake). |
 | `physics.js` | The car's physics. No graphics, so it also runs in Node. Read with `PHYSICS_NOTES.md`. |
-| `cars/mx5_nd2.js` | The real car's numbers (Mazda MX-5 ND2), each with its source. Swap this to drive another car. |
+| `cars/sabre_wrs.js` | The game's car: the Sabre WRS's numbers, each with its source. |
+| `cars/mx5_nd2.js` | The first car's numbers (Mazda MX-5 ND2). Kept in the physics tests, not loaded in the game. |
 | `main.js` | Graphics, keys, camera, speed readout. |
-| `track.js` | Track v1: its shape, heights, banking, surfaces, walls, and what the ground does to the car (shared by the page and the tests). |
-| `trackmesh.js` | The grey shapes of track v1 (road, verges, walls, terrain, river, distant mountains) as plain arrays. |
+| `track.js` | The track: its shape, heights, banking, surfaces, walls, and what the ground does to the car (shared by the page and the tests). |
+| `trackmesh.js` | The track's plain grey shapes, as arrays: the base the later layers replaced or stand on. |
 | `sun.js` | Where the sun is for a real place, date and time (checked by `test/sun.mjs`). |
-| `light.js` | Layer 2: sky, sunlight and shadows, sky light, haze, grade. Every number in `LOOK` at the top. |
+| `light.js`, `sky.js`, `clouds.js` | Sunlight, sky, haze and clouds. The numbers are in `LOOK`, `AIR` and `CLOUDS`. |
+| `post.js` | The camera's side: smoothing, bloom, glare, motion blur, colour. Its numbers are in `POST`. |
 | `worldmap.js`, `worldlight.js`, `ssao.js`, `reflect.js` | Polish lighting: the world height map, then shadows, bounce light, AO and reflections (`LIGHTING_NOTES.md`). |
 | `views.js` | Fixed spots along the loop for snapshots (`index.html?view=06_the_drop`). |
 | `tools/shoot.mjs`, `tools/light_eye.py` | Real-browser snapshots on a machine with no graphics card, and the light eye that scores them. |
 | `index.html` | The page. |
-| `car_v3.glb` | The blue car from open-blend-eye (`car_v3`), exported from Blender. |
-| `sabre_wrs_v1.glb` | Car 2, the Sabre WRS: a WRX-inspired AWD sedan with our own design (`tools/car_sabre/`). Not in the game yet. |
+| `car_v3.glb` | The first car's model, from open-blend-eye. Not loaded in the game. |
+| `sabre_wrs_v1.glb` | The game's car, the Sabre WRS: a WRX-inspired AWD sedan with our own design (`tools/car_sabre/`). |
 | `test/all.mjs` | Runs every test below against one car file. |
-| `test/edge.mjs`, `test/physics_edge.mjs`, `test/lap.mjs`, `test/track.mjs` | Rough driving and controls; physics moves and simulation health; a robot driver lapping track v1; the track and its ground (surfaces, hills, walls). |
-| `tools/snapshot.mjs` | `node tools/snapshot.mjs out/`: pictures of the grey track without a browser (a small software renderer drawing the same geometry; no shadows). |
+| `test/edge.mjs`, `test/physics_edge.mjs`, `test/lap.mjs`, `test/track.mjs` | Rough driving and controls; physics moves and simulation health; a robot driver lapping the track; the track and its ground (surfaces, hills, walls). |
+| `tools/snapshot.mjs` | `node tools/snapshot.mjs out/`: pictures of the grey shapes without a browser (a small software renderer drawing the same geometry; no shadows). |
 | `test/check.mjs` | `node test/check.mjs`: drives the car without a browser and checks it against the real car. |
-| `tools/` | The Blender scripts that made `car_v3.glb` from the open-blend-eye repo. |
+| `tools/` | Blender builders, texture packers, the eyes that score pictures, and `tools/headless/`, which draws the real game without a graphics card. |

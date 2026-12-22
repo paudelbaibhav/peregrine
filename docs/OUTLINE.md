@@ -1,5 +1,7 @@
 # Peregrine: what we built so far (outline, Dec 21 2026)
 
+Starting something new? [UPGRADE_MAP.md](UPGRADE_MAP.md) first; this file is what exists.
+
 Three levels, agreed with Baibhav on a call: game area, then topic, then what's in it.
 Filled from the code, the notes files and the commits (branch claude/project-thread-zerpox, which holds
 everything up to the combined crash and effects build).
@@ -154,6 +156,7 @@ steps in this order on a new track and it comes out right the first time. Everyt
   aerial_rocks_02 and stone_alley_02 on claude/textures-raw.
 
 ## 6. Optimization round, Dec 22
+For anything new, the limits and today's counts are in [UPGRADE_MAP.md](UPGRADE_MAP.md), section 2. The table below is this round only.
 His ask: every trick games use, no loss of look. What was wasteful and what changed (how to keep it: TRACK_GUIDE.md, stage 12):
 
 | | Before | Now |
