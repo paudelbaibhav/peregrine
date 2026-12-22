@@ -29,7 +29,7 @@
 //     them up and out, its wake (the shared wind) drags them along; they tumble, fall and lie where they land.
 //  5. Falling leaves: a trickle from the trees near the camera that lands on the road, and (Dec 22) up to 1,400 more in the air
 //     under trees, moved by the graphics card alone: they drift with the wind, flutter, and lift over the car.
-//  5c. Fruit (Dec 22): as the car rushes by a market stall with fruit or vegetables some of it rolls off the table, bounces,
+//  5c. Fruit (Dec 22): as the car rushes by a market stall with fruit or vegetables some of it rolls off the tables while the car goes by, bounces,
 //     and rolls out onto the road. The full table is back once the camera is 120 m off.
 //  6. Rock slides: 4-6 fixed spots on steep far slopes 150-800 m from the track, above the mountain road, whose
 //     fall line keeps well off the road. About once every 60-120 s, only at a spot in view and more than 150 m

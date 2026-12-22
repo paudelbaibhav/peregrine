@@ -106,7 +106,7 @@ only close up, one picture set for several parts, and lighter versions elsewhere
 
 **Tools for the bar.** Pictures without a graphics card: `tools/headless/serve.mjs` (needs `gl@9.0.0-rc.10` and `@napi-rs/canvas` in a folder
 outside the repo; one game at a time, about 6.5 GB). Scores: the eyes in `tools/`; they point at problems, your own look decides.
-Counts: `measure.mjs` in the project's shared files (`research/optimization/measure/`, copy the folder first). It takes 15 seconds and needs only
+The game while it is driven, effects on, frame by frame: `tools/headless/drive.mjs`. Counts: `measure.mjs` in the project's shared files (`research/optimization/measure/`, copy the folder first). It takes 15 seconds and needs only
 Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jungle out.json`, and a last word `raster` for the lit pixels.
 
 ## 3. Already there: use it
@@ -125,7 +125,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | What each tyre is doing right now | `vfxsignals.js`: slide, load, power, read from the physics. Take effects and sound from here, never from the keys | [VFX](../VFX_NOTES.md) |
 | Smoke, dust, spray, sparks, stones, marks | `carfx.js`, `particles.js` (`spawn`, limits in `PARTS`), `marks.js` | same |
 | Wind | `wind.js`: `windAt` in code, `WIND_GLSL` in shaders | same |
-| Birds, flags, leaves, plane, butterflies | `envfx_sim.js`, `envfx.js`, `ambient.js` (random waits) | same |
+| Birds, flags, leaves, rolling fruit, planes and their trails, butterflies | `envfx_sim.js`, `envfx.js`, `ambient.js` (random waits); cloth on a building: `Builder.hang()` in `fillmesh.js` | same, "The living world" |
 | The car's surface: dirt, wet, brake glow | `carlook.js`, by material name | [car README](../tools/car_sabre/README.md) |
 | Sound | `sound/`: `hear()` in `signals.js` takes what happens, `event()` in `mixer.js` plays it (`hit`, `bird`, `flap`, `splash`) | [SOUND](../SOUND_NOTES.md) |
 | Cameras and how they shake | `camera.js`, `camfeel.js`, `cockpit.js` | [POST](../POST_NOTES.md) |
@@ -153,6 +153,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Straight, thin, still or two-way water | One body of water, one direction, ragged edges | [WATER](../WATER_NOTES.md) |
 | A push nobody had looked at (water, Dec 21) | Look while you build | Susheel, Dec 21 |
 | The picture soft for days: smoothing read its history half a pixel off | Look at a still picture at full size too; `test/smoothing.mjs` | `56bdf1b` |
+| Leaves, small birds and planes were in the game for a day and nobody saw them: cut-out leaves fade to nothing a few steps off, the rest was where the chase camera (12 degrees up at most) never looks | Small things get a real shape, not a cut-out picture. Put them ahead of the camera and check them from the driving seat | Dec 22, the living world |
 | Foam turned to static after about 100 seconds, and folded into stripes from the first | Nothing may stretch with the clock, and no pattern may be laid out from the map's middle along a direction that turns | [WATER](../WATER_NOTES.md) |
 | Eight faults a player would notice, with every test passing: lap clock, Enter on the roof, a freeze on the first R | Play the awkward moments (the bar, "Works") | `88cbebc` |
 | 41.5 million triangles in the jungle, most of them never seen | Budget from the first day, not in a round of its own | [OUTLINE](OUTLINE.md) 6 |
@@ -206,6 +207,10 @@ change the rule instead of adding to it, so this page stays short enough to read
   writes any drive as a sound file and a spectrum picture of it shows a wrong tone at once. Lesson: Node passed while a real browser stayed silent (the
   audio thread has no `structuredClone`), so run browser code in a browser: `@sparticuz/chromium` from npm runs headless here, sound included.
   Cost: 0 MB, nothing on the graphics card, about 5 to 16% of one processor core on the audio thread here. Not heard by Susheel yet.
+- **Dec 22, the living world** (leaves, birds, trails, market, sky). Reuse: things in the air as one box moved by the shader alone
+  (`airGLSL`), `Builder.hang()` for cloth, `sim.events` and `sim.wings` for sound, `drive.mjs` for motion. Lesson: first find out why what
+  is there isn't seen; most of this ask was already in the game. Cost: no new shader or picture file, draws within 3 of before and up to
+  0.06 M triangles, half of it paid for by not drawing the city's flags from the whole map. Not driven by Susheel yet.
 - **Dec 22, the eight fixes** (`88cbebc`). Reuse: `test/loading.mjs`, and shaders built ahead for a look that only shows later (the ghost after R).
   Lesson: passing tests don't show what a player sees; play the awkward moments. Cost: 14 shaders, built while
   loading. Not driven by Susheel yet.

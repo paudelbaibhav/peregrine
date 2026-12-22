@@ -444,7 +444,7 @@ vec3 fkLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
 // looks, the table's top (m above sea level) and the colours of what lies on it, as stall() lays it out
 export function fruitTables(pieces) {
   return pieces.filter((p) => p.kind === 'stall' && p.variant < 2).map((p) => {
-    const cols = []; for (let x = -p.width / 2 + 0.38, k = 0; x < p.width / 2 - 0.3; x += 0.52, k++) for (const j of [0, 1]) { const i = (k * 2 + j + p.variant * 7) % PRODUCE.length; if (i !== 3 && i !== 5 && i !== 6) cols.push(PRODUCE[i].map((c) => c * 0.42)); }   // (round things that roll: no potatoes, cauliflower or bananas)
+    const cols = []; for (let x = -p.width / 2 + 0.38, k = 0; x < p.width / 2 - 0.3; x += 0.52, k++) for (const j of [0, 1]) { const i = (k * 2 + j + p.variant * 7) % PRODUCE.length; if ([0, 1, 2, 7].includes(i)) cols.push(PRODUCE[i].map((c) => c * 0.46)); }   // (what rolls well and reads as fruit at a glance: tomatoes, oranges, green ones, apples)
     return { x: p.x, y: p.y, yaw: p.yaw, width: p.width, z: p.top + 0.3 + 0.86, cols };
   }).filter((t) => t.cols.length);
 }
