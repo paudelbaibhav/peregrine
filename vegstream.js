@@ -119,14 +119,19 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
   }
 
   // rebuild the far cards and pick the trees to check every frame, from (x, y)
+  // Nearest first, both sets (Dec 22, the optimization round): the graphics card draws them in this order, and what a near
+  // tree already covers it needn't work out again for the trees behind. The far cards by cell, the near trees by 3 m rings.
   function rebuild(x, y) {
     for (const b of bufs) b.far.count = 0;
     dyn = [];
+    const rings = [], cells = [];
+    for (const [key, c] of layers.trees.cache) { const [i, j] = key.split(',').map(Number); if (c.n) cells.push([Math.hypot((i + 0.5) * CELL - x, (j + 0.5) * CELL - y), c]); }
+    cells.sort((a, b) => a[0] - b[0]);
     let nFar = 0;
-    for (const c of layers.trees.cache.values()) for (let k = 0; k < c.n; k++) {
+    for (const [, c] of cells) for (let k = 0; k < c.n; k++) {
       const d = Math.hypot(c.x[k] - x, c.y[k] - y);
       if (d >= FAR) continue;
-      if (d < DYN_R) { dyn.push(c, k); continue; }
+      if (d < DYN_R) { (rings[Math.floor(d / 3)] ||= []).push(c, k); continue; }
       const B = bufs[c.g[k]].far;
       if (B.count >= B.max) continue;
       const m = B.count++;
@@ -135,6 +140,7 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
       B.fade[2 * m] = 0; B.fade[2 * m + 1] = farShare(d);
       nFar++;
     }
+    for (const g of rings) if (g) for (const e of g) dyn.push(e);
     p0 = [x, y]; st.far = nFar;
   }
 

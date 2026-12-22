@@ -59,6 +59,7 @@ import { riverPath } from './trackmesh.js';
 import { createClouds, CLOUDS } from './clouds.js';
 import { QUALITY, pickQuality, nextQuality, makeAdapter } from './quality.js';
 import { createBench } from './bench.js';
+import { setDrawOrder } from './draworder.js';
 
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
 
@@ -758,6 +759,7 @@ bench = SHOT || !post ? null : createBench({ renderer, scene, post, ssao, reflec
 });
 if (bench && params.get('bench') === '1') { const go = () => (model ? setTimeout(() => bench.toggle(), 2500) : setTimeout(go, 200)); go(); }
 // build every shader (trees, cards, stones, grass) before the first frame, so the first wood the car meets doesn't freeze it
+setDrawOrder(scene);                   // near and solid things first, what they hide after them (draworder.js)
 if (post) useAlphaToCoverage(scene);   // leaves, grass, signs: cut-out edges smoothed by the picture's MSAA
 if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => {});
 requestAnimationFrame(frame);
