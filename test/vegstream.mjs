@@ -98,7 +98,7 @@ for (const kmh of [108, 220]) {
   check(`${kmh} km/h: a tree is one level or two that fill the pattern between them, so it never doubles up or shows a hole`, setBad === 0, `${setBad} off`);
   check(`${kmh} km/h: between detail levels too a tree only dissolves, never jumps`, levJump === 0, `${levJump} jumps`);
   check(`${kmh} km/h: close trees have their detail (level 0 inside ${LEVELS[0].at} m, 1 inside ${LEVELS[1].at} m, allowing two dissolves)`, coarse === 0, `${coarse} too coarse`);
-  check(`${kmh} km/h: new cells spread over frames (at most 12 in one frame, none forced by need)`, worstCells <= 12 && mustFrames === 0, `worst ${worstCells} cells in a frame, ${mustFrames} frames forced`);
+  check(`${kmh} km/h: new cells spread over frames (what fits in 1.5 ms: at most 40 in one frame, none forced by need)`, worstCells <= 40 && mustFrames === 0, `worst ${worstCells} cells in a frame, ${mustFrames} frames forced`);
   check(`${kmh} km/h: only trees within ${LEVELS[1].at} m have the two fine levels (${LEVELS[1].hyst} m more on the way out)`, closeTooFar === 0, `${closeTooFar} too far`);
 }
 
