@@ -7,14 +7,15 @@ import { makeTrack } from '../../track.js';
 import { makeWaterway } from '../../waterway.js';
 import { voiceOf } from '../../sound/sound.js';
 import { SoundCore } from '../../sound/mixer.js';
+import { makeAround } from '../../sound/around.js';
 import { makePlaces, makeHearing, hearStep, hear } from '../../sound/signals.js';
 import { robotLap, DT } from '../../test/robot.mjs';
 import { wav, rms, peak, dB } from './measure.mjs';
 
 export const SR = 48000;
 // records a drive: feed step() after every physics step (240 Hz); a picture every 4th, as at 60 fps
-export function recorder({ spec = SABRE_WRS, inside = 0, rumble = false, track, log = null }) {
-  const way = makeWaterway(track), places = makePlaces(track, way), ears = makeHearing(spec), voice = voiceOf(spec);
+export function recorder({ spec = SABRE_WRS, inside = 0, rumble = false, track, land = {}, seed = 0, log = null }) {
+  const way = makeWaterway(track), places = makePlaces(track, way), around = makeAround(track, way, land), ears = makeHearing(spec), voice = { ...voiceOf(spec), seed };
   if (rumble) voice.cylinders.forEach((c, i) => { c.pipe = voice.rumble[i]; });
   const core = new SoundCore(SR, voice), L = [], R = [], n = SR / 60; let k = 0, started = false;
   const r = { core, ears, inside, cam: null, extra: {}, L, R,
@@ -22,8 +23,8 @@ export function recorder({ spec = SABRE_WRS, inside = 0, rumble = false, track, 
       hearStep(ears, car, st, DT);
       if (++k % 4) return;
       const back = r.inside ? -0.24 : -5.4, up = r.inside ? 1.17 : 2.1;
-      const cam = r.cam || { x: car.x + Math.cos(car.yaw) * back, y: car.y + Math.sin(car.yaw) * back, z: (st.z || 0) + up, yaw: car.yaw };
-      const p = hear(ears, car, st, input, { track, places, cam, inside: r.inside, wind: 2.2, ...r.extra }, 1 / 60);
+      const cam = r.cam || { x: car.x + Math.cos(car.yaw) * back, y: car.y + Math.sin(car.yaw) * back, z: track.points[st.loc ? st.loc.i : 0].h + up, yaw: car.yaw };
+      const p = hear(ears, car, st, input, { track, places, around, cam, inside: r.inside, wind: 2.2, ...r.extra }, 1 / 60);
       if (!started) { p.events.unshift({ type: Math.abs(car.vx) < 1 ? 'start' : 'running' }); started = true; }
       if (log) log(p, k * DT, car, st);
       core.set(p);

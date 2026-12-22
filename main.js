@@ -724,11 +724,12 @@ window.__fxCost = () => fxCost;
 
 // ---------- sound (sound/, SOUND_NOTES.md): the engine, the tyres, hits and the world, made while you drive; ?sound=off ----------
 const earDir = new THREE.Vector3();
-sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: SPEC, track, state: trackState, way, params, note: (t) => { postNote.text = t; postNote.t = 2; },
+sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: SPEC, track, state: trackState, way, params, land: { pieces: fillPlan && fillPlan.pieces, houses, washing: propPlan && propPlan.washing, poles: propPlan && propPlan.poles, river: water && water.data }, note: (t) => { postNote.text = t; postNote.t = 2; },
   world() {
     const p = camera.position, x = p.x, y = -p.z, z = p.y + BASE, w = windAt(wind, x, y, z), sim = envfx ? envfx.sim : {};
     camera.getWorldDirection(earDir);
-    return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: camMode === 'cockpit', wind: Math.min(9, Math.hypot(w[0], w[1])), birds: sim.birds, pigeons: sim.wings, strings: sim.strings,
+    return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: camMode === 'cockpit', wind: Math.min(9, Math.hypot(w[0], w[1])), pigeons: sim.wings, strings: sim.strings, cabin: carView.cabin,
+      fx: { birds: sim.allBirds, events: sim.events, fruit: sim.fruit && sim.fruit.free, kicked: sim.counts && sim.counts.kicked, trees: sim.nearTrees, devils: ambient && ambient.devils.list },
       planes: ambient && ambient.state.on ? [ambient.state] : null, onRails: !!(bench && bench.on) };
   } });
 window.__sound = sound;

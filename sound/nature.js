@@ -14,7 +14,7 @@ export const BIRDS = {
   sparrow: (r) => Array.from({ length: 2 + (r.unit() * 5 | 0) }, (_, k) => ({ at: k * r.pick(0.17, 0.30), dur: r.pick(0.045, 0.09), f: [r.pick(3300, 3900), r.pick(4600, 5400), r.pick(2900, 3500)], a: r.pick(0.4, 0.9), h: [0.25, 0.08] })),
   bulbul: (r) => { const b = r.pick(0.93, 1.07); return [[1900, 2350, 2100], [2500, 2900, 2300], [2050, 1750, 1900], [2400, 2000, 1700]].slice(0, 3 + (r.unit() * 2 | 0)).map((f, k) => ({ at: k * 0.17 + r.pick(0, 0.02), dur: 0.13, f: f.map((x) => x * b), a: 0.8, h: [0.18, 0.05] })); },
   myna: (r) => Array.from({ length: 4 + (r.unit() * 4 | 0) }, (_, k) => { const f = r.pick(1300, 3100); return { at: k * 0.19, dur: r.pick(0.07, 0.15), f: [f, f * r.pick(0.7, 1.4)], a: r.pick(0.5, 0.9), h: [0.5, 0.3], rough: r.unit() < 0.35 ? 0.5 : 0.05 }; }),
-  crow: (r) => { const f = r.pick(430, 520); return Array.from({ length: 1 + (r.unit() * 4 | 0) }, (_, k) => ({ at: k * 0.52, dur: 0.30, f: [f * 0.92, f * 1.08, f * 0.86], a: 0.9, h: [1.1, 1.3], rough: 0.75 })); },
+  crow: (r) => { const f = r.pick(430, 520); return Array.from({ length: 1 + (r.unit() * 4 | 0) }, (_, k) => ({ at: k * 0.52, dur: 0.30, f: [f * 0.92, f * 1.08, f * 0.86], a: 0.6, h: [1.1, 1.3], rough: 0.75 })); },
   // the great barbet's wail, the sound of these hills: a rising "pee-aoh", over and over, carried across a valley
   barbet: (r) => { const f = r.pick(1050, 1220), n = 5 + (r.unit() * 6 | 0); return Array.from({ length: n }, (_, k) => ({ at: k * 0.98, dur: 0.52, f: [f * 0.92, f * 1.32, f * 1.18, f * 0.98], a: 0.6 + 0.4 * Math.min(1, k / 3), h: [0.12, 0.03] })); },
   kite: (r) => { const f = r.pick(2500, 2900); return [{ at: 0, dur: 0.38, f: [f * 0.9, f * 1.12, f * 1.05], a: 0.8, h: [0.15, 0.04] }, { at: 0.40, dur: 0.95, f: [f * 1.08, f * 0.98, f * 0.82], a: 0.8, trill: [15, 0.055], h: [0.15, 0.04] }]; },
@@ -22,13 +22,20 @@ export const BIRDS = {
   thrush: (r) => Array.from({ length: 5 + (r.unit() * 6 | 0) }, (_, k) => { const f = r.pick(2300, 4600); return { at: k * r.pick(0.24, 0.34), dur: r.pick(0.12, 0.26), f: [f, f * r.pick(0.8, 1.2), f * r.pick(0.8, 1.15)], a: r.pick(0.4, 0.9), h: [0.05, 0.01] }; }),
   coo: (r) => { const f = r.pick(285, 335); return [{ at: 0, dur: 0.34, f: [f, f * 1.12], a: 0.6, h: [0.25, 0.08], trill: [22, 0.03] }, { at: 0.42, dur: 0.75, f: [f * 1.05, f * 1.3, f * 0.95], a: 0.9, h: [0.25, 0.08], trill: [22, 0.03] }]; },
   tit: (r) => { const f = r.pick(4300, 5200); return Array.from({ length: 4 + (r.unit() * 5 | 0) }, (_, k) => ({ at: k * 0.2, dur: 0.085, f: k & 1 ? [f * 0.78, f * 0.76] : [f, f * 0.98], a: 0.6, h: [0.05, 0.02] })); },
+  // the Indian cuckoo: four notes, which Nepalis hear as "kafal pakyo", the bayberries are ripe
+  cuckoo: (r) => { const f = r.pick(690, 760), n = 1 + (r.unit() * 3 | 0), N = []; for (let k = 0; k < n; k++) [[0, 1], [0.24, 0.99], [0.50, 0.84], [0.80, 0.70]].forEach(([t, m]) => N.push({ at: k * 1.75 + t, dur: 0.18, f: [f * m * 0.97, f * m * 1.02, f * m * 0.98], a: 0.75, h: [0.10, 0.03] })); return N; },
+  // laughingthrushes: a whole party setting each other off
+  babbler: (r) => { let t = 0; return Array.from({ length: 12 + (r.unit() * 12 | 0) }, () => { const f = r.pick(1250, 2500), n = { at: t, dur: r.pick(0.06, 0.12), f: [f, f * r.pick(1.1, 1.5), f * 0.9], a: r.pick(0.35, 0.85), h: [0.45, 0.2], rough: r.pick(0.1, 0.5) }; t += n.dur + r.pick(0.005, 0.07); return n; }); },
+  egret: (r) => { const f = r.pick(270, 340); return Array.from({ length: 1 + (r.unit() * 3 | 0) }, (_, k) => ({ at: k * 0.42, dur: 0.17, f: [f * 1.05, f, f * 0.85], a: 0.8, h: [1.2, 1.1], rough: 0.95 })); },
+  // small birds scolding as they go up
+  alarm: (r) => { const f = r.pick(2700, 3600); let t = 0; return Array.from({ length: 5 + (r.unit() * 6 | 0) }, () => { const n = { at: t, dur: r.pick(0.035, 0.06), f: [f * 1.2, f * r.pick(0.75, 0.95)], a: r.pick(0.5, 0.95), h: [0.35, 0.12], rough: 0.25 }; t += r.pick(0.07, 0.14); return n; }); },
 };
 // who calls where, and how often (weight)
 export const HABITAT = {
   city: { sparrow: 5, coo: 3, myna: 2, crow: 2.2, bulbul: 1 },
   river: { thrush: 4, bulbul: 2, tit: 1, kite: 0.6 },
-  forest: { barbet: 2.2, tit: 3, bulbul: 2.5, thrush: 0.8, sparrow: 0.4 },
-  mountain: { kite: 1.6, barbet: 1.2, tit: 0.7, crow: 0.5 },
+  forest: { barbet: 2.2, tit: 2.6, bulbul: 2.3, thrush: 0.8, cuckoo: 1.3, babbler: 1.3 },
+  mountain: { kite: 1.6, barbet: 1.2, tit: 0.7, crow: 0.5, cuckoo: 0.5 },
 };
 
 class BirdVoice {
@@ -59,6 +66,8 @@ class BirdVoice {
 // ---------------------------------------------------------------- everything together
 // a temple bell: a cast bell's partials (hum, prime, tierce, quint, nominal ...), each a slightly split pair that beats
 const BELL = [[0.5, 9, 0.5], [1, 6.5, 0.9], [1.004, 6.2, 0.5], [1.19, 5, 0.7], [1.5, 3.4, 0.4], [2, 3.2, 0.9], [2.008, 3, 0.4], [2.66, 1.8, 0.4], [3.01, 1.3, 0.35], [4.1, 0.8, 0.22], [5.4, 0.5, 0.15]];
+const PROP = [0, 0.7, 0.62, 0.48, 0.40, 0.28, 0.24, 0.16, 0.13];      // (the third of three blades' beat: a buzz, not a hum)
+const WINGS = { pigeon: { n: 11, f: [9.5, 13], a: 1, s: 'wiN', d: 55 }, dove: { n: 13, f: [11, 14], a: 0.75, s: 'wiH', d: 48 }, myna: { n: 12, f: [14, 19], a: 0.55, s: 'wiN', d: 80 }, egret: { n: 7, f: [4, 5], a: 0.6, s: 'wiL', d: 22 } };
 export class Nature {
   constructor(sr, seed = 41) {
     this.sr = sr; this.r = new Rnd(seed); this.q = new Rnd(seed + 3); this.q2 = new Rnd(seed + 8);
@@ -68,16 +77,17 @@ export class Nature {
     this.ri = two(() => new Svf(sr, 560, 0.5)); this.riH = two(() => new Svf(sr, 2300, 0.5));
     this.fa = two(() => new Svf(sr, 210, 0.45)); this.faM = two(() => new Svf(sr, 1100, 0.4));
     this.bub = Array.from({ length: 10 }, () => ({ e: 0, f: 600, ph: 0, up: 0, p: 0 }));
-    this.voices = Array.from({ length: 7 }, () => new BirdVoice(sr, this.r));
+    this.voices = Array.from({ length: 10 }, () => new BirdVoice(sr, this.r));
     this.bell = null; this.bellT = 0; this.bellWait = 14;
     this.flN = new Svf(sr, 620, 0.8); this.flP = 0; this.fl2 = new Svf(sr, 1900, 0.8);
-    this.wings = Array.from({ length: 6 }, () => ({ e: 0, t: 0, n: 0, wait: 0, pl: 0.7, pr: 0.7 })); this.wiN = new Svf(sr, 1150, 0.7);
+    this.wings = Array.from({ length: 6 }, () => ({ e: 0, t: 0, n: 0, wait: 0, pl: 0.7, pr: 0.7 })); this.wiN = new Svf(sr, 1150, 0.7); this.wiH = new Svf(sr, 2600, 0.6); this.wiL = new Svf(sr, 380, 0.7);
+    this.gulp = Array.from({ length: 5 }, () => ({ e: 0, up: 0, a: 0, d: 0, p: 0 })); this.faB = new Svf(sr, 95, 0.7); this.faAir = two(() => new Pole(sr, 6000)); this.plR = 1;
     this.crP = 0; this.crA = 0; this.crG = 0; this.crW = 0;
-    this.plP = 0; this.plLp = new Pole(sr, 420);
+    this.plP = 0; this.plLp = new Pole(sr, 850);
     this.next = 1.5; this.hush = 0; this.hushT = 25;
     this.g = {}; for (const k of ['wind', 'trees', 'high', 'stream', 'fall', 'flag', 'insects', 'plane', 'calm']) this.g[k] = 0;
     this.pan = { stream: 0, fall: 0, plane: 0, flag: 0 }; this.gust = 0; this.left = 0; this.right = 0;
-    this.count = {};
+    this.count = {}; this.gulps = 0;
   }
   // e: { place: 'city'|'river'|'forest'|'mountain', wind m/s, trees 0..1, high 0..1, stream 0..1, fall 0..1, flag 0..1, insects 0..1,
   //      plane 0..1, pans { stream, fall, plane, flag }, temple 0..1 (how near the bell is), templePan, speed m/s }
@@ -102,7 +112,9 @@ export class Nature {
     // the bell at the temple, struck by whoever passes: one or two, then nothing for a while
     this.bellWait -= dt;
     if (e.temple > 0.02 && this.bellWait <= 0) { this.bellWait = q.unit() < 0.35 ? 1.6 : q.pick(16, 45); this.ring(e.temple, e.templePan || 0, q.pick(0.5, 1)); }
-    this.insW = e.insects;
+    this.plR += ((e.planeRate || 1) - this.plR) * kp;
+    // (the fall from afar is a low roar; close by you hear the spray: G.fall is near 1 there)
+    if (G.fall > 0.002) for (const p of this.faAir) p.set(900 + 9000 * Math.min(1, G.fall) ** 1.3);
   }
   random(place, speed = 0) {
     const H = HABITAT[place] || HABITAT.mountain, q = this.q; let sum = 0; for (const k in H) sum += H[k];
@@ -119,10 +131,10 @@ export class Nature {
     const f = 392; this.bell = new Modes(this.sr, BELL.map(([m, t, a]) => [f * m, t, a * 0.2]));
     this.bellHit = hard * 2; this.bl = near * Math.cos((pan + 1) * Math.PI / 4); this.br = near * Math.sin((pan + 1) * Math.PI / 4); this.bellT = 9;
   }
-  // a pigeon taking off: the wings clap a dozen times, slower and softer
-  flap(near, pan) {
+  // wings going up: a pigeon's clap a dozen times, a small bird's whirr, an egret's row the air
+  flap(near, pan, kind = 'pigeon') {
     let w = this.wings.find((x) => x.n <= 0); if (!w) return;
-    w.n = 11 + (this.q.unit() * 6 | 0); w.wait = 0; w.g = near; w.pl = Math.cos((pan + 1) * Math.PI / 4); w.pr = Math.sin((pan + 1) * Math.PI / 4); w.gap = 1 / this.q.pick(9.5, 13);
+    const K = WINGS[kind] || WINGS.pigeon; w.n = K.n + (this.q.unit() * 6 | 0); w.wait = this.q.pick(0, 0.05); w.g = near * K.a; w.s = K.s; w.d = K.d; w.pl = Math.cos((pan + 1) * Math.PI / 4); w.pr = Math.sin((pan + 1) * Math.PI / 4); w.gap = 1 / this.q.pick(K.f[0], K.f[1]);
   }
   sample() {
     const G = this.g, r = this.r, q = this.q2, sr = this.sr, dt = 1 / sr, P = this.pan;
@@ -130,11 +142,18 @@ export class Nature {
     for (let c = 0; c < 2; c++) {
       const n = r.next(), m = r.next();
       this.wL[c].run(n);
-      let y = this.wL[c].low * G.wind * 0.55 + this.wM[c].bp(n) * (G.wind * 0.13 + G.trees * 0.30) + this.wH[c].bp(m) * G.trees * 0.24;
+      let y = this.wL[c].low * G.wind * 0.55 + this.wM[c].bp(n) * (G.wind * 0.13 + G.trees * 0.20) + this.wH[c].bp(m) * G.trees * 0.16 * (1 + 0.6 * this.gust);
       const h = this.howl[c]; y += h.s.bp(n) * G.high * 0.8;
       if (G.stream > 0.002) { const g = G.stream * (1 + (c ? 1 : -1) * 0.7 * P.stream); y += (this.ri[c].bp(m) * 0.42 + this.riH[c].bp(n) * 0.20) * g; }
-      if (G.fall > 0.002) { const g = G.fall * (1 + (c ? 1 : -1) * 0.7 * P.fall); this.fa[c].run(m); y += (this.fa[c].low * 0.8 + this.faM[c].bp(m) * 0.55 + this.riH[c].high * 0.10) * g; }
+      if (G.fall > 0.002) { const g = G.fall * (1 + (c ? 1 : -1) * 0.7 * P.fall); this.fa[c].run(m); const h = this.faM[c].bp(m) * 0.62 + this.riH[c].high * 0.22; y += (this.fa[c].low * 0.72 + this.faAir[c].lp(h * (0.8 + this.gulps * 0.5))) * g; }
       if (c) R += y; else L += y;
+    }
+    // a fall never comes down evenly: lumps of water land one after another, each a soft blow in the pool
+    if (G.fall > 0.002) {
+      if (q.unit() < 9 * dt) { const b = this.gulp[(q.unit() * 5) | 0]; b.up = 1; b.a = q.pick(0.25, 1); b.d = q.pick(6, 20); b.p = q.next() * 0.5; }
+      let s = 0; const n = this.faB.bp(r.next());
+      for (const b of this.gulp) { if (b.up) { b.e += (b.a - b.e) * 70 * dt; if (b.e > b.a * 0.9) b.up = 0; } else b.e *= 1 - b.d * dt; if (b.e < 0.002) continue; s += b.e; const y = n * b.e * G.fall * 0.75, p = clamp(b.p + P.fall, -1, 1); L += y * (1 - p); R += y * (1 + p); }
+      this.gulps += (Math.min(1.6, s) - this.gulps) * 60 * dt;
     }
     // bubbles: each one rings at a pitch set by its size and rises as it nears the surface (Minnaert)
     if (G.stream > 0.01) {
@@ -154,7 +173,7 @@ export class Nature {
     for (const w of this.wings) {
       if (w.n <= 0 && w.e < 0.002) continue;
       w.wait -= dt; if (w.n > 0 && w.wait <= 0) { w.e = 0.35 + 0.65 * Math.min(1, w.n / 8); w.n--; w.wait = w.gap * q.pick(0.92, 1.08); }
-      w.e *= 1 - 55 * dt; const y = this.wiN.bp(r.next()) * w.e * w.g * 0.6; L += y * w.pl; R += y * w.pr;
+      w.e *= 1 - w.d * dt; const y = this[w.s].bp(r.next()) * w.e * w.g * 0.6; L += y * w.pl; R += y * w.pr;
     }
     // crickets and cicadas in the warm grass and the wood: a thin shimmer of short pulses
     if (G.insects > 0.004) {
@@ -164,8 +183,8 @@ export class Nature {
       L += y + z * 0.4; R += y * 0.4 + z;
     }
     if (G.plane > 0.002) {   // two propellers, never quite together
-      this.plP += dt; let y = 0; for (let h = 1; h <= 5; h++) y += (Math.sin(TAU * 83 * h * this.plP) + Math.sin(TAU * 84.3 * h * this.plP + h)) / h;
-      y = this.plLp.lp(y * 0.10 + r.next() * 0.15) * G.plane; L += y * (1 - 0.6 * P.plane); R += y * (1 + 0.6 * P.plane);
+      this.plP += dt * this.plR; let y = 0; for (let h = 1; h <= 8; h++) y += (Math.sin(TAU * 83 * h * this.plP) + Math.sin(TAU * 84.3 * h * this.plP + h)) * PROP[h];
+      y = this.plLp.lp(y * 0.085 + r.next() * 0.15) * G.plane; L += y * (1 - 0.6 * P.plane); R += y * (1 + 0.6 * P.plane);
     }
     this.left = L; this.right = R;
   }

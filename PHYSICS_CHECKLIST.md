@@ -397,6 +397,13 @@ Nobody can listen inside a test, so the sound is measured, from the same code th
 398. **Everything at once costs the audio thread under a third of one core**
 399. **It runs in the browser's bare audio thread**, at 44.1 kHz too
 400. **A recording plays only in its place, with no hole where it starts again**
+406. **Everything the map has is heard beside it and not from far off**: every stall, shop, farm, goat shed, mill, shrine and rapid (Susheel, Dec 22: "everything the map has")
+407. **Nothing starts or stops at once** round the whole lap (it found the river heard on the mountain road, 45 m above it, and cut off after ten metres)
+408. **Market fruit is heard landing**, leaves are heard when the car stirs them, trunks and posts as they rush past
+409. **The plane's sound arrives late** and its pitch falls as it goes by
+410. **Each of these sounds is there by itself, and none shouts**
+411. **The horn**: two notes, loud, softer from the seat, and the street answers
+412. **Switches, stalks, the signal's relay and the handbrake** are heard in the seat, not from behind the car
 
 ## The living world: leaves, birds, planes, market, sky (test/envfx.mjs), Dec 22 2026 (numbered from 360)
 Looks only: none of it touches the driving.

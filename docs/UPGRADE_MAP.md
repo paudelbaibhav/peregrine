@@ -128,7 +128,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Birds, flags, leaves, rolling fruit, planes and their trails, butterflies | `envfx_sim.js`, `envfx.js`, `ambient.js` (random waits); cloth on a building: `Builder.hang()` in `fillmesh.js` | same, "The living world" |
 | The car's surface: paint, dirt, wet, brake glow | `carlook.js`, by material name | [car README](../tools/car_sabre2/README.md) |
 | What moves and glows in the car: wheel, lever, pedals, meters, lamps, mirrors | `carlive.js` (what it does), `carview.js` (draws it) | same |
-| Sound | `sound/`: `hear()` in `signals.js` takes what happens, `event()` in `mixer.js` plays it (`hit`, `bird`, `flap`, `splash`) | [SOUND](../SOUND_NOTES.md) |
+| Sound | `sound/`: `hear()` in `signals.js` takes what happens, `event()` in `mixer.js` plays it (`hit`, `bird`, `flap`, `splash`); what stands along the lap: `around.js`; the car's switches: `controls.js` | [SOUND](../SOUND_NOTES.md) |
 | Cameras and how they shake | `camera.js`, `camfeel.js`, `cockpit.js` | [POST](../POST_NOTES.md) |
 | Driving, road feel, crashes | `physics.js`, `ride.js`, `crash.js`, `cars/` | [PHYSICS](../PHYSICS_NOTES.md), [SURFACE](../SURFACE_NOTES.md), [CRASH](../CRASH_NOTES.md) |
 | Speed | `draworder.js`, `cull.js`, `carjoin.js`, `quality.js`, `bench.js` | [stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start) |
@@ -216,7 +216,10 @@ change the rule instead of adding to it, so this page stays short enough to read
 - **Dec 22, the sound** (`sound/`). Reuse: a new sound gets a number in `hear()` or an event, and a line in `MIX`; `tools/sound/render_drive.mjs`
   writes any drive as a sound file and a spectrum picture of it shows a wrong tone at once. Lesson: Node passed while a real browser stayed silent (the
   audio thread has no `structuredClone`), so run browser code in a browser: `@sparticuz/chromium` from npm runs headless here, sound included.
-  Cost: 0 MB, nothing on the graphics card, about 5 to 16% of one processor core on the audio thread here. Not heard by Susheel yet.
+  Cost: 0 MB, nothing on the graphics card, about 5 to 21% of one processor core on the audio thread here. Not heard by Susheel yet.
+- **Dec 22, everything the map has, heard** (`sound/around.js`, `life.js`, `controls.js`). Reuse: a sound hangs on the map's own plan (`fill.js` pieces,
+  houses, the baked river), so it moves with the thing; `tools/sound/world.mjs` lets you hear each place without the engine. Lesson: drive the whole lap in
+  numbers, metre by metre, and look for steps: that found a river roaring 45 m above the water. Cost: no draw, no file to download. Not heard by Susheel yet.
 - **Dec 22, the living world** (leaves, birds, trails, market, sky). Reuse: things in the air as one box moved by the shader alone
   (`airGLSL`), `Builder.hang()` for cloth, `sim.events` and `sim.wings` for sound, `drive.mjs` for motion. Lesson: first find out why what
   is there isn't seen; most of this ask was already in the game. Cost: no new shader or picture file, draws within 3 of before and up to

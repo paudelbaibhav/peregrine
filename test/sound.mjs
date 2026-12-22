@@ -1,6 +1,7 @@
 // The sound, measured (nobody can listen inside a test): the engine against its own firing, the tyres and the ground
 // against the physics, hits, the cabin, the places, the volume. Runs the very code the browser runs (sound/mixer.js).
 import { pathToFileURL } from 'url';
+import { execFileSync } from 'child_process';
 import { SABRE_WRS } from '../cars/sabre_wrs.js';
 import { makeTrack } from '../track.js';
 import { Engine } from '../sound/engine.js';
@@ -8,6 +9,7 @@ import { SoundCore, DEFAULT_STATE } from '../sound/mixer.js';
 import { voiceOf } from '../sound/sound.js';
 import { makeHearing, makePlaces, hear, hearStep } from '../sound/signals.js';
 import { SCENES, at, drive, keep } from '../tools/sound/scenes.mjs';
+import { Life } from '../sound/life.js';
 import { recorder, SR } from '../tools/sound/render_drive.mjs';
 import { spectrum, order, band, dB, rms, peak, centroid } from '../tools/sound/measure.mjs';
 
@@ -109,16 +111,48 @@ const V = voiceOf(SABRE_WRS);
   const off = mix({ on: 0, rpm: 4000, load: 1 }).L, half = mix({ volume: 0.25, rpm: 3000, load: 0.3 }).L, whole = mix({ volume: 1, rpm: 3000, load: 0.3 }).L;
   check(396, 'U is silence, and the volume turns it down', peak(off.subarray(SR / 2)) < 1e-3 && Math.abs(lev(whole) - lev(half) - 12) < 1.5, `off ${peak(off.subarray(SR / 2)).toExponential(1)}; a quarter: ${f1(lev(half) - lev(whole))} dB`);
   const v = voiceOf(other), p = spectrum(hold(v, 3000, 1)); check(397, `any car has a voice (${other.name})`, v.redline === other.redline && dB(order(p, SR, 3000, 2)) > -40, `limiter at ${v.redline} rpm, ${f1(lev(hold(v, 3000, 1)))} dB at 3,000`);
-  const c = new SoundCore(SR, V); c.event({ type: 'running' }); c.set({ rpm: 5000, load: 1, ground: { v: 25, surface: 3, slide: [1, 1], slideV: 8, water: 0.006, scrape: 1, scrapeV: 20 }, world: { place: 'forest', trees: 1, stream: 1, fall: 1, insects: 1, flag: 1, plane: 1 }, echo: { room: 0.3, left: 1, right: 1 }, events: ['wall', 'rail', 'pot'].map((kind) => ({ type: 'hit', kind, power: 1 })) });
-  const L = new Float32Array(SR * 2), t0 = process.cpuUsage().user; c.render(L, L.slice()); const ms = (process.cpuUsage().user - t0) / 2000;
-  check(398, 'everything at once costs the audio thread under a third of one core', ms < 330, `${ms.toFixed(0)} ms a second`);
+  const ms = +execFileSync(process.execPath, [new URL('../tools/sound/cost.mjs', import.meta.url).pathname]).toString();      // (in a program of its own, as the browser's audio thread is)
+  check(398, 'everything at once costs the audio thread under a third of one core', ms < 330, `${ms} ms a second`);
+}
+{ // everything the map has (sound/around.js, life.js): the real land, houses, farms, river and living world
+  const { realWorld, visit } = await import('../tools/sound/world.mjs'), { makeAround, lookAround } = await import('../sound/around.js'), { panTo } = await import('../sound/signals.js');
+  const W = await realWorld(), T = W.track, P = T.points, way = (await import('../waterway.js')).makeWaterway(T), A = makeAround(T, way, W.land), pl = makePlaces(T, way), none = { throttle: 0, brake: 0 };
+  const stand = (x, y, i = 0, h = makeHearing(SABRE_WRS), env = {}, v = 0) => { const w = { place: 'city', high: 0, trees: 0, flag: 0, pans: {} }, ev = [], L = lookAround(A, h, { x, y, yaw: 0, vx: v, vy: 0 }, i, none, { cam: { x, y, z: P[i].h + 2, yaw: 0 }, wind: 2, ...env }, 1 / 60, ev, w, panTo); return { L, w, ev, h }; };
+  const spots = { cloth: A.stalls, crowd: A.stalls, stove: A.stove, cups: A.tea, clay: A.clay, farm: A.farm, goats: A.goats, mill: A.mill, shrine: A.shrine, rapid: A.rapids }, dumb = [], far = [];
+  for (const k in spots) { const s = spots[k].find((o) => (o.g ?? 1) > 0.6); if (!s) { dumb.push(k + ' (none on the map)'); continue; } if (!(stand(s.x, s.y).L[k] > 0.35)) dumb.push(k); if (stand(s.x + 6000, s.y, 1700).L[k]) far.push(k); }
+  check(406, 'every stall, shop, farm, goat shed, mill, shrine and rapid is heard beside it and not from far off', !dumb.length && !far.length, dumb.length + far.length ? `silent: ${dumb}; too far: ${far}` : `${Object.values(spots).reduce((a, b) => a + b.length, 0)} spots of ${Object.keys(spots).length} kinds`);
+  // all the way round, 2 m at a time: nothing may start or stop at once
+  const ears = makeHearing(SABRE_WRS), was = {}, kinds = new Set(); let jump = 0, where = '';
+  for (let i = 0; i < P.length; i += 2) {
+    const q = P[i], car = { x: q.x, y: q.y, yaw: q.heading, vx: 8, vy: 0, gear: 2, rpm: 2000, ax: 0, ay: 0 }, st = { loc: { i, tx: Math.cos(q.heading), ty: Math.sin(q.heading), d: 0 }, d: 0, section: q.section, surface: 'asphalt', ground: { grip: 1 } };
+    const p = hear(ears, car, st, none, { track: T, places: pl, around: A, cam: { x: q.x, y: q.y, z: q.h + 2, yaw: q.heading }, inside: 0, wind: 2 }, 0.25);
+    for (const [k, v] of [...Object.entries(p.world), ...Object.entries(p.life)]) { if (typeof v !== 'number' || /wind|speed|gust|templePan|planeRate/.test(k)) continue; if (v > 0.1) kinds.add(k); if (i && Math.abs(v - (was[k] || 0)) > jump) { jump = Math.abs(v - (was[k] || 0)); where = `${k} at ${i} m`; } was[k] = v; }
+  }
+  check(407, 'round the whole lap no place starts or stops at once', jump < 0.2 && kinds.size >= 17, `biggest step in 2 m: ${jump.toFixed(2)} (${where}); ${kinds.size} kinds of place heard`);
+  const m = visit(W, { s0: 640, kmh: 34, seconds: 9, seed: 2 }), j = visit(W, { s0: 1000, kmh: 60, seconds: 4 }), c = m.rec.core.life.count, by = j.rec.core.life.count.pass || 0;
+  check(408, 'market fruit is heard landing, and leaves and posts as the car goes by', c.fruit > 15 && by > 1 && m.S.counts.kicked > 20 && m.S.fruit.dropped > 20, `${m.S.fruit.dropped} pieces fell, ${c.fruit} knocks, ${by} rushes of air past the jungle's trunks, ${m.S.counts.kicked} leaves stirred`);
+  // the plane: nothing until its sound has come the way, higher as it comes, lower as it goes
+  { const h = makeHearing(SABRE_WRS), still = { x: 0, y: 9000, yaw: 0, vx: 0, vy: 0 }; let first = 0, hi = 0, lo = 2;
+    for (let k = 0; k < 40 * 30; k++) { const w = { pans: {}, trees: 0, flag: 0 }; lookAround(A, h, still, 0, none, { cam: { x: 0, y: 9000, z: 1300, yaw: 0 }, wind: 0, planes: [{ x: -1200 + 2 * k, y: 9500, z: 1480 }] }, 1 / 30, [], w, panTo); if (!w.plane) continue; first ||= k / 30; hi = Math.max(hi, w.planeRate); lo = Math.min(lo, w.planeRate); }
+    check(409, "the plane's sound arrives late and its pitch falls as it goes by", first > 3 && first < 4.6 && hi > 1.1 && lo < 0.92, `first heard after ${first.toFixed(1)} s from 1.3 km; pitch ${hi.toFixed(2)} down to ${lo.toFixed(2)}`); }
+  // each of them alone: there, clean, and not shouting
+  const odd = []; for (const k of ['crowd', 'cloth', 'stove', 'cups', 'clay', 'home', 'farm', 'goats', 'mill', 'shrine', 'rapid', 'wash', 'jungle', 'devil', 'stones', 'wood']) { const l = new Life(SR), x = new Float32Array(SR * 24); for (let i = 0; i < x.length; i++) { if (i % 32 === 0) l.block(32, { [k]: 1, wind: 3, pans: {} }); l.sample(); x[i] = l.left + l.right; } const v = lev(x); if (!(v > -62 && v < -12) || peak(x) > 1.6) odd.push(`${k} ${f1(v)} dB peak ${peak(x).toFixed(2)}`); }
+  check(410, 'each of these sounds is there by itself, and none shouts', !odd.length, odd.join(', ') || '16 of 16');
+}
+{ // the horn and the other controls
+  const press = (more, s = 0.5) => { const c = new SoundCore(SR, V); c.quiet = { engine: 0, road: 0 }; const set = { world: { wind: 0 }, echo: { left: 0, right: 0, room: 0 }, ...more }; c.set(set); const w = new Float32Array(SR * 0.3); c.render(w, w.slice()); const b = lev(w.subarray(SR * 0.1)); c.set({ controls: { horn: 1 } }); const x = new Float32Array(SR * s); c.render(x, x.slice()); c.set({ controls: { horn: 0 } }); const e = new Float32Array(SR * 0.4); c.render(e, e.slice()); return { b, x, tail: lev(e.subarray(SR * 0.08, SR * 0.2)) }; };
+  const out = press({}), seat = press({ inside: 1 }), street = press({ echo: { left: 1, right: 1, wallL: 5, wallR: 6, room: 0.22 } }), sp = spectrum(out.x.subarray(SR * 0.1)), near = (f) => dB(band(sp, SR, f * 0.985, f * 1.015)), gap = dB(band(sp, SR, 450, 475));
+  check(411, 'the horn: two notes, loud, softer from the seat, and the street answers', near(415) > gap + 15 && near(511) > gap + 15 && lev(out.x) - out.b > 25 && lev(out.x) - lev(seat.x) > 4 && street.tail - out.tail > 8, `${f1(lev(out.x))} dB, seat ${f1(lev(seat.x))}; just after: open ${f1(out.tail)}, street ${f1(street.tail)}`);
+  const click = (what, inside) => { const c = new SoundCore(SR, V); c.quiet = { engine: 0, road: 0 }; c.set({ inside, world: { wind: 0 } }); const w = new Float32Array(SR / 2); c.render(w, w.slice()); c.set({ events: [{ type: 'cabin', what }] }); const x = new Float32Array(SR * 0.3); c.render(x, x.slice()); return peak(x); };
+  const kinds = ['tick', 'tock', 'stalk', 'button', 'handUp', 'handDown', 'thunk'], bad2 = kinds.filter((k) => !(click(k, 1) > 0.03 && click(k, 0) < 0.02));
+  check(412, 'switches, stalks, relay and handbrake are heard in the seat, not from behind the car', !bad2.length, bad2.join(', ') || kinds.map((k) => click(k, 1).toFixed(2)).join(', '));
 }
 { // the browser's audio thread is a bare place: no structuredClone, no performance, no console (a real browser refused the first version)
   const keep = [globalThis.structuredClone, globalThis.performance]; let why = ''; delete globalThis.structuredClone; Object.defineProperty(globalThis, 'performance', { configurable: true, value: undefined });
   let made = null; globalThis.sampleRate = 44100; globalThis.AudioWorkletProcessor = class { constructor() { this.port = {}; } }; globalThis.registerProcessor = (n, C) => { made = C; };
   try {
     await import('../sound/worklet.js'); const w = new made({ processorOptions: { spec: V } }), out = [new Float32Array(128), new Float32Array(128)]; let top = 0;
-    w.port.onmessage({ data: { rpm: 3000, load: 1, events: [{ type: 'running' }, { type: 'hit', kind: 'wall', power: 0.8, pan: 0 }, { type: 'bird', who: 'kite', far: 40, pan: 0 }, { type: 'flap', near: 1, pan: 0 }, { type: 'shift' }, { type: 'splash', power: 1 }] } });
+    w.port.onmessage({ data: { rpm: 3000, load: 1, events: [{ type: 'running' }, { type: 'hit', kind: 'wall', power: 0.8, pan: 0 }, { type: 'bird', who: 'kite', far: 40, pan: 0 }, { type: 'flap', near: 1, pan: 0 }, { type: 'shift' }, { type: 'fruit', v: 3, pan: 0, far: 4 }, { type: 'leaves', n: 3, pan: 0 }, { type: 'pass', g: 1, pan: 1, w: 0.05 }, { type: 'cabin', what: 'tick' }, { type: 'splash', power: 1 }] } });
     for (let i = 0; i < 400; i++) { w.process([], [out]); top = Math.max(top, peak(out[0])); } if (!(top > 0.05)) why = 'silent';
   } catch (e) { why = e.message; }
   globalThis.structuredClone = keep[0]; Object.defineProperty(globalThis, 'performance', { configurable: true, value: keep[1] });

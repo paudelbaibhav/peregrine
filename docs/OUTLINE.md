@@ -60,7 +60,7 @@ everything up to the combined crash and effects build).
 
 ### Sound
 - Made while you drive, no recordings: the Sabre's engine from its own firing, five grounds, sliding, crashes by what is hit, river, wind,
-  birds, bell, echo off houses and rock. U off / on, - and = volume. [SOUND_NOTES.md](../SOUND_NOTES.md)
+  birds, bell, echo off houses and rock; since Dec 22 also the market, farms, jungle, mill, rapids, fruit, leaves, plane and the horn. U off / on, - and = volume. [SOUND_NOTES.md](../SOUND_NOTES.md)
 
 ## 4. Effects
 ### Car effects
