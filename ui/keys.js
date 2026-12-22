@@ -10,7 +10,10 @@ export const LIST = [
     ['Back on the road', 'R', 'Y'],
   ]],
   ['Looking', [
-    ['Camera', 'V', 'right bumper'],
+    ['Next camera view', 'V', 'right bumper'],
+    ['Look left, look right', 'Z, X', 'right stick'],
+    ['Look behind', 'Z and X', 'right stick down'],
+    ['Look round, closer, further', 'drag the mouse, wheel', ''],
     ['Camera lens', 'C', ''],
     ['Mini map', 'N', ''],
   ]],

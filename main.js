@@ -8,11 +8,11 @@ import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { WORLD } from './world.js';      // which world this is (worlds/): ?world=
 import { makeTrack, trackStep, placeOnGrid, resetCar, START_FINISH_AT } from './track.js';
 import { cgHeightAt, isGhost, createWatch, stepWatch, CRASH } from './crash.js';
-import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
-import { cockpitView } from './cockpit.js';
+import { clearShare, addCameraBlocker } from './camera.js';
+import { createCameras } from './cameras.js';
 import { makePose, capture, blend } from './drawpose.js';
 import { createPost, useAlphaToCoverage, seeThrough, POST, GRADES, setBlurMode } from './post.js';
-import { createFeel, stepFeel, FEEL } from './camfeel.js';
+import { FEEL } from './camfeel.js';
 import { createLaps, stepLaps, startLaps, cancelLaps, holding, revHeld, fmtLap, packBest, unpackBest, createWrongWay, stepWrongWay } from './laps.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight, LOOK } from './light.js';
@@ -321,7 +321,7 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyL', 'KeyK', 'KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'KeyU', 'Minus', 'Equal', 'Enter', 'ShiftLeft',
+const GAME_KEYS = ['KeyL', 'KeyK', 'KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'KeyZ', 'KeyX', 'KeyU', 'Minus', 'Equal', 'Enter', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace', 'Digit0', 'ShiftRight', 'NumpadEnter'];
 // the car's own switches (carlive.js SWITCHES): each key does what one stalk or button does
 const SWITCH_KEYS = { Comma: 'left', Period: 'right', Slash: 'hazard', KeyJ: 'horn', KeyI: 'lights', KeyY: 'beam', KeyP: 'wiper', Semicolon: 'washer', Digit1: 'dome', Digit2: 'fog', Digit3: 'window' };
@@ -349,14 +349,14 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyO') { const n = nextQuality(QNAME); postNote.text = `quality: ${n} (reloading)`; postNote.t = 3; setTimeout(() => location.reload(), 700); }
   if (e.code === 'KeyL' && bench) bench.toggle();     // the benchmark lap (bench.js)
   if (e.code === 'KeyN' && miniMap) miniMap.toggle();
-  if (e.code === 'KeyV') { camMode = camMode === 'chase' ? 'cockpit' : 'chase'; if (post) post.cut(); postNote.text = camMode === 'chase' ? 'camera: chase' : 'camera: first person'; postNote.t = 2; }
+  if (e.code === 'KeyV') { postNote.text = cams.next(); postNote.t = 2; }          // the next camera view (cameras.js)
   if (e.code === 'Enter' || e.code === 'NumpadEnter') pressedOnce.lapMode = true;   // time lap mode on / off (laps.js)
   if (e.code === 'KeyB' && post) { setBlurMode({ long: 'short', short: 'off', off: 'long' }[POST.blur.mode]); postNote.text = `motion blur ${POST.blur.mode}`; postNote.t = 2; }
   if (e.code === 'KeyK' && post) { POST.taa.on = !POST.taa.on; post.cut(); postNote.text = `smoothing (anti-aliasing) ${POST.taa.on ? 'on' : 'off'}`; postNote.t = 2; }
   if (e.code === 'KeyH' && post) { POST.shafts.on = !POST.shafts.on; postNote.text = `light shafts ${POST.shafts.on ? 'on' : 'off'}`; postNote.t = 2; }
   if (sound && e.code === 'KeyU') sound.mute();                                    // sound off / on (sound/sound.js)
   if (sound && (e.code === 'Minus' || e.code === 'Equal')) sound.louder(e.code === 'Equal' ? 0.1 : -0.1);
-  if (e.code === 'KeyC') { camLens = camLens === 'classic' ? 'long' : 'classic'; postNote.text = camLens === 'long' ? 'camera: long lens (closer, lower)' : 'camera: classic'; postNote.t = 2; }
+  if (e.code === 'KeyC') { cams.lens = cams.lens === 'classic' ? 'long' : 'classic'; postNote.text = cams.lens === 'long' ? 'camera: long lens (closer, lower)' : 'camera: classic'; postNote.t = 2; }
   if (e.code === 'KeyG' && post) { POST.grade = (POST.grade + 1) % GRADES.length; postNote.text = `colour: ${GRADES[POST.grade].name}`; postNote.t = 2.5; }
 });
 addEventListener('keyup', (e) => { held.delete(e.code); if (HELD.includes(SWITCH_KEYS[e.code])) carSwitch(SWITCH_KEYS[e.code], false); });
@@ -548,50 +548,28 @@ function placeModel(dt) {
   });
 }
 
-// ---------- chase camera: lags behind the car's heading, so a slide shows the car sideways ----------
-let camYaw = pose.yaw;
-const camPos = new THREE.Vector3(pose.x - 7 * Math.cos(camYaw), pose.z - BASE + 2.5, -pose.y + 7 * Math.sin(camYaw));
-let camMode = 'chase';   // V: 'chase' or 'cockpit' (the driver's eye, cockpit.js)
-// C: the classic chase camera (6.8 m back, 2.3 m up, 60-67 deg) or the look pass's long lens (the Strada study: 5.4 m back,
-// 2.1 m up, 11 degrees narrower: hills and trees look bigger, as through a longer lens).
-// The long lens is the start since his pick on Dec 22; ?lens=classic starts with the other
-let camLens = params.get('lens') === 'classic' || (kept.lens === 'classic' && params.get('lens') == null) ? 'classic' : 'long';
-const LENS = { classic: { back: 6.8, up: 2.3, fov: 0 }, long: { back: 5.4, up: 2.07, fov: -11 } };
-let camShare = 1;   // how much of its full distance the camera may use (camera.js: walls, hills, houses)
-const feel = createFeel();   // camfeel.js: wider view at speed, springy arm, shake from the road, engine, wind, hits
+// ---------- the camera (cameras.js): V steps through the views, C the chase camera's lens, Z / X glance (both: behind), the
+// mouse looks round the car. The chosen view is remembered (ui/settings.js); ?cam=hood starts with that one, ?lens=classic with the other lens ----------
+const cams = createCameras({ spec: SPEC, track, heightAt, water: water ? way.waterOver : null, start: params.get('cam') || kept.view });
+if (params.get('lens') === 'classic' || (kept.lens === 'classic' && params.get('lens') == null)) cams.lens = 'classic';
+window.__cams = cams;
+{ const el = renderer.domElement; let at = null;
+  const up = () => { at = null; cams.hold(false); };
+  el.addEventListener('pointerdown', (e) => { if (SHOT) return; at = [e.clientX, e.clientY]; if (el.setPointerCapture) el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', (e) => { if (!at) return; cams.drag(e.clientX - at[0], e.clientY - at[1]); cams.hold(true); at = [e.clientX, e.clientY]; });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, up);
+  el.addEventListener('wheel', (e) => { e.preventDefault(); if (!SHOT) cams.drag(0, 0, Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.0022)); }, { passive: false }); }
 let frameHit = 0;            // the hardest hit since the last frame (m/s): a wall, a tree or a stone
-function moveCamera(dt) {
-  camYaw += (pose.yaw - camYaw) * Math.min(1, dt * 3);
-  const target = new THREE.Vector3(pose.x, pose.z - BASE + (pose.ride ? pose.ride.z : 0), -pose.y);   // the camera rides with the body
-  const behind = new THREE.Vector3(-Math.cos(camYaw), 0, Math.sin(camYaw)).multiplyScalar(LENS[camLens].back);
+// paused: the world stands still and only the look round moves (dt is then the real time since the last picture)
+function moveCamera(dt, paused = false) {
   const zu = pose.ride ? (pose.ride.zu[0] + pose.ride.zu[1] + pose.ride.zu[2] + pose.ride.zu[3]) / 4 : 0;
-  const f = stepFeel(feel, { v: car.vx, ax: car.ax, ay: car.ay, rpm: car.rpm, redline: SPEC.redline, zu, hit: frameHit }, dt);
-  frameHit = 0;
-  // the springy arm: further back when accelerating, closer when braking, out to the side in corners
-  behind.multiplyScalar(1 - f.long / LENS[camLens].back).add(new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)).multiplyScalar(f.lat));
-  const want = target.clone().add(behind);
-  want.y = target.y + LENS[camLens].up;
-  // never let the camera sink into a hill behind the car
-  want.y = Math.max(want.y, heightAt(want.x, -want.z) - BASE + 1.0);
-  camPos.lerp(want, Math.min(1, dt * 6));
-  // nothing solid between the car and the camera: look from the car (a little above the roof) to the camera
-  // spot; if a wall, a hillside or a house is in the way, the camera comes in to just in front of it
-  const eye = { x: target.x, y: -target.z, z: target.y + 1.2 + BASE };
-  const spot = offWalls(track, { x: camPos.x, y: -camPos.z, z: camPos.y + BASE }, trackState.hint);
-  camShare = nextShare(camShare, clearShare(track, heightAt, eye, spot, trackState.hint), dt);
-  camera.position.set(eye.x + (spot.x - eye.x) * camShare, eye.z - BASE + (spot.z - eye.z) * camShare, -(eye.y + (spot.y - eye.y) * camShare));
-  camera.lookAt(target.x, target.y + 0.9, target.z);
-  // shake (after the walls check, a few millimetres to centimetres) and the view widening with speed
-  camera.translateX(f.x); camera.translateY(f.y); camera.rotateZ(f.roll);
-  const fov = f.fov + LENS[camLens].fov;
-  if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  // first person: the driver's eye, riding with the body (the chase camera above keeps following, so V back is smooth)
-  if (camMode === 'cockpit' && body) {
-    body.updateWorldMatrix(true, false);
-    const v = cockpitView(body.matrixWorld.elements);
-    camera.position.set(...v.pos); camera.up.set(...v.up); camera.lookAt(...v.target); camera.up.set(0, 1, 0);
-    if (Math.abs(camera.fov - v.fov) > 1e-3) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
-  }
+  if (body) body.updateWorldMatrix(true, false);
+  cams.keys.left = held.has('KeyZ'); cams.keys.right = held.has('KeyX'); cams.setStick(padNow.on ? padNow.look.x : 0, padNow.on ? padNow.look.y : 0); cams.hitWall(frameHit); frameHit = 0;
+  const v = cams.step({ pose, car, ride: zu, body: body ? body.matrixWorld.elements : null, base: BASE, lean: body ? [body.rotation.x, body.rotation.z] : null, hint: trackState.hint, paused, forced: bench && bench.on ? 'chase' : null }, dt);
+  camera.position.set(...v.pos); camera.up.set(...v.up); camera.lookAt(...v.target); camera.up.set(0, 1, 0);
+  camera.translateX(v.shake[0]); camera.translateY(v.shake[1]); camera.rotateZ(v.shake[2]);
+  if (Math.abs(camera.fov - v.fov) > 1e-3 || camera.near !== v.near) { camera.fov = v.fov; camera.near = v.near; camera.updateProjectionMatrix(); }
+  if (v.cut && post) post.cut();
 }
 
 // ---------- readout ----------
@@ -601,7 +579,7 @@ const $ = (id) => document.getElementById(id);
 const dash = SHOT ? null : createDash(), lapPaint = createLapHud($('laps')); let toast = null, words = null;
 const say = (id, text, was) => { if (text !== was) { $(id).textContent = text; $(id).style.display = text ? 'block' : 'none'; } return text; };
 function hud(quiet) {        // quiet: nothing on the picture (the start screen, the photo stop)
-  const inside = camMode === 'cockpit', W = carView.cabin.warn;
+  const inside = cams.inside, W = carView.cabin.warn;
   if (dash) dash.draw({ rpm: car.rpm, redline: SPEC.redline, gear: gearLabel(car), kmh: Math.round(Math.abs(car.vx) * 3.6), shift: car.mode !== 'auto' && car.gear > 0 && car.gear < SPEC.gears.length && car.rpm > SPEC.redline - 500,
     lamps: { handbrake: W.handbrake, off: car.dscOff, stability: car.dscActive, traction: car.tcsActive, left: W.left ?? W.turn, right: W.right ?? W.turn, beam: W.beam } }, !quiet && !inside);
   if (miniMap) miniMap.canvas.style.visibility = quiet ? 'hidden' : '';
@@ -653,10 +631,10 @@ function drawFrame() {
   }
   // from the driver's seat two frames in three draw a mirror and the third a side of the car's reflection, never both in one
   // frame: from inside, the reflection is only the cabin's light
-  const seat = !orbit && (camMode === 'cockpit' || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
-  if (reflections) { if (!seat || third) reflections.updateCar(); reflections.updateWater(camera); }
+  const seat = !orbit && (cams.inside || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
+  if (reflections) { if (!(seat || (!orbit && !cams.carSeen)) || third) reflections.updateCar(); reflections.updateWater(camera); }
   carView.drawMirrors(camera, seat, !third);
-  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); document.getElementById('loading').remove(); if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1') menu.start(); }
+  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); document.getElementById('loading').remove(); if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving) menu.start(); }
 }
 
 // ---------- R (crash.js, track.js resetCar): back on the road 10 m behind, standing, upright, a ghost for 2 s.
@@ -670,9 +648,7 @@ function resetHere() {
   }
   resetCar(track, car, trackState, PHYSICS_DT, sTarget);
   capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
-  camYaw = car.yaw;                                              // camera straight behind, no blur across the jump
-  camPos.set(car.x - 6.8 * Math.cos(camYaw), car.z - BASE + 2.3, -car.y + 6.8 * Math.sin(camYaw));
-  if (post) post.cut();
+  cams.snap(pose);                                               // camera straight behind, no blur across the jump
   crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false;
 }
 
@@ -683,9 +659,7 @@ function toggleLapMode() {
   Object.assign(car, createCar(SPEC), keep);
   Object.assign(trackState, placeOnGrid(track, car, 0));        // on the line itself
   capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
-  camYaw = car.yaw;                                              // camera straight behind, no blur across the jump
-  camPos.set(car.x - 6.8 * Math.cos(camYaw), car.z - BASE + 2.3, -car.y + 6.8 * Math.sin(camYaw));
-  if (post) post.cut();
+  cams.snap(pose);                                               // camera straight behind, no blur across the jump
   crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false;
   startLaps(laps); lapGo = 0;
 }
@@ -750,7 +724,7 @@ sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: 
   world() {
     const p = camera.position, x = p.x, y = -p.z, z = p.y + BASE, w = windAt(wind, x, y, z), sim = envfx ? envfx.sim : {};
     camera.getWorldDirection(earDir);
-    return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: camMode === 'cockpit', wind: Math.min(9, Math.hypot(w[0], w[1])), pigeons: sim.wings, strings: sim.strings, cabin: carView.cabin,
+    return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: cams.inside, wind: Math.min(9, Math.hypot(w[0], w[1])), pigeons: sim.wings, strings: sim.strings, cabin: carView.cabin,
       fx: { birds: sim.allBirds, events: sim.events, fruit: sim.fruit && sim.fruit.free, kicked: sim.counts && sim.counts.kicked, trees: sim.nearTrees, devils: ambient && ambient.devils.list },
       planes: ambient && ambient.state.on ? [ambient.state] : null, onRails: !!(bench && bench.on) };
   } });
@@ -758,7 +732,7 @@ window.__sound = sound;
 
 // ---------- the start screen, the pause menu (Esc) and what is kept (ui/) ----------
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })), press = (code) => { key('keydown', code); key('keyup', code); }, padHeld = {};
-const now = () => ({ lens: camLens, blur: POST.blur.mode, grade: POST.grade, shafts: POST.shafts.on, smooth: POST.taa.on, gearbox: car.mode, stability: !car.dscOff, details, shaking });
+const now = () => ({ view: cams.id, lens: cams.lens, blur: POST.blur.mode, grade: POST.grade, shafts: POST.shafts.on, smooth: POST.taa.on, gearbox: car.mode, stability: !car.dscOff, details, shaking });
 function keepSettings() { settings.watch(now()); }
 keepSettings();
 let still = 0, wantQ = QNAME;                       // still: pictures left to draw while time stands (the smoothing needs a few)
@@ -787,7 +761,8 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
     settings: () => [
       { label: 'Gears', value: () => ({ auto: 'Automatic', manual: 'Manual', clutch: 'Manual and clutch' }[car.mode]), change: (by) => { car.mode = cycle(['auto', 'manual', 'clutch'], car.mode, by); car.stalled = false; } },
       { label: 'Stability control', value: () => onOff(!car.dscOff), change: () => { car.dscOff = !car.dscOff; }, note: 'Off lets the car slide: for drifting' },
-      { label: 'Camera lens', value: () => (camLens === 'long' ? 'Long' : 'Classic'), change: () => { camLens = camLens === 'long' ? 'classic' : 'long'; } },
+      { label: 'Camera', value: () => { const n = cams.views[cams.id].note.replace('camera: ', ''); return n[0].toUpperCase() + n.slice(1); }, change: (by) => { cams.next(by); } },
+      { label: 'Camera lens', value: () => (cams.lens === 'long' ? 'Long' : 'Classic'), change: () => { cams.lens = cams.lens === 'long' ? 'classic' : 'long'; } },
       { label: 'Colours', value: () => GRADES[POST.grade].name.replace(/ \(.*/, ''), change: (by) => { POST.grade = (POST.grade + by + GRADES.length) % GRADES.length; } },
       { label: 'Motion blur', value: () => ({ short: 'Short', long: 'Long', off: 'Off' }[POST.blur.mode]), change: (by) => setBlurMode(cycle(['off', 'short', 'long'], POST.blur.mode, by)) },
       { label: 'Light shafts', value: () => onOff(POST.shafts.on), change: () => { POST.shafts.on = !POST.shafts.on; } },
@@ -800,9 +775,9 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
   on: {
     pause() { releaseAll(); still = 14; if (sound && sound.ctx) sound.ctx.suspend(); hud(true); lapHud(0, true); rumble(padNow.pad, IDLE_SHAKE, 1, false); },
     change() { still = 14; keepSettings(); },
-    page(p) { orbit = p === 'garage' ? createOrbit({ yaw: 42, aside: 0.3, auto: ORBIT.turn }) : p === 'photo' ? createOrbit() : null; orbitKeys.clear(); still = 14; if (post) post.cut(); },
+    page(p) { showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: WORLD.garage ? WORLD.garage[1] + 180 - pose.yaw * 180 / Math.PI : 42, aside: 0.3, auto: ORBIT.turn }) : p === 'photo' ? createOrbit() : null; orbitKeys.clear(); still = 14; if (post) post.cut(); },
     free(code) { if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
-    drive(was) { orbit = null; keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== QNAME) { chooseQuality(wantQ); location.reload(); } },
+    drive(was) { orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== QNAME) { chooseQuality(wantQ); location.reload(); } },
   } });
 addEventListener('keydown', (e) => {                // before every other listener of the page: a key the menu took goes no further
   if (menu.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -812,7 +787,7 @@ addEventListener('resize', () => { still = 14; });
 function pausedFrame(dt) {                          // time stands still: the last picture stays, drawn again only when something on it changed
   if (sound && sound.ctx && sound.ctx.state === 'running') sound.ctx.suspend();
   acc = 0; if (orbit) return orbitFrame(dt);
-  if (still > 0) { still--; moveCamera(dt); drawFrame(); }
+  if (still > 0) { still--; moveCamera(dt, true); drawFrame(); }
 }
 // round the standing car (ui/orbit.js): the garage, where the world lives on behind it, and the photo stop, where it stands still
 let orbit = null, savePhoto = false; const orbitKeys = new Set(), orbitFrom = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -822,6 +797,14 @@ addEventListener('keyup', (e) => orbitKeys.delete(e.code));
   addEventListener('pointermove', (e) => { if (!drag || !orbit) return; orbit.auto = 0; turnOrbit(orbit, { x: (e.clientX - drag[0]) * ORBIT.drag, y: (e.clientY - drag[1]) * ORBIT.drag }); drag = [e.clientX, e.clientY]; });
   addEventListener('pointerup', () => { drag = null; });
   el.addEventListener('wheel', (e) => { if (orbit) { turnOrbit(orbit, { zoom: e.deltaY * 0.001 }); e.preventDefault(); } }, { passive: false }); }
+// for the garage the car is only shown at the world's best spot (WORLD.garage): the one that is being driven stays where it is
+let roadState = null;
+function showCar(on) {
+  if (on === !!roadState || (on && !WORLD.garage)) return;
+  if (on) { roadState = { ...trackState }; const show = createCar(SPEC); Object.assign(trackState, placeOnGrid(track, show, START_FINISH_AT - WORLD.garage[0])); capture(show, pose); }
+  else { for (const k of Object.keys(trackState)) delete trackState[k]; Object.assign(trackState, roadState); roadState = null; capture(car, pose); }
+  placeModel(1); if (veg) veg.update(pose.x, pose.y, true); if (post) post.cut();
+}
 function orbitFrame(dt) {
   const h = (...k) => (k.some((c) => orbitKeys.has(c)) ? 1 : 0), live = menu.page === 'garage', L = padNow.look, z = padNow.throttle - padNow.brake;
   if (L.x || L.y) orbit.auto = 0;
@@ -829,7 +812,7 @@ function orbitFrame(dt) {
   if (orbit.moved) { orbit.moved = false; still = 14; } if (live) still = 1; if (still <= 0 && !savePhoto) return; still--;
   Object.assign(orbitFrom, { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw });
   const v = orbitView(orbit, orbitFrom, dt, (a, b) => clearShare(track, heightAt, a, b, trackState.hint), camera.aspect);
-  camera.position.set(v.pos.x, v.pos.z - BASE, -v.pos.y); camera.up.set(0, 1, 0); camera.lookAt(v.look.x, v.look.z - BASE, -v.look.y); camera.fov = v.fov; camera.updateProjectionMatrix();
+  cams.clear(v.pos, pose, trackState.hint); camera.near = 0.1; camera.position.set(v.pos.x, v.pos.z - BASE, -v.pos.y); camera.up.set(0, 1, 0); camera.lookAt(v.look.x, v.look.z - BASE, -v.look.y); camera.fov = v.fov; camera.updateProjectionMatrix();
   carView.update(0, { input: {}, steer: pose.steer, crashed: false, inside: false });
   const t = performance.now() / 1000; if (live) { TREE_WIND.pgWindT.value = t; if (water) water.update(t, camera.position); if (clouds) clouds.update(camera, t); }
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera); if (houses) houses.update(camera); if (edgeKit) edgeKit.update(camera.position.x, camera.position.z); if (plants) plants.update(camera.position.x, camera.position.z); if (props) props.update(0, null, camera);
@@ -912,8 +895,8 @@ function frame(now) {
   }
   blend(poseA, capture(car, poseB), acc / PHYSICS_DT, pose);   // the car at this frame's exact moment
   placeModel(dt);
-  carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: camMode === 'cockpit', shade: shadeNow, screen: carFx.screen });
   moveCamera(dt);
+  carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: cams.inside, shade: shadeNow, screen: carFx.screen });
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   TREE_WIND.pgWindT.value = now / 1000;
   if (houses) houses.update(camera);

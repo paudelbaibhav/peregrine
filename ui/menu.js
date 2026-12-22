@@ -19,7 +19,7 @@ export function createMenu({ el, free = {}, pages, titles, credits = '', on = {}
   let state = 'drive', page = null, at = 0, trail = [], pad = false, held = 0, wait = 0;
   const rows = () => (typeof pages[page] === 'function' ? pages[page]() : []);
   function show() {
-    el.className = state === 'drive' ? '' : state === 'menu' && page === 'keys' ? 'menu full' : state === 'menu' && free[page] ? 'menu free' : state; el.style.display = state === 'drive' ? 'none' : 'block';
+    el.className = state === 'drive' ? '' : state === 'menu' && page === 'keys' ? 'menu full' : state === 'menu' && free[page] ? 'menu free' : state === 'menu' && facts[page] ? 'menu side' : state; el.style.display = state === 'drive' ? 'none' : 'block';
     if (state === 'start') el.innerHTML = startHtml({ best: best(), pad });
     else if (state === 'menu') { const r = rows(); at = Math.max(0, Math.min(at, r.length - 1)); el.innerHTML = free[page] ? freeHtml(free[page]) : page === 'keys' ? keysHtml() : page === 'credits' ? textHtml('Credits', credits) : listHtml(titles[page] || page, r, at, facts[page] ? facts[page]() : null); }
   }

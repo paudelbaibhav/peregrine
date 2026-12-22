@@ -8,8 +8,8 @@ import { PARTS, MIRRORS, createCabin, stepCabin, needleAngle } from './carlive.j
 
 const DEG = Math.PI / 180;
 // light the cabin gets of the sky's: the roof and the doors keep most of it out (the car's sky light is taken above the roof)
-const INSIDE = { Sabre_Leather: 0.95, Sabre_CabinPlastic: 0.8, Sabre_Suede: 0.95, Sabre_SuedeDark: 0.95, Sabre_Carbon: 0.9, Sabre_Headliner: 0.8, Sabre_Carpet: 0.45, Sabre_Stitch: 1, Sabre_GearCap: 0.9 };
-const BOUNCE = new THREE.Color(1.12, 1.01, 0.87);     // light inside has been round the seats and the lining, so it is not the sky's blue any more
+const INSIDE = { Sabre_Leather: 1.9, Sabre_CabinPlastic: 1.7, Sabre_Suede: 2.0, Sabre_SuedeDark: 2.1, Sabre_Carbon: 1.7, Sabre_Headliner: 1.35, Sabre_Carpet: 1.3, Sabre_Stitch: 1.7, Sabre_GearCap: 1.4 };
+const BOUNCE = new THREE.Color(1.16, 1.01, 0.82);     // light inside has been round the seats and the lining, so it is not the sky's blue any more
 const LAMP = { Sabre_BrakeLight: 'brake', Sabre_ReverseLight: 'reverse', Sabre_TailLight: 'tail', Sabre_Indicator_L: 'left', Sabre_Indicator_R: 'right', Sabre_DRL: 'drl', Sabre_HeadBeam: 'head', Sabre_FogBeam: 'fog', Sabre_DomeLight: 'dome', Sabre_HazardLight: 'sign' };
 export const GLOW = { brake: 7, reverse: 6, tail: 2.6, left: 6, right: 6, drl: 5, head: 9, high: 26, fog: 7, dome: 5, sign: 3, dial: 1.1, needle: 2.4, screen: 1.0, off: 0.012 };
 

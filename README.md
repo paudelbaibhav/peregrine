@@ -26,6 +26,7 @@ then open http://localhost:8000 in Chrome or Edge. No install or internet needed
 ## Keys and controller
 
 Press any key on the start screen and drive. **Esc** stops the game: settings, all keys, credits. Everything you change is remembered.
+In the same menu: the **garage** (car, setup, world), a **timed lap**, and a **photo stop** (look round the car, Enter saves the picture).
 
 | | Keys | Controller (Xbox names) |
 |---|---|---|
@@ -34,7 +35,9 @@ Press any key on the start screen and drive. **Esc** stops the game: settings, a
 | Handbrake | Space | A |
 | Gear up, down; clutch | Q, E; Shift | B, X; left bumper |
 | Back on the road | R | Y |
-| Camera; lens | V; C | right bumper |
+| Next camera view; lens | V; C | right bumper |
+| Look left, right; behind | hold Z, X; both | right stick |
+| Look round the car, closer, further | drag the mouse, wheel | |
 | Timed lap, start and end | Enter | in the pause menu |
 | Signals, hazards | , . / | left, right on the cross; view |
 | Lights; high beam; horn | I; Y; J | up on the cross; right stick; left stick (pressed) |
@@ -75,6 +78,7 @@ The main ones. Which file to reuse for what: section 3 of `docs/UPGRADE_MAP.md`.
 | `light.js`, `sky.js`, `clouds.js` | Sunlight, sky, haze and clouds. The numbers are in `LOOK`, `AIR` and `CLOUDS`. |
 | `post.js` | The camera's side: smoothing, bloom, glare, motion blur, colour. Its numbers are in `POST`. |
 | `worldmap.js`, `worldlight.js`, `ssao.js`, `reflect.js` | Polish lighting: the world height map, then shadows, bounce light, AO and reflections (`LIGHTING_NOTES.md`). |
+| `cameras.js` | The camera's six views on V, looking about, and keeping out of things (`CAMERA_NOTES.md`). |
 | `views.js` | Fixed spots along the loop for snapshots (`index.html?view=06_the_drop`). |
 | `tools/shoot.mjs`, `tools/light_eye.py` | Real-browser snapshots on a machine with no graphics card, and the light eye that scores them. |
 | `index.html` | The page. |
