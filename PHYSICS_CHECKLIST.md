@@ -438,6 +438,7 @@ Looks only: none of it touches the driving.
 464. **The feet**: a pedal goes down only when the foot is on it
 465. **A crash** throws the driver into the belts and back; after R they sit as at the start
 466. **100 seconds of wild driving** at 30, 60 and 144 frames a second: no broken number, the arms stay on
+466b. **The helmet is clear of the headrest, the roof and the side**, also with the head thrown: read from the car's own model, so a new body or seat is seen at once
 
 ## The city's windows, doors and shops (test/windows.mjs), Dec 22 2026 (Susheel: "proceed to them as well", the list with "City windows: many are plain black holes")
 
