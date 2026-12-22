@@ -9,6 +9,7 @@
 //   crossing NEAR             card and full tree dissolve into each other over a third of a second (a screen dither), so nothing pops
 //   NEAR .. FAR m             imposter cards, instanced, no shadows, thinning out over the last FAR_FADE metres
 import * as THREE from 'three';
+import { WORLD } from './world.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { roadIndex, splatSampler, vistas } from './vegplace.js';
 import { createStream, NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R, SHADOW_R } from './vegstream.js';
@@ -202,12 +203,12 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
   let man;
   try { const r = await fetch(dir + 'trees.json'); if (!r.ok) return null; man = await r.json(); } catch { return null; }
   const S = baked.meta.splat;
-  const [pa, pb] = await Promise.all(S.files.map((f) => pixelsOf('./terrain/' + f)));
+  const [pa, pb] = await Promise.all(S.files.map((f) => pixelsOf(WORLD.files.land + f)));
   const world = { heightAt: baked.heightAt, road: roadIndex(track), track, ground: splatSampler(baked.meta, pa, pb, baked.ground), vistas: vistas(track), variants: {}, inHouse };
   // layer 4b: grass round the camera (grass.js); ?grass=off hides it
   let grass = null;
   if (new URLSearchParams(globalThis.location?.search || '').get('grass') !== 'off') {
-    const near = new Float32Array(await (await fetch('./terrain/' + baked.meta.near.file)).arrayBuffer());
+    const near = new Float32Array(await (await fetch(WORLD.files.land + baked.meta.near.file)).arrayBuffer());
     grass = await makeGrass({ scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, splatA: pa, splatB: pb, maps: baked.material && baked.material.userData.uniforms, road: world.road, ground: baked.ground, cover: world.ground, dir });
   }
   const loader = new GLTFLoader();

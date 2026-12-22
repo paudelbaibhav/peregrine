@@ -16,6 +16,7 @@
 import { makeFillPlan } from './fill.js';
 import { riverPath } from './trackmesh.js';
 import { makeWaterway, WATERWAY } from './waterway.js';
+import { WORLD } from './world.js';
 import { coverAt, hillGround } from './hills.js';
 
 export const CELL = 48;          // m, one cell of trees
@@ -49,8 +50,8 @@ export function speciesForm(kind, x, y, section, jg = 0) {
   const f = L[k]; return f.sy ? { sy: f.sy, sxz: f.sxz, tint: f.tint, species: f.name } : { species: f.name };
 }
 export const UNDER = { spacing: 2.6, density: 0.85, clear: 1.6 };   // the jungle's undergrowth (Dec 21)
-export const POND_VIEWS = [1672, 1702, 1732, 1762, 1792, 1822];   // lap points on the climb that look down on the pond
-export const JUNGLE = { from: 690, full: 905, thin: 1120, to: 1230, density: 1.6, clear: 2.4, young: 0.55 };
+export const POND_VIEWS = WORLD.views;   // lap points on the climb that look down on the pond
+export const JUNGLE = { ...(WORLD.jungle || { from: 1e6, full: 1e6 + 1, thin: 1e6 + 2, to: 1e6 + 3 }), density: 1.6, clear: 2.4, young: 0.55 };
 export function jungleAt(s) {
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   return sm(JUNGLE.from, JUNGLE.full, s) * (1 - sm(JUNGLE.thin, JUNGLE.to, s));
