@@ -36,7 +36,7 @@ export const LOOK = {
 // ---------- haze in every material: one shader change for all of them ----------
 // The haze is applied before tone mapping, in linear light, like real air. It replaces three.js' flat fog (sky.js HAZE_GLSL).
 export const hazeUniforms = {
-  hazeSky: { value: null },
+  airTex: { value: null },         // what the materials read about the air (sky.js AIR_TEX)
   hazeDust: { value: LOOK.haze.dust },
   hazeSunDir: { value: new THREE.Vector3(0, 1, 0) },
   hazeSunColor: { value: new THREE.Color() },
@@ -92,7 +92,7 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
   const pmrem = new THREE.PMREMGenerator(renderer);
   let envRT = null, skyEnvRT = null;
 
-  hazeUniforms.hazeSky.value = air.hazeTexture;
+  hazeUniforms.airTex.value = air.airTexture;
 
   // the sun: a light with cascaded shadows that follow the camera
   const sun = new SunLight(0xffffff, LOOK.sunLux);
@@ -146,6 +146,7 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
     ground.material.color.copy(groundColor);
     result.skyEnv = skyEnvRT.texture; result.skyEnvLod = (skyEnvRT.texture.mipmaps || []).length - 1;
     if (!(result.skyEnvLod > 0)) result.skyEnvLod = Math.log2(skyEnvRT.texture.image.width || 256);
+    air.airUniforms.tSkyEnv.value = result.skyEnv; air.airUniforms.skyLod.value = result.skyEnvLod; air.paint();
     if (result.onTime) result.onTime();
   }
   const result = { sky, air, sun, setTime, update, state, LOOK, haze: hazeUniforms, scene, skyEnv: null, skyEnvLod: 8, onTime: null };

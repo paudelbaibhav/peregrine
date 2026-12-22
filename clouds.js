@@ -132,7 +132,7 @@ float cloudAt( vec3 p, float y, bool fine ) {
   float h = ( y - ${fl(CLOUDS.base)} ) / ${fl(CLOUDS.top - CLOUDS.base)};
   if ( h <= 0.0 || h >= 1.0 ) return 0.0;
   vec2 q = p.xz - cWind * cTime;                                          // the weather moves with the wind
-  vec4 w = texture( nWeather, q / ${fl(CLOUDS.weather)} );
+  vec4 w = textureLod( nWeather, q / ${fl(CLOUDS.weather)}, 0.0 );
   float c = cCover * ( 1.0 - smoothstep( ${fl(CLOUDS.north[0])}, ${fl(CLOUDS.north[1])}, - p.z ) );
   float away = length( p.xz );                                            // none low down in front of the rest of the range either
   c *= 1.0 - smoothstep( ${fl(CLOUDS.range[0])}, ${fl(CLOUDS.range[1])}, away ) * smoothstep( 0.2, 0.31, dot( p.xz, vec2( - 0.2419, - 0.9703 ) ) / max( away, 1.0 ) );
@@ -144,17 +144,17 @@ float cloudAt( vec3 p, float y, bool fine ) {
   if ( prof <= 0.0 ) return 0.0;
   // the billows: they lean with the wind higher up, climb, and slip a little behind the weather, so a cloud keeps changing
   vec3 s = vec3( q.x + cWind.x * cTime * 0.12 - h * 260.0, y - ${fl(CLOUDS.churn)} * cTime, q.y - h * 110.0 );
-  vec4 n = texture( nShape, s / ${fl(CLOUDS.shape)} );
+  vec4 n = textureLod( nShape, s / ${fl(CLOUDS.shape)}, 0.0 );
   float shape = rm( n.r + ( n.g - 0.55 ) * 0.35, 0.3 + 0.12 * h, 0.95 );
   float d = rm( shape * prof, 1.0 - cov * 0.9, 1.0 );
   if ( d <= 0.0 ) return 0.0;
   d = rm( d, ( 1.0 - n.b ) * 0.62 * ( 1.0 - 0.6 * d ), 1.0 );             // big billows
   if ( d <= 0.0 || ! fine ) return d;
-  float m = texture( nShape, ( s.yzx + vec3( 0.0, 0.0, - 0.9 * cTime ) ) / ${fl(CLOUDS.shape * 0.27)} ).g;   // cauliflower: 80 to 300 m heads
+  float m = textureLod( nShape, ( s.yzx + vec3( 0.0, 0.0, - 0.9 * cTime ) ) / ${fl(CLOUDS.shape * 0.27)}, 0.0 ).g;   // cauliflower: 80 to 300 m heads
   d = rm( d, ( 1.0 - m ) * 0.85 * ( 1.0 - 0.7 * d ) * ( 0.45 + 0.55 * clamp( h * 5.0, 0.0, 1.0 ) ), 1.0 );
-  vec3 e = texture( nDetail, ( s + vec3( n.a * 60.0, - 1.6 * cTime, n.b * 60.0 ) ) / ${fl(CLOUDS.detail)} ).rgb;
+  vec3 e = textureLod( nDetail, ( s + vec3( n.a * 60.0, - 1.6 * cTime, n.b * 60.0 ) ) / ${fl(CLOUDS.detail)}, 0.0 ).rgb;
   float ed = mix( 1.0 - e.r, e.r, clamp( h * 9.0, 0.0, 1.0 ) );           // wisps under the base, cauliflower above
-  float e2 = texture( nDetail, ( s.zxy + vec3( 0.0, 0.0, - 2.4 * cTime ) ) / ${fl(CLOUDS.detail * 0.31)} ).r;   // a finer read of the same noise
+  float e2 = textureLod( nDetail, ( s.zxy + vec3( 0.0, 0.0, - 2.4 * cTime ) ) / ${fl(CLOUDS.detail * 0.31)}, 0.0 ).r;   // a finer read of the same noise
   ed = ed * 0.68 + mix( 1.0 - e2, e2, clamp( h * 9.0, 0.0, 1.0 ) ) * 0.32;
   d = rm( d, ( 1.0 - ed ) * 1.05 * ( 1.0 - 0.62 * d ), 1.0 );
   return clamp( d * 2.2, 0.0, 1.0 );
@@ -214,7 +214,7 @@ void main() {
   // cirrus, 8 km over the valley: thin ice streaks drawn out along the wind, behind the cumulus
   float tc = cloudReach( cOrigin.y, rd.y, 8000.0 );
   vec2 q = ( cOrigin + rd * tc ).xz - cWind * 2.2 * cTime, wd = normalize( cWind ); q = vec2( dot( q, wd ) * 0.28, dot( q, vec2( - wd.y, wd.x ) ) );
-  vec4 c1 = texture( nWeather, q / 26000.0 ), c2 = texture( nWeather, q.yx * vec2( 1.0, 3.1 ) / 9000.0 + 0.37 );
+  vec4 c1 = textureLod( nWeather, q / 26000.0, 0.0 ), c2 = textureLod( nWeather, q.yx * vec2( 1.0, 3.1 ) / 9000.0 + 0.37, 0.0 );
   float ci = ${fl(CLOUDS.cirrus)} * smoothstep( 0.52, 1.0, c1.a ) * smoothstep( 0.35, 1.0, c1.b * 0.75 + c2.b * 0.35 );
   ci = ( 1.0 - exp( - ci * 0.32 / max( rd.y, 0.12 ) ) ) * smoothstep( 0.04, 0.2, rd.y );
   vec3 cth = hazeThrough( rd, tc ), cl = ( cSunCol * ( 0.35 * hg( cosT, 0.7 ) + 0.075 ) + cSkyUp * 0.5 ) * cth + air * ( 1.0 - cth );
@@ -268,17 +268,17 @@ vec4 cloudsIn( vec3 d ) {
   vec4 c = mix( cloudFrom( cmA, cmDA, cmFromA, cmGoneA, d ), cloudFrom( cmB, cmDB, cmFromB, cmGoneB, d ), cmFade );
   return c * smoothstep( 0.004, 0.03, d.y );
 }`;
-Object.assign(hazeUniforms, { csA: { value: null }, csB: { value: null }, csFade: { value: 0 }, csOn: { value: 0 }, csGoneA: { value: new THREE.Vector2() }, csGoneB: { value: new THREE.Vector2() } });
+Object.assign(hazeUniforms, { csOn: { value: 0 } });
 {
-  // every lit material: the sun, less the cloud that stands in its way (in the shader part all of them already carry the haze in)
+  // every lit material: the sun, less the cloud that stands in its way (in the shader part all of them already carry the
+  // haze in; the shadows are in the alpha of the air's one picture, sky.js AIR_TEX, painted once a frame)
   THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace(/#endif\s*$/, `
-  uniform sampler2D csA, csB; uniform float csFade, csOn; uniform vec2 csGoneA, csGoneB;
+  uniform float csOn;
   float cloudShade( vec3 P ) {
     if ( csOn < 0.5 ) return 1.0;
-    vec2 q = P.xz - hazeSunDir.xz * ( P.y / max( hazeSunDir.y, 0.08 ) );
-    vec2 a = ( q - csGoneA ) / ${fl(CLOUDS.shadowSpan)} + 0.5, b = ( q - csGoneB ) / ${fl(CLOUDS.shadowSpan)} + 0.5;
-    float s = mix( textureLod( csA, a, 0.0 ).r, textureLod( csB, b, 0.0 ).r, csFade );
-    vec2 e = abs( a - 0.5 ); return mix( s, 1.0, max( smoothstep( 0.44, 0.49, max( e.x, e.y ) ), ${fl(1 - CLOUDS.shadow)} ) );
+    vec2 q = ( P.xz - hazeSunDir.xz * ( P.y / max( hazeSunDir.y, 0.08 ) ) ) / ${fl(CLOUDS.shadowSpan)} + 0.5, e = abs( q - 0.5 );
+    float s = textureLod( airTex, clamp( q, 0.001, 0.999 ) * vec2( 1.0, 512.0 / 576.0 ), 0.0 ).a;
+    return mix( s, 1.0, max( smoothstep( 0.44, 0.49, max( e.x, e.y ) ), ${fl(1 - CLOUDS.shadow)} ) );
   }
 #endif`);
   const L = THREE.ShaderChunk.lights_fragment_begin, at = 'getSunLightInfo( sunLight, directLight );';
@@ -314,7 +314,7 @@ export function createClouds({ renderer, light, params }) {
   const shadeRT = () => new THREE.WebGLRenderTarget(SS, SS, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const maps = [0, 1, 2].map(() => ({ sky: skyRT(W, H, THREE.RGBAFormat), dist: skyRT(W >> 3, H >> 3, THREE.RedFormat), shade: shadeRT(), from: new THREE.Vector3(), at: 0 }));
   const field = { nShape: { value: nShape }, nDetail: { value: nDetail }, nWeather: { value: wx }, cTime: { value: 0 }, cCover: { value: CLOUDS.coverage }, cWind: { value: new THREE.Vector2(...CLOUDS.wind) } };
-  const air = { hazeSky: hazeUniforms.hazeSky, hazeDust: hazeUniforms.hazeDust, hazeSunDir: hazeUniforms.hazeSunDir, hazeSunColor: hazeUniforms.hazeSunColor };
+  const air = { airTex: hazeUniforms.airTex, hazeDust: hazeUniforms.hazeDust, hazeSunDir: hazeUniforms.hazeSunDir, hazeSunColor: hazeUniforms.hazeSunColor };
   const uT = { ...field, ...air, cOrigin: { value: new THREE.Vector3() }, cSunCol: { value: new THREE.Color() }, cSkyUp: { value: new THREE.Color() }, cGround: { value: new THREE.Color() }, cGrid: { value: new THREE.Vector2(W, H) } };
   const trace = mat(TRACE(), uT, { STEPS: CLOUDS.steps, SUNSTEPS: CLOUDS.sunSteps }), shade = mat(SHADE(), { ...field, hazeSunDir: air.hazeSunDir }), reach = mat(DIST(), { ...field, cOrigin: uT.cOrigin });
 
@@ -354,7 +354,8 @@ export function createClouds({ renderer, light, params }) {
     U.cmA.value = A.sky.texture; U.cmDA.value = A.dist.texture; U.cmB.value = B.sky.texture; U.cmDB.value = B.dist.texture;
     U.cmFromA.value.copy(A.from); U.cmFromB.value.copy(B.from); U.cmGoneA.value.set(wx_ * (t - A.at), wz * (t - A.at)); U.cmGoneB.value.set(wx_ * (t - B.at), wz * (t - B.at));
     U.cmFade.value = f; U.cmOn.value = 1;
-    S.csA.value = A.shade.texture; S.csB.value = B.shade.texture; S.csGoneA.value.copy(U.cmGoneA.value); S.csGoneB.value.copy(U.cmGoneB.value); S.csFade.value = f; S.csOn.value = 1;
+    const P = light.air.airUniforms; P.csA.value = A.shade.texture; P.csB.value = B.shade.texture; P.csGoneA.value.copy(U.cmGoneA.value); P.csGoneB.value.copy(U.cmGoneB.value); P.csFade.value = f; P.csSpan.value = CLOUDS.shadowSpan; P.csOn.value = S.csOn.value = 1;
+    light.air.paint();
   }
   // once a frame, before the picture is drawn
   function update(camera, seconds) {

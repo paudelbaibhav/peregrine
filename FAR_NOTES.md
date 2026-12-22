@@ -53,3 +53,12 @@ Two tools bake them into `far/` (14 MB, about a minute each):
 - The height file rounds sharp tips off: Dorje Lakpa reads 6771 m (6966), Gaurishankar 6909 m (7134).
 - **Credit** (the licence asks for it): in the game's help panel, checked by test/farworld.mjs.
 - Quick pictures: `tools/headless/far_view.mjs`.
+
+## At most 16 pictures a material (Dec 22, a bug on Susheel's laptop)
+
+A graphics card on Windows lets a material read 16 textures; the test machine here allowed 32. The new haze and cloud
+shadows had taken the baked ground to 18 and the edge kit to 19, so the laptop drew neither: hills you could see through.
+Now everything the materials read about the air is in one texture (`airTex`, sky.js `AIR_TEX`: the haze's light, the blurred
+sky, the cloud shadows), and worldlight.js keeps its two sun maps side by side in one. The ground is at 14, the edge kit at
+15. `tools/headless/env.mjs` now keeps to 16 and prints "A MATERIAL WITH n PICTURES" for any that asks for more. Before you
+add a texture to every material, find one to take away.

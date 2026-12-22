@@ -165,11 +165,11 @@ void main() {
 
 // ---------- the haze (light.js puts it in every material) ----------
 // Between the eye and a hill: what gets through is exp(-air on the way), dust and clean air each thinning with height at
-// their own rate; what the air adds is the light it would send from that direction if it went on for ever (hazeS, a small
-// cube made from the sky table: sky / (1 - what gets through the whole sky)), times the share scattered on the way. At a
+// their own rate; what the air adds is the light it would send from that direction if it went on for ever (kept in a
+// small picture made from the sky table: sky / (1 - what gets through the whole sky)), times the share scattered on the way. At a
 // great distance that is exactly the sky, so the farthest hill meets the sky with no seam.
 export const HAZE_GLSL = () => /* glsl */`
-  uniform samplerCube hazeSky;
+${AIR_TEX}
   uniform float hazeDust;
   uniform vec3 hazeSunDir;
   uniform vec3 hazeSunColor;
@@ -182,19 +182,49 @@ export const HAZE_GLSL = () => /* glsl */`
     return exp( - ${v3(AIR.rayleigh.map((b) => b * Math.exp(-AIR.mieFrom / AIR.rayleighH)))} * hazePath( y0, rd.y, dist, ${f(AIR.rayleighH)} )
       - ${f(AIR.mie + AIR.mieAbs)} * hazeDust * hazePath( y0, rd.y, dist, ${f(AIR.mieH)} ) );
   }
-  vec3 hazeLight( vec3 rd ) { return textureLod( hazeSky, rd, 0.0 ).rgb; }
+  vec3 hazeLight( vec3 rd ) {
+    float l = length( rd.xz ); vec2 s = hazeSunDir.xz + vec2( 1e-5 );
+    vec2 uv = vec2( acos( clamp( dot( rd.xz, s ) / max( l * length( s ), 1e-6 ), - 1.0, 1.0 ) ) / 3.14159265, sqrt( asin( clamp( rd.y, 0.0, 1.0 ) ) / 1.5707963 ) );
+    return textureLod( airTex, ( uv * 511.0 + 0.5 ) / vec2( 512.0, 576.0 ), 0.0 ).rgb;
+  }
   vec3 applyHazeAt( vec3 col, vec3 P ) {
     vec3 ray = P - cameraPosition; float dist = length( ray ); vec3 rd = ray / max( dist, 1e-3 );
     vec3 T = hazeThrough( rd, dist );
     return col * T + hazeLight( rd ) * ( 1.0 - T );
   }`;
-const HAZE_S = () => /* glsl */`
-uniform sampler2D tView, tViewT; uniform vec3 sunDir; uniform float skyGain; varying vec3 vDir;
+// One picture holds everything the materials read about the air, because a graphics card on Windows allows a material only
+// 16 pictures (the baked ground and the edge kit are near that): 512 x 576,
+//   colour, lower 512 rows: the haze's light; across = bearing from the sun, 0 to 180 degrees, up = height above the horizon
+//   colour, top 64 rows, left: the blurred sky in every direction, folded into a square (worldlight.js wlSky)
+//   alpha, lower 512 rows: how much sun the clouds let through (clouds.js cloudShade)
+export const AIR_TEX = `#ifndef AIR_TEX
+#define AIR_TEX
+  uniform sampler2D airTex;
+#endif`;
+export const AIR_SKY_GLSL = /* glsl */`
+vec3 wlSky( vec3 n ) {
+  n /= abs( n.x ) + abs( n.y ) + abs( n.z ); vec2 p = n.xz;
+  if ( n.y < 0.0 ) p = ( 1.0 - abs( p.yx ) ) * vec2( p.x >= 0.0 ? 1.0 : - 1.0, p.y >= 0.0 ? 1.0 : - 1.0 );
+  return textureLod( airTex, ( ( p * 0.5 + 0.5 ) * 62.0 + 1.0 + vec2( 0.0, 512.0 ) ) / vec2( 512.0, 576.0 ), 0.0 ).rgb;
+}`;
+const AIR_PAINT = () => /* glsl */`
+uniform sampler2D tView, tViewT, csA, csB; uniform samplerCube tSkyEnv; uniform float skyLod, csFade, csOn, csSpan; uniform vec2 csGoneA, csGoneB;
+uniform vec3 sunDir; uniform float skyGain; varying vec2 vUv;
 ${VIEW_UV}
 void main() {
-  vec3 d = normalize( vDir ); d.y = max( d.y, 0.0 ); d = normalize( d );
-  vec2 uv = skyUV( d, normalize( sunDir.xz ) );
-  gl_FragColor = vec4( texture2D( tView, uv ).rgb * skyGain / max( 1.0 - texture2D( tViewT, uv ).rgb, 0.02 ), 1.0 );
+  vec2 px = vUv * vec2( 512.0, 576.0 ); vec3 col = vec3( 0.0 ); float shade = 1.0;
+  if ( px.y < 512.0 ) {
+    vec2 q = clamp( ( px - 0.5 ) / 511.0, 0.0, 1.0 ), s = normalize( sunDir.xz + vec2( 1e-5 ) );
+    float el = max( q.y * q.y * 1.5707963, 0.0 ), a = q.x * 3.14159265; vec2 h = cos( a ) * s + sin( a ) * vec2( - s.y, s.x );
+    vec2 uv = skyUV( vec3( h.x * cos( el ), sin( el ), h.y * cos( el ) ), s );
+    col = textureLod( tView, uv, 0.0 ).rgb * skyGain / max( 1.0 - textureLod( tViewT, uv, 0.0 ).rgb, 0.02 );
+    if ( csOn > 0.5 ) { vec2 c = px / 512.0; shade = mix( textureLod( csA, c - csGoneA / csSpan, 0.0 ).r, textureLod( csB, c - csGoneB / csSpan, 0.0 ).r, csFade ); }
+  } else if ( px.x < 64.0 ) {
+    vec2 p = ( px - vec2( 0.0, 512.0 ) - 1.0 ) / 62.0 * 2.0 - 1.0; vec3 n = vec3( p.x, 1.0 - abs( p.x ) - abs( p.y ), p.y );
+    if ( n.y < 0.0 ) n.xz = ( 1.0 - abs( n.zx ) ) * vec2( n.x >= 0.0 ? 1.0 : - 1.0, n.z >= 0.0 ? 1.0 : - 1.0 );
+    col = textureLod( tSkyEnv, normalize( n ), skyLod ).rgb;
+  }
+  gl_FragColor = vec4( col, shade );
 }`;
 
 export function createSky(renderer) {
@@ -215,13 +245,11 @@ export function createSky(renderer) {
   // clouds) that the sky light is made from
   const dome = new THREE.Mesh(geo, domeMat(true, gain)); dome.scale.setScalar(1000); dome.frustumCulled = false; dome.renderOrder = 900; dome.name = 'sky';
   const plain = new THREE.Mesh(geo, domeMat(false, lightGain)); plain.scale.setScalar(1000); plain.frustumCulled = false;
-  // the haze's cube
-  const hazeRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  const hazeDome = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: DOME_VERT, fragmentShader: HAZE_S(), side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false,
-    uniforms: { tView: { value: view.texture }, tViewT: { value: viewT.texture }, sunDir, skyGain: gain } }));
-  hazeDome.scale.setScalar(100); hazeDome.frustumCulled = false;
-  const hazeScene = new THREE.Scene(); hazeScene.add(hazeDome);
-  const hazeCam = new THREE.CubeCamera(1, 1000, hazeRT);
+  // the air's picture (AIR_TEX above): painted when the time of day changes, and once a frame while clouds drift
+  const airRT = rt(512, 576), mAir = mat(AIR_PAINT(), { tView: { value: view.texture }, tViewT: { value: viewT.texture }, sunDir, skyGain: gain, tSkyEnv: { value: null }, skyLod: { value: 0 },
+    csA: { value: null }, csB: { value: null }, csFade: { value: 0 }, csOn: { value: 0 }, csSpan: { value: 1 }, csGoneA: { value: new THREE.Vector2() }, csGoneB: { value: new THREE.Vector2() } });
+  mAir.onBeforeCompile = () => {};
+  function paint() { const prev = renderer.getRenderTarget(); draw(mAir, airRT); renderer.setRenderTarget(prev); }
 
   let first = true;
   // dir: towards the sun; E: the sun's strength above the air; k: the sky's own gain; kl: the gain of the light it gives
@@ -231,9 +259,8 @@ export function createSky(renderer) {
     if (first) { draw(mTrans, trans); draw(mMulti, multi); first = false; }
     mView.uniforms.isTrans.value = 0; draw(mView, view); mView.uniforms.isTrans.value = 1; draw(mView, viewT);
     renderer.setRenderTarget(prev);
-    hazeCam.update(renderer, hazeScene);
   }
-  return { dome, plain, update, hazeTexture: hazeRT.texture, tables: { trans, multi, view, viewT }, sunDir, gain };
+  return { dome, plain, update, airTexture: airRT.texture, airUniforms: mAir.uniforms, paint, tables: { trans, multi, view, viewT }, sunDir, gain };
 }
 
 // ---------- the sun's colour on the ground, after its way through the same air (worked out here on the CPU) ----------

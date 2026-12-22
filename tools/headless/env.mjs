@@ -71,6 +71,11 @@ function makeGL(canvas, attrs) {
   const t3 = gl.texImage3D.bind(gl); gl.texImage3D = (...a) => { if (a.length === 10 && a[9] == null) { const n = a[3] * a[4] * a[5] * 4; a[9] = a[8] === 0x140B || a[8] === 0x1403 ? new Uint16Array(n) : a[8] === 0x1406 ? new Float32Array(n) : new Uint8Array(n); } return t3(...a); };
   gl.getContextAttributes = () => ({ alpha: false, antialias: false, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
   gl.isContextLost = () => false;
+  // a graphics card on Windows allows a material 16 pictures (this one 32): say 16, and refuse a material that asks for more
+  const gp = gl.getParameter.bind(gl), link = gl.linkProgram.bind(gl), PICTURES = new Set([35678, 35680, 35679, 35682, 36289, 36292, 36293, 36298, 36299, 36300, 36303, 36306, 36307, 36308, 36311]);
+  gl.getParameter = (k) => (k === 0x8872 || k === 0x8B4C ? 16 : gp(k)); gl.tooMany = [];
+  gl.linkProgram = (p) => { link(p); let c = 0; const n = [], N = gl.getProgramParameter(p, 0x8B86) || 0; for (let i = 0; i < N; i++) { const u = gl.getActiveUniform(p, i); if (PICTURES.has(u.type)) { c += u.size; n.push(u.name); } }
+    gl.most = Math.max(gl.most || 0, c); if (c > 16) { gl.tooMany.push([c, ...n]); console.error(`A MATERIAL WITH ${c} PICTURES: Windows would not draw it (${n.join(', ')})`); } };
   return gl;
 }
 const G = globalThis;
