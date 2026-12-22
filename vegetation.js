@@ -16,6 +16,7 @@ import { BASE } from './trackmesh.js';
 import { readPNG, inflateBrowser } from './pngread.js';
 import { LOOK } from './light.js';
 import { makeGrass } from './grass.js';
+import { keepLeaves } from './leafcut.js';
 
 export { NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R };
 const MAXN = { close: 3000, mid: 9000, card: 9000, far: 24000 };   // (Dec 21: full trees out to 150 m, the jungle's undergrowth)   // (Dec 21: about twice the trees, and the jungle)     // per tree variant
@@ -111,12 +112,13 @@ function addLeafLight(sh) {
 
 // A flat card that turns round its own upright axis to face the camera and shows the picture of the tree
 // taken from the side the camera is on (8 pictures, one every 45 degrees).
-function imposterMaterial(tex, views, tint = [1, 1, 1]) {
+function imposterMaterial(tex, views, tint = [1, 1, 1], k) {
   const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
   m.color.setRGB(...tint);
   m.onBeforeCompile = (sh) => {
     THREE.Material.prototype.onBeforeCompile.call(m, sh);     // keeps the haze (light.js) on these cards
     addLeafLight(sh);
+    keepLeaves(sh, k);
     addDither(sh, true);
     sh.uniforms.pgViews = { value: views };
     sh.vertexShader = sh.vertexShader
@@ -180,7 +182,7 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
       const m = o.material;
       if (leaf) {
         m.alphaTest = 0.5; m.transparent = false; m.side = THREE.DoubleSide; m.color.setRGB(...(v.tint || [1, 1, 1]));
-        m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addLeafLight(sh); sh.vertexShader = '#define PG_LEAF\n' + sh.vertexShader; addDither(sh, false); };
+        m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addLeafLight(sh); keepLeaves(sh, v.leafK); sh.vertexShader = '#define PG_LEAF\n' + sh.vertexShader; addDither(sh, false); };
         m.customProgramCacheKey = () => 'pg-leaf-dither';
       } else {
         m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addDither(sh, false); };
@@ -206,7 +208,7 @@ export async function loadVegetation({ scene, track, baked, inHouse = null, dir 
       }
     });
     const card = new THREE.PlaneGeometry(v.side, v.side); card.translate(0, v.centerZ, 0);
-    const cardMat = imposterMaterial(imp, v.views, v.tint);
+    const cardMat = imposterMaterial(imp, v.views, v.tint, v.cardK);
     const makeCards = (n, name) => {
       const im = new THREE.InstancedMesh(withFade(card, n), cardMat, n);
       im.setColorAt(0, new THREE.Color(1, 1, 1));

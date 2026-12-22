@@ -126,5 +126,14 @@ if (fs.existsSync(root + 'vegetation/rocks.json')) {
   check('pebbles lie off the road', pb.length > 100 && pclose === 0, `${pb.length} pebbles near 12 spots, ${pclose} on the road or its verge`);
 }
 
+// leaves stay on the tree with distance (leafcut.js): every tree picture has its measured factors, and every leaf, card,
+// grass and plant material goes through the same cut
+{
+  const bad = man.variants.filter((v) => !(v.leafK > 0 && v.leafK < 1 && v.cardK > 0 && v.cardK < 0.5)).map((v) => v.id);
+  const src = (f) => fs.readFileSync(root + f, 'utf8');
+  const wired = (src('vegetation.js').match(/keepLeaves\(sh, /g) || []).length === 2 && src('grass.js').includes('keepLeaves(sh)') && src('plantkit.js').includes('leafMaterial(m)');
+  check('trees, cards, grass and plants keep their leaves with distance', bad.length === 0 && wired, bad.length ? 'no factors: ' + bad.join(', ') : `${man.variants.length} tree pictures with their own factors`);
+}
+
 console.log(`\nvegetation: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

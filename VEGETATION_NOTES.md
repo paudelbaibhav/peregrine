@@ -199,3 +199,22 @@ Same trees as the placement rules; at 108 and 220 km/h a tree changes by a disso
 90 m are full trees (allowing the dissolve time), back to cards past 100 m; no full tree missing near the car; new
 cells spread over frames; only trees within 70 m cast shadows; stopped for a second, no tree is half-dissolved;
 trees behind the camera skipped, trees whose shadow falls into the view kept.
+
+## Leaves that stay on with distance (Dec 22)
+Susheel's report: cloud sometimes in front of a tree. Cloud is depth-tested and never was in front; the trees lost
+their leaves with distance, so cloud showed through a bare crown. `leafcut.js` raises the leaf picture's alpha by its mip
+level before the cut-out (Castano 2010, Golus' cheap form) on trees, far cards, grass and the edge plants.
+Share of each tree drawn, against its own 15 m value (`tools/headless/bench_trees.mjs`, an 810-line picture):
+
+| Tree | 60 m | 100 m | 149 m before | 149 m now | card 152 m | card 400 m | card 800 m |
+|---|---|---|---|---|---|---|---|
+| broad_3 | 92 | 93 | 31 | 91 | 96 | 100 | 90 |
+| broad_7 | 98 | 98 | 20 | 101 | 108 | 105 | 93 |
+| pine_1 | 91 | 91 | 58 | 93 | 96 | 97 | 98 |
+| pine_2 | 91 | 90 | 49 | 92 | 103 | 103 | 102 |
+| pine_5 | 87 | 87 | 50 | 89 | 103 | 102 | 102 |
+| bush_1 | 96 | 99 | 62 | 92 | 92 | 72 | 0 |
+| bush_2 | 101 | 95 | 55 | 82 | 92 | 92 | 0 |
+
+`leafK` and `cardK` in trees.json are the measured factors; a new tree needs its own (run the bench). The motion blur
+(post.js) also skips sky samples on tree pixels, so a crown is not washed out in a turn.

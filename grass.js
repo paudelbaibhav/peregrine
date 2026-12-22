@@ -13,6 +13,7 @@
 // Each clump is three crossed cards (not single blades: a lone blade is thinner than a pixel at a few metres and
 // millions of blades choke a laptop; three.js forum, "Optimizing 3M instanced grass").
 import * as THREE from 'three';
+import { keepLeaves } from './leafcut.js';
 
 export const ROAD_CLEAR = 1.2, ROAD_FADE = 1.8, FAR = 140;   // (Dec 21, his drive: "need more grass": right up to the shoulder, and further out)
 // Infinigen's tufts come out 0.2 m (small tufts) and 1.4-1.6 m (tussocks); dry mid-hill grass in November is mostly
@@ -88,6 +89,7 @@ export async function makeGrass({ scene, meta, near, splatA, splatB, road, dir =
     m.onBeforeCompile = (sh) => {
       THREE.Material.prototype.onBeforeCompile.call(m, sh);   // the haze (light.js)
       Object.assign(sh.uniforms, uniforms);
+      keepLeaves(sh);
       sh.uniforms.pgPatch = { value: new THREE.Vector4(P.step, P.boost, P.from, P.to) };
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
