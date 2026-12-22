@@ -1,5 +1,5 @@
 // The far land from real height files (Dec 22, the far-scenery round), baked into far/ from Copernicus GLO-30:
-//   the Himalaya (tools/far/bake_himalaya.py): 7.5 to 105 km away, 423,000 triangles and pictures of 5120 x 1536. What stands
+//   the Himalaya (tools/far/bake_himalaya.py): 7.5 to 105 km away, 421,000 triangles and pictures of 5120 x 1536. What stands
 //     to the north is the range as it is seen from Helambu, the valley under it: Langtang Lirung, Dorje Lakpa and the Jugal peaks.
 //   the hills (tools/far/bake_hills.py): a ring from the edge of the baked land to 30 km, built in farworld.js
 // Both get their colour and their slopes from a picture; the light, the haze and the sky light are the same as on everything else.

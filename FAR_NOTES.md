@@ -34,12 +34,12 @@ Two tools bake them into `far/` (about 17 MB, a minute each):
 
 - **Where it is seen from** (`tools/far/place.json`). First from Bhaktapur, 66 km from the peaks: true, but a thin strip over the
   market. Susheel asked for bigger and closer ("like we are near" the mountains), so the map now lies in Helambu (28.04 N,
-  85.65 E), a valley 43 km nearer: Dorje Lakpa is 20 km away and stands 18 degrees up, Langtang Lirung 27 km and 14 degrees.
+  85.65 E), a valley 43 km nearer: Dorje Lakpa is 20 km away and stands 17 degrees up, Langtang Lirung 27 km and 13 degrees.
   The spot was chosen by a search over the whole height map for snow all round the north side at 11 km and more.
 - **Heights**: `floor` is the height the map's own ground stands at there; `near` makes the land gentler close by (0.3 of its real
-  relief at 3 km, all of it from 14 km), so the valley is open and near ridges don't hide the peaks; `raise` makes it 1.4 times
-  taller from 10 to 19 km out. 1.55 pushed the peaks out of the top of the chase camera's picture.
-- **The range** (7.5 to 105 km, 202 degrees of the view): a mesh of 423,000 triangles laid out as it is looked at (bearing by
+  relief at 3 km, all of it from 14 km), so the valley is open and near ridges don't hide the peaks; `raise` makes it 1.28 times
+  taller from 10 to 19 km out. At 1.4 the highest peak touched the top of the chase camera's picture.
+- **The range** (7.5 to 105 km, 202 degrees of the view): a mesh of 421,000 triangles laid out as it is looked at (bearing by
   distance). Each point sits on the highest-looking spot of its cell, so the skyline is the real one, and land no spot of
   the map can see is left out. Pictures of 5120 x 1536 hold its colour, its slopes, the sun shadows and the open sky.
 - **Snow, rock, forest, grass** come from the real height and slope: snow whole above about 4300 m (a winter with fresh snow; in
