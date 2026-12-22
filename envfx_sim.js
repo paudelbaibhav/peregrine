@@ -62,8 +62,8 @@ export const ENVFX = {
   // 5b. leaves in the air under trees: drawn and moved by the graphics card alone (envfx.js), this many at most
   air: { count: 1400, box: [66, 15, 66], ahead: 25, trees: 26 },     // m round a spot ahead of the camera; leafy trees within 45 m for the full number
   // 5c. fruit that rolls off the market's tables as the car rushes by (Dec 22)
-  fruit: { pool: 620, per: [11, 21], soon: 2.3, reach: 15, minSpeed: 7,    // from one stall; s before the car is there; m from the road's middle; m/s
-    bounce: 0.42, roll: 0.6, back: 120 },      // bounce off the ground, m/s² it slows by, m the camera must be off before the table is full again
+  fruit: { pool: 620, per: [12, 20], soon: 3.8, over: 2.6, reach: 15, minSpeed: 7, out: [1.8, 5.6],    // from one stall; s before the car is there; s over which they go; m from the road's middle; m/s it must be doing; m/s they leave the table with
+    bounce: 0.42, roll: 0.5, back: 120 },      // bounce off the ground, m/s² it slows by, m the camera must be off before the table is full again
   // 6. rock slides on far mountain slopes
   rock: { on: false,   // (Dec 21, his call: no boulders rolling anywhere)
     spots: [4, 6], dist: [150, 800], minSlope: 33,   // m from the track, degrees
@@ -627,15 +627,15 @@ function stepFruit(S, dt, cam, car) {
   for (const t of U.tables) {
     const dc = Math.hypot(t.x - cam.x, t.y - cam.y);
     if (!t.full) { if (dc > F.back) { t.full = true; for (const f of U.free) if (f.table === t) f.on = false; } continue; }
-    if (dc > 60 || sp < F.minSpeed) continue;
+    if (dc > 150 || sp < F.minSpeed) continue;
     const dx = t.x - car.x, dy = t.y - car.y, along = dx * hx + dy * hy, side = Math.abs(-dx * hy + dy * hx);
     if (side > F.reach || along < -3 || along > sp * F.soon) continue;
     t.full = false; const k = Math.min(1, sp / 28), n = Math.round(lerp(F.per[0], F.per[1], k)), fx = Math.cos(t.yaw), fy = Math.sin(t.yaw), at = (R() - 0.5) * t.width * 0.5;      // mostly from one part of the table, as if a basket slid, a few at a time until the car has gone by
     let m = 0;
     for (const f of U.free) {
       if (f.on) continue; if (m++ >= n) break;
-      const lx = clamp(at + (R() + R() - 1) * 0.7, -t.width / 2 + 0.3, t.width / 2 - 0.3), lz = 0.8 + 0.18 * R(), out = 1.5 + 3.7 * R() * (0.5 + 0.5 * k), sl = (R() - 0.5) * 1.2, tow = 0.8 * R();
-      Object.assign(f, { on: true, table: t, wait: R() * 1.7, still: 0, x: t.x + fx * lz - fy * lx, y: t.y + fy * lz + fx * lx, z: t.z + 0.05 + 0.1 * R(), vx: fx * out - fy * sl + hx * tow, vy: fy * out + fx * sl + hy * tow, vz: 0.2 + 0.9 * R(), r: 0.043 + 0.034 * R(), ax: R() * 6, ay: R() * 6, col: t.cols[Math.floor(R() * t.cols.length)], hit: false });
+      const lx = clamp(at + (R() + R() - 1) * 0.7, -t.width / 2 + 0.3, t.width / 2 - 0.3), lz = 0.8 + 0.18 * R(), out = lerp(F.out[0], F.out[1], R()) * (0.75 + 0.25 * k), sl = (R() - 0.5) * 1.2, tow = 0.8 * R();
+      Object.assign(f, { on: true, table: t, wait: R() * F.over, still: 0, x: t.x + fx * lz - fy * lx, y: t.y + fy * lz + fx * lx, z: t.z + 0.05 + 0.1 * R(), vx: fx * out - fy * sl + hx * tow, vy: fy * out + fx * sl + hy * tow, vz: 0.2 + 0.9 * R(), r: 0.043 + 0.034 * R(), ax: R() * 6, ay: R() * 6, col: t.cols[Math.floor(R() * t.cols.length)], hit: false });
       U.dropped++;
     }
     S.events.push({ what: 'fruit', x: t.x, y: t.y, z: t.z, n });
@@ -655,7 +655,7 @@ function stepFruit(S, dt, cam, car) {
     const g = S.ground.at(f.x, f.y), gz = g.h + f.r, h = Math.hypot(f.vx, f.vy);
     if (f.z < gz) {
       f.z = gz;
-      if (f.vz < -0.7) { f.vz *= -F.bounce; f.vx *= 0.8; f.vy *= 0.8; }
+      if (f.vz < -0.7) { f.vz *= -F.bounce; f.vx *= 0.93; f.vy *= 0.93; }
       else {                                      // rolling: slowed by the ground, drawn down the road's lean
         f.vz = 0; const q = g.n && g.n.q, lean = q ? 9.81 * Math.tan(q.bank || 0) * 0.5 : 0; if (q) { f.vx += Math.sin(q.heading) * -lean * dt; f.vy += Math.cos(q.heading) * lean * dt; }
         const v = Math.max(0, h - F.roll * dt); if (h > 1e-4) { f.vx *= v / h; f.vy *= v / h; }
