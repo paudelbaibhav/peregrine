@@ -134,7 +134,7 @@ window.__houses = houses;
 // the water at the crossing (waterway.js): no tree or stone in the water, and the meadow round the pond kept open
 const way = wayOf(track);
 loadStep('trees');
-const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, camera, track, baked, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null;
+const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, camera, renderer, track, baked, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null;
   return (x, y) => (h && h(x, y)) || (f && f(x, y)) || way.wet(x, y, 2) || way.meadow(x, y); })() }) : null;
 window.__veg = veg;
 // tree trunks and big stones are solid for the car (solids.js: the same placement the trees and stones are drawn from)

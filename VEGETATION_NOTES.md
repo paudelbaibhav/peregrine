@@ -219,7 +219,7 @@ Share of each tree drawn, against its own 15 m value (`tools/headless/bench_tree
 `leafK` and `cardK` in trees.json are the measured factors; a new tree needs its own (run the bench). The motion blur
 (post.js) also skips sky samples on tree pixels, so a crown is not washed out in a turn.
 
-## Four levels, lighter shadows (Dec 22, the optimization round)
+## Four levels, lighter shadows (Dec 22, the optimization round; its models are replaced by the next section, its distances stand)
 - `tools/vegetation/bake_lods.mjs` writes `<id>_lod.glb` for each tree: level 0 is the same tree with every leaf card cut to a tight
   four-cornered shape round its leaves (28 to 61 % of the area, so far fewer empty pixels are worked out), level 1 about half the
   cards and a third of the trunk, level 2 a third and a quarter, the cards larger so the crown hides as much as before.
@@ -227,3 +227,48 @@ Share of each tree drawn, against its own 15 m value (`tools/headless/bench_tree
 - Each view draws only the trees in it (cull.js). Leaves throw their shadow from level 1, the far shadow map from level 2, out to
   70 m as before (150 m was tried: the summit's hillside went dark).
 - `tools/headless/tree_levels.mjs` draws every tree's levels side by side at real screen size.
+
+# The trees close up (Dec 22, 2026)
+Susheel's yes to "the leaves are big and flat, so they look cut out of paper". Everything is in `tools/vegetation/trees2`.
+
+**What gave them away.** (1) A twig picture had about 25 leaves of 25 cm; a real branch end has a hundred of 5 to 15 cm. (2) Every leaf on a
+card faced one way, the way of a ball round the crown, so none caught the light. (3) No depth: the inside of a crown was as bright as its rim, and
+every leaf toward the sun glowed, in shadow too. (4) Stems cut off flat where the crown began, limbs floating in the air. (5) Bark of 256 points
+a metre and a half wide, with no relief.
+
+**What is there now**
+- **Leaves** (`sprays.py`): each leaf is modelled (bent, folded, veined), hung on a branching twig, photographed from above and from the side, colour and
+  facing. Four pictures for each broadleaf and the pine, two for each shrub, one 2048 sheet for all. Pine needles are single needles.
+- **Trees** (`grow.py`): grown to the old crowns (`crowns.json`), so height, spread and place are as before. Wood joins every twig to the stem.
+- **Light** (`addLeafLight` in vegetation.js): each leaf is lit on the side you see, or glows with the sun behind it, inside the sun's own sum, so a shaded
+  leaf doesn't glow. `_AO` is the open sky each spot sees through the crown, `NORMAL` the side it comes from, both worked out in `grow.py`.
+- **Bark** (`bark.py`, `addBark`): pine plates and broadleaf ridges with relief; moss low down and to the north, lichen, each tree its own tone.
+- **Far off** (`pgMany`): a point of the picture that holds many leaves is lit as many, not as one side of a card; without it a branch end 20 to 60 m
+  off lit up or went dark as one big leaf.
+- **Deep in the crown** the sun is dimmed by `_AO` too, because the shadow model is rough and there is none past 70 m. The far cards carry the same shade in
+  their colour picture (`cards.mjs`), let less light through (`LEAF.whole`, none through wood) and have no shine, so a tree keeps its brightness when it turns into
+  a card: within 5 % with the sun beside or behind you, a little darker against the sun. Compare them with `tree_look.mjs`, LEVEL 2 and 3, at AZ 0.08, 0.35 and 0.5.
+- **Shadows**: a model of its own (`<id>_shade`, 120 to 560 triangles) that stops as much sun as the old tree. The full crown's shadow turned the jungle dark
+  and took the spots of sun off the road.
+- **Gaps** (`leafcut.js`): a far leaf picture covers part of a pixel (`leafSoft`) instead of closing to a solid paddle; a branch end seen along
+  its edge fades out (`PG_FACING`), or it shows as streaks.
+
+**Share of each tree drawn, against 15 m** (`bench_trees.mjs`):
+
+| Tree | 30 m | 60 m | 100 m | 149 m | card 152 m | card 400 m |
+|---|---|---|---|---|---|---|
+| broad_3 | 93 | 88 | 86 | 82 | 91 | 86 |
+| broad_7 | 97 | 98 | 93 | 87 | 108 | 104 |
+| pine_1 | 96 | 95 | 91 | 85 | 108 | 105 |
+| pine_2 | 98 | 97 | 93 | 86 | 110 | 107 |
+| pine_5 | 93 | 89 | 85 | 79 | 100 | 98 |
+| bush_2 | 98 | 101 | 96 | 86 | 96 | 98 |
+
+**Cost** (High, 1424 x 695, against the game just before): jungle 12.30 to 11.23 million triangles, climb 7.53 to 7.08, nowhere more; textures 37 MB
+less, download 5 MB less, the same 100 shaders and at most 15 pictures in a material; fully lit pixels in the jungle 3.7 to 4.1.
+
+**Tried and taken back**: denser leaf pictures (from 14 m a branch end closed into one big paddle, the old paper look again); all branch ends lying flat
+(streaks at eye level, so half now turn their face outward); a stem to the top of a broadleaf (a pole through the crown);
+the cut-out in the colour picture's own file: a browser's canvas turns empty points black there, so far leaves got dark rims, which the headless tools don't show.
+The cut-out is a file of its own now (`leaves_cut.webp`, `cards_cut.webp`), checked in a real Chromium.
+**Left**: grass tufts in deep shade are near black; that is grass.js.

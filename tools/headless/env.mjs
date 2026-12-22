@@ -14,15 +14,16 @@ export function decode(buf) {
   if (globalThis.gc && ++nd % 12 === 0) gc();
   const h = crypto.createHash('md5').update(buf).digest('hex'), f = `${CACHE}/${h}.rgba`;
   if (!fs.existsSync(f)) {
-    fs.writeFileSync(f + '.src', buf);
+    const w = f + '.' + process.pid;      // (its own files: two of these tools may unpack the same picture at once)
+    fs.writeFileSync(w + '.src', buf);
     const r = spawnSync('python3', ['-I', '-c', `
 import sys
 from PIL import Image
 Image.MAX_IMAGE_PIXELS=None
 im=Image.open(sys.argv[1]).convert('RGBA')
-open(sys.argv[2],'wb').write(im.width.to_bytes(4,'little')+im.height.to_bytes(4,'little')+im.tobytes())`, f + '.src', f + '.tmp'], { encoding: 'utf8' });
+open(sys.argv[2],'wb').write(im.width.to_bytes(4,'little')+im.height.to_bytes(4,'little')+im.tobytes())`, w + '.src', w + '.tmp'], { encoding: 'utf8' });
     if (r.status) throw new Error('decode: ' + r.stderr);
-    fs.renameSync(f + '.tmp', f); fs.unlinkSync(f + '.src');
+    fs.renameSync(w + '.tmp', f); fs.unlinkSync(w + '.src');
   }
   const b = fs.readFileSync(f), w = b.readUInt32LE(0), ht = b.readUInt32LE(4);
   return { width: w, height: ht, data: new Uint8Array(b.buffer, b.byteOffset + 8, w * ht * 4) };
