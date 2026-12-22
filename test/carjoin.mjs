@@ -9,6 +9,7 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
   return n(s, c); }`));
 const THREE = await import('three'), { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
 const { joinCar } = await import('../carjoin.js'), { splitMesh, meshCopies, watchShadows } = await import('../cull.js');
+const { seeThrough } = await import('../post.js');
 let bad = 0; const check = (n, ok, more = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${more ? ': ' + more : ''}`); if (!ok) bad++; };
 globalThis.self ??= globalThis;
 // what a model looks like: per material the triangles, their area, and the sum of position x face direction (moves if any triangle moves or flips)
@@ -28,6 +29,8 @@ for (const file of ['sabre_wrs_v1.glb', 'car_v3.glb']) {
   let off = ''; for (const [k, a] of A) { const b = B.get(k); if (!b || a.tris !== b.tris || !near(a.area, b.area, a.area) || a.m.some((v, i) => !near(v, b.m[i], a.area * 3)) || !near(a.shade, b.shade, a.area)) off += k + ' '; }
   check(`${file}: joined, every material keeps its triangles, places, directions and shading`, !off && A.size === B.size, off || `${n0} pieces became ${n}, ${[...A.values()].reduce((s, a) => s + a.tris, 0)} triangles`);
   check(`${file}: far fewer pieces to draw`, n <= Math.min(n0, 90), String(n));
+  if (file.startsWith('sabre')) { let g = 0, solid = 0; two.traverse((o) => { if (o.isMesh && /Glass|Lens/.test(o.material.name) && !/Mirror/.test(o.material.name)) seeThrough(o) ? g++ : solid++; else if (o.isMesh && seeThrough(o)) solid++; });
+    check(`${file}: glass and lenses, and only they, are looked through (post.js car mask, ssao.js)`, g > 0 && solid === 0, `${g} pieces`); }
   const w = ['FL', 'FR', 'RL', 'RR'].every((t) => { const q = two.getObjectByName(`Wheel_${t}_Spin`); return !q || q.getObjectByProperty('isMesh', true); }), body = two.getObjectByName('Car_Body');
   check(`${file}: each wheel keeps its own node and meshes, the body its node`, w && !!body);
 }

@@ -82,4 +82,13 @@ function drive(lp, s0, dist, v) { let s = s0, n = 0; const steps = Math.round(Ma
   const lp = make(L, LINE); startLaps(lp); stepLaps(lp, LINE, 1); cancelLaps(lp);
   result('Enter during the countdown cancels it', !lp.mode && !holding(lp) && !lp.running, 'Enter toggles', `mode ${lp.mode}`);
 }
+// 8. (Dec 22) the clock never starts again in a run: the car rolls back a hair over the line after GO and pulls away 2 s
+// later (the wait is in the lap time), or backs up 130 m for a run-up (no flying start: the whole detour is in it)
+{
+  const run = (back, wait, v) => { const lp = make(L, LINE); startLaps(lp); for (let i = 0; i < Math.round(LAPS.countdown / DT) + 1; i++) stepLaps(lp, LINE, DT);
+    let r = drive(lp, LINE, -back, back / wait), t = wait; r = drive(lp, r.s, back + L + 2, v); t += (back + L) / v; return { lp, r, t }; };
+  const a = run(0.01, 2, 40), b = run(130, 26, 40);
+  result('rolling back over the line at GO: the wait counts, the lap counts', a.r.n === 1 && Math.abs(a.lp.last - a.t) < 0.1, 'the clock runs from GO', `${fmtLap(a.lp.last)} (from GO: ${fmtLap(a.t)})`);
+  result('backing up for a run-up gives no flying start', b.r.n === 1 && Math.abs(b.lp.last - b.t) < 0.2, 'the clock runs from GO', `${fmtLap(b.lp.last)} (from GO: ${fmtLap(b.t)})`);
+}
 process.exit(fails ? 1 : 0);

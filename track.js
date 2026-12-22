@@ -622,7 +622,7 @@ export function placeOnGrid(track, car, back = 20, side = 0) {
   const i = ((START_FINISH_AT - back) % n + n) % n, p = P[i];
   car.x = p.x - Math.sin(p.heading) * side; car.y = p.y + Math.cos(p.heading) * side; car.yaw = p.heading;
   const loc = locate(track, car.x, car.y, i), g = groundAt(track, loc);
-  car.z = g.height; car.ride = null;   // (the suspension settles again where the car is put)
+  car.z = g.height; car.ride = null; car.tip = createTip(); car.ghost = 0;   // (on its wheels, whatever it did before; the suspension settles again where the car is put)
   return { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, loc, hitWall: 0, hitSolid: 0 };
 }
 

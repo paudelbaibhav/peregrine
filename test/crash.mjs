@@ -2,8 +2,8 @@
 // Run from the game folder: node test/crash.mjs (part of node test/all.mjs). Research and sources: CRASH_NOTES.md.
 import { spec } from './spec.mjs';
 import { createCar } from '../physics.js';
-import { makeTrack, trackStep, groundAt, locate, resetCar, carHalf, carBoxAhead } from '../track.js';
-import { restitution, stepTip, createTip, isGhost, stepGhost, carsCollide, boxesOverlap, ghostSteps, contact, CRASH } from '../crash.js';
+import { makeTrack, trackStep, groundAt, locate, resetCar, placeOnGrid, carHalf, carBoxAhead } from '../track.js';
+import { restitution, stepTip, createTip, onWheels, isGhost, stepGhost, carsCollide, boxesOverlap, ghostSteps, contact, CRASH } from '../crash.js';
 import { createLaps, startLaps, stepLaps } from '../laps.js';
 const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
@@ -198,6 +198,15 @@ check('Restitution follows the crash tests', Math.abs(restitution(5) - 0.45) < 1
   const up = side(0), tipped = side(0.3);
   check('Up on two wheels: less grip', tipped < up && tipped > 0.7 * up,
     `most sideways grip in a hard turn at 60 km/h: ${up.toFixed(2)} g on four wheels, ${tipped.toFixed(2)} g tipped up on two (load sensitivity ${spec.loadSensitivity ?? 0.1})`);
+}
+
+// 318. put on the grid (Enter for a timed lap, the benchmark) after a roll: on its wheels and able to drive off
+{
+  const car = createCar(spec), st = placeOnGrid(track, car, 20); car.tip = { ...createTip(), phi: Math.PI, onBody: true }; car.ghost = 100;
+  Object.assign(car, createCar(spec)); Object.assign(st, placeOnGrid(track, car, 0));
+  const stood = onWheels(car) && car.tip.phi === 0 && !isGhost(car);
+  for (let k = 0; k < 240 * 3; k++) trackStep(track, car, { ...NONE, throttle: 1 }, DT, st);
+  check('Put on the start line after a roll: on its wheels, and it drives', stood && kmh(car) > 30, `${stood ? 'upright' : 'still rolled'}, ${kmh(car).toFixed(0)} km/h after 3 s of throttle`);
 }
 
 process.exit(fails ? 1 : 0);

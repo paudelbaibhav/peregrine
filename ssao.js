@@ -133,5 +133,5 @@ export function createSSAO(renderer) {
     renderer.setRenderTarget(prev); renderer.toneMapping = tm;
     wlUniforms.wlAO.value = aoRT.texture; wlUniforms.wlAOOn.value = 1;
   }
-  return { render, state, setSkip(list) { skip = list; }, depthRT, aoRT };
+  return { render, state, setSkip(list) { skip = list; }, addSkip(list) { skip = [...skip, ...list]; }, depthRT, aoRT };
 }

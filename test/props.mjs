@@ -90,6 +90,13 @@ function smash(kind, kmh) {
   check('334. Street life', placed.poles.length >= 15 && placed.wires.length >= 50 && placed.signs.length >= 60 && placed.washing.length >= 20 && pots > 300,
     `${pots} pots, ${items.filter((i) => i.kind === 'fence').length} fence sections, ${placed.poles.length} electric poles with ${placed.wires.length} cables, ${placed.signs.length} shop signs, ${placed.washing.length} washing lines`);
 }
+// (Dec 22) the city runs over the start of the lap: poles stand along both halves, none too far from the next
+{
+  const L = track.length, u = (s) => (s + 1000) % L, by = (side) => placed.poles.filter((p) => p.side === side).map((p) => u(p.s)).sort((a, b) => a - b), late = placed.poles.filter((p) => p.s < 700).length;
+  const widest = Math.max(...[1, -1].flatMap((sd) => by(sd).slice(1).map((v, k) => v - by(sd)[k])));
+  const over = placed.wires.filter((w) => { const f = (q) => P[nearest(q[0], q[1])].s; const a = f(w.a), b = f(w.b); return Math.abs(a - b) > L / 2; }).length;
+  check('Electric poles in both halves of the city', late >= 8, `${late} poles past the start of the lap, ${placed.poles.length - late} before it; the longest stretch of one side with none ${widest.toFixed(0)} m; ${over} cables cross s = 0`);
+}
 // 335. cheap: one physics step's prop check
 {
   const hits = makePropHits(items), car = createCar(spec), it = items.find((i) => i.reach);

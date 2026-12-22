@@ -26,8 +26,23 @@
   #laps .row { font-size: 14px; opacity: .9; display: flex; gap: 18px; justify-content: center; }
   #laps .flash { font-size: 15px; color: #ffd166; min-height: 18px; margin-top: 2px; font-family: system-ui, sans-serif; }
   #fps { position: fixed; right: 16px; top: 212px; color: #fff; font: 600 14px ui-monospace, monospace; text-shadow: 0 1px 3px #0009; pointer-events: none; }
-  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font-size: 18px; text-shadow: 0 1px 3px #0009; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; line-height: 1.6; padding: 0 24px; color: #fff; font-size: 18px; text-shadow: 0 1px 3px #0009; }
 </style>
+<script>
+// anything that goes wrong while the game loads is said on the loading screen (Dec 22): one failed download used to leave
+// "Loading the car..." there for good. Once the game runs the loading text is gone, and so is this.
+(() => {
+  const say = (e) => {
+    const el = document.getElementById('loading'), why = e.reason || e.error || {}; if (!el || el.dataset.failed) return;
+    if (e.target && e.target !== window && !/^(SCRIPT|LINK)$/.test(e.target.tagName || '')) return;
+    el.dataset.failed = '1';
+    const what = String(why.message || e.message || (e.target && e.target.src) || (typeof why === 'string' ? why : '')).slice(0, 200);
+    el.innerHTML = '<div><b>The game could not finish loading.</b><br>Check that its server is running and the connection is up, then reload the page.<br><small></small></div>';
+    el.querySelector('small').textContent = what;
+  };
+  addEventListener('error', say, true); addEventListener('unhandledrejection', say);
+})();
+</script>
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
 </script>

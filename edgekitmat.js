@@ -107,7 +107,7 @@ ${EK_GLSL}`)
 }
 
 // Builds the boulder lines into the scene. Returns { update(camX, camZ), pieces } (call update every frame).
-export async function loadEdgeKit({ scene, camera, track, renderer, dir = './edges/', extra = null, wet = null }) {
+export async function loadEdgeKit({ scene, camera, track, renderer, dir = './edges/', extra = null, wet = null, water = null }) {
   let rocks;
   try { rocks = (await (await fetch(dir + 'rocks/rocks.json')).json()).rocks; } catch { return null; }
   const height = track.ground ? track.ground.height : null;
@@ -115,7 +115,7 @@ export async function loadEdgeKit({ scene, camera, track, renderer, dir = './edg
   const tex = await loadEdgeTextures(renderer);
   if (!tex) return null;
   // extra(rocks, height): more pieces from elsewhere (the stones round the water, waterway.js)
-  const pieces = [...placeKit(track, rocks, height), ...(extra ? extra(rocks, height) : [])];
+  const pieces = [...placeKit(track, rocks, height, water), ...(extra ? extra(rocks, height) : [])];
   const loader = new GLTFLoader(), mat = kitMaterial(tex, wet);
   const models = {}, nearGeo = {};
   for (const name of Object.keys(rocks)) {

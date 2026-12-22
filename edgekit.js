@@ -14,6 +14,10 @@ export const KIT = {
   riverbank: { scale: 1.3, vary: 0.4, logs: 0.1 },      // big rounded stones above the water, a little driftwood
 };
 export const KIT_OVERLAP = 0.65;     // the next stone starts this share of the last one's length along the line
+// The line across the river (Dec 22): stones tall enough to stand out of the water they stand in. `out`: m above the water
+// [least, most]; `len`: their length, m; `gap`: the next one starts this share of a length further on, so the water runs
+// between them, but never through a gap a car would fit (test/edges.mjs)
+export const KIT_RIVER = { deep: 0.3, out: [0.65, 1.2], len: [2.5, 3.6], gap: 0.68 };
 export const KIT_SINK = 0.18;        // share of a stone's height sunk into the ground (none sits on top of it)
 
 const hash = (a, b) => { let h = Math.imul(a * 374761393 + b * 668265263, 2246822519) >>> 0; h = (h ^ (h >>> 15)) >>> 0; h = Math.imul(h, 3266489917) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -21,10 +25,20 @@ const hash = (a, b) => { let h = Math.imul(a * 374761393 + b * 668265263, 224682
 // track: makeTrack() with its plan; rocks: edges/rocks/rocks.json .rocks; height(x, y): the land (ground.js)
 // Returns [{ model, x, y, z, yaw, sx, sy, sz, side, i }]: z = the stone's foot (m above sea level, already sunk),
 // sx along its own length, sy across, sz up (scales of the model, which stands with its foot at 0).
-export function placeKit(track, rocks, height) {
+// water(x, y): the water's surface there or null (waterway.js waterOver); without it the river's stones stand as on dry land.
+export function placeKit(track, rocks, height, water = null) {
   const P = track.points, n = P.length, out = [];
   const boulders = Object.entries(rocks).filter(([, r]) => r.kind === 'boulder'), logs = Object.entries(rocks).filter(([, r]) => r.kind === 'log');
   if (!boulders.length) return out;
+  function behindLine(x, y, i, dep, side) {
+    for (let tries = 0; tries < 8; tries++) {
+      const L = locate(track, x, y, i), qa = P[L.a], past = Math.abs(L.d) - wallOf(qa, side);
+      if (past > dep * 0.2 && Math.sign(L.d) === side) break;
+      const push = dep * 0.2 - past + 0.05;
+      x += -Math.sin(qa.heading) * side * push; y += Math.cos(qa.heading) * side * push;
+    }
+    return [x, y];
+  }
   for (const side of [1, -1]) {
     // walk along the boundary line itself, in the world (where the line swings out between plots it runs on a
     // diagonal, and the stones follow it there too), a stone every KIT_OVERLAP of the last one's length
@@ -59,15 +73,11 @@ export function placeKit(track, rocks, height) {
         // where the line turns sharply (a corner between plots), keep the middle behind the line where the car meets it
         // (on the inside of a tight bend the car meets the line of the point across the bend, so push the stone
         // straight out from that point's line)
-        for (let tries = 0; tries < 8; tries++) {
-          const L = locate(track, x, y, i), qa = P[L.a], past = Math.abs(L.d) - wallOf(qa, side);
-          if (past > dep * 0.2 && Math.sign(L.d) === side) break;
-          const push = dep * 0.2 - past + 0.05;
-          x += -Math.sin(qa.heading) * side * push; y += Math.cos(qa.heading) * side * push;
-        }
+        [x, y] = behindLine(x, y, i, dep, side);
         const yaw = Math.atan2(ty, tx) + (longX ? 0 : Math.PI / 2) + (r4 < 0.5 ? Math.PI : 0) + (r4 - 0.5) * 0.5;
         const z = height(x, y) - want * KIT_SINK / (1 - KIT_SINK);
-        out.push({ model: name, x, y, z, yaw, sx: sc, sy: sc * (0.9 + 0.2 * r2), sz, side, i });
+        const over = water ? water(lx, ly) : null, drowned = over != null && over - height(lx, ly) > KIT_RIVER.deep;   // (riverLine, below)
+        if (!drowned) out.push({ model: name, x, y, z, yaw, sx: sc, sy: sc * (0.9 + 0.2 * r2), sz, side, i });
         // a fallen branch or piece of bark against the stones now and then (forest edge, river bank): flat on the
         // ground in front of them, low enough to drive over
         if (logs.length && K.logs && hash(k, 53) < K.logs) {
@@ -80,5 +90,33 @@ export function placeKit(track, rocks, height) {
       left = at - seg;
     }
   }
+  if (water && track.river) for (const side of [1, -1]) riverLine(side);
   return out;
+
+  // Dec 22: the river's bed lies about 2 m under the water at the line, and the stones above, a metre or so tall, all drowned in
+  // it: an invisible wall in open water. Here the line is walked again across the water alone, with stones made for its depth.
+  function riverLine(side) {
+    const tall = boulders.filter(([, r]) => r.size[2] > 1), R = KIT_RIVER, reach = Math.ceil(FORD_OPEN.half + 1), from = track.river.i - reach;
+    if (!tall.length) return;
+    const spot = (i) => { const q = P[(i + n) % n], o = side > 0 ? q.wallL : q.wallR; return [q.x - Math.sin(q.heading) * side * o, q.y + Math.cos(q.heading) * side * o]; };
+    let k = 0, left = 0;
+    for (let i = from; i < from + 2 * reach; i++) {
+      const a = spot(i), b = spot(i + 1), seg = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / seg, ty = (b[1] - a[1]) / seg, h = P[(i + n) % n].heading;
+      let at = left;
+      while (at < seg) {
+        const lx = a[0] + tx * at, ly = a[1] + ty * at, top = water(lx, ly);
+        if (top == null || top - height(lx, ly) <= R.deep) { at += 0.5; continue; }
+        k++;
+        const s = side > 0 ? 0 : 100, r1 = hash(k, 211 + s), r2 = hash(k, 223 + s), r3 = hash(k, 227 + s), r4 = hash(k, 229 + s);
+        const [name, rk] = tall[Math.floor(r1 * tall.length)], longX = rk.size[0] >= rk.size[1];
+        const len = R.len[0] + (R.len[1] - R.len[0]) * r2, sc = len / Math.max(rk.size[0], rk.size[1]), dep = Math.min(rk.size[0], rk.size[1]) * sc;
+        const [x, y] = behindLine(lx - Math.sin(h) * side * dep * 0.45, ly + Math.cos(h) * side * dep * 0.45, (i + n) % n, dep, side);
+        const foot = height(x, y), want = top + R.out[0] + (R.out[1] - R.out[0]) * r3 - foot;
+        out.push({ model: name, x, y, z: foot - want * KIT_SINK / (1 - KIT_SINK), yaw: Math.atan2(ty, tx) + (longX ? 0 : Math.PI / 2) + (r4 < 0.5 ? Math.PI : 0) + (r4 - 0.5) * 0.6,
+          sx: sc, sy: sc, sz: want / (rk.size[2] * (1 - KIT_SINK)), side, i: (i + n) % n, river: true });
+        at += len * R.gap;
+      }
+      left = at - seg;
+    }
+  }
 }

@@ -10,7 +10,7 @@ import { cgHeightAt, isGhost, createWatch, stepWatch, CRASH } from './crash.js';
 import { clearShare, nextShare, offWalls, addCameraBlocker } from './camera.js';
 import { cockpitView } from './cockpit.js';
 import { makePose, capture, blend } from './drawpose.js';
-import { createPost, useAlphaToCoverage, POST, GRADES, setBlurMode } from './post.js';
+import { createPost, useAlphaToCoverage, seeThrough, POST, GRADES, setBlurMode } from './post.js';
 import { createFeel, stepFeel, FEEL } from './camfeel.js';
 import { createLaps, stepLaps, startLaps, cancelLaps, holding, revHeld, fmtLap } from './laps.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
@@ -153,6 +153,7 @@ const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? 
 // edge and the river's bank (edgekit.js, edgekitmat.js); ?kit=off leaves them out
 const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKit({ scene, camera, track, renderer,
   wet: (() => { const M = way.M, f = way.frame.at(way.W.fall.u); return { a: [M.x, -M.y, 210, way.level - BASE], b: [f.x, -f.y, 30, way.reachTop - BASE + 1] }; })(),
+  water: params.get('water') !== 'grey' ? way.waterOver : null,
   extra: (rocks, height) => [...(params.get('water') !== 'grey' ? waterRocks(track, rocks, height, way) : []), ...mountainRocks(track, rocks, height)] }) : null;
 // Dec 21: the mountain road's rock walls (rockwall.js), and the landslide's rolling stones
 const rockWalls = ROAD5 && baked ? await loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, renderer }) : null;
@@ -420,6 +421,7 @@ new GLTFLoader().load(CAR_MODEL, (gltf) => {
   oneGo(model); model.traverse((o) => { if (o.isMesh) nearShadow(o); });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
   if (post) post.attachCar(model);   // the car mask: motion blur keeps the car sharp
+  if (ssao) { const glass = []; model.traverse((o) => { if (seeThrough(o)) glass.push(o); }); ssao.addSkip(glass); }   // (the corner shading looks through it too)
   if (FX) carLook.attach(model);      // the patch under the car, flat tyre bottoms, dirt, wet, brake glow
   if (['ground', 'road', 'houses'].includes(params.get('pass'))) model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
   body = model.getObjectByName('Car_Body');
@@ -428,7 +430,8 @@ new GLTFLoader().load(CAR_MODEL, (gltf) => {
   }
   // its shaders are built before it shows, and the first frames (which build the rest) stay behind the loading text
   const show = () => { if (!VIEW || VIEW.carS != null) scene.add(model); coverFor = 3; };
-  if (renderer.compileAsync) compileFor(model).then(show, show); else show();
+  const build = async () => { await compileFor(model); ghostLook(true); const p = compileFor(model); ghostLook(false); await p; };   // (solid, then as a ghost)
+  if (renderer.compileAsync) build().then(show, show); else show();
 }, undefined, (err) => {
   document.getElementById('loading').textContent = `Could not load ${CAR_MODEL}. Open this page through a local web server (see README.md).`;
   console.error(err);
@@ -439,11 +442,13 @@ new GLTFLoader().load(CAR_MODEL, (gltf) => {
 const upN = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), basis = new THREE.Matrix4(), tilt = new THREE.Quaternion();
 let leanZ = 0, leanX = 0, bodyY0 = null;
 // the ghost after R (crash.js): the whole car see-through, pulsing 4 times a second between a quarter and half
-// seen, then back to solid. Only opacity changes (no new shaders, so no hitch on the first reset).
+// seen, then back to solid. A see-through material needs shaders of its own (three.js draws its back, then its front):
+// they are built with the car's others before it shows (below), so the first reset has nothing to build.
 const ghostMats = [];
 let ghostShown = false;
 function ghostLook(on) {
   if (!on && !ghostShown) return;
+  const turned = on !== ghostShown;
   if (!ghostMats.length) model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!ghostMats.includes(m)) ghostMats.push(m); });
   const a = 0.25 + 0.25 * (0.5 + 0.5 * Math.cos(performance.now() / 1000 * 2 * Math.PI * 4));
   for (const m of ghostMats) {
@@ -451,6 +456,7 @@ function ghostLook(on) {
     const g = m.userData.solid;
     if (on) { m.transparent = true; m.opacity = g.opacity * a; m.depthWrite = false; }
     else { m.transparent = g.transparent; m.opacity = g.opacity; m.depthWrite = g.depthWrite; }
+    if (turned) m.needsUpdate = true;       // pick the right shaders again (built already, so only a look-up)
   }
   ghostShown = on;
 }
@@ -641,6 +647,7 @@ function toggleLapMode() {
   camYaw = car.yaw;                                              // camera straight behind, no blur across the jump
   camPos.set(car.x - 6.8 * Math.cos(camYaw), car.z - BASE + 2.3, -car.y + 6.8 * Math.sin(camYaw));
   if (post) post.cut();
+  crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false;
   startLaps(laps); lapFlash.t = 0;
 }
 function lapDone() {

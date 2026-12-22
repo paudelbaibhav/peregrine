@@ -228,6 +228,8 @@ export function makeWaterway(track) {
     if (u >= W.pond.u1 && u < W.outlet.u1 + 20) return ad < 10 + pad;
     return false;
   }
+  // the water's surface over a spot, or null where there is none (edgekit.js: the river stones must stand out of it)
+  function waterOver(x, y) { return wet(x, y) ? surface(F.locate(x, y).u) : null; }
   // the open meadow round the pond (kept clear of trees so the water shows from the mountain road)
   function meadow(x, y) {
     const at = F.locate(x, y); if (!at) return false;
@@ -245,7 +247,7 @@ export function makeWaterway(track) {
       if (offRoad(x, y) < 4 || pools.some((p) => Math.hypot(p.x - x, p.y - y) < 14)) continue;
       pools.push({ u, d, x, y, r: 3.5 + 4 * rnd() });
     } }
-  return { W, up: W.dir < 0 ? -1 : 1, pools, frame: F, M, offRoad, level, reachTop, lipLevel, downTop, pondLevel, outLevel, surface, channel, flow, pondRho, pondEdge, shapeLand, wet, meadow };
+  return { W, up: W.dir < 0 ? -1 : 1, pools, frame: F, M, offRoad, level, reachTop, lipLevel, downTop, pondLevel, outLevel, surface, channel, flow, pondRho, pondEdge, shapeLand, wet, waterOver, meadow };
 }
 
 // Boulders that dress the water, from his scanned stones (edges/rocks, drawn by the rock kit, edgekitmat.js): the lip

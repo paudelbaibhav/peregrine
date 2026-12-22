@@ -41,7 +41,8 @@ creeps up from the foot on shaded faces. Boulder lines, the forest edge and rive
 (edges/rocks: three Namaqualand boulders, near and far detail) set shoulder to shoulder along the line, sunk 18 %,
 turned along it, with fallen bark in front now and then (flat, drivable). Check 339 holds every metre covered and no
 stone standing in front of the line where the car meets it (on the inside of a tight bend it is pushed straight out from
-the point across the bend). `?kit=off` hides the stones.
+the point across the bend). `?kit=off` hides the stones. Across the river (Dec 22) the bed lies about 2 m under the water, so the
+line there has stones of its own (edgekit.js KIT_RIVER), tall enough to stand 0.65 to 1.2 m out of it (check 341).
 The land behind terrace walls is raised to the wall's top, and behind rock and retaining faces to the face's top
 (tools/edges/shape_land.mjs; it keeps the old bake as height_near_base.f32 and the plan is always made from the base, so
 shaping never feeds back). Only raised, only from 5.7 m behind the line (check in test/terrain.mjs).
@@ -74,7 +75,8 @@ shaping never feeds back). Only raised, only from 5.7 m behind the line (check i
   Each fixes at load the most pixels per CSS pixel, the shadow map, MSAA, cloud steps, ambient occlusion, sun shafts
   and (Low) 1024 textures. Trees, houses and edges are the same in every setting: the resolution drops first.
 - While driving, the resolution moves between the setting's lowest and highest share to hold 60 fps: down 10 % after
-  a second of long frames, up 5 % after four seconds with room; a single hitch never moves it. ?adapt=off fixes it.
+  a second of long frames, up 5 % after 20 s with room, or as a trial after a minute on target (a 60 Hz screen never shows room), back at once if it
+  is too much; a single hitch never moves it. ?adapt=off fixes it.
   The fps line shows the setting and the resolution.
 - The laptop check (60 fps on High at the worst spot) has to be done on his laptop: the cloud machine has no
   graphics card to time it.

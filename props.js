@@ -60,11 +60,15 @@ function groundZ(q, x, y) {
 // Returns { items: [...], poles: [...], wires: [...], signs: [...], washing: [...] }
 //   item { id, kind, x, y, z (foot, m above sea level), yaw, s (scale), reach (can the car meet it), circles: [{x, y, r}], mass, e }
 export function placeProps(track, plan, kit, seed = 5) {
-  const P = track.points, n = P.length, R = rng(seed);
+  const P = track.points, n = P.length, R = rng(seed), R1 = R;
   const K = PROPS.kinds, items = [], poles = [], wires = [], signs = [], washing = [];
   const kitVar = {}; for (const v of kit.variants) kitVar[v.id] = v;
   const houses = plan.houses;
-  let hint = 0, nextPole = { 1: 0, [-1]: 0 };
+  let hint = 0; const nextPole = { 1: 0, [-1]: 0 }, first = {}, late = [];
+  // How far along the city a house stands, from the first house on its side. The city runs over the start of the lap, where the
+  // distance s starts again at 0: counted in s, no house after that line ever got a pole (Dec 22). What stands past it is
+  // drawn from dice of its own (R2), so everything that stood before stays exactly as it was.
+  const R2 = rng(seed + 100), along = (h) => ((h.s - (first[h.side] ??= h.s)) % track.length + track.length) % track.length;
   // the stretch with the deepest yards in the core: the potters' street
   // a grid of the road's points: a prop must stand past every road's verge, and (if the car can reach it) inside
   // that road's wall line on its side (in the yard, not in the house)
@@ -139,10 +143,11 @@ export function placeProps(track, plan, kit, seed = 5) {
     // Dec 21 (his drive: poles standing inside the houses): a pole stood 8 cm inside the front, through the projecting
     // windows and the eaves. Now it stands at the corner between two houses, its foot 14 cm out on the step, and never
     // taller than the eaves above it (they reach about a metre out over the street)
-    if (yard < 0.05 && h.s >= nextPole[side]) {
-      const p = at((R() < 0.5 ? -1 : 1) * (hw - 0.12), 0.14), eave = (v.height || 9) - 0.4;
-      poles.push({ x: p.x, y: p.y, z: h.base, h: Math.min(PROPS.pole.height * (0.92 + R() * 0.16), eave), side, s: h.s });
-      nextPole[side] = h.s + PROPS.pole.every[0] + R() * (PROPS.pole.every[1] - PROPS.pole.every[0]);
+    const u0 = along(h), past = h.s < first[side], D = past ? R2 : R;
+    if (yard < 0.05 && u0 >= nextPole[side]) {
+      const p = at((D() < 0.5 ? -1 : 1) * (hw - 0.12), 0.14), eave = (v.height || 9) - 0.4;
+      (past ? late : poles).push({ x: p.x, y: p.y, z: h.base, h: Math.min(PROPS.pole.height * (0.92 + D() * 0.16), eave), side, s: h.s, u: u0, past });
+      nextPole[side] = u0 + PROPS.pole.every[0] + D() * (PROPS.pole.every[1] - PROPS.pole.every[0]);
     }
     // a shop sign over a shop front; washing on a flat roof
     if (v.ground !== 'door' && R() < PROPS.sign.share) {
@@ -157,10 +162,11 @@ export function placeProps(track, plan, kit, seed = 5) {
   }
   // cables: from each pole to the next on the same side (several, at their own heights and sags), and from the pole
   // down to the houses either side; a few across the street
+  poles.push(...late);
   for (const side of [1, -1]) {
-    const ps = poles.filter((p) => p.side === side).sort((a, b) => a.s - b.s);
+    const ps = poles.filter((p) => p.side === side).sort((a, b) => a.u - b.u);
     for (let k = 0; k + 1 < ps.length; k++) {
-      const a = ps[k], b = ps[k + 1], span = Math.hypot(b.x - a.x, b.y - a.y);
+      const a = ps[k], b = ps[k + 1], R = b.past ? R2 : R1, span = Math.hypot(b.x - a.x, b.y - a.y);
       if (span > 60) continue;
       const nw = PROPS.pole.wires[0] + Math.floor(R() * (PROPS.pole.wires[1] - PROPS.pole.wires[0] + 1));
       for (let w = 0; w < nw; w++) {
@@ -175,7 +181,7 @@ export function placeProps(track, plan, kit, seed = 5) {
     }
   }
   for (const a of poles.filter((p) => p.side === 1)) {   // across the street, now and then, to a pole on the other side
-    if (R() > 0.35) continue;
+    if ((a.past ? R2 : R)() > 0.35) continue;
     let best = null, bd = 30;
     for (const b of poles) if (b.side === -1) { const d = Math.hypot(b.x - a.x, b.y - a.y); if (d < bd) { bd = d; best = b; } }
     if (best) wires.push({ a: [a.x, a.y, a.z + a.h - 0.4], b: [best.x, best.y, best.z + best.h - 0.5], sag: bd * 0.02 + 0.2, r: 0.009, across: true });

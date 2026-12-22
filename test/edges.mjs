@@ -147,7 +147,9 @@ function drive(i, sgn, ang, kmh, secs, input = { throttle: 0.3, brake: 0, steer:
   const fs = await import('node:fs');
   const { placeKit, KIT } = await import('../edgekit.js');
   const rocks = JSON.parse(fs.readFileSync(new URL('../edges/rocks/rocks.json', import.meta.url))).rocks;
-  const pieces = placeKit(track, rocks, ground.height), stones = pieces.filter((p) => rocks[p.model].kind === 'boulder');
+  const { makeWaterway } = await import('../waterway.js');
+  const way = makeWaterway(track), top = (p) => p.z + rocks[p.model].size[2] * p.sz;
+  const pieces = placeKit(track, rocks, ground.height, way.waterOver), stones = pieces.filter((p) => rocks[p.model].kind === 'boulder');
   let uncovered = 0, need = 0, inFront = 0;
   const bySide = { 1: [], [-1]: [] };
   for (const p of stones) bySide[p.side].push(p);
@@ -173,11 +175,17 @@ function drive(i, sgn, ang, kmh, secs, input = { throttle: 0.3, brake: 0, steer:
       const drawn = (side > 0 ? rp.left : rp.right)[i], [x, y] = at(q, side * wallOf(q, side));
       const near = (L, r) => L.some((p) => Math.hypot(p.x - x, p.y - y) < r);
       const ok = (PROFILES[drawn] && drawn !== 'bridge') || drawn === 'fence' || isRockWall(q, side)
-        || near(bySide[side], 2.5) || near(rows, 4.0);
+        || near(bySide[side].filter((p) => !(top(p) < (way.waterOver(p.x, p.y) ?? -1e9) + 0.3)), 2.5)      // (Dec 22: a stone under water is no sight) || near(rows, 4.0);
       if (!ok) bad.push(`${Math.round(q.s)}${side > 0 ? 'L' : 'R'} ${drawn}`);
     }
     check('no invisible wall: something you can see stands on every metre of the boundary', bad.length === 0,
       `${bad.length} spots with nothing on the line${bad.length ? ': ' + bad.slice(0, 8).join(', ') : ''}`);
+  }
+  // 341. (Dec 22) the line across the river: every stone stands well out of the water, and no gap between two would take a car
+  {
+    const R = stones.filter((p) => p.river), low = Math.min(...R.map((p) => top(p) - way.waterOver(p.x, p.y))); let wide = 0;
+    for (const side of [1, -1]) { const r = R.filter((p) => p.side === side); for (let k = 1; k < r.length; k++) wide = Math.max(wide, Math.hypot(r[k].x - r[k - 1].x, r[k].y - r[k - 1].y)); }
+    check('the stones across the river stand out of the water, close together', R.length >= 16 && low > 0.4 && wide < 3.4, `${R.length} stones, the lowest ${low.toFixed(2)} m over the water, middles at most ${wide.toFixed(1)} m apart`);
   }
   check('a stone on every metre of the boulder lines', uncovered <= need * 0.01 && inFront === 0, `${stones.length} stones, ${uncovered} of ${need} spots without one, ${inFront} standing in front of the line`);
 }

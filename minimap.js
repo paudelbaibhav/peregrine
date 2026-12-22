@@ -62,7 +62,8 @@ export function createMiniMap(track, startAt) {
   const width = P.reduce((t, p) => t + p.width, 0) / n;      // the road's average width, metres
   const start = P[Math.min(n - 1, Math.round(startAt))];
 
-  let on = localStorage.getItem('peregrine.minimap') !== 'off', range = MAP.near;
+  let on = true, range = MAP.near;
+  try { on = localStorage.getItem('peregrine.minimap') !== 'off'; } catch { /* storage blocked */ }
   canvas.style.display = on ? '' : 'none';
 
   function draw(car, s, dt) {
@@ -114,7 +115,7 @@ export function createMiniMap(track, startAt) {
   function toggle() {
     on = !on;
     canvas.style.display = on ? '' : 'none';
-    localStorage.setItem('peregrine.minimap', on ? 'on' : 'off');
+    try { localStorage.setItem('peregrine.minimap', on ? 'on' : 'off'); } catch { /* storage blocked */ }
     return on;
   }
   return { draw, toggle, get on() { return on; }, canvas };

@@ -427,6 +427,9 @@ export function createPost(renderer, { light } = {}) {
     car = model;
     WHEELS.forEach((tag, i) => { wheelNodes[i] = model.getObjectByName(`Wheel_${tag}_Spin`) || null; });
     model.traverse((o) => {
+      // glass is not part of the mask (Dec 22): the mask said "car" for the road seen through the windscreen, so in first person
+      // the road was smoothed and blurred as if it moved with the car. What is behind the glass speaks for itself.
+      if (seeThrough(o)) return;
       o.layers.enable(5);
       if (!o.isMesh) return;
       let id = 0;
@@ -552,6 +555,9 @@ export function createPost(renderer, { light } = {}) {
 }
 
 // leaves, grass and signs: smooth their cut-out edges with the picture's MSAA
+// a mesh you look through: glass, lamp lenses
+export const seeThrough = (o) => !!o.isMesh && [].concat(o.material).every((m) => m.transparent);
+
 export function useAlphaToCoverage(scene) {
   scene.traverse((o) => {
     if (!o.material) return;

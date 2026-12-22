@@ -319,6 +319,7 @@ car's spin on every knock (not physics) is gone. Case 63 (walls hold) and 81 (a 
 315. **Scraping a wall at full throttle never beats the open road** (his case: 120 km/h at 8 deg, then flat out along the wall): the hit costs speed, friction takes 0.5 x how hard the car presses (crash models use 0.15, steel on steel 0.42-0.57), so a light scrape costs little, as in real life (his call Dec 20: keep real friction)
 316. **Up on two wheels: less grip**: the two tyres still down carry the whole car, twice their load, so they grip less by the tyres' own load sensitivity
 317. **The ghost after R is see-through** (pulsing between a quarter and half seen), not switched on and off (drawn only, main.js)
+318. **Put on the start line after a roll**: Enter for a timed lap (or the benchmark) stands the car on its wheels, and it drives off; the clock runs from GO and never starts again in a run, so a wait, a roll back or a run-up counts (test/crash.mjs, test/laps.mjs)
 
 ## The land is the edge: boundaries and driving on the real land (test/edges.mjs), Dec 21 2026 (numbered from 330)
 
@@ -341,6 +342,7 @@ still stands.
 337. **The land's own slope pulls a parked car downhill**
 338. **The open land is slower than the road**: the same full throttle gains less speed on it
 339. **Every metre of a boulder line has a stone on it**: a stone on each spot of the boulder, forest-edge and river-bank lines, none standing in front of the line where the car meets it (test/edges.mjs)
+341. **The line across the river is stones you see**: every one stands well out of the water, the next close enough that no car fits between (test/edges.mjs)
 
 ## The water at the crossing: waterfall, half-drowned bridge, pond (test/water.mjs, test/terrain.mjs), Dec 21 2026 (numbered from 350)
 

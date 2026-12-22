@@ -97,6 +97,15 @@ const { rim } = fw, { H, NA, NR, S } = rim;
   const C = makeAdapter(P, { dpr: 2 }); for (let k = 0; k < 600; k++) C.tick(k % 60 === 0 ? 90 : 14);
   check('one long frame now and then does not drop the resolution', C.st.changes === 0, `a 90 ms hitch once a second among 14 ms frames: ${C.st.changes} changes`);
 }
+// 5b. (Dec 22) a 60 Hz screen never shows frames shorter than 16.7 ms: after a slow spell the resolution still comes back; and
+// where the higher step is too much, a trial goes straight back to where it was, and trials get rarer
+{
+  const P = QUALITY.high, run = (A, sec, ms) => { let t = 0; while (t < sec) { const m = typeof ms === 'function' ? ms(A.st.scale) : ms; A.tick(m); t += m / 1000; } };
+  const A = makeAdapter(P, { dpr: 2 }); run(A, 40, 33.3); const low = A.st.scale; run(A, 900, 1000 / 60); const back = A.st.scale;
+  const B = makeAdapter(P, { dpr: 2 }), card = (s) => (s > 0.81 ? 25 : 1000 / 60); run(B, 120, card); const c0 = B.st.changes, s0 = B.st.scale; let under = 1; run(B, 3600, (s) => { under = Math.min(under, s); return card(s); });
+  check('on a 60 Hz screen the resolution comes back after a slow spell', low < 0.71 && back === P.scale[1], `${Math.round(low * 100)} % after 40 slow seconds, ${Math.round(back * 100)} % after 15 min at a steady 60`);
+  check('a trial that is too much goes back where it was, and trials get rarer', under >= s0 - 1e-6 && B.st.scale <= 0.86 && B.st.changes - c0 <= 14, `an hour on a card that holds 80 %: from ${Math.round(s0 * 100)} %, never under ${Math.round(under * 100)} %, ${B.st.changes - c0} changes`);
+}
 // 6. the four settings: more pixels, shadows and cloud steps going up; the scenery is not a setting at all
 {
   const up = (k) => ORDER.every((n, i) => i === 0 || QUALITY[n][k] >= QUALITY[ORDER[i - 1]][k]);

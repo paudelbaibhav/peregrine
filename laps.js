@@ -18,7 +18,7 @@ export function stepLaps(lp, s, dt) {
   if (lp.countdown > 0) {                                      // 3, 2, 1: the car is held at the line
     lp.countdown -= dt;
     if (lp.countdown > 1e-9) return 'count';
-    lp.countdown = 0; lp.running = true; lp.t = 0; lp.next = 0; lp.valid = true; lp.u = past(lp, s);
+    lp.countdown = 0; lp.running = true; lp.t = 0; lp.next = 0; lp.u = past(lp, s);
     return 'go';                                               // the clock starts exactly now
   }
   const u = past(lp, s), was = lp.u;
@@ -27,11 +27,10 @@ export function stepLaps(lp, s, dt) {
   if (was == null) return null;
   const forward = was > lp.L - LAPS.near && u < LAPS.near;     // crossed the line going the right way
   const back = was < LAPS.near && u > lp.L - LAPS.near;        // crossed it backwards
-  if (back) { lp.next = 0; lp.valid = false; return null; }    // this lap no longer counts
+  if (back) { lp.next = 0; return null; }                      // behind the line again: the whole loop is still to drive
   if (lp.next < lp.cps.length && was < lp.cps[lp.next] && u >= lp.cps[lp.next] && u - was < LAPS.near) lp.next++;
   if (!forward) return null;
-  let done = null;
-  if (lp.running && lp.valid !== false && lp.next === lp.cps.length) {
+  if (lp.running && lp.next === lp.cps.length) {
     const time = lp.t;                                          // exact to one physics step (1/240 s)
     lp.last = time; lp.laps++;
     lp.newBest = lp.best == null || time < lp.best;
@@ -39,11 +38,13 @@ export function stepLaps(lp, s, dt) {
     lp.mode = false; lp.running = false; lp.t = 0;             // one lap is one run: Enter for another
     return 'lap';
   }
-  lp.running = true; lp.t = 0; lp.next = 0; lp.valid = true;  // (a flying start: the lap starts at the line)
-  return done;
+  // A clock that runs keeps running (Dec 22): the car stands on a slight uphill and rolls back a hair after GO, and crossing the
+  // line again used to start the clock anew, so waiting cost nothing and reversing back gave a flying start.
+  if (!lp.running) { lp.running = true; lp.t = 0; lp.next = 0; }  // (no countdown before it: the lap starts at the line)
+  return null;
 }
 // Enter while in time lap mode: the mode ends (the running lap is dropped; best and last stay)
-export function cancelLaps(lp) { lp.countdown = 0; lp.mode = false; lp.running = false; lp.t = 0; lp.next = 0; lp.valid = true; lp.u = null; }
+export function cancelLaps(lp) { lp.countdown = 0; lp.mode = false; lp.running = false; lp.t = 0; lp.next = 0; lp.u = null; }
 
 export function fmtLap(t) {
   if (t == null) return '--:--.---';
@@ -51,7 +52,7 @@ export function fmtLap(t) {
   return `${m}:${s < 10 ? '0' : ''}${s.toFixed(3)}`;
 }
 // Enter: a standing start at the line: 3, 2, 1 with the car held, then the clock starts on GO
-export function startLaps(lp) { lp.mode = true; lp.running = false; lp.t = 0; lp.next = 0; lp.valid = true; lp.u = 0; lp.countdown = LAPS.countdown; }
+export function startLaps(lp) { lp.mode = true; lp.running = false; lp.t = 0; lp.next = 0; lp.u = 0; lp.countdown = LAPS.countdown; }
 // true while the car must stay still (the countdown)
 export const holding = (lp) => lp.mode && lp.countdown > 0;
 
