@@ -5,7 +5,7 @@
 import { setup } from './env.mjs';
 const Q = process.argv[2] || 'high', extra = process.argv[3] || '', G = globalThis; let vt = 1000, fails = 0; const real = performance.now.bind(performance), t0 = real();
 const check = (name, ok, detail = '') => { if (!ok) fails++; out(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ': ' + detail : ''}`); }, out = console.log.bind(console); console.log = () => {};
-const errors = []; process.on('unhandledRejection', (e) => errors.push(e)); process.on('uncaughtException', (e) => errors.push(e)); const ce = console.error; console.error = (...a) => { errors.push(a.join(' ')); ce(...a); };
+const errors = []; process.on('unhandledRejection', (e) => errors.push(e)); process.on('uncaughtException', (e) => errors.push(e)); let overs = 0; const cw = console.warn; console.warn = (...a) => { if (/Trying to use \d+ texture units/.test(a.join(' '))) overs++; else cw(...a); }; const ce = console.error; console.error = (...a) => { errors.push(a.join(' ')); ce(...a); };
 setup({ query: `?adapt=off&q=${Q}${extra ? '&' + extra : ''}`, w: 1424, h: 695 });
 const on = { capture: {}, bubble: {} }, kept = {}; let pads = [], reloads = 0;
 G.addEventListener = (t, f, o) => ((o === true || (o && o.capture) ? on.capture : on.bubble)[t] ||= []).push(f); G.KeyboardEvent = class { constructor(type, o) { Object.assign(this, { type }, o); } };
@@ -40,5 +40,7 @@ pads = [pad()]; run(3); pads = [pad({ v: { 7: 1 }, axes: [0.4, 0, 0, 0] })]; run
 for (let b = 0; b < 16; b++) if (b !== 9) { pads = [pad({ on: [b] })]; run(3); pads = [pad()]; run(3); } check('every button does its thing', !errors.length && fine() && g.menu.driving); pads = [pad({ on: [9] })]; run(2); pads = [pad()]; run(2); const p1 = g.menu.paused; pads = [pad({ on: [1] })]; run(2); pads = [pad()]; run(3); check('its menu button pauses, B leads back, and B changes no gear by it', p1 && g.menu.driving);
 pads = []; run(3); check('pulled out, the game waits', g.menu.paused); while (g.menu.paused) tap('Escape');
 if (g.bench) { tap('KeyL'); run(30); const ran = g.bench.on; tap('KeyL'); run(5); check('the benchmark lap starts and stops', ran && !g.bench.on && fine()); }
+{ g.renderer.compile(g.scene, g.camera); const most = g.renderer.getContext().S.progs.reduce((m, p) => Math.max(m, p.pictures), 0);   // (a graphics card on Windows draws nothing of a material with more than 16)
+  check('no material asks for more than 16 pictures', most > 8 && most <= 16 && !overs, `${most} at most${overs ? `, but three.js counted past 16 ${overs} times` : ''}`); }
 place(g.track.length * 0.5, 30); run(5); check('no fault in all of it', !errors.length, errors.length ? String(errors[0] && errors[0].stack || errors[0]).slice(0, 600) : `${((real() - t0) / 1000).toFixed(0)} s`);
 void later; void reloads; void hit; process.exit(fails ? 1 : 0);

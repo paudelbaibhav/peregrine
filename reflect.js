@@ -52,6 +52,9 @@ function captureWith(renderer, scene, skyK, hide, fn) {
 }
 
 export function createReflections({ renderer, scene, light }) {
+  // The blur for rough paint is made here, once the picture is taken. Left to three.js it is made in the middle of drawing the first car part, and its count
+  // of pictures in use then starts from whatever was drawn before: past the 16 a Windows graphics card allows, though no material asks for more than 15.
+  const rough = new THREE.PMREMGenerator(renderer), blurred = (rt) => { rt.soft = rough.fromCubemap(rt.texture, rt.soft || null); return rt.soft.texture; };
   let skip = [], cheap = { hide: [], show: [], far: [], range: null, ahead: null };
   // ---------- the car
   const carRT = new THREE.WebGLCubeRenderTarget(REFLECT.carSize, { type: THREE.HalfFloatType, generateMipmaps: false });
@@ -70,8 +73,8 @@ export function createReflections({ renderer, scene, light }) {
   scene.add(carCam);
   let car = null, face = 0, primed = false;
   function attachCar(model) {
-    car = model;
-    model.traverse((o) => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) ownEnv(m, carRT.texture); });
+    car = model; const soft = carRT.soft ? carRT.soft.texture : blurred(carRT);
+    model.traverse((o) => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) ownEnv(m, soft); });
   }
   function updateCar() {
     if (!car) return;
@@ -79,7 +82,7 @@ export function createReflections({ renderer, scene, light }) {
     carCam.updateMatrixWorld();
     for (const o of cheap.show) o.visible = true;
     captureWith(renderer, scene, light.LOOK.skyLight, [car, ...skip, ...cheap.hide], () => {
-      if (!primed) { carCam.update(renderer, scene); primed = true; return; }
+      if (!primed) { carCam.update(renderer, scene); primed = true; blurred(carRT); return; }
       if (carCam.coordinateSystem !== renderer.coordinateSystem) { carCam.coordinateSystem = renderer.coordinateSystem; carCam.updateCoordinateSystem(); }
       const prev = renderer.getRenderTarget();
       for (let n = 0; n < REFLECT.carFaces; n++) {      // sides redrawn a frame (?carfaces=6: all, every frame)
@@ -89,7 +92,7 @@ export function createReflections({ renderer, scene, light }) {
         face = (face + 1) % 6;
       }
       renderer.setRenderTarget(prev);
-      carRT.texture.needsPMREMUpdate = true;
+      blurred(carRT);
     });
     for (const o of cheap.show) o.visible = false;
   }
@@ -110,7 +113,7 @@ export function createReflections({ renderer, scene, light }) {
     waterRT = new THREE.WebGLCubeRenderTarget(REFLECT.waterSize, { type: THREE.HalfFloatType, generateMipmaps: false });
     waterCam = new THREE.CubeCamera(0.3, 5000, waterRT);
     waterCam.position.copy(at); scene.add(waterCam);
-    ownEnv(material, waterRT.texture, { WL_NO_SSAO: '' });
+    ownEnv(material, blurred(waterRT), { WL_NO_SSAO: '' });
     captureWater();
   }
   // coming back to the river: its picture taken anew from REFLECT.waterFrom m away, one side a frame, as light as the car's
@@ -127,7 +130,7 @@ export function createReflections({ renderer, scene, light }) {
       for (const o of off) o.visible = true;
     });
     for (const o of cheap.show) o.visible = false;
-    if (++side === 6) waterRT.texture.needsPMREMUpdate = true;
+    if (++side === 6) blurred(waterRT);
   }
   function captureWater(before = null) {
     if (!waterCam) return;
@@ -135,7 +138,7 @@ export function createReflections({ renderer, scene, light }) {
     const water = waterMat ? scene.children.filter((o) => o.material === waterMat) : [];
     if (light.sky) light.sky.position.copy(waterAt), light.sky.updateMatrixWorld();
     if (before) before(waterAt);
-    captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => waterCam.update(renderer, scene));
+    captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => { waterCam.update(renderer, scene); blurred(waterRT); });
   }
   return { attachCar, updateCar, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT };
 }

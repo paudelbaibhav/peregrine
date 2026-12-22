@@ -99,6 +99,9 @@ const pad = (o = {}) => ({ index: 0, connected: true, axes: o.axes || [0, 0, 0, 
   check('the camera goes round the car, never under the road nor out of sight of it', ahead[0] > 6 && top.pitch === ORBIT.high && top.dist === ORBIT.far && o.pitch === ORBIT.low && o.dist === ORBIT.near && o.fov === ORBIT.fov[0], `${o.pitch} to ${top.pitch} degrees up, ${o.dist} to ${top.dist} m`);
   const b = createOrbit(), wall = orbitView(b, car, 0.016, () => 0.5), then = orbitView(b, car, 0.016, () => 1), aside = orbitView(createOrbit({ yaw: 180, aside: 0.3 }), car, 0.016), rx = Math.sin(car.yaw), ry = -Math.cos(car.yaw);
   check('a wall in the way brings it in at once, and it goes back out gently', Math.abs(away(wall) - 3.2) < 0.01 && away(then) > 3.2 && away(then) < 3.6, `${away(wall).toFixed(1)} m, then ${away(then).toFixed(2)} m`);
+  { const f = createOrbit({ aside: 0.3, fit: { long: 4.72, wide: 1.83, share: 0.56 } }), asp = 1424 / 695; let left = 9, right = -9; for (let y = 0; y < 360; y += 5) { f.yaw = y; const v = orbitView(f, car, 0.016, () => 1, asp), a = car.yaw, lx = v.look.x - v.pos.x, ly = v.look.y - v.pos.y, l = Math.hypot(lx, ly);
+      for (const [u, w] of [[2.36, 0.915], [2.36, -0.915], [-2.36, 0.915], [-2.36, -0.915]]) { const X = car.x + u * Math.cos(a) - w * Math.sin(a) - v.pos.x, Y = car.y + u * Math.sin(a) + w * Math.cos(a) - v.pos.y, at = ((X * ly - Y * lx) / (X * lx + Y * ly)) / Math.tan(f.fov * Math.PI / 360) / asp; left = Math.min(left, at); right = Math.max(right, at); } }
+    check('the whole car fits beside the menu, whichever side it shows', left > -0.26 && right < 1, `from ${((left + 1) * 50).toFixed(0)}% to ${((right + 1) * 50).toFixed(0)}% of the picture's width`); }
   check('in the garage the car stands to the right of the menu', (aside.look.x - car.x) * rx + (aside.look.y - car.y) * ry < -0.5, 'seen from behind, the camera looks past its left side');
 }
 void IDLE; process.exit(fails ? 1 : 0);
