@@ -62,7 +62,9 @@ The main ones. Which file to reuse for what: section 3 of `docs/UPGRADE_MAP.md`.
 | `tools/shoot.mjs`, `tools/light_eye.py` | Real-browser snapshots on a machine with no graphics card, and the light eye that scores them. |
 | `index.html` | The page. |
 | `car_v3.glb` | The first car's model, from open-blend-eye. Not loaded in the game. |
-| `sabre_wrs_v1.glb` | The game's car, the Sabre WRS: a WRX-inspired AWD sedan with our own design (`tools/car_sabre/`). |
+| `sabre_wrs_v2.glb` | The game's car, the Sabre WRS, with its cabin (`tools/car_sabre2/`). |
+| `carlive.js`, `carview.js` | What is alive in the car: steering wheel, lever, pedals, meters, screens, lamps, mirrors. |
+| `sabre_wrs_v1.glb` | The Sabre as it was until Dec 22 (`tools/car_sabre/`); not loaded any more. |
 | `test/all.mjs` | Runs every test below against one car file. |
 | `test/edge.mjs`, `test/physics_edge.mjs`, `test/lap.mjs`, `test/track.mjs` | Rough driving and controls; physics moves and simulation health; a robot driver lapping the track; the track and its ground (surfaces, hills, walls). |
 | `tools/snapshot.mjs` | `node tools/snapshot.mjs out/`: pictures of the grey shapes without a browser (a small software renderer drawing the same geometry; no shadows). |

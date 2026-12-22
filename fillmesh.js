@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { packedArrays } from './texarray.js';
 import { makeFillPlan, fillLookup } from './fill.js';
 import { riverPath, BASE } from './trackmesh.js';
+import { windUniforms, WIND_GLSL } from './wind.js';
 
 // the array: [file, tile m]
 export const FILL_TEX = [
@@ -35,11 +36,14 @@ const fhash = (a, b) => { let h = Math.imul((a * 1000) | 0, 0x27d4eb2d) ^ Math.i
 
 // ---------------------------------------------------------------- shapes
 class Builder {
-  constructor() { this.pos = []; this.nrm = []; this.lay = []; this.tint = []; }
+  constructor() { this.pos = []; this.nrm = []; this.lay = []; this.tint = []; this.free = []; this.cloth = null; }
+  // cloth (Dec 22): while `cloth` is set, every corner's say in the wind: how many metres it hangs below what holds it
+  // (0 = held), or below zero for a roof cloth: how much of the billow it takes (-1 = its middle). null: solid, never moves
+  hang(cloth, f) { this.cloth = cloth; f(); this.cloth = null; }
   tri(a, b, c, layer, tint) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    for (const p of [a, b, c]) { this.pos.push(...p); this.nrm.push(nx, ny, nz); this.lay.push(layer); this.tint.push(...tint); }
+    for (const p of [a, b, c]) { this.pos.push(...p); this.nrm.push(nx, ny, nz); this.lay.push(layer); this.tint.push(...tint); this.free.push(this.cloth ? this.cloth(p) : 0); }
   }
   quad(a, b, c, d, layer, tint) { this.tri(a, b, c, layer, tint); this.tri(a, c, d, layer, tint); }
   // a box from (x0, y0, z0) to (x1, y1, z1), every face outward
@@ -229,7 +233,10 @@ function flagLine(b, a, c, sag, seed) {
     const hgt = 0.26 + 0.04 * fhash(seed, k), sway = (fhash(k, seed) - 0.5) * 0.08;
     const tint = FLAGS[k % 5].map((v) => v * (0.8 + 0.25 * fhash(seed + 1, k)));   // faded unevenly by the sun
     const q0 = [p0[0], p0[1] - hgt, p0[2] + sway], q1 = [p1[0], p1[1] - hgt, p1[2] + sway];
-    b.quad(p0, p1, q1, q0, L.plaster, tint); b.quad(q0, q1, p1, p0, L.plaster, tint);
+    const m0 = [(p0[0] + q0[0]) / 2, (p0[1] + q0[1]) / 2, (p0[2] + q0[2]) / 2], m1 = [(p1[0] + q1[0]) / 2, (p1[1] + q1[1]) / 2, (p1[2] + q1[2]) / 2];
+    b.hang((v) => v === q0 || v === q1 ? hgt : v === m0 || v === m1 ? hgt / 2 : 0, () => {
+      for (const [u0, u1, w1, w0] of [[p0, p1, m1, m0], [m0, m1, q1, q0]]) { b.quad(u0, u1, w1, w0, L.plaster, tint); b.quad(w0, w1, u1, u0, L.plaster, tint); }
+    });
   }
   // the cord
   for (let k = 0; k < n; k++) { const p0 = pt(k / n), p1 = pt((k + 1) / n); b.quad([p0[0], p0[1] - 0.012, p0[2]], [p1[0], p1[1] - 0.012, p1[2]], [p1[0], p1[1] + 0.012, p1[2]], [p0[0], p0[1] + 0.012, p0[2]], L.dark, T.none); }
@@ -245,10 +252,14 @@ function stall(b, p, down) {
   for (let i = 0; i < N; i++) {
     const x0 = -W - 0.25 + (2 * W + 0.5) * i / N, x1 = -W - 0.25 + (2 * W + 0.5) * (i + 1) / N, sg = (u) => 0.12 * Math.sin(Math.PI * u);
     const u0 = i / N, u1 = (i + 1) / N;
-    const a = [x0, Hb + 0.05 - sg(u0), D0 - 0.3], c = [x1, Hb + 0.05 - sg(u1), D0 - 0.3], d = [x1, Hf + 0.05 - sg(u1), D1 + 0.35], e = [x0, Hf + 0.05 - sg(u0), D1 + 0.35];
-    b.quad(a, e, d, c, L.plaster, cloth); b.quad(c, d, e, a, L.plaster, cloth.map((x) => x * 0.6));
-    const f0 = [x0, Hf + 0.05 - sg(u0), D1 + 0.35], f1 = [x1, Hf + 0.05 - sg(u1), D1 + 0.35];
-    b.quad([f0[0], f0[1] - 0.28, f0[2]], [f1[0], f1[1] - 0.28, f1[2]], f1, f0, L.plaster, cloth); b.quad(f0, f1, [f1[0], f1[1] - 0.28, f1[2]], [f0[0], f0[1] - 0.28, f0[2]], L.plaster, cloth);
+    // the cloth in 4 rows from back to front: held along the poles' two edges, free to billow between them
+    const back = D0 - 0.3, front = D1 + 0.35, at = (x, u, v) => [x, Hb + (Hf - Hb) * v + 0.05 - sg(u), back + (front - back) * v];
+    b.hang((p) => -Math.sin(Math.PI * Math.min(1, Math.max(0, (p[2] - back) / (front - back)))), () => {
+      for (let j = 0; j < 4; j++) { const v0 = j / 4, v1 = (j + 1) / 4, a = at(x0, u0, v0), e = at(x0, u0, v1), d = at(x1, u1, v1), c = at(x1, u1, v0); b.quad(a, e, d, c, L.plaster, cloth); b.quad(c, d, e, a, L.plaster, cloth.map((x) => x * 0.6)); }
+    });
+    const f0 = [x0, Hf + 0.05 - sg(u0), D1 + 0.35], f1 = [x1, Hf + 0.05 - sg(u1), D1 + 0.35], low = (f, h) => [f[0], f[1] - h, f[2]];
+    // the flap along the front hangs free
+    b.hang((p) => Math.max(0, (p[0] === x0 ? f0[1] : f1[1]) - p[1]), () => { for (const [h0, h1] of [[0, 0.14], [0.14, 0.28]]) { b.quad(low(f0, h1), low(f1, h1), low(f1, h0), low(f0, h0), L.plaster, cloth); b.quad(low(f0, h0), low(f1, h0), low(f1, h1), low(f0, h1), L.plaster, cloth); } });
   }
   b.box(-W, 0.3, D0 - 0.03, W, Hb, D0, L.plaster, cloth.map((x) => x * 0.75));                       // back cloth
   // the table: planks on trestles
@@ -260,7 +271,7 @@ function stall(b, p, down) {
     for (let x = -W + 0.35, k = 0; x < W - 0.35; x += 0.42, k++) for (let j = 0; j < 3 + (k % 3); j++)
       b.box(x - 0.17, 0.84 + j * 0.07, 0.05, x + 0.17, 0.9 + j * 0.07, 0.55, L.plaster, CLOTH[(k + j * 2) % CLOTH.length].map((c) => c * (0.7 + 0.4 * fhash(k, j))));
     for (let x = -W + 0.3, k = 0; x < W - 0.3; x += 0.28, k++) b.cyl(x, -0.75, 0, 0.11, 1.5 + 0.2 * fhash(k, 3), 8, L.plaster, CLOTH[(k + 3) % CLOTH.length]);
-    for (let x = -W + 0.4, k = 0; x < W - 0.4; x += 0.55, k++) { const c = CLOTH[(k + 1) % CLOTH.length]; b.quad([x - 0.2, 2.0, 0.6], [x + 0.2, 2.0, 0.6], [x + 0.2, 1.1, 0.6], [x - 0.2, 1.1, 0.6], L.plaster, c); b.quad([x - 0.2, 1.1, 0.6], [x + 0.2, 1.1, 0.6], [x + 0.2, 2.0, 0.6], [x - 0.2, 2.0, 0.6], L.plaster, c); }
+    for (let x = -W + 0.4, k = 0; x < W - 0.4; x += 0.55, k++) { const c = CLOTH[(k + 1) % CLOTH.length]; b.hang((p) => 2.0 - p[1], () => { for (let j = 0; j < 4; j++) { const y1 = 2.0 - j * 0.225, y0 = y1 - 0.225; b.quad([x - 0.2, y1, 0.6], [x + 0.2, y1, 0.6], [x + 0.2, y0, 0.6], [x - 0.2, y0, 0.6], L.plaster, c); b.quad([x - 0.2, y0, 0.6], [x + 0.2, y0, 0.6], [x + 0.2, y1, 0.6], [x - 0.2, y1, 0.6], L.plaster, c); } }); }
   } else if (v === 3) {                            // pots and baskets: clay pots on the table and the ground, doko baskets
     for (let x = -W + 0.35, k = 0; x < W - 0.3; x += 0.45, k++) b.dome(x, 0.25 + 0.3 * (k % 2), 0.84, 0.17 + 0.05 * fhash(k, 1), 8, L.tiles, [0.95, 0.75, 0.6]);
     for (let x = -W + 0.4, k = 0; x < W - 0.3; x += 0.7, k++) b.cyl(x, 1.45, 0, 0.12, 0.7, 10, L.reed, T.none, { r1: 0.32, top: false });
@@ -372,7 +383,7 @@ export function buildPiece(b, p) {
     const wx = nz * fx - nx * fy, wy = nz * fy + nx * fx;
     b.nrm.push(wx, ny, -wy);
   }
-  b.lay.push(...sub.lay); b.tint.push(...sub.tint);
+  b.lay.push(...sub.lay); b.tint.push(...sub.tint); b.free.push(...sub.free);
 }
 
 // ---------------------------------------------------------------- the material
@@ -381,10 +392,27 @@ function fillMaterial(tex) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, windUniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aLayer; attribute vec3 aTint; varying vec3 vFkW; varying vec3 vFkN; flat varying float vFkL; varying vec3 vFkT;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvFkW = (modelMatrix * vec4(transformed, 1.0)).xyz; vFkN = normalize(mat3(modelMatrix) * objectNormal); vFkL = aLayer; vFkT = aTint;');
+      .replace('#include <common>', `#include <common>
+attribute float aLayer; attribute vec3 aTint; varying vec3 vFkW; varying vec3 vFkN; flat varying float vFkL; varying vec3 vFkT;
+attribute float aFree;
+${WIND_GLSL}
+// cloth in the shared wind: hanging pieces swing up about what holds them and ripple to their free edge, roof cloths billow
+vec3 fkCloth( vec3 p, inout vec3 n ) {
+  if ( aFree == 0.0 ) return p;
+  vec3 w = windAtW( ( modelMatrix * vec4( p, 1.0 ) ).xyz ); float t = uWindBase.w, sp = min( length( w ), 20.0 ), own = dot( p.xz, vec2( 0.37, 0.53 ) );
+  if ( aFree < 0.0 ) { p.y -= aFree * ( 0.045 * sin( t * 1.7 + own ) + 0.028 * sin( t * 4.1 + p.x * 1.9 + p.z * 1.3 ) + 0.018 * max( sp - 2.0, 0.0 ) * ( 1.0 + 0.5 * sin( t * 11.0 + p.x * 2.0 ) ) ); return p; }
+  float sgn = dot( n, vec3( 0.93, 0.21, 0.37 ) ) < 0.0 ? - 1.0 : 1.0; vec3 d = n * sgn;          // (both faces of the cloth move the same way)
+  float wn = clamp( dot( w, d ), - 25.0, 25.0 ), th = 1.2 * tanh( 0.11 * wn * ( 1.0 + 0.12 * abs( wn ) ) ) + 0.10 * sin( t * 1.1 + own ) + 0.05 * sin( t * 2.7 + own * 2.0 + p.x );
+  float amp = min( 0.075, 0.014 + 0.0065 * sp ) * min( aFree / 0.28, 1.6 ), ph = 21.0 * aFree - ( 7.0 + 1.4 * min( sp, 14.0 ) ) * t + dot( p.xz, vec2( 5.0, 6.3 ) );
+  p += d * ( aFree * sin( th ) + amp * sin( ph ) ); p.y += aFree * ( 1.0 - cos( th ) );
+  n = normalize( n * cos( th ) - vec3( 0.0, sin( th ) * sgn, 0.0 ) + vec3( 0.0, amp * 14.0 * cos( ph ) * sgn, 0.0 ) );
+  return p;
+}`)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( normal ); vec3 fkAt = fkCloth( position, objectNormal );')
+      .replace('#include <begin_vertex>', 'vec3 transformed = fkAt;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvFkW = (modelMatrix * vec4(position, 1.0)).xyz; vFkN = normalize(mat3(modelMatrix) * objectNormal); vFkL = aLayer; vFkT = aTint;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform highp sampler2DArray fkAlb, fkNrm, fkHao;
@@ -410,6 +438,15 @@ vec3 fkLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   };
   m.customProgramCacheKey = () => 'peregrine-fill';
   return m;
+}
+
+// the tables that sell fruit and vegetables, for the fruit that rolls off them (envfx_sim.js): the spot, the way the front
+// looks, the table's top (m above sea level) and the colours of what lies on it, as stall() lays it out
+export function fruitTables(pieces) {
+  return pieces.filter((p) => p.kind === 'stall' && p.variant < 2).map((p) => {
+    const cols = []; for (let x = -p.width / 2 + 0.38, k = 0; x < p.width / 2 - 0.3; x += 0.52, k++) for (const j of [0, 1]) { const i = (k * 2 + j + p.variant * 7) % PRODUCE.length; if ([0, 1, 2, 7].includes(i)) cols.push(PRODUCE[i].map((c) => c * 0.46)); }   // (what rolls well and reads as fruit at a glance: tomatoes, oranges, green ones, apples)
+    return { x: p.x, y: p.y, yaw: p.yaw, width: p.width, z: p.top + 0.3 + 0.86, cols };
+  }).filter((t) => t.cols.length);
 }
 
 // the plan only (for the trees, which load before the textures): call early
@@ -454,6 +491,7 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
     g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3));
     g.setAttribute('aLayer', new THREE.Float32BufferAttribute(b.lay, 1));
     g.setAttribute('aTint', new THREE.Float32BufferAttribute(b.tint, 3));
+    g.setAttribute('aFree', new THREE.Float32BufferAttribute(b.free, 1));
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, mat); mesh.name = `fill-${k}`; mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.userData.solid = true;

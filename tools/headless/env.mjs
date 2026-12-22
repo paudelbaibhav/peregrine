@@ -7,6 +7,7 @@ import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node
 register('./hooks.mjs', import.meta.url);
 export const ROOT = process.env.GAME || path.resolve(import.meta.dirname, '../..');
 const req = createRequire((process.env.GLENV || ROOT) + '/x.js'), createGL = req('gl'), napi = req('@napi-rs/canvas');
+globalThis.Path2D ??= napi.Path2D;   // (the car's map screen)
 const CACHE = '/tmp/imgcache'; fs.mkdirSync(CACHE, { recursive: true });
 let nd = 0;
 export function decode(buf) {
@@ -69,6 +70,8 @@ function makeGL(canvas, attrs) {
   gl.texSubImage2D = (...a) => { const src = a.length === 7 ? a[6] : a[8]; if (src && src.data && !ArrayBuffer.isView(src) || src instanceof Canvas) { const p = up(src); return raw(() => s2(a[0], a[1], a[2], a[3], p.width, p.height, 0x1908, 0x1401, p.data)); } return s2(...a); };
   // (this WebGL wants data where the browser's takes none: an empty 3D texture)
   const t3 = gl.texImage3D.bind(gl); gl.texImage3D = (...a) => { if (a.length === 10 && a[9] == null) { const n = a[3] * a[4] * a[5] * 4; a[9] = a[8] === 0x140B || a[8] === 0x1403 ? new Uint16Array(n) : a[8] === 0x1406 ? new Float32Array(n) : new Uint8Array(n); } return t3(...a); };
+  // (nor does it know the browser's way of sending only a part of an array)
+  const bs = gl.bufferSubData.bind(gl); gl.bufferSubData = (t, at, d, from, n) => bs(t, at, from === undefined ? d : d.subarray(from, n ? from + n : d.length));
   gl.getContextAttributes = () => ({ alpha: false, antialias: false, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
   gl.isContextLost = () => false;
   // a graphics card on Windows allows a material 16 pictures (this one 32): say 16, and refuse a material that asks for more

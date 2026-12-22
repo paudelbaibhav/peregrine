@@ -3,8 +3,11 @@
 // place every effect reads them. Nothing here is ever written back into the physics.
 import { makeSignals, readSignals } from '../vfxsignals.js';
 import { edgeOf, wallOf } from '../track.js';
+import { jungleAt } from '../vegplace.js';
 import { clamp, smooth } from './kit.js';
 import { SURFACE_LIST } from './ground.js';
+import { readControls } from './controls.js';
+import { lookAround, makeAround } from './around.js';
 
 // how hard each kind of road edge throws sound back, and what a hit on it sounds like (HIT_KINDS in ground.js)
 export const EDGE_SOUND = {
@@ -22,7 +25,7 @@ export function makePlaces(track, way = null) {
   const wall = P.map((p) => ((EDGE_SOUND[edgeOf(p, 1)] || [0])[0] + (EDGE_SOUND[edgeOf(p, -1)] || [0])[0]) / 2);
   for (let i = 0; i < n; i++) {
     let t = 0, w = 0, m = 0; for (let k = -60; k <= 60; k += 5) { const j = (i + k + n) % n; t += wood[j]; if (Math.abs(k) <= 20) { w += wall[j]; m++; } }
-    trees[i] = Math.min(1, 0.15 * (P[i].section === 'city' ? 0.4 : 1) + 0.9 * t / 25); room[i] = w / m;
+    trees[i] = Math.min(1, 0.15 * (P[i].section === 'city' ? 0.4 : 1) + 0.9 * Math.max(t / 25, jungleAt(P[i].s ?? i))); room[i] = w / m;
     high[i] = P[i].section === 'mountain' ? smooth(1312, 1356, P[i].h) : 0;
   }
   const temple = P.find((p) => p.turn && /Temple/.test(p.turn)) || null;
@@ -32,7 +35,7 @@ export function makePlaces(track, way = null) {
 
 export function makeHearing(spec) {
   return { spec, sig: makeSignals(), gear: 1, sinceHit: 9, lastHit: 0, hit: 0, hitKind: 'wall', hitPan: 0, touch: 0, steps: 0, bump: 0, zu: null, water: 0, body: false,
-    stalled: false, props: [], rpm: spec.idleRpm, scrape: 0, pigeon: [], birdT: 4, slide: [0, 0], rolled: 0, hitGap: 9 };
+    stalled: false, props: [], rpm: spec.idleRpm, scrape: 0, pigeon: [], birdT: 2, slide: [0, 0], rolled: 0, hitGap: 9 };
 }
 
 // after every physics step (240 a second): what hit what, so no knock is missed between two pictures
@@ -71,7 +74,8 @@ export function loadOf(car, input) {
 }
 const ratioOf = (spec, gear) => (gear === -1 ? spec.reverse : spec.gears[Math.max(0, gear - 1)]) * spec.finalDrive;
 
-// one picture's worth. env: { cam: { x, y, z, yaw }, inside, places, wind m/s (the shared wind at the camera), birds, pigeons, strings, planes, onRails }
+// one picture's worth. env: { cam: { x, y, z, yaw }, inside, places, wind m/s (the shared wind at the camera), birds, pigeons, strings, planes, onRails, cabin (carlive.js),
+// around: around.js' makeAround(), fx: { birds: list or () => list, events, fruit, kicked, trees, devils } from the living world }
 export function hear(h, car, st, input, env, dt) {
   const spec = h.spec, ev = [], g = st.ground || {}, track = env.track, P = track.points, i = st.loc ? st.loc.i : 0, q = P[i] || P[0];
   const sig = readSignals(h.sig, car, spec, input, g.grip ?? 1), v = Math.abs(car.vx), speed = sig.speed, L = env.places;
@@ -109,39 +113,36 @@ export function hear(h, car, st, input, env, dt) {
   // --- the place
   const cam = env.cam, city = st.section === 'city', W = L.way, pans = {};
   let fall = 0, stream = 0;
-  if (L.fall) { const d = Math.hypot(L.fall.x - cam.x, L.fall.y - cam.y); fall = 1.2 / (1 + Math.pow(d / 32, 1.35)); if (fall < 0.012) fall = 0; pans.fall = panTo(cam, L.fall.x, L.fall.y) * Math.min(1, d / 12); }
+  if (L.fall) { const d = Math.hypot(L.fall.x - cam.x, L.fall.y - cam.y); fall = 1.35 / (1 + Math.pow(d / 45, 1.45)); if (fall < 0.012) fall = 0; pans.fall = panTo(cam, L.fall.x, L.fall.y) * Math.min(1, d / 12); }
   if (W) {
     const at = W.frame.locate(cam.x, cam.y);
-    if (at) { const p = W.frame.at(at.u), d = Math.max(0, Math.abs(at.d) - 8); stream = 0.75 / (1 + Math.pow(d / 14, 1.5)); if (stream < 0.012) stream = 0; pans.stream = panTo(cam, p.x, p.y) * Math.min(1, d / 10); }
+    if (at) {                                              // (the real way there: the mountain road passes high above the outlet; and the pond is still)
+      const p = W.frame.at(at.u), D = W.W.pond, d = Math.max(0, Math.hypot(p.x - cam.x, p.y - cam.y, Math.max(0, cam.z - W.surface(at.u) - 3)) - 8), run = 1 - 0.75 * smooth(D.u0, D.u0 + 30, at.u) * (1 - smooth(D.u1 - 15, D.u1 + 5, at.u));
+      stream = run * Math.max(0, 0.83 / (1 + Math.pow(d / 14, 1.5)) - 0.08); pans.stream = panTo(cam, p.x, p.y) * Math.min(1, d / 10); }
   }
   let flag = 0; for (const s of env.strings || []) { const m = s.mid || (s.mid = s.pts[s.pts.length >> 1]), d = Math.hypot(m[0] - cam.x, m[1] - cam.y, (m[2] - cam.z) || 0), f = 1 / (1 + (d / 9) ** 2); if (f > flag) { flag = f; pans.flag = panTo(cam, m[0], m[1]); } }
-  let plane = 0; for (const p of env.planes || []) { const d = Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z), f = 0.9 / (1 + (d / 650) ** 1.6); if (f > plane) { plane = f; pans.plane = panTo(cam, p.x, p.y); } }
-  if (plane < 0.02) plane = 0;
   let temple = 0, templePan = 0; if (L.temple) { const d = Math.hypot(L.temple.x - cam.x, L.temple.y - cam.y); temple = 0.8 / (1 + d / 30); if (d > 260) temple = 0; templePan = panTo(cam, L.temple.x, L.temple.y); }
   const trees = L.trees[i], high = L.high[i];
   const place = city ? 'city' : stream > 0.12 || fall > 0.16 ? 'river' : trees > 0.45 ? 'forest' : st.section === 'river' ? 'river' : 'mountain';
-  // the birds you can see are the ones you hear: a far kite or crow calls from where it flies, pigeons clap as they go up
-  h.birdT -= dt;
-  if (h.birdT <= 0 && env.birds && env.birds.length) {
-    h.birdT = 5 + 9 * hash(h.n = (h.n || 0) + 1); let best = null, bd = 260;
-    for (const b of env.birds) { const d = Math.hypot(b.x - cam.x, b.y - cam.y, b.z - cam.z); if (d < bd) { bd = d; best = b; } }
-    if (best) ev.push({ type: 'bird', who: city ? 'crow' : 'kite', far: bd, pan: panTo(cam, best.x, best.y) });
-  }
   (env.pigeons || []).forEach((b, k) => {
-    if (b.state === 2 && h.pigeon[k] !== 2 && ev.length < 24) { const d = Math.hypot(b.x - cam.x, b.y - cam.y); if (d < 90) ev.push({ type: 'flap', near: 0.8 / (1 + d / 9), pan: panTo(cam, b.x, b.y) }); }
+    if (b.state === 2 && h.pigeon[k] !== 2 && ev.length < 24) { const d = Math.hypot(b.x - cam.x, b.y - cam.y); if (d < 90) ev.push({ type: 'flap', near: 0.8 / (1 + d / 9), pan: panTo(cam, b.x, b.y), kind: b.kind }); }
     h.pigeon[k] = b.state;
   });
+  const controls = readControls(h.controls ||= {}, env.cabin, input, dt, ev);
   const wl = Math.max(1, wallOf(q, 1) - (st.d || 0)), wr = Math.max(1, wallOf(q, -1) + (st.d || 0)), [el, er] = h.edge.map((k) => (EDGE_SOUND[k] || [0.1])[0]);
   const back = st.loc && Math.cos(cam.yaw - Math.atan2(st.loc.ty, st.loc.tx)) < 0;   // looking back along the lap: left and right change places
+  const world = { place, wind: env.wind, trees, high, stream, fall, flag, insects: clamp(0.25 + 0.6 * trees - 0.9 * high, 0, 1), plane: 0, planeRate: 1, pans, temple, templePan, speed };
+  const life = lookAround(env.around || NOWHERE(track), h, car, i, input, env, dt, ev, world, panTo);
   return {
     rpm: h.rpm, load, shaft, reverse: car.gear === -1 ? 1 : 0, inside: env.inside ? 1 : 0,
     ground: { v: speed * on, surface: Math.max(0, SURFACE_LIST.indexOf(st.surface)), slide: [h.slide[0], h.slide[1]], slideV: sv, press, water, scrape: h.scrape, scrapeV: speed, bump: bump * on,
       abs: input.brake > 0.7 && car.gear !== -1 && v > 3 && !car.rearLocked ? 0.6 : 0, gust: env.wind },
-    world: { place, wind: env.wind, trees, high, stream, fall, flag, insects: city ? 0 : clamp(0.25 + 0.6 * trees - 0.9 * high, 0, 1), plane, pans, temple, templePan, speed },
-    echo: { left: back ? er : el, right: back ? el : er, wallL: back ? wr : wl, wallR: back ? wl : wr, room: city ? 0.22 : 0.05 + 0.22 * L.room[i] + 0.10 * trees },
+    world, life, controls,
+    echo: { left: back ? er : el, right: back ? el : er, wallL: back ? wr : wl, wallR: back ? wl : wr, room: city ? 0.22 : 0.05 + 0.22 * L.room[i] + 0.10 * trees, valley: high * (1 - 0.6 * trees) * 0.10 },
     events: ev,
   };
 }
+let nowhere = null; const NOWHERE = (track) => (nowhere && nowhere.track === track ? nowhere : (nowhere = makeAround(track)));     // (a place with nothing planned round it: the tests' bare track)
 // -1 left .. 1 right, from where the camera looks (yaw: 0 east, turning left is positive)
 export function panTo(cam, x, y) { return -Math.sin(Math.atan2(y - cam.y, x - cam.x) - cam.yaw); }
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };

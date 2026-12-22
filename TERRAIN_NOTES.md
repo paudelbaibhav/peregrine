@@ -87,7 +87,7 @@ His words: "smooth mounds with smeared ground. They need real rock, bushes and g
 through the cut valleys as round mounds; the soil photo has stretched, torn edges of its own; and a 4 m grid holds no gully or ledge.
 - **Shape** (`tools/edges/carve_hills.mjs`, 20 s, `terrain/hills.png`): water runs down the land and cuts (stream power, solved uphill in one go), soil creeps
   and rounds, hard beds of rock stay out as ledges with loose stones under them. A mask keeps it at exactly zero on roads, verges, open ground, fields,
-  houses, city and river (tests 410, 411). Hills in front of the big views may only go down.
+  houses, city and river (tests 420, 421). Hills in front of the big views may only go down.
 - **Mesh** (`hills.js` hillMesh): 4, 2 or 1 m by how far the shape is from the road (`CARVE.see`: 5 mm for each metre), the points between put exactly on
   it, so `ground.height` is what you see. 505,000 triangles for the whole map (it was 336,000).
 - **Ground** (`terrain.js`): rock where a bed comes out or it is over about 55 degrees, stones under ledges, torn earth on steep sunny spurs, straw on the

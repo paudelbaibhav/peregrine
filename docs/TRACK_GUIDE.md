@@ -108,7 +108,7 @@ make_fields and carve_hills (gullies, ledges and scree on every slope no car can
 - Rock walls are their own mesh (rockwall.js): beds, joints and blocks from 3D noise, leaning back, rounding into the hill.
 - Bare slopes come out right by themselves: carve_hills runs water over them, `hills.js` says what lies where, grass and scrub follow. Never
   place mounds or rocks by hand there. The far land is not drawn under the near one, or it comes up through the valleys as smooth mounds.
-- Checks: tests 410 to 418 (the hills and the ford), test 340 (a visible thing on every metre), 333 and 335 (open ground drivable), 96 and 96c (no sign in rock).
+- Checks: tests 420 to 428 (the hills and the ford), test 340 (a visible thing on every metre), 333 and 335 (open ground drivable), 96 and 96c (no sign in rock).
 - Mistakes: open ground 12 to 22 m wide felt like an invisible wall; a boundary kept across the water after the bridge was gone.
 
 ## Stage 4. The road

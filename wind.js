@@ -6,6 +6,7 @@
 //
 // Coordinates: physics style (x east, y north, z up) for windAt; the shader uniforms are three.js style (x, y up, z = -north).
 import * as THREE from 'three';
+import { BASE } from './trackmesh.js';      // the scene's zero height, metres above the sea
 
 export const WIND = {
   dir: 0.9,          // rad, where the breeze blows towards (0 = east, pi/2 = north): up-valley in the afternoon
@@ -41,7 +42,7 @@ export function updateWind(w, dt, cars) {
     const c = w.cars[i];
     if (!c) { windUniforms.uCarPos.value[i].set(0, -1e5, 0, 0); continue; }
     const sp = Math.hypot(c.vx, c.vy), hx = sp > 0.1 ? c.vx / sp : 1, hy = sp > 0.1 ? c.vy / sp : 0;
-    windUniforms.uCarPos.value[i].set(c.x, c.z, -c.y, sp);
+    windUniforms.uCarPos.value[i].set(c.x, (c.z ?? 0) - BASE, -c.y, sp);   // (Dec 22: it was sent from sea level, 1,300 m over every flag, so none ever moved for the car)
     windUniforms.uCarDir.value[i].set(hx, -hy, c.length || 4.5, c.width || 1.8);
   }
 }

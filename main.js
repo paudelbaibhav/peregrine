@@ -53,7 +53,7 @@ import { createReflections, REFLECT } from './reflect.js';
 import { CELL, FAR_LIMIT, cellTrees } from './vegplace.js';
 import { buildFarWorld } from './farworld.js';
 import { loadFarLand } from './himalaya.js';
-import { planFill, loadFill } from './fillmesh.js';
+import { planFill, loadFill, fruitTables } from './fillmesh.js';
 import { loadPlants } from './plantkit.js';
 import { riverPath } from './trackmesh.js';
 import { createClouds, CLOUDS } from './clouds.js';
@@ -61,6 +61,7 @@ import { QUALITY, pickQuality, nextQuality, makeAdapter } from './quality.js';
 import { createBench } from './bench.js';
 import { setDrawOrder } from './draworder.js';
 import { joinCar } from './carjoin.js';
+import { createCarView } from './carview.js';
 import { splitMesh, watchShadows, meshCopies, nearShadow } from './cull.js';
 import { createSound } from './sound/sound.js';
 
@@ -68,13 +69,13 @@ const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the 
 
 // ---------- renderer, sky, light (light.js: the sun for Bhaktapur at the chosen time, the sky, the haze) ----------
 const params = new URLSearchParams(location.search);
-// The car: the Sabre WRS, all-wheel drive (cars/sabre_wrs.js, model sabre_wrs_v1.glb). A car picker comes later;
+// The car: the Sabre WRS, all-wheel drive (cars/sabre_wrs.js, model sabre_wrs_v2.glb, built by tools/car_sabre2). A car picker comes later;
 // the old roadster (cars/mx5_nd2.js, car_v3.glb) stays in the physics checks but is not loaded.
-const SPEC = SABRE_WRS, CAR_MODEL = './sabre_wrs_v1.glb';
+const SPEC = SABRE_WRS, CAR_MODEL = './sabre_wrs_v2.glb';
 const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
 // step 13: the quality setting (quality.js): what is fixed at load comes from it; while driving only the resolution moves
 const QNAME = pickQuality(params), QP = QUALITY[QNAME];
-LOOK.shadow.mapSize = QP.shadow; POST.msaa = QP.msaa; if (params.get('taa') === 'off') POST.taa.on = false; CLOUDS.size = [QP.clouds, QP.clouds / 4]; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
+LOOK.shadow.mapSize = QP.shadow; REFLECT.carSize = QP.carRef; POST.msaa = QP.msaa; if (params.get('taa') === 'off') POST.taa.on = false; CLOUDS.size = [QP.clouds, QP.clouds / 4]; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
 const adapter = makeAdapter(QP, { dpr: devicePixelRatio, on: !SHOT && params.get('adapt') !== 'off' });
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
 const POST_ON = params.get('post') !== 'off' && !params.get('pass');
@@ -193,7 +194,7 @@ const parts = FX ? createParticles({ BASE }) : null;
 if (parts) scene.add(parts.bits);
 const marks = FX ? createMarks({ scene, BASE }) : null;
 const carFx = createCarFx(7), fxSig = makeSignals(), carLook = createCarLook();
-const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind, seed: 1,
+const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind, seed: 1, tables: fillPlan ? fruitTables(fillPlan.pieces) : [],
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 3, grow: o.grow || 0.8,
     life: o.life || 4, col: o.color || [0.6, 0.54, 0.46], alpha: o.opacity ?? 0.5, drag: 0.6, wind: 1 }) : null }) : null;
 window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
@@ -201,7 +202,7 @@ window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
 const ambient = params.get('ambient') !== 'off' ? createAmbient({ scene, camera, track, heightAt, BASE, wind,
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 1, grow: 0.9,
     life: o.life || 3, col: [0.62, 0.55, 0.45], alpha: o.opacity ?? 0.35, drag: 0.4, buoy: 0.1, wind: 1 }) : null,
-  sunDir: () => light.state?.dir || [0.3, 0.8, 0.3] }) : null;
+  sunDir: () => light.state?.dir || [0.3, 0.8, 0.3], sun: light.sun }) : null;
 window.__ambient = ambient;
 // the rolling boulders' dust (mountain.js): a puff where each lands, a thin trail while it rolls quick
 const rollerPuff = parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 1,
@@ -416,6 +417,7 @@ function setPass(pass) {           // '' normal, 'nosun' the sun switched off, '
 if (params.get('pass')) setPass(params.get('pass'));
 window.__setPass = setPass;
 let model = null, body = null, coverFor = 0;
+const carView = createCarView({ car, spec: SPEC, track, light, reflections, params });
 const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 
 new GLTFLoader().load(CAR_MODEL, (gltf) => {
@@ -424,6 +426,7 @@ new GLTFLoader().load(CAR_MODEL, (gltf) => {
   joinCar(model);                    // 222 pieces -> about 60 (carjoin.js)
   oneGo(model); model.traverse((o) => { if (o.isMesh) nearShadow(o); });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
+  carView.attach(model);             // what moves and glows in it: wheel, lever, pedals, meters, lamps, mirrors (carview.js)
   if (post) post.attachCar(model);   // the car mask: motion blur keeps the car sharp
   if (ssao) { const glass = []; model.traverse((o) => { if (seeThrough(o)) glass.push(o); }); ssao.addSkip(glass); }   // (the corner shading looks through it too)
   if (FX) carLook.attach(model);      // the patch under the car, flat tyre bottoms, dirt, wet, brake glow
@@ -453,7 +456,7 @@ let ghostShown = false;
 function ghostLook(on) {
   if (!on && !ghostShown) return;
   const turned = on !== ghostShown;
-  if (!ghostMats.length) model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!ghostMats.includes(m)) ghostMats.push(m); });
+  if (!ghostMats.length) model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!ghostMats.includes(m) && !/^Sabre_(Dial|Screen|GearCap)/.test(m.name)) ghostMats.push(m); });   // (the meters stay readable)
   const a = 0.25 + 0.25 * (0.5 + 0.5 * Math.cos(performance.now() / 1000 * 2 * Math.PI * 4));
   for (const m of ghostMats) {
     m.userData.solid ??= { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite };
@@ -608,7 +611,7 @@ function countFrame(now, dtMs) {
 }
 
 // ---------- one frame's drawing: AO first (it needs this frame's depth), then the picture, then the car's reflection
-let lastDraw = performance.now();
+let lastDraw = performance.now(), drawn = 0;
 function drawFrame() {
   const t = performance.now(), dt = SHOT ? 10 : Math.min(0.25, (t - lastDraw) / 1000); lastDraw = t;
   if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) worldLight.adapt(camera, dt);
@@ -620,7 +623,11 @@ function drawFrame() {
     renderer.render(scene, camera);
     if (parts) { parts.setTarget({ depth: null, width: 1, height: 1, softOn: false }); renderer.autoClear = false; renderer.render(parts.scene, camera); renderer.autoClear = true; }
   }
-  if (reflections) { reflections.updateCar(); reflections.updateWater(camera); }
+  // from the driver's seat two frames in three draw a mirror and the third a side of the car's reflection, never both in one
+  // frame: from inside, the reflection is only the cabin's light
+  const seat = (camMode === 'cockpit' || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
+  if (reflections) { if (!seat || third) reflections.updateCar(); reflections.updateWater(camera); }
+  carView.drawMirrors(camera, seat, !third);
   if (coverFor > 0 && --coverFor === 0) document.getElementById('loading').remove();
 }
 
@@ -717,11 +724,12 @@ window.__fxCost = () => fxCost;
 
 // ---------- sound (sound/, SOUND_NOTES.md): the engine, the tyres, hits and the world, made while you drive; ?sound=off ----------
 const earDir = new THREE.Vector3();
-sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: SPEC, track, state: trackState, way, params, note: (t) => { postNote.text = t; postNote.t = 2; },
+sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: SPEC, track, state: trackState, way, params, land: { pieces: fillPlan && fillPlan.pieces, houses, washing: propPlan && propPlan.washing, poles: propPlan && propPlan.poles, river: water && water.data }, note: (t) => { postNote.text = t; postNote.t = 2; },
   world() {
     const p = camera.position, x = p.x, y = -p.z, z = p.y + BASE, w = windAt(wind, x, y, z), sim = envfx ? envfx.sim : {};
     camera.getWorldDirection(earDir);
-    return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: camMode === 'cockpit', wind: Math.min(9, Math.hypot(w[0], w[1])), birds: sim.birds, pigeons: sim.pigeons, strings: sim.strings,
+    return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: camMode === 'cockpit', wind: Math.min(9, Math.hypot(w[0], w[1])), pigeons: sim.wings, strings: sim.strings, cabin: carView.cabin,
+      fx: { birds: sim.allBirds, events: sim.events, fruit: sim.fruit && sim.fruit.free, kicked: sim.counts && sim.counts.kicked, trees: sim.nearTrees, devils: ambient && ambient.devils.list },
       planes: ambient && ambient.state.on ? [ambient.state] : null, onRails: !!(bench && bench.on) };
   } });
 window.__sound = sound;
@@ -736,6 +744,7 @@ function frame(now) {
   if (VIEW) {                                   // snapshot: everything still, camera at the view's spot
     capture(car, pose);
     placeModel(1);
+    carView.update(0.1, { input: VIEW.input, steer: pose.steer, crashed: false, inside: !!VIEW.inside });   // (VIEW.inside: the driver's eye, with the mirrors and screens)
     camera.position.set(...VIEW.cam.pos); camera.fov = VIEW.cam.fov; camera.updateProjectionMatrix();
     camera.lookAt(...VIEW.cam.target);
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
@@ -780,6 +789,7 @@ function frame(now) {
   }
   blend(poseA, capture(car, poseB), acc / PHYSICS_DT, pose);   // the car at this frame's exact moment
   placeModel(dt);
+  carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: camMode === 'cockpit' });
   moveCamera(dt);
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   TREE_WIND.pgWindT.value = now / 1000;

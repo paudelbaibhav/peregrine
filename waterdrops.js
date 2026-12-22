@@ -104,9 +104,9 @@ const rnd = (r) => (r ? r() : Math.random());
 // splash drops: mostly small, a few big (a rough log-normal), in uL
 const splashVol = (r, big) => Math.exp(Math.log(big ? 6 : 3) + 0.9 * (rnd(r) + rnd(r) + rnd(r) - 1.5)) * 1e-9;
 
-// ---- the windscreen. Numbers from sabre_wrs_v1.glb: the glass runs from x 0.73 (y 0.94) at its base to x 0.08
-// (y 1.39) at the roof, so 0.79 m long at 34.7 deg from level, about 1.2 m wide.
-export const SCREEN = { length: 0.79, slope: 34.7, halfBase: 0.58, halfTop: 0.52, maxDrops: 160,
+// ---- the windscreen. Numbers from sabre_wrs_v2.glb: the glass runs from x 1.00 (y 0.965) at its base to x 0.12
+// (y 1.40) at the roof, so 0.98 m long at 26.3 deg from level, about 1.2 m wide.
+export const SCREEN = { length: 0.98, slope: 26.3, base: [1.0, 0.965, 0], top: [0.12, 1.40, 0], halfBase: 0.58, halfTop: 0.52, maxDrops: 160,
   airBase: 0.45, airTop: 1.05 };   // passing air over the glass as a share of road speed: slow at the base, fast at the roof edge
 
 export function createScreen() { return { drops: [], merged: 0, gone: { top: 0, bottom: 0, side: 0, dry: 0 } }; }

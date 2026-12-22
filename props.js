@@ -17,6 +17,8 @@
 // costs the car about half a km/h at 60 km/h, a 22 kg fence section about 1.2 (test/props.mjs). Then it is broken: it no longer collides, and
 // propsmat.js throws its pieces from that impulse. Broken props come back once the car is far away (propsmat.js).
 
+import { shopOf } from './windows.js';
+
 export const PROPS = {
   // kind: radius (m, the circle the car meets), height (m), mass (kg) [estimates: a 20-litre clay water pot (gagri)
   // ~6-9 kg empty, a big storage jar ~20 kg, a loaded doko ~3-5 kg, a fruit crate ~10 kg, firewood ~400 kg/m3],
@@ -34,7 +36,7 @@ export const PROPS = {
   fenceShare: 0.45,      // of yard houses with a fence along the yard's front
   potters: 0.18,         // share of deep-yard houses (2.4 m or more) that are potters: rows of pots drying
   pole: { every: [26, 40], height: 7.5, wires: [3, 5], sag: [0.012, 0.03], drop: [4.0, 5.6] },
-  sign: { share: 0.6, height: [2.32, 2.72] },
+  sign: { share: 0.6, height: [2.58, 2.72] },
   washing: { share: 0.45 },
   restoreAfter: 45, restoreDist: 90,   // s, m: a broken prop comes back after this long, once the car is this far away
 };
@@ -151,9 +153,11 @@ export function placeProps(track, plan, kit, seed = 5) {
     }
     // a shop sign over a shop front; washing on a flat roof
     if (v.ground !== 'door' && R() < PROPS.sign.share) {
-      const p = at((R() - 0.5) * Math.max(0, h.width - 3), -0.43);
-      signs.push({ x: p.x, y: p.y, z: h.base + PROPS.sign.height[0] + R() * (PROPS.sign.height[1] - PROPS.sign.height[0]), yaw: Math.atan2(ty, tx),
-        w: Math.min(2.6, h.width - 1.0), h: 0.5, design: Math.floor(R() * 8) });
+      // (Dec 22: they faced into the house, so every name read backwards and the lintel hid half of it. Now they face the street, in front of
+      // the lintel, or stand on the front edge of a concrete shade)
+      const shade = v.roof === 'flat' && !(v.overhang > 0), p = at((R() - 0.5) * Math.max(0, h.width - 3), shade ? 0.24 : -0.25), up = R();
+      signs.push({ x: p.x, y: p.y, z: h.base + (shade ? 2.85 : PROPS.sign.height[0] + up * (PROPS.sign.height[1] - PROPS.sign.height[0])), yaw: Math.atan2(-ty, -tx),
+        w: Math.min(2.6, h.width - 1.0), h: 0.5, design: (R(), shopOf(h)) });      // (the sign of the trade its shop is dressed for: windows.js)
     }
     if (v.roof !== 'gable' && R() < PROPS.washing.share) {
       const top = h.base + v.height + 0.15, p0 = at(-hw * 0.6, -(0.6 + R() * 1.5 + (v.overhang || 0) * 0)), p1 = at(hw * 0.6, -(1.4 + R() * 2.5));

@@ -121,8 +121,8 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
   // cables: thin tubes along each wire's hanging curve (a parabola: close enough to a catenary at these sags)
   const tubes = [];
   const sagged = (a, b, sag, m = 12) => { const pts = []; for (let k = 0; k <= m; k++) { const t = k / m; pts.push(new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t - 4 * sag * t * (1 - t) - BASE, -(a[1] + (b[1] - a[1]) * t))); } return pts; };
-  for (const w of placed.wires) tubes.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sagged(w.a, w.b, w.sag)), 12, w.r, 4, false), layer: 'dark' });
-  for (const wsh of placed.washing) tubes.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sagged(wsh.a, wsh.b, 0.12, 6)), 6, 0.006, 3, false), layer: 'dark' });
+  for (const w of placed.wires) tubes.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sagged(w.a, w.b, w.sag)), 12, w.r, 4, false), layer: 'black' });
+  for (const wsh of placed.washing) tubes.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sagged(wsh.a, wsh.b, 0.12, 6)), 6, 0.006, 3, false), layer: 'black' });
   if (tubes.length) { const wm = new THREE.Mesh(kitGeometry(tubes, L), mat); wm.name = 'props-wires'; wm.castShadow = false; wm.receiveShadow = false; group.add(wm); }
   // signs and washing: one painted canvas
   const atlas = paintAtlas();

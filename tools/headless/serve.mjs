@@ -3,7 +3,7 @@
 import { setup, ROOT, savePNG } from './env.mjs'; import fs from 'node:fs';
 const DIR = process.env.DIR, W = +(process.env.W || 960), H = +(process.env.H || 540), extra = process.argv[2] || '';
 fs.mkdirSync(DIR, { recursive: true });
-setup({ query: '?view=01_start_straight' + (extra ? '&' + extra : ''), w: W, h: H });
+setup({ query: process.env.QUERY ?? '?view=01_start_straight' + (extra ? '&' + extra : ''), w: W, h: H });
 process.on('unhandledRejection', (e) => console.error('REJ', e));
 await import(ROOT + '/main.js'); const g = globalThis.__g;
 for (let i = 0; i < 600 && !g.model; i++) await new Promise((r) => setTimeout(r, 50));

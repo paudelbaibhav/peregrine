@@ -35,19 +35,35 @@ export const ENVFX = {
     speed: [5, 11],                             // m/s flying
     land: [6, 20],                              // s after take-off before they try to land again ...
     landClear: 40 },                            // ... and only once the car is this far away
-  // 3. far birds circling over the valley
-  birds: { count: 24, dist: [60, 320], height: [25, 140], radius: [30, 90], speed: [8, 13], scale: 2.4, wander: [0.6, 2.2], heightDrift: 18 },   // (Dec 21, his "birds flying here and there": more, lower, and each one's circle drifts)
-  // 4-5. leaves and litter at the road edges near the camera, kicked up by the car's air; a slow trickle from trees
-  leaf: { pool: 900, near: 4, far: 70, recycle: 80,   // (Dec 21: the jungle's floor covered, his ask)   // m: lying leaves live in this ring round the camera
-    spawnPerFrame: 60, checkPerFrame: 90,
+  // 3. far birds circling over the valley, always some of them ahead of the camera
+  birds: { count: 24, dist: [60, 320], height: [30, 95], radius: [25, 70], speed: [8, 13], scale: 2.4, wander: [0.6, 2.2], heightDrift: 12,
+    away: 480, back: [130, 380],                // m: past `away` from the camera a bird turns up again `back` m off, ahead of it
+    clear: 22 },                                // m: never lower than this over the land under it (Dec 22: some flew inside the hills)
+  // 3b. flocks that cross the view (Dec 22): white egrets, or dark mynas
+  flock: { flocks: 3, birds: 16, ahead: [140, 300], side: [110, 190], clear: [28, 60], speed: [11, 15], wait: [4, 16], spread: [9, 5, 3], scale: [2.0, 1.5] },
+  // 3c. small birds on the road's edge that burst up when the car comes, and birds that burst out of a tree
+  flush: { groups: 20, birds: 9, keep: 45,      // groups round the lap outside the city; m kept clear of the water and of each other's end
+    ttc: [0.95, 1.6], minDist: 9, up: [3, 5], away: [8, 13], gone: 7, back: 170, scale: 2.0,     // s, m, m/s, s in the air till they are gone, m the camera must be off before they sit there again
+    trees: { every: [7, 18], birds: 12, dist: [35, 75], scale: 2.0 } },     // s between two bursts from a tree, m ahead of the camera
+  // 4-5. leaves and litter on the road near the camera, thrown up by the car; a slow trickle from trees. (Dec 22: they used to
+  // be strewn round the camera at random, nearly all in the gutter, so few were ever in the car's way. Now every 2 m of the
+  // road has its own, the same ones each lap, laid far ahead: thick under trees, thin elsewhere, less where wheels run.)
+  leaf: { pool: 1700, step: 2, ahead: 88, behind: 16, far: 70, recycle: 95,       // m: laid from `behind` the camera to `ahead` of it
+    city: 6, tree: 1.5, most: 30, open: 1.2,    // leaves per 2 m of road: in the city, more for each leafy tree close by, at most, and out in the open
+    kick: 5,                                    // m/s: a car slower than this stirs none with its nose
     lift: 4.0,                                  // m/s of wind that picks a lying leaf up
-    dragH: 3.2, dragV: 6.5,                     // 1/s: air drag sideways and up/down (falls at ~1.5 m/s)
+    dragH: 2.6, dragV: 6.5,                     // 1/s: air drag sideways and up/down (falls at ~1.5 m/s)
     flutter: 3.5,                               // m/s² of sideways flutter while falling
-    maxH: 12, maxUp: 6, maxDown: 3,             // m/s caps, so nothing goes crazy at 200 km/h
-    treeR: 24,                                  // m: outside the city, leaves lie only this close to a tree
+    maxH: 20, maxUp: 6, maxDown: 3,             // m/s caps, so nothing goes crazy at 200 km/h
+    treeR: 22,                                  // m: how close a leafy tree must be to shed on the road
     fallEvery: 0.8,                             // s between two falling leaves from near trees (on average)
     fallNear: 60,                               // m: only trees this close to the camera drop leaves
-    tiles: 4 },                                 // texture tiles: 3 leaves, 1 paper
+    tiles: 6, papers: 2 },                      // the sheet: 6 leaf colours, then 2 papers
+  // 5b. leaves in the air under trees: drawn and moved by the graphics card alone (envfx.js), this many at most
+  air: { count: 1400, box: [66, 15, 66], ahead: 25, trees: 26 },     // m round a spot ahead of the camera; leafy trees within 45 m for the full number
+  // 5c. fruit that rolls off the market's tables as the car rushes by (Dec 22)
+  fruit: { pool: 620, per: [12, 20], soon: 3.8, over: 2.6, reach: 15, minSpeed: 7, out: [1.8, 5.6],    // from one stall; s before the car is there; s over which they go; m from the road's middle; m/s it must be doing; m/s they leave the table with
+    bounce: 0.42, roll: 0.5, back: 120 },      // bounce off the ground, m/s² it slows by, m the camera must be off before the table is full again
   // 6. rock slides on far mountain slopes
   rock: { on: false,   // (Dec 21, his call: no boulders rolling anywhere)
     spots: [4, 6], dist: [150, 800], minSlope: 33,   // m from the track, degrees
@@ -348,72 +364,185 @@ function stepPigeons(S, dt, car) {
   }
 }
 
-// ---------------------------------------------------------------- 3. far birds: fixed slow circles over the valley
+// ---------------------------------------------------------------- 3. far birds: slow wandering circles over the valley
+// where a bird turns up again: `back` m off, more or less ahead of the camera
+function aheadOf(S, R, [r0, r1], wide = 1.0) {
+  const c = S.cam, a = Math.atan2(c.fy ?? 0, c.fx ?? 1) + (R() * 2 - 1) * wide, r = pick(R, [r0, r1]);
+  return [c.x + Math.cos(a) * r, c.y + Math.sin(a) * r];
+}
 function makeBirds(track, heightAt, R) {
   const D = ENVFX.birds, P = track.points, out = [];
   const valley = P.filter((p) => p.section !== 'city');
   for (let k = 0; k < D.count && valley.length; k++) {
     const q = valley[Math.floor(R() * valley.length)], side = R() < 0.5 ? 1 : -1, dist = pick(R, D.dist);
     const cx = q.x - Math.sin(q.heading) * side * dist, cy = q.y + Math.cos(q.heading) * side * dist, r = pick(R, D.radius);
-    let top = -Infinity;
-    for (let a = 0; a < 8; a++) top = Math.max(top, heightAt ? heightAt(cx + r * Math.cos(a * 0.785), cy + r * Math.sin(a * 0.785)) : q.h);
-    out.push({ cx, cy, cz: top + pick(R, D.height), r, w: pick(R, D.speed) / r * (R() < 0.5 ? 1 : -1), a: R() * 6.28,
-      bob: R() * 6.28, flapAt: 2 + 8 * R(), flap: R() * 6.28, flapAmp: 0, x: 0, y: 0, z: 0, yaw: 0, roll: 0, pitch: 0 });
+    out.push({ kind: 'kite', cx, cy, up: pick(R, D.height), r, w: pick(R, D.speed) / r * (R() < 0.5 ? 1 : -1), a: R() * 6.28,
+      bob: R() * 6.28, flapAt: 2 + 8 * R(), flap: R() * 6.28, flapAmp: 0, x: cx, y: cy, z: null, yaw: 0, roll: 0, pitch: 0, wx: 0, wy: 0, wt: 0, land: 0, look: k % 12 });
   }
   return out;
 }
 function stepBirds(S, dt) {
+  const D = ENVFX.birds, H = S.heightAt || (() => 0), R = S.birdR;
   for (const b of S.birds) {
-    // (Dec 21) the circle's centre wanders: each bird drifts off across the valley at its own slow pace and heading,
-    // turning now and then, so they come and go instead of tracing the same ring
-    if (b.wx === undefined) { b.wx = 0; b.wy = 0; b.wt = 0; b.cz0 = b.cz; }
-    b.wt -= dt; if (b.wt < 0) { const D = ENVFX.birds, sp = pick(S.R, D.wander), ang = S.R() * 6.283; b.wx = Math.cos(ang) * sp; b.wy = Math.sin(ang) * sp; b.wt = 12 + 30 * S.R(); }
-    b.cx += b.wx * dt; b.cy += b.wy * dt; b.cz = b.cz0 + ENVFX.birds.heightDrift * Math.sin(b.bob * 0.17 + b.flap * 0.01);
-    if (S.cam && Math.hypot(b.cx - S.cam.x, b.cy - S.cam.y) > 700) { const a2 = S.R() * 6.283, r2 = 150 + 250 * S.R(); b.cx = S.cam.x + Math.cos(a2) * r2; b.cy = S.cam.y + Math.sin(a2) * r2; }   // gone too far: another one turns up elsewhere near you
+    // the circle's centre wanders: each bird drifts off across the valley at its own slow pace and heading
+    b.wt -= dt; if (b.wt < 0) { const sp = pick(R, D.wander), ang = R() * 6.283; b.wx = Math.cos(ang) * sp; b.wy = Math.sin(ang) * sp; b.wt = 12 + 30 * R(); }
+    b.cx += b.wx * dt; b.cy += b.wy * dt;
+    if (S.cam && Math.hypot(b.cx - S.cam.x, b.cy - S.cam.y) > D.away) { [b.cx, b.cy] = aheadOf(S, R, D.back, 0.8); b.z = null; }   // gone too far: another one turns up ahead
     b.a += b.w * dt; b.bob += dt * 0.3;
-    b.x = b.cx + b.r * Math.cos(b.a); b.y = b.cy + b.r * Math.sin(b.a); b.z = b.cz + 4 * Math.sin(b.bob);
-    b.yaw = b.a + Math.sign(b.w) * Math.PI / 2; b.roll = -Math.sign(b.w) * 0.35; b.pitch = 0.05 * Math.cos(b.bob);
-    // mostly soaring; a few slow beats every so often
+    b.x = b.cx + b.r * Math.cos(b.a); b.y = b.cy + b.r * Math.sin(b.a);
+    // over the land under it and ahead of it, not over the spot where it began (that let the hills swallow it)
+    if (b.z == null || ++b.look > 11) { b.look = 0; let top = -Infinity; for (let k = 0; k < 4; k++) { const a = b.a + Math.sign(b.w) * k * 0.4; top = Math.max(top, H(b.cx + b.r * Math.cos(a), b.cy + b.r * Math.sin(a))); } b.land = top; }
+    const want = b.land + b.up + D.heightDrift * Math.sin(b.bob * 0.17 + b.flap * 0.01) + 4 * Math.sin(b.bob), was = b.z;
+    b.z = was == null ? want : was + clamp((want - was) * 0.6, -4, 7) * dt;
+    const low = H(b.x, b.y) + D.clear; if (b.z < low) b.z = low;
+    b.yaw = b.a + Math.sign(b.w) * Math.PI / 2; b.roll = -Math.sign(b.w) * 0.35; b.pitch = was == null ? 0 : clamp((b.z - was) / Math.max(dt, 1e-3) / 12, -0.3, 0.4);
+    // mostly soaring; a few slow beats every so often, and while it has to climb
     b.flapAt -= dt;
-    if (b.flapAt < 0) { b.flapAmp = Math.min(0.8, b.flapAmp + dt * 2); if (b.flapAt < -1.6) b.flapAt = 6 + 8 * S.R(); }
+    if (b.flapAt < 0 || b.pitch > 0.15) { b.flapAmp = Math.min(0.8, b.flapAmp + dt * 2); if (b.flapAt < -1.6) b.flapAt = 6 + 8 * R(); }
     else b.flapAmp = Math.max(0.04, b.flapAmp - dt * 1.5);
     b.flap += dt * 5;
   }
+}
+
+// ---------------------------------------------------------------- 3b. flocks crossing the view
+function makeFlocks() {
+  const F = ENVFX.flock, out = [];
+  for (let k = 0; k < F.flocks; k++) out.push({ k, on: false, wait: 1 + 4 * k, x: 0, y: 0, z: 0, yaw: 0, sp: 12, turn: 0, left: 0, birds: Array.from({ length: F.birds }, () => ({ kind: k % 2 ? 'myna' : 'egret', x: 0, y: 0, z: 0, yaw: 0, roll: 0, pitch: 0, flap: 0, flapAmp: 0, off: [0, 0, 0], ph: 0, rate: 8, scale: 1 })) });
+  return out;
+}
+function stepFlocks(S, dt) {
+  const F = ENVFX.flock, R = S.birdR, H = S.heightAt || (() => 0), cam = S.cam;
+  for (const f of S.flocks) {
+    if (!f.on) {
+      f.wait -= dt; if (f.wait > 0 || !cam) continue;
+      // from one side of the view to the other, some way ahead, over the highest land on its way
+      const fa = Math.atan2(cam.fy ?? 0, cam.fx ?? 1), s = R() < 0.5 ? 1 : -1, d = pick(R, F.ahead), o = pick(R, F.side);
+      f.x = cam.x + Math.cos(fa) * d - Math.sin(fa) * s * o; f.y = cam.y + Math.sin(fa) * d + Math.cos(fa) * s * o;
+      f.yaw = fa - s * (Math.PI / 2 + (R() - 0.35) * 0.9); f.sp = pick(R, F.speed); f.turn = (R() - 0.5) * 0.05; f.left = 2.6 * o / f.sp; f.up = pick(R, F.clear); f.on = true; f.z = null; f.age = 0;
+      const vee = f.k % 2 === 0;      // egrets keep a loose ragged V, mynas a loose bunch
+      f.birds.forEach((b, i) => { const row = Math.ceil(i / 2), sd = i % 2 ? 1 : -1;
+        b.off = vee ? [-row * 1.5 + (R() - 0.5) * 1.4, sd * row * 1.25 + (R() - 0.5) * 1.2, (R() - 0.5) * 1.2] : [(R() + R() - 1) * F.spread[0], (R() + R() - 1) * F.spread[1], (R() + R() - 1) * F.spread[2]];
+        b.ph = R() * 6.28; b.rate = (vee ? 15 : 22) * (0.92 + 0.16 * R()); b.flap = R() * 6.28; b.scale = F.scale[vee ? 0 : 1] * (0.92 + 0.16 * R()); });
+    }
+    f.left -= dt; f.age += dt; f.yaw += f.turn * dt;
+    const c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+    f.x += c * f.sp * dt; f.y += s * f.sp * dt;
+    let top = -Infinity; for (const a of [0, 25, 60]) top = Math.max(top, H(f.x + c * a, f.y + s * a));
+    const want = top + f.up; f.z = f.z == null ? want : f.z + clamp((want - f.z) * 0.5, -3, 6) * dt; const low = H(f.x, f.y) + 14; if (f.z < low) f.z = low;
+    f.birds.forEach((b) => {
+      const w = f.age * 0.7 + b.ph, lx = b.off[0] + 0.7 * Math.sin(w), ly = b.off[1] + 0.8 * Math.sin(w * 0.83 + 2), lz = b.off[2] + 0.5 * Math.sin(w * 1.3);
+      b.x = f.x + c * lx - s * ly; b.y = f.y + s * lx + c * ly; b.z = f.z + lz; b.yaw = f.yaw + 0.08 * Math.cos(w * 0.83 + 2); b.roll = 0.12 * Math.sin(w); b.pitch = 0;
+      b.flap += b.rate * dt; b.flapAmp = f.k % 2 && Math.sin(w * 1.9) > 0.5 ? 0.06 : 0.75;      // mynas glide between bursts of beats
+    });
+    if (f.left <= 0) { f.on = false; f.wait = pick(R, F.wait); }
+  }
+}
+
+// ---------------------------------------------------------------- 3c. birds at the road that burst up, and out of trees
+function makeFlush(track, ground, R) {
+  const F = ENVFX.flush, P = track.points, n = P.length, out = [];
+  const bird = (k, kind = 'myna') => ({ kind, k, state: IDLE, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, hx: 0, hy: 0, hz: 0, yaw: 0, pitch: 0, roll: 0, flap: R() * 6.28, flapAmp: 0, fold: 1, ttc: pick(R, F.ttc), peck: R() * 10, walk: 0, wait: 0, t: 0, scale: F.scale * (0.9 + 0.2 * R()) });
+  for (let g = 0; g < F.groups; g++) {
+    // spread round the lap, each somewhere in its own share of it; not in the city (the pigeons are there) or the water
+    let i = -1; for (let t = 0; t < 12 && i < 0; t++) { const j = Math.floor((g + 0.1 + 0.8 * R()) / F.groups * n) % n; let ok = true; for (let a = -F.keep; a <= F.keep; a += 5) { const q = P[(j + a + n) % n]; if (q.section === 'city' || q.ford) ok = false; } if (ok) i = j; }
+    if (i < 0) continue;
+    const q = P[i], side = R() < 0.5 ? 1 : -1, birds = [];
+    for (let k = 0; k < F.birds; k++) {
+      const p = P[(i + Math.round((R() + R() - 1) * 4) + n) % n], d = side * clamp(p.width / 2 - 0.4 + (R() + R() - 1) * 1.8, 0.5, (wallSide(p, side) || p.width / 2 + 0.6) - 0.4), b = bird(k, ['dove', 'myna', 'egret'][g % 3]);
+      b.hx = b.x = p.x - Math.sin(p.heading) * d; b.hy = b.y = p.y + Math.cos(p.heading) * d; b.hz = b.z = ground.at(b.x, b.y).h; b.yaw = R() * 6.28; birds.push(b);
+    }
+    out.push({ x: q.x, y: q.y, side, birds, away: false, t: 0 });
+  }
+  return { road: out, tree: { birds: Array.from({ length: F.trees.birds }, (_, k) => ({ ...bird(k), state: GONE, scale: F.trees.scale * (0.9 + 0.2 * R()) })), wait: pick(R, F.trees.every) } };
+}
+export const GONE = 5;
+function burst(S, b, dx, dy) {      // up and off, mostly along (dx, dy)
+  const F = ENVFX.flush, R = S.birdR, sp = pick(R, F.away), a = (R() - 0.5) * 1.5, c = Math.cos(a), s = Math.sin(a);
+  b.vx = (dx * c - dy * s) * sp; b.vy = (dx * s + dy * c) * sp; b.vz = pick(R, F.up); b.state = TAKEOFF; b.t = 0; b.fold = 0; b.jit = R() * 6.28;
+}
+function flyOff(S, b, dt) {
+  const F = ENVFX.flush; b.t += dt;
+  const w = S.wind && S.windAt ? S.windAt({ t: S.wind.t, cars: [] }, b.x, b.y, b.z) : [0, 0, 0];
+  b.vz += ((b.t < 1.2 ? 3.2 : 1.3) - b.vz) * dt * 0.9; const wob = 5 * Math.sin(b.t * 2.1 + b.jit), h = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / h, uy = b.vy / h, v = Math.min(12, h + 2.2 * dt);
+  const nx = ux * v - uy * wob * dt, ny = uy * v + ux * wob * dt; b.vx = nx; b.vy = ny;
+  b.x += (b.vx + w[0] * 0.4) * dt; b.y += (b.vy + w[1] * 0.4) * dt; b.z += b.vz * dt;
+  const low = S.ground.at(b.x, b.y).h + Math.min(6, 0.3 + b.t * 2.5); if (b.z < low) { b.z = low; if (b.vz < 1) b.vz = 1; }
+  b.yaw = Math.atan2(b.vy, b.vx); b.pitch = clamp(Math.atan2(b.vz, v), -0.4, 0.7); b.roll = -0.05 * wob; b.flap += (b.t < 1 ? 32 : 24) * dt; b.flapAmp = b.t > 1.5 && Math.sin(b.t * 5 + b.jit) > 0.55 ? 0.1 : 0.95;
+  if (b.t > F.gone + (b.k % 5) * 0.4) b.state = GONE;
+}
+function stepFlush(S, dt, car) {
+  const F = ENVFX.flush, R = S.birdR, cam = S.cam;
+  for (const g of S.flush.road) {
+    const dc = Math.hypot(g.x - cam.x, g.y - cam.y); if (dc > 260 && !g.away) continue;
+    if (g.away) { g.t += dt; if (dc > F.back && g.t > 20 && g.birds.every((b) => b.state === GONE)) { for (const b of g.birds) Object.assign(b, { state: IDLE, x: b.hx, y: b.hy, z: b.hz, vx: 0, vy: 0, vz: 0, fold: 1, flapAmp: 0, roll: 0, pitch: 0 }); g.away = false; } }
+    for (const b of g.birds) {
+      if (b.state === IDLE) {
+        b.peck += dt * (6 + 2 * Math.sin(b.k * 2.4 + g.x)); b.pitch = -0.5 * Math.max(0, Math.sin(b.peck)) ** 3; b.walk -= dt;
+        if (b.walk < 0) { b.walk = 0.4 + 2.2 * R(); b.yaw += (R() - 0.5) * 2.4; b.hop = R() < 0.4 ? 0.22 : 0; }
+        if (b.hop > 0) { b.hop -= dt; b.x += Math.cos(b.yaw) * 0.8 * dt; b.y += Math.sin(b.yaw) * 0.8 * dt; if (Math.hypot(b.x - b.hx, b.y - b.hy) > 0.9) b.yaw = Math.atan2(b.hy - b.y, b.hx - b.x); b.z = S.ground.at(b.x, b.y).h + 0.05 * Math.sin(Math.PI * clamp(b.hop / 0.22, 0, 1)); }
+        const dx = b.x - (car ? car.x : 0), dy = b.y - (car ? car.y : 0), d = car ? Math.hypot(dx, dy) : 1e9, near = car && (d < F.minDist && Math.hypot(car.vx, car.vy) > 1.5 || d < 4 || (dx * car.vx + dy * car.vy) / Math.max(d, 1e-3) > 2 && d / ((dx * car.vx + dy * car.vy) / Math.max(d, 1e-3)) < b.ttc);
+        if (near) { b.state = ALERT; b.wait = R() * 0.22; if (!g.away) { g.away = true; g.t = 0; S.counts.flushed++; S.events.push({ what: 'birds', x: b.x, y: b.y, z: b.z, n: g.birds.length }); } for (const o of g.birds) if (o.state === IDLE) { o.state = ALERT; o.wait = 0.05 + R() * 0.45; } }
+      } else if (b.state === ALERT) {
+        b.pitch = 0.25; b.wait -= dt;
+        if (b.wait <= 0) { const q = S.ground.nearest(b.x, b.y), h = q ? q.q.heading : 0, along = car && Math.cos(h) * car.vx + Math.sin(h) * car.vy < 0 ? -1 : 1, sx = -Math.sin(h) * g.side, sy = Math.cos(h) * g.side; const k = R() * 1.1 - 0.45; let ux = Math.cos(h) * along + sx * k, uy = Math.sin(h) * along + sy * k; /* on down the road, some over it, some off it */ const l = Math.hypot(ux, uy) || 1; burst(S, b, ux / l, uy / l); }
+      } else if (b.state === TAKEOFF) flyOff(S, b, dt);
+    }
+  }
+  // out of a leafy tree ahead, now and then, when a car comes by
+  const T = S.flush.tree, C = F.trees; T.wait -= dt;
+  if (T.wait <= 0 && T.birds.every((b) => b.state === GONE)) {
+    const fx = cam.fx ?? 1, fy = cam.fy ?? 0, ok = car && Math.hypot(car.vx, car.vy) > 5 ? S.nearTrees.filter((t) => { const dx = t.x - cam.x, dy = t.y - cam.y, d = Math.hypot(dx, dy); return d > C.dist[0] && d < C.dist[1] && (dx * fx + dy * fy) / d > 0.86; }) : [];
+    if (!ok.length) T.wait = 1; else {
+      const t = ok[Math.floor(R() * ok.length)], dx = t.x - cam.x, dy = t.y - cam.y, sd = Math.sign(-fy * dx + fx * dy) || 1, across = R() < 0.6 ? -sd : sd;      // more often over the road than away from it
+      for (const b of T.birds) { const a = R() * 6.28, r = t.r * 0.7 * Math.sqrt(R()); b.x = t.x + r * Math.cos(a); b.y = t.y + r * Math.sin(a); b.z = t.top - t.h * (0.05 + 0.25 * R()); let ux = fx * 0.55 - fy * across, uy = fy * 0.55 + fx * across; const l = Math.hypot(ux, uy); burst(S, b, ux / l, uy / l); b.vz *= 0.7; b.t = -0.35 * R(); }
+      T.wait = pick(R, C.every); S.counts.flushed++; S.events.push({ what: 'birds', x: t.x, y: t.y, z: t.top, n: T.birds.length });
+    }
+  }
+  for (const b of T.birds) if (b.state === TAKEOFF) flyOff(S, b, dt);
 }
 
 // ---------------------------------------------------------------- 4-5. leaves and litter
 function makeLeaves() {
   const out = [];
   for (let k = 0; k < ENVFX.leaf.pool; k++) out.push({ k, live: false, flying: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, gz: 0,
-    yaw: 0, rx: 0, rz: 0, sx: 0, sz: 0, size: 0.1, tile: 0, t: 0, fromTree: false, section: null, kicks: 0 });
+    yaw: 0, rx: 0, rz: 0, sx: 0, sz: 0, size: 0.1, tile: 0, t: 0, fromTree: false, section: null, kicks: 0, step: -1 });
   return out;
 }
-function placeLeaf(S, L, cam) {
-  const C = ENVFX.leaf, P = S.track.points, n = P.length, R = S.R;
-  const base = S.camNear;               // the track point nearest the camera (or null)
-  if (base == null) return false;
-  for (let tries = 0; tries < 3; tries++) {
-    const q = P[((base + Math.round((R() * 2 - 1) * (C.far + 5))) % n + n) % n];
-    let side = R() < 0.5 ? 1 : -1, ok = q.section === 'city', tree = null;
-    if (!ok && S.nearTrees.length) {    // outside the city only next to a (leafy) tree
-      for (const t of S.nearTrees) if (Math.hypot(t.x - q.x, t.y - q.y) < C.treeR + q.width / 2) { tree = t; break; }
-      if (tree) { ok = true; side = Math.sign(-(tree.x - q.x) * Math.sin(q.heading) + (tree.y - q.y) * Math.cos(q.heading)) || 1; }
-    }
-    if (!ok) continue;
-    const edge = q.width / 2, wall = Math.max(edge + 0.3, wallSide(q, side) || edge + 1);
-    // most in the gutter between the road's edge and the wall, some a little out on the road
-    const d = side * (R() < 0.7 ? lerp(edge - 0.3, wall - 0.15, R()) : lerp(edge - 1.8, edge - 0.3, R()));
-    const along = (R() - 0.5) * 1.0;
-    const x = q.x - Math.sin(q.heading) * d + Math.cos(q.heading) * along, y = q.y + Math.cos(q.heading) * d + Math.sin(q.heading) * along;
-    const dc = Math.hypot(x - cam.x, y - cam.y);
-    if (dc < C.near || dc > C.far) continue;
-    const z = roadSurf(q, d);
-    const paper = q.section === 'city' && R() < 0.22;
-    Object.assign(L, { live: true, flying: false, x, y, z, gz: z, vx: 0, vy: 0, vz: 0, yaw: R() * 6.28, rx: 0, rz: 0, sx: 0, sz: 0,
-      size: paper ? 0.1 + 0.1 * R() : 0.08 + 0.07 * R(), tile: paper ? 3 : Math.floor(R() * 3), t: R() * 10, fromTree: false, section: q.section, kicks: 0 });
-    return true;
+const hash2 = (a, b) => { let h = Math.imul(a | 0, 0x27d4eb2d) ^ Math.imul((b | 0) + 0x9e37, 0x165667b1); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+// the leaves of one 2 m step of the road: the same every time, so the same drifts lie there each lap
+function layStep(S, c, free) {
+  const C = ENVFX.leaf, P = S.track.points, n = P.length, i0 = Math.round(c * S.stepPts) % n, q = P[i0];
+  if (q.ford) return;                                                  // under water
+  const city = q.section === 'city', R = rng(c * 7919 + 101);
+  let trees = 0; for (const t of S.nearTrees) if (Math.abs(t.x - q.x) < 30 && Math.hypot(t.x - q.x, t.y - q.y) < C.treeR + q.width / 2) trees++;
+  if (!city && !trees && !S.nearTrees.length) return;
+  // drifts: thick and thin along the road, over some 10 to 30 m
+  const u = c / 7, k = Math.floor(u), f = u - k, drift = 0.35 + 1.3 * lerp(hash2(k, S.seed), hash2(k + 1, S.seed), f * f * (3 - 2 * f));
+  const count = Math.min(C.most, ((city ? C.city : C.open) + C.tree * trees) * drift), m = Math.floor(count + R());
+  // a small heap where the wind left it
+  const heapSide = R() < 0.5 ? 1 : -1, heapD = heapSide * (q.width / 2 - 0.9 + 1.2 * R()), heapA = R() * C.step;
+  for (let j = 0; j < m; j++) {
+    const L = free.pop(); if (!L) return;
+    const heap = R() < 0.35, along = heap ? heapA + (R() + R() - 1) * 0.7 : R() * C.step, p = P[(i0 + Math.round(along / S.ds) + n) % n]; if ((p.section === 'city') !== city) { free.push(L); continue; }
+    const edge = p.width / 2, wl = Math.max(edge, wallSide(p, 1) || 0) - 0.12, wr = Math.max(edge, wallSide(p, -1) || 0) - 0.12;
+    let d = heap ? heapD + (R() + R() - 1) * 0.6 : R() < 0.45 ? (R() < 0.5 ? 1 : -1) * lerp(edge - 0.7, edge + 0.5, R()) : lerp(-edge, edge, R());
+    if (!heap && Math.abs(Math.abs(Math.abs(d) - edge / 2) - 0.78) < 0.3 && R() < 0.7) d += (R() < 0.5 ? 1 : -1) * 0.5;      // the wheels of every car before you keep their lines clean
+    d = clamp(d, -wr, wl);
+    const a = (R() - 0.5) * S.ds, x = p.x - Math.sin(p.heading) * d + Math.cos(p.heading) * a, y = p.y + Math.cos(p.heading) * d + Math.sin(p.heading) * a;
+    const z = roadSurf(p, d) + a * (p.grade || 0), paper = city && R() < 0.2;
+    Object.assign(L, { live: true, flying: false, x, y, z, gz: z, vx: 0, vy: 0, vz: 0, yaw: R() * 6.28, rx: 0, rz: 0, sx: 0, sz: 0, step: c,
+      size: paper ? 0.1 + 0.1 * R() : 0.085 + 0.1 * R() * R() + (city ? 0 : 0.02 + 0.02 * R()), tile: paper ? C.tiles + Math.floor(R() * C.papers) : Math.floor(R() * C.tiles), t: R() * 10, fromTree: false, section: p.section, kicks: 0 });
   }
-  return false;
+}
+// lay the steps that have come within reach, take up the ones left behind
+function laySteps(S, cam) {
+  const C = ENVFX.leaf, n = S.steps; if (S.camNear == null) return;
+  const q = S.track.points[S.camNear], dir = cam.fx == null || cam.fx * Math.cos(q.heading) + cam.fy * Math.sin(q.heading) >= 0 ? 1 : -1, c0 = Math.floor(S.camNear / S.stepPts);
+  const lo = -Math.ceil((dir > 0 ? C.behind : C.ahead) / C.step), hi = Math.ceil((dir > 0 ? C.ahead : C.behind) / C.step), want = (c) => { const d = ((c - c0) % n + n + (n >> 1)) % n - (n >> 1); return d >= lo && d <= hi; };
+  let left = false; for (const c of S.laid) if (!want(c)) { S.laid.delete(c); left = true; }
+  if (left) for (const L of S.leaves) if (L.live && L.step >= 0 && !S.laid.has(L.step)) L.live = false;
+  let free = null;
+  for (let k = hi; k >= lo; k--) { const c = ((c0 + (dir > 0 ? k : lo + hi - k)) % n + n) % n; if (S.laid.has(c)) continue; if (!free) free = S.leaves.filter((L) => !L.live); S.laid.add(c); layStep(S, c, free); }
 }
 function landLeaf(L, gz) {
   L.z = gz; L.gz = gz; L.flying = false; L.vx = L.vy = L.vz = 0; L.sx = L.sz = 0; L.rx = 0; L.rz = 0;
@@ -421,22 +550,24 @@ function landLeaf(L, gz) {
 function stepLeaves(S, dt, cam, car) {
   const C = ENVFX.leaf, R = S.R, W = S.windAt, w = S.wind;
   // a new set when the camera jumped (a cut, the start of time lap mode)
-  if (!S.lastCam || Math.hypot(cam.x - S.lastCam.x, cam.y - S.lastCam.y) > 80) for (const L of S.leaves) L.live = false;
+  if (!S.lastCam || Math.hypot(cam.x - S.lastCam.x, cam.y - S.lastCam.y) > 80) { for (const L of S.leaves) L.live = false; S.laid.clear(); }
   S.lastCam = { x: cam.x, y: cam.y };
-  // lying leaves too far from the camera go, a few per frame; dead ones come back in the ring
-  let spawned = 0;
-  for (let c = 0; c < C.checkPerFrame; c++) {
-    const L = S.leaves[S.leafCursor = (S.leafCursor + 1) % S.leaves.length];
-    if (L.live && !L.flying && Math.hypot(L.x - cam.x, L.y - cam.y) > C.recycle) L.live = false;
-  }
+  laySteps(S, cam);
+  const sp = car ? Math.hypot(car.vx, car.vy) : 0, hx = sp > 0.1 ? car.vx / sp : 1, hy = sp > 0.1 ? car.vy / sp : 0, half = (car && car.length || 4.5) / 2, wide = (car && car.width || 1.8) / 2;
   for (const L of S.leaves) {
-    if (!L.live) { if (spawned < C.spawnPerFrame) { spawned++; placeLeaf(S, L, cam); } continue; }
-    const nearCar = car && Math.abs(L.x - car.x) < 25 && Math.abs(L.y - car.y) < 25;
+    if (!L.live) continue;
     if (!L.flying) {
-      if (!nearCar || !w) continue;
+      if (!car || Math.abs(L.x - car.x) > 12 || Math.abs(L.y - car.y) > 12) { if (Math.abs(L.x - cam.x) + Math.abs(L.y - cam.y) > C.recycle && Math.hypot(L.x - cam.x, L.y - cam.y) > C.recycle) L.live = false; continue; }
+      // the nose shoves the air aside: the leaves in front of it and beside it fly up and out, and the wake drags them after the car
+      const px = L.x - car.x, py = L.y - car.y, along = px * hx + py * hy, side = -px * hy + py * hx, out = Math.max(0, Math.abs(side) - wide);
+      if (sp > C.kick && along < half + 0.9 && along > -half && out < 1.3 && R() < dt * 26 * Math.exp(-out * 1.4) * Math.min(1, sp / 16)) {
+        const k = Math.min(1, sp / 30), o = (1.2 + 3.2 * R()) * (0.5 + 0.5 * k) * Math.sign(side || 1), f = Math.min(C.maxH * 0.95 - Math.abs(o), sp * (0.18 + 0.3 * R()));
+        L.flying = true; L.t = 0; L.vx = hx * f - hy * o; L.vy = hy * f + hx * o; L.vz = (1.6 + 3.6 * R()) * (0.45 + 0.55 * k); L.sx = (R() - 0.5) * 18; L.sz = (R() - 0.5) * 18; L.kicks++; S.counts.kicked++; continue;
+      }
+      if (!w) continue;
       const g = W(w, L.x, L.y, L.z + 0.05);
       if (Math.hypot(g[0], g[1]) > C.lift * (0.85 + 0.3 * ((L.k * 0.618) % 1)) || g[2] > 1.2) {
-        L.flying = true; L.vx = g[0] * 0.5; L.vy = g[1] * 0.5; L.vz = 1 + Math.min(4, g[2] + 0.15 * Math.hypot(g[0], g[1])) * (0.6 + 0.6 * R());
+        L.flying = true; L.t = 0; L.vx = g[0] * 0.5; L.vy = g[1] * 0.5; L.vz = 1 + Math.min(4, g[2] + 0.15 * Math.hypot(g[0], g[1])) * (0.6 + 0.6 * R());
         L.sx = (R() - 0.5) * 14; L.sz = (R() - 0.5) * 14; L.kicks++; S.counts.kicked++;
       }
       continue;
@@ -473,15 +604,65 @@ function stepLeaves(S, dt, cam, car) {
       if (close.length) {
         const t = close[Math.floor(R() * close.length)];
         let best = null, bd = -1;
-        for (const L of S.leaves) { if (L.flying) continue; const d = L.live ? Math.hypot(L.x - cam.x, L.y - cam.y) : 1e9; if (d > bd) { bd = d; best = L; } }
+        for (const L of S.leaves) { if (L.flying) continue; const d = L.live ? Math.hypot(L.x - cam.x, L.y - cam.y) : 1e9; if (d > 1e8) { best = L; break; } if (d > bd) { bd = d; best = L; } }
         if (best) {
           const a = R() * 6.28, r = t.r * Math.sqrt(R()) * 0.8;
-          Object.assign(best, { live: true, flying: true, x: t.x + r * Math.cos(a), y: t.y + r * Math.sin(a), z: t.top - t.h * (0.25 + 0.4 * R()),
-            vx: 0, vy: 0, vz: 0, sx: (R() - 0.5) * 6, sz: (R() - 0.5) * 6, size: 0.08 + 0.06 * R(), tile: Math.floor(R() * 3), t: 0, fromTree: true, section: null, kicks: 0 });
+          Object.assign(best, { live: true, flying: true, step: -1, x: t.x + r * Math.cos(a), y: t.y + r * Math.sin(a), z: t.top - t.h * (0.25 + 0.4 * R()),
+            vx: 0, vy: 0, vz: 0, sx: (R() - 0.5) * 6, sz: (R() - 0.5) * 6, size: 0.11 + 0.08 * R(), tile: Math.floor(R() * C.tiles), t: 0, fromTree: true, section: null, kicks: 0 });
           S.counts.fallen++;
         }
       }
     }
+  }
+}
+
+// ---------------------------------------------------------------- 5c. fruit off the market's tables
+// tables: [{ x, y, yaw (the way its front looks), width, z (the table's top), cols: [[r, g, b] ...] (linear) }] (fillmesh.js fruitTables)
+function makeFruit(tables) {
+  return { tables: tables.map((t) => ({ ...t, full: true })), free: Array.from({ length: tables.length ? ENVFX.fruit.pool : 0 }, (_, k) => ({ k, on: false, wait: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0.045, ax: 0, ay: 0, col: null, still: 0, table: null })), dropped: 0 };
+}
+function stepFruit(S, dt, cam, car) {
+  const F = ENVFX.fruit, R = S.birdR, U = S.fruit; if (!U.tables.length) return;
+  const sp = car ? Math.hypot(car.vx, car.vy) : 0, hx = sp > 0.1 ? car.vx / sp : 1, hy = sp > 0.1 ? car.vy / sp : 0;
+  for (const t of U.tables) {
+    const dc = Math.hypot(t.x - cam.x, t.y - cam.y);
+    if (!t.full) { if (dc > F.back) { t.full = true; for (const f of U.free) if (f.table === t) f.on = false; } continue; }
+    if (dc > 150 || sp < F.minSpeed) continue;
+    const dx = t.x - car.x, dy = t.y - car.y, along = dx * hx + dy * hy, side = Math.abs(-dx * hy + dy * hx);
+    if (side > F.reach || along < -3 || along > sp * F.soon) continue;
+    t.full = false; const k = Math.min(1, sp / 28), n = Math.round(lerp(F.per[0], F.per[1], k)), fx = Math.cos(t.yaw), fy = Math.sin(t.yaw), at = (R() - 0.5) * t.width * 0.5;      // mostly from one part of the table, as if a basket slid, a few at a time until the car has gone by
+    let m = 0;
+    for (const f of U.free) {
+      if (f.on) continue; if (m++ >= n) break;
+      const lx = clamp(at + (R() + R() - 1) * 0.7, -t.width / 2 + 0.3, t.width / 2 - 0.3), lz = 0.8 + 0.18 * R(), out = lerp(F.out[0], F.out[1], R()) * (0.75 + 0.25 * k), sl = (R() - 0.5) * 1.2, tow = 0.8 * R();
+      Object.assign(f, { on: true, table: t, wait: R() * F.over, still: 0, x: t.x + fx * lz - fy * lx, y: t.y + fy * lz + fx * lx, z: t.z + 0.05 + 0.1 * R(), vx: fx * out - fy * sl + hx * tow, vy: fy * out + fx * sl + hy * tow, vz: 0.2 + 0.9 * R(), r: 0.043 + 0.034 * R(), ax: R() * 6, ay: R() * 6, col: t.cols[Math.floor(R() * t.cols.length)], hit: false });
+      U.dropped++;
+    }
+    S.events.push({ what: 'fruit', x: t.x, y: t.y, z: t.z, n });
+  }
+  const half = (car && car.length || 4.5) / 2, wide = (car && car.width || 1.8) / 2;
+  for (const f of U.free) {
+    if (!f.on) continue;
+    if (f.wait > 0) { f.wait -= dt; continue; }
+    // the car sends the ones in its way flying
+    if (sp > 2 && Math.abs(f.x - car.x) < 6 && Math.abs(f.y - car.y) < 6) {
+      const dx = f.x - car.x, dy = f.y - car.y, along = dx * hx + dy * hy, side = -dx * hy + dy * hx;
+      if (Math.abs(along) < half + 0.1 && Math.abs(side) < wide + 0.05 && f.z < S.ground.at(f.x, f.y).h + 0.7 && !f.hit) { f.hit = true; const o = (1 + 3 * R()) * Math.sign(side || 1), v = sp * (0.35 + 0.35 * R()); f.vx = hx * v - hy * o; f.vy = hy * v + hx * o; f.vz = 1 + 2.5 * R(); f.still = 0; }
+      else if (Math.abs(along) > half + 0.6) f.hit = false;
+    }
+    if (f.still > 0.5) continue;
+    f.vz -= 9.81 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
+    const g = S.ground.at(f.x, f.y), gz = g.h + f.r, h = Math.hypot(f.vx, f.vy);
+    if (f.z < gz) {
+      f.z = gz;
+      if (f.vz < -0.7) { f.vz *= -F.bounce; f.vx *= 0.93; f.vy *= 0.93; }
+      else {                                      // rolling: slowed by the ground, drawn down the road's lean
+        f.vz = 0; const q = g.n && g.n.q, lean = q ? 9.81 * Math.tan(q.bank || 0) * 0.5 : 0; if (q) { f.vx += Math.sin(q.heading) * -lean * dt; f.vy += Math.cos(q.heading) * lean * dt; }
+        const v = Math.max(0, h - F.roll * dt); if (h > 1e-4) { f.vx *= v / h; f.vy *= v / h; }
+      }
+    }
+    f.ax += f.vy / f.r * dt * 0.8; f.ay += f.vx / f.r * dt * 0.8;
+    f.still = Math.hypot(f.vx, f.vy, f.vz) < 0.06 ? f.still + dt : 0;
   }
 }
 
@@ -569,22 +750,24 @@ function stepRocks(S, dt, cam, inView) {
 // ---------------------------------------------------------------- all of it
 // opts: { track, heightAt, houses ({ plan, kit } or null), treesNear ((x, y, r) -> [{ x, y, top, h, r }] or null),
 //         wind (wind.js state or null), windAt (wind.js windAt), puff (callback or null), seed }
-export function createEnvSim({ track, heightAt, houses = null, treesNear = null, wind = null, windAt = null, puff = null, seed = 1 }) {
+export function createEnvSim({ track, heightAt, houses = null, treesNear = null, tables = [], wind = null, windAt = null, puff = null, seed = 1 }) {
   const R = rng(seed * 2654435761 % 4294967296 + 1);
   const ground = makeGround(track, heightAt);
   const { strings, flags } = placeFlags(track, houses, seed);
   const pg = makePigeons(track, ground, rng(seed * 31 + 5));
   const S = { track, heightAt, ground, wind, windAt, puff, R, clock: 0, strings, flags,
-    pigeons: pg.birds, pigeonCentre: pg.centre, birds: makeBirds(track, heightAt, rng(seed * 37 + 11)),
-    leaves: makeLeaves(), leafCursor: 0, nearTrees: [], treesAt: null, fallClock: ENVFX.leaf.fallEvery, camNear: null, lastCam: null,
+    pigeons: pg.birds, pigeonCentre: pg.centre, birds: makeBirds(track, heightAt, rng(seed * 37 + 11)), birdR: rng(seed * 53 + 29),
+    flocks: makeFlocks(), flush: makeFlush(track, ground, rng(seed * 61 + 7)), fruit: makeFruit(tables), events: [], seed,
+    leaves: makeLeaves(), laid: new Set(), ds: track.length / track.points.length, steps: 0, stepPts: 1, trees: 0, nearTrees: [], treesAt: null, fallClock: ENVFX.leaf.fallEvery, camNear: null, lastCam: null,
     spots: findRockSpots(track, heightAt, seed), rocks: [], rockClock: pick(rng(seed * 41 + 13), ENVFX.rock.every),
-    firstAlert: null, counts: { takeoffs: 0, landings: 0, kicked: 0, fallen: 0, slides: 0, puffs: 0, lastSlide: null } };
-  // cam: { x, y, z } physics coords; car: { x, y, z, vx, vy, speed, yaw } or null; inView(x, y, z) -> bool or null
+    firstAlert: null, counts: { takeoffs: 0, landings: 0, kicked: 0, fallen: 0, slides: 0, puffs: 0, flushed: 0, lastSlide: null } };
+  S.steps = Math.floor(track.length / ENVFX.leaf.step); S.stepPts = track.points.length / S.steps;
+  // cam: { x, y, z, fx, fy (the way it looks, level; optional) } physics coords; car: { x, y, z, vx, vy, speed, yaw } or null; inView(x, y, z) -> bool or null
   const coarse = track.points.filter((p, i) => i % 10 === 0);
   S.trackDist = (x, y) => { let b = Infinity; for (const p of coarse) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < b) b = d; } return Math.sqrt(b); };
   S.step = (dt, cam, car = null, inView = null) => {
     dt = clamp(dt, 0, 0.1); if (dt <= 0) return;
-    S.clock += dt;
+    S.clock += dt; S.cam = cam; S.events.length = 0;      // events: what happened this frame, for whoever wants it (sound): { what: 'birds' | 'fruit', x, y, z, n }
     // the track point nearest the camera (for leaves), from a short search near the last one, else the grid
     const nn = ground.nearest(cam.x, cam.y);
     if (nn) S.camNear = nn.i;
@@ -593,10 +776,11 @@ export function createEnvSim({ track, heightAt, houses = null, treesNear = null,
       S.camNear = b < 150 ? bi : null;
     }
     // trees near the camera (only the leafy ones), refreshed every 10 m the camera moves
-    if (treesNear && (!S.treesAt || Math.hypot(cam.x - S.treesAt.x, cam.y - S.treesAt.y) > 10)) { S.nearTrees = treesNear(cam.x, cam.y, ENVFX.leaf.far + 15) || []; S.treesAt = { x: cam.x, y: cam.y }; }
+    if (treesNear && (!S.treesAt || Math.hypot(cam.x - S.treesAt.x, cam.y - S.treesAt.y) > 10)) { S.nearTrees = treesNear(cam.x, cam.y, ENVFX.leaf.ahead + 25) || []; S.treesAt = { x: cam.x, y: cam.y };
+      const a = 25; let k = 0; for (const t of S.nearTrees) if (Math.hypot(t.x - cam.x - (cam.fx ?? 0) * a, t.y - cam.y - (cam.fy ?? 0) * a) < 45) k++; S.trees = k; }
     stepPigeons(S, dt, car);
-    S.cam = cam; stepBirds(S, dt);
-    stepLeaves(S, dt, cam, car);
+    stepBirds(S, dt); stepFlocks(S, dt); stepFlush(S, dt, car);
+    stepLeaves(S, dt, cam, car); stepFruit(S, dt, cam, car);
     stepRocks(S, dt, cam, inView);
   };
   S.stats = () => {
@@ -605,7 +789,16 @@ export function createEnvSim({ track, heightAt, houses = null, treesNear = null,
     for (const b of S.pigeons) if (b.state >= TAKEOFF) pf++;
     return { flags: flags.length, strings: strings.length, pigeons: S.pigeons.length, pigeonsFlying: pf, birds: S.birds.length,
       leaves: live, leavesFlying: flying, rocks: S.rocks.length, rockSpots: S.spots.length, slides: S.counts.slides, puffs: S.counts.puffs,
-      kicked: S.counts.kicked, fallen: S.counts.fallen };
+      kicked: S.counts.kicked, fallen: S.counts.fallen, flushed: S.counts.flushed, flocks: S.flocks.filter((f) => f.on).length, fruit: S.fruit.dropped, treesNear: S.trees };
+  };
+  // the birds whose wings you hear when they go up (sound: one whose state turns to TAKEOFF): always the same list
+  S.wings = [...S.pigeons, ...S.flush.road.flatMap((g) => g.birds), ...S.flush.tree.birds];
+  // every bird in the world now, for other code (sound): { kind: 'pigeon' | 'dove' | 'kite' | 'egret' | 'myna', x, y, z, flying }; trees: S.nearTrees
+  S.allBirds = () => {
+    const out = []; for (const b of S.pigeons) out.push({ kind: 'pigeon', x: b.x, y: b.y, z: b.z, flying: b.state >= TAKEOFF }); for (const b of S.birds) out.push({ kind: b.kind, x: b.x, y: b.y, z: b.z, flying: true });
+    for (const f of S.flocks) if (f.on) for (const b of f.birds) out.push({ kind: b.kind, x: b.x, y: b.y, z: b.z, flying: true });
+    for (const g of [...S.flush.road, S.flush.tree]) for (const b of g.birds) if (b.state !== GONE) out.push({ kind: b.kind, x: b.x, y: b.y, z: b.z, flying: b.state === TAKEOFF });
+    return out;
   };
   return S;
 }

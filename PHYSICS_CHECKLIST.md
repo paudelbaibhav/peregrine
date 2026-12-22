@@ -397,15 +397,54 @@ Nobody can listen inside a test, so the sound is measured, from the same code th
 398. **Everything at once costs the audio thread under a third of one core**
 399. **It runs in the browser's bare audio thread**, at 44.1 kHz too
 400. **A recording plays only in its place, with no hole where it starts again**
+406. **Everything the map has is heard beside it and not from far off**: every stall, shop, farm, goat shed, mill, shrine and rapid (Susheel, Dec 22: "everything the map has")
+407. **Nothing starts or stops at once** round the whole lap (it found the river heard on the mountain road, 45 m above it, and cut off after ten metres)
+408. **Market fruit is heard landing**, leaves are heard when the car stirs them, trunks and posts as they rush past
+409. **The plane's sound arrives late** and its pitch falls as it goes by
+410. **Each of these sounds is there by itself, and none shouts**
+411. **The horn**: two notes, loud, softer from the seat, and the street answers
+412. **Switches, stalks, the signal's relay and the handbrake** are heard in the seat, not from behind the car
 
-## The hills and the gravel at the ford (test/hills.mjs), Dec 22 2026 (numbered from 410)
+## The living world: leaves, birds, planes, market, sky (test/envfx.mjs), Dec 22 2026 (numbered from 360)
+Looks only: none of it touches the driving.
 
-410. **Nothing is carved where a car can come**, or in the river
-411. **No farm, house or set piece had the ground carved from under it**
-412. **The drawn hills have no crack** between fine and coarse
-413. **What stands on the land stands on the drawn land**
-414. **The hills' scrub grows on earth, on the ground, clear of the road**
-415. **Beside the road at the river the wheels stand on the gravel you see** (they floated 25 cm over it)
-416. **In deep water beside the ford the car wades**, no deeper than its sills
-417. **No kerb between road, gravel and river**, only the slope of the bank
-418. **On the ford's approaches the shoulder runs out onto the land**, drawn and driven the same
+360. **The flags feel the car**: its height reaches the shaders counted from the same zero as theirs (it was 1,300 m off, so none ever moved for it)
+361. **Leaves lie on the road itself**, not only in the gutter, and are laid more than 70 m ahead, where they grow in unseen
+362. **The car throws up the leaves in its way**
+363. **Birds stay over the land**: soaring ones 20 m or more over what is under them now, flocks clear of it (some flew inside the hills)
+364. **Nearly always a bird in the sky ahead** (over 80 % of the time within 350 m), and a flock that crosses every 12 s or so
+365. **Birds at the road fly up in time**: every group on a lap, and the car never passes through one
+366. **Cloth hangs free**: the gates' flags, the stalls' flaps and scarves move in the shared wind, their roof cloths billow, the wood stands still
+367. **Fruit rolls off the market's tables** only when the car rushes by, some of it onto the road, none through the ground; full tables again later
+368. **The cloud cover swells and thins** round the look Susheel picked (21 to 53 %, middle 37 %) and never repeats within 10 minutes
+369. **White trails** of far airliners hang in the sky over 90 % of the time
+370. **The small plane crosses where the camera looks**, clear of the hills
+
+## The new Sabre, what is alive in it (Dec 22 2026)
+
+401. **The steering wheel you see** follows the road wheels at 9 to 1, never faster than a hand (10 rad/s), the same at any frame rate (`test/carlive.mjs`)
+402. **The lever goes through its gate** from any gear to any other, with the clutch down and the throttle lifted, and quick changes end in the right gear
+403. **The meters tell the truth**: speed, engine speed, fuel, heat; the fuel is only to look at, the car never runs dry
+404. **The lamps**: brake lights within a tenth of a second, reverse, handbrake, stability control off, all four corners blinking after a crash
+405. **What moves in the car stays its own piece** when the car is joined, each at its turning point (`test/carjoin.mjs`)
+
+## The city's windows, doors and shops (test/windows.mjs), Dec 22 2026 (Susheel: "proceed to them as well", the list with "City windows: many are plain black holes")
+
+380. **The houses did not move**: same spots, sizes and walls as before their windows were done
+381. **No opening is left empty**: every window, door and shop bay of every house is drawn, near and far, with sound numbers
+382. **What a pane tells the shader comes back whole**, also after the graphics card's rounding
+383. **No two houses alike**, the same on every start and every computer; neighbours sell different things
+384. **Nothing new in the car's way**: goods, shutters and boards stay behind the front of the stone step
+385. **Signs fit the shops and face the street** (until now every shop sign faced into its house and read backwards)
+
+## The hills and the gravel at the ford (test/hills.mjs), Dec 22 2026 (numbered from 420)
+
+420. **Nothing is carved where a car can come**, or in the river
+421. **No farm, house or set piece had the ground carved from under it**
+422. **The drawn hills have no crack** between fine and coarse
+423. **What stands on the land stands on the drawn land**
+424. **The hills' scrub grows on earth, on the ground, clear of the road**
+425. **Beside the road at the river the wheels stand on the gravel you see** (they floated 25 cm over it)
+426. **In deep water beside the ford the car wades**, no deeper than its sills
+427. **No kerb between road, gravel and river**, only the slope of the bank
+428. **On the ford's approaches the shoulder runs out onto the land**, drawn and driven the same

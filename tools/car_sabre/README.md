@@ -1,3 +1,5 @@
+> Replaced on Dec 22 by [`tools/car_sabre2`](../car_sabre2/README.md). Kept for its measured sizes.
+
 # Sabre WRS (car 2): AWD sports sedan, inspired by the current Subaru WRX
 
 Sabre WRS, based on the Subaru WRX (VB, 2022+). The real name stays in internal files only, never on the car or in game text; the logo plates stay blank.

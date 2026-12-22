@@ -118,6 +118,31 @@ class Mesh:
     """Collects faces with a slot (material) and metre UVs."""
     def __init__(self):
         self.bm = bmesh.new(); self.uv = self.bm.loops.layers.uv.new('UVMap')
+        self.openings, self.fronts, self.holes = [], [], []
+
+    # Openings (Dec 22): a window, door or shop front is not a black sheet any more. Its place is written down for the game
+    # (houses.json, "openings"), which builds the glass, curtains, shutters and the room behind it house by house (windows.js), and
+    # where it is cut (deep > 0) the wall gets a real hole with sides `deep` metres deep.
+    # p: the lower left corner as you face it, in the game's axes (x, up, toward the road); t: along its width, on the ground plan.
+    def opening(self, kind, x0, x1, z0, z1, y, deep=0.0, far=False, slot='W', sill=None, **more):
+        self.openings.append({'k': kind, 'p': [round(x0, 3), round(z0, 3), round(-y, 3)], 't': [1, 0], 'w': round(x1 - x0, 3), 'h': round(z1 - z0, 3), 'd': deep, **more})
+        if far or not deep: return
+        self.holes.append((x0, x1, z0, z1, y)); y1 = y + deep
+        self.face([(x0, y, z0), (x0, y1, z0), (x0, y1, z1), (x0, y, z1)], slot); self.face([(x1, y1, z0), (x1, y, z0), (x1, y, z1), (x1, y1, z1)], slot)
+        self.face([(x0, y1, z1), (x1, y1, z1), (x1, y, z1), (x0, y, z1)], slot); self.face([(x0, y, z0), (x1, y, z0), (x1, y1, z0), (x0, y1, z0)], sill or slot)
+
+    def front(self, x0, x1, z0, z1, y, slot): self.fronts.append((x0, x1, z0, z1, y, slot))      # a stretch of front wall, holes and all: cut() makes it
+
+    def cut(self):
+        for x0, x1, z0, z1, y, slot in self.fronts:
+            hs = [(max(a, x0 + .02), min(b, x1 - .02), max(c, z0), min(d, z1)) for a, b, c, d, yy in self.holes if abs(yy - y) < 1e-4 and b > x0 and a < x1 and d > z0 + .01 and c < z1 - .01]
+            if not hs: self.quad_y(x0, x1, z0, z1, y, slot); continue
+            xs = sorted({x0, x1, *(round(v, 4) for h in hs for v in h[:2])}); zs = sorted({z0, z1, *(round(v, 4) for h in hs for v in h[2:])})
+            # rows between the holes' edges; in each row the wall from hole to hole (split at every edge, so no crack can show)
+            for za, zb in zip(zs, zs[1:]):
+                for xa, xb in zip(xs, xs[1:]):
+                    cx, cz = (xa + xb) / 2, (za + zb) / 2
+                    if not any(a < cx < b and c < cz < d for a, b, c, d in hs): self.quad_y(xa, xb, za, zb, y, slot)
 
     def face(self, pts, slot, uvs=None):
         vs = [self.bm.verts.new(Vector(p)) for p in pts]
@@ -164,7 +189,7 @@ def window(m, cx, z0, w, h, far, kind='tiki', f=FACADE, surround='T'):
     """A Newari window on the front wall: dark interior, carved lattice, heavy frame, lintel and sill with 'ears'.
     f: the wall's front line (y); surround: the slot of a plain window's surround."""
     x0, x1, z1 = cx - w / 2, cx + w / 2, z0 + h
-    m.quad_y(x0, x1, z0, z1, f - 0.005, 'K')
+    m.opening('win' if kind == 'plain' else kind, x0, x1, z0, z1, f, 0.13 if kind == 'plain' else 0.0, far, surround if surround == 'U' else 'W', surround)
     if kind != 'plain': m.quad_y(x0, x1, z0, z1, f - 0.03, 'L')
     if far: return
     fw, fd = 0.1, 0.12            # frame width and how far it stands out
@@ -172,7 +197,6 @@ def window(m, cx, z0, w, h, far, kind='tiki', f=FACADE, surround='T'):
         st = surround
         m.box(x0 - 0.12, x1 + 0.12, f - 0.05, f, z0 - 0.12, z0, st); m.box(x0 - 0.12, x1 + 0.12, f - 0.05, f, z1, z1 + 0.15, st)
         m.box(x0 - 0.12, x0, f - 0.05, f, z0, z1, st, skip=('zmin', 'zmax')); m.box(x1, x1 + 0.12, f - 0.05, f, z0, z1, st, skip=('zmin', 'zmax'))
-        m.box(cx - 0.03, cx + 0.03, f - 0.04, f, z0, z1, 'D', skip=('zmin', 'zmax', 'ymax'))
         return
     m.box(x0 - fw, x0, f - fd, f, z0, z1, 'D', skip=('ymax', 'zmin', 'zmax'))
     m.box(x1, x1 + fw, f - fd, f, z0, z1, 'D', skip=('ymax', 'zmin', 'zmax'))
@@ -191,7 +215,8 @@ def bay(m, cx, z0, w, h, far):
     x0, x1, z1, y0 = cx - w / 2, cx + w / 2, z0 + h, FACADE - out
     if far:
         m.box(x0, x1, y0, f, z0, z1, 'L', skip=('ymax',), slots={'zmin': 'D', 'zmax': 'D'}); return
-    m.box(x0 + 0.02, x1 - 0.02, y0 + 0.03, f, z0, z1, 'K', skip=('ymax', 'zmin', 'zmax'))
+    m.opening('bay', x0, x1, z0, z1, y0 + 0.04)
+    for x, t in ((x0 + 0.03, -1), (x1 - 0.03, 1)): m.openings.append({'k': 'bayside', 'p': [round(x, 3), round(z0, 3), round(-(f if t < 0 else y0 + 0.04), 3)], 't': [0, -t], 'w': round(out - 0.04, 3), 'h': round(h, 3), 'd': 0.0})
     m.quad_y(x0, x1, z0, z1, y0, 'L')
     m.face([(x0, f, z0), (x0, y0, z0), (x0, y0, z1), (x0, f, z1)], 'L')
     m.face([(x1, y0, z0), (x1, f, z0), (x1, f, z1), (x1, y0, z1)], 'L')
@@ -202,17 +227,18 @@ def bay(m, cx, z0, w, h, far):
     m.box(x0, x1, y0 - 0.1, y0 - 0.08, z0 - 0.45, z0 - 0.2, 'F', skip=('ymax', 'zmax'))   # carved apron under it
 
 
-def balcony(m, x0, x1, z, f, far, kind='wood'):
+def balcony(m, x0, x1, z, f, far, kind='wood', top=99, slot='W'):
     """A balcony in front of an upper floor at height z (its floor), from x0 to x1: a slab reaching toward the road and
     a railing. kind 'wood': the old way, carved posts and rails in dark wood on wooden joists; 'concrete': a 2000s slab
     with a solid parapet, rendered like the walls. Behind it, a plank door into the room."""
     out = 0.85 if kind == 'wood' else 1.05
     y0 = f - out
     if far:
-        m.box(x0, x1, y0, f, z - 0.15, z + (0.9 if kind == 'wood' else 1.0), 'D' if kind == 'wood' else 'T', skip=('ymax',)); return
-    # the door behind it (dark doorway, plank leaves half open)
-    m.quad_y(-0.45 + (x0 + x1) / 2, 0.45 + (x0 + x1) / 2, z, z + 2.0, f - 0.01, 'K')
-    m.quad_y(-0.45 + (x0 + x1) / 2, (x0 + x1) / 2 - 0.1, z, z + 2.0, f - 0.04, 'P')
+        m.box(x0, x1, y0, f, z - 0.15, z + (0.9 if kind == 'wood' else 1.0), 'D' if kind == 'wood' else 'T', skip=('ymax',))
+    # the door behind it, and the rail (cloths are hung over it to air)
+    cx = (x0 + x1) / 2; m.opening('bdoor', cx - 0.45, cx + 0.45, z, z + min(1.95, top - z), f, 0.1, far, slot)
+    m.opening('rail', x0 + 0.1, x1 - 0.1, z + 0.1, z + (0.97 if kind == 'wood' else 1.05), y0 - (0.0 if kind == 'wood' else 0.02), wood=kind == 'wood')
+    if far: return
     if kind == 'wood':
         m.box(x0, x1, y0, f, z - 0.16, z, 'P', skip=('ymax',))                                  # plank floor
         for jx in [x0 + 0.1 + k * (x1 - x0 - 0.2) / max(1, round((x1 - x0) / 0.9)) for k in range(round((x1 - x0) / 0.9) + 1)]:
@@ -255,11 +281,11 @@ def house(v, far=False):
     m.box(-hw, hw, f, D, FOOT, zA, 'W', skip=('zmin', 'zmax', 'ymin'))
     if zA < H: m.box(-hw, hw, f, D, zA, H, 'U', skip=('zmin', 'zmax', 'ymin'))
     if ov > 0:
-        m.quad_y(-hw, hw, PLINTH, floors[1], f, 'W')
-        m.box(-hw, hw, fu, f, floors[1] - 0.18, H, 'W', skip=('ymax',))      # the jutting upper floors (their own front)
+        m.front(-hw, hw, PLINTH, floors[1], f, 'W')
+        m.box(-hw, hw, fu, f, floors[1] - 0.18, H, 'W', skip=('ymax', 'ymin')); m.front(-hw, hw, floors[1] - 0.18, H, fu, 'W')      # the jutting upper floors (their own front)
     else:
-        m.quad_y(-hw, hw, PLINTH, zA, f, 'W')
-        if zA < H: m.quad_y(-hw, hw, zA, H, f, 'U')
+        m.front(-hw, hw, PLINTH, zA, f, 'W')
+        if zA < H: m.front(-hw, hw, zA, H, f, 'U')
     # floor bands: a wooden beam and a carved frieze between ground and first floor, plain beams higher up
     for k, z in enumerate(floors[1:]):
         fk = fu if ov > 0 else f
@@ -275,7 +301,7 @@ def house(v, far=False):
     dx = v.get('door', 0) * max(0, hw - 1.3)       # the door: in the middle, or toward one end
     if v['ground'] == 'door':
         x0, x1 = dx - 0.5, dx + 0.5
-        m.quad_y(x0, x1, g0, g0 + 2.0, f - 0.04, 'P')
+        m.opening('door', x0, x1, g0, g0 + 2.0, f, 0.1, far, 'D', 'S')
         if not far:
             m.box(x0 - 0.12, x0, f - 0.12, f, g0, g0 + 2.0, 'D', skip=('ymax', 'zmin', 'zmax'))
             m.box(x1, x1 + 0.12, f - 0.12, f, g0, g0 + 2.0, 'D', skip=('ymax', 'zmin', 'zmax'))
@@ -292,21 +318,13 @@ def house(v, far=False):
             nb = max(1, math.ceil((p1 - p0 + 0.4) / 2.5)); bw = (p1 - p0 - 0.4 * (nb - 1)) / nb
             bays += [(p0 + i * (bw + 0.4), p0 + i * (bw + 0.4) + bw) for i in range(nb)]
         if v['ground'] == 'shop2':
-            m.quad_y(-0.45, 0.45, g0, g0 + 1.95, f - 0.04, 'P')
+            m.opening('sdoor', -0.45, 0.45, g0, g0 + 1.95, f, 0.1, far, 'D', 'S')
             if not far:
                 m.box(-0.57, -0.45, f - 0.12, f, g0, g0 + 1.95, 'D', skip=('ymax', 'zmin', 'zmax')); m.box(0.45, 0.57, f - 0.12, f, g0, g0 + 1.95, 'D', skip=('ymax', 'zmin', 'zmax'))
                 m.box(-0.85, 0.85, f - 0.15, f, g0 + 1.95, g0 + 2.12, 'D', skip=('ymax',))
-        seed = sum(ord(c) for c in v['id'])
         for bi, (x0, x1) in enumerate(bays):
             top = g0 + 2.0
-            open_ = (bi + seed) % 2 == 0 and not far
-            if open_:   # open shop: the dark room behind, a low plank counter, the shutter boards stacked up top
-                m.box(x0, x1, f - 0.02, f + 1.2, g0, top, 'K', skip=('ymin', 'zmin'))
-                m.box(x0, x1, f - 0.25, f + 0.1, g0, g0 + 0.85, 'P', skip=('ymax', 'zmin'))
-                m.quad_y(x0, x1, top - 0.35, top, f - 0.07, 'P', uvs=[(x0, 0), (x1, 0), (x1, 0.35), (x0, 0.35)])
-            else:
-                m.quad_y(x0, x1, g0, top - 0.3, f - 0.06, 'P', uvs=[(x0, 0), (x1, 0), (x1, top - 0.3 - g0), (x0, top - 0.3 - g0)])
-                m.quad_y(x0, x1, top - 0.3, top, f - 0.06, 'K')
+            m.opening('shop', x0, x1, g0, top, f, 0.16, far, 'D', 'S', bay=bi, modern=modern)
             if far: continue
             m.box(x0 - 0.1, x0, f - 0.14, f, g0, top, 'D', skip=('ymax', 'zmin', 'zmax'))
             m.box(x1, x1 + 0.1, f - 0.14, f, g0, top, 'D', skip=('ymax', 'zmin', 'zmax'))
@@ -325,7 +343,7 @@ def house(v, far=False):
         kind = ups[k - 1] if ups else None
         if kind in ('balcony', 'cbalcony'):
             bx0, bx1 = (-hw + 0.3, hw - 0.3) if w < 5.5 else (-min(hw - 0.3, 1.8) + shift, min(hw - 0.3, 1.8) + shift)
-            balcony(m, bx0, bx1, z + 0.02, fk, far, 'wood' if kind == 'balcony' and not concrete else 'concrete')
+            balcony(m, bx0, bx1, z + 0.02, fk, far, 'wood' if kind == 'balcony' and not concrete else 'concrete', z + fh - 0.18, 'U' if added and concrete else 'W')
             for cx in xs:
                 if cx < bx0 - 0.5 or cx > bx1 + 0.5: window(m, cx, z + 0.6, 0.7 if concrete else 0.6, 1.1 if concrete else 0.95, far, 'plain' if concrete else 'tiki', f=fk, surround='U' if added else 'T')
             continue
@@ -449,6 +467,10 @@ def gable_front(m, v, w, D, f, H, pitch, eave, far):
     return m
 
 
+def built(m, far):
+    m.cut(); return m
+
+
 def generate_variants(spec):
     """More houses than anyone would draw by hand: spec {count, seed} -> variants, each a house of its own (width,
     storeys and their heights, what each floor's front holds, door, roof). Old brick houses, old houses built on in
@@ -545,7 +567,7 @@ def pagoda(t, far=False):
         for dx in ((-1.2, 0, 1.2) if t >= 3 else (0,)):
             q = lambda x, y, zz: tuple(rot @ Vector((x, y, zz)))
             pts = [q(dx - 0.42, -body - 0.01, zb), q(dx + 0.42, -body - 0.01, zb), q(dx + 0.42, -body - 0.01, zb + 2.1), q(dx - 0.42, -body - 0.01, zb + 2.1)]
-            m.face(pts, 'K', uvs=[(0, 0), (1, 0), (1, 2), (0, 2)])
+            a, b = pts[0], pts[1]; m.openings.append({'k': 'sanctum', 'p': [round(a[0], 3), round(a[2], 3), round(-a[1], 3)], 't': [round((b[0] - a[0]) / 0.84, 3), round(-(b[1] - a[1]) / 0.84, 3)], 'w': 0.84, 'h': 2.1, 'd': 0.0})
             if not far:
                 m.box(dx - 0.55, dx + 0.55, -body - 0.12, -body, zb + 2.1, zb + 2.35, 'D', mat=rot, skip=('ymax',))
                 for sx in (-0.55, 0.42):
@@ -593,25 +615,27 @@ def build_all():
     info = {'depth': KIT['depth'], 'facade': FACADE, 'plinth': PLINTH, 'tile': TILE, 'slots': SLOTS, 'variants': []}
     variants = KIT['variants'] + (generate_variants(KIT['generate']) if KIT.get('generate') else [])
     for v in variants:
-        near, far = house(v), house(v, far=True)
-        tn, tf = near.tris(), far.tris()
+        near, far = built(house(v), False), built(house(v, far=True), True)
+        tn, tf = near.tris(), far.tris(); near_open = near.openings
         to_object(near, v['id']); to_object(far, v['id'] + '_far')
         n = v['storeys']
         hs = v.get('hs') or ([GROUND] + [UPPER] * max(0, n - 2) + ([TOP] if n > 1 else []))
         H = PLINTH + sum(hs)
-        info['variants'].append({**v, 'height': round(H, 2), 'tris': tn, 'trisFar': tf})
+        info['variants'].append({**v, 'height': round(H, 2), 'tris': tn, 'trisFar': tf, 'openings': near_open})
         print(f"{v['id']}: {tn} triangles near, {tf} far")
     info['temples'] = []
     for tid, tiers in (('p3', 3), ('p2', 2)):
         near, far = pagoda(tiers), pagoda(tiers, far=True)
-        tn, tf, top = near.tris(), far.tris(), max(v.co.z for v in near.bm.verts)
+        tn, tf, top = near.tris(), far.tris(), max(v.co.z for v in near.bm.verts); near_open = near.openings
         to_object(near, tid); to_object(far, tid + '_far')
-        info['temples'].append({'id': tid, 'tiers': tiers, 'half': 4.6 if tiers >= 3 else 3.6, 'height': round(top, 2), 'tris': tn, 'trisFar': tf})
+        info['temples'].append({'id': tid, 'tiers': tiers, 'half': 4.6 if tiers >= 3 else 3.6, 'height': round(top, 2), 'tris': tn, 'trisFar': tf, 'openings': near_open})
         print(f'{tid}: {tn} triangles near, {top:.1f} m tall')
     path = os.path.join(OUT, 'houses.glb')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_apply=True,
                               export_texcoords=True, export_normals=True, export_materials='EXPORT', export_vertex_color='NONE')
-    json.dump(info, open(os.path.join(OUT, 'houses.json'), 'w'), indent=1)
+    txt = json.dumps(info, indent=1); import re
+    txt = re.sub(r'\{\s+"k":[^{}]*\}', lambda q: re.sub(r'\s+', ' ', q.group(0)), txt)              # (one line for each opening)
+    open(os.path.join(OUT, 'houses.json'), 'w').write(txt)
     print('->', path, os.path.getsize(path) // 1024, 'KB')
 
 
