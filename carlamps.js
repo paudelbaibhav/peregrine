@@ -5,19 +5,10 @@
 // Not three.js lights: one more light there makes every material in the world a new shader and costs every pixel, on or off. This
 // is one piece of code that every material already carries (as the haze and the bounce light do), skipped at once where no lamp
 // reaches. By day the sun is hundreds of times stronger and nothing shows, as outside; in the jungle's shade and at night it does.
-// First half: what each lamp gives (plain numbers, tested in test/carlive.mjs). Second half: the shader.
+// What each lamp gives is plain numbers in carlive.js (LAMPS, lampLight; tested in test/carlive.mjs).
 import * as THREE from 'three';
 import { hazeUniforms } from './light.js';
-
-// the lamps' places (metres, the model's frame: x forward, y up, z right) and strengths (three.js light units at 1 m; the sun is 18). Real lamps are
-// some twenty times weaker against the sun: here they are set so that the beam still shows in the jungle's shade, where a camera would open up
-export const LAMPS = {
-  head: { at: [2.12, 0.676, 0.69], low: 2800, high: 7000, fog: 600, reach: 170 },
-  rear: { at: [-2.25, 0.90, 0.70], tail: 0.28, brake: 2.4, reverse: 4.0, turn: 2.6, reach: 14 },
-  front: { at: [1.95, 0.70, 0.86] },
-  dome: { at: [0.02, 1.33, 0], give: 1.5 },
-  red: [1, 0.045, 0.02], amber: [1, 0.38, 0.03], white: [1, 0.96, 0.88],
-};
+import { LAMPS, lampLight } from './carlive.js';
 
 const U = {
   clOn: { value: new THREE.Vector3() },                     // headlights reach the world, the rear lamps do, the cabin's lamp is on
@@ -71,11 +62,6 @@ THREE.ShaderChunk.lights_fragment_begin += `
 #endif
 `;
 
-// what is lit now, from the cabin's lamps (carlive.js, each 0..1): the numbers the shader gets
-export function lampLight(l) {
-  const H = LAMPS.head, R = LAMPS.rear, z = (v) => (v > 0.02 ? v : 0);
-  return { head: [z(l.head) * H.low, z(l.high) * H.high, z(l.fog) * H.fog], red: z(l.tail) * R.tail + z(l.brake) * R.brake, white: z(l.reverse) * R.reverse, turn: [z(l.left) * R.turn, z(l.right) * R.turn], dome: z(l.dome) * LAMPS.dome.give };
-}
 // once a frame, after the car stands where it is drawn
 export function placeLamps(model, lamps) {
   const L = lampLight(lamps); U.clHead.value.set(...L.head); U.clRear.value.set(L.red, L.white, L.dome); U.clTurn.value.set(...L.turn);

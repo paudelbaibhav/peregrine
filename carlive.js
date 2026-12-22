@@ -125,3 +125,19 @@ export const MIRRORS = {
   L: { look: [-1, -0.045, -0.13], fov: 26, size: [320, 192] },
   R: { look: [-1, -0.045, 0.13], fov: 26, size: [320, 192] },
 };
+
+// ---------------------------------------------------------------- the car's lamps as light on the world (carlamps.js puts it in the shaders)
+// the lamps' places (metres, the model's frame: x forward, y up, z right) and strengths (three.js light units at 1 m; the sun is 18). Real lamps are
+// some twenty times weaker against the sun: here they are set so that the beam still shows in the jungle's shade, where a camera would open up
+export const LAMPS = {
+  head: { at: [2.12, 0.676, 0.69], low: 2800, high: 7000, fog: 600, reach: 170 },
+  rear: { at: [-2.25, 0.90, 0.70], tail: 0.28, brake: 2.4, reverse: 4.0, turn: 2.6, reach: 14 },
+  front: { at: [1.95, 0.70, 0.86] },
+  dome: { at: [0.02, 1.33, 0], give: 1.5 },
+  red: [1, 0.045, 0.02], amber: [1, 0.38, 0.03], white: [1, 0.96, 0.88],
+};
+// what is lit now, from the cabin's lamps (carlive.js, each 0..1): the numbers the shader gets
+export function lampLight(l) {
+  const H = LAMPS.head, R = LAMPS.rear, z = (v) => (v > 0.02 ? v : 0);
+  return { head: [z(l.head) * H.low, z(l.high) * H.high, z(l.fog) * H.fog], red: z(l.tail) * R.tail + z(l.brake) * R.brake, white: z(l.reverse) * R.reverse, turn: [z(l.left) * R.turn, z(l.right) * R.turn], dome: z(l.dome) * LAMPS.dome.give };
+}

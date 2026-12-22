@@ -83,7 +83,7 @@ def materials(b):
     im = b.images; n, c = tyre_pictures(); im['tyre_n'] = png(n); im['tyre'] = jpg(c); im['grain'] = png(grain()); im['pebble'] = png(grain(256, 40, 7, 1.6)); im['ribs'] = png(ribs()); im['plate'] = jpg(plate().resize((256, 128), Image.LANCZOS))
     M = b.material
     def kit(name, col, rough, metal=0.0): KIT[name] = (col, rough, metal); M(name, col=col, rough=rough, metal=metal, kit=True)
-    M('Sabre_Paint', col='#720c18', rough=.30, metal=.50, coat=1.0, coat_rough=.02)
+    M('Sabre_Paint', col='#740b17', rough=.24, metal=.60, coat=1.0, coat_rough=.02)
     M('Sabre_BlackPlastic', col='#17181a', rough=.62, normal='pebble', tile=.05, bump=.5)
     M('Sabre_GlossBlack', col='#08080a', rough=.05)
     kit('Sabre_Jamb', '#2a070c', .6); kit('Sabre_Void', '#050506', .9); kit('Sabre_GrilleBlack', '#111214', .34, .1); kit('Sabre_Satin', '#8e9196', .28, 1.0); kit('Sabre_Chrome', '#d8d9dc', .08, 1.0)

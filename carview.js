@@ -23,7 +23,7 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
   const hands = { lever: null, clutch: null, pull: null, move: null, mirror: null };
   // too small to see from outside: drawn only from the seat
   const SMALL = /^Sabre_(Stitch|Dial\w*|Needle|GearCap|HazardLight|DomeLight|Screen\w+)$/, small = [];
-  let root = null, body = null, turn = 0, seen = [], live = false, lastMeters = '', sinceMap = 9, sinceMeters = 9;
+  let root = null, body = null, turn = 1, seen = [], live = false, lastMeters = '', sinceMap = 9, sinceMeters = 9;
 
   function attach(model) {
     root = model; body = model.getObjectByName('Car_Body');
@@ -37,7 +37,7 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
       if (done.has(m)) return; done.add(m);
       if (LAMP[name]) { (lampMats[LAMP[name]] ??= []).push(m); }
       else if (/^Sabre_Dial/.test(name)) dials.push(m); else if (name === 'Sabre_Needle') needles.push(m);
-      else if (name === 'Sabre_ScreenMeters') screens.meters = screen(m, 336, 352); else if (name === 'Sabre_ScreenCentre') screens.centre = screen(m, 480, 660);
+      else if (name === 'Sabre_ScreenMeters') screens.meters = screen(m, 336, 352); else if (name === 'Sabre_ScreenCentre') { screens.centre = screen(m, 480, 660); backCamera(o); }
       if (INSIDE[name]) { m.envMapIntensity = INSIDE[name]; m.color.multiply(BOUNCE); }
     });
   }
@@ -97,9 +97,11 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
   // one mirror a frame. draw(cam, target): the scene without what a small picture cannot show (reflect.js behind)
   function drawMirrors(camera, on, now = true) {
     for (const g of Object.values(glass)) { const want = on && g.fresh ? g.pic : g.still; if (g.mesh.material !== want) g.mesh.material = want; if (!on) g.fresh = false; }
+    const reversing = on && !!back && cabin.lamps.reverse > 0.5; if (back) { if (!reversing) back.fresh = false; back.face.visible = reversing && back.fresh; }
     if (!on || !now || !body || !reflections) return;
     fr.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     seen = Object.keys(glass).filter((k) => { const g = glass[k]; box.center.copy(g.at).applyMatrix4(g.mesh.matrixWorld); box.radius = 0.09; return fr.intersectsSphere(box); });
+    if (reversing && (turn % 2 === 0 || !seen.length)) { turn++; drawBack(); return; }
     if (!seen.length) return;
     const g = glass[seen[turn++ % seen.length]], e = g.mesh.matrixWorld;
     P.copy(g.at).applyMatrix4(e); T.copy(g.look).transformDirection(e).add(P); UP.set(0, 1, 0).transformDirection(e);
@@ -109,6 +111,25 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
     if (hands.mirror) hands.mirror(true); reflections.behind(g.cam, g.rt); if (hands.mirror) hands.mirror(false);
     for (const k in glass) glass[k].mesh.visible = true;
     g.fresh = true;
+  }
+
+  // the reversing camera: in reverse the centre screen shows the road behind, from over the bumper, turned as a mirror turns it, with the
+  // lines that say how near: red half a metre, amber 1.5, green 3
+  let back = null;
+  function backCamera(mesh) {
+    const g = mesh.geometry; g.computeBoundingBox(); const at = g.boundingBox.getCenter(new THREE.Vector3()), sz = g.boundingBox.getSize(new THREE.Vector3()), n = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, 0), r = new THREE.Vector3(0, 0, 1), up = new THREE.Vector3().crossVectors(n, r); if (up.y < 0) up.negate();
+    const w = sz.z * 0.98, tall = Math.hypot(sz.x, sz.y), h = tall * 0.60, W = 384, H = Math.round(384 * h / w), rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 }); rt.texture.repeat.set(-1, 1); rt.texture.offset.set(1, 0);
+    const cam = new THREE.PerspectiveCamera(74, w / h, 0.05, 2500); cam.matrixAutoUpdate = false; cam.updateProjectionMatrix(); const flat = (map, color) => { const m = new THREE.MeshBasicMaterial({ map, color, fog: false }); m.name = 'mirror-back'; m.userData.keepEnv = true; return m; };
+    const face = new THREE.Group(), white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; face.matrixAutoUpdate = false; face.matrix.makeBasis(r, up, n).setPosition(at.clone().addScaledVector(up, tall * 0.115).addScaledVector(n, 0.0006)); face.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), flat(rt.texture, 0xf2f2f2))); face.visible = false;
+    // where a spot on the ground d metres behind the bumper and y to the side falls on the picture
+    const eye = [-2.36, 0.98], tilt = 27 * DEG, f = 1 / Math.tan(cam.fov * DEG / 2), spot = (d, y) => { const x = d, z = -eye[1], depth = x * Math.cos(tilt) - z * Math.sin(tilt), v = z * Math.cos(tilt) + x * Math.sin(tilt); return [f / cam.aspect * y / depth * w / 2, f * v / depth * h / 2]; };
+    const line = (a, b, c, t) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = new THREE.Mesh(new THREE.PlaneGeometry(L, t), flat(white, c)); m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.0004); m.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]); face.add(m); };
+    for (const [d0, d1, c] of [[0.42, 0.8, 0xe02a1e], [0.8, 1.7, 0xf0a820], [1.7, 3.2, 0x35c862]]) { for (const y of [-0.98, 0.98]) line(spot(d0, y), spot(d1, y), c, 0.0013); line(spot(d0 === 0.42 ? 0.5 : d1, -0.98), spot(d0 === 0.42 ? 0.5 : d1, 0.98), c, 0.0013); }
+    mesh.add(face); back = { face, cam, rt, fresh: false, at: new THREE.Vector3(eye[0], eye[1], 0), look: new THREE.Vector3(-Math.cos(tilt), -Math.sin(tilt), 0) };
+  }
+  function drawBack() {
+    const e = body.matrixWorld; P.copy(back.at).applyMatrix4(e); T.copy(back.look).transformDirection(e).add(P); UP.set(0, 1, 0).transformDirection(e); back.cam.position.copy(P); back.cam.updateMatrix(); back.cam.up.copy(UP); back.cam.lookAt(T); back.cam.updateMatrix(); back.cam.updateMatrixWorld(true);
+    reflections.behind(back.cam, back.rt); back.fresh = true;
   }
 
   // ------------------------------------------------------------------ screens

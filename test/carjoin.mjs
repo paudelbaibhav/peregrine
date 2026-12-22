@@ -34,11 +34,11 @@ for (const file of ['sabre_wrs_v2.glb', 'car_v3.glb']) {
   const r = joinCar(two), A = sums(one), B = sums(two); let n = 0; two.traverse((o) => { if (o.isMesh) n++; }); let n0 = 0; one.traverse((o) => { if (o.isMesh) n0++; });
   let off = ''; for (const [k, a] of A) { const b = B.get(k); if (!b || a.tris !== b.tris || !near(a.area, b.area, a.area) || a.m.some((v, i) => !near(v, b.m[i], a.area * 3)) || !near(a.shade, b.shade, a.area)) off += k + ' '; }
   check(`${file}: joined, every material keeps its triangles, places, directions and shading`, !off && A.size === B.size, off || `${n0} pieces became ${n}, ${[...A.values()].reduce((s, a) => s + a.tris, 0)} triangles`);
-  check(`${file}: far fewer pieces to draw`, n <= Math.min(n0, 90), String(n));
+  check(`${file}: far fewer pieces to draw`, n <= Math.min(n0, 112), String(n));
   if (file.startsWith('sabre')) { let g = 0, solid = 0; two.traverse((o) => { if (o.isMesh && /Glass|Lens/.test(o.material.name) && !/Mirror/.test(o.material.name)) seeThrough(o) ? g++ : solid++; else if (o.isMesh && seeThrough(o)) solid++; });
     check(`${file}: glass and lenses, and only they, are looked through (post.js car mask, ssao.js)`, g > 0 && solid === 0, `${g} pieces`); }
-  if (file.startsWith('sabre')) { const names = ['Steer_Wheel', 'Gear_Lever', 'Gear_Boot', 'Handbrake', 'Pedal_Clutch', 'Pedal_Brake', 'Pedal_Throttle', 'Needle_Rpm', 'Needle_Speed'], own = names.filter((k) => { const q = two.getObjectByName(k); return q && q.getObjectByProperty('isMesh', true) && q.position.lengthSq() > 0.01; });
-    check(`${file}: the steering wheel, the lever, the pedals and the needles stay on their own, each at its turning point`, own.length === names.length, names.filter((k) => !own.includes(k)).join(' ') || own.join(' ')); }
+  if (file.startsWith('sabre')) { const names = ['Steer_Wheel', 'Gear_Lever', 'Gear_Boot', 'Handbrake', 'Pedal_Clutch', 'Pedal_Brake', 'Pedal_Throttle', 'Needle_Rpm', 'Needle_Speed', 'Needle_Temp', 'Needle_Fuel', 'Horn_Pad', 'Stalk_L', 'Stalk_R', 'Button_Hazard', 'Button_Dome', 'Button_Window', 'Sabre_Wiper_L', 'Sabre_Wiper_R'], own = names.filter((k) => { const q = two.getObjectByName(k); return q && q.getObjectByProperty('isMesh', true) && q.getWorldPosition(new THREE.Vector3()).lengthSq() > 0.01; });
+    check(`${file}: the steering wheel, the lever, the pedals, the needles, the switches and the wipers stay on their own, each at its turning point`, own.length === names.length, names.filter((k) => !own.includes(k)).join(' ') || own.join(' ')); }
   const w = ['FL', 'FR', 'RL', 'RR'].every((t) => { const q = two.getObjectByName(`Wheel_${t}_Spin`); return !q || q.getObjectByProperty('isMesh', true); }), body = two.getObjectByName('Car_Body');
   check(`${file}: each wheel keeps its own node and meshes, the body its node`, w && !!body);
 }
