@@ -3,6 +3,7 @@
 //   tests and tools in Node: PLAY=<car> SETUP=<setup>; the physics tests name a car file themselves (test/spec.mjs)
 import { CARS, SETUPS } from './cars/index.js';
 import { applySetup } from './setup.js';
+import { picked } from './pick.js';
 const ask = (k, env) => (typeof location !== 'undefined' && location.search ? new URLSearchParams(location.search).get(k) : null) || (typeof process !== 'undefined' && process.env ? process.env[env] : null) || null;
 
 // what a car's file must have for the physics, and for being shown
@@ -28,13 +29,13 @@ export function checkLook(s, look) {
 export const specOf = (mod) => Object.values(mod).find((v) => v && typeof v === 'object' && v.gears);
 
 async function load() {
-  const id = ask('car', 'PLAY') || CARS[0].id, entry = CARS.find((c) => c.id === id); if (!entry) throw new Error(`There is no car "${id}". There are: ${CARS.map((c) => c.id).join(', ')} (cars/index.js)`);
+  const id = ask('car', 'PLAY') || (CARS.find((c) => c.id === picked.car) || CARS[0]).id, entry = CARS.find((c) => c.id === id); if (!entry) throw new Error(`There is no car "${id}". There are: ${CARS.map((c) => c.id).join(', ')} (cars/index.js)`);
   const mod = await import(`./cars/${entry.file}`), spec = specOf(mod), bad = [...checkSpec(spec), ...checkLook(spec || {}, mod.LOOK)];
   if (bad.length) throw new Error(`The car "${id}" (cars/${entry.file}) can't be driven yet:\n  ${bad.join('\n  ')}`);
-  const want = ask('setup', 'SETUP'), tune = want && want !== 'stock' ? SETUPS.find((s) => s.car === id && s.id === want) : null;
+  const mine = picked.car === id && SETUPS.some((s) => s.car === id && s.id === picked.setup) ? picked.setup : null, want = ask('setup', 'SETUP') || mine, tune = want && want !== 'stock' ? SETUPS.find((s) => s.car === id && s.id === want) : null;
   if (want && want !== 'stock' && !tune) throw new Error(`The car "${id}" has no setup "${want}". It has: ${['stock', ...SETUPS.filter((s) => s.car === id).map((s) => s.id)].join(', ')} (cars/index.js)`);
   const setup = tune ? (await import(`./cars/setups/${tune.file}`)).default : null;
-  return Object.freeze({ id, title: entry.title, line: entry.line, look: mod.LOOK, setupId: tune ? tune.id : 'stock', spec: applySetup(spec, setup) });
+  return Object.freeze({ id, title: entry.title, line: entry.line, look: mod.LOOK, setupId: tune ? tune.id : 'stock', stock: spec, spec: applySetup(spec, setup) });
 }
 export const CAR = await load();
 export const SPEC = CAR.spec;

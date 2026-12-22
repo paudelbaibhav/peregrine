@@ -84,4 +84,12 @@ const pad = (o = {}) => ({ index: 0, connected: true, axes: o.axes || [0, 0, 0, 
   const right = run(car(0, 20), 3), back = run(car(0, -5), 3), turned = run(car(Math.PI, 0), 3), short = run(car(Math.PI, 10), 0.8); run(car(0, 9), 1); const wrong = run(car(Math.PI, 10), 2), clear = run(car(0, 10), 0.6);
   check('the wrong-way sign: only when driving nose first against the lap for a moment', !right && !back && !turned && !short && wrong && !clear, 'not when backing up, turning round or standing');
 }
+{ // 10. the garage
+  const { createGarage, figures, figureLines, loadSetups } = await import('../ui/garage.js'), { SPEC } = await import('../car.js'), { applySetup } = await import('../setup.js'), sets = await loadSetups();
+  const now = { car: 'sabre', setup: 'stock', world: 'bhaktapur' }, g = createGarage(now, sets), row = (n) => g.rows(() => {}).find((r) => r.label === n);
+  const one = [row('Car').change === null, row('World').change === null, /Drive on/.test(g.rows()[0].label)]; row('Setup').change(1); const two = g.pick.setup, ch = g.changed; g.reset();
+  check('the garage picks car, setup and world, and one car or one world is simply shown', one.every(Boolean) && two !== 'stock' && ch && !g.changed && row('World').value() === 'Bhaktapur', `stock, then ${two}`);
+  const f = figures(SPEC), t = sets.sabre.map((s) => figures(applySetup(SPEC, s.setup))), P = SPEC.published;
+  check('the garage\'s figures are what the car really does', Math.abs(f.to100 - P.zeroTo100s) < 0.6 && Math.abs(f.stop - P.brake100m) < 3 && f.top > 200 && t.every((x) => x.to100 > 3 && x.top > 150), figureLines(f).map((x) => x.join(' ')).join(', '));
+}
 void IDLE; process.exit(fails ? 1 : 0);

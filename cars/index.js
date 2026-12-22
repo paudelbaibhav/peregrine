@@ -5,6 +5,6 @@ export const CARS = [
 ];
 // id 'stock' is every car as its own file has it, and needs no file
 export const SETUPS = [
-  { car: 'sabre', id: 'mountain', file: 'sabre_mountain.js', hidden: true },
-  { car: 'sabre', id: 'slide', file: 'sabre_slide.js', hidden: true },
+  { car: 'sabre', id: 'mountain', file: 'sabre_mountain.js' },
+  { car: 'sabre', id: 'slide', file: 'sabre_slide.js' },
 ];

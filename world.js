@@ -3,6 +3,7 @@
 //   the page: ?world=<name>      tests and tools: WORLD=<name> node ...      neither: the first in worlds/index.js
 // One world at a time: another one means loading the page again.
 import { WORLDS } from './worlds/index.js';
+import { picked } from './pick.js';
 
 const NODE = typeof process !== 'undefined' && !!(process.versions && process.versions.node);
 const asked = (typeof location !== 'undefined' && location.search ? new URLSearchParams(location.search).get('world') : null) || (NODE ? process.env.WORLD : null);
@@ -41,7 +42,7 @@ export function fullWorld(id, w) {
   return Object.freeze({ id, ...MAY, ...w });
 }
 async function load() {
-  const id = asked || WORLDS[0].id; if (!WORLDS.some((x) => x.id === id)) throw new Error(`There is no world "${id}". There are: ${WORLDS.map((x) => x.id).join(', ')} (worlds/index.js)`);
+  const id = asked || (WORLDS.find((x) => x.id === picked.world) || WORLDS[0]).id; if (!WORLDS.some((x) => x.id === id)) throw new Error(`There is no world "${id}". There are: ${WORLDS.map((x) => x.id).join(', ')} (worlds/index.js)`);
   return fullWorld(id, (await import(`./worlds/${id}/world.js`)).default);
 }
 export const WORLD = await load();

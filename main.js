@@ -71,6 +71,9 @@ import { fromKeys, together, createPad, createRumble, rumbleOf, IDLE, DRIVE_KEYS
 import { createMenu } from './ui/menu.js';
 import { createDash } from './ui/dash.js';
 import { createLapHud, lapWords } from './ui/racehud.js';
+import { createGarage, loadSetups, figures, figureLines } from './ui/garage.js';
+import { applySetup } from './setup.js';
+import { keepPick } from './pick.js';
 
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
 
@@ -754,14 +757,25 @@ keepSettings();
 let still = 0, wantQ = QNAME;                       // still: pictures left to draw while time stands (the smoothing needs a few)
 const cycle = (list, v, by) => list[(list.indexOf(v) + by + list.length) % list.length], onOff = (v) => (v ? 'On' : 'Off');
 const volume = () => { try { const v = JSON.parse(localStorage.getItem('peregrine.sound')); return v ? (v.muted ? 'Off' : `${Math.round(v.volume * 100)}%`) : '90%'; } catch (e) { return ''; } };
+// the garage (ui/garage.js): car, setup and world; what is picked is kept, and the game loads again with it
+const setups = SHOT ? {} : await loadSetups(), garage = createGarage({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }, setups), known = {};
+const figuresOf = (id) => { const s = (setups[CAR.id] || []).find((x) => x.id === id); return (known[id] ??= figures(s ? applySetup(CAR.stock, s.setup) : CAR.stock)); };
+function leaveGarage() {
+  if (!garage.changed) return menu.drive();
+  const q = new URLSearchParams(location.search); for (const k of ['car', 'setup', 'world']) q.delete(k); if (!keepPick(garage.pick)) for (const k of ['car', 'setup', 'world']) q.set(k, garage.pick[k]);
+  const to = q.toString() ? '?' + q : ''; if (to === location.search) location.reload(); else location.search = to;
+}
 menu = createMenu({ el: $('menu'), best: () => (laps.best != null ? fmtLap(laps.best) : ''), credits: $('credits').innerHTML,
-  titles: { pause: 'Paused', settings: 'Settings' },
+  titles: { pause: 'Paused', settings: 'Settings', garage: 'Garage' },
+  facts: { garage: () => (garage.pick.car === CAR.id ? figureLines(figuresOf(garage.pick.setup), garage.pick.setup === 'stock' ? null : figuresOf('stock')) : null) },
   pages: {
     pause: () => [
       { label: 'Drive on', go: () => menu.drive() },
       { label: laps.mode ? 'End the timed lap' : 'Timed lap', go: () => { menu.drive(); pressedOnce.lapMode = true; }, note: laps.best != null ? `From the start line. Your best is ${fmtLap(laps.best)}` : 'From the start line, once round' },
       { label: 'Back on the road', go: () => { menu.drive(); pressedOnce.reset = true; } },
+      { label: 'Garage', page: 'garage', note: 'The car, its setup and the world' },
       { label: 'Settings', page: 'settings' }, { label: 'Keys and controller', page: 'keys' }, { label: 'Credits', page: 'credits' }],
+    garage: () => garage.rows(leaveGarage),
     settings: () => [
       { label: 'Gears', value: () => ({ auto: 'Automatic', manual: 'Manual', clutch: 'Manual and clutch' }[car.mode]), change: (by) => { car.mode = cycle(['auto', 'manual', 'clutch'], car.mode, by); car.stalled = false; } },
       { label: 'Stability control', value: () => onOff(!car.dscOff), change: () => { car.dscOff = !car.dscOff; }, note: 'Off lets the car slide: for drifting' },
