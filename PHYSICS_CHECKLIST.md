@@ -473,3 +473,18 @@ Looks only: none of it touches the driving.
 453. **No code names one world's turns or one car's file**
 454. **A car with any number of gears** changes up to its last
 455. **Every world in the list can be driven**: the lap closes and nowhere touches itself, no land in the road, the edges fit, a careful driver gets round (`tools/worlds/check_world.mjs`)
+
+## The camera's views (test/cameras.mjs), Dec 22 2026 (Susheel: "different camera angle on V")
+
+460. **The chase view is as it was**: the old camera's own sums, run beside it for a whole lap, to a thousandth of a metre
+461. **Six views, ahead, left, right and behind, round the lap at speed**: never inside the car, a wall, a house, a tree, a stone, the land or water
+462. **No view looks straight down on the roof**, also when a wall pushes it in
+463. **The views glide**: no jump against the car between two pictures
+464. **Reversing into a wall, sliding against it, a hard crash, a roll, a spin, R**, at ten places: never inside anything
+465. **Looking round the parked car**, near and far, low and high, also against a wall: the same
+466. **A trunk in the camera's way**: it slides round it
+467. **The look round stays while the car stands and goes home when you drive**
+468. **With the game paused it still turns**, by mouse and by stick
+469. **Only the driver's seat is inside the car** (the cabin's sound, the mirrors, the hidden head)
+470. **V goes through all and back to the first; the choice is remembered**, and blocked storage does no harm
+471. **A car brings its own numbers**, and one that brings none gets them from its size

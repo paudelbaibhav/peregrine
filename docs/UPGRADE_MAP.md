@@ -130,7 +130,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | The car's surface: paint, dirt, wet, brake glow | `carlook.js`, by material name | [car README](../tools/car_sabre2/README.md) |
 | What moves and glows in the car: wheel, lever, pedals, meters, lamps, mirrors | `carlive.js` (what it does), `carview.js` (draws it) | same |
 | Sound | `sound/`: `hear()` in `signals.js` takes what happens, `event()` in `mixer.js` plays it (`hit`, `bird`, `flap`, `splash`); what stands along the lap: `around.js`; the car's switches: `controls.js` | [SOUND](../SOUND_NOTES.md) |
-| Cameras and how they shake | `camera.js`, `camfeel.js`, `cockpit.js` | [POST](../POST_NOTES.md) |
+| Cameras: the six views on V, looking about, how they shake | `cameras.js` (numbers in `VIEWS`, ask `cams.inside`), `camera.js`, `camfeel.js`, `cockpit.js` | [CAMERA](../CAMERA_NOTES.md) |
 | Driving, road feel, crashes | `physics.js`, `ride.js`, `crash.js`, `cars/` | [PHYSICS](../PHYSICS_NOTES.md), [SURFACE](../SURFACE_NOTES.md), [CRASH](../CRASH_NOTES.md) |
 | Speed | `draworder.js`, `cull.js`, `carjoin.js`, `quality.js`, `bench.js` | [stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start) |
 
@@ -209,6 +209,10 @@ change the rule instead of adding to it, so this page stays short enough to read
   2 MB); a mesh as fine as the eye can use from the road; one rule for what lies on a slope, read by ground, grass and shrubs alike. Lesson: the round mounds
   were the far land drawn on underneath, and the "smears" were in the photo texture itself, so look for the cause before you add detail. Cost: about 0.5 M triangles a view (1.5 on the climb, which is forest now),
   paid by ending the corner shade's view where its shade ends (`ssao.js`); memory 116 MB down. Not driven by Susheel yet.
+- **Dec 22, the camera views** (`cameras.js`, `CAMERA_NOTES.md`). Reuse: a view is a line of numbers, and a new car gets all six from its size; ask
+  `cams.inside`, never which view it is. Lesson: the checks that only know walls can't see a signboard, so a small cube of pictures
+  round the lens (near 2 cm, far 36 cm), all along the lap, finds whatever is really drawn there. A wide lens costs triangles in the jungle (13.9 million at 62
+  degrees, 12.0 at 56). Cost: no texture, no shader. Not driven by Susheel yet.
 - **Dec 22, the new Sabre** (`tools/car_sabre2`, `carlive.js`, `carview.js`). Reuse: the whole car as one formula, cut into panels (its README has the
   steps for the next car); `reflections.behind()` for any small extra view. Lesson: a perfect skin beats detail, because the eye reads the
   reflections; and look at it in the game early, since the studio drew both sides of each triangle and hid parts that were inside out.
