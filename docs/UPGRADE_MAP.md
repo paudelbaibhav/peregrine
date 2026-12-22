@@ -83,12 +83,14 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 |---|---|---|
 | Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
 | Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.1, market 6.3, ford 5.8, summit 6.6; climb (now forest) 7.5, jungle **12.3** (a little over; up to 1.5 more in the frame that draws a big side of the car's reflection); from the driver's seat city 5.5, market 7.9, ford 6.6, climb 8.6, summit 7.7, jungle 13.4 |
-| Draws a frame | 1,300 | 852 to 1,172; from the driver's seat with the mirrors about 1,170 at most |
+| Draws a frame | 1,300 | 852 to 1,172, and 1,272 at the lap's busiest place (metre 1,600); from the driver's seat with the mirrors about 1,170 at most |
 | Pictures one material reads | **16, on every quality level** | 15 |
 | Texture memory, High / Low | 1,300 / 700 MB | 1,205 / 627; 6 more for the mirrors once the driver's seat is used |
 | Download | 350 MB | 336 MB |
 | Shaders, all built before the start | 100 | 95, two more in the driver's seat |
 | Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.5, climb 2.8, jungle 3.9 |
+
+`node --expose-gc tools/measure/measure.mjs high` counts all of it in 15 seconds (`lap` in place of the places: the whole lap, every 80 m).
 
 **There is little room left, and every running upgrade shares it.** Where today's number is already over, it may not grow: free as much as you
 add. Count again after your last pull, not only on your own copy. Something big and new (a detailed car, a driver) pays with close-up detail
