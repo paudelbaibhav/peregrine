@@ -78,7 +78,9 @@ const adapter = makeAdapter(QP, { dpr: devicePixelRatio, on: !SHOT && params.get
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
 const POST_ON = params.get('post') !== 'off' && !params.get('pass');
 const renderer = new THREE.WebGLRenderer({ antialias: !POST_ON, preserveDrawingBuffer: !!SHOT });
-renderer.setPixelRatio(SHOT ? 1 : adapter.ratio());
+// the screen's picture is always whole; the scene inside it is drawn at the adaptive share of it (post.js res)
+const screenRatio = SHOT ? 1 : adapter.base * QP.scale[1], setShare = (share) => { if (POST_ON) POST.res = Math.min(1, share / QP.scale[1]); else renderer.setPixelRatio(adapter.base * share); };
+renderer.setPixelRatio(screenRatio);
 renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 
@@ -586,7 +588,7 @@ miniMap = SHOT || params.get('map') === 'off' ? null : createMiniMap(track, STAR
 // ---------- frame-rate counter (top right): frames drawn per second, and the slowest frame in that second ----------
 const fpsMeter = { frames: 0, since: performance.now(), worst: 0 };
 function countFrame(now, dtMs) {
-  if (!SHOT && !(bench && bench.on)) { const r = (adapter.tick(dtMs), adapter.ratio()); if (Math.abs(renderer.getPixelRatio() - r) > 1e-3) { renderer.setPixelRatio(r); if (post) post.cut(); } }   // (cut: no motion blur across the resize)
+  if (!SHOT && !(bench && bench.on)) { setShare(adapter.tick(dtMs)); }
   fpsMeter.frames++; fpsMeter.worst = Math.max(fpsMeter.worst, dtMs);
   const span = now - fpsMeter.since;
   if (span < 500) return;
@@ -779,7 +781,7 @@ bench = SHOT || !post ? null : createBench({ renderer, scene, post, ssao, reflec
     car.x = q.x; car.y = q.y; car.z += q.up; car.yaw = q.heading; car.vx = speed; car.vy = 0; car.ax = car.ay = 0; car.steer = 0;
     capture(car, poseA); capture(car, poseB);
   },
-  resize(share) { renderer.setPixelRatio(share ? adapter.base * share : adapter.ratio()); post.cut(); if (!share) { car.vx = 0; acc = 0; } },
+  resize(share) { renderer.setPixelRatio(share ? adapter.base * share : screenRatio); setShare(share ? QP.scale[1] : adapter.st.scale); post.cut(); if (!share) { car.vx = 0; acc = 0; } },
   info: () => ({ quality: QNAME, smoothing: POST.taa.on, car: SPEC.name || CAR_MODEL }),
 });
 if (bench && params.get('bench') === '1') { const go = () => (model ? setTimeout(() => bench.toggle(), 2500) : setTimeout(go, 200)); go(); }

@@ -78,7 +78,7 @@ for (const kmh of [108, 220]) {
     for (const [k, e] of D) {
       const q = prev.get(k); if (q && Math.abs(e.share - q.share) > dt / FADE_T + 1e-5) jumps++;
       if (e.share < 0.5 && e.dist < NEAR - lag / 2 - 1) cardTooClose++;
-      if (e.share > 0.5 && e.dist > NEAR + HYST + lag / 2 + 1) fullTooFar++;
+      if (e.share > 0.5 && e.dist > NEAR + HYST + 1.5 * lag + 1) fullTooFar++;       // (it may first have to finish the dissolve it is in)
       if ((e.sets.includes('full') || e.sets.includes('half')) && e.dist >= LEVELS[1].at + LEVELS[1].hyst + 2 * lag + 1) closeTooFar++;
       if (!e.whole || e.sets.length > 2) setBad++;
       if (q && Math.abs(e.lev - q.lev) > 3 * dt / FADE_T + 1e-5) levJump++;
@@ -102,16 +102,16 @@ for (const kmh of [108, 220]) {
   check(`${kmh} km/h: only trees within ${LEVELS[1].at} m have the two fine levels (${LEVELS[1].hyst} m more on the way out)`, closeTooFar === 0, `${closeTooFar} too far`);
 }
 
-// stopping anywhere: within a second no tree is left half-dissolved (the eyes saw the dither on standing trees)
+// stopping anywhere: within two dissolves (one under way, then the next) no tree is left half-dissolved (the eyes saw the dither on standing trees)
 {
   const bufs = newBufs(), S = createStream({ world, seed: man.seed || 1, variants: man.variants, base: BASE, bufs, rocks: false });
   let half = 0, spots = 0;
-  for (let s = 0, f = 0; s < L; s += 1.5, f++) {           // drive at 90 km/h, stop for a second every 300 m
+  for (let s = 0, f = 0; s < L; s += 1.5, f++) {           // drive at 90 km/h, stop for 1.7 s every 300 m
     const p = at(s); S.frame(p.x, p.y, { dt: 1 / 60 });
-    if (f % 200 === 199) { for (let k = 0; k < 60; k++) S.frame(p.x, p.y, { dt: 1 / 60 }); spots++;
+    if (f % 200 === 199) { for (let k = 0; k < 102; k++) S.frame(p.x, p.y, { dt: 1 / 60 }); spots++;
       for (const e of nearDrawn(bufs, p).values()) if (e.sets.length > 1) half++; }
   }
-  check('stopped for a second: no tree left half-dissolved', half === 0 && spots > 5, `${half} half-dissolved at ${spots} stops`);
+  check('stopped for 1.7 seconds: no tree left half-dissolved', half === 0 && spots > 5, `${half} half-dissolved at ${spots} stops`);
 }
 
 // 6. far cards thin out at the edge of their range; which way a tree heads

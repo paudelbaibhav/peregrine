@@ -10,6 +10,7 @@
 // corner stays sunlit, as in real light. That is why it isn't a pass over the finished picture.
 import * as THREE from 'three';
 import { wlUniforms } from './worldlight.js';
+import { sceneSize } from './post.js';
 
 export const AO = {
   radius: 1.1,          // m: how far round a point the AO looks
@@ -98,7 +99,7 @@ export function createSSAO(renderer) {
   const state = { on: true };
 
   function resize() {
-    renderer.getDrawingBufferSize(size);
+    sceneSize(renderer, size);
     if (depthRT.width === size.x && depthRT.height === size.y) return;
     depthRT.setSize(size.x, size.y);
     const hw = Math.max(1, Math.ceil(size.x / 2)), hh = Math.max(1, Math.ceil(size.y / 2));

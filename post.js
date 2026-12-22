@@ -37,6 +37,8 @@ export const POST = {
   // the car moved with its own motion (it is not still while the camera chases it), read with a sharp Catmull-Rom
   // filter, trusted less the faster the picture moves, then a light sharpening (K turns it off and on, ?taa=off).
   taa: { on: true, feedback: 0.9, moving: 0.75, sharpen: 0.2 },
+  // the share of the screen's pixels (each way) the scene is drawn at (quality.js moves it); the smoothing builds the full picture
+  res: 1,
 };
 
 // ---------- colour grades: each a few numbers, turned into a 32^3 table (applied after AgX, in display values) ----------
@@ -139,7 +141,7 @@ void main() {
 // temporal anti-aliasing: blend this frame into the history re-projected to this frame
 const TAA = `
 uniform sampler2D tCur, tHist, tDepth, tMask; uniform mat4 invViewProj, prevViewProj, carDelta;
-uniform vec2 texel; uniform float histOn, feedback, moving, near, far;
+uniform vec2 texel, cTexel, jit; uniform float histOn, feedback, moving, near, far;     // texel: this picture's; cTexel: the drawn scene's
 varying vec2 vUv;
 float viewZ( float d ) { return ( near * far ) / ( ( far - near ) * d - far ); }
 vec3 clean( vec3 c ) { c = min( max( c, 0.0 ), 6.0e4 ); return any( isnan( c ) ) ? vec3( 0.0 ) : c; }
@@ -163,20 +165,23 @@ vec3 history( vec2 uv ) {
   return max( c / wsum, 0.0 );
 }
 void main() {
-  vec3 c0 = cur( vUv );
-  // the colours round this pixel (mean and spread), and the nearest depth among them
-  vec3 m1 = vec3( 0.0 ), m2 = vec3( 0.0 ), lo = vec3( 1e9 ), hi = vec3( -1e9 ); float dmin = 1.0; vec2 duv = vUv;
+  // The scene is drawn a fraction of a pixel to the side each frame (jit, in its own pixels), and may be smaller than this
+  // picture (Dec 22): the pixel round q holds the scene at its middle + jit. This frame's colour here is what the 3 x 3
+  // nearest pixels say, weighed by how near each one's own spot is, and the nearer the nearest is, the more it counts.
+  vec2 q = vUv / cTexel - jit, c = floor( q ) + 0.5, off = q - c;
+  vec3 m1 = vec3( 0.0 ), m2 = vec3( 0.0 ), lo = vec3( 1e9 ), hi = vec3( -1e9 ), c0 = vec3( 0.0 ); float dmin = 1.0, ws = 0.0, wm = 0.0; vec2 duv = vUv, at0 = q * cTexel;
   for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) {
-    vec2 o = vec2( float( x ), float( y ) ) * texel;
-    vec3 c = ( x == 0 && y == 0 ) ? c0 : cur( vUv + o );
-    m1 += c; m2 += c * c; lo = min( lo, c ); hi = max( hi, c );
-    float d = texture2D( tDepth, vUv + o ).r;
-    if ( d < dmin ) { dmin = d; duv = vUv + o; }
+    vec2 o = vec2( float( x ), float( y ) ), uv = ( c + o ) * cTexel;
+    vec3 s = cur( uv ); float w = exp( -6.0 * dot( o - off, o - off ) );
+    c0 += s * w; ws += w; wm = max( wm, w );
+    m1 += s; m2 += s * s; lo = min( lo, s ); hi = max( hi, s );
+    float d = texture2D( tDepth, uv ).r;
+    if ( d < dmin ) { dmin = d; duv = uv; }
   }
-  m1 /= 9.0; vec3 sd = sqrt( max( m2 / 9.0 - m1 * m1, 0.0 ) );
+  c0 /= ws; m1 /= 9.0; vec3 sd = sqrt( max( m2 / 9.0 - m1 * m1, 0.0 ) );
   if ( histOn < 0.5 ) { gl_FragColor = vec4( unsq( rgb( c0 ) ), 1.0 ); return; }
   // where this pixel's point was last frame: the world point under it, moved back with the car if it is the car's
-  vec4 w = invViewProj * vec4( vUv * 2.0 - 1.0, dmin * 2.0 - 1.0, 1.0 ); w /= w.w;
+  vec4 w = invViewProj * vec4( at0 * 2.0 - 1.0, dmin * 2.0 - 1.0, 1.0 ); w /= w.w;
   vec2 mk = texture2D( tMask, duv ).rg;
   if ( mk.r > 0.5 && mk.g < - viewZ( dmin ) + 0.6 ) w = carDelta * w;
   vec4 pc = prevViewProj * w;
@@ -191,7 +196,7 @@ void main() {
   if ( mx > 1.0 ) h = ctr + v / mx;
   // trust the history less when the picture moves fast (fewer frames see the same thing)
   float px = length( ( vUv - puv ) / texel );
-  float fb = mix( feedback, moving, smoothstep( 2.0, 24.0, px ) );
+  float fb = 1.0 - ( 1.0 - mix( feedback, moving, smoothstep( 2.0, 24.0, px ) ) ) * ( 0.05 + 1.1 * wm );
   vec3 o = mix( c0, h, fb );
   gl_FragColor = vec4( unsq( rgb( o ) ), 1.0 );
 }`;
@@ -328,8 +333,11 @@ void main() {
   gl_FragColor = vec4( clamp( col, 0.0, 1.0 ), 1.0 );
 }`;
 
+// the size the scene is drawn at, in pixels
+export function sceneSize(renderer, out) { renderer.getDrawingBufferSize(out); if (POST.res < 0.999) out.set(Math.max(1, Math.round(out.x * POST.res)), Math.max(1, Math.round(out.y * POST.res))); return out; }
+
 export function createPost(renderer, { light } = {}) {
-  const size = new THREE.Vector2();
+  const size = new THREE.Vector2(), draw2 = new THREE.Vector2();       // the screen's, and the drawn scene's
   const hdr = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType, samples: POST.msaa, depthBuffer: true,
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
@@ -352,7 +360,7 @@ export function createPost(renderer, { light } = {}) {
   const mat = (frag, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false });
   const taaMat = mat(TAA, { tCur: { value: hdr.texture }, tHist: { value: null }, tDepth: { value: hdr.depthTexture }, tMask: { value: null },
     invViewProj: { value: new THREE.Matrix4() }, prevViewProj: { value: new THREE.Matrix4() }, carDelta: { value: new THREE.Matrix4() },
-    texel: { value: new THREE.Vector2() }, histOn: { value: 0 }, feedback: { value: POST.taa.feedback }, moving: { value: POST.taa.moving }, near: { value: 0.1 }, far: { value: 1000 } });
+    texel: { value: new THREE.Vector2() }, cTexel: { value: new THREE.Vector2() }, jit: { value: new THREE.Vector2() }, histOn: { value: 0 }, feedback: { value: POST.taa.feedback }, moving: { value: POST.taa.moving }, near: { value: 0.1 }, far: { value: 1000 } });
   const downMat = mat(DOWN, { src: { value: null }, texel: { value: new THREE.Vector2() }, first: { value: 0 }, exposure: { value: 1 }, clampMax: { value: POST.bloom.clamp } });
   const upMat = mat(UP, { src: { value: null }, add: { value: null }, texel: { value: new THREE.Vector2() } });
   const sunMat = mat(SUNVIS, { tDepth: { value: hdr.depthTexture }, tColor: { value: hdr.texture }, sunUv: { value: new THREE.Vector2() }, radius: { value: new THREE.Vector2() } });
@@ -379,19 +387,19 @@ export function createPost(renderer, { light } = {}) {
   const draw = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(qScene, qCam); };
 
   let car = null, frame = 0, havePrev = false, havePrevTaa = false;
-  // the sub-pixel camera shift for the temporal anti-aliasing (Halton 2, 3; 8 positions)
+  // the sub-pixel camera shift for the temporal anti-aliasing (Halton 2, 3; 8 positions, 16 when the scene is drawn smaller)
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
-  const JIT = Array.from({ length: 8 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5]);
+  const JIT = Array.from({ length: 16 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5]);
   let jitIdx = 0, jittered = null; const jitVP = new THREE.Matrix4();
   const carPrev = new THREE.Matrix4(), carInv = new THREE.Matrix4(), carDelta = new THREE.Matrix4(); let carHave = false;
   const taaOn = () => POST.taa.on;
   // call before anything draws this frame's scene (the AO pass too, so its depth matches)
   function jitter(camera) {
     if (!taaOn() || jittered) return;
-    renderer.getDrawingBufferSize(size);
-    const [jx, jy] = JIT[jitIdx = (jitIdx + 1) % JIT.length];
+    sceneSize(renderer, draw2);
+    const [jx, jy] = JIT[jitIdx = (jitIdx + 1) % (POST.res < 0.999 ? 16 : 8)];
     jittered = { cam: camera, e8: camera.projectionMatrix.elements[8], e9: camera.projectionMatrix.elements[9] };
-    camera.projectionMatrix.elements[8] += 2 * jx / size.x; camera.projectionMatrix.elements[9] += 2 * jy / size.y;
+    camera.projectionMatrix.elements[8] += 2 * jx / draw2.x; camera.projectionMatrix.elements[9] += 2 * jy / draw2.y;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
   function unjitter() {
@@ -403,12 +411,11 @@ export function createPost(renderer, { light } = {}) {
   const clearCol = new THREE.Color();
 
   function resize() {
-    renderer.getDrawingBufferSize(size);
-    if (hdr.width === size.x && hdr.height === size.y) return;
-    hdr.setSize(size.x, size.y);
+    renderer.getDrawingBufferSize(size); sceneSize(renderer, draw2);
+    if (hdr.width !== draw2.x || hdr.height !== draw2.y) { hdr.setSize(draw2.x, draw2.y); maskRT.setSize(draw2.x, draw2.y); }     // (the picture so far is kept: a change of res doesn't show)
+    if (taaRT[0].width === size.x && taaRT[0].height === size.y) return;
     let w = size.x, h = size.y;
     for (let i = 0; i < POST.bloom.levels; i++) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); down[i].setSize(w, h); up[i].setSize(w, h); }
-    maskRT.setSize(size.x, size.y);
     taaRT[0].setSize(size.x, size.y); taaRT[1].setSize(size.x, size.y); taaHave = false;
     partsRT.setSize(Math.max(1, size.x >> 1), Math.max(1, size.y >> 1));
   }
@@ -471,7 +478,7 @@ export function createPost(renderer, { light } = {}) {
       if (car) { car.updateMatrixWorld(); carInv.copy(car.matrixWorld).invert(); carDelta.multiplyMatrices(carHave ? carPrev : car.matrixWorld, carInv); carPrev.copy(car.matrixWorld); carHave = true; }
       else carDelta.identity();
       tu.carDelta.value.copy(carDelta); tu.tMask.value = maskRT.texture; tu.tHist.value = histRT.texture;
-      tu.histOn.value = taaHave ? 1 : 0; tu.texel.value.set(1 / size.x, 1 / size.y);
+      tu.histOn.value = taaHave ? 1 : 0; tu.texel.value.set(1 / size.x, 1 / size.y); tu.cTexel.value.set(1 / hdr.width, 1 / hdr.height); tu.jit.value.set(...JIT[jitIdx]);
       tu.feedback.value = POST.taa.feedback; tu.moving.value = POST.taa.moving; tu.near.value = camera.near; tu.far.value = camera.far;
       draw(taaMat, outRT); sceneTex = outRT.texture; taaIdx = 1 - taaIdx; taaHave = true;
     }
