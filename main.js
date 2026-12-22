@@ -47,7 +47,7 @@ import { makeSignals, readSignals } from './vfxsignals.js';
 import { createCarLook } from './carlook.js';
 import { locate, groundAt } from './track.js';
 import { buildWorldMap, blocksFromHouses, crownsFromTrees, shadeAt } from './worldmap.js';
-import { createWorldLight, wlUniforms } from './worldlight.js';
+import { createWorldLight, wlUniforms, WL } from './worldlight.js';
 const hazeUniformsDebug = (n) => { wlUniforms.wlDebug.value = n; };
 import { createSSAO } from './ssao.js';
 import { createReflections, REFLECT } from './reflect.js';
@@ -63,6 +63,7 @@ import { createBench } from './bench.js';
 import { setDrawOrder } from './draworder.js';
 import { joinCar } from './carjoin.js';
 import { createCarView } from './carview.js';
+import { press as pressSwitch, HELD, SAYS } from './carlive.js';
 import { splitMesh, watchShadows, meshCopies, nearShadow } from './cull.js';
 import { createSound } from './sound/sound.js';
 import { loadStep } from './ui/loading.js';
@@ -322,6 +323,10 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
 const GAME_KEYS = ['KeyL', 'KeyK', 'KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'KeyU', 'Minus', 'Equal', 'Enter', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace', 'Digit0', 'ShiftRight', 'NumpadEnter'];
+// the car's own switches (carlive.js SWITCHES): each key does what one stalk or button does
+const SWITCH_KEYS = { Comma: 'left', Period: 'right', Slash: 'hazard', KeyJ: 'horn', KeyI: 'lights', KeyY: 'beam', KeyP: 'wiper', Semicolon: 'washer', Digit1: 'dome', Digit2: 'fog', Digit3: 'window' };
+GAME_KEYS.push(...Object.keys(SWITCH_KEYS));
+function carSwitch(name, down = true) { if (pressSwitch(carView.cabin, name, down) && down && SAYS[name]) { postNote.text = SAYS[name](carView.cabin); postNote.t = 1.6; } }
 const held = new Set(), pad = createPad(() => (navigator.getGamepads ? navigator.getGamepads() : [])), rumble = createRumble();
 let padNow = pad.read(), details = !!kept.details, shaking = kept.shaking !== false;
 let bench = null;     // made below, before the first frame (bench.js)
@@ -333,6 +338,7 @@ addEventListener('keydown', (e) => {
   if (GAME_KEYS.includes(e.code) || (gameMode && (e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
   if (e.repeat) return;
   held.add(e.code);
+  if (SWITCH_KEYS[e.code] && menu && menu.driving) carSwitch(SWITCH_KEYS[e.code]);
   if (e.code === 'Digit0') details = !details;         // the frame rate and what the car is doing, in words
   if (e.code === 'KeyR') pressedOnce.reset = true;   // R: back on the road behind, as a ghost for 2 s (crash.js)
   if (e.code === 'KeyQ') pressedOnce.up = true;
@@ -353,9 +359,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') { camLens = camLens === 'classic' ? 'long' : 'classic'; postNote.text = camLens === 'long' ? 'camera: long lens (closer, lower)' : 'camera: classic'; postNote.t = 2; }
   if (e.code === 'KeyG' && post) { POST.grade = (POST.grade + 1) % GRADES.length; postNote.text = `colour: ${GRADES[POST.grade].name}`; postNote.t = 2.5; }
 });
-addEventListener('keyup', (e) => held.delete(e.code));
+addEventListener('keyup', (e) => { held.delete(e.code); if (HELD.includes(SWITCH_KEYS[e.code])) carSwitch(SWITCH_KEYS[e.code], false); });
 // Tabbing away hides key releases from the page, so let go of everything: no stuck W.
-const releaseAll = () => held.clear();
+const releaseAll = () => { held.clear(); for (const k of HELD) carSwitch(k, false); };
 addEventListener('blur', releaseAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -633,10 +639,10 @@ function countFrame(now, dtMs) {
 }
 
 // ---------- one frame's drawing: AO first (it needs this frame's depth), then the picture, then the car's reflection
-let lastDraw = performance.now(), drawn = 0;
+let lastDraw = performance.now(), drawn = 0, shadeNow = 0;
 function drawFrame() {
   const t = performance.now(), dt = SHOT ? 10 : Math.min(0.25, (t - lastDraw) / 1000); lastDraw = t;
-  if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) worldLight.adapt(camera, dt);
+  if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) shadeNow = worldLight.adapt(camera, dt) / WL.adaptEV;      // (how shaded it is here, 0 to 1: the automatic lights go by it)
   scene.updateMatrixWorld();                  // once for all the frame's views (scene.matrixWorldAutoUpdate is off)
   if (post) post.jitter(camera);              // the temporal smoothing's sub-pixel shift, for the AO pass and the picture alike
   if (ssao) { const om = scene.overrideMaterial; ssao.render(scene, camera); scene.overrideMaterial = om; }
@@ -906,7 +912,7 @@ function frame(now) {
   }
   blend(poseA, capture(car, poseB), acc / PHYSICS_DT, pose);   // the car at this frame's exact moment
   placeModel(dt);
-  carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: camMode === 'cockpit' });
+  carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: camMode === 'cockpit', shade: shadeNow, screen: carFx.screen });
   moveCamera(dt);
   if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
   TREE_WIND.pgWindT.value = now / 1000;

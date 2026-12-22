@@ -381,13 +381,16 @@ def trims(book, m):
     # rear plate with its lamp housing, wipers
     q, n = on_rear(0, .832); zz = np.cross(n, V([0, 1.0, 0])); zz = zz if zz[2] > 0 else -zz; pl = plate([(-.155, -.078), (.155, -.078), (.155, .078), (-.155, .078)], .003, .001, q + n * .004, V([0, -1.0, 0]), zz, True)
     book.add('Sabre_Plate', pl, 'Sabre_Plate', 'Sabre_Trunk_Lid')
-    wip = []
-    for y0, y1, x0 in ((.40, -.20, .0), (-.10, -.58, .0)):
-        pts = []
-        for t in np.linspace(0, 1, 10):
-            y = y0 + (y1 - y0) * t; x = 1.022 - .150 * (abs(y) / .7) ** 2.2 - .030 * np.sin(t * 2.2); p, n = on_top(x, y); pts.append(p + n * .010)
-        wip.append(tube(pts, .0045, 6)); a = V(pts[4]); h, _ = on_top(1.055, y0 + .02); wip.append(tube([h + V([.0, 0, .004]), (h + a) / 2 + V([0, 0, .012]), a + V([0, 0, .006])], [.010, .007, .005], 8))
-    book.add('Sabre_Wipers', join(wip), 'Sabre_BlackPlastic')
+    # the wipers, parked: each a node of its own that turns about its pivot (carview.js lays it on the glass at every angle)
+    for nm, y0, r1, ra in (('L', .500, .660, .360), ('R', -.055, .490, .270)):
+        o, n = on_top(1.012 - .150 * (abs(y0) / .7) ** 2.2, y0); n = np.array([np.sin(np.radians(27)), 0, np.cos(np.radians(27))]); er = V([0, -1.0, 0]); ew = np.cross(n, er); ew = ew if ew[2] > 0 else -ew
+        def at(r, w, h):
+            q = o + er * r + ew * w; p, _ = hit(q + n * .25, -n, .6); return (q if p is None else p) + n * h
+        L = np.linspace(.030, r1, 15); lay = lambda pr, rs, w0: shade(V([at(r, w0(r) + w, h) for r in rs for w, h in pr]), V([t for i in range(len(rs) - 1) for j in range(len(pr)) for t in ((i * len(pr) + j, (i + 1) * len(pr) + j, (i + 1) * len(pr) + (j + 1) % len(pr)), (i * len(pr) + j, (i + 1) * len(pr) + (j + 1) % len(pr), i * len(pr) + (j + 1) % len(pr)))]), 50)
+        out = lambda m_: m_ if ((m_.P[m_.T].mean(1) - m_.P.mean(0)) * m_.N[m_.T].mean(1))[:, 2].sum() > 0 else Mesh(m_.P, m_.T[:, ::-1], N=-m_.N)
+        blade_ = out(lay([(-.004, .002), (-.0075, .012), (-.002, .017), (.0035, .016), (.0025, .002)], L, lambda r: .034)); rs = np.linspace(-.012, ra, 9)
+        arm_ = shade(V([at(r, .004 + .026 * np.clip(r / ra, 0, 1) + w * (1 - .45 * max(r, 0) / ra), .010 + .020 * np.sin(np.pi * np.clip((r + .012) / ra, 0, 1) * .8) + h) for r in rs for w, h in ((-.0095, 0), (-.0075, .010), (.0075, .010), (.0095, 0))]), V([t for i in range(len(rs) - 1) for j in range(4) for t in ((i * 4 + j, (i + 1) * 4 + j, (i + 1) * 4 + (j + 1) % 4), (i * 4 + j, (i + 1) * 4 + (j + 1) % 4, i * 4 + (j + 1) % 4))]), 40); arm_ = out(arm_)
+        cap_ = turn([(0, .030), (.0085, .029), (.0115, .024), (.0125, .004)], o, n, 18, 40); book.add('Sabre_Wiper_' + nm, join([blade_, arm_, cap_]), 'Sabre_BlackPlastic', at=o)
     sp = solid(B.spoiler, (-2.42, -.52, 1.03), (-2.08, .52, 1.17), .011, 12, .003, 2); sp = sp.pick(B.skin(sp.P[sp.T].mean(1)) > -.004); book.add('Sabre_Spoiler', sp, 'Sabre_Paint', 'Sabre_Trunk_Lid')
     # the fuel flap's round seam, right side only
     t = np.linspace(0, 2 * np.pi, 60, endpoint=False); pts = [on_side(-1.596 + .098 * np.cos(a), .853 + .098 * np.sin(a)) for a in t]; book.add('Sabre_FuelFlap', tube([(q - n_ * .0008) * [1, -1, 1] for q, n_ in pts], .0019, 6, True), 'Sabre_Void')

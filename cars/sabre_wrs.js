@@ -127,5 +127,5 @@ export const LOOK = {
   patch: { x: 5.0, z: 2.3 },                     // the dark patch under the car: length and width
   rear: [1.5, 2.35],                             // dust gathers on the back from here to here, m behind the middle
   // the windscreen, for the drops on it: from its foot to the roof's edge, its slope in degrees, half its width at the foot and at the top
-  screen: { length: 0.98, slope: 26.3, base: [1.0, 0.965, 0], top: [0.12, 1.40, 0], halfBase: 0.58, halfTop: 0.52 },
+  screen: { length: 0.82, slope: 26.9, base: [1.03, 0.985, 0], top: [0.30, 1.355, 0], halfBase: 0.62, halfTop: 0.53 },
 };

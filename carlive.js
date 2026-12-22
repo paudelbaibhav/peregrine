@@ -1,6 +1,6 @@
 // What is alive in the car (tools/car_sabre2/README.md has the car's own map): the steering wheel, the gear lever going
 // through its gate, the pedals, the handbrake, the needles, the two screens, the warning lamps, the brake, reverse, tail and
-// hazard lights, and the three mirrors. Everything is read from the physics' own numbers; nothing here changes how the car
+// turn signals, horn, wipers, windows and every other switch, and the three mirrors. Everything is read from the physics' own numbers; nothing here changes how the car
 // drives. The next car brings its own numbers in PARTS (where each thing turns, and about what line).
 //
 // First half: plain maths, tested in Node (test/carlive.mjs). Second half: the drawing.
@@ -12,10 +12,14 @@ export const PARTS = {
                                          // car is 13.5:1; with keys two hands could not follow that (the driver's notes)
   dialAxis: [-0.92985, 0.36794, 0],      // out of the meters
   lever: { travel: 11.0, across: 8.2 },  // degrees from neutral to a gear, and between two lanes of the gate
-  dials: { rpm: 8000, speed: 280, from: 225, sweep: 270 },   // as drawn on the faces (tools/car_sabre2/looks.py dial)
+  dials: { rpm: 8000, speed: 280, from: 180, sweep: 240 },   // as drawn on the faces (tools/car_sabre2/looks.py dial)
+  small: { from: 300, sweep: -150 },     // the small scales low on the left: heat (50 to 130 degrees) and fuel, empty on the right
   pedals: { Clutch: 15, Brake: 9, Throttle: 14 },            // degrees, fully pressed
   handbrake: 20,
   tank: 63, reserve: 8,                  // litres
+  stalks: { signal: 7, wiper: 5, beam: 5, washer: 6 },       // degrees the stalks move
+  wipers: { L: 98, R: 92 },              // degrees each blade sweeps, from lying along the glass's foot
+  window: { drop: 0.36, time: 3.4 },     // m down, s for the whole way
 };
 
 // ---------------------------------------------------------------- the gear lever: 1 3 5 in front, 2 4 6 R behind, neutral between
@@ -39,9 +43,31 @@ const ease = (now, want, rate, dt) => now + (want - now) * (1 - Math.exp(-rate *
 
 export function createCabin() {
   return { wheel: 0, wheelV: 0, gear: 0, from: 0, shift: 1, lane: 0, fore: 0, clutch: 0, brake: 0, throttle: 0, hand: 0, rpm: 0, speed: 0,
-    fuel: PARTS.tank * 0.72, engine: 22, outside: 21, odo: 12480.3, trip: 0, start: 1.6, t: 0, blink: false, hazard: 0,
-    lamps: { brake: 0, reverse: 0, tail: 0.5, drl: 1, left: 0, right: 0, head: 0 }, warn: {} };
+    fuel: PARTS.tank * 0.72, engine: 22, outside: 21, odo: 12480.3, trip: 0, start: 1.6, t: 0, blink: false, blinkT: 0, crash: 0,
+    // the switches, as the player leaves them (press below); sound/controls.js reads them by these names
+    signal: 0, hazard: false, horn: false, lights: 3, beam: 0, fog: false, wiper: 0, washer: false, dome: false, down: false,
+    // and what follows from them: the blades (0 lying, 1 at the end of their sweep), the windows (0 up, 1 down) and their motor, the glass's wetness
+    wipe: 0, wipeT: 0, rest: 0, extra: 0, wound: 0, window: 0, wet: 0, turned: 0, dark: false, darkT: 0, pressed: { hazard: 0, dome: 0, window: 0, horn: 0 },
+    lamps: { brake: 0, reverse: 0, tail: 0.5, drl: 1, left: 0, right: 0, head: 0, high: 0, fog: 0, dome: 0, sign: 0 }, warn: {} };
 }
+
+// ---------------------------------------------------------------- the switches: one function each, so a key, a controller's button or a
+// finger on a screen can do them. down: false when a held one (horn, washer) is let go
+export const SWITCHES = {
+  left(c) { c.signal = c.signal === -1 ? 0 : -1; c.turned = 0; }, right(c) { c.signal = c.signal === 1 ? 0 : 1; c.turned = 0; },
+  hazard(c) { c.hazard = !c.hazard; }, horn(c, down) { c.horn = down; }, washer(c, down) { c.washer = down; if (down) c.extra = 3; },
+  lights(c) { c.lights = [3, 0, 1, 2][c.lights]; },          // the ring on the stalk: auto, low, side, off, and round again
+  beam(c) { c.beam = c.beam ? 0 : 1; }, fog(c) { c.fog = !c.fog; }, wiper(c) { c.wiper = (c.wiper + 1) % 4; }, dome(c) { c.dome = !c.dome; }, window(c) { c.down = !c.down; },
+};
+export const HELD = ['horn', 'washer'];
+export function press(c, name, down = true) {
+  const f = SWITCHES[name]; if (!f || (!down && !HELD.includes(name))) return false;
+  f(c, down); if (down && name in c.pressed) c.pressed[name] = 1; return true;
+}
+export const SAYS = {      // one short line for the switches you cannot see from outside
+  lights: (c) => ['Lights off', 'Side lights', 'Low beam', 'Lights: automatic'][c.lights], beam: (c) => (c.beam ? 'High beam' : 'High beam off'), fog: (c) => (c.fog ? 'Fog lamps' : 'Fog lamps off'),
+  wiper: (c) => ['Wipers off', 'Wipers: now and then', 'Wipers: slow', 'Wipers: fast'][c.wiper], dome: (c) => (c.dome ? 'Cabin light' : 'Cabin light off'), window: (c) => (c.down ? 'Windows down' : 'Windows up'),
+};
 export const SHIFT_LOOK = 0.42;          // the lever's (and the hand's) time for one change; the gearbox itself takes 0.25 s
 
 // car: the physics' state; spec: its numbers; input: the keys; s: { steer (drawn road wheel angle, rad), crashed, night }
@@ -67,15 +93,31 @@ export function stepCabin(c, car, spec, input, s, dt) {
   const kw = (input.throttle ? 0.85 : 0.03) * Math.min(1, (car.rpm || 0) / (spec.redline || 6100)) * 200;
   c.fuel -= car.stalled ? 0 : (kw / (34200 * 0.3) + 0.8 / 3600) * dt; if (c.fuel < 1) c.fuel = PARTS.tank;
   c.engine = ease(c.engine, car.stalled ? 60 : 88 + 8 * Math.min(1, kw / 170), 0.02, dt); c.odo += v * dt / 1000; c.trip += v * dt / 1000;
-  // the lights
-  c.hazard = s.crashed ? 6 : Math.max(0, c.hazard - dt); c.blink = c.hazard > 0 && (c.t * 1.45) % 1 < 0.5;
-  const L = c.lamps, on = (k, w, up = 40, down = 25) => { L[k] = ease(L[k], w, w > L[k] ? up : down, dt); };
-  on('brake', input.brake || input.handbrake && v < 0.3 ? 1 : 0); on('reverse', car.gear === -1 ? 1 : 0); on('left', c.blink ? 1 : 0); on('right', c.blink ? 1 : 0); on('tail', s.night ? 1 : 0.55); on('head', s.night ? 1 : 0);
+  // the turn signals: on until pressed again, or until the wheel has been turned that way and comes back; hazards, and a crash, blink both
+  if (c.signal) { const w = -c.wheel * c.signal; if (w > c.turned) c.turned = w; if (c.turned > 1.1 && w < 0.35) { c.signal = 0; c.turned = 0; } } else c.turned = 0;
+  c.crash = s.crashed ? 6 : Math.max(0, c.crash - dt); const both = c.hazard || c.crash > 0, blinks = both || c.signal !== 0;
+  c.blinkT = blinks ? c.blinkT + dt * 1.45 : 0; c.blink = blinks && c.blinkT % 1 < 0.5;
+  // the lights: automatic ones come on at night and after two seconds in deep shade, and stay two seconds out of it
+  const wantDark = !!s.night || (s.shade || 0) > (c.dark ? 0.45 : 0.7); c.darkT = wantDark === c.dark ? 0 : c.darkT + dt; if (c.darkT > (s.night ? 0.2 : 2)) { c.dark = wantDark; c.darkT = 0; }
+  const low = c.lights === 2 || (c.lights === 3 && c.dark), side = c.lights !== 0;
+  const L = c.lamps, on = (k, w, up = 40, down = 25) => { L[k] = ease(L[k], w, w > L[k] ? up : down, dt); if (L[k] < 0.002 && !w) L[k] = 0; };
+  on('brake', input.brake || input.handbrake && v < 0.3 ? 1 : 0); on('reverse', car.gear === -1 ? 1 : 0); on('left', c.blink && (both || c.signal < 0) ? 1 : 0); on('right', c.blink && (both || c.signal > 0) ? 1 : 0);
+  on('tail', low || c.lights === 1 ? 1 : side ? 0.55 : 0); on('drl', side ? 1 : 0); on('head', low ? 1 : 0, 9); on('high', c.beam ? 1 : 0); on('fog', c.fog ? 1 : 0, 12); on('dome', c.dome ? 1 : 0, 7, 5); on('sign', both ? (c.blink ? 1 : 0.06) : 0.06);
+  // the wipers: a sweep there and back is a turn of the crank; switched off, the blades finish it and lie down. The washer brings three sweeps
+  const pace = c.wiper === 3 ? 1.1 : c.wiper || c.extra ? 0.72 : 0;           // sweeps a second (66 and 43 a minute, as on real cars)
+  if (c.wipeT > 0 || (pace && c.rest <= 0)) {
+    c.wipeT += dt * (pace || 0.72); if (c.wipeT >= 1) { c.extra = Math.max(0, c.extra - 1); const more = c.wiper >= 2 || c.extra > 0; c.wipeT = more ? c.wipeT - 1 + 1e-6 : 0; if (!more) c.rest = c.wiper === 1 ? 4.5 - Math.min(3, v / 10) : 0; }
+  } else c.rest = Math.max(0, c.rest - dt);
+  c.wipe = (1 - Math.cos(2 * Math.PI * c.wipeT)) / 2;
+  // the front windows and their motors; how far each button is pushed in
+  const go = (c.down ? 1 : 0) - c.wound; c.window = Math.abs(go) > 1e-4 ? 1 : 0; c.wound = Math.abs(go) <= dt / PARTS.window.time ? (c.down ? 1 : 0) : c.wound + Math.sign(go) * dt / PARTS.window.time;
+  for (const k in c.pressed) c.pressed[k] = Math.max(k === 'horn' && c.horn ? 1 : 0, c.pressed[k] - dt / 0.22);
   c.warn = { handbrake: !!input.handbrake || c.start > 0, belt: c.start > 0, engine: !!car.stalled || c.start > 0, battery: !!car.stalled || c.start > 0, oil: !!car.stalled || c.start > 0,
-    dsc: !!car.dscOff || c.start > 0, slip: !!(car.dscActive || car.tcsActive), fuel: c.fuel < PARTS.reserve, heat: c.engine > 112, turn: c.blink };
+    dsc: !!car.dscOff || c.start > 0, slip: !!(car.dscActive || car.tcsActive), fuel: c.fuel < PARTS.reserve, heat: c.engine > 112, turn: c.blink, left: c.blink && (both || c.signal < 0), right: c.blink && (both || c.signal > 0),
+    low: low || c.start > 0, beam: !!c.beam || c.start > 0, fog: !!c.fog || c.start > 0 };
   return c;
 }
-export const needleAngle = (v, top) => (PARTS.dials.from - PARTS.dials.sweep * Math.max(0, Math.min(1, v / top)) - 90) * DEG;     // from straight up, against the clock
+export const needleAngle = (v, top, D = PARTS.dials) => (D.from - D.sweep * Math.max(0, Math.min(1, v / top)) - 90) * DEG;     // from straight up, against the clock
 
 // where a mirror looks, from the driver's eye: the way the light comes back (unit vectors, the model's frame)
 export const MIRRORS = {

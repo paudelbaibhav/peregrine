@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 // main.js, post.js and carview.js move or read these nodes
-const MOVES = /^(Car_Body|Wheel_(FL|FR|RL|RR)(_(Spin|Steer))?|Steer_Wheel|Gear_(Lever|Boot)|Handbrake|Pedal_(Clutch|Brake|Throttle)|Needle_(Rpm|Speed))$/;
+const MOVES = /^(Car_Body|Wheel_(FL|FR|RL|RR)(_(Spin|Steer))?|Steer_Wheel|Gear_(Lever|Boot)|Handbrake|Pedal_(Clutch|Brake|Throttle)|Needle_(Rpm|Speed|Temp|Fuel)|Horn_Pad|Stalk_[LR]|Button_(Hazard|Dome|Window)|Sabre_Wiper_[LR])$/;
 const NAMED = /Exhaust|Windscreen/;                                    // main.js (smoke), carlook.js (drops on the glass)
 
 export function joinCar(model) {
