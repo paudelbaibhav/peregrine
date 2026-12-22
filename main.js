@@ -52,6 +52,7 @@ import { createSSAO } from './ssao.js';
 import { createReflections, REFLECT } from './reflect.js';
 import { CELL, FAR_LIMIT, cellTrees } from './vegplace.js';
 import { buildFarWorld } from './farworld.js';
+import { loadFarLand } from './himalaya.js';
 import { planFill, loadFill } from './fillmesh.js';
 import { loadPlants } from './plantkit.js';
 import { riverPath } from './trackmesh.js';
@@ -97,12 +98,12 @@ if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 // step 3 of the whole-map plan: past the verge the car drives on the baked land itself (ground.js), not the road's lean
 if (baked) track.ground = baked.ground;
-// step 11 of the whole-map plan: the valley closed in by the mid-hills, villages on them, and the snow range to the north
-// (farworld.js); ?far=old keeps the old sawtooth ridge
+// step 11 of the whole-map plan: the real hills round Bhaktapur, villages on them, and the real Himalaya to the
+// north (farworld.js, himalaya.js); ?far=old keeps the old sawtooth ridge
 // steps 7-9 of the whole-map plan: farms, sheds, straw stacks, a tea shop, a mill, a bridge, a chorten and a mani wall
 // past the edges (fill.js places them, fillmesh.js builds them); ?fill=off leaves them out. Planned now: no tree grows in them.
 const fillPlan = baked && params.get('fill') !== 'off' ? planFill(track) : null;
-const farWorld = baked && params.get('far') !== 'old' ? buildFarWorld({ meta: baked.meta, heightAt: baked.heightAt, BASE }) : null;
+const farWorld = baked && params.get('far') !== 'old' ? buildFarWorld({ meta: baked.meta, heightAt: baked.heightAt, BASE, ...await loadFarLand('./far/', { renderer }) }) : null;
 if (farWorld) scene.add(farWorld.group);
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
 // layer 6: the city's Newari houses (houses/, made in Blender), standing on the city's wall line; ?houses=off shows the old walls

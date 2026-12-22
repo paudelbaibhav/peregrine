@@ -20,10 +20,13 @@ const check = (name, ok, detail) => { if (!ok) fails++; console.log(`${ok ? 'PAS
 
 const meta = JSON.parse(fs.readFileSync(new URL('../terrain/terrain.json', import.meta.url)));
 const BASE = meta.BASE, ground = await loadGroundNode();
-const fw = buildFarWorld({ meta, heightAt: (x, y) => ground.height(x, y), BASE });
+const far = (n) => fs.readFileSync(new URL('../far/' + n, import.meta.url)), bytes = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
+const hills = { ...JSON.parse(far('hills.json')), heights: new Int16Array(bytes(far('hills.bin'))), material: new THREE.MeshStandardMaterial() };
+const info = JSON.parse(far('hima.json')), { decodeHimalaya } = await import('../himalaya.js'), hima = decodeHimalaya(bytes(far('hima.bin')), info);
+const fw = buildFarWorld({ meta, heightAt: (x, y) => ground.height(x, y), BASE, hills });
 const { rim } = fw, { H, NA, NR, S } = rim;
 
-// 1. the seam: the rim's first row sits just under the baked land's edge (the land covers it), never above, never far below
+// 1. the seam: the hills' first row sits just under the baked land's edge (the land covers it), never above, never far below
 {
   let worst = 0, above = 0;
   for (let a = 0; a < NA; a++) {
@@ -45,14 +48,27 @@ const { rim } = fw, { H, NA, NR, S } = rim;
 // 3. the snow range shows over the northern rim, from the loop's highest point (the vista the trees already leave open)
 {
   const P = makeTrack().points, top = P.reduce((a, b) => (b.h > a.h ? b : a)), eye = top.h - BASE + 1.2;
-  let rimA = -1, himaA = -1;
-  for (let d = 200; d < FAR.rimOut; d += 100) { const y = top.y + d; if (y < meta.bounds.maxY + 50) continue; rimA = Math.max(rimA, Math.atan2(rim.surface(top.x, y) - eye, d)); }
-  for (let d = FAR.himaNear; d < FAR.himaFar; d += 250) for (let dx = -8000; dx <= 8000; dx += 1000) {
-    const dn = top.y + d - rim.cy;
-    himaA = Math.max(himaA, Math.atan2(fw.himaHeight(top.x + dx, dn, rim.cx) - 200 - eye, Math.hypot(d, dx)));
-  }
+  // the peaks a driver sees looking north to north-east: each mesh point's angle from the eye, in steps of a degree of bearing
+  const peak = new Map(), hill = new Map(), put = (m, x, y, h) => { const a = Math.round(Math.atan2(x - top.x, y - top.y) * 180 / Math.PI), e = Math.atan2(h - eye, Math.hypot(x - top.x, y - top.y)); if (a >= -35 && a <= 70 && !(m.get(a) >= e)) m.set(a, e); };
+  for (let k = 0; k < hima.pos.length; k += 3) put(peak, hima.pos[k], -hima.pos[k + 2], hima.pos[k + 1]);
+  for (let v = 0; v < NA * NR; v++) if (S[v] > 200) put(hill, rim.XY[v * 2], rim.XY[v * 2 + 1], H[v]);
+  const over = [...peak].filter(([a, e]) => e > hill.get(a)).length / peak.size, himaA = Math.max(...peak.values()), rimA = Math.max(...hill.values());
   const deg = (r) => (r * 180 / Math.PI).toFixed(1);
-  check('the snow peaks stand well over the northern hills', himaA > rimA + 2 * Math.PI / 180, `peaks at ${deg(himaA)} degrees, the rim at most ${deg(rimA)} degrees`);
+  check('the snow peaks stand well over the northern hills', himaA > rimA + 2 * Math.PI / 180 && over > 0.9, `peaks up to ${deg(himaA)} degrees, the hills at most ${deg(rimA)}; the range shows over them in ${(100 * over).toFixed(0)} % of the view from north-west to east-north-east`);
+}
+// 3b. it is the real range: the great peaks stand where they do from Bhaktapur, at the height file's own height (it rounds the sharpest tips off by up to 200 m; raised 1.5 times, over the Earth's curve)
+{
+  const PEAKS = [['Langtang Lirung', 28.2561, 85.5172, 7216], ['Dorje Lakpa', 28.1742, 85.7794, 6771], ['Gaurishankar', 27.9561, 86.3367, 6909]], rad = Math.PI / 180, D = [];
+  for (const [name, la, lo, h] of PEAKS) {
+    const n = (la - 27.672) * 110850, e = (lo - 85.428) * 111320 * Math.cos(27.95 * rad), r = Math.hypot(n, e), want = (h - 1300 - r * r / 2 / 6371000 * 0.87) * info.raise_, az = Math.atan2(e, n);
+    let got = -1e9; for (let k = 0; k < hima.pos.length; k += 3) { const q = Math.hypot(hima.pos[k], hima.pos[k + 2]); if (Math.abs(Math.atan2(hima.pos[k], -hima.pos[k + 2]) - az) * r < 1500 && Math.abs(q - r) < 2500) got = Math.max(got, hima.pos[k + 1]); }
+    D.push([name, got / info.raise_ - want / info.raise_, r]);
+  }
+  check('the peaks are the real ones, in their real places', D.every((d) => Math.abs(d[1]) < 80), D.map((d) => `${d[0]} ${(d[2] / 1000).toFixed(0)} km away, ${d[1].toFixed(0)} m off its height`).join('; '));
+  let bad = 0; const last = info.points; for (const i of hima.idx) if (i >= last) bad++;
+  check('the range is one light mesh', bad === 0 && info.triangles < 300000, `${info.triangles} triangles, ${bad} broken`);
+  const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  check("the height files' makers are named in the game", page.includes('Copernicus WorldDEM-30') && page.includes('European Union and ESA'), 'in the help panel');
 }
 // 4. villages stand on the hills: each house's foot within a metre of the rim surface under it, none in the sky or buried
 {
