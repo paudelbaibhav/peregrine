@@ -58,6 +58,7 @@ import { loadPlants } from './plantkit.js';
 import { riverPath } from './trackmesh.js';
 import { createClouds, CLOUDS } from './clouds.js';
 import { QUALITY, pickQuality, nextQuality, makeAdapter } from './quality.js';
+import { createBench } from './bench.js';
 
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
 
@@ -268,9 +269,10 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyK', 'KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
+const GAME_KEYS = ['KeyL', 'KeyK', 'KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
+let bench = null;     // made below, before the first frame (bench.js)
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
 const pressedOnce = { up: false, down: false, mode: false, dsc: false, lapMode: false, reset: false };
 addEventListener('keydown', (e) => {
@@ -284,6 +286,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') pressedOnce.dsc = true;
   if (e.code === 'KeyF') toggleGameMode();
   if (e.code === 'KeyO') { const n = nextQuality(QNAME); postNote.text = `quality: ${n} (reloading)`; postNote.t = 3; setTimeout(() => location.reload(), 700); }
+  if (e.code === 'KeyL' && bench) bench.toggle();     // the benchmark lap (bench.js)
   if (e.code === 'KeyN' && miniMap) miniMap.toggle();
   if (e.code === 'KeyV') { camMode = camMode === 'chase' ? 'cockpit' : 'chase'; if (post) post.cut(); postNote.text = camMode === 'chase' ? 'camera: chase' : 'camera: first person'; postNote.t = 2; }
   if (e.code === 'Enter' || e.code === 'NumpadEnter') pressedOnce.lapMode = true;   // time lap mode on / off (laps.js)
@@ -559,7 +562,7 @@ miniMap = SHOT || params.get('map') === 'off' ? null : createMiniMap(track, STAR
 // ---------- frame-rate counter (top right): frames drawn per second, and the slowest frame in that second ----------
 const fpsMeter = { frames: 0, since: performance.now(), worst: 0 };
 function countFrame(now, dtMs) {
-  if (!SHOT) { const r = (adapter.tick(dtMs), adapter.ratio()); if (Math.abs(renderer.getPixelRatio() - r) > 1e-3) { renderer.setPixelRatio(r); if (post) post.cut(); } }   // (cut: no motion blur across the resize)
+  if (!SHOT && !(bench && bench.on)) { const r = (adapter.tick(dtMs), adapter.ratio()); if (Math.abs(renderer.getPixelRatio() - r) > 1e-3) { renderer.setPixelRatio(r); if (post) post.cut(); } }   // (cut: no motion blur across the resize)
   fpsMeter.frames++; fpsMeter.worst = Math.max(fpsMeter.worst, dtMs);
   const span = now - fpsMeter.since;
   if (span < 500) return;
@@ -676,6 +679,7 @@ let last = performance.now(), acc = 0, shotFrames = 0, fxHit = 0, fxSolid = 0, f
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   if (!VIEW) countFrame(now, now - last);
+  if (bench) bench.frameStart(now - last);
   last = now;
   if (VIEW) {                                   // snapshot: everything still, camera at the view's spot
     capture(car, pose);
@@ -700,6 +704,7 @@ function frame(now) {
   if (pressedOnce.reset) { pressedOnce.reset = false; if (!holding(laps)) resetHere(); }
   let input = readInput();
   fxInput = input;
+  if (bench && bench.drive(dt)) acc = 0;        // the benchmark lap: the car on rails, no physics
   while (acc >= PHYSICS_DT) {
     capture(car, poseA);                        // the step before the newest one
     if (holding(laps)) {                        // 3, 2, 1: the car stays on the line (no physics step)
@@ -738,8 +743,20 @@ function frame(now) {
   lapHud(dt);
   if (miniMap) miniMap.draw(car, trackState.loc.s, dt);
   drawFrame();
+  if (bench) bench.frameEnd();
   requestAnimationFrame(frame);
 }
+// the benchmark lap (bench.js): L, or ?bench=1 to start it with the page
+bench = SHOT || !post ? null : createBench({ renderer, scene, post, ssao, reflections, clouds, points: track.points, length: track.length,
+  place(q, speed) {
+    Object.assign(trackState, placeOnGrid(track, car, START_FINISH_AT - q.i));
+    car.x = q.x; car.y = q.y; car.z += q.up; car.yaw = q.heading; car.vx = speed; car.vy = 0; car.ax = car.ay = 0; car.steer = 0;
+    capture(car, poseA); capture(car, poseB);
+  },
+  resize(share) { renderer.setPixelRatio(share ? adapter.base * share : adapter.ratio()); post.cut(); if (!share) { car.vx = 0; acc = 0; } },
+  info: () => ({ quality: QNAME, smoothing: POST.taa.on, car: SPEC.name || CAR_MODEL }),
+});
+if (bench && params.get('bench') === '1') { const go = () => (model ? setTimeout(() => bench.toggle(), 2500) : setTimeout(go, 200)); go(); }
 // build every shader (trees, cards, stones, grass) before the first frame, so the first wood the car meets doesn't freeze it
 if (post) useAlphaToCoverage(scene);   // leaves, grass, signs: cut-out edges smoothed by the picture's MSAA
 if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => {});
