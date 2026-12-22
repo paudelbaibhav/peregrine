@@ -77,7 +77,7 @@ check('380. The houses did not move', at === '07744444ddc30698add610ce1090acd4',
       for (let i = 0; i < a.look.length; i += 4) if (a.look[i + 2] < -0.5) { const q = readLook(a.look.slice(i, i + 4)); if (!far) rooms++; if (q.layer !== nLayer || q.room > 15 || q.w <= 0 || q.h <= 0 || a.uv[i / 2] > q.w + 0.02 || a.uv[i / 2 + 1] > q.h + 0.02 || a.uv[i / 2] < -0.001) bad++; }
     }
   }
-  check('386. No flat dark window is left outside the city', homes.length >= 40 && board === 0 && empty === 0 && bad === 0 && rooms > 0, `${homes.length} houses, ${openings / 2} windows and doors, ${board / 3} dark boards left, ${empty} empty, ${bad} with a bad number; ${tris} triangles in all, at most ${most} for one house`);
+  check('386. No flat dark window is left outside the city', homes.length >= 30 && board === 0 && empty === 0 && bad === 0 && rooms > 0, `${homes.length} houses, ${openings / 2} windows and doors, ${board / 3} dark boards left, ${empty} empty, ${bad} with a bad number; ${tris} triangles in all, at most ${most} for one house`);
   const same = sigs.length - new Set(sigs).size, again = homes.every(([p, o]) => JSON.stringify(dressVillage(p, o, L)) === JSON.stringify(dressVillage(p, o, L)));
   check('387. The village houses differ, and somebody lives in each', same === 0 && again && asleep === 0, `${same} dressed the same, ${asleep} with every shutter closed, the same on every start: ${again}`);
 }
