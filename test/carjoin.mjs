@@ -8,7 +8,7 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
   if (s.startsWith('three/addons/')) return { url: ${JSON.stringify(new URL('vendor/three/addons/', root).href)} + s.slice(13), shortCircuit: true };
   return n(s, c); }`));
 const THREE = await import('three'), { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-const { joinCar } = await import('../carjoin.js'), { splitMesh } = await import('../cull.js');
+const { joinCar } = await import('../carjoin.js'), { splitMesh, meshCopies, watchShadows } = await import('../cull.js');
 let bad = 0; const check = (n, ok, more = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${more ? ': ' + more : ''}`); if (!ok) bad++; };
 globalThis.self ??= globalThis;
 // what a model looks like: per material the triangles, their area, and the sum of position x face direction (moves if any triangle moves or flips)
@@ -36,5 +36,18 @@ for (const file of ['sabre_wrs_v1.glb', 'car_v3.glb']) {
   const other = new THREE.Group(); other.add(m.clone()); const T = splitMesh(m, 200), A = sums(other).get(''), B = sums(top).get('');
   check('a mesh cut into tiles keeps every triangle once, in its place', A.tris === B.tris && near(A.area, B.area, A.area) && A.m.every((v, i) => near(v, B.m[i], A.area * 1000)), `${T.length} tiles`);
   check('a tile knows its own size, and is named like the whole', T.every((t) => t.geometry.boundingSphere.radius < 200 && t.name === 'land' && t.geometry.attributes.position === g.attributes.position));
+}
+{ // copies, view by view: each view gets exactly the copies whose sphere it touches, and each shadow map its own
+  const g = new THREE.BoxGeometry(2, 6, 2); g.computeBoundingSphere(); const n = 3000, im = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial(), n), M = new THREE.Matrix4(), scene = new THREE.Scene(), at = []; im.name = 'post'; im.castShadow = true; scene.add(im);
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) { const p = new THREE.Vector3((rnd() - 0.5) * 900, rnd() * 20, (rnd() - 0.5) * 900), k = 0.5 + rnd() * 2; at.push([p, k]); im.setMatrixAt(i, M.makeScale(k, k, k).setPosition(p)); }
+  const cam = new THREE.PerspectiveCamera(60, 2, 0.1, 500), frustum = (c) => { c.updateMatrixWorld(); return new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); };
+  const C = meshCopies(im, { scene, camera: cam }), want = (f, min = 0) => new Set(at.map(([p, k], i) => (f.intersectsSphere(new THREE.Sphere(p, g.boundingSphere.radius * k)) && Math.hypot(p.x - cam.position.x, p.z - cam.position.z) >= min ? i : -1)).filter((i) => i >= 0));
+  const got = (m) => { const a = new Set(); for (let j = 0; j < m.count; j++) { const e = m.instanceMatrix.array, i = at.findIndex(([p]) => Math.fround(p.x) === e[16 * j + 12] && Math.fround(p.z) === e[16 * j + 14]); a.add(i); } return a; }, same = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+  let ok = true, seen = 0; for (let t = 0; t < 12; t++) { cam.position.set((rnd() - 0.5) * 400, 5, (rnd() - 0.5) * 400); cam.rotation.set(0, rnd() * 6.28, 0); const f = frustum(cam), w = want(f); im.intersectsFrustum(f); seen += w.size; if (!same(got(im), w)) ok = false; }
+  check('each view draws exactly the copies it can see', ok && C.count === n, `${seen} of ${12 * n} in 12 views`);
+  const r = { shadowMap: { render: null } }, sun = (half, x) => { const c = new THREE.OrthographicCamera(-half, half, half, -half, 1, 900); c.position.set(x, 400, 0); c.lookAt(x, 0, 0); return frustum(c); }, a = sun(60, cam.position.x), b = sun(300, cam.position.x + 100), sh = scene.children.filter((o) => o.name === 'post-shadow'); let parts = [];
+  r.shadowMap.render = () => { for (const f of [a, b]) parts.push(sh.map((o) => (o.intersectsFrustum(f) ? got(o) : null)), im.intersectsFrustum(f)); }; watchShadows(r); r.shadowMap.render();
+  check('the two shadow maps get their own copies, the picture\'s mesh stays out of them', parts[0][0] && !parts[0][1] && !parts[2][0] && parts[2][1] && parts[1] === false && parts[3] === false && same(parts[0][0], want(a)) && same(parts[2][1], want(b, 45)) && sh.every((o) => !o.intersectsFrustum(a)), `${parts[0][0]?.size} and ${parts[2][1]?.size}`);
 }
 process.exit(bad ? 1 : 0);

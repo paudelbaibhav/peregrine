@@ -89,7 +89,7 @@ export async function loadPlants({ scene, camera, track, avoid = null, riverPts 
     // only the copies in view (cull.js); the shadow from the lighter model
     for (const lod of Object.keys(models[name])) models[name][lod] = [models[name][lod], lod];
     const light = models[name].far ? models[name].far[0].geometry : null;
-    for (const lod of Object.keys(models[name])) models[name][lod] = meshCopies(models[name][lod][0], { scene, camera, shadow: light });
+    for (const lod of Object.keys(models[name])) models[name][lod] = meshCopies(models[name][lod][0], { scene, camera, shadow: light, soft: true });
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), T = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   const mats = items.map((p) => { Q.setFromAxisAngle(UP, p.yaw); S.setScalar(p.s); T.set(p.x, p.z - BASE, -p.y); return M.compose(T, Q, S).clone(); });

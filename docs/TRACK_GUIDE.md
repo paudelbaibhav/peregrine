@@ -185,8 +185,8 @@ drawing things nobody could see, five times a frame (depth for the shade, the pi
    Fully lit pixels fell 21 to 48 %. Trees are listed nearest first (vegstream.js).
 2. **Only what a view sees** (cull.js): `splitMesh` cuts big still meshes into tiles of 150 to 200 m; `meshCopies` gives every instanced thing
    its own list for each view. Never set `frustumCulled = false` on something with thousands of copies.
-3. **Shadows from lighter models**: a tree throws its shadow from the level below it, stones from their pebble version, plants from their far one.
-   The far shadow map takes the lightest of all, and the car isn't in it. This paid for tree shadows out to 150 m; they used to stop at 70.
+3. **Shadows from lighter models**: a tree's leaves throw their shadow from the level below, plants from their far version; trunks and stones
+   near by throw their own (a coarser one's corners would poke through and darken them). The far map takes the lightest, and the car isn't in it. This paid for tree shadows out to 150 m; they used to stop at 70.
 4. **The car's reflection** is 128 pixels a side: flat trees, no undergrowth, mountains only in the side that looks at them (reflect.js setCheap).
 5. **Join pieces** (carjoin.js): one mesh for each material that moves together. The car went from 220 pieces to 71.
 6. **No repeated work**: still things have `matrixAutoUpdate = false`, matrices are worked out once a frame, see-through sheets are drawn once,

@@ -218,3 +218,11 @@ Share of each tree drawn, against its own 15 m value (`tools/headless/bench_tree
 
 `leafK` and `cardK` in trees.json are the measured factors; a new tree needs its own (run the bench). The motion blur
 (post.js) also skips sky samples on tree pixels, so a crown is not washed out in a turn.
+
+## Four levels, lighter shadows (Dec 22, the optimization round)
+- `tools/vegetation/bake_lods.mjs` writes `<id>_lod.glb` for each tree: level 0 is the same tree with every leaf card cut to a tight
+  four-cornered shape round its leaves (28 to 61 % of the area, so far fewer empty pixels are worked out), level 1 about half the
+  cards and a third of the trunk, level 2 a sixth and a tenth, the cards larger so the crown hides as much as before.
+- vegstream.js LEVELS: 28, 70 and 150 m, with 5, 8 and 30 m of room on the way out. Any change is the same 0.8 s dissolve.
+- Each view draws only the trees in it (cull.js). Leaves throw their shadow from level 1, the far shadow map from level 2, and trees now
+  throw shadows out to 150 m (70 before, where they came and went in plain view).

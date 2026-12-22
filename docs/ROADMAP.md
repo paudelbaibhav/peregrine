@@ -58,7 +58,8 @@ Track each finished item here (what was done, branch, commit).
       whiter clouds, a new sun glare, the snow peaks turned to face the road, a dark stripe low on the screen fixed
       (ssao.js). His pick of colour look (soft film) and lens are as they were. Left: his own eye on the laptop.
   13. Speed settings and final laptop check: partly done. Four quality settings on O and adaptive resolution
-      (quality.js) are in. Left: the check of 60 fps on High on his laptop, which only he can run.
+      (quality.js) are in, and since Dec 22 the optimization round (OUTLINE.md section 6) and the benchmark lap (key L).
+      Left: the check of 60 fps on High on his laptop, which only he can run.
 - The water at the crossing (Dec 21; WATER_NOTES.md, OUTLINE.md section 5): a 10 m waterfall on the right, behind a
   wooden fence, a plunge pool, and a high, fast river running as one body past the road to a pond on the left that
   you see from the climb. No road and no bridge at the river any more (his call): the car drives straight through
@@ -81,7 +82,9 @@ Track each finished item here (what was done, branch, commit).
 - Realistic crash models for the cars (dents, broken parts).
 
 ### 3. Tracks
-- A template to add new tracks fast, built the same way the first track and its environment were built.
+- A template to add new tracks fast, built the same way the first track and its environment were built. The way itself is
+  written down (Dec 22): [TRACK_GUIDE.md](TRACK_GUIDE.md). Stage 0 there lists what is still tied to the first map; the
+  template's job is to move those tables out of the code.
 - New tracks on the same map must not disturb each other in the world.
 
 ### 4. Game modes (the final plan)

@@ -98,11 +98,13 @@ export function showCopies(copies, meshes) {
     };
   }
 }
-// for an instanced mesh of its own (stones, ferns, posts): its copies, and its shadows from a lighter model if there is one
-export function meshCopies(mesh, { scene = null, camera = null, shadow = null, room = 0 } = {}) {
+// for an instanced mesh of its own (stones, ferns, posts): its copies, and its shadows. shadow: a lighter model for the second map,
+// and for the first too if `soft` (leaves; a stone's near shadow comes from the stone itself, or a lighter one's corners would
+// poke through its faces and darken them)
+export function meshCopies(mesh, { scene = null, camera = null, shadow = null, soft = false, room = 0 } = {}) {
   const g = mesh.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
   const c = new Copies({ mat: mesh.instanceMatrix.array, col: mesh.instanceColor ? mesh.instanceColor.array : null, ball: g.boundingSphere, room });
-  if (mesh.castShadow && scene) shadowCopies(c, [[shadow || g, mesh.material]], { scene, camera, name: mesh.name + '-shadow' });
+  if (mesh.castShadow && scene) shadowCopies(c, [[(soft && shadow) || g, mesh.material]], { far: [[shadow || g, mesh.material]], scene, camera, name: mesh.name + '-shadow' });
   mesh.castShadow = false; c.changed(mesh.count); showCopies(c, [mesh]); return c;
 }
 // what is always near the camera (the car) is left out of the second shadow map, which begins 88 m away

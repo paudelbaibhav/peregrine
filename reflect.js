@@ -104,6 +104,7 @@ export function createReflections({ renderer, scene, light }) {
   }
   function captureWater(before = null) {
     if (!waterCam) return;
+    scene.updateMatrixWorld();                 // (main.js works these out once a frame, and this runs before the first)
     const water = waterMat ? scene.children.filter((o) => o.material === waterMat) : [];
     if (before) before(waterAt);
     captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => waterCam.update(renderer, scene));

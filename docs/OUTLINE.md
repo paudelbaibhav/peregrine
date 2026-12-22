@@ -66,6 +66,9 @@ everything up to the combined crash and effects build).
 - Prayer flags, pigeons, birds, leaves, rock slides, heat shimmer, one shared wind.
 
 ## 5. Environment round, Dec 21: the recipe for the next track
+**For a new track, follow [TRACK_GUIDE.md](TRACK_GUIDE.md)**: the whole way from idea to finished, stage by stage, with tools, values,
+budgets, checks and mistakes. This section is the history it was made from.
+
 The whole map from the city gate over the river and the mountain, rebuilt from his drives in one day. Follow these
 steps in this order on a new track and it comes out right the first time. Everything named here is on
 `claude/project-thread-zerpox`; the notes files (EDGES_NOTES, WATER_NOTES, POST_NOTES, VEGETATION_NOTES) have the detail.
@@ -149,3 +152,23 @@ steps in this order on a new track and it comes out right the first time. Everyt
   brown_mud_rocks_01, coast_sand_04, coast_sand_rocks_02, damp_sand, forest_ground_04 (a jungle floor),
   marble_cliff_04, rock_wall_13, rocks_ground_02, rocks_ground_05, rocks_ground_06, rocky_trail in 4k/;
   aerial_rocks_02 and stone_alley_02 on claude/textures-raw.
+
+## 6. Optimization round, Dec 22
+His ask: every trick games use, no loss of look. What was wasteful and what changed (how to keep it: TRACK_GUIDE.md, stage 12):
+
+| | Before | Now |
+|---|---|---|
+| Triangles a frame, jungle / market / city | 41.5 / 18.4 / 8.6 million | 11.2 / 6.7 / 3.9 million |
+| Separate draws a frame | 1,513 to 1,694 | 857 to 1,244 |
+| Texture memory, High / Low | 1,400 / 1,259 MB | 1,274 / 611 MB |
+| Shaders built | 135, 41 of them never used | 92 |
+| Placing the trees at the start | 14 s of processor time on the cloud machine | 1.7 s |
+
+- **Benchmark lap** (bench.js, key L): the car drives itself and the page saves what each pass costs.
+- **Drawing order** (draworder.js), **only what each view sees** (cull.js), **trees in four levels** (vegstream.js,
+  tools/vegetation/bake_lods.mjs), **shadows from lighter models** with tree shadows out to 150 m (70 before), **a plain picture for the
+  car's reflection** (reflect.js), **the car in 71 pieces instead of 220** (carjoin.js).
+- **Smoothing** (post.js): it read each pixel's history up to half a pixel off, so the picture was soft and moved a little even standing
+  still. Fixed, and the scene can now be drawn small and smoothed up to the full screen, so the adaptive resolution hardly shows.
+- **Loading** (texarray.js, bcworker.js): finished textures stay in the browser's store (about 700 MB on disk; ?texstore=off leaves it out),
+  so only the first start squeezes them.

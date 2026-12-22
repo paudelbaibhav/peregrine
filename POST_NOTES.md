@@ -44,3 +44,11 @@ off now, so the MSAA cost only moved.
   `?taa=off` or the K key turns it off.
 - **Specular AA (`specaa.js`):** normal variance from screen derivatives added to roughness (Tokuyoshi-Kaplanyan).
 - Anisotropic filtering 16x on every texture; the water's ripples and foam fade with the pixel's footprint.
+
+## Dec 22: the smoothing reads its own pixel, and builds the full picture
+- **Bug:** the camera is moved up to half a pixel each frame, and the history was read as if it had not been. So a still picture
+  slid about by up to a pixel and was resampled every frame: soft, and moving by about 5 of 255. Now the shift is taken out
+  (`q = vUv / cTexel - jit`), and a still pixel reads exactly itself. Checked by `test/smoothing.mjs` (off the true picture by 8.8 of
+  255, was 20; moving 0.5, was 5).
+- **Drawn small, shown full:** the adaptive resolution (quality.js) now moves only the size the scene is drawn at (`POST.res`). The
+  smoothing, bloom and the final pass work at the screen's size, so the history survives a change of resolution.

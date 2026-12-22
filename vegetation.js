@@ -206,7 +206,7 @@ export async function loadVegetation({ scene, camera, track, baked, inHouse = nu
         const im = new THREE.InstancedMesh(withFade(geo, b.n, b.fade), m, b.n);
         im.instanceMatrix = b.mat; if (leaf) im.instanceColor = b.col;   // all parts of a tree share one matrix (one upload)
         im.userData.leaf = leaf; im.count = 0; im.castShadow = false; im.receiveShadow = true;
-        geo.computeBoundingBox(); b.box.union(geo.boundingBox); b.plain.push([geo, m]);
+        geo.computeBoundingBox(); b.box.union(geo.boundingBox); b.plain.push([geo, m, leaf]);
         im.name = 'tree-' + v.id + (leaf ? '-leaves' : '-trunk') + b.label;
         scene.add(im); b.meshes.push(im);
       }
@@ -217,7 +217,8 @@ export async function loadVegetation({ scene, camera, track, baked, inHouse = nu
     list.forEach((b, l) => {
       b.copies = new Copies({ mat: b.mat.array, col: b.col.array, fade: b.fade.array, ball: b.box.getBoundingSphere(new THREE.Sphere()), room: 0.8 });
       showCopies(b.copies, b.meshes);
-      if (b.shadow) shadowCopies(b.copies, list[Math.max(1, l)].plain, { far: list[2].plain, second: 20, scene, camera, name: 'tree-' + v.id + '-shadow' });
+      const leaves = (p) => p[2], own = b.plain.filter((p) => !leaves(p)), light = list[Math.max(1, l)].plain.filter(leaves);     // (a trunk near by throws its own)
+      if (b.shadow) shadowCopies(b.copies, [...light, ...own], { far: list[2].plain, second: 20, scene, camera, name: 'tree-' + v.id + '-shadow' });
     });
     const card = new THREE.PlaneGeometry(v.side, v.side); card.translate(0, v.centerZ, 0);
     const cardMat = imposterMaterial(imp, v.views, v.tint, v.cardK);

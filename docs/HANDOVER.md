@@ -62,5 +62,5 @@ He named the assistant he built this with "Martha". If he calls you Martha, answ
 - Cars are inspired by real ones but get our own names and no real logos (the Sabre WRS is WRX-style).
 
 ## What's next
-The near environment is done (Dec 21; OUTLINE.md section 5 is the recipe for a new track). Next by his list:
+The near environment is done (Dec 21; TRACK_GUIDE.md is the recipe for a new track). Next by his list:
 the sky, the Himalayas and far views, then cars and tracks (see ROADMAP.md). Wait for his first item.
