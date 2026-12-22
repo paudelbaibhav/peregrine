@@ -32,23 +32,41 @@ Things he has named so far (his words, as a starting list, not the full plan):
 - More trees, and better tree making.
 Track each finished item here (what was done, branch, commit).
 - City (brick paving, houses, 4K textures): done.
-- Whole-map edges, his "proceed all" on the master plan (Claude Doc "Peregrine master plan: the whole map,
-  hyper-real"): steps 1-6 done on `claude/project-thread-zerpox`. Every edge outside the city is a real boundary from
-  the land (EDGES_NOTES.md), the car drives on the real land past the shoulder, ground and road textures are 2048
-  webp compressed on the card (BC3/BC5), rock and wall kit and boulder lines are in, land is shaped behind walls.
-  Also in: light shafts (H), a longer camera lens (C, or ?lens=long), a "mountain contrast" grade.
-  Steps 11 (hills round the valley, far villages, snow range, cumulus sky) and 13 (four quality settings, O key,
-  adaptive resolution) are in too (EDGES_NOTES.md). Steps 7-10 are in: farmland,
-  11 farmhouses and their sheds and stacks, tea shop, mill, bridge, chorten, mani wall, plants behind the edges.
-  Left: 12 (look pass with him), the laptop check of 13, a chautari, forest species and tree detail levels, and the
-  dead tree trunk from batch C.
-- The water at the crossing (Dec 21, his voice calls; WATER_NOTES.md): a 10 m waterfall 80 m upstream of the ford, the
-  ford turned into an old wooden bridge half drowned by the river, white water off it into a channel, a 1.1 ha pond in
-  an open meadow 115 m downstream (seen from the climb and the summit stretch), a gravel-bar outlet, boulders round it
-  all, waterfall mist and spray, a bow and rooster tail from the car in the deeper water. Land shaped for it by
-  tools/edges/shape_land.mjs (waterway.js), ground maps by tools/water/paint_water_ground.mjs. Checks 350-354.
-  Left for his laptop look: the fall's height and width, the deck's water depth (12 mm, bounded by his 0.2 g), the
-  pond's size, any 4K water textures he wants (WATER_NOTES.md lists the downloads).
+- Whole-map master plan (Claude Doc "Peregrine master plan: the whole map, hyper-real", his "proceed all"), on
+  `claude/project-thread-zerpox`. Each step checked against the code and assets on Dec 21:
+  1. Reference board of real photos for the 12 stretches: done (in the plan doc, not in the repo).
+  2. Grey-box edges for the whole lap: done. edges.js and edges/plan.js; every edge outside the city is a real
+     boundary from the land (EDGES_NOTES.md); test 340 finds no invisible wall anywhere.
+  3. Driving on the real land: done. track.js reads the baked land past the shoulder.
+  4. Shape the land beside the road: done. tools/edges/shape_land.mjs (walls, valley drops, ditches, the ford).
+  5. Textures for the whole map at 2048: done. Road, ground, edge, fill and house sets packed at 2048 from his 4K
+     zips and compressed on the card. Some 4K sets in the repo are not used yet (OUTLINE.md section 5).
+  6. Rock and wall kit: done. edges/rocks (boulders), edgekit.js, and since Dec 21 rockwall.js for the mountain.
+  7. Valley and town-edge fill: done. Farmland, farmhouses with sheds and stacks, city gates, markets, ditches,
+     cottages, and two chautaris (stone rest platforms round a big shade tree, on the climb and on the pass).
+  8. River fill: done. Tea shop, water mill, suspension bridge, the waterfall, the ford and the pond.
+  9. Mountain and summit fill: done. Chorten, mani wall, goat pens and sheds, outcrops and hillside houses.
+  10. Forest and plants: done but for one asset. Shrubs, ferns and dry branches, the jungle with its undergrowth,
+      three tree detail levels with a slow dissolve, and the 7 tree models grown as 15 forms that read as separate
+      species (vegplace.js SPECIES: broadleaf, sal, peepal; chir and blue pine; shrubs), the same form at every
+      detail level. Left: the dead tree trunk; dead_tree_trunk_02 is on no branch of the repo (checked Dec 21).
+  11. Sky and the far world: first version done (farworld.js: hills, villages, snow peaks; clouds.js). Being
+      redone in the next round (sky, clouds, Himalayas, far views).
+  12. Look pass (camera, grade, sun shafts): partly done. The tools are in (H light shafts, C long lens, the
+      mountain contrast grade) and he has driven and approved the near environment; a look pass of the camera
+      and grade with him is still to do.
+  13. Speed settings and final laptop check: partly done. Four quality settings on O and adaptive resolution
+      (quality.js) are in. Left: the check of 60 fps on High on his laptop, which only he can run.
+- The water at the crossing (Dec 21; WATER_NOTES.md, OUTLINE.md section 5): a 10 m waterfall on the right, behind a
+  wooden fence, a plunge pool, and a high, fast river running as one body past the road to a pond on the left that
+  you see from the climb. No road and no bridge at the river any more (his call): the car drives straight through
+  shallow water over a riffled gravel bar a hand under the river's level, and the road frays into the gravel over
+  its last 24 m on each bank. Big river boulders stand on the barrier line in the water, shallow round pools and wet
+  rocks lie beside the ford, and the falls throw spray and mist. The pond is in view from the ford (looking down the
+  river); above it on the climb the ridge is gone, the land drops away behind open rails, but from the driver's seat
+  the road's own edge still hides water that far below (a lookout is an idea for later). Physics water at the ford stays 12 mm deep (his
+  0.2 g rule). Land shaped by tools/edges/shape_land.mjs (waterway.js), ground maps by
+  tools/water/paint_water_ground.mjs.
 
 - Environment round, Dec 21 (his drives, one day, five pushes): the whole map from the city gate to the mountains
   rebuilt to his notes; the recipe for the next track, his rejections and the pitfalls are in OUTLINE.md section 5.

@@ -34,6 +34,9 @@ export function makeViews(track, heightAt) {
       return { carS: Math.round(mid.s - 15), cam: { pos, target: pointAt(mid.s), fov: 55 } }; })(),
     // the water over the road at the crossing, from the chase camera (his shimmer screenshot, Dec 21)
     '03c_ford_water': chase(mid.s - 20),
+    // the pond from the climb above it (Dec 21: his "I can't see the big pond"): from the driver's height at s 1700, looking at it
+    '38_pond_look': (() => { const w = makeWaterway(track), c = w.frame.at(121), pos = pointAt(1700, 0); pos[1] += 1.3;
+      return { carS: 1690, cam: { pos, target: [c.x, w.pondLevel - BASE, -c.y], fov: 60 } }; })(),
     // the crossing from above (Dec 21: the river and the road water as one, no strip between them)
     '37_crossing_top': (() => { const c = pointAt(mid.s); return { carS: Math.round(mid.s - 60), cam: { pos: [c[0] + 0.5, c[1] + 95, c[2] + 18], target: c, fov: 60 } }; })(),
     // the mountain road's cut faces and banks (his "random triangle" mounds, Dec 21): a long cut, a short one, a bank

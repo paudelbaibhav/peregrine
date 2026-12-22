@@ -116,7 +116,7 @@ export function makeEdgePlan(track, height, river = []) {
       const hairOut = HAIRPIN_TURNS.includes(q.turn) && (q.k > 0 ? -1 : 1) === side;
       if (q.ford || P[(i + 25) % n].ford || P[(i - 25 + n) % n].ford) { kind = 'gabion'; gap = q.wall - hw; }
       else if (r10 < R.drop.at10 || r15 < R.drop.at15 || hairOut) {
-        kind = hairOut || within(q.s, STRETCHES.ridgeDrop) ? 'parapet' : 'rail'; gap = R.railGap;
+        kind = hairOut || (within(q.s, STRETCHES.ridgeDrop) && !(side > 0 && q.s >= 1575 && q.s <= 1865)) ? 'parapet' : 'rail'; gap = R.railGap;   // (Dec 21: open rails where the pond shows)
       } else if (r10 > R.rise.at10 || r15 > R.rise.at15) {
         kind = within(q.s, STRETCHES.switchbacks) ? 'retain' : 'rock'; gap = R.rockGap;
         // as tall as the land stands 5 m behind the face (shape_land.mjs raises the land there to meet its top)
@@ -152,7 +152,7 @@ export function makeEdgePlan(track, height, river = []) {
         }
         if (u < -MOUNTAIN.up || r25 < -1 || fallsAway || pondSide) {                // the valley side: a rail or a stone parapet, turn about
           // (Dec 21) above the pond the valley side is always the open rail, so the water shows through
-          const k2 = (q.s >= 1660 && q.s <= 1850) ? 'rail' : (Math.floor(q.s / MOUNTAIN.turn) + (side > 0 ? 0 : 1)) % 2 ? 'parapet' : 'rail';
+          const k2 = (q.s >= 1575 && q.s <= 1865) ? 'rail' : (Math.floor(q.s / MOUNTAIN.turn) + (side > 0 ? 0 : 1)) % 2 ? 'parapet' : 'rail';
           const g = k2 === 'rail' ? MOUNTAIN.railGap : MOUNTAIN.parapetGap;
           raw.push({ kind: k2, off: hw + g, h: BOUNDARY_H[k2], safe: hw + g, fixed: true, rise: Math.max(r10, r15, rel(20), r25, rel(30)) }); continue;
         }

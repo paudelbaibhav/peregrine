@@ -63,14 +63,15 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     const c = { n, g: new Uint16Array(n), x: new Float32Array(n), y: new Float32Array(n), hc: new Float32Array(n),
       r: new Float32Array(n), h: new Float32Array(n), share: new Float32Array(n), tgt: new Uint8Array(n), fresh: true, mat: new Float32Array(16 * n), col: new Float32Array(3 * n) };
     for (let k = 0; k < n; k++) {
-      const t = L[k], g = byKind[t.kind][t.v], v = variants[g], s = t.scale * (v.scale || 1);
+      const t = L[k], g = byKind[t.kind][t.v], v = variants[g], s0 = t.scale * (v.scale || 1), s = s0 * (t.sxz || 1), sy = s0 * (t.sy || 1);   // (species forms, vegplace.js)
       const co = Math.cos(t.yaw) * s, si = Math.sin(t.yaw) * s, py = t.z - base - 0.1;
-      c.mat.set([co, 0, -si, 0, 0, s, 0, 0, si, 0, co, 0, t.x, py, -t.y, 1], 16 * k);
+      c.mat.set([co, 0, -si, 0, 0, sy, 0, 0, si, 0, co, 0, t.x, py, -t.y, 1], 16 * k);
       // each tree a little different in leaf colour (age, light, dust), fixed by its place
       const vr = ((Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1 + 1) % 1;
-      c.col.set([0.82 + 0.3 * vr, 0.86 + 0.22 * vr, 0.8 + 0.3 * ((vr * 7.3) % 1)], 3 * k);
+      const tn = t.tint || [1, 1, 1];
+      c.col.set([(0.82 + 0.3 * vr) * tn[0], (0.86 + 0.22 * vr) * tn[1], (0.8 + 0.3 * ((vr * 7.3) % 1)) * tn[2]], 3 * k);
       c.g[k] = g; c.x[k] = t.x; c.y[k] = t.y;
-      c.hc[k] = py + (v.centerZ || 5) * s; c.r[k] = 0.5 * (v.side || 10) * s; c.h[k] = (v.height || 2 * (v.centerZ || 5)) * s;
+      c.hc[k] = py + (v.centerZ || 5) * sy; c.r[k] = 0.5 * (v.side || 10) * Math.max(s, sy); c.h[k] = (v.height || 2 * (v.centerZ || 5)) * sy;
     }
     return c;
   }

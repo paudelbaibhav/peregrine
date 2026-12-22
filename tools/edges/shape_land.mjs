@@ -10,7 +10,7 @@ import { makeTrack, verge } from '../../track.js';
 import { FORD_OPEN } from '../../road.js';
 import { BASE } from '../../trackmesh.js';
 import { makeGround } from '../../ground.js';
-import { makeWaterway } from '../../waterway.js';
+import { makeWaterway, WATERWAY } from '../../waterway.js';
 import { ditchDepth, MOUNTAIN } from '../../edges.js';
 
 const dir = new URL('../../terrain/', import.meta.url).pathname;
@@ -139,6 +139,7 @@ for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
 }
 // Dec 21, the mountain road's valley side: behind its rails and parapets the land falls away steeply (no gentle
 // slope out to a far boundary): down at about 40 degrees from 2 m behind the barrier, easing out 50-90 m down the hill
+const POND = makeWaterway(track).frame.at((WATERWAY.pond.u0 + WATERWAY.pond.u1) / 2);
 let dropped = 0;
 for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
   const x = N.minX + i * N.step, y = N.minY + j * N.step;
@@ -153,11 +154,17 @@ for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
   const kind = side > 0 ? q.edgeL : q.edgeR; if (kind !== 'rail' && kind !== 'parapet') continue;
   // (measured from the deepest boundary within 10 m along: where a rail meets open ground the cut never eats into it)
   let wMax = 0; for (let o = -10; o <= 10; o++) { const p = P[(best + o + n) % n]; wMax = Math.max(wMax, side > 0 ? p.wallL : p.wallR); }
-  const t = Math.abs(d) - Math.max(wMax, verge(q) - 1); if (t < 3.5) continue;   // (and clear of the drawn shoulder)
+  // (Dec 21) above the pond the brow is taken off right behind the rail, steeper, so the water shows from the seat
+  const pondView = side > 0 && q.s >= 1575 && q.s <= 1865, t0 = pondView ? 0.5 : 3.5, sl = pondView ? 1.9 : 0.8;
+  const t = Math.abs(d) - Math.max(wMax, verge(q) - 1); if (t < t0) continue;   // (and clear of the drawn shoulder)
   const wob = fbm(x * 0.8, y * 0.8), edgeH = q.h - (side * (q.width / 2)) * Math.tan(q.bank) - BASE;
-  const target = edgeH - 1.0 - (0.8 + 0.3 * wob) * (t - 3.5);
-  const w = smooth(3.5, 7, t) * (1 - smooth(48 + 20 * wob, 85 + 25 * wob, t)) * smooth(8, 22, otherRoad(x, y, best));
-  const k = j * N.nx + i, now = Math.min(out[k], out[k] + (target - out[k]) * w);
+  const target = edgeH - (pondView ? 0.5 : 1.0) - (sl + 0.3 * wob) * (t - t0);
+  const w = smooth(t0, t0 + (pondView ? 1.5 : 3.5), t) * (1 - smooth(48 + 20 * wob, 85 + 25 * wob, t)) * smooth(8, 22, otherRoad(x, y, best));
+  // (Dec 21) round the pond the drop never goes far below the land as it was: the pond's basin (waterway.js) is the
+  // low ground there, and a deeper cut left the water standing above a gorge, out of sight from the road
+  const pk = j * N.nx + i, nearPond = Math.hypot(x - POND.x, y - POND.y) < 170 ? 1 - smooth(120, 170, Math.hypot(x - POND.x, y - POND.y)) : 0;
+  const tgt = nearPond > 0 ? Math.max(target, base[pk] - 4 - 14 * (1 - nearPond)) : target;
+  const k = pk, now = Math.min(out[k], out[k] + (tgt - out[k]) * w);
   if (now < out[k] - 0.05) dropped++;
   out[k] = now;
 }

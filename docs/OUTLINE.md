@@ -112,6 +112,11 @@ steps in this order on a new track and it comes out right the first time. Everyt
    then, dust devils on dry ground, butterflies, sun glare; all at random (exponential waits), all reading the one
    shared wind (wind.js).
 
+10. **Last items** (Dec 21, end of the round): chautaris on the climb and the pass (fill.js CHAUTARI, its tree from
+   vegplace.js); tree species as forms of the models (vegplace.js SPECIES, taller or wider, own leaf colour, carried
+   to the far cards); every material writes a finite colour (reflect.js), so a bad pixel can't blacken the car's
+   reflection capture (the likely cause of the black car he saw once, not confirmed); open rails above the pond.
+
 ### The checks that keep it right (run `node test/all.mjs` and `node test/all.mjs cars/sabre_wrs.js`)
 - edges 340: something visible stands on every metre of every boundary (no invisible walls).
 - road 96c: no sign inside a rock wall. road 96: no cut face over a drop.

@@ -134,8 +134,9 @@ function imposterMaterial(tex, views, tint = [1, 1, 1]) {
       .replace('#include <beginnormal_vertex>', `vec3 objectNormal = vec3(0.0, 1.0, 0.0);`)
       .replace('#include <project_vertex>', `
   vec3 pgRight = vec3(t.y, 0.0, -t.x);
-  vec3 pgW = pgC + pgRight * position.x * pgScale + vec3(0.0, position.y * pgScale, 0.0);
-  { vec2 sw = pgSway(pgC, position.y * pgScale, 0.0); pgW.xz += sw; }
+  float pgScaleY = length((instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);   // (species forms: taller or wider than the model)
+  vec3 pgW = pgC + pgRight * position.x * pgScale + vec3(0.0, position.y * pgScaleY, 0.0);
+  { vec2 sw = pgSway(pgC, position.y * pgScaleY, 0.0); pgW.xz += sw; }
   vec4 mvPosition = viewMatrix * vec4(pgW, 1.0);
   gl_Position = projectionMatrix * mvPosition;`)
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
