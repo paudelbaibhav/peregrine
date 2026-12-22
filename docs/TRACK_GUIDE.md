@@ -169,7 +169,8 @@ python3 -I tools/far/bake_hills.py <tiles> far terrain/terrain.json tools/far/pl
 - Checks: test/farworld.mjs, test/sun.mjs, `tools/headless/bench_haze.mjs`, `bench_sky.mjs`, `cloud_live.mjs`.
 
 ## Stage 10. The look
-- Soft film grade, AgX, exposure 0.5 with eyes that adjust in streets, bloom 4.5 %, motion blur at 1/50 s, light grain. His picks: leave them.
+- Soft film grade, AgX, exposure 0.5 with eyes that adjust in streets, bloom 4.5 %, light grain. His picks: leave them.
+- What a new player starts with (his picks, Dec 22), the same on every track: quality High, chase view with the long lens (`camLens` in main.js), motion blur short, 1/120 s (`POST.blur`), light shafts on, smoothing on, automatic gears, stability control on. Only the quality, the mini map and the best lap are remembered between visits.
 - Smoothing (post.js TAA): every pixel must read **its own** history. Until Dec 22 the camera's sub-pixel shift was not taken out when the
   history was read, so a still picture moved by 5 of 255 every frame and came out soft. test/smoothing.mjs holds it now. The scene may be
   drawn smaller than the screen; the smoothing builds the full picture, so 75 % looks like full size did before.

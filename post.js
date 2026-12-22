@@ -19,8 +19,8 @@ export const POST = {
   bloom: { levels: 6, strength: 0.045, clamp: 16 },   // strength: share mixed in; clamp: brightest value it takes (after exposure)
   glare: { halo: 16, haloSize: 0.017, wide: 1.6, wideSize: 0.085, ghosts: 0.03 },   // after exposure: 1 = white
   // motion blur: shutter time (s), samples, longest streak (share of screen width). Like Forza Horizon 6's Short / Long
-  // setting: long = 1/50 s, the film look (movie cameras shoot 1/48-1/50 s); short = 1/120 s, the sharper video look
-  blur: { on: true, mode: 'long', shutter: 1 / 50, samples: 14, maxShare: 0.06, wheelSamples: 16, wheelMaxAngle: 2.5 },
+  // setting: long = 1/50 s, the film look (movie cameras shoot 1/48-1/50 s); short = 1/120 s, the sharper video look (the start since Dec 22)
+  blur: { on: true, mode: 'short', shutter: 1 / 120, samples: 14, maxShare: 0.06, wheelSamples: 16, wheelMaxAngle: 2.5 },
   vignette: 0.09,     // corner darkening
   grain: 0.012,       // noise strength (mostly to stop banding in the sky)
   heat: 1.4,          // heat shimmer far down the road: pixels of wobble at most (0 = off)

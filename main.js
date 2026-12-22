@@ -511,8 +511,9 @@ let camYaw = pose.yaw;
 const camPos = new THREE.Vector3(pose.x - 7 * Math.cos(camYaw), pose.z - BASE + 2.5, -pose.y + 7 * Math.sin(camYaw));
 let camMode = 'chase';   // V: 'chase' or 'cockpit' (the driver's eye, cockpit.js)
 // C: the classic chase camera (6.8 m back, 2.3 m up, 60-67 deg) or the look pass's long lens (the Strada study: 5.4 m back,
-// 2.1 m up, 11 degrees narrower: hills and trees look bigger, as through a longer lens); ?lens=long starts with it
-let camLens = params.get('lens') === 'long' ? 'long' : 'classic';
+// 2.1 m up, 11 degrees narrower: hills and trees look bigger, as through a longer lens).
+// The long lens is the start since his pick on Dec 22; ?lens=classic starts with the other
+let camLens = params.get('lens') === 'classic' ? 'classic' : 'long';
 const LENS = { classic: { back: 6.8, up: 2.3, fov: 0 }, long: { back: 5.4, up: 2.07, fov: -11 } };
 let camShare = 1;   // how much of its full distance the camera may use (camera.js: walls, hills, houses)
 const feel = createFeel();   // camfeel.js: wider view at speed, springy arm, shake from the road, engine, wind, hits

@@ -56,7 +56,8 @@ Track each finished item here (what was done, branch, commit).
       (leafcut.js), and clouds can no longer show through them.
   12. Look pass (camera, grade, sun shafts): done as a first best version on Dec 22: clearer air on the far land only,
       whiter clouds, a new sun glare, the snow peaks turned to face the road, a dark stripe low on the screen fixed
-      (ssao.js). His pick of colour look (soft film) and lens are as they were. Left: his own eye on the laptop.
+      (ssao.js). His pick of colour look (soft film) is as it was; the game starts with the long lens and short motion
+      blur since Dec 22. Left: his own eye on the laptop.
   13. Speed settings and final laptop check: partly done. Four quality settings on O and adaptive resolution
       (quality.js) are in, and since Dec 22 the optimization round (OUTLINE.md section 6) and the benchmark lap (key L).
       Left: the check of 60 fps on High on his laptop, which only he can run.

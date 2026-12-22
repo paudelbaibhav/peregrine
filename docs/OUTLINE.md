@@ -32,7 +32,7 @@ everything up to the combined crash and effects build).
 - **Exposure and haze:** AgX tone mapping, eye adjusting in streets, clean-air haze that matches the sky.
 ### Post-processing
 - **Bloom and glare:** bloom, sun glare with faint ghosts.
-- **Motion blur:** camera blur at 1/50 s, wheel spin blur.
+- **Motion blur:** camera blur at 1/120 s (short, the start since Dec 22; B: off, then 1/50 s), wheel spin blur.
 - **Colour grade:** four looks, G cycles them.
 - **Lens effects:** vignette, grain.
 - **Camera feel:** view widens with speed, swings with the car, shakes on rough roads and wall hits.
