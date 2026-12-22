@@ -140,7 +140,7 @@ const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1
 const ROAD5 = baked && params.get('road') !== 'grey';
 for (const p of world.parts) {
   if (baked && /^terrain/.test(p.name)) continue;      // the baked land replaces the grey hills
-  if (farWorld && p.name === 'himalayas') continue;    // farworld.js draws the snow range
+  if ((farWorld || !WORLD.files.far) && p.name === 'himalayas') continue;    // farworld.js draws the snow range
   if (ROAD5 && /^(road|verge-|wall-)/.test(p.name)) continue;   // layer 5 draws these (same shapes, same wall line)
   if (ROAD5 && p.name === 'water' && params.get('water') !== 'grey') continue;   // layer 7 draws the river (watermat.js)
   const geo = new THREE.BufferGeometry();

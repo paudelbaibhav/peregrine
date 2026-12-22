@@ -1,0 +1,16 @@
+import fs from 'node:fs'; import { fileURLToPath, pathToFileURL } from 'node:url';
+const ROOT = process.env.GAME;
+export async function resolve(s, c, n) {
+  if (s === 'three') return { url: pathToFileURL(ROOT + '/vendor/three/three.module.js').href, shortCircuit: true };
+  if (s.startsWith('three/addons/')) return { url: pathToFileURL(ROOT + '/vendor/three/addons/' + s.slice(13)).href, shortCircuit: true };
+  return n(s, c);
+}
+export async function load(url, c, n) {
+  if (process.env.WHY && url.endsWith('/three.module.js')) { let src = fs.readFileSync(fileURLToPath(url), 'utf8').split('\n'); src = src.map((l, i) => l.replace('needsProgramChange = true;', `needsProgramChange = true; (globalThis.__why ||= {})[${i + 1}] = (globalThis.__why[${i + 1}] || 0) + 1;`)); return { format: 'module', source: src.join('\n'), shortCircuit: true }; }
+  if (url.startsWith('file:') && fileURLToPath(url) === ROOT + '/main.js') {
+    let src = fs.readFileSync(ROOT + '/main.js', 'utf8');
+    src += `\n;globalThis.__g = { get bench() { return typeof bench === 'undefined' ? null : bench; }, THREE, scene, camera, renderer, light, clouds, post, veg, plants, edgeKit, houses, props, water, farWorld, track, heightAt, baked, VIEW, BASE, POST, LOOK, reflections, worldLight, ssao, makeViews, drawFrame, car, frame, placeOnGrid, capture, pose, poseA, poseB, START_FINISH_AT, trackState, held, camPos, trackStep, get model() { return model; }, set camYaw(v) { camYaw = v; } };`;
+    return { format: 'module', source: src, shortCircuit: true };
+  }
+  return n(url, c);
+}

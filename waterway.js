@@ -249,6 +249,7 @@ export function makeWaterway(track) {
 // pond's outlet and a few on the pond's shore. rocks: edges/rocks/rocks.json .rocks; height(x, y): the land.
 // Returns pieces as edgekit.js placeKit does: { model, x, y, z (foot, sunk), yaw, sx, sy, sz }.
 export function waterRocks(track, rocks, height, way = makeWaterway(track)) {
+  if (way.dry) return [];
   const W = way.W, F = way.frame, out = [], SINK = 0.25;
   const boulders = Object.entries(rocks).filter(([, r]) => r.kind === 'boulder'), logs = Object.entries(rocks).filter(([, r]) => r.kind === 'log');
   if (!boulders.length) return out;

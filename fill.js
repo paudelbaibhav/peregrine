@@ -7,7 +7,7 @@
 // never breakable and never a surprise wall), on ground flat enough for its stone plinth, out of the river, out of the
 // Himalaya view, out of the city, and a farm about every 400 m of the lap outside the city.
 import { STRETCHES, SETPIECES } from './edges.js';
-import { WORLD } from './world.js';
+import { WORLD, NOWHERE } from './world.js';
 import { inVista, vistas } from './vegplace.js';
 import { makeWaterway } from './waterway.js';
 
@@ -142,7 +142,7 @@ export function makeFillPlan(track, height, river) {
   // (Dec 21) and the chautari, the porters' rest platform round a big tree: one on the pass, one on the climb out of
   // the river (CHAUTARI.at, m round the lap), the front facing the road
   for (const s0 of CHAUTARI.at) { const c = bestSpot(Math.round(s0), 'chautari', { offsets: [4, 6, 8, 11] }); if (c) add('chautari', c.x, c.y, faceRoad(c), c.f, { s: Math.round(s0), tree: true }); }
-  {
+  if (STRETCHES.summit !== NOWHERE) {
     const [a, z] = STRETCHES.summit; let top = a; for (let i = a; i <= z; i++) if (P[i].h > P[top].h) top = i;
     const c = bestSpot(top, 'chorten', { offsets: [7, 10, 14] }); if (c) add('chorten', c.x, c.y, faceRoad(c), c.f, { s: top });
     const m = bestSpot(Math.max(a, top - 140), 'maniwall', { offsets: [6, 9, 12] }); if (m) add('maniwall', m.x, m.y, m.q.heading, m.f, { s: top - 140 });

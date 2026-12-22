@@ -179,6 +179,7 @@ function closeLayout(layout) {
     segs[a][1] += (-e.x * m11 + e.y * m01) / det;
     segs[b][1] += (-m00 * e.y + m10 * e.x) / det;
   }
+  for (const i of ADJUST) if (!(segs[i][1] > 5)) throw new Error(`The lap of "${WORLD.id}" does not close: straight ${i} of the layout would have to be ${segs[i][1].toFixed(0)} m long. Change the turns or the other straights`);
   return segs;
 }
 

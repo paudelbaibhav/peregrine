@@ -5,9 +5,10 @@
 //   node tools/water/river_grid.mjs /tmp/river && python3 tools/water/bake_river.py /tmp/river
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { WORLD } from '../../world.js';      // another world: WORLD=<name> node tools/edges/make_land.mjs
 const here = new URL('../', import.meta.url).pathname;
 // (after a new bake, or a change to the lap or the edges: `node tools/edges/make_land.mjs plan` works out first what stands at each edge)
-const fresh = !JSON.parse(fs.readFileSync(here + '../terrain/terrain.json')).near.base;
+const fresh = !JSON.parse(fs.readFileSync(here + '../' + WORLD.files.land + 'terrain.json')).near.base;
 const plan = fresh ? ['edges/shape_land.mjs', 'edges/make_edge_plan.mjs'] : process.argv[2] === 'plan' ? ['edges/make_edge_plan.mjs'] : [];
 for (const f of [...plan, 'edges/shape_land.mjs', 'water/paint_water_ground.mjs', 'fill/make_fields.mjs', 'edges/carve_hills.mjs']) {
   console.log(`-- ${f}`);

@@ -237,7 +237,7 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   const splat = (f) => tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 16; return t; });
   // the five grounds at 2048, compressed on the graphics card (texarray.js), as the houses
   const [splatA, splatB, tex] = await Promise.all([splat(meta.splat.files[0]), splat(meta.splat.files[1]),
-    packedArrays(GROUNDS.map((g) => dir + (OWN[g] || meta.grounds[g]).albedo), GROUNDS.map((g) => dir + (OWN[g] || meta.grounds[g]).normal), texSize, renderer, 'ground')]);
+    packedArrays(GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].albedo : dir + meta.grounds[g].albedo)), GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].normal : dir + meta.grounds[g].normal)), texSize, renderer, 'ground')]);
   { const hs = []; for (let k = 0; k < near.length; k += 97) if (Number.isFinite(near[k])) hs.push(near[k]); hs.sort((a, b) => a - b);
     meta.altLow = hs[Math.floor(hs.length * 0.08)]; meta.altHigh = hs[Math.floor(hs.length * 0.97)]; }
   const material = groundMaterial(meta, { splatA, splatB, ...tex });

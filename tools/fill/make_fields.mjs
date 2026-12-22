@@ -7,6 +7,7 @@
 //   node tools/fill/make_fields.mjs        (then the game reads it; the base bake is untouched)
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { WORLD } from '../../world.js';
 import { makeTrack } from '../../track.js';
 import { riverPath } from '../../trackmesh.js';
 import { loadGroundNode } from '../../ground.js';
@@ -15,12 +16,12 @@ import { readPNG } from '../../pngread.js';
 import zlib from 'node:zlib';
 
 const root = new URL('../../', import.meta.url).pathname;
-const meta = JSON.parse(fs.readFileSync(root + 'terrain/terrain.json'));
+const meta = JSON.parse(fs.readFileSync(root + WORLD.files.land + 'terrain.json'));
 const ground = await loadGroundNode(undefined, { hills: false }), base = await loadGroundNode(undefined, { base: true });
 const track = makeTrack(); track.ground = ground;
 const P = track.points, plan = makeFillPlan(track, ground.height, riverPath(track)), inPiece = fillLookup(plan, 1.5);
 const farms = plan.filter((p) => p.kind === 'farmhouse');
-const S = meta.splat, png = async (f) => (await readPNG(fs.readFileSync(root + 'terrain/' + f), (b) => zlib.inflateSync(b))).px;   // rows from the south
+const S = meta.splat, png = async (f) => (await readPNG(fs.readFileSync(root + WORLD.files.land + f), (b) => zlib.inflateSync(b))).px;   // rows from the south
 const A = await png(S.files[0]), B = await png(S.files[1]);
 const W = S.nx, H = S.ny;
 // spatial hash of the centre line with each point's larger boundary
@@ -77,7 +78,7 @@ fs.writeFileSync('/tmp/splat_b.rgba', Buffer.from(B.buffer, B.byteOffset, B.byte
 const r = spawnSync('python3', ['-I', '-c', `
 from PIL import Image
 im = Image.frombytes('RGBA', (${W}, ${H}), open('/tmp/splat_b.rgba', 'rb').read()).transpose(Image.FLIP_TOP_BOTTOM)   # back to the file's rows (north on top)
-im.save('${root}terrain/${S.files[1]}', optimize=True)
+im.save('${root}${WORLD.files.land}${S.files[1]}', optimize=True)
 `], { encoding: 'utf8' });
 if (r.status !== 0) { console.error(r.stderr); process.exit(1); }
-console.log('wrote terrain/' + S.files[1]);
+console.log('wrote ' + WORLD.files.land + S.files[1]);

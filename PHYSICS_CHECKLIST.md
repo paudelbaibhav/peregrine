@@ -470,3 +470,4 @@ Looks only: none of it touches the driving.
 452. **A mistake is said in words**, with where it is, instead of a frozen or black page
 453. **No code names one world's turns or one car's file**
 454. **A car with any number of gears** changes up to its last
+455. **Every world in the list can be driven**: the lap closes and nowhere touches itself, no land in the road, the edges fit, a careful driver gets round (`tools/worlds/check_world.mjs`)

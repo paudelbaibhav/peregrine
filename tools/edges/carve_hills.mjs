@@ -20,6 +20,7 @@ import { makeFillPlan, fillLookup } from '../../fill.js';
 import { vistas, inVista, noise } from '../../vegplace.js';
 import { readPNG } from '../../pngread.js';
 import { HILLS_FILE } from '../../hills.js';
+import { WORLD } from '../../world.js';
 
 export const CARVE = {
   see: 0.005,            // how far the drawn hills may be from the carved shape, for each metre from the road (5 mm: about three pixels at 1424 across)
@@ -31,7 +32,7 @@ export const CARVE = {
   down: 7, up: 3.2,                                                    // m: the most the land may go down or up
   bed: 6.5, dip: [0.16, -0.1], ledge: 0.8,                             // the beds: m thick, their slant, how far they stand out
 };
-const dir = new URL('../../terrain/', import.meta.url).pathname, meta = JSON.parse(fs.readFileSync(dir + 'terrain.json')), N = meta.near, S = meta.splat;
+const dir = new URL('../../' + WORLD.files.land, import.meta.url).pathname, meta = JSON.parse(fs.readFileSync(dir + 'terrain.json')), N = meta.near, S = meta.splat;
 const track = makeTrack(), G = await loadGroundNode(undefined, { hills: false }), way = makeWaterway(track), river = riverPath(track), P = track.points, n = P.length;
 track.ground = G;
 const plan = makeFillPlan(track, G.height, river), V = vistas(track);
@@ -175,4 +176,4 @@ const chunk = (type, body) => { const l = Buffer.alloc(4); l.writeUInt32BE(body.
 const head = Buffer.alloc(13); head.writeUInt32BE(fx, 0); head.writeUInt32BE(fy, 4); head[8] = 8; head[9] = 6;
 const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 fs.writeFileSync(dir + HILLS_FILE, png);
-say(`terrain/${HILLS_FILE}: ${(png.length / 1e6).toFixed(2)} MB, from ${lo.toFixed(1)} to +${hi.toFixed(1)} m`);
+say(`${WORLD.files.land}${HILLS_FILE}: ${(png.length / 1e6).toFixed(2)} MB, from ${lo.toFixed(1)} to +${hi.toFixed(1)} m`);

@@ -23,6 +23,10 @@ const root = new URL('../', import.meta.url), load = async (p) => (await import(
   }
   check('every setup is within its limits, drives, and leaves the car itself alone', !bad.length, bad.join('; ') || told.join('; '));
 }
+for (const w of WORLDS) { // every world, driven in a process of its own (one world at a time)
+  const r = spawnSync(process.execPath, ['tools/worlds/check_world.mjs'], { cwd: root, env: { ...process.env, WORLD: w.id }, encoding: 'utf8' }), bad = (r.stdout + r.stderr).split('\n').filter((l) => l && !/^PASS/.test(l));
+  check(`the world "${w.id}" is ready: lap, land, edges, what stands there, and a car gets round`, r.status === 0, bad.slice(0, 4).join(' | ') || (r.stdout.trim().split('\n').at(-1) || '').split(': ').at(-1));
+}
 { // 2. mistakes are said in words
   const w = (await load('worlds/bhaktapur/world.js')).default, has = (x, re) => checkWorld({ ...w, ...x }).some((b) => re.test(b));
   check('a mistake in a world is said, with where it is', has({ layout: undefined }, /"layout" is missing/) && has({ hairpin: [] }, /typing mistake/) && has({ ford: 1 }, /ford is 1/) && has({ river: null }, /belong together/) && has({ hairpins: ['T99'] }, /T99/) && has({ sections: [{ name: 'desert', from: 0, to: 0 }] }, /desert/) && has({ heights: [[0, 1], [9, 2]] }, /ends at/), checkWorld({ ...w, ford: 1 })[0]);

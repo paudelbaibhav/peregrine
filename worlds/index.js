@@ -2,4 +2,5 @@
 // hidden: true keeps a world out of the player's sight: it opens only with its name in the address (?world=meadow).
 export const WORLDS = [
   { id: 'bhaktapur', title: 'Bhaktapur', line: 'The old city, the river and the mountain road' },
+  { id: 'meadow', title: 'Meadow', line: 'A small loop, the example of the template', hidden: true },
 ];

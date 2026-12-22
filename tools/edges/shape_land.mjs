@@ -6,6 +6,7 @@
 // writes the shaped land to terrain/height_near.f32, which the game draws and the car drives on.
 // Run after any terrain bake and after tools/edges/make_edge_plan.mjs:   node tools/edges/shape_land.mjs
 import fs from 'node:fs';
+import { WORLD } from '../../world.js';
 import { makeTrack, verge } from '../../track.js';
 import { FORD_OPEN } from '../../road.js';
 import { BASE } from '../../trackmesh.js';
@@ -13,7 +14,7 @@ import { makeGround } from '../../ground.js';
 import { makeWaterway, WATERWAY } from '../../waterway.js';
 import { ditchDepth, MOUNTAIN } from '../../edges.js';
 
-const dir = new URL('../../terrain/', import.meta.url).pathname;
+const dir = new URL('../../' + WORLD.files.land, import.meta.url).pathname;
 const meta = JSON.parse(fs.readFileSync(dir + 'terrain.json'));
 const N = meta.near;
 // a terrain.json with no `base` is a new bake from Blender: keep it as it came, heights and ground maps together (Dec 22:
@@ -151,7 +152,7 @@ for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
 }
 // Dec 21, the mountain road's valley side: behind its rails and parapets the land falls away steeply (no gentle
 // slope out to a far boundary): down at about 40 degrees from 2 m behind the barrier, easing out 50-90 m down the hill
-const POND = makeWaterway(track).frame.at((WATERWAY.pond.u0 + WATERWAY.pond.u1) / 2);
+const POND = track.river ? makeWaterway(track).frame.at((WATERWAY.pond.u0 + WATERWAY.pond.u1) / 2) : { x: 1e9, y: 1e9 };
 let dropped = 0;
 // (Dec 22) past the ends of a rail or parapet the drop dies away along the slope, the further down the longer: it used to stop
 // dead there, which left fins of land 20 to 40 m high standing square to the road
@@ -174,7 +175,7 @@ for (let j = 0; j < N.ny; j++) for (let i = 0; i < N.nx; i++) {
   // (measured from the deepest boundary within 10 m along: where a rail meets open ground the cut never eats into it)
   let wMax = 0; for (let o = -10; o <= 10; o++) { const p = P[(best + o + n) % n]; wMax = Math.max(wMax, side > 0 ? p.wallL : p.wallR); }
   // (Dec 21) above the pond the brow is taken off right behind the rail, steeper, so the water shows from the seat
-  const pondView = side > 0 && q.s >= 1575 && q.s <= 1865, t0 = own ? (pondView ? 0.5 : 3.5) : RAISE.has(kind) ? 15 : 7, sl = pondView ? 1.9 : 0.8;
+  const pondView = side > 0 && q.s >= MOUNTAIN.openLeft[0][0] && q.s <= MOUNTAIN.openLeft[0][1], t0 = own ? (pondView ? 0.5 : 3.5) : RAISE.has(kind) ? 15 : 7, sl = pondView ? 1.9 : 0.8;
   const t = Math.abs(d) - Math.max(wMax, verge(q) - 1); if (t < t0) continue;   // (and clear of the drawn shoulder)
   const wob = fbm(x * 0.8, y * 0.8), edgeH = q.h - (side * (q.width / 2)) * Math.tan(q.bank) - BASE;
   const target = edgeH - (pondView ? 0.5 : 1.0) - (sl + 0.3 * wob) * (t - t0);

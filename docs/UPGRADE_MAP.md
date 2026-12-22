@@ -1,8 +1,8 @@
 # The upgrade map: how anything new gets into Peregrine
 
 Read this whole page before you start any upgrade: a car, a driver, a sound, an effect, an animal, water, a track. It is the
-way the game got its look, made into one path. Details sit behind the links. For a whole new track, follow
-[TRACK_GUIDE.md](TRACK_GUIDE.md) and hold it to the bar below.
+way the game got its look, made into one path. Details sit behind the links. Three kinds have a template of their own, a file or a folder and one line in a
+list: a **world** ([NEW_WORLD.md](NEW_WORLD.md)), a **car setup** ([NEW_SETUP.md](NEW_SETUP.md)) and a **car** ([NEW_CAR.md](NEW_CAR.md)). Hold each to the bar below.
 
 **The deal (Susheel, Dec 22 2026).** They ask once. The work goes from 0 % to 100 % here, and the next thing they do is play it.
 They should never have to ask for hyper-realism, effects, a finishing pass, optimization or a second look: those are part of every
@@ -201,6 +201,10 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 22, the template and what is round the picture** (`world.js`, `car.js`, `setup.js`, `ui/`, `tools/worlds/`). Reuse: a world, a car or a setup is a file, checked in
+  words before anything runs; `ui/` holds the menu, the keys, the controller and what is remembered, and a new key goes in `ui/keys.js`. A second world came up in the whole game with
+  no change in it. Lesson: hash every call to the graphics card before and after (`tools/measure/fingerprint.mjs`, 35 s): "the same picture" is then a fact, and a big
+  clean-up is safe. Cost: nothing in the picture. Not driven by Susheel yet.
 - **Dec 22, the bare hills and the gravel at the ford** (`hills.js`, `tools/edges/carve_hills.mjs`). Reuse: running water shapes a hill (one run here, baked,
   2 MB); a mesh as fine as the eye can use from the road; one rule for what lies on a slope, read by ground, grass and shrubs alike. Lesson: the round mounds
   were the far land drawn on underneath, and the "smears" were in the photo texture itself, so look for the cause before you add detail. Cost: about 0.5 M triangles a view (1.5 on the climb, which is forest now),
