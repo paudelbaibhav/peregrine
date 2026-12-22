@@ -21,7 +21,7 @@ const CELL = { shutter: [0, 16, 16, 16], door: [0, 32, 16, 16], maize: [0, 48, 8
 // how often each thing is seen [estimates from photos of Bhaktapur's streets; shops open: a Friday, 2:15 PM]
 export const ODDS = { shopOpen: 0.66, steel: 0.35, glazed: 0.72, grille: 0.55, woodShutters: 0.3, openLeaf: 0.16, maize: 0.4, toran: 0.42, shawl: 0.45, doorAjar: 0.3,
   curtain: { win: [0.3, 0.12, 0.1, 0.1, 0.2, 0.08, 0.06, 0.04], lattice: [0.72, 0.16, 0, 0, 0, 0.12, 0, 0] } };
-// paint on wooden frames, shutters and doors (housemat.js PAINT): 1 dark oil, 2 green, 3 blue, 4 cream, 5 maroon, 6 turquoise, 7 bare teak
+// paint on wooden frames, shutters and doors (housemat.js PAINT): 1 green, 2 blue, 3 cream, 4 maroon, 5 turquoise, 6 bare teak, 7 dark oil
 const PAINTS = [1, 1, 2, 2, 3, 3, 4, 5, 6, 7];
 
 export function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -167,7 +167,7 @@ export function dress(h, v, L, far = false) {
       if (!c.ajar) B.card('door', 0, w, 0, H, d, { k: c.style });
       else {             // one leaf stands open into the house
         const s = c.ajar - 1; room(-0.095); B.card('door', s ? half : 0, s ? w : half, 0, H, d, { k: c.style, a: s ? [0.5, 1] : [0, 0.5] });
-        const ed = s ? half : half - 0.03; B.box(ed, ed + 0.03, 0, H, d - 0.04, d + 0.012, B.wood('wood', c.style === 0 ? 1 : c.style + 1), { ends: false });
+        const ed = s ? half : half - 0.03; B.box(ed, ed + 0.03, 0, H, d - 0.04, d + 0.012, B.wood('wood', [7, 1, 2, 3][c.style]), { ends: false });
       }
       if (c.toran) B.card('toran', -0.12, w + 0.12, H - 0.3, H + 0.04, 0.17);
     } else if (o.k === 'sanctum') { room(0.01); B.card('toran', -0.05, w + 0.05, H - 0.24, H + 0.02, 0.13); }

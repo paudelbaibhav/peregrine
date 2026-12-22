@@ -92,8 +92,8 @@ shops had never been open (the wall ran across in front of their dark room, so y
 - **Outside the city** (`villagewindows.js`, Dec 22; Susheel asked for every such place): the 40 houses of the village, the farms, the hillsides, the tea shop and
   the mill had a flat dark board for every window. `fillmesh.js` now only notes the spot (`openingAt`) and `dressVillage` fills it with the city's
   panes in the houses' own material: small wooden windows with a sill and lintel past the frame, board shutters shut, half open or open, wooden bars, seldom
-  glass, doors of boards (some ajar), dark farm rooms, a real tea shop over its counter. One mesh a 250 m block (full within 150 m of a house, flat panes
-  beyond). No new shader or picture. The hipped roofs got an underside too: you saw the sky between wall and eave.
+  glass, doors of boards (some ajar), dark farm rooms, a real tea shop over its counter. The full windows of a 250 m block are drawn within
+  120 m of one of its houses, all others as flat panes in one mesh (`villageWindows`), so at most 5 draws a frame. No new shader or picture. The hipped roofs got an underside too: you saw the sky between wall and eave.
 - Traps: a ray must be allowed to pass *behind* things (`thick`), or shelves seen at a slant smear into stripes; white surfaces near the opening burn out in
   the sun unless the brightening fades for light colours; coplanar boxes in a baked door leave black squares.
 

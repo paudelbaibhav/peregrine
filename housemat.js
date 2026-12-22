@@ -54,8 +54,8 @@ export const SURFACE = { parallax: { near: 10, far: 24, steps: [6, 14] }, macro:
 // stored: the pictures are kept `stored` times brighter than they are (pack_rooms.py GAIN); eye: how much brighter than true the inside
 // is shown (an eye looking into a room opens up; a camera would show nearly black).
 export const OPENINGS = { stored: 2.5, eye: 1.9, shopEye: 1.55, steps: [8, 30], near: 22, far: 48, shop: [2.6, 2.2, 2.4, 1.25], home: [3.0, 2.3, 3.0, 0.7], cam: 2.5, curtain: 0.09, grille: 0.04 };
-// paint on wooden frames, shutters and doors (windows.js PAINTS), linear
-const PAINT = [[0.075, 0.04, 0.024], [0.06, 0.17, 0.1], [0.06, 0.19, 0.34], [0.5, 0.44, 0.33], [0.2, 0.035, 0.03], [0.07, 0.28, 0.27], [0.24, 0.13, 0.065]];
+// paint on wooden frames, shutters and doors (windows.js PAINTS: 1 green, 2 blue, 3 cream, 4 maroon, 5 turquoise, 6 bare teak, 7 dark oil; 0: no paint), linear
+const PAINT = [[0.075, 0.04, 0.024], [0.06, 0.17, 0.1], [0.06, 0.19, 0.34], [0.5, 0.44, 0.33], [0.2, 0.035, 0.03], [0.07, 0.28, 0.27], [0.24, 0.13, 0.065], [0.075, 0.04, 0.024]];
 // two materials of one colour each: black plastic and rubber (tanks, cables), and gilded copper (the temples' finials). They used to
 // take two texture layers of 2048 x 2048, where the rooms and what hangs in the openings are now.
 const PLAIN = ['black', 'gold'];

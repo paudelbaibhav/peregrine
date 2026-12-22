@@ -283,14 +283,14 @@ if (POLISH) {
   worldLight = createWorldLight({ renderer, light, map });
   if (ambient) ambient.over = (x, y, z) => shadeAt(map, x, y, z - BASE);          // (no sun flare through houses and trees)
   ssao = createSSAO(renderer);
-  ssao.setSkip(scene.children.filter((o) => o === light.sky || o.name === 'far-world' || /^tree-.*(leaves|far|card)|^tree-grass|^water-|^fx-|^envfx-/.test(o.name)));
+  ssao.setSkip(scene.children.filter((o) => o === light.sky || o.name === 'far-world' || /^tree-.*(leaves|far|card)|^tree-grass|^water-|^fx-|^envfx-|^fill-windows/.test(o.name)));
   if (!QP.ssao || ['depth', 'ground', 'road', 'houses'].includes(params.get('pass'))) ssao.state.on = false;
   if (params.get('carfaces')) REFLECT.carFaces = Math.max(1, Math.min(6, +params.get('carfaces')));
   reflections = createReflections({ renderer, scene, light });
   reflections.setSkip(scene.children.filter((o) => /^tree-grass|^water-spray|^fx-|^envfx-/.test(o.name)));
   // the car's reflection: trees as flat cards, no undergrowth, the far land only where it shows (reflect.js)
   const named = (re) => scene.children.filter((o) => re.test(o.name)), fl = farWorld ? farWorld.group.children : [], range = fl.find((o) => o.name === 'himalaya');
-  reflections.setCheap({ hide: named(/^tree-(?!rock|grass).*-((trunk|leaves)(-mid|-low)?|card)$|^tree-rock.*pebbles$|^plants-/), show: named(/^tree-.*-mirror$/), far: fl.filter((o) => o !== range), range, ahead: range ? range.userData.az : null });
+  reflections.setCheap({ hide: named(/^tree-(?!rock|grass).*-((trunk|leaves)(-mid|-low)?|card)$|^tree-rock.*pebbles$|^plants-|^fill-windows-(?!mirror)/), show: named(/^tree-.*-mirror$|^fill-windows-mirror$/), far: fl.filter((o) => o !== range), range, ahead: range ? range.userData.az : null });
   if (water) {   // the river's reflection, captured at the middle of the crossing (trees there loaded first)
     const ford = track.points.filter((p) => p.ford), mid = ford[Math.floor(ford.length / 2)] || track.points[0];
     if (veg) veg.update(mid.x, mid.y, true);

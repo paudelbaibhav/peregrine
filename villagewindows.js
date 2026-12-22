@@ -7,20 +7,21 @@
 import { Builder, hinge, look, rng, FLAG } from './windows.js';
 
 // how often each thing is seen [estimates from photos of mid-hill farms and the villages round Bhaktapur, on a mild afternoon]
-export const VILLAGE = { frame: 0.075, near: 150,          // m the frames stand out of the wall; m to where the full versions are drawn
+export const VILLAGE = { frame: 0.075, near: 120,          // m the frames stand out of the wall; m to where the full versions are drawn
   // shut: both board leaves closed; half: one of them open; open: both open, wooden bars and the room behind; glazed: small panes
   farm: { shut: 0.32, half: 0.24, open: 0.44, glazed: 0 }, house: { shut: 0.26, half: 0.2, open: 0.3, glazed: 0.24 },
   bars: 0.55, curtain: 0.3, maize: 0.5, chilli: 0.3, doorAjar: 0.4, toran: 0.3 };
 // paint (housemat.js PAINT; 0: bare wood): most village woodwork is oiled dark or left bare, some of it blue, green or turquoise
-const PAINTS = { farm: [0, 0, 7, 1, 1, 7, 3, 2], house: [0, 1, 1, 7, 7, 3, 3, 2, 6, 5] };
+const PAINTS = { farm: [0, 0, 6, 7, 7, 6, 2, 1], house: [0, 7, 7, 6, 6, 2, 2, 1, 5, 3] };
 const ROOMS_AT = { farm: [12, 10, 14, 14], house: [14, 10, 12, 8, 14, 11] };      // store, kitchen, old upper room, bedroom, shrine
 const HOUSES = { cottage: 'house', farmhouse: 'farm', teashop: 'house', mill: 'farm' };
+const WALL = (p) => p.kind === 'farmhouse' ? 4.5 : p.kind === 'cottage' && p.variant % 4 !== 3 ? 4 : 3.4;         // m from the middle of the front to its corners (fillmesh.js)
 const seedOf = (p, k) => Math.imul(Math.round(p.x * 20) + 40009, 73856093) ^ Math.imul(Math.round(p.y * 20) + 90001, 19349663) ^ k;
 
 // what is in each opening of piece p (a fill.js piece); `list`: its openings in its own axes, as Builder.at() takes them
 export function chooseVillage(p, list) {
   const r = rng(seedOf(p, 31)), kind = HOUSES[p.kind] || 'house', odds = VILLAGE[kind], paint = PAINTS[kind][Math.floor(r() * PAINTS[kind].length)], rooms = ROOMS_AT[kind];
-  const doorPaint = r() < 0.7 ? paint : PAINTS[kind][Math.floor(r() * PAINTS[kind].length)], frame = paint > 1 && paint < 7 && r() < 0.6 ? (r() < 0.5 ? 0 : 1) : paint, cloth = Math.floor(r() * 8), maize = r() < VILLAGE.maize, top = Math.max(...list.map((o) => o.p[1]));
+  const doorPaint = r() < 0.7 ? paint : PAINTS[kind][Math.floor(r() * PAINTS[kind].length)], frame = paint > 0 && paint < 6 && r() < 0.6 ? (r() < 0.5 ? 0 : 7) : paint, cloth = Math.floor(r() * 8), maize = r() < VILLAGE.maize, top = Math.max(...list.map((o) => o.p[1]));
   let last = -1, open = 0, ground = 0;
   return list.map((o) => {
     const c = { k: o.k, seed: Math.floor(r() * 1000) / 1000 + 0.0005, paint, frame, cloth, curtain: 0, flags: r() < 0.5 ? FLAG.mirror : 0, room: rooms[Math.floor(r() * rooms.length)], hang: null, swing: [0.12 + r() * 0.5, 0.12 + r() * 0.5], side: r() < 0.5 ? 0 : 1 };
@@ -32,7 +33,8 @@ export function chooseVillage(p, list) {
       if (c.style !== 'shut') open++;
       c.bars = c.style !== 'glazed' && Q < VILLAGE.bars; if (c.style === 'glazed') c.flags |= FLAG.glass;
       if (S < VILLAGE.curtain && kind === 'house') c.curtain = [1, 5, 5, 6, 2, 3][Math.floor(r() * 6)];
-      if (maize && o.front && o.p[1] > top - 0.6 && r() < 0.6) c.hang = { what: r() < VILLAGE.chilli ? 'chilli' : 'maize', at: S < 0.5 ? -1 : 1, size: 0.8 + r() * 0.25 };
+      const x = o.p[0] + o.w / 2, room = WALL(p) - Math.abs(x) - o.w / 2 - 0.52;         // between an open shutter and the corner of the house, never past it
+      if (maize && o.front && o.p[1] > top - 0.6 && Math.abs(x) > 1 && r() < 0.7) { const what = r() < VILLAGE.chilli ? 'chilli' : 'maize'; c.hang = { what, at: Math.sign(x), size: Math.min(0.8 + r() * 0.25, room / (what === 'maize' ? 0.42 : 0.24)) }; }
     } else if (o.k === 'door') { c.paint = doorPaint; c.flags |= FLAG.floor; c.ajar = p.kind === 'mill' || Q < VILLAGE.doorAjar; c.room = p.kind === 'mill' ? 12 : c.room === 8 ? 14 : c.room; c.toran = p.kind === 'cottage' && S < VILLAGE.toran; if (c.room === 11) c.room = 14; }
     else if (o.k === 'tea') { c.room = 2; c.flags = c.side ? FLAG.mirror : 0; }
     return c;
@@ -48,12 +50,15 @@ export function dressVillage(p, list, L, far = false) {
     // the hole inside the frame: from (f, y0) to (w - f, H - f); the room is seen through it
     const y0 = o.k === 'win' ? f : 0, a0 = f, a1 = w - f, b1 = H - f, iw = a1 - a0, ih = b1 - y0;
     const pane = (d, n = null, u0 = a0, u1 = a1, fl = 0) => B.flat(u0, u1, y0, b1, d, look(rooms, c.room, c.seed, iw, ih, c.curtain, c.cloth, c.flags | fl), [[u0 - a0, 0], [u1 - a0, 0], [u1 - a0, ih], [u0 - a0, ih]], n);
+    const hang = (full) => { const s = c.hang.size, m = c.hang.what === 'maize', cw = (m ? 0.42 : 0.24) * s, u = c.hang.at < 0 ? -0.49 - cw / 2 : w + 0.49 + cw / 2, v1 = H + 0.12; B.card(c.hang.what, u - cw / 2, u + cw / 2, v1 - (m ? 0.84 : 0.96) * s, v1, 0.05); if (full) B.box(u - cw * 0.55, u + cw * 0.55, v1 - 0.03, v1 + 0.005, 0.01, 0.07, bare); };
     if (far) {
       B.flat(0, w, 0, H, 0.03, fr);                                                                       // the frame, then what fills it
       if (o.k === 'win' && c.style === 'shut') B.flat(a0, a1, y0, b1, 0.045, boards());
       else if (o.k === 'win' && c.style === 'half') { pane(0.045); B.flat(c.side ? a0 + iw / 2 : a0, c.side ? a1 : a0 + iw / 2, y0, b1, 0.06, boards()); }
       else if (o.k === 'door' && !c.ajar) B.flat(a0, a1, y0, b1, 0.045, boards());
       else pane(0.045);
+      if (o.k === 'win' && (c.style === 'open' || c.style === 'half')) for (const s of c.style === 'half' ? [1 - c.side] : [0, 1]) { const len = iw / 2 * Math.cos(c.swing[s]); B.flat(s ? a1 + 0.02 : a0 - 0.02 - len, s ? a1 + 0.02 + len : a0 - 0.02, y0, b1, 0.1, boards()); }   // its open shutters, so that nothing changes when the full window takes over
+      if (c.hang) hang(false);
       return;
     }
     // the frame: two posts, and a sill and a lintel that reach out past them into the wall, as a village carpenter builds them
@@ -84,9 +89,9 @@ export function dressVillage(p, list, L, far = false) {
         const from = c.style === 'half' && !c.side ? a0 + half : a0, to = c.style === 'half' && c.side ? a0 + half : a1;
         if (c.bars) { const n = Math.max(2, Math.round((to - from) / 0.12)); for (let k = 1; k < n; k++) { const u = from + (to - from) * k / n; B.box(u - 0.012, u + 0.012, y0, b1, 0.03, 0.054, fr, { ends: false }); } B.box(from, to, y0 + ih * 0.5 - 0.016, y0 + ih * 0.5 + 0.016, 0.026, 0.05, fr, { sides: false }); }
         if (c.style === 'half') leaf(c.side ? a0 + half + 0.003 : a0 + 0.004, c.side ? a1 - 0.004 : a0 + half - 0.003, 0.02);
-        for (const s of c.style === 'half' ? [1 - (c.side ? 1 : 0)] : [0, 1]) swung(s, half, c.swing[s]);
+        for (const s of c.style === 'half' ? [1 - c.side] : [0, 1]) swung(s, half, c.swing[s]);
       }
-      if (c.hang) { const s = c.hang.size, m = c.hang.what === 'maize', cw = (m ? 0.42 : 0.24) * s, u = c.hang.at < 0 ? -0.5 - cw / 2 : w + 0.5 + cw / 2, v1 = H + 0.12; B.card(c.hang.what, u - cw / 2, u + cw / 2, v1 - (m ? 0.84 : 0.96) * s, v1, 0.05); B.box(u - cw * 0.55, u + cw * 0.55, v1 - 0.03, v1 + 0.005, 0.01, 0.07, bare); }
+      if (c.hang) hang(true);
     } else if (o.k === 'door') {
       const half = iw / 2; B.box(a0, a1, 0, 0.09, 0, F + 0.02, fr, { sides: false });                      // the doorstep, which keeps the hens out
       if (!c.ajar) { B.flat(a0, a1, 0, b1, 0.008, [L.indexOf('black'), 0.5, 0, 0]); leaf(a0 + 0.004, a0 + half - 0.003, 0.02); leaf(a0 + half + 0.003, a1 - 0.004, 0.02); B.box(a0 + half - 0.06, a0 + half + 0.06, 0.98, 1.02, 0.045, 0.075, fr); }

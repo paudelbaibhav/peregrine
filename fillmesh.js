@@ -396,15 +396,33 @@ export function buildPiece(b, p, sink = null) {
   if (sink && sub.open.length) sink(place, p, sub.open);
 }
 
-// the windows, doors and rooms of one block's houses, in the houses' own material: in full close by, one flat pane each further off
-function openingMesh(list, houses, far, name) {
+// the windows, doors and rooms of these houses, in the houses' own material
+function openingGeometry(list, L, far) {
   const pos = [], nrm = [], uv = [], look = [], idx = [];
-  for (const [place, p, open] of list) { const a = dressVillage(p, open, houses.L, far), base = pos.length / 3; place(a, pos, nrm); for (const v of a.uv) uv.push(v); for (const v of a.look) look.push(v); for (const k of a.idx) idx.push(base + k); }
+  for (const [place, p, open] of list) { const a = dressVillage(p, open, L, far), base = pos.length / 3; place(a, pos, nrm); for (const v of a.uv) uv.push(v); for (const v of a.look) look.push(v); for (const k of a.idx) idx.push(base + k); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
   g.setAttribute('hsUv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('hsLook', new THREE.Float32BufferAttribute(look, 4));
-  g.setIndex(idx); g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, houses.mat); m.name = name; m.castShadow = !far; m.receiveShadow = true; m.visible = !far; return m;
+  g.setIndex(idx); g.computeBoundingSphere(); return g;
+}
+// Drawn in as few calls as it takes: one mesh a block in full, only while one of its houses is within VILLAGE.near m; the flat panes of all
+// the others in one single mesh, whose list of triangles is written anew when a block comes near or falls behind; and the same mesh with every
+// house in it for the reflections (reflect.js shows it there and hides the other two). The corner shading leaves them all out (main.js).
+function villageWindows(scene, blocks, houses) {
+  const make = (g, name, shadow) => { const m = new THREE.Mesh(g, houses.mat); m.name = name; m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; };
+  const list = blocks.map(([k, open]) => ({ near: make(openingGeometry(open, houses.L, false), `fill-windows-${k}`, true), homes: open.map(([, p]) => new THREE.Vector3(p.x, p.top - BASE + 2.5, -p.y)) }));
+  const all = openingGeometry(blocks.flatMap(([, open]) => open), houses.L, true), full = all.index.array, some = new THREE.BufferGeometry(), index = new THREE.BufferAttribute(new Uint16Array(full.length), 1);
+  for (const n of Object.keys(all.attributes)) some.setAttribute(n, all.attributes[n]); some.setIndex(index); some.boundingSphere = all.boundingSphere;
+  let at = 0; for (const [i, [, open]] of blocks.entries()) { const n = open.reduce((a, [, p, o]) => a + dressVillage(p, o, houses.L, true).idx.length, 0); list[i].part = [at, at += n]; }
+  const far = make(some, 'fill-windows-far', false), mirror = make(all, 'fill-windows-mirror', false); mirror.visible = false;
+  let was = null;
+  const update = (camera) => {
+    let now = 0; list.forEach((b, i) => { b.near.visible = b.homes.some((h) => h.distanceToSquared(camera.position) < VILLAGE.near * VILLAGE.near); if (b.near.visible) now |= 1 << i; });
+    if (now === was) return; was = now;
+    let n = 0; for (const b of list) if (!b.near.visible) { index.array.set(full.subarray(...b.part), n); n += b.part[1] - b.part[0]; }
+    index.needsUpdate = true; some.setDrawRange(0, n);
+  };
+  return { list, far, mirror, update };
 }
 
 // ---------------------------------------------------------------- the material
@@ -517,10 +535,9 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
     const mesh = new THREE.Mesh(g, mat); mesh.name = `fill-${k}`; mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.userData.solid = true;
     scene.add(mesh); meshes.push(mesh);
-    if (open.length) { const near = openingMesh(open, houses, false, `fill-windows-${k}`), far = openingMesh(open, houses, true, `fill-windows-far-${k}`); scene.add(near, far); windows.push({ near, far, homes: open.map(([, p]) => new THREE.Vector3(p.x, p.top - BASE + 2.5, -p.y)) }); }
+    if (open.length) windows.push([k, open]);
   }
-  // the full windows as long as any house of the block is within VILLAGE.near of the camera
-  const update = (camera) => { for (const w of windows) { const close = w.homes.some((h) => h.distanceToSquared(camera.position) < VILLAGE.near * VILLAGE.near); w.near.visible = close; w.far.visible = !close; } };
-  return { meshes, windows, update, pieces: plan.pieces };
+  const village = windows.length ? villageWindows(scene, windows, houses) : null;
+  return { meshes, village, update: village ? village.update : () => {}, pieces: plan.pieces };
 }
 export { Builder };
