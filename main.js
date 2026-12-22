@@ -286,7 +286,8 @@ if (POLISH) {
   worldLight = createWorldLight({ renderer, light, map });
   if (ambient) ambient.over = (x, y, z) => shadeAt(map, x, y, z - BASE);          // (no sun flare through houses and trees)
   ssao = createSSAO(renderer);
-  ssao.setSkip(scene.children.filter((o) => o === light.sky || o.name === 'far-world' || /^tree-.*(leaves|far|card)|^tree-grass|^water-|^fx-|^envfx-|^fill-windows/.test(o.name)));
+  ssao.setSkip(scene.children.filter((o) => o === light.sky || o.name === 'far-world' || /^tree-.*(leaves|far|card|trunk-low)|^tree-grass|^water-|^fx-|^envfx-|^fill-windows/.test(o.name)));
+  ssao.setLight(scene.children.filter((o) => o.userData.corner));
   if (!QP.ssao || ['depth', 'ground', 'road', 'houses'].includes(params.get('pass'))) ssao.state.on = false;
   if (params.get('carfaces')) REFLECT.carFaces = Math.max(1, Math.min(6, +params.get('carfaces')));
   reflections = createReflections({ renderer, scene, light });

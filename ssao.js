@@ -95,7 +95,7 @@ export function createSSAO(renderer) {
   const qScene = new THREE.Scene(); qScene.add(quad);
   const qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
-  let skip = []; const shortInv = new THREE.Matrix4();
+  let skip = [], light = []; const shortInv = new THREE.Matrix4();
   const state = { on: true };
 
   function resize() {
@@ -114,6 +114,7 @@ export function createSSAO(renderer) {
     resize();
     const prev = renderer.getRenderTarget(), bg = scene.background, sh = renderer.shadowMap.autoUpdate, tm = renderer.toneMapping;
     const hidden = skip.filter((o) => o.visible); for (const o of hidden) o.visible = false;
+    for (const o of light) { const g = o.geometry; o.geometry = o.userData.corner; o.userData.corner = g; }      // (a lighter model for this view, if it has one)
     scene.overrideMaterial = depthOnly; scene.background = null; renderer.shadowMap.autoUpdate = false;
     // (Dec 22) the AO is gone at fadeTo, so this view ends there: what stands further off was drawn a second time for nothing
     // (only the two numbers that hold the far plane are changed, so the pixels stay where the main picture has them)
@@ -122,6 +123,7 @@ export function createSSAO(renderer) {
     renderer.setRenderTarget(depthRT); renderer.clear(); renderer.render(scene, camera);
     M[10] = m10; M[14] = m14;
     scene.overrideMaterial = null; scene.background = bg; renderer.shadowMap.autoUpdate = sh;
+    for (const o of light) { const g = o.geometry; o.geometry = o.userData.corner; o.userData.corner = g; }
     for (const o of hidden) o.visible = true;
     renderer.toneMapping = THREE.NoToneMapping;
     const u = aoMat.uniforms;
@@ -138,5 +140,5 @@ export function createSSAO(renderer) {
     renderer.setRenderTarget(prev); renderer.toneMapping = tm;
     wlUniforms.wlAO.value = aoRT.texture; wlUniforms.wlAOOn.value = 1;
   }
-  return { render, state, setSkip(list) { skip = list; }, addSkip(list) { skip = [...skip, ...list]; }, depthRT, aoRT };
+  return { render, state, setSkip(list) { skip = list; }, setLight(list) { light = list; }, addSkip(list) { skip = [...skip, ...list]; }, depthRT, aoRT };
 }

@@ -256,6 +256,8 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
       b.copies = new Copies({ mat: b.mat.array, col: b.col.array, fade: b.fade.array, ball: b.box.getBoundingSphere(new THREE.Sphere()), room: 0.8 });
       showCopies(b.copies, b.meshes);
       const stem = (L) => L.plain.filter((p) => !p[2]), leaves = [shade, leafMat];
+      // for the corner shade (ssao.js), which looks 1.1 m round a point and is gone at 100 m, the lightest stem will do from the second level on: that view drew 0.3 M more
+      if (l === 1) { const light = stem(list[2])[0]; for (const m of b.meshes) if (!m.userData.leaf && light) m.userData.corner = withFade(light[0], b.n); }
       if (b.shadow) shadowCopies(b.copies, [leaves, ...stem(list[Math.max(1, l)])], { far: [leaves, ...stem(list[2])], second: 20, reach: SHADOW_R, scene, camera, name: 'tree-' + v.id + '-shadow' });
     });
     const card = new THREE.PlaneGeometry(v.side, v.side);  card.translate(0, v.centerZ, 0);
