@@ -19,7 +19,7 @@ export const DEFAULT_STATE = {
   rpm: 800, load: 0, shaft: 0, reverse: 0, inside: 0, volume: 1, on: 1,
   ground: { v: 0, surface: 0, slide: [0, 0], slideV: 0, press: 1, water: 0, scrape: 0, scrapeV: 0, bump: 0, abs: 0, gust: 0 },
   world: { place: 'city', wind: 2, trees: 0, high: 0, stream: 0, fall: 0, flag: 0, insects: 0, plane: 0, pans: {}, temple: 0, templePan: 0, speed: 0, planeRate: 1 },
-  controls: { horn: 0, wipe: 0, wet: 0, window: 0 },
+  controls: { horn: 0, wipe: 0, wet: 0, window: 0, open: 0, pump: 0 },
   life: { pans: {}, wind: 0, gust: 0 },                          // the market, the farms, the jungle ... (life.js, around.js)
   echo: { left: 0, right: 0, wallL: 6, wallR: 6, room: 0, valley: 0 },     // how hard the thing beside the road is (0..1), how far (m), how closed in the place is
 };
@@ -67,7 +67,8 @@ export class SoundCore {
   block(n) {
     const s = this.s, sr = this.sr;
     this.engine.block(n, s); this.ground.block(n, s.ground); this.nature.block(n, s.world); this.life.block(n, s.life); this.cab.block(n, s.controls);
-    this.inside.to = s.inside; this.inside.block(n, sr); this.vol.to = s.volume * s.on; this.vol.block(n, sr);
+    this.inside.to = s.inside * (1 - 0.42 * (s.controls.open || 0));       // (a window down lets the world, the tyres and the exhaust in)
+    this.inside.block(n, sr); this.vol.to = s.volume * s.on; this.vol.block(n, sr);
     const i = this.inside.v;
     for (const k in this.M) this.D[k] = mix(MIX.out[k], MIX.in[k], i);
     for (let c = 0; c < 2; c++) {
@@ -109,7 +110,7 @@ export class SoundCore {
       }
       const road = (ty * D.tyres + G.low * D.low + G.skid * D.skid + G.body * D.body) * Q.road + G.water * D.water;
       // (the horn sits behind the grille: from the seat the engine room and the glass are in between)
-      const horn = C.hornOut * (1.15 * o + 0.6 * i), hornI = i > 0.01 && C.hornOut ? this.cabHorn.lp(horn) : 0;
+      const horn = C.hornOut * (1.15 * o + 0.72 * i), hornI = i > 0.01 && C.hornOut ? this.cabHorn.lp(horn) : 0;
       const car = eng + road + sh + (i > 0.01 ? o * horn + i * hornI : horn), seat = i, near = C.outside * 0.12 * o;
       // the houses, or the rock face, throw it back: each side after its own way there and back
       this.eL.push(eng + C.hornOut + (G.tyres + G.skid) * 0.3);

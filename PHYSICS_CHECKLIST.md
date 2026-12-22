@@ -405,6 +405,7 @@ Nobody can listen inside a test, so the sound is measured, from the same code th
 411. **The horn**: two notes, loud, softer from the seat, and the street answers
 412. **Switches, stalks, the signal's relay and the handbrake** are heard in the seat, not from behind the car
 413. **Every control in the cabin has its sound**, and none sounds at rest
+488. **Every switch of the Sabre, pressed as its key does it, is heard in the seat**, and nothing sounds at rest
 
 ## The living world: leaves, birds, planes, market, sky (test/envfx.mjs), Dec 22 2026 (numbered from 360)
 Looks only: none of it touches the driving.

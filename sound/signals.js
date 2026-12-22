@@ -123,7 +123,7 @@ export function hear(h, car, st, input, env, dt) {
   let flag = 0; for (const s of env.strings || []) { const m = s.mid || (s.mid = s.pts[s.pts.length >> 1]), d = Math.hypot(m[0] - cam.x, m[1] - cam.y, (m[2] - cam.z) || 0), f = 1 / (1 + (d / 9) ** 2); if (f > flag) { flag = f; pans.flag = panTo(cam, m[0], m[1]); } }
   let temple = 0, templePan = 0; if (L.temple) { const d = Math.hypot(L.temple.x - cam.x, L.temple.y - cam.y); temple = 0.8 / (1 + d / 30); if (d > 260) temple = 0; templePan = panTo(cam, L.temple.x, L.temple.y); }
   const trees = L.trees[i], high = L.high[i];
-  const place = city ? 'city' : stream > 0.12 || fall > 0.16 ? 'river' : trees > 0.45 ? 'forest' : st.section === 'river' ? 'river' : 'mountain';
+  const place = city ? 'city' : stream > 0.12 || fall > 0.16 ? 'river' : trees > 0.45 ? 'forest' : st.section === 'river' ? (W ? 'river' : 'forest') : 'mountain';
   (env.pigeons || []).forEach((b, k) => {
     if (b.state === 2 && h.pigeon[k] !== 2 && ev.length < 24) { const d = Math.hypot(b.x - cam.x, b.y - cam.y); if (d < 90) ev.push({ type: 'flap', near: 0.8 / (1 + d / 9), pan: panTo(cam, b.x, b.y), kind: b.kind }); }
     h.pigeon[k] = b.state;
