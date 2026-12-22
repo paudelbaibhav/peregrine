@@ -25,6 +25,9 @@ uniform sampler2D tDepth; uniform mat4 invProj; uniform vec2 fullTexel; uniform 
 uniform float radius, intensity, bias, power, fadeFrom, fadeTo;
 varying vec2 vUv;
 vec3 viewPos( vec2 uv ) {
+  // from the middle of a depth pixel: this pass is half size, so its own pixels sit on the corners between four, and which
+  // one was read changed from row to row (a flat road got a wrong slope there: a dark stripe across the bottom of the screen)
+  uv = ( floor( uv / fullTexel + 0.01 ) + 0.5 ) * fullTexel;
   float d = texture( tDepth, uv ).r;
   vec4 c = invProj * vec4( uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 );
   return c.xyz / c.w;
@@ -50,7 +53,9 @@ void main() {
     float a = ( float( i ) + 0.5 ) / 12.0;
     float th = a * 7.0 * 6.2831853 + phi;
     vec2 off = vec2( cos( th ), sin( th ) ) * a * rPx * fullTexel;
-    vec3 v = viewPos( vUv + off ) - P;
+    vec2 q = vUv + off;
+    if ( q != clamp( q, 0.0, 1.0 ) ) continue;          // off the picture there is no depth to read
+    vec3 v = viewPos( q ) - P;
     float vv = dot( v, v );
     if ( vv > radius * radius * 4.0 ) continue;          // far behind or in front: not a neighbour
     sum += max( 0.0, dot( v, N ) - bias * z ) / ( vv + 0.01 );

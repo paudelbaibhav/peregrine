@@ -24,11 +24,12 @@ everything up to the combined crash and effects build).
   waterfall upstream on the right, a natural ford (no road or bridge: the car drives through shallow water over a
   gravel bar), a pond downstream on the left, in view from the climb (WATER_NOTES.md, section 5).
 ### Lighting
-- **Sun and sky:** Bhaktapur sun at 2:15 PM, physical sky.
+- **Sun and sky:** Bhaktapur sun at 2:15 PM, real sky from what is in the air (sky.js); 3D clouds with shadows (clouds.js).
+- **Far world:** the real hills round Bhaktapur and the real Himalaya, from height files (himalaya.js, FAR_NOTES.md).
 - **Shadows:** soft near shadows, far hill and house shade.
 - **Bounce light and ambient occlusion:** world light from a height map, screen-space AO.
 - **Reflections:** live car reflections, the river, the world.
-- **Exposure and haze:** AgX tone mapping, eye adjusting in streets, height haze.
+- **Exposure and haze:** AgX tone mapping, eye adjusting in streets, clean-air haze that matches the sky.
 ### Post-processing
 - **Bloom and glare:** bloom, sun glare with faint ghosts.
 - **Motion blur:** camera blur at 1/50 s, wheel spin blur.

@@ -50,11 +50,13 @@ Track each finished item here (what was done, branch, commit).
       three tree detail levels with a slow dissolve, and the 7 tree models grown as 15 forms that read as separate
       species (vegplace.js SPECIES: broadleaf, sal, peepal; chir and blue pine; shrubs), the same form at every
       detail level. Left: the dead tree trunk; dead_tree_trunk_02 is on no branch of the repo (checked Dec 21).
-  11. Sky and the far world: first version done (farworld.js: hills, villages, snow peaks; clouds.js). Being
-      redone in the next round (sky, clouds, Himalayas, far views).
-  12. Look pass (camera, grade, sun shafts): partly done. The tools are in (H light shafts, C long lens, the
-      mountain contrast grade) and he has driven and approved the near environment; a look pass of the camera
-      and grade with him is still to do.
+  11. Sky and the far world: done again on Dec 22 (FAR_NOTES.md). A real sky and haze (sky.js, Hillaire's method), 3D
+      clouds that drift, change and throw shadows (clouds.js), the real Himalaya and the real hills round Bhaktapur
+      from the Copernicus height files (himalaya.js, farworld.js, tools/far/). Trees keep their leaves with distance
+      (leafcut.js), and clouds can no longer show through them.
+  12. Look pass (camera, grade, sun shafts): done as a first best version on Dec 22: clearer air on the far land only,
+      whiter clouds, a new sun glare, the snow peaks turned to face the road, a dark stripe low on the screen fixed
+      (ssao.js). His pick of colour look (soft film) and lens are as they were. Left: his own eye on the laptop.
   13. Speed settings and final laptop check: partly done. Four quality settings on O and adaptive resolution
       (quality.js) are in. Left: the check of 60 fps on High on his laptop, which only he can run.
 - The water at the crossing (Dec 21; WATER_NOTES.md, OUTLINE.md section 5): a 10 m waterfall on the right, behind a
@@ -70,7 +72,7 @@ Track each finished item here (what was done, branch, commit).
 
 - Environment round, Dec 21 (his drives, one day, five pushes): the whole map from the city gate to the mountains
   rebuilt to his notes; the recipe for the next track, his rejections and the pitfalls are in OUTLINE.md section 5.
-  Environment section closed by him; left for a later round: sky, Himalayas, far views, distant towns and clouds.
+  Environment section closed by him; the later round (sky, Himalayas, far views, clouds) was built on Dec 22.
 
 ### 2. Cars
 - Car modelling: add more cars, each with its own physics.
