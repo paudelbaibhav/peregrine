@@ -33,14 +33,14 @@ Push often, each time with the pull command and one line on what's new. He finds
 
 | What | Budget | The first map, before and after the optimization |
 |---|---|---|
-| Triangles a frame, every pass together | 7 million in the open, 12 million in dense forest | city 8.6 -> 3.9, market 18.4 -> 6.5, jungle 41.5 -> 11, ford 14.5 -> 4.5, climb 13.3 -> 5.7, summit 16.9 -> 5.5 |
+| Triangles a frame, every pass together | 7 million in the open, 12 million in dense forest | city 8.6 -> 3.9, market 18.4 -> 7, jungle 41.5 -> 12, ford 14.5 -> 4.5, climb 13.3 -> 6.1, summit 16.9 -> 6.0 |
 | Draws a frame | 1,300 | 1,513 to 1,694 -> 986 to 1,310 |
 | Fully lit pixels per screen pixel | under 3, forest under 5 | 3.6 to 6.7 -> 1.8 to 4.8 |
 | **Pictures (textures) a material reads** | **16 at most, on every quality level. No exceptions** | at most 15 |
 | Texture memory | 1.3 GB on High, 0.7 GB on Low | 1,400 -> 1,274 MB; Low 1,259 -> 611 MB |
 | Download | under 350 MB | 323 MB |
 | Shaders | under 100, all built before the lap | 135 -> 92 |
-| One tree | 5,000 to 8,500 triangles close by, a half and a sixth of its cards further out | |
+| One tree | 5,000 to 8,500 triangles close by, a half and a third of its cards further out | |
 
 The 16 is a hard limit of Windows graphics cards. Past it a material simply isn't drawn: the hills were see-through on his laptop and
 perfect on the test machine, which allows 32. Before you add a picture to every material, take one away.
@@ -134,7 +134,9 @@ node tools/fill/make_fields.mjs
   `NODELIBS=<folder with meshoptimizer> node tools/vegetation/bake_lods.mjs <tree id>`: leaf cards cut to their leaves (28 to 61 % of the
   area, nothing visible lost) and the two lighter levels, sized so the crown covers the same.
 - Then run `tools/headless/bench_trees.mjs` and write each new tree's `leafK` and `cardK` into trees.json, or it loses its leaves with distance.
-- Levels: full tree to 28 m, half the cards to 70 m, a sixth to 150 m, then one flat card to 880 m. Room before going back: 5, 8 and 30 m.
+- Levels: full tree to 32 m, half the cards to 100 m, a third to 150 m, then one flat card to 880 m. Room before going back: 5, 10 and 30 m.
+  A sixth of the cards from 70 m was tried: spiky crowns with dark blots and ragged trunks. Look at the levels side by side at their real
+  size with `tools/headless/tree_levels.mjs` (12 seconds) before trusting the numbers.
   Each change dissolves over 0.8 s. **Never bring the 150 m or the 0.8 s down**: that is the popping he saw.
 - Leaves must write depth (three.js' loader turns it off for blended materials: vegetation.js puts it back), or clouds show in front of trees.
 - A forest is a row of trees right behind its edge, a lower storey of shrubs on a 2.6 m grid, a dense roof; thinning toward water, never
@@ -186,7 +188,8 @@ drawing things nobody could see, five times a frame (depth for the shade, the pi
 2. **Only what a view sees** (cull.js): `splitMesh` cuts big still meshes into tiles of 150 to 200 m; `meshCopies` gives every instanced thing
    its own list for each view. Never set `frustumCulled = false` on something with thousands of copies.
 3. **Shadows from lighter models**: a tree's leaves throw their shadow from the level below, plants from their far version; trunks and stones
-   near by throw their own (a coarser one's corners would poke through and darken them). The far map takes the lightest, and the car isn't in it. This paid for tree shadows out to 150 m; they used to stop at 70.
+   near by throw their own (a coarser one's corners would poke through and darken them). The far map takes the lightest, and the car isn't in it.
+   Tree shadows stop at 70 m: 150 m was tried and turned the hillsides dark, which he has turned down before.
 4. **The car's reflection** is 128 pixels a side: flat trees, no undergrowth, mountains only in the side that looks at them (reflect.js setCheap).
 5. **Join pieces** (carjoin.js): one mesh for each material that moves together. The car went from 220 pieces to 71.
 6. **No repeated work**: still things have `matrixAutoUpdate = false`, matrices are worked out once a frame, see-through sheets are drawn once,

@@ -158,7 +158,7 @@ His ask: every trick games use, no loss of look. What was wasteful and what chan
 
 | | Before | Now |
 |---|---|---|
-| Triangles a frame, jungle / market / city | 41.5 / 18.4 / 8.6 million | 11.2 / 6.7 / 3.9 million |
+| Triangles a frame, jungle / market / city | 41.5 / 18.4 / 8.6 million | 12.0 / 7 / 3.9 million |
 | Separate draws a frame | 1,513 to 1,694 | 857 to 1,244 |
 | Texture memory, High / Low | 1,400 / 1,259 MB | 1,274 / 611 MB |
 | Shaders built | 135, 41 of them never used | 92 |
@@ -166,7 +166,7 @@ His ask: every trick games use, no loss of look. What was wasteful and what chan
 
 - **Benchmark lap** (bench.js, key L): the car drives itself and the page saves what each pass costs.
 - **Drawing order** (draworder.js), **only what each view sees** (cull.js), **trees in four levels** (vegstream.js,
-  tools/vegetation/bake_lods.mjs), **shadows from lighter models** with tree shadows out to 150 m (70 before), **a plain picture for the
+  tools/vegetation/bake_lods.mjs), **shadows from lighter models**, **a plain picture for the
   car's reflection** (reflect.js), **the car in 71 pieces instead of 220** (carjoin.js).
 - **Smoothing** (post.js): it read each pixel's history up to half a pixel off, so the picture was soft and moved a little even standing
   still. Fixed, and the scene can now be drawn small and smoothed up to the full screen, so the adaptive resolution hardly shows.

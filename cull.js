@@ -65,13 +65,15 @@ export class Copies {
       B[b + 3] = r * Math.sqrt(Math.max(sx, sy, sz)) + this.room;
     }
   }
-  // the copies in a view, packed; near, eye: leave out those nearer to the eye than this (the second shadow map)
-  into(slot, frustum, near = 0, eye = null) {
+  // the copies in a view, packed; near, reach, eye: leave out those nearer to the eye than near (the second shadow map) or past reach
+  into(slot, frustum, near = 0, eye = null, reach = 0) {
+    const n2 = near * near, r2 = reach * reach;
     this.spheres(); const B = this.balls, p = frustum.planes, { mat, col, fade } = this; let n = 0;
     for (let i = 0, b = 0; i < this.count && n < slot.max; i++, b += 4) {
       const x = B[b], y = B[b + 1], z = B[b + 2], r = -B[b + 3]; let seen = true;
       for (let k = 0; k < 6; k++) { const q = p[k], v = q.normal; if (v.x * x + v.y * y + v.z * z + q.constant < r) { seen = false; break; } }
-      if (!seen || (near && (x - eye.x) * (x - eye.x) + (z - eye.z) * (z - eye.z) < near * near)) continue;
+      if (!seen) continue;
+      if (eye) { const ex = x - eye.x, ez = z - eye.z, d2 = ex * ex + ez * ez; if (d2 < n2 || (r2 && d2 > r2)) continue; }
       const m = slot.mat.array, o = 16 * i, d = 16 * n; for (let k = 0; k < 16; k++) m[d + k] = mat[o + k];
       if (slot.col) { const c = slot.col.array; c[3 * n] = col[3 * i]; c[3 * n + 1] = col[3 * i + 1]; c[3 * n + 2] = col[3 * i + 2]; }
       if (slot.fade) { const f = slot.fade.array; f[2 * n] = fade[2 * i]; f[2 * n + 1] = fade[2 * i + 1]; }
@@ -111,9 +113,9 @@ export function meshCopies(mesh, { scene = null, camera = null, shadow = null, s
 export function nearShadow(mesh) { const was = mesh.intersectsFrustum; mesh.intersectsFrustum = function (f) { return NOW.shadow && mapOf(keyOf(f)) > 0 ? false : was.call(this, f); }; }
 // The same copies in the sun's shadow maps, as `parts` ([geometry, material]: a lighter version of the model will do); far: the parts for the
 // second map, whose shadows fall about 90 m away and more.
-//   second: the nearest a copy may be to count for the second map
+//   reach: past this many metres a copy throws none (0: no limit); second: the nearest a copy may be to count for the second map
 //   (that map begins about 90 m out: what stands close by can't throw its shadow there)
-export function shadowCopies(copies, parts, { scene, camera, name, second = 45, max = null, far = parts }) {
+export function shadowCopies(copies, parts, { scene, camera, name, second = 45, max = null, far = parts, reach = 0 }) {
   const out = [];
   for (const map of [0, 1]) {
     const slot = copies.makeSlot(max || copies.mat.length / 16, false); let stamp = NaN;
@@ -121,7 +123,7 @@ export function shadowCopies(copies, parts, { scene, camera, name, second = 45, 
       const m = new THREE.InstancedMesh(geometry, material, 1); m.instanceMatrix = slot.mat; m.count = 0; m.name = name; m.castShadow = true; m.receiveShadow = false; m.boundingSphere = FAR_AWAY; m.matrixAutoUpdate = false;
       m.intersectsFrustum = function (f) {
         if (!NOW.shadow || !copies.count) return false; const key = keyOf(f); if (mapOf(key) !== map) return false;
-        if (stamp !== key || slot.version !== copies.version) { stamp = key; slot.version = copies.version; copies.into(slot, f, map ? second : 0, camera.position); }
+        if (stamp !== key || slot.version !== copies.version) { stamp = key; slot.version = copies.version; copies.into(slot, f, map ? second : 0, camera.position, reach); }
         this.count = slot.n; return slot.n > 0;
       };
       scene.add(m); out.push(m);

@@ -5,13 +5,13 @@
 // round about (an "imposter") for trees far away, drawn as one flat card turned to face the camera.
 // Where trees stand comes from vegplace.js, cell by cell, only for cells near the car; which cells are worked out
 // when, and which tree is drawn how, comes from vegstream.js (the Dec 20 loading fix).
-//   0 .. NEAR m               full trees, instanced; they cast shadows; skipped out of view
+//   0 .. NEAR m               full trees, instanced; those within SHADOW_R cast shadows; skipped out of view
 //   crossing NEAR             card and full tree dissolve into each other over a third of a second (a screen dither), so nothing pops
 //   NEAR .. FAR m             imposter cards, instanced, no shadows, thinning out over the last FAR_FADE metres
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { roadIndex, splatSampler, vistas } from './vegplace.js';
-import { createStream, NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R } from './vegstream.js';
+import { createStream, NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R, SHADOW_R } from './vegstream.js';
 import { BASE } from './trackmesh.js';
 import { readPNG, inflateBrowser } from './pngread.js';
 import { LOOK } from './light.js';
@@ -20,7 +20,7 @@ import { keepLeaves } from './leafcut.js';
 import { Copies, showCopies, shadowCopies, meshCopies } from './cull.js';
 
 export { NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R };
-const MAXN = { full: 1000, half: 3000, low: 9000, card: 9000, far: 24000 };   // (Dec 21: full trees out to 150 m, the jungle's undergrowth)   // (Dec 21: about twice the trees, and the jungle)     // per tree variant
+const MAXN = { full: 2000, half: 6000, low: 9000, card: 9000, far: 24000 };   // (Dec 21: full trees out to 150 m, the jungle's undergrowth)   // (Dec 21: about twice the trees, and the jungle)     // per tree variant
 
 // The dissolve between two levels of a tree: each instance carries pgFade = (from, to) and keeps the pixels where a fixed
 // screen pattern lies between them: the finer level 0 to f, the coarser one f to 1 (a far card 0 to less than 1, which thins
@@ -172,10 +172,10 @@ export async function loadVegetation({ scene, camera, track, baked, inHouse = nu
   man.variants.forEach((v, g) => {
     const [gltf, imp] = treeFiles[g];
     imp.colorSpace = THREE.SRGBColorSpace; imp.anisotropy = 4;
-    // three detail levels (tools/vegetation/bake_lods.mjs), one material per part; all three cast shadows (vegstream.js SHADOW_R)
+    // three detail levels (tools/vegetation/bake_lods.mjs), one material per part; the first two cast shadows (within vegstream.js SHADOW_R)
     const band = (n, shadow, label) => ({ n, shadow, label, mat: new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16),
       col: new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3), fade: new THREE.InstancedBufferAttribute(new Float32Array(2 * n), 2), meshes: [], plain: [], box: new THREE.Box3() });
-    const bands = { full: band(MAXN.full, true, ''), half: band(MAXN.half, true, '-mid'), low: band(MAXN.low, true, '-low') }, list = Object.values(bands), crown = new THREE.Vector3();
+    const bands = { full: band(MAXN.full, true, ''), half: band(MAXN.half, true, '-mid'), low: band(MAXN.low, false, '-low') }, list = Object.values(bands), crown = new THREE.Vector3();
     const parts = []; gltf.scene.traverse((o) => { if (o.isMesh) parts.push(o); }); parts.sort((a, b) => (a.name < b.name ? -1 : 1));      // (level 0 first: its crown's middle serves them all)
     parts.forEach((o) => {
       const level = +(/_(\d)$/.exec(o.name) || [0, 0])[1];
@@ -218,7 +218,7 @@ export async function loadVegetation({ scene, camera, track, baked, inHouse = nu
       b.copies = new Copies({ mat: b.mat.array, col: b.col.array, fade: b.fade.array, ball: b.box.getBoundingSphere(new THREE.Sphere()), room: 0.8 });
       showCopies(b.copies, b.meshes);
       const leaves = (p) => p[2], own = b.plain.filter((p) => !leaves(p)), light = list[Math.max(1, l)].plain.filter(leaves);     // (a trunk near by throws its own)
-      if (b.shadow) shadowCopies(b.copies, [...light, ...own], { far: list[2].plain, second: 20, scene, camera, name: 'tree-' + v.id + '-shadow' });
+      if (b.shadow) shadowCopies(b.copies, [...light, ...own], { far: list[2].plain, second: 20, reach: SHADOW_R, scene, camera, name: 'tree-' + v.id + '-shadow' });
     });
     const card = new THREE.PlaneGeometry(v.side, v.side); card.translate(0, v.centerZ, 0);
     const cardMat = imposterMaterial(imp, v.views, v.tint, v.cardK);

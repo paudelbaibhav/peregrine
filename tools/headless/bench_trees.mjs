@@ -29,7 +29,7 @@ function cover(meshes, d, side0, cz0) { const side = side0 * VS, cz = cz0 * VS;
   let sum = 0; const n = Math.ceil(scale), YAWS = d < 40 ? 2 : 6; let area = 0;
   for (let y = 0; y < YAWS; y++) {
     const m = new THREE.Matrix4().makeRotationY(y * 2.39996).scale(new THREE.Vector3(VS, VS, VS)), S = new Float32Array(16); m.toArray(S);
-    for (const im of meshes) { im.instanceMatrix.array.set(S, 0); im.instanceMatrix.needsUpdate = true; im.geometry.attributes.pgFade.array.set(im.name.match(/far|card/) ? [0, 1] : [1, 1], 0); im.geometry.attributes.pgFade.needsUpdate = true; im.count = 1; if (im.instanceColor) { im.instanceColor.array.fill(1, 0, 3); im.instanceColor.needsUpdate = true; } }
+    for (const im of meshes) { im.instanceMatrix.array.set(S, 0); im.instanceMatrix.needsUpdate = true; im.geometry.attributes.pgFade.array.set([0, 1], 0); im.geometry.attributes.pgFade.needsUpdate = true; im.count = 1; if (im.instanceColor) { im.instanceColor.array.fill(1, 0, 3); im.instanceColor.needsUpdate = true; } }
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const off = (k) => (k - (n - 1) / 2) * W; c.position.set(0, cz, d); c.lookAt(0, cz, 0);
       c.setViewOffset(W, W, off(i), off(j), W, W); c.updateProjectionMatrix(); c.updateMatrixWorld();
@@ -44,7 +44,7 @@ const half2 = (h) => { const e = (h >> 10) & 31, f = h & 1023; return Math.min(1
 for (const k of veg.kinds) {
   if (only && !only.split(',').includes(k.id)) continue;
   for (const o of [...scene.children]) scene.remove(o);
-  VS = k.scale; const full = k.parts; for (const m of full) { m.castShadow = false; m.receiveShadow = false; scene.add(m); }
+  VS = k.scale; const full = k.parts; for (const m of full) { m.intersectsFrustum = () => true; m.castShadow = false; m.receiveShadow = false; scene.add(m); }
   const a = DB.map((d) => cover(full, d, k.side, k.centerZ)); for (const m of full) scene.remove(m);
   scene.add(k.far); const b = DC.map((d) => cover([k.far], d, k.side, k.centerZ));
   console.log(k.id.padEnd(9), 'full', DB.map((d, i) => `${d}m ${(100 * a[i] / a[0]).toFixed(0)}`).join('  '), '| card', DC.map((d, i) => `${d}m ${(100 * b[i] / a[0]).toFixed(0)}`).join('  '), `(${a[0].toFixed(1)} m2)`);

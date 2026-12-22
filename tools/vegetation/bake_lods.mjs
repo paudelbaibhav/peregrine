@@ -2,8 +2,8 @@
 // vegetation/<id>_lod.glb with three levels of leaves and trunk (leaves_0, trunk_0, ... trunk_2) and the same two pictures.
 //   level 0  the tree as Infinigen made it; every leaf card cut close to its leaves (the same 2 triangles: only the empty
 //            corners go, which were 80 to 90 % of what the graphics card started to draw for it)
-//   level 1  about half the leaf cards, each a little bigger, so the crown covers the same; the trunk to a third
-//   level 2  a sixth of the cards, bigger again; the trunk to a tenth
+//   level 1  about half (55 %) of the leaf cards, each a little bigger, so the crown covers the same; the trunk to a third
+//   level 2  a third of the cards, bigger again; the trunk to a quarter (a sixth and a tenth showed: spiky crowns, ragged trunks)
 // How much bigger is measured, not guessed: each level is drawn here from 6 sides at the distance it starts at, and the
 // cards' size is changed until it hides as much of the background as the full tree does (within 1 %).
 //   once, in a folder outside the repo:  npm i meshoptimizer        (MIT licence)
@@ -12,7 +12,7 @@ import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:z
 import { readPNG } from '../../pngread.js';
 const DIR = path.resolve(import.meta.dirname, '../../vegetation'), req = createRequire(process.env.NODELIBS + '/x.js');
 const { MeshoptSimplifier, MeshoptEncoder } = await import(pathToFileURL(req.resolve('meshoptimizer')).href); await MeshoptSimplifier.ready; await MeshoptEncoder.ready;
-export const LEVELS = [{ leaves: 1, trunk: 1, from: 6, edge: 5 }, { leaves: 0.46, trunk: 0.34, from: 28, edge: 9 }, { leaves: 0.16, trunk: 0.1, from: 70, edge: 14 }];
+export const LEVELS = [{ leaves: 1, trunk: 1, from: 6, edge: 5 }, { leaves: 0.55, trunk: 0.34, from: 32, edge: 9 }, { leaves: 0.32, trunk: 0.26, from: 100, edge: 14 }];
 const PX = 1 / (2 * Math.tan(Math.PI / 6)) * 927;            // pixels a metre covers at 1 m, on the laptop's own screen
 
 // ---------- glTF in and out

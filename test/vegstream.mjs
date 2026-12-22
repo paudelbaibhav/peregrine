@@ -14,7 +14,7 @@ const W = await loadWorld(track);
 if (!W) { console.log('no terrain or tree list: skipped'); process.exit(0); }
 const { world, man } = W;
 const BASE = 1300;
-const MAX = { far: 24000, card: 9000, full: 1000, half: 3000, low: 9000 };   // (as vegetation.js MAXN)
+const MAX = { far: 24000, card: 9000, full: 2000, half: 6000, low: 9000 };   // (as vegetation.js MAXN)
 const FULL = ['full', 'half', 'low'], SETS = [...FULL, 'card'];              // the levels, finest first
 const mk = (n) => ({ mat: new Float32Array(16 * n), col: new Float32Array(3 * n), fade: new Float32Array(2 * n), max: n, count: 0 });
 const newBufs = () => man.variants.map(() => ({ far: mk(MAX.far), card: mk(MAX.card), full: mk(MAX.full), half: mk(MAX.half), low: mk(MAX.low) }));
