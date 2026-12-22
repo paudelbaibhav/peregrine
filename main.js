@@ -228,7 +228,7 @@ const rollerPuff = parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y,
 // the street props (steps 4-5 of the city plan): pots, baskets, crates, firewood and fences in the front yards break
 // when the car hits them (props.js, in the physics step); poles, cables, shop signs and washing (propsmat.js)
 const propPlan = houses && params.get('props') !== 'off' ? placeProps(track, houses.plan, houses.kit) : null;
-if (propPlan) track.props = makePropHits(propPlan.items);
+if (propPlan) { track.props = makePropHits(propPlan.items); track.posts = propPlan.poles.map((p) => ({ x: p.x, y: p.y, r: 0.12 })); }   // (posts: the poles, for the camera)
 const props = propPlan ? createProps({ scene, houses, placed: propPlan, hits: track.props, BASE,
   spawnDust: parts ? (it, ev) => { for (let k = 0; k < 3; k++) parts.spawn({ layer: 0, tex: 1, x: it.x, y: it.y, z: it.z + 0.3, vx: ev.vx * 0.3, vy: ev.vy * 0.3, vz: 0.6,
     size: 1.0 + Math.random(), grow: 0.9, life: 2.5 + Math.random(), col: it.kind.startsWith('pot') ? [0.72, 0.52, 0.4] : [0.55, 0.5, 0.42], alpha: 0.45, drag: 0.8, wind: 1 }); } : null }) : null;
