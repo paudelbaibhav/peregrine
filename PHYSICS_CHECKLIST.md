@@ -412,3 +412,12 @@ Looks only: none of it touches the driving.
 368. **The cloud cover swells and thins** round the look Susheel picked (21 to 53 %, middle 37 %) and never repeats within 10 minutes
 369. **White trails** of far airliners hang in the sky over 90 % of the time
 370. **The small plane crosses where the camera looks**, clear of the hills
+
+## The city's windows, doors and shops (test/windows.mjs), Dec 22 2026 (Susheel: "proceed to them as well", the list with "City windows: many are plain black holes")
+
+380. **The houses did not move**: same spots, sizes and walls as before their windows were done
+381. **No opening is left empty**: every window, door and shop bay of every house is drawn, near and far, with sound numbers
+382. **What a pane tells the shader comes back whole**, also after the graphics card's rounding
+383. **No two houses alike**, the same on every start and every computer; neighbours sell different things
+384. **Nothing new in the car's way**: goods, shutters and boards stay behind the front of the stone step
+385. **Signs fit the shops and face the street** (until now every shop sign faced into its house and read backwards)

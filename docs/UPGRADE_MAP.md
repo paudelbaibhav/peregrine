@@ -82,11 +82,11 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 | | Limit | Dec 22, with the new river |
 |---|---|---|
 | Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
-| Triangles a frame | 7 million in the open, 12 million in dense forest | city 3.7, market 6.2, ford 4.4, climb 5.5, summit 5.5; jungle 10.9 |
-| Draws a frame | 1,300 | 769 to 1,063 |
+| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.3, market 6.6, ford 4.4, climb 5.5, summit 5.5; jungle 10.9 |
+| Draws a frame | 1,300 | 769 to 1,089 |
 | Pictures one material reads | **16, on every quality level** | 15 |
-| Texture memory, High / Low | 1,300 / 700 MB | **1,315** / 670 (High a little over) |
-| Download | 350 MB | 320 MB |
+| Texture memory, High / Low | 1,300 / 700 MB | **1,322** / 630 (High a little over) |
+| Download | 350 MB | 325 MB |
 | Shaders, all built before the start | 100 | **106** (over: 14 came with the ghost look after R) |
 | Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.5, jungle 3.9 |
 
@@ -120,7 +120,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Photo textures, packed | `texarray.js`, `tools/texpack.py`, the `pack_*.py` tools; unused 4K sets are listed in [OUTLINE](OUTLINE.md) section 5 (open the zip first: some hold only a preview) | [ROAD](../ROAD_NOTES.md), [TERRAIN](../TERRAIN_NOTES.md) |
 | Land, rock walls, edges | `terrain.js`, `rockwall.js`, `edges.js`, `edgekit.js` | [EDGES](../EDGES_NOTES.md) |
 | Trees, plants, grass, cut-out leaves | `vegstream.js`, `vegplace.js`, `plantkit.js`, `grass.js`, `leafcut.js` | [VEGETATION](../VEGETATION_NOTES.md) |
-| Houses, farms, stalls, shrines | `houses.js`, `fill.js`, `fillmesh.js`, `props.js` | [HOUSES](../HOUSES_NOTES.md) |
+| Houses, farms, stalls, shrines; what is in their windows | `houses.js`, `windows.js`, `fill.js`, `fillmesh.js`, `props.js` | [HOUSES](../HOUSES_NOTES.md) |
 | Water and drops on the car | `waterway.js`, `watermat.js`, `riverflow.js`, `riverfoam.js`, `waterfx.js`, `waterdrops.js`. Moved land, levels or stones at the river: bake its current again (test 370 says so) | [WATER](../WATER_NOTES.md) |
 | What each tyre is doing right now | `vfxsignals.js`: slide, load, power, read from the physics. Take effects and sound from here, never from the keys | [VFX](../VFX_NOTES.md) |
 | Smoke, dust, spray, sparks, stones, marks | `carfx.js`, `particles.js` (`spawn`, limits in `PARTS`), `marks.js` | same |
@@ -199,6 +199,10 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 22, the city's windows and shops** (`windows.js`, `housemat.js` OPENINGS). Reuse: any flat pane can show a room, a stall or a shed: model it in
+  `tools/houses/make_rooms.py`, it is photographed with its depth and moves as you pass, for no draw and no triangle. Lesson: a hot-swapped shader
+  can be the old one (three.js keys its cache on the source text), so change a colour first to see that it took; keep every `dFdx` outside branches.
+  Cost: textures and shaders as before (two layers of one flat colour each made room), 0.3 M triangles, 1.5 MB of download. Not driven by Susheel yet.
 - **Dec 22, the river's flow** (`watermat.js`, `riverfoam.js`, `tools/water`). Reuse: `riverfoam.js` for anything that is carried along and fades (dust,
   leaves on water, mud); a simulation run once here and baked costs a laptop nothing. Lesson: Susheel's "not beautiful" was a wrong way of
   drawing, not a wrong number, so tuning would never have fixed it. Look at frames in a row: stripes that hide in a still show in motion.

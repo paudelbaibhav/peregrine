@@ -35,7 +35,7 @@ LAYERS = [
 # relief of each set, metres from its lowest to its highest point [estimate: brick joints and tile laps 1-3 cm,
 # plaster a few mm]. The game's parallax uses it (layers.json "depth").
 DEPTH = {'brick': 0.012, 'brick_old': 0.03, 'plaster': 0.004, 'plaster_rough': 0.012, 'wood': 0.006, 'planks': 0.008,
-         'roof_brown': 0.025, 'roof_red': 0.025, 'roof_red2': 0.025, 'stone': 0.02, 'lattice': 0.0, 'dark': 0.0, 'gold': 0.0}
+         'roof_brown': 0.025, 'roof_red': 0.025, 'roof_red2': 0.025, 'stone': 0.02, 'lattice': 0.0, 'rooms': 0.0, 'fronts': 0.0}
 
 
 def to_lin(a): return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
@@ -112,7 +112,8 @@ if not ONLY or 'dark' in ONLY:     # the dark inside of a window or a shop's top
 if not ONLY or 'gold' in ONLY:     # gilded copper for the temples' finials: warm gold with a little hammered unevenness
     gd = np.ones((S, S, 3), np.float32) * np.array([0.55, 0.36, 0.09]) * (0.85 + 0.3 * rng.random((S, S, 1)))
     save('gold', gd, np.full((S, S), 0.32), np.dstack([np.full((S, S), 0.5), np.full((S, S), 0.5)]), np.zeros((S, S)), ao=np.ones((S, S)))
-names = [l[0] for l in LAYERS] + ['lattice', 'dark', 'gold']
-tiles = [l[4] for l in LAYERS] + [0.5, 4.0, 1.0]
+# (the city's own array ends with the rooms and what hangs in the openings, pack_rooms.py; 'dark' and 'gold' are still read by fillmesh.js)
+names = [l[0] for l in LAYERS] + ['lattice', 'rooms', 'fronts']
+tiles = [l[4] for l in LAYERS] + [0.5, 1.0, 1.0]
 json.dump({'layers': names, 'tile': tiles, 'depth': [DEPTH[n] for n in names], 'size': S}, open(os.path.join(OUT, 'layers.json'), 'w'))
 print('->', OUT)

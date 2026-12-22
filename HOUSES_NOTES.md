@@ -69,7 +69,31 @@ wood for carved windows. Plan and research: `game-map/next-layers/1_CITY_BUILDIN
   `?props=off` leaves them out. Drawn in 60 m cells within 170 m of the camera.
 - Tests: houses.mjs 124b (the side of the next house stops the car), props.mjs 330-335.
 
+## Windows, doors and shops (Dec 22, 2026)
+Susheel's yes to the coordinator's list: "City windows: many are plain black holes. Glass, curtains and a bit of room behind them would bring
+the houses to life." What it was: windows on concrete floors, balcony doors and the strips over the shops were one flat black sheet, and the "open"
+shops had never been open (the wall ran across in front of their dark room, so you saw brick). Walls, roofs, layout and paving are unchanged (test 380).
+- **The kit** (`make_house_kit.py`): each opening is written down in `houses.json` ("openings": kind, corner, direction, size) and cut
+  into the wall for real, with 10 to 16 cm deep sides (`Mesh.opening`, `front`, `cut`). Lattices, lintels and frames of old windows are as they were.
+- **What is in them** (`windows.js`, plain numbers): every house decides for itself from its spot on the map (`choose`), so no two are the same and every
+  computer shows the same street. Concrete floors: glazed frames (a leaf open now and then), iron grilles, painted board shutters open or shut. Old
+  floors: the lattice as before, now with a dim room or a cloth behind it; maize and chillies hung under the eaves (it is November), shawls over the
+  balcony rails, marigolds over doors. Shops: about two in three open, boards stacked aside or steel rolled up, goods on the step; the rest shut
+  with boards or a painted steel shutter. Eight trades, the same eight as the signs (`shopOf`, `setTrades`: neighbours differ; `props.js` asks for the sign).
+- **The rooms** (`make_rooms.py`): 16 rooms modelled in Blender (8 shops, 7 home rooms, a temple's inside), lit by the daylight that comes through their
+  opening and their own lamp, photographed once from the street with depth and normals. `make_fronts.py`: curtains, shutters, doors and hung things.
+  `pack_rooms.py` puts both in the two texture layers that used to hold one flat colour each ('dark' and 'gold'): no more memory than before.
+- **The drawing** (`housemat.js` OPENINGS, `hsOpening`): one flat pane; the view ray walks into the picture's depth (8 steps straight on to 30 at a
+  slant within 22 m, fading out by 48 m, then one read), so things move against each other as you pass. On the way: glass (sky, the house across and the sun from `worldlight.js`; each pane
+  tilted a little, dust), grille (as the share of a pixel it covers: no shimmer), curtain (moves in `wind.js`' wind and the car's own). The sun comes
+  through the opening and lies on the floor and walls inside. Same material, same shader, no extra draws.
+- **Bits of a pane's numbers** ride in `hsLook` (below zero means opening): see the head of `windows.js`. Painted wood: w = -(1 + paint).
+- Signs: every shop sign faced into its house (mirror writing, half hidden by the lintel). Turned round and hung in front of the lintel (`props.js`).
+- Traps: a ray must be allowed to pass *behind* things (`thick`), or shelves seen at a slant smear into stripes; white surfaces near the opening burn out in
+  the sun unless the brightening fades for light colours; coplanar boxes in a baked door leave black squares.
+
 ## Tools
+- `tools/houses/make_rooms.py OUT`, `make_fronts.py OUT`, then `pack_rooms.py ROOMS FRONTS` (about 12 minutes on 4 cores; bpy 5.3.1, opencv-python-headless)
 - `tools/houses/make_house_kit.py` (bpy 5.3.1): lattice bake + houses + temples -> `houses/houses.glb`, `houses/houses.json`
 - `tools/houses/pack_house_textures.py`: the texture array (`houses/tex/*.webp`, `layers.json`); `[layer ...]` to redo some
 - `tools/houses/preview_kit.py`: a Cycles render of a row of houses, to look at the kit before the game
@@ -77,5 +101,5 @@ wood for carved windows. Plan and research: `game-map/next-layers/1_CITY_BUILDIN
 - views 13-18 in `views.js`; `?houses=off` brings back the old stand-in walls
 
 ## Not done (later, his call)
-- Houses' insides, people, shop goods; a tall 5-tier landmark (Nyatapola); a stone
+- People at the windows and in the shops; the village houses past the city (`fillmesh.js`) still have flat dark windows; a tall 5-tier landmark (Nyatapola); a stone
   shikhara; temple roof tiers are plain tiles (no metal edging or bells).
