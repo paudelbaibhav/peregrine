@@ -37,7 +37,7 @@ The person in the seat is made for one cabin: `driver: './driver/'` in `LOOK` na
 another. Until then leave the line out, and the seat is empty.
 
 ## 5. Finished
-- The bar, every line, and the budgets: about 350,000 triangles, 95 pieces from outside, 10 MB of pictures.
+- The bar, every line, and the budgets: about 335,000 triangles, 95 pieces from outside, 10 MB of pictures.
 - Both suites: `node test/all.mjs cars/<file>.js` and `node test/template.mjs`.
 - Crash it, roll it, drown it, reset it, drive it in every camera, at every quality.
 - At least the stock setup, and one more that makes it another car to drive ([NEW_SETUP.md](NEW_SETUP.md)).

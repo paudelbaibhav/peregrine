@@ -82,12 +82,12 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 | | Limit | Dec 22, with the new trees, the driver, the hills, the new Sabre and the city's windows |
 |---|---|---|
 | Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
-| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.1, market 6.1, ford 5.7, summit 6.5; climb (now forest) 7.1, jungle 11.2 (up to 1.5 more in the frame that draws a big side of the car's reflection); from the driver's seat city 5.5, market 7.7, ford 6.4, climb 8.1, summit 7.4, jungle 12.1 |
-| Draws a frame | 1,300 | 846 to 1,165, and 1,282 at the lap's busiest place (metre 1,600); from the driver's seat with the mirrors about 1,170 at most |
+| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.2, market 6.3, ford 5.9, summit 6.7; climb (now forest) 7.3, jungle 11.4 (up to 1.5 more in the frame that draws a big side of the car's reflection); from the driver's seat city 5.7, market 7.9, ford 6.6, climb 8.3, summit 7.7, jungle **12.4** |
+| Draws a frame | 1,300 | 876 to 1,195, and 1,284 at the lap's busiest place (metre 1,600); from the driver's seat with the mirrors 1,283 at most |
 | Pictures one material reads | **16, on every quality level** | 15 |
 | Texture memory, High / Low | 1,300 / 700 MB | 1,168 / 618; 6 more for the mirrors once the driver's seat is used |
-| Download | 350 MB | 331 MB |
-| Shaders, all built before the start | 100 | 94, two more in the driver's seat |
+| Download | 350 MB | 332 MB |
+| Shaders, all built before the start | 100 | 97, one more in the driver's seat |
 | Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.6, climb 2.9, jungle 4.1 |
 
 `node --expose-gc tools/measure/measure.mjs high` counts all of it in 15 seconds (`lap` in place of the places: the whole lap, every 80 m).
@@ -229,8 +229,12 @@ change the rule instead of adding to it, so this page stays short enough to read
 - **Dec 22, the new Sabre** (`tools/car_sabre2`, `carlive.js`, `carview.js`). Reuse: the whole car as one formula, cut into panels (its README has the
   steps for the next car); `reflections.behind()` for any small extra view. Lesson: a perfect skin beats detail, because the eye reads the
   reflections; and look at it in the game early, since the studio drew both sides of each triangle and hid parts that were inside out.
-  Cost: 288,000 triangles (208,000 before), 60 pieces from outside (71 before), about 10 MB of textures; shaders went from 106 to 100. From the seat,
-  two frames in three draw a mirror and the third a side of the car's reflection, never both. Not driven by Susheel yet.
+  Cost: 335,000 triangles (208,000 before), 109 pieces, about 17 of them never drawn from outside, about 10 MB of textures. From the seat,
+  two frames in three draw a mirror and the third a side of the car's reflection, never both.
+  Second round, same day: measured against the real outline through the photos' own cameras (its README, "How close it is"), and every switch works. Reuse:
+  `carlamps.js` lights the whole world from a car's lamps with no shader, no picture and no draw; `press()` in `carlive.js` is one function for each switch.
+  Lesson: a hollow car needs all of its cabin in the sun's shadow map and both sides of its panels, or light falls through it onto the road.
+  Not driven by Susheel yet.
 - **Dec 22, the city's windows and shops** (`windows.js`, `housemat.js` OPENINGS). Reuse: any flat pane can show a room, a stall or a shed: model it in
   `tools/houses/make_rooms.py`, it is photographed with its depth and moves as you pass, for no draw and no triangle. Lesson: a hot-swapped shader
   can be the old one (three.js keys its cache on the source text), so change a colour first to see that it took; keep every `dFdx` outside branches.
