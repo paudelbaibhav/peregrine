@@ -10,6 +10,7 @@
 // No new collision: road.js puts every edge face exactly on the wall line track.js already drives on.
 import * as THREE from 'three';
 import { packedArrays } from './texarray.js';
+import { WORLD } from './world.js';
 import { loadEdgeTextures, EK_GLSL } from './edgekitmat.js';
 import { ROAD_TEX, VARIANT_OF, TEX_EXT, TILE, EDGE_KINDS, POST, BANNER, FORD_OPEN, roadPlan, buildRoadSurface, buildEdges } from './road.js';
 
@@ -64,7 +65,7 @@ function roadMaterial(tex, look) {
     rdAlb: { value: tex.alb }, rdNrm: { value: tex.nrm }, rdHao: { value: tex.hao },
     rdTile: { value: ROAD_TEX.map((t) => TILE[t]) },
     rdLook: { value: look },     // x bump, y paint brightness, z wear, w debug
-    rdPud: { value: new THREE.Vector4(1120, 1300, 1405, 1540) },   // m round the lap: the puddles before and after the crossing
+    rdPud: { value: new THREE.Vector4(...(WORLD.puddles.length ? WORLD.puddles : [1e6, 1e6, 1e6, 1e6])) },   // m round the lap: the puddles before and after the crossing
     rdOpen: { value: new THREE.Vector3(-1e6, 0, 0) },   // (Dec 21) the river crossing: no road drawn within y m of s = x, a ragged z m edge
   };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
@@ -95,8 +96,8 @@ ${COMMON}`)
     if (rdOpen.y > 0.0 && dS < rdOpen.y - rdOpen.z * nz) discard;
     // (Dec 21, his "the perfect line boundary") the road doesn't end in a slab: over the last 24 m before the water
     // it frays from the sides inward into the gravel bar, unevenly, so the water's edge meets loose gravel, not a kerb
-    if (rdOpen.y > 0.0 && dS < rdOpen.y + 24.0) {
-      float keepW = mix(0.4, hw + 3.2, smoothstep(rdOpen.y - 3.0, rdOpen.y + 24.0, dS)) + (nz - 0.5) * 3.0 + (pgNoise(vec2(d, s) * 2.1) - 0.5) * 0.8;
+    if (rdOpen.y > 0.0 && dS < rdOpen.y + ${FORD_OPEN.fray.toFixed(1)}) {
+      float keepW = mix(0.4, hw + 3.2, smoothstep(rdOpen.y - 3.0, rdOpen.y + ${FORD_OPEN.fray.toFixed(1)}, dS)) + (nz - 0.5) * 3.0 + (pgNoise(vec2(d, s) * 2.1) - 0.5) * 0.8;
       if (ad > keepW) discard;
     } }
   float onRoad = 1.0 - smoothstep(hw - 0.02, hw + 0.02, ad);

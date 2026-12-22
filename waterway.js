@@ -18,26 +18,14 @@
 //   the outlet    out of the pond over a gravel bar, a short rapid, and back into the old river
 // Flow is one discharge all the way (Q), so how fast it runs follows from each part's width and depth (v = Q / A).
 import { riverPath } from './trackmesh.js';
+import { WORLD } from './world.js';
 
 // Dec 21, his drive: he passed the crossing four or five times and never saw the waterfall (it stood 80 m up the left,
 // behind trees). His call: the waterfall close on the RIGHT, set back a little, the pond on the LEFT, the flow from the
 // waterfall to the pond, fast and high, the river over the old bridge. So the water now runs the other way along the
 // old river's line (dir -1: upstream is outside the loop, to the right of the road), the fall is 40 m off the road, and
 // the pond sits inside the loop, sized to the room there (the mountain road climbs past 50-80 m further in).
-export const WATERWAY = {
-  dir: -1,                                                 // +1: the old way (falls inside the loop); -1: flipped (falls to the right)
-  Q: 52,                                                   // m^3/s: high water (his "fast, high-flowing river")
-  upper: { slope: 0.016, from: -235, half: 7.5, depth: 1.4, ramp: 75 },   // the stream on its shelf; springs at `from`, the shelf rising over `ramp` m
-  fall: { u: -44, drop: 10, width: 17 },                    // the lip (u), its height over the pool, the sheet's width
-  pool: { u: -35, r: 12, depth: 3.4 },                     // the plunge pool: centre, radius, depth in the middle
-  reach: { half: 12, depth: 1.9, rise: 0.05 },             // from the pool to the bridge; surface `rise` over the bridge
-  spill: 0.45,                                             // m down from the deck's river to the channel below it
-  down: { slope: 0.006, half: 9, depth: 1.5 },
-  pond: { u0: 60, u1: 182, half: 31, depth: 3.0, field: 18, fade: 20, from: 46 },
-  outlet: { u1: 197 },
-  bank: 0.25,                                              // land rise per metre beyond a channel's edge
-  keepPool: [3.5, 10],                                      // m off a road's boundary where the pool's shaping fades in (the rest: 22-40)
-};
+export const WATERWAY = WORLD.river || { dir: 1 };                  // (what each number is: worlds/bhaktapur/world.js)
 
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -84,8 +72,13 @@ export function riverFrame(track) {
   return { at, locate, pts, ford: R.ford };
 }
 
+// a world without a river: nothing is ever wet, and nothing is shaped
+const no = () => false, none = () => null;
+export const DRY = { W: WATERWAY, up: 1, pools: [], frame: { at: none, locate: none, pts: [], ford: null }, M: null, dry: true, offRoad: () => 99, wet: no, meadow: no, waterOver: none, shapeLand: (x, y, h) => h };
+
 // Everything about the water, worked out once per track.
 export function makeWaterway(track) {
+  if (!track.river) return DRY;
   const W = WATERWAY, F = riverFrame(track), M = track.points[track.river.i];
   const level = track.river.level ?? M.h;        // the river at the bridge: the deck's lowest planks + BRIDGE.over
   const reachTop = level + W.reach.rise;         // the reach and the pool (slow water barely falls)
@@ -256,6 +249,7 @@ export function makeWaterway(track) {
 // pond's outlet and a few on the pond's shore. rocks: edges/rocks/rocks.json .rocks; height(x, y): the land.
 // Returns pieces as edgekit.js placeKit does: { model, x, y, z (foot, sunk), yaw, sx, sy, sz }.
 export function waterRocks(track, rocks, height, way = makeWaterway(track)) {
+  if (way.dry) return [];
   const W = way.W, F = way.frame, out = [], SINK = 0.25;
   const boulders = Object.entries(rocks).filter(([, r]) => r.kind === 'boulder'), logs = Object.entries(rocks).filter(([, r]) => r.kind === 'log');
   if (!boulders.length) return out;

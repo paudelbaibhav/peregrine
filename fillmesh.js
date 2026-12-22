@@ -11,6 +11,7 @@ import { packedArrays } from './texarray.js';
 import { makeFillPlan, fillLookup } from './fill.js';
 import { riverPath, BASE } from './trackmesh.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
+import { dressVillage, VILLAGE } from './villagewindows.js';
 
 // the array: [file, tile m]
 export const FILL_TEX = [
@@ -36,7 +37,7 @@ const fhash = (a, b) => { let h = Math.imul((a * 1000) | 0, 0x27d4eb2d) ^ Math.i
 
 // ---------------------------------------------------------------- shapes
 class Builder {
-  constructor() { this.pos = []; this.nrm = []; this.lay = []; this.tint = []; this.free = []; this.cloth = null; }
+  constructor() { this.pos = []; this.nrm = []; this.lay = []; this.tint = []; this.free = []; this.cloth = null; this.open = null; }
   // cloth (Dec 22): while `cloth` is set, every corner's say in the wind: how many metres it hangs below what holds it
   // (0 = held), or below zero for a roof cloth: how much of the billow it takes (-1 = its middle). null: solid, never moves
   hang(cloth, f) { this.cloth = cloth; f(); this.cloth = null; }
@@ -63,6 +64,7 @@ class Builder {
     this.quad(A, B, r1, r0, layer, tint); this.quad(C, D, r0, r1, layer, tint);
     this.tri(B, C, r1, layer, tint); this.tri(D, A, r0, layer, tint);
     this.box(x0, y - 0.12, z0, x1, y, z1, layer, tint);                  // the eave's edge, thick as thatch or tiles
+    this.quad([x0, y - 0.12, z0], [x1, y - 0.12, z0], [x1, y - 0.12, z1], [x0, y - 0.12, z1], L.planks, T.darkwood);   // its underside, boards on the rafters (the sky showed through here until Dec 22)
   }
   // a gable roof, ridge along x; the gable ends are filled with `wallLayer`
   gable(x0, z0, x1, z1, y, rh, layer, tint, wallLayer = layer, wallTint = tint, ox = 0.4) {
@@ -97,11 +99,16 @@ class Builder {
 
 // ---------------------------------------------------------------- the pieces (local: x along the front, z out of the front, y up from the floor)
 function plinth(b, x0, z0, x1, z1, down, layer = L.drystone, tint = T.none) { b.box(x0, -down, z0, x1, 0.02, z1, layer, tint); }
-function windowAt(b, x, y, z, face, w = 0.8, h = 0.85) {
-  // a dark wooden frame standing 6 cm proud of the wall, the opening darker inside
-  if (face === 'z') { b.box(x - w / 2, y, z, x + w / 2, y + h, z + 0.08, L.wood, T.darkwood); b.box(x - w / 2 + 0.1, y + 0.1, z + 0.08, x + w / 2 - 0.1, y + h - 0.1, z + 0.09, L.dark, T.none); }
-  else { b.box(z, y, x - w / 2, z + 0.08, y + h, x + w / 2, L.wood, T.darkwood); b.box(z + 0.08, y + 0.1, x - w / 2 + 0.1, z + 0.09, y + h - 0.1, x + w / 2 - 0.1, L.dark, T.none); }
+// Where a house has a window or a door. Its frame, shutters and the room behind come from villagewindows.js, in the houses' own
+// material (Dec 22): here only the spot is noted, in the piece's own axes. w x h: the frame's outer size; face 'x': in the side wall at x = z.
+// Without the houses (?houses=off) there is a dark board in a frame there, as before.
+function openingAt(b, k, x, y, z, face, w, h, front = face === 'z') {
+  if (b.open) { b.open.push(face === 'z' ? { k, p: [x - w / 2, y, z], t: [1, 0], w, h, front } : { k, p: [z, y, x + w / 2], t: [0, -1], w, h, front }); return; }
+  const f = k === 'tea' ? 0 : 0.1;
+  if (face === 'z') { b.box(x - w / 2, y, z, x + w / 2, y + h, z + 0.08, L.wood, T.darkwood); if (k !== 'door') b.box(x - w / 2 + f, y + f, z + 0.08, x + w / 2 - f, y + h - f, z + 0.09, L.dark, T.none); }
+  else { b.box(z, y, x - w / 2, z + 0.08, y + h, x + w / 2, L.wood, T.darkwood); b.box(z + 0.08, y + f, x - w / 2 + f, z + 0.09, y + h - f, x + w / 2 - f, L.dark, T.none); }
 }
+const windowAt = (b, x, y, z, face, w = 0.8, h = 0.85) => openingAt(b, 'win', x, y, z, face, w, h);
 function farmhouse(b, p, down) {
   const W = 4.5, zb = -3.4, zf = 1.8, zv = 3.4, H1 = 2.4, H2 = 4.6, v = p.variant || 0;
   plinth(b, -W - 0.25, zb - 0.25, W + 0.25, zv + 0.1, down + 0.3);
@@ -117,7 +124,7 @@ function farmhouse(b, p, down) {
   b.box(-W, H1 + 0.14, zv - 0.15, W, H1 + 0.95, zv - 0.07, L.planks, T.darkwood);                   // balcony front
   // windows and door
   for (const x of [-2.8, 2.8]) windowAt(b, x, 1.1, zf, 'z');
-  b.box(-0.5, 0, zf, 0.5, 1.85, zf + 0.08, L.wood, T.darkwood);
+  openingAt(b, 'door', 0, 0.12, zf, 'z', 1.1, 1.82);
   for (const x of [-3, 0, 3]) windowAt(b, x, H1 + 0.55, zf, 'z', 0.7, 0.75);
   windowAt(b, -1.2, 1.1, W, 'x'); windowAt(b, 1.0, H1 + 0.55, W, 'x', 0.6, 0.7);
   // roof: 0 thatch hipped, 1 slate hipped, 2 tin gable
@@ -147,7 +154,7 @@ function teashop(b, p, down) {
   b.box(-1.8, 0.8, zf, 1.8, 0.95, zf + 0.5, L.planks, T.wood);                                       // counter
   b.box(-1.8, 0, zf + 0.05, 1.8, 0.8, zf + 0.45, L.planks, T.darkwood);
   b.box(-2.6, 0, zf + 1.1, -0.6, 0.45, zf + 1.5, L.planks, T.wood);                                  // bench
-  b.box(-0.1, 1.0, zf, 0.9, 2.0, zf + 0.06, L.dark, T.none);
+  openingAt(b, 'tea', 0, 0, zf, 'z', 2.7, 2.2);                                                      // the shop's front, open above the counter
   for (const x of [-W + 0.1, W - 0.1]) b.box(x - 0.07, 0, zf + 1.85, x + 0.07, 2.2, zf + 1.98, L.wood, T.darkwood);
   b.shed(-W - 0.3, zb - 0.4, W + 0.3, zf + 2.1, H + 0.5, 2.15, L.concrete, T.tin);
 }
@@ -155,7 +162,7 @@ function mill(b, p, down) {
   const W = 1.3;
   plinth(b, -W - 0.2, -W - 0.2, W + 0.2, W + 0.2, down + 0.2);
   b.box(-W, 0, -W, W, 1.7, W, L.drystone);
-  b.box(-0.35, 0, W, 0.35, 1.2, W + 0.05, L.dark, T.none);
+  openingAt(b, 'door', 0, 0, W, 'z', 0.86, 1.4);
   b.gable(-W, -W - 0.4, W, W + 0.4, 1.7, 1.1, L.thatch, T.none, L.drystone, T.none, 0.3);
   // the wooden chute that brings the water down to the wheel (toward the river, -x)
   b.box(-W - 4.0, 0.3, -0.2, -W, 0.55, 0.2, L.planks, T.darkwood);
@@ -299,8 +306,7 @@ function cottage(b, p, down) {
   b.box(-W, 0, zb, W, 0.7, zf, L.plaster, T.red);                                                   // red earth skirting
   b.box(-W, 0.7, zb, W, Ht, zf, wallL, wallT);
   for (let k = 1; k < storeys; k++) b.box(-W - 0.05, k * H1 - 0.1, zb - 0.05, W + 0.05, k * H1 + 0.08, zf + 0.06, L.wood, T.darkwood);   // floor bands
-  b.box(-0.55, 0, zf, 0.55, 1.95, zf + 0.1, L.wood, T.darkwood);                                     // door
-  b.box(-0.68, 1.95, zf, 0.68, 2.1, zf + 0.14, L.wood, T.darkwood);
+  openingAt(b, 'door', 0, 0, zf, 'z', 1.2, 2.05);
   for (let k = 0; k < storeys; k++) for (const x of k === 0 ? [-2.4, 2.4] : [-2.4, 0, 2.4]) windowAt(b, x * W / 4, k * H1 + 0.85, zf, 'z', k === 1 ? 1.1 : 0.75, k === 1 ? 0.9 : 0.8);
   for (let k = 0; k < storeys; k++) windowAt(b, 0.4, k * H1 + 0.9, W, 'x', 0.7, 0.8);
   if (v === 0 || v === 1) b.gable(-W, zb - 0.7, W, zf + 0.75, Ht, 1.6, L.tiles, T.none, wallL, wallT, 0.5);
@@ -366,24 +372,57 @@ function bridge(b, p) {
   }
 }
 
-// one piece's parts in world space
-export function buildPiece(b, p) {
+// one piece's parts in world space. `sink`: where its openings go, if the houses' material is there to draw them: sink(place, piece, openings)
+export function buildPiece(b, p, sink = null) {
   if (p.kind === 'bridge') return bridge(b, p);
-  const sub = new Builder(), down = Math.max(0.3, p.top - p.foot);
+  const sub = new Builder(), down = Math.max(0.3, p.top - p.foot); if (sink) sub.open = [];
   BUILD[p.kind](sub, p, down);
   // local x along the front, z out of the front; the piece's yaw (fill.js) is the direction its front looks, in map
   // terms (x east, y north): the front's normal (local +z) goes there
   const fx = Math.cos(p.yaw), fy = Math.sin(p.yaw), floor = p.top - BASE + 0.3;
-  for (let i = 0; i < sub.pos.length; i += 3) {
-    const lx = sub.pos[i], ly = sub.pos[i + 1], lz = sub.pos[i + 2];
-    // local z -> (fx, fy) on the map, local x -> (-fy, fx) (a turn, not a mirror: faces stay outward)
-    const mx = p.x + lz * fx - lx * fy, my = p.y + lz * fy + lx * fx;
-    b.pos.push(mx, floor + ly, -my);
-    const nx = sub.nrm[i], ny = sub.nrm[i + 1], nz = sub.nrm[i + 2];
-    const wx = nz * fx - nx * fy, wy = nz * fy + nx * fx;
-    b.nrm.push(wx, ny, -wy);
-  }
+  const place = (from, pos, nrm) => {
+    for (let i = 0; i < from.pos.length; i += 3) {
+      const lx = from.pos[i], ly = from.pos[i + 1], lz = from.pos[i + 2];
+      // local z -> (fx, fy) on the map, local x -> (-fy, fx) (a turn, not a mirror: faces stay outward)
+      const mx = p.x + lz * fx - lx * fy, my = p.y + lz * fy + lx * fx;
+      pos.push(mx, floor + ly, -my);
+      const nx = from.nrm[i], ny = from.nrm[i + 1], nz = from.nrm[i + 2];
+      const wx = nz * fx - nx * fy, wy = nz * fy + nx * fx;
+      nrm.push(wx, ny, -wy);
+    }
+  };
+  place(sub, b.pos, b.nrm);
   b.lay.push(...sub.lay); b.tint.push(...sub.tint); b.free.push(...sub.free);
+  if (sink && sub.open.length) sink(place, p, sub.open);
+}
+
+// the windows, doors and rooms of these houses, in the houses' own material
+function openingGeometry(list, L, far) {
+  const pos = [], nrm = [], uv = [], look = [], idx = [];
+  for (const [place, p, open] of list) { const a = dressVillage(p, open, L, far), base = pos.length / 3; place(a, pos, nrm); for (const v of a.uv) uv.push(v); for (const v of a.look) look.push(v); for (const k of a.idx) idx.push(base + k); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('hsUv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('hsLook', new THREE.Float32BufferAttribute(look, 4));
+  g.setIndex(idx); g.computeBoundingSphere(); return g;
+}
+// Drawn in as few calls as it takes: one mesh a block in full, only while one of its houses is within VILLAGE.near m; the flat panes of all
+// the others in one single mesh, whose list of triangles is written anew when a block comes near or falls behind; and the same mesh with every
+// house in it for the reflections (reflect.js shows it there and hides the other two). The corner shading leaves them all out (main.js).
+function villageWindows(scene, blocks, houses) {
+  const make = (g, name, shadow) => { const m = new THREE.Mesh(g, houses.mat); m.name = name; m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; };
+  const list = blocks.map(([k, open]) => ({ near: make(openingGeometry(open, houses.L, false), `fill-windows-${k}`, true), homes: open.map(([, p]) => new THREE.Vector3(p.x, p.top - BASE + 2.5, -p.y)) }));
+  const all = openingGeometry(blocks.flatMap(([, open]) => open), houses.L, true), full = all.index.array, some = new THREE.BufferGeometry(), index = new THREE.BufferAttribute(new Uint16Array(full.length), 1);
+  for (const n of Object.keys(all.attributes)) some.setAttribute(n, all.attributes[n]); some.setIndex(index); some.boundingSphere = all.boundingSphere;
+  let at = 0; for (const [i, [, open]] of blocks.entries()) { const n = open.reduce((a, [, p, o]) => a + dressVillage(p, o, houses.L, true).idx.length, 0); list[i].part = [at, at += n]; }
+  const far = make(some, 'fill-windows-far', false), mirror = make(all, 'fill-windows-mirror', false); mirror.visible = false;
+  let was = null;
+  const update = (camera) => {
+    let now = 0; list.forEach((b, i) => { b.near.visible = b.homes.some((h) => h.distanceToSquared(camera.position) < VILLAGE.near * VILLAGE.near); if (b.near.visible) now |= 1 << i; });
+    if (now === was) return; was = now;
+    let n = 0; for (const b of list) if (!b.near.visible) { index.array.set(full.subarray(...b.part), n); n += b.part[1] - b.part[0]; }
+    index.needsUpdate = true; some.setDrawRange(0, n);
+  };
+  return { list, far, mirror, update };
 }
 
 // ---------------------------------------------------------------- the material
@@ -457,7 +496,7 @@ export function planFill(track) {
 }
 
 // builds the pieces into the scene in blocks of ~250 m, each its own mesh (culled by view as usual)
-export async function loadFill({ scene, renderer, plan, track = null, roadPlan = null }) {
+export async function loadFill({ scene, renderer, plan, track = null, roadPlan = null, houses = null }) {
   if (!plan) return null;
   // the wooden fences (Dec 21): every stretch the road plan marks 'fence' (the city's ends where the houses thin out,
   // and the set pieces past the gates), standing 12 cm behind the wall line the car meets
@@ -479,13 +518,13 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
       flush();
     }
   }
-  const tex = await packedArrays(FILL_TEX.map((f) => `./${f[0]}_albedo.webp`), FILL_TEX.map((f) => `./${f[0]}_normal.webp`), 2048, renderer, 'farms and set pieces');
-  const mat = fillMaterial(tex), blocks = new Map(), meshes = [];
+  const tex = await packedArrays(FILL_TEX.map((f) => `./${f[0]}_albedo.webp`), FILL_TEX.map((f) => `./${f[0]}_normal.webp`), 2048, renderer, 'farms and set pieces', true);   // (Dec 22: at 1024: never nearer than the fence they stand behind, where that is still finer than the screen; 150 MB less on the card)
+  const mat = fillMaterial(tex), blocks = new Map(), meshes = [], windows = [];
   for (const p of plan.pieces) { const k = `${Math.floor(p.x / 250)},${Math.floor(p.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(p); }
   fences.forEach((run, fi) => { const p0 = run[Math.floor(run.length / 2)], k = `${Math.floor(p0.x / 250)},${Math.floor(p0.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push({ kind: 'fencerun', run, seed: fi + 1 }); });
   for (const [k, list] of blocks) {
-    const b = new Builder();
-    for (const p of list) { if (p.kind === 'fencerun') fenceRun(b, p.run, BASE, p.seed); else buildPiece(b, p); }
+    const b = new Builder(), open = [], sink = houses ? (...a) => open.push(a) : null;
+    for (const p of list) { if (p.kind === 'fencerun') fenceRun(b, p.run, BASE, p.seed); else buildPiece(b, p, sink); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3));
@@ -496,7 +535,9 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
     const mesh = new THREE.Mesh(g, mat); mesh.name = `fill-${k}`; mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.userData.solid = true;
     scene.add(mesh); meshes.push(mesh);
+    if (open.length) windows.push([k, open]);
   }
-  return { meshes, pieces: plan.pieces };
+  const village = windows.length ? villageWindows(scene, windows, houses) : null;
+  return { meshes, village, update: village ? village.update : () => {}, pieces: plan.pieces };
 }
 export { Builder };

@@ -1,8 +1,8 @@
 # The upgrade map: how anything new gets into Peregrine
 
 Read this whole page before you start any upgrade: a car, a driver, a sound, an effect, an animal, water, a track. It is the
-way the game got its look, made into one path. Details sit behind the links. For a whole new track, follow
-[TRACK_GUIDE.md](TRACK_GUIDE.md) and hold it to the bar below.
+way the game got its look, made into one path. Details sit behind the links. Three kinds have a template of their own, a file or a folder and one line in a
+list: a **world** ([NEW_WORLD.md](NEW_WORLD.md)), a **car setup** ([NEW_SETUP.md](NEW_SETUP.md)) and a **car** ([NEW_CAR.md](NEW_CAR.md)). Hold each to the bar below.
 
 **The deal (Susheel, Dec 22 2026).** They ask once. The work goes from 0 % to 100 % here, and the next thing they do is play it.
 They should never have to ask for hyper-realism, effects, a finishing pass, optimization or a second look: those are part of every
@@ -79,16 +79,16 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 
 **Speed** (High, 1424 x 695, every pass together)
 
-| | Limit | Dec 22, with the new Sabre and the city's windows |
+| | Limit | Dec 22, with the hills, the new Sabre and the city's windows |
 |---|---|---|
 | Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
-| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.3, market 6.6, ford 4.7, climb 5.7, summit 5.7; jungle 11.3 (up to 1.5 more in the frame that draws a big side of the car's reflection; from the driver's seat jungle 13.6) |
-| Draws a frame | 1,300 | 792 to 1,287; from the driver's seat with the mirrors 977 to 1,194 |
+| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.1, market 6.3, ford 5.8, summit 6.6; climb (now forest) 7.5, jungle **12.3** (a little over; up to 1.5 more in the frame that draws a big side of the car's reflection) |
+| Draws a frame | 1,300 | 849 to 1,169 (from the driver's seat with the mirrors not counted again) |
 | Pictures one material reads | **16, on every quality level** | 15 |
-| Texture memory, High / Low | 1,300 / 700 MB | **1,325** / 630 (High a little over); 6 more for the mirrors once the driver's seat is used |
-| Download | 350 MB | 325 MB |
+| Texture memory, High / Low | 1,300 / 700 MB | 1,209 / 688; 6 more for the mirrors once the driver's seat is used |
+| Download | 350 MB | 332 MB |
 | Shaders, all built before the start | 100 | 100, one of them for the mirrors |
-| Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.5, jungle 3.9 |
+| Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.5, climb 2.8, jungle 3.9 |
 
 **There is little room left, and every running upgrade shares it.** Where today's number is already over, it may not grow: free as much as you
 add. Count again after your last pull, not only on your own copy. Something big and new (a detailed car, a driver) pays with close-up detail
@@ -101,7 +101,7 @@ only close up, one picture set for several parts, and lighter versions elsewhere
 **Works**
 - [ ] `node test/all.mjs cars/sabre_wrs.js` and `node test/all.mjs` pass. `test/crash.mjs` times itself: run it alone before believing a failure.
 - [ ] It has a check of its own that fails without it, listed in [PHYSICS_CHECKLIST.md](../PHYSICS_CHECKLIST.md).
-- [ ] The awkward moments: R, Enter, V, a roll, a hard crash, driving off, a second lap, a change of quality. The tests miss most of these.
+- [ ] `node tools/measure/play.mjs` (a minute: someone plays the game, every key, view, menu row and controller button). The awkward moments: R, Enter, V, a roll, a hard crash, driving off, a second lap, a change of quality. The tests miss most of these.
 - [ ] A file that doesn't load says so, and the game still starts where it can.
 
 **Tools for the bar.** Pictures without a graphics card: `tools/headless/serve.mjs` (needs `gl@9.0.0-rc.10` and `@napi-rs/canvas` in a folder
@@ -118,9 +118,10 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Colour, bloom, motion blur, smoothing, shafts | `post.js`, `specaa.js` | [POST](../POST_NOTES.md) |
 | Clouds, Himalaya, far hills | `clouds.js`, `himalaya.js`, `farworld.js` | [FAR](../FAR_NOTES.md) |
 | Photo textures, packed | `texarray.js`, `tools/texpack.py`, the `pack_*.py` tools; unused 4K sets are listed in [OUTLINE](OUTLINE.md) section 5 (open the zip first: some hold only a preview) | [ROAD](../ROAD_NOTES.md), [TERRAIN](../TERRAIN_NOTES.md) |
-| Land, rock walls, edges | `terrain.js`, `rockwall.js`, `edges.js`, `edgekit.js` | [EDGES](../EDGES_NOTES.md) |
+| Land, rock walls, edges | `terrain.js`, `rockwall.js`, `edges.js`, `edgekit.js`; every step after Blender in one go: `tools/edges/make_land.mjs` | [EDGES](../EDGES_NOTES.md) |
+| Hills: gullies, ledges, scree, scrub | `tools/edges/carve_hills.mjs` makes them, `hills.js` reads them (land, plants and grass ask `hillGround` what lies there) | [TERRAIN](../TERRAIN_NOTES.md#the-hills-dec-22) |
 | Trees, plants, grass, cut-out leaves | `vegstream.js`, `vegplace.js`, `plantkit.js`, `grass.js`, `leafcut.js` | [VEGETATION](../VEGETATION_NOTES.md) |
-| Houses, farms, stalls, shrines; what is in their windows | `houses.js`, `windows.js`, `fill.js`, `fillmesh.js`, `props.js` | [HOUSES](../HOUSES_NOTES.md) |
+| Houses, farms, stalls, shrines; what is in their windows | `houses.js`, `windows.js`, `villagewindows.js`, `fill.js`, `fillmesh.js`, `props.js` | [HOUSES](../HOUSES_NOTES.md) |
 | Water and drops on the car | `waterway.js`, `watermat.js`, `riverflow.js`, `riverfoam.js`, `waterfx.js`, `waterdrops.js`. Moved land, levels or stones at the river: bake its current again (test 370 says so) | [WATER](../WATER_NOTES.md) |
 | What each tyre is doing right now | `vfxsignals.js`: slide, load, power, read from the physics. Take effects and sound from here, never from the keys | [VFX](../VFX_NOTES.md) |
 | Smoke, dust, spray, sparks, stones, marks | `carfx.js`, `particles.js` (`spawn`, limits in `PARTS`), `marks.js` | same |
@@ -128,7 +129,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Birds, flags, leaves, rolling fruit, planes and their trails, butterflies | `envfx_sim.js`, `envfx.js`, `ambient.js` (random waits); cloth on a building: `Builder.hang()` in `fillmesh.js` | same, "The living world" |
 | The car's surface: paint, dirt, wet, brake glow | `carlook.js`, by material name | [car README](../tools/car_sabre2/README.md) |
 | What moves and glows in the car: wheel, lever, pedals, meters, lamps, mirrors | `carlive.js` (what it does), `carview.js` (draws it) | same |
-| Sound | `sound/`: `hear()` in `signals.js` takes what happens, `event()` in `mixer.js` plays it (`hit`, `bird`, `flap`, `splash`) | [SOUND](../SOUND_NOTES.md) |
+| Sound | `sound/`: `hear()` in `signals.js` takes what happens, `event()` in `mixer.js` plays it (`hit`, `bird`, `flap`, `splash`); what stands along the lap: `around.js`; the car's switches: `controls.js` | [SOUND](../SOUND_NOTES.md) |
 | Cameras and how they shake | `camera.js`, `camfeel.js`, `cockpit.js` | [POST](../POST_NOTES.md) |
 | Driving, road feel, crashes | `physics.js`, `ride.js`, `crash.js`, `cars/` | [PHYSICS](../PHYSICS_NOTES.md), [SURFACE](../SURFACE_NOTES.md), [CRASH](../CRASH_NOTES.md) |
 | Speed | `draworder.js`, `cull.js`, `carjoin.js`, `quality.js`, `bench.js` | [stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start) |
@@ -160,8 +161,8 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | 41.5 million triangles in the jungle, most of them never seen | Budget from the first day, not in a round of its own | [OUTLINE](OUTLINE.md) 6 |
 | A picture batch failed because the land was being rebuilt | One of the two at a time | [OUTLINE](OUTLINE.md) 5 |
 
-**Still open, so watch out:** rebuilding the land by the guide breaks the game, and the next step paints the old ground maps
-back over the new ones (`tools/water/paint_water_ground.mjs` always starts from `splat_*_base.png`). Fix that before a second track or a new land bake.
+**Still open, so watch out:** a new Blender bake is rehearsed only from the kept bake (there is no Blender here): the steps after it start
+from the new land and give the same files, and the bake no longer drops the photo grounds. Look at the first real one before you build on it.
 Poly Haven, Sketchfab and other asset sites can't be reached from the cloud machine: Susheel downloads, from one short list with exact names.
 
 ## 5. What Susheel loves, and what they turned down
@@ -200,6 +201,14 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 22, the template and what is round the picture** (`world.js`, `car.js`, `setup.js`, `ui/`, `tools/worlds/`). Reuse: a world, a car or a setup is a file, checked in
+  words before anything runs; `ui/` holds the menu, the keys, the controller and what is remembered, and a new key goes in `ui/keys.js`. A second world came up in the whole game with
+  no change in it. Lesson: hash every call to the graphics card before and after (`tools/measure/fingerprint.mjs`, 35 s): "the same picture" is then a fact, and a big
+  clean-up is safe. Cost: nothing in the picture. Not driven by Susheel yet.
+- **Dec 22, the bare hills and the gravel at the ford** (`hills.js`, `tools/edges/carve_hills.mjs`). Reuse: running water shapes a hill (one run here, baked,
+  2 MB); a mesh as fine as the eye can use from the road; one rule for what lies on a slope, read by ground, grass and shrubs alike. Lesson: the round mounds
+  were the far land drawn on underneath, and the "smears" were in the photo texture itself, so look for the cause before you add detail. Cost: about 0.5 M triangles a view (1.5 on the climb, which is forest now),
+  paid by ending the corner shade's view where its shade ends (`ssao.js`); memory 116 MB down. Not driven by Susheel yet.
 - **Dec 22, the new Sabre** (`tools/car_sabre2`, `carlive.js`, `carview.js`). Reuse: the whole car as one formula, cut into panels (its README has the
   steps for the next car); `reflections.behind()` for any small extra view. Lesson: a perfect skin beats detail, because the eye reads the
   reflections; and look at it in the game early, since the studio drew both sides of each triangle and hid parts that were inside out.
@@ -208,7 +217,9 @@ change the rule instead of adding to it, so this page stays short enough to read
 - **Dec 22, the city's windows and shops** (`windows.js`, `housemat.js` OPENINGS). Reuse: any flat pane can show a room, a stall or a shed: model it in
   `tools/houses/make_rooms.py`, it is photographed with its depth and moves as you pass, for no draw and no triangle. Lesson: a hot-swapped shader
   can be the old one (three.js keys its cache on the source text), so change a colour first to see that it took; keep every `dFdx` outside branches.
-  Cost: textures and shaders as before (two layers of one flat colour each made room), 0.3 M triangles, 1.5 MB of download. Not driven by Susheel yet.
+  Cost: textures and shaders as before (two layers of one flat colour each made room), 0.3 M triangles, 1.5 MB of download. Then the 37 houses outside the city (`villagewindows.js`), in the same material: at most 7 draws a frame, after a first try
+  cost 21: the full windows only within 120 m, all others as flat panes in one mesh whose triangle list is rewritten when a block comes near, one more
+  for the reflections, none in the corner shading. Do the same for anything small that stands all over the map. Not driven by Susheel yet.
 - **Dec 22, the river's flow** (`watermat.js`, `riverfoam.js`, `tools/water`). Reuse: `riverfoam.js` for anything that is carried along and fades (dust,
   leaves on water, mud); a simulation run once here and baked costs a laptop nothing. Lesson: Susheel's "not beautiful" was a wrong way of
   drawing, not a wrong number, so tuning would never have fixed it. Look at frames in a row: stripes that hide in a still show in motion.
@@ -216,7 +227,10 @@ change the rule instead of adding to it, so this page stays short enough to read
 - **Dec 22, the sound** (`sound/`). Reuse: a new sound gets a number in `hear()` or an event, and a line in `MIX`; `tools/sound/render_drive.mjs`
   writes any drive as a sound file and a spectrum picture of it shows a wrong tone at once. Lesson: Node passed while a real browser stayed silent (the
   audio thread has no `structuredClone`), so run browser code in a browser: `@sparticuz/chromium` from npm runs headless here, sound included.
-  Cost: 0 MB, nothing on the graphics card, about 5 to 16% of one processor core on the audio thread here. Not heard by Susheel yet.
+  Cost: 0 MB, nothing on the graphics card, about 5 to 21% of one processor core on the audio thread here. Not heard by Susheel yet.
+- **Dec 22, everything the map has, heard** (`sound/around.js`, `life.js`, `controls.js`). Reuse: a sound hangs on the map's own plan (`fill.js` pieces,
+  houses, the baked river), so it moves with the thing; `tools/sound/world.mjs` lets you hear each place without the engine. Lesson: drive the whole lap in
+  numbers, metre by metre, and look for steps: that found a river roaring 45 m above the water. Cost: no draw, no file to download. Not heard by Susheel yet.
 - **Dec 22, the living world** (leaves, birds, trails, market, sky). Reuse: things in the air as one box moved by the shader alone
   (`airGLSL`), `Builder.hang()` for cloth, `sim.events` and `sim.wings` for sound, `drive.mjs` for motion. Lesson: first find out why what
   is there isn't seen; most of this ask was already in the game. Cost: no new shader or picture file, draws within 3 of before and up to

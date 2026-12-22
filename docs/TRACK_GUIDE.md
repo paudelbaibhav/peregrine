@@ -4,9 +4,8 @@ For a fresh session with no history. Work through the stages in order; each has 
 worked, the checks that must pass and the mistakes already paid for. Written Dec 22 2026 from the first map (Bhaktapur, the
 river, the mountain road, the Himalaya). The notes files (`*_NOTES.md`) hold the why; this file holds the how.
 
-**Honest state of play:** the method and most of the engine can be used again as they are, but the first map's places are still
-written inside the code (the table in stage 0). A track template that takes them out is a later roadmap item (ROADMAP.md, 3).
-Until it exists, a second track means working on a copy of those tables, not filling in a form.
+**Where a new track's own things go:** a folder in `worlds/`, by the template in [NEW_WORLD.md](NEW_WORLD.md), which has the order of work and the commands. This page is how to
+make each part of it good. Where a stage below names a table in a code file (LAYOUT, SETPIECES, WATERWAY ...), that table is now a field of the world's own file.
 
 ## What Susheel gives, and what you do
 
@@ -56,24 +55,12 @@ perfect on the test machine, which allows 32. Before you add a picture to every 
    packages `gl@9.0.0-rc.10` and `@napi-rs/canvas` in a folder outside the repo (GLENV) and Python with Pillow. One game takes about
    6.5 GB, so one at a time. `serve.mjs` loads once and then takes any number of small scripts.
 
-**What can be used again, and what is this map's own:**
+**What can be used again:** all of the engine. What belongs to one place is in `worlds/<name>/world.js`; what all worlds still share (the house kit, the ground pictures, the
+species of tree, the farm and market builders) and how to give a world its own is the table in [NEW_WORLD.md](NEW_WORLD.md), section 4.
 
-| Use as it is | Holds this map's places (metres round the lap, names): write new ones |
-|---|---|
-| physics.js, ride.js, crash.js, laps.js, camera and HUD files, cars/ | track.js: LAYOUT, ADJUST, FORD_SEGMENT, ELEV_PTS, SECTIONS, ALLEY, YARDS, WATER, BRIDGE, START_FINISH_AT |
-| terrain.js, ground.js, texarray.js, bcpack.js, bcworker.js | terrain/ (the bake), GROUNDS in terrain.js, the zones in tools/build_terrain.py |
-| edges.js' rules (EDGE_RULES, BOUNDARY_KINDS), edgekit*.js, rockwall.js | edges.js: SETPIECES, DITCH, MOUNTAIN, STRETCHES, HAIRPIN_TURNS; edges/plan.js (made by a tool) |
-| road.js, roadmat.js (how a road is drawn) | road.js: HAIRPINS, FORD_OPEN; signs.js names |
-| vegstream.js, vegetation.js, grass.js, leafcut.js, plantkit.js | vegplace.js: ZONES, SPECIES, JUNGLE, POND_VIEWS, MOUNTAIN_ROOTS |
-| housemat.js, houses.js (rules), fillmesh.js (builders) | fill.js: VILLAGE, CHAUTARI, MOUNTAIN_HOUSES; houses/ kit (Newari houses); mountain.js |
-| watermat.js, waterfx.js, water.js (how water looks) | waterway.js: WATERWAY (every length and level of the river, fall and pond) |
-| sky.js, clouds.js, light.js, worldlight.js, ssao.js, reflect.js, post.js | sun.js PLACE and TIME; clouds.js north side; far/ and tools/far/place.json |
-| envfx*.js, ambient.js, wind.js, particles.js, carfx.js | where flags, pigeons and birds stand |
-| cull.js, draworder.js, carjoin.js, quality.js, bench.js | bench.js PLACES; the names in draworder.js if new meshes get new names |
-
-## Stage 1. The lap (track.js)
-- LAYOUT is a list of straights and arcs; two straights and the last corner are solved so the loop closes (ADJUST, 'CLOSE').
-  ELEV_PTS is the height by distance. 4 to 5 km, 15 to 20 turns, at least three road types and one place to look out over the land.
+## Stage 1. The lap (`layout`, `adjust`, `heights`)
+- `layout` is a list of straights and arcs; two straights and the last corner are solved so the loop closes (`adjust`, 'CLOSE').
+  `heights` is the height by distance. 4 to 5 km, 15 to 20 turns, at least three road types and one place to look out over the land.
 - Values that worked: city 10 m wide, gravel 12, asphalt 14; hairpins of 17 to 18 m radius; climbs of 90 m in 1.5 km; gentle waves
   of 0.45 m over 170 m so no stretch is dead flat.
 - Surfaces come from SURFACES with their sources (SURFACE_NOTES.md). A new road type needs real numbers and its checks.
@@ -84,8 +71,9 @@ perfect on the test machine, which allows 32. Before you add a picture to every 
 node tools/export_terrain_fields.mjs
 blender -b -P tools/build_terrain.py -- --ant <folder with ant_landscape>
 ```
-- **Not safe to run again yet** (code scan, Dec 22): a new bake breaks the game as it stands, and stage 3's paint_water_ground.mjs then paints the first
-  bake's ground maps over the new ones, because it always starts from `terrain/splat_*_base.png`. Fix both before a second track.
+- Then `node tools/edges/make_land.mjs`: it notices the new bake, keeps it as it came (`terrain/*_base.*`, heights and ground maps
+  together) and runs every step of stage 3 on it. The bake keeps the photo grounds the game already has. (Rehearsed on the first bake: the
+  same files came out. Not yet with a really new one: look at it well.)
 - The road decides the height under and beside itself; Blender only adds the land between (test/terrain.mjs: the same to 0.01 cm).
 - Land types that worked: city 9 m gentle, river 24 m rolling with 2 erosion passes, mountain 80 m ridged with 4. Grid 4 m near the
   road, 16 m further out.
@@ -94,19 +82,20 @@ blender -b -P tools/build_terrain.py -- --ant <folder with ant_landscape>
   that looked like camouflage (plots with banks fixed it).
 
 ## Stage 3. What stands at every metre of the edge
-Order matters. Run all four again after any change to the land, the lap or the edges:
+Order matters, so one command runs it all (50 s), after any change to the land, the lap or the edges:
 ```
-node tools/edges/make_edge_plan.mjs
-node tools/edges/shape_land.mjs
-node tools/water/paint_water_ground.mjs
-node tools/fill/make_fields.mjs
+node tools/edges/make_land.mjs plan
 ```
+It runs make_edge_plan (what stands where), shape_land (walls, drops, the ford), paint_water_ground (pebbles, cliffs, the gravel banks),
+make_fields and carve_hills (gullies, ledges and scree on every slope no car can reach). Then, if test 370 fails, bake the river's current again (stage 8).
 - The land chooses: it falls 3.5 m within 10 m -> rail or stone parapet 1 m past the edge; it rises 4 m within 10 m -> a rock wall 2 m
   past the edge; gentle or flat -> open ground of **4.5 to 7.5 m** to trees, boulders, a fence or a terrace wall.
 - On a mountain road: wall uphill, rail or parapet downhill, in turns of about 120 m, the land behind the rail cut to a real drop,
   the hill behind the wall climbing on (38 m at most). No rock run under 22 m, no rock over land that falls away behind it.
 - Rock walls are their own mesh (rockwall.js): beds, joints and blocks from 3D noise, leaning back, rounding into the hill.
-- Checks: test 340 (a visible thing on every metre), 333 and 335 (open ground drivable), 96 and 96c (no sign in rock).
+- Bare slopes come out right by themselves: carve_hills runs water over them, `hills.js` says what lies where, grass and scrub follow. Never
+  place mounds or rocks by hand there. The far land is not drawn under the near one, or it comes up through the valleys as smooth mounds.
+- Checks: tests 420 to 428 (the hills and the ford), test 340 (a visible thing on every metre), 333 and 335 (open ground drivable), 96 and 96c (no sign in rock).
 - Mistakes: open ground 12 to 22 m wide felt like an invisible wall; a boundary kept across the water after the bridge was gone.
 
 ## Stage 4. The road

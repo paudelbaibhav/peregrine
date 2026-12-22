@@ -1,0 +1,127 @@
+{
+ "note": "Made by tools/worlds/first_land.mjs. Heights in metres above BASE; x east, y north; rows from the south.",
+ "BASE": 1500,
+ "bounds": {
+  "minX": -1020.0006981159994,
+  "maxX": 1140.0006981160018,
+  "minY": -900,
+  "maxY": 1172.44410795316
+ },
+ "near": {
+  "file": "height_near.f32",
+  "minX": -370.0006981159994,
+  "minY": -250,
+  "step": 4,
+  "nx": 217,
+  "ny": 195,
+  "base": "height_near_base.f32"
+ },
+ "far": {
+  "file": "height_far.f32",
+  "minX": -1020.0006981159994,
+  "minY": -900,
+  "step": 16,
+  "nx": 137,
+  "ny": 131
+ },
+ "splat": {
+  "files": [
+   "splat_a.png",
+   "splat_b.png"
+  ],
+  "minX": -1020.0006981159994,
+  "minY": -900,
+  "step": 2,
+  "nx": 1081,
+  "ny": 1037,
+  "channels": [
+   "grass",
+   "soil",
+   "rock",
+   "gravel",
+   "city",
+   "wet",
+   "cavity"
+  ]
+ },
+ "grounds": {
+  "grass": {
+   "albedo": "../../../terrain/grass_albedo.webp",
+   "normal": "../../../terrain/grass_normal.webp",
+   "tile_m": 4,
+   "source": "Poly Haven aerial_grass_rock (CC0), 4K pack on claude/textures-raw, packed at 2048 by tools/pack_ground_textures.py",
+   "mean": [
+    0.1696,
+    0.1221,
+    0.0285
+   ]
+  },
+  "soil": {
+   "albedo": "../../../terrain/soil_albedo.webp",
+   "normal": "../../../terrain/soil_normal.webp",
+   "tile_m": 6,
+   "source": "Poly Haven mountainside (CC0), 4K pack on claude/textures-raw, packed at 2048 by tools/pack_ground_textures.py",
+   "mean": [
+    0.1493,
+    0.1062,
+    0.0632
+   ]
+  },
+  "rock": {
+   "albedo": "../../../terrain/rock_albedo.webp",
+   "normal": "../../../terrain/rock_normal.webp",
+   "tile_m": 4,
+   "source": "Poly Haven rocky_terrain_03 (CC0), 4K pack on claude/textures-raw, packed at 2048 by tools/pack_ground_textures.py",
+   "mean": [
+    0.0926,
+    0.0556,
+    0.0207
+   ]
+  },
+  "gravel": {
+   "albedo": "../../../terrain/gravel_albedo.webp",
+   "normal": "../../../terrain/gravel_normal.webp",
+   "tile_m": 2,
+   "source": "Poly Haven ganges_river_pebbles (CC0), 4K pack on claude/textures-raw, packed at 2048 by tools/pack_ground_textures.py",
+   "mean": [
+    0.2313,
+    0.1944,
+    0.1544
+   ]
+  },
+  "city": {
+   "albedo": "../../../terrain/city_albedo.webp",
+   "normal": "../../../terrain/city_normal.webp",
+   "tile_m": 3,
+   "source": "Poly Haven herringbone_pavement_02 (CC0), 4K pack on claude/textures-raw, packed at 2048 by tools/pack_ground_textures.py",
+   "mean": [
+    0.1807,
+    0.1265,
+    0.0915
+   ]
+  },
+  "field": {
+   "albedo": "../../../terrain/field_albedo.webp",
+   "normal": "../../../terrain/field_normal.webp",
+   "tile_m": 4,
+   "source": "Poly Haven dry_mud_field_001 (CC0), his 4K zip in 4k/, packed at 2048 by tools/fill/pack_fill_textures.py",
+   "mean": [
+    0.155,
+    0.115,
+    0.07
+   ]
+  },
+  "furrows": {
+   "albedo": "../../../terrain/furrows_albedo.webp",
+   "normal": "../../../terrain/furrows_normal.webp",
+   "tile_m": 3,
+   "source": "Poly Haven farm_furrows (CC0), his 4K zip in 4k/, packed at 2048 by tools/fill/pack_fill_textures.py",
+   "mean": [
+    0.1195,
+    0.0853,
+    0.0549
+   ]
+  }
+ },
+ "zones": []
+}

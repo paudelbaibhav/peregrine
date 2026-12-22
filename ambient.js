@@ -188,7 +188,7 @@ export function createAmbient({ scene, camera, track, heightAt, BASE, wind = nul
     const m = new THREE.SpriteMaterial({ map: tex[k === 0 ? 0 : 1], color: k === 0 ? 0xfff2d8 : [0xffe0b0, 0xb0d8ff, 0xffffff, 0xd0ffd0, 0xffd0a0][k % 5], transparent: true, opacity: a, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     const s = new THREE.Sprite(m); s.userData = { at, size, a }; glare.add(s); return s; });
   scene.add(glare);
-  let glareVis = 0;
+  let glareVis = 0, out = {};
 
   const V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler();
   function update(dt, carPose = null) {
@@ -249,6 +249,7 @@ export function createAmbient({ scene, camera, track, heightAt, BASE, wind = nul
     const ndc = camera.position.clone().addScaledVector(sunW, 1000).project(camera);
     let vis = ndc.z < 1 && Math.abs(ndc.x) < 1.15 && Math.abs(ndc.y) < 1.15 && sd[1] > 0 ? 1 : 0;
     if (vis) for (let t = 20; t < 3000; t *= 1.25) { const px = cam.x + sunW.x * t, py = cam.y - sunW.z * t, pz = cam.z + sunW.y * t; if (ground(px, py) > pz) { vis = 0; break; } }
+    if (vis && out.over) for (let t = 1.5; t < 160; t += 2) { vis *= 1 - out.over(cam.x + sunW.x * t, cam.y - sunW.z * t, cam.z + sunW.y * t); if (vis < 0.02) { vis = 0; break; } }   // a house or a tree in the way
     vis *= 1 - Math.min(1, Math.max(Math.abs(ndc.x), Math.abs(ndc.y)) - 0.85) / 0.3 * (Math.max(Math.abs(ndc.x), Math.abs(ndc.y)) > 0.85 ? 1 : 0);
     glareVis += (Math.max(0, vis) - glareVis) * Math.min(1, dt * 6);
     glare.visible = glareVis > 0.01;
@@ -262,5 +263,5 @@ export function createAmbient({ scene, camera, track, heightAt, BASE, wind = nul
       }
     }
   }
-  return { update, plane, jets, jetList: jl, flies, glare, devils: dv, state: pl };
+  return out = { over: null, update, plane, jets, jetList: jl, flies, glare, devils: dv, state: pl };
 }

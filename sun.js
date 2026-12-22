@@ -3,10 +3,11 @@
 // Later, a day-night cycle only has to move `hour`.
 
 // The game's place: Bhaktapur, in the Kathmandu valley. Clock time is Nepal time (UTC+5:45).
-export const PLACE = { name: 'Bhaktapur, Nepal', lat: 27.672, lon: 85.428, tz: 5.75 };
+import { WORLD } from './world.js';
+export const PLACE = WORLD.place;
 
 // The time of day the first map is lit at (chosen by a sweep of times, see LIGHT_NOTES.md).
-export const TIME = { year: 2026, month: 11, day: 20, hour: 14.25 }; // 2:15 PM: sun 31° up in the south-west
+export const TIME = WORLD.time; // 2:15 PM: sun 31° up in the south-west
 
 const RAD = Math.PI / 180;
 

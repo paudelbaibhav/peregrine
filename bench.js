@@ -9,6 +9,7 @@
 // Nothing here runs, and nothing is wrapped, until the lap starts; it all comes off again at the end.
 // The parts that need no browser (the speed along the lap, the places, the sums) are tested in test/bench.mjs.
 
+import { WORLD } from './world.js';
 export const BENCH = {
   version: 1,
   scale: 1.0,          // share of the full resolution the lap is drawn at (the game's own adaptive resolution is held)
@@ -19,8 +20,7 @@ export const BENCH = {
   worst: 25,           // how many of the slowest frames are listed
 };
 // places by metres along the lap (the last one that starts at or before the car); far enough apart to compare
-export const PLACES = [[0, 'city'], [601, 'gate and market'], [850, 'jungle'], [1130, 'river crossing'], [1450, 'climb'], [2364, 'summit'],
-  [3056, 'descent'], [3701, 'old city']];
+export const PLACES = WORLD.spots || [[0, WORLD.name]];
 export const placeAt = (s, L) => { const u = ((s % L) + L) % L; let n = PLACES[0][1]; for (const [from, name] of PLACES) if (u >= from) n = name; return n; };
 
 // the speed at every point of the lap: corners by their radius, then no faster than the brakes and the engine allow

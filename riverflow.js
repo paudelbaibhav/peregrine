@@ -3,7 +3,8 @@
 // and looking a spot up. watermat.js and riverfoam.js draw it.
 // The grid is a rectangle lying along the river: X runs downstream from the falls, Y to the river's left.
 export const RIVER_GRID = { nx: 640, ny: 224, step: 0.25, u0: -48, u1: 108, right: 34, channels: 10 };
-export const RIVER_FILE = './water/river.bin';
+import { WORLD } from './world.js';
+export const RIVER_FILE = WORLD.files.river;
 
 // where the grid lies: o = its corner (east, north), ex / ey = its two directions
 export function riverGrid(way) {

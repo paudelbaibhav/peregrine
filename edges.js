@@ -13,6 +13,8 @@
 // tools/edges/make_edge_plan.mjs and saved in edges/plan.js, so the game and the tests read the same plan with no
 // terrain loaded. track.js turns it into each side's wall line (wallL, wallR) and wall height (wallHL, wallHR).
 //
+import { WORLD, NOWHERE } from './world.js';
+
 // kinds (index = the id saved in the plan and drawn by roadmat.js, grey shapes until the rock and wall kit):
 export const BOUNDARY_KINDS = ['city', 'rail', 'parapet', 'rock', 'retain', 'outcrop', 'terrace', 'riverbank', 'boulders', 'pen', 'forest', 'gabion', 'fence'];
 // how tall each stands (m above the ground at its foot); rock, retain and outcrop take the land's own rise
@@ -37,12 +39,7 @@ export const EDGE_RULES = {
 // wooden fence close to the road with the market behind it, then deep ditches (khalto) behind the fence on both sides,
 // then the jungle right up to the road (its first trunks are the barrier) until the river. Coming in from the
 // mountain: the same fence and market before the city gate. A rail over a real drop always stays a rail.
-export const SETPIECES = [
-  { from: 641, to: 762, kind: 'fence', gap: 3.0, market: true },
-  { from: 762, to: 905, kind: 'fence', gap: 2.7, ditch: true },
-  { from: 905, to: 1178, kind: 'forest', gap: [2.6, 4.2], noStones: true },
-  { from: 3598, to: 3721, kind: 'fence', gap: 3.0, market: true },
-];
+export const SETPIECES = WORLD.setpieces;
 // the ditches behind the fence: how far the land is cut down at t metres behind the fence line, at s round the lap
 // (a steep bank under the fence, a muddy bottom, a gentler far side; ends taper so the ditch fades into the land)
 export const DITCH = { depth: 3.8, from: 1.1, bank: 3.4, bottom: 6.2, out: 12.0, taper: 14 };
@@ -57,11 +54,11 @@ export function ditchDepth(s, t, wobble = 0.5) {
 // invisible walls. On the climb the uphill side is the mountain itself, rising in a rock wall close to the road (as
 // tall as the hill behind it, varied), and the downhill side drops away behind a rail or a stone parapet, the two
 // taking turns. Which side is uphill is read from the land 30 m out each way. The summit's open pass stays as it was.
-export const MOUNTAIN = { from: 1505, to: 3590, up: 1.5, gap: [2.2, 3.4], h: [7, 24], turn: 120, railGap: 1.0, parapetGap: 1.2, rockMin: 22, notch: 40 };
+export const MOUNTAIN = { from: WORLD.mountain ? WORLD.mountain.from : 0, to: WORLD.mountain ? WORLD.mountain.to : 0, openLeft: (WORLD.mountain && WORLD.mountain.openLeft) || [NOWHERE, NOWHERE], up: 1.5, gap: [2.2, 3.4], h: [7, 24], turn: 120, railGap: 1.0, parapetGap: 1.2, rockMin: 22, notch: 40 };
 export const setPieceAt = (s) => SETPIECES.find((p) => s >= p.from && s < p.to) || null;
 // stretches named in the plan (metres round the lap)
-export const STRETCHES = { switchbacks: [1870, 2203], ridgeDrop: [1675, 1774], summit: [2406, 2922] };
-export const HAIRPIN_TURNS = ['T7 Switchback 1', 'T8 Switchback 2', 'T14 Valley hairpin'];
+export const STRETCHES = { switchbacks: NOWHERE, ridgeDrop: NOWHERE, summit: NOWHERE, ...WORLD.stretches };
+export const HAIRPIN_TURNS = WORLD.hairpins;
 
 const roadH = (q, d) => q.h - d * Math.tan(q.bank);
 const within = (s, [a, b]) => s >= a && s <= b;
@@ -116,7 +113,7 @@ export function makeEdgePlan(track, height, river = []) {
       const hairOut = HAIRPIN_TURNS.includes(q.turn) && (q.k > 0 ? -1 : 1) === side;
       if (q.ford || P[(i + 25) % n].ford || P[(i - 25 + n) % n].ford) { kind = 'gabion'; gap = q.wall - hw; }
       else if (r10 < R.drop.at10 || r15 < R.drop.at15 || hairOut) {
-        kind = hairOut || (within(q.s, STRETCHES.ridgeDrop) && !(side > 0 && q.s >= 1575 && q.s <= 1865)) ? 'parapet' : 'rail'; gap = R.railGap;   // (Dec 21: open rails where the pond shows)
+        kind = hairOut || (within(q.s, STRETCHES.ridgeDrop) && !(side > 0 && within(q.s, MOUNTAIN.openLeft[0]))) ? 'parapet' : 'rail'; gap = R.railGap;   // (Dec 21: open rails where the pond shows)
       } else if (r10 > R.rise.at10 || r15 > R.rise.at15) {
         kind = within(q.s, STRETCHES.switchbacks) ? 'retain' : 'rock'; gap = R.rockGap;
         // as tall as the land stands 5 m behind the face (shape_land.mjs raises the land there to meet its top)
@@ -144,7 +141,7 @@ export function makeEdgePlan(track, height, river = []) {
           && kind !== 'retain' && !(kind === 'parapet' || kind === 'rail')) {
         const u = side * upS[i];
         const fallsAway = Math.max(r10, r15, rel(20), r25, rel(30)) < 1;   // no rise behind it at all, only a drop: no cut face over a drop
-        const pondSide = side > 0 && q.s >= 1580 && q.s <= 1860;   // (Dec 21, his "I can't see the big pond": the slope toward it is opened up)
+        const pondSide = side > 0 && within(q.s, MOUNTAIN.openLeft[1]);   // (Dec 21, his "I can't see the big pond": the slope toward it is opened up)
         if (!fallsAway && !pondSide && (u > MOUNTAIN.up || kind === 'rock' || r15 > 3)) {   // the mountain side (or land rising right there): a rock wall close in
           const g = MOUNTAIN.gap[0] + (MOUNTAIN.gap[1] - MOUNTAIN.gap[0]) * noise, n2 = hash(Math.floor(q.s / 47), side + 5);
           const hh = Math.max(MOUNTAIN.h[0], Math.min(MOUNTAIN.h[1], rel(g + 6) + 5 + 12 * n2));
@@ -152,7 +149,7 @@ export function makeEdgePlan(track, height, river = []) {
         }
         if (u < -MOUNTAIN.up || r25 < -1 || fallsAway || pondSide) {                // the valley side: a rail or a stone parapet, turn about
           // (Dec 21) above the pond the valley side is always the open rail, so the water shows through
-          const k2 = (q.s >= 1575 && q.s <= 1865) ? 'rail' : (Math.floor(q.s / MOUNTAIN.turn) + (side > 0 ? 0 : 1)) % 2 ? 'parapet' : 'rail';
+          const k2 = within(q.s, MOUNTAIN.openLeft[0]) ? 'rail' : (Math.floor(q.s / MOUNTAIN.turn) + (side > 0 ? 0 : 1)) % 2 ? 'parapet' : 'rail';
           const g = k2 === 'rail' ? MOUNTAIN.railGap : MOUNTAIN.parapetGap;
           raw.push({ kind: k2, off: hw + g, h: BOUNDARY_H[k2], safe: hw + g, fixed: true, rise: Math.max(r10, r15, rel(20), r25, rel(30)) }); continue;
         }

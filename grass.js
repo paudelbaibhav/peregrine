@@ -14,6 +14,8 @@
 // millions of blades choke a laptop; three.js forum, "Optimizing 3M instanced grass").
 import * as THREE from 'three';
 import { keepLeaves } from './leafcut.js';
+import { BASE } from './trackmesh.js';
+import { coverAt } from './hills.js';
 
 export const ROAD_CLEAR = 1.2, ROAD_FADE = 1.8, FAR = 140;   // (Dec 21, his drive: "need more grass": right up to the shoulder, and further out)
 // Infinigen's tufts come out 0.2 m (small tufts) and 1.4-1.6 m (tussocks); dry mid-hill grass in November is mostly
@@ -55,13 +57,20 @@ function roadTexture(meta, road) {
   return { tex: t, rect: new THREE.Vector4(N.minX, N.minY, (nx - 1) * step, (ny - 1) * step) };
 }
 
-export async function makeGrass({ scene, camera = null, heightAt = null, meta, near, splatA, splatB, road, dir = './vegetation/' }) {
+export async function makeGrass({ scene, camera = null, heightAt = null, meta, near, splatA, splatB, road, ground = null, cover = null, dir = './vegetation/' }) {
   let info;
   try { const r = await fetch(dir + 'grass.json'); if (!r.ok) return null; info = await r.json(); } catch { return null; }
   const cards = await new THREE.TextureLoader().loadAsync(dir + 'grass_cards.png');
   cards.colorSpace = THREE.SRGBColorSpace; cards.anisotropy = 4;
   const N = meta.near, S = meta.splat;
-  const hTex = new THREE.DataTexture(near, N.nx, N.ny, THREE.RedFormat, THREE.FloatType);
+  // the land's height, and how much grass grows there where the hills were carved (-1: ask the ground maps). (Dec 22: a point
+  // every 2 m with the carved hills in it; the 4 m grid alone left the tufts hanging over the gullies)
+  const fine = ground && ground.hills, hs = fine ? 2 : N.step, hx = fine ? (N.nx - 1) * (N.step / 2) + 1 : N.nx, hy = fine ? (N.ny - 1) * (N.step / 2) + 1 : N.ny, hd = new Float32Array(hx * hy * 2);
+  for (let j = 0, k = 0; j < hy; j++) for (let i = 0; i < hx; i++, k++) {
+    if (!fine) { hd[2 * k] = near[k]; hd[2 * k + 1] = -1; continue; }
+    const x = N.minX + i * hs, y = N.minY + j * hs; hd[2 * k] = ground.height(x, y) - BASE; const g = coverAt(fine, x, y) ? cover(x, y) : null; hd[2 * k + 1] = g ? Math.max(0, g.grass * 1.15 - g.crag) : -1;
+  }
+  const hTex = new THREE.DataTexture(hd, hx, hy, THREE.RGFormat, THREE.FloatType);
   hTex.minFilter = hTex.magFilter = THREE.NearestFilter; hTex.needsUpdate = true;
   const sTex = [splatA, splatB].map((px) => {
     const t = new THREE.DataTexture(px, S.nx, S.ny, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -70,7 +79,7 @@ export async function makeGrass({ scene, camera = null, heightAt = null, meta, n
   const R = roadTexture(meta, road);
   const uniforms = {
     pgTime: { value: 0 },
-    pgHeight: { value: hTex }, pgHRect: { value: new THREE.Vector4(N.minX, N.minY, N.step, 0) },
+    pgHeight: { value: hTex }, pgHRect: { value: new THREE.Vector4(N.minX, N.minY, hs, 0) },
     pgSplatA: { value: sTex[0] }, pgSplatB: { value: sTex[1] },
     pgSRect: { value: new THREE.Vector4(S.minX - S.step / 2, S.minY - S.step / 2, S.nx * S.step, S.ny * S.step) },
     pgRoad: { value: R.tex }, pgRRect: { value: R.rect },
@@ -115,7 +124,9 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   vec2 pgG = vec2(pgXZ.x, -pgXZ.y);                                      // ground: east, north
   float pgY = pgGround(pgG);
   vec4 sa = texture(pgSplatA, (pgG - pgSRect.xy) / pgSRect.zw), sb = texture(pgSplatB, (pgG - pgSRect.xy) / pgSRect.zw);
+  float pgTurf = texelFetch(pgHeight, clamp(ivec2((pgG - pgHRect.xy) / pgHRect.z + 0.5), ivec2(0), textureSize(pgHeight, 0) - 1), 0).g;
   float dens = clamp(sa.r * 1.15 + sa.g * 0.25 - sa.b * 1.5 - sa.a * 2.0 - sb.r * 2.0 - sb.g * 2.5, 0.0, 1.0);
+  if (pgTurf >= 0.0) dens = clamp(pgTurf - sb.r * 2.0, 0.0, 1.0);          // (the carved hills)
   dens *= 1.0 - 0.8 * (1.0 - sb.a);                                       // step 7: few tufts on the harvested fields (field map, 1 - alpha)
   dens *= mix(0.45, 1.0, smoothstep(0.3, 0.7, 0.6 * pgNoise(pgG / 9.0) + 0.4 * pgNoise(pgG / 31.0 + 5.0)));
   float edge = texture(pgRoad, (pgG - pgRRect.xy) / pgRRect.zw).r * 25.5;
@@ -156,7 +167,7 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   diffuseColor.rgb *= vPgTint * mix(0.55, 1.0, smoothstep(0.0, 0.5, vPgH));   // darker at the root, where blades shade each other`)
         // inside a clump the blades hide most of the sky from each other: only part of the sky light reaches them
         // and blades are matte: no mirror of the blue sky (without these, grass in shade glowed pale blue against the ground)
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= 1.0; reflectedLight.indirectSpecular *= 0.0; reflectedLight.directSpecular *= 0.3;');
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= 1.2;\n  #if defined( USE_ENVMAP )\n  reflectedLight.indirectDiffuse += dot(iblIrradiance, vec3(0.3, 0.5, 0.2)) * vec3(0.024, 0.024, 0.017) * smoothstep(0.0, 0.7, vPgH);   // (Dec 22: a blade has a dull waxy skin; without it straw in the shade, lit by blue sky alone, went black)\n  #endif\n  reflectedLight.indirectSpecular *= 0.0; reflectedLight.directSpecular *= 0.3;');
     };
     m.customProgramCacheKey = () => 'pg-grass-' + P.n + '-' + P.step;
     const one = clumpGeometry(), B = P.blocks, b = P.n / B, half = b * P.step / 2;

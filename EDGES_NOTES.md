@@ -12,7 +12,7 @@ The boundary at each metre and side comes from the shape of the baked land there
 | falls 3.5 m within 10 m (or 6 m within 15 m) | galvanised rail, 1 m past the edge; stone parapet on hairpin outsides and the ridge's drop (1,675-1,774 m) | 559 m of rail, 285 m of parapet (both sides summed) |
 | rises 4 m within 10 m (or 6 m within 15 m) | rock cut face 2 m past the edge (drain and shoulder), as tall as the land rises (3-25 m); a retaining wall on the switchbacks | 162 m |
 | rises gently (2.5 m by 25 m) | open ground up the bank to where it is 1.5 m up: terrace wall in the valley, rock outcrops on the mountain | 739 m outcrop |
-| flat, or falls gently | open ground 12-22 m (10-16 m where it falls) to terrace walls (valley), boulders, goat pens (summit straight), the forest edge; the river's bank where the river comes close | 1,089 m terrace, 2,067 m boulders, 270 m pens, 410 m forest |
+| flat, or falls gently | open ground 12-22 m (10-16 m where it falls) to terrace walls (valley), boulders, goat pens (summit straight), the forest edge; the river's bank where the river comes close | 1,089 m terrace, 2,067 m boulders, 270 m pens, 420 m forest |
 | the ford and 25 m either side | gabions, as before | 580 m |
 Rules on top: open ground ends at the first land steeper than 32 degrees (the boundary stands at the top of the fall or
 the foot of the rise); a boundary always stays 4 m nearer its own road than any other part of the lap (switchbacks);
@@ -23,10 +23,13 @@ Re-make after any terrain bake or track change: `node tools/edges/make_edge_plan
 ## How it drives (track.js, ground.js)
 - Each side's wall line (wallL, wallR), height (wallHL, wallHR) and kind (edgeL, edgeR) come from the plan; p.wall stays
   the road's own verge. The city keeps its houses and yards.
-- Past 0.6 m beyond the road edge, outside the city and the ford, the ground is the baked land (track.ground, set by the
+- Past 0.6 m beyond the road edge, outside the city, the ground is the baked land (track.ground, set by the
   game from terrain.js), read on the land's own drawn triangles. The shoulder slopes from 2 cm under the road edge onto
   the land at `verge` (the old verge's edge, at least 2.6 m past the road edge), so the land's 25 cm step under the
   road is a gentle ramp; road.js draws the shoulder the same way.
+- The ford (Dec 22, his "the car floats about 25 cm above" the gravel): the same there now. In the river and where the road frays out on its banks
+  (`FORD`, `fordRoad` in track.js; roadmat.js draws the same line) the wheels stand on the gravel itself, which lies 8 cm under the road's end. Past the
+  bar the bed falls away: there the car wades, 12 cm deep at most (`FORD.wade`). Water, grip and splash are as they were. Tests 425 to 428.
 - On the land: the road's bumps, joints and ruts fade out, roughness goes to ISO 8608 class C-D (400), the road's bank
   no longer presses the car into the turn; grip stays the verge's (loose).
 - Crash heights: rock, retaining walls and the city are walls; rails rails; trunks for the forest edge; the rest low
@@ -119,4 +122,4 @@ shaping never feeds back). Only raised, only from 5.7 m behind the line (check i
 - **Mountain set dressing (`mountain.js`):** broad low outcrops (no pillars), a landslide fan, and three boulders
   that roll down the fall line at one spot and stop 2.5 m behind the wall. Small houses on the slopes (`fill.js`
   MOUNTAIN_HOUSES).
-- Order to rebuild after any change: `make_edge_plan.mjs`, `shape_land.mjs`, `paint_water_ground.mjs`, `make_fields.mjs`.
+- To rebuild after any change: `node tools/edges/make_land.mjs plan`.

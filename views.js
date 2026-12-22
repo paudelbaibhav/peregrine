@@ -1,6 +1,8 @@
 // Fixed spots along the loop for snapshots, so every layer is looked at from the same places and two
 // snapshots of the same spot can be compared. The game opens one with ?view=NAME (see tools/shoot.mjs).
 // Coordinates are Three.js style (x = east, y = up, z = -north), heights relative to BASE.
+import { WORLD } from './world.js';
+import { START_FINISH_AT } from './track.js';
 import { BASE } from './trackmesh.js';
 import { sunDirection } from './sun.js';
 import { makeFillPlan } from './fill.js';
@@ -25,6 +27,8 @@ export function makeViews(track, heightAt) {
   const T = Object.fromEntries(track.turns.map((t) => [t.name.split(' ')[0], t.s]));
   const ford = P.filter((p) => p.ford);
   const mid = ford[Math.floor(ford.length / 2)];
+  // the spots below are the first world's own; any other world is looked at from twelve places spread round its lap
+  if (WORLD.id !== 'bhaktapur') return Object.fromEntries(Array.from({ length: 12 }, (_, k) => [`${String(k + 1).padStart(2, '0')}_lap`, chase(START_FINISH_AT + k * track.length / 12)]));
   return {
     '01_start_straight': chase(120),
     '02_city_temple_square': chase(T.T18 - 25),

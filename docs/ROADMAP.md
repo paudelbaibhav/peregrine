@@ -75,8 +75,8 @@ What was done:
   Environment section closed by him; the later round (sky, Himalayas, far views, clouds) was built on Dec 22.
 
 ### 2. Cars (now)
-- First the Sabre WRS itself, made to look and work like a real car; no new car for now (his call, Dec 22). The five ties to the Sabre that a
-  second car needs loosened are in the code scan of Dec 22 (project files, research/code-scan, section 3).
+- First the Sabre WRS itself, made to look and work like a real car; no new car for now (his call, Dec 22). What a second car still needs loosened
+  (the seat, the lever and the dials) is in [NEW_CAR.md](NEW_CAR.md), section 4.
 - Asked for on Dec 22 beside the car, each a task of its own: a driver, a better river flow, more life
   in the world. Done the same day: real sound for the car and the world (SOUND_NOTES.md), waiting for their ears. Later: his own paint textures, crash damage. Each gets its line here when it is pushed and checked.
 - Car modelling, later: add more cars, each with its own physics.
@@ -85,9 +85,9 @@ What was done:
 - Realistic crash models for the cars (dents, broken parts).
 
 ### 3. Tracks
-- A template to add new tracks fast, built the same way the first track and its environment were built. The way itself is
-  written down (Dec 22): [TRACK_GUIDE.md](TRACK_GUIDE.md). Stage 0 there lists what is still tied to the first map; the
-  template's job is to move those tables out of the code.
+- The template to add new worlds, cars and setups fast is there (Dec 22): [NEW_WORLD.md](NEW_WORLD.md), [NEW_CAR.md](NEW_CAR.md), [NEW_SETUP.md](NEW_SETUP.md). A small second world
+  (`?world=meadow`) and two setups (`?setup=mountain`, `?setup=slide`) prove it; the world is hidden from players, the setups are in the garage.
+- The garage (Esc, then Garage) picks car, setup and world (Dec 22). Whatever joins the lists in `cars/index.js` and `worlds/index.js` is in it by itself.
 - New tracks on the same map must not disturb each other in the world.
 
 ### 4. Game modes (the final plan)

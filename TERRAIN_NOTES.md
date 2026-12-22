@@ -81,3 +81,17 @@ buildings; frame rate not measured on a real laptop GPU yet (this machine render
   bank, river road: the road layer). Stone Alley 02 came as one .exr, which is a sky picture (HDRI), not a ground.
   The hairpin hill now reads as a shaded hillside. Known: on near-vertical cut faces the rock stretches (the ground is
   mapped from above; a three-way projection fixes that later).
+
+## The hills (Dec 22)
+His words: "smooth mounds with smeared ground. They need real rock, bushes and grass." What it was: the 16 m far land was drawn on underneath and came up
+through the cut valleys as round mounds; the soil photo has stretched, torn edges of its own; and a 4 m grid holds no gully or ledge.
+- **Shape** (`tools/edges/carve_hills.mjs`, 20 s, `terrain/hills.png`): water runs down the land and cuts (stream power, solved uphill in one go), soil creeps
+  and rounds, hard beds of rock stay out as ledges with loose stones under them. A mask keeps it at exactly zero on roads, verges, open ground, fields,
+  houses, city and river (tests 420, 421). Hills in front of the big views may only go down.
+- **Mesh** (`hills.js` hillMesh): 4, 2 or 1 m by how far the shape is from the road (`CARVE.see`: 5 mm for each metre), the points between put exactly on
+  it, so `ground.height` is what you see. 505,000 triangles for the whole map (it was 336,000).
+- **Ground** (`terrain.js`): rock where a bed comes out or it is over about 55 degrees, stones under ledges, torn earth on steep sunny spurs, straw on the
+  spurs, green in the gullies; painted from the side on steep land, so nothing runs down it in smears. Past 100 m dark dots carry the scrub on.
+- **Plants**: `hillGround` in `hills.js` is the same rule for the grass (`grass.js`), the trees and the scrub (`vegplace.js` SCRUB). Bushes 5 to 135 m from the road.
+- **Light**: grass in the shade keeps its own colour (it went black, or glowed blue); under trees on a slope light comes in from the valley side (`worldlight.js`).
+- **shape_land.mjs**: no more spikes, square cliffs or trenches behind the rails, steep cuts slide to a natural slope, and the fine land's rim eases onto the far land.

@@ -57,7 +57,7 @@ export function crownsFromTrees(trees, variants) {
   const out = [];
   for (const t of trees) {
     const k = variants[t.kind] && variants[t.kind][t.v];
-    if (!k) continue;
+    if (!k || t.hill) continue;          // (the hills' low scrub shades its own foot, not the slope round it: Dec 22)
     const sc = t.scale * (k.scale || 1);
     out.push({ x: t.x, y: t.y, r: (k.side || 6) / 2 * sc * MAP.crown, top: (k.height || 8) * sc });
   }
@@ -147,4 +147,11 @@ export function sliceIntegral(a, b, A, B) {
   const lo = Math.max(a, al - H, -H), hi = Math.min(b, al + H, H);
   if (hi <= lo) return 0;
   return A * ((hi - lo) * 0.5 + (Math.sin(2 * hi) - Math.sin(2 * lo)) * 0.25) + B * 0.5 * (Math.sin(hi) ** 2 - Math.sin(lo) ** 2);
+}
+
+// how much of the light a point stops, 0..1: all of it in a house, part of it in a tree's crown (leaves have gaps; a trunk's height is
+// open). z over BASE, as in the map. For the sun's flare (ambient.js), which must not shine through a street of houses.
+export function shadeAt(map, x, y, z) {
+  const i = Math.floor((x - map.minX) / map.step), j = Math.floor((y - map.minY) / map.step); if (i < 0 || j < 0 || i >= map.nx || j >= map.ny) return 0;
+  const k = j * map.nx + i, h = map.height[k], c = map.crown[k] / 4; return z < h ? 1 : c > 1 && z < h + c && z > h + 0.35 * c ? 0.3 : 0;
 }

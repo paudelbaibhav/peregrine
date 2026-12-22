@@ -13,10 +13,13 @@ Browsers allow no sound before the first key or click: that key turns the starte
 | `kit.js` | noise, filters, delays, ringing bodies |
 | `engine.js` | the engine: cylinders, pipes, turbo, intake, limiter, starter, gearbox whine |
 | `ground.js` | tyres on five grounds, sliding, water, the air past the car, scraping; `Hits`: what a crash sounds like, by what it hits |
-| `nature.js` | wind, trees, river, waterfall, nine birds, wings, temple bell, flags, insects, the plane |
+| `nature.js` | wind, trees, river, waterfall, thirteen birds, wings, temple bell, flags, insects, the plane |
+| `life.js` | the market, people, kitchens, tea shops, farm animals, goat bells, the mill, the chorten's bell, cicadas, rapids, falling stones, leaves, fruit, what rushes past |
+| `around.js` | which of those is how near, on which side, and what just happened: read from the map's own plans and the living world |
+| `controls.js` | horn, signal relay, stalks, switches, wipers, handbrake; `readControls` is the one place that knows the cabin's names |
 | `mixer.js` | outside and inside, echo and street, limiter, `MIX` (how loud each part is) |
 | `signals.js` | the car and the place turned into the numbers above. Tyres from `vfxsignals.js`, wind from `wind.js`. Never writes back |
-| `tape.js`, `files/` | real recordings, when there are any (section 5) |
+| `tape.js`, `files/` | real recordings, when there are any (section 6) |
 | `worklet.js`, `sound.js` | the browser side |
 
 `main.js` only makes it, calls `sound.step` after each physics step and `sound.frame` once a picture.
@@ -40,18 +43,39 @@ muffler, tailpipe; air rushing in through the airbox; the block; the turbo.
 - Asphalt: a rush round 800 Hz, about 35 dB more per tenfold speed. Brick: joints 11 cm apart, uneven. Slabs: a knock each 0.8 m, front axle
   then rear. Gravel: separate stones, some on the floor of the car. Sliding: rubber sticks and slips, so it squeals on hard ground and digs on loose.
 - Hits: wall, rail (rings on), stones, trunk, ground (rolling over), pot, basket, wood. Louder and longer with the speed into it.
-- Birds of the Kathmandu valley and Helambu: sparrow, crow, myna, bulbul, pigeon in the city; great barbet, tit in the wood; blue whistling thrush by
-  the river; kite over the mountain. The calls' shapes are ours, not measured. Kites and crows call from birds you see; pigeons' wings clap as they go up.
+- Birds of the Kathmandu valley and Helambu: sparrow, crow, myna, bulbul, pigeon in the city; great barbet, tit, Indian cuckoo ("kafal pakyo"),
+  laughingthrush in the wood; blue whistling thrush by the river; kite over the mountain. The calls' shapes are ours, not measured. Kites and crows call from birds you see; pigeons' wings clap as they go up.
+- **Everything the map has** (Susheel, Dec 22). `around.js` reads the map's own plans, so a stall or a farm that moves takes its sound along:
+
+| Where | What you hear |
+|---|---|
+| City | talk in the street, tea glasses, pans and sizzling, a pressure cooker, a dog in a lane, potters' clay, washing flapping, crows, sparrows, pigeons cooing and clapping up, the temple bell |
+| Market | many voices and a seller's call (sounds of speech, no words), cloth roofs flapping, more as you pass; each fruit as it lands, and as it meets the car |
+| Jungle | cicadas in three choirs that swell and fade, cuckoo, barbet, laughingthrushes, a woodpecker, trunks creaking in wind, trunks rushing by, leaves the car stirs |
+| River | the fall (lumps of water landing, spray only close by), each white rapid where the baked current is rough, the still pond quiet, the car's wash slapping the banks after it, the mill's wheel, its water and its creak |
+| Mountain, pass | wind in the rocks, a few stones coming down a rock face, goats and their bells, the chorten's bell and flags, kites and barbets, the far side of the valley answering the horn and the engine |
+| Farms | hens, a rooster, cattle and a cow bell, a dog, tits and cuckoo |
+| In the air | mynas chatter and egrets croak from the flock you see; roadside birds scold and whirr up; the plane is heard late, from where it was, and drops in pitch |
+
+- Silent on purpose: the airliners (26 to 52 km off), butterflies, clouds, mist. Rolling boulders and rock slides are off in the game.
+- Horn: 415 and 511 Hz, two steel discs [the usual pair, textbook, not measured on this car].
 - Quiet: the summit has few calls and only wind, and now and then everything goes still for 10 to 20 s.
 - Echo: each side of the road sends sound back by what stands there and how far off (`EDGE_SOUND`).
 
 ## 4. Checking without ears
-`node test/sound.mjs` (377 to 400). `node tools/sound/render_drive.mjs out.wav launch` writes a drive as a sound file (scenes in `scenes.mjs`: launch,
+`node test/sound.mjs` (377 to 400, 406 to 413). `node tools/sound/world.mjs out.wav [city market jungle river mill plane summit goats farm temple]` drives
+past each place with the engine low, with the real land and the living world. `node tools/sound/render_drive.mjs out.wav launch` writes a drive as a sound file (scenes in `scenes.mjs`: launch,
 limiter, city, alley, gravel, ford, drift, wall, rail, summit, tour, lap; then `inside`, `rumble`). Look at it as a picture:
 `ffmpeg -i out.wav -lavfi showspectrumpic=s=900x300 out.png`. That picture found most faults: a steady bright line is a note that shouldn't be there.
 **Whether it sounds right, only a person can say.**
 
-## 5. Real recordings (Susheel downloads; the cloud machine can't reach these sites)
+## 5. A new car, a new map
+- **Car:** a `sound` block in its file (section 2). The horn's two notes are `HORN` in `controls.js`.
+- **Map:** nothing to place by hand. `around.js` `makeAround(track, way, land)` takes the map's plans: `pieces` (kind, x, y), `houses`, `washing`, `poles`, `river`.
+  A new kind of thing needs a line there, its reach in `REACH`, and a sound of that name in `life.js` (`BEDS`, `block`, `sample`).
+  Road edges get their echo and crash sound in `EDGE_SOUND`, birds their place in `HABITAT`. Then case 407 finds what starts too suddenly.
+
+## 6. Real recordings (Susheel downloads; the cloud machine can't reach these sites)
 Put a file in `sound/files/` and a line in `list.json`: `[{ "slot": "forest", "file": "forest.ogg", "gain": 1 }]`. Slots: city, forest, river, fall,
 mountain, asphalt, gravel, crash. It plays under the made sound, in its place only, from random spots that fade into each other.
 Trim, level and save as Ogg first (a minute is about 1 MB; the whole download must stay under 350 MB).

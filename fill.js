@@ -7,6 +7,7 @@
 // never breakable and never a surprise wall), on ground flat enough for its stone plinth, out of the river, out of the
 // Himalaya view, out of the city, and a farm about every 400 m of the lap outside the city.
 import { STRETCHES, SETPIECES } from './edges.js';
+import { WORLD, NOWHERE } from './world.js';
 import { inVista, vistas } from './vegplace.js';
 import { makeWaterway } from './waterway.js';
 
@@ -21,7 +22,7 @@ export const FILL_KINDS = {
 };
 // how the village thins out past each gate: a house about every `gap` m at the gate, every `gapFar` m `reach` m out,
 // none past it; on both sides, set back past the fence and the market, some up the hillside
-export const CHAUTARI = { at: [2560, 1540] };
+export const CHAUTARI = { at: WORLD.chautari || [] };
 export const MOUNTAIN_HOUSES = { gap: 150, up: [16, 22, 30, 40, 52], down: [45, 60, 80], spread: 4.0 };
 export const VILLAGE = { gap: 26, gapFar: 120, reach: 420, offsets: [9, 13, 18, 25, 34, 46, 60, 78], hillShare: 0.35 };
 export const FILL_RULES = {
@@ -37,6 +38,7 @@ const hash = (a, b) => { let h = Math.imul(a * 2654435761 + b * 40503, 224682251
 
 // height(x, y): the baked land (above the sea); river: trackmesh.js riverPath(track)
 export function makeFillPlan(track, height, river) {
+  if (track.ground && track.ground.plain) height = track.ground.plain;      // (placed on the land before its hills were carved, which keep clear of every piece: hills.js)
   const P = track.points, n = P.length, R = FILL_RULES, V = vistas(track);
   const pieces = [];
   // spatial hash of the centre line: each point with the larger of its two boundary offsets
@@ -89,7 +91,7 @@ export function makeFillPlan(track, height, river) {
   for (let s0 = 700; s0 < n - 200; s0 += R.every) {
     const i0 = Math.round(s0);
     if (P[i0].section === 'city' || within(i0, STRETCHES.summit)) continue;
-    if (i0 > 620 && i0 < 1190) continue;            // (Dec 21: the village houses and then the jungle hold this stretch)
+    if (WORLD.noFarms.some(([a, z]) => i0 > a && i0 < z)) continue;            // (Dec 21: the village houses and then the jungle hold this stretch)
     const b = bestSpot(i0, 'farmhouse', { ring: 20 }); if (!b) continue;
     const yaw = faceRoad(b), house = add('farmhouse', b.x, b.y, yaw, b.f, { variant: farm % 3, s: i0 });
     farm++;
@@ -108,8 +110,8 @@ export function makeFillPlan(track, height, river) {
     if (hash(farm, 9) < 0.6) around('stack', 7, 13, 3);
   }
   // 2. the river: a tea shop near the ford, a water mill on the bank downstream, a suspension bridge further down
-  const ford = river.ford, fi = P.indexOf(ford) >= 0 ? P.indexOf(ford) : P.reduce((b, q, i) => (Math.hypot(q.x - ford.x, q.y - ford.y) < Math.hypot(P[b].x - ford.x, P[b].y - ford.y) ? i : b), 0);
-  { const b = bestSpot(fi, 'teashop', { offsets: [6, 9, 13, 18], riverMin: 18 }); if (b) add('teashop', b.x, b.y, faceRoad(b), b.f, { s: fi }); }
+  const ford = river.ford, fi = !ford ? -1 : P.indexOf(ford) >= 0 ? P.indexOf(ford) : P.reduce((b, q, i) => (Math.hypot(q.x - ford.x, q.y - ford.y) < Math.hypot(P[b].x - ford.x, P[b].y - ford.y) ? i : b), 0);
+  if (fi >= 0) { const b = bestSpot(fi, 'teashop', { offsets: [6, 9, 13, 18], riverMin: 18 }); if (b) add('teashop', b.x, b.y, faceRoad(b), b.f, { s: fi }); }
   for (const p of rv) {
     if (p.u < 90) continue;
     const k = rv.indexOf(p), a = rv[Math.max(0, k - 1)], c = rv[Math.min(rv.length - 1, k + 1)], tx = c.x - a.x, ty = c.y - a.y, tl = Math.hypot(tx, ty) || 1;
@@ -140,7 +142,7 @@ export function makeFillPlan(track, height, river) {
   // (Dec 21) and the chautari, the porters' rest platform round a big tree: one on the pass, one on the climb out of
   // the river (CHAUTARI.at, m round the lap), the front facing the road
   for (const s0 of CHAUTARI.at) { const c = bestSpot(Math.round(s0), 'chautari', { offsets: [4, 6, 8, 11] }); if (c) add('chautari', c.x, c.y, faceRoad(c), c.f, { s: Math.round(s0), tree: true }); }
-  {
+  if (STRETCHES.summit !== NOWHERE) {
     const [a, z] = STRETCHES.summit; let top = a; for (let i = a; i <= z; i++) if (P[i].h > P[top].h) top = i;
     const c = bestSpot(top, 'chorten', { offsets: [7, 10, 14] }); if (c) add('chorten', c.x, c.y, faceRoad(c), c.f, { s: top });
     const m = bestSpot(Math.max(a, top - 140), 'maniwall', { offsets: [6, 9, 12] }); if (m) add('maniwall', m.x, m.y, m.q.heading, m.f, { s: top - 140 });

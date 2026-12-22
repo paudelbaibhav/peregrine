@@ -397,6 +397,14 @@ Nobody can listen inside a test, so the sound is measured, from the same code th
 398. **Everything at once costs the audio thread under a third of one core**
 399. **It runs in the browser's bare audio thread**, at 44.1 kHz too
 400. **A recording plays only in its place, with no hole where it starts again**
+406. **Everything the map has is heard beside it and not from far off**: every stall, shop, farm, goat shed, mill, shrine and rapid (Susheel, Dec 22: "everything the map has")
+407. **Nothing starts or stops at once** round the whole lap (it found the river heard on the mountain road, 45 m above it, and cut off after ten metres)
+408. **Market fruit is heard landing**, leaves are heard when the car stirs them, trunks and posts as they rush past
+409. **The plane's sound arrives late** and its pitch falls as it goes by
+410. **Each of these sounds is there by itself, and none shouts**
+411. **The horn**: two notes, loud, softer from the seat, and the street answers
+412. **Switches, stalks, the signal's relay and the handbrake** are heard in the seat, not from behind the car
+413. **Every control in the cabin has its sound**, and none sounds at rest
 
 ## The living world: leaves, birds, planes, market, sky (test/envfx.mjs), Dec 22 2026 (numbered from 360)
 Looks only: none of it touches the driving.
@@ -429,3 +437,39 @@ Looks only: none of it touches the driving.
 383. **No two houses alike**, the same on every start and every computer; neighbours sell different things
 384. **Nothing new in the car's way**: goods, shutters and boards stay behind the front of the stone step
 385. **Signs fit the shops and face the street** (until now every shop sign faced into its house and read backwards)
+386. **No flat dark window is left outside the city**: every window and door of the village houses, farms, tea shop and mill is drawn, near and far
+387. **The village houses differ, and somebody lives in each**: no two alike, none with every shutter closed, the same on every start
+
+## The hills and the gravel at the ford (test/hills.mjs), Dec 22 2026 (numbered from 420)
+
+420. **Nothing is carved where a car can come**, or in the river
+421. **No farm, house or set piece had the ground carved from under it**
+422. **The drawn hills have no crack** between fine and coarse
+423. **What stands on the land stands on the drawn land**
+424. **The hills' scrub grows on earth, on the ground, clear of the road**
+425. **Beside the road at the river the wheels stand on the gravel you see** (they floated 25 cm over it)
+426. **In deep water beside the ford the car wades**, no deeper than its sills
+427. **No kerb between road, gravel and river**, only the slope of the bank
+428. **On the ford's approaches the shoulder runs out onto the land**, drawn and driven the same
+
+## Round the game: controls, screens, timed lap (test/controls.mjs), Dec 22 2026 (Susheel: "wrap up everything")
+
+440. **The arrows drive like W A S D**, and keys and a controller work together
+441. **A controller**: triggers and stick as far as they are pressed, nothing at rest, a button counts once, pulling it out pauses the game
+442. **It shakes** with rough road, slides and hits, never at rest, at most ten times a second, and can be switched off
+443. **What the player changes is remembered**, only that, and a blocked or broken storage does no harm
+444. **The first key drives**, and still counts as pressed; Esc stops time, the menu takes the keys, Esc leads back out; the same with a controller
+445. **Every key is on the menu's page** or is a row of its settings
+446. **The timed lap**: the gap to the best lap while driving, a time for each third, the parts add up, an older kept best lap still counts
+447. **Wrong way** shows only when driving nose first against the lap for a moment
+448. **Tyre marks at any frame rate**: unbroken at 60, 20 and 12 frames a second (`test/vfx.mjs`)
+449. **The sun's flare stops at a house** and dims in a tree (`test/worldmap.mjs`); the camera jolts on a tree or a stone as on a wall
+
+## The template: worlds, cars and setups as files (test/template.mjs), Dec 22 2026 (Susheel: "complete template of how to make more worlds tunes and cars")
+
+450. **Every world, car and setup in the lists is sound**: nothing missing, nothing misspelt, the model is there
+451. **Every setup stays within its limits**, drives, and leaves the car itself as it is
+452. **A mistake is said in words**, with where it is, instead of a frozen or black page
+453. **No code names one world's turns or one car's file**
+454. **A car with any number of gears** changes up to its last
+455. **Every world in the list can be driven**: the lap closes and nowhere touches itself, no land in the road, the edges fit, a careful driver gets round (`tools/worlds/check_world.mjs`)

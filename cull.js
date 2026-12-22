@@ -83,10 +83,10 @@ export class Copies {
     return slot;
   }
   makeSlot(max, colour = true) { const A = (k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(k * max), k); a.setUsage(THREE.DynamicDrawUsage); return a; }; return { max, n: 0, key: NaN, version: -1, mat: A(16), col: colour && this.col ? A(3) : null, fade: colour && this.fade ? A(2) : null }; }
-  // the copies in this view (worked out once for all the meshes that share them, and for the two passes that share a view)
+  // the copies in this view (worked out once for all the meshes that share them)
   view(frustum) {
     const key = keyOf(frustum); let s = this.slots.find((q) => q.key === key && q.version === this.version); if (s) return s;
-    if (this.slots.length < 2) this.slots.push(this.makeSlot(this.mat.length / 16)); s = this.slots.shift(); this.slots.push(s);      // (the two views of a frame: the camera's and the reflection's)
+    if (this.slots.length < 3) this.slots.push(this.makeSlot(this.mat.length / 16)); s = this.slots.shift(); this.slots.push(s);      // (the three views of a frame: the corner shade's, the camera's and the reflection's)
     s.key = key; s.version = this.version; return this.into(s, frustum);
   }
 }

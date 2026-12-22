@@ -1,6 +1,6 @@
 // Light checks for the polish lighting (worldmap.js): the sky-light integral the shaders use, and the world height map.
 //   node test/worldmap.mjs
-import { sliceIntegral, buildWorldMap, MAP, ALBEDO } from '../worldmap.js';
+import { sliceIntegral, buildWorldMap, shadeAt, MAP, ALBEDO } from '../worldmap.js';
 
 let fail = 0;
 const check = (ok, what) => { if (!ok) fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}`); };
@@ -46,5 +46,10 @@ const sq = (c) => (c / 255) ** 2;
 check(Math.abs(sq(col(20, 30)[0]) - ALBEDO.road.asphalt[0]) < 0.01, 'the road has its own colour (asphalt)');
 check(Math.abs(sq(col(10, 50)[1]) - ALBEDO.grass[1]) < 0.01, 'land takes its ground colour (grass)');
 
+{ // the sun's flare (ambient.js): stopped by a house, dimmed by a crown, free over them, under the crown and past the map
+  const cx = m.crown.findIndex((c) => c > 20), x = m.minX + (cx % m.nx + 0.5) * m.step, y = m.minY + (Math.floor(cx / m.nx) + 0.5) * m.step, g = m.height[cx], t = m.crown[cx] / 4;
+  const hx = m.height.indexOf(m.height.reduce((a, b) => Math.max(a, b))), ax = m.minX + (hx % m.nx + 0.5) * m.step, ay = m.minY + (Math.floor(hx / m.nx) + 0.5) * m.step;
+  check(shadeAt(m, ax, ay, m.height[hx] - 1) === 1 && shadeAt(m, ax, ay, m.height[hx] + 1) === 0 && shadeAt(m, x, y, g + 0.8 * t) > 0 && shadeAt(m, x, y, g + 0.8 * t) < 1 && shadeAt(m, x, y, g + 0.1 * t) === 0 && shadeAt(m, 1e6, 0, 0) === 0, 'the sun\'s flare stops at a house and dims in a tree');
+}
 console.log(fail ? `${fail} failed` : 'all passed');
 process.exit(fail ? 1 : 0);

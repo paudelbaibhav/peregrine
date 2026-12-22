@@ -91,7 +91,7 @@ function manualShift(car, input) {
   }
   if (input.shiftUp) {
     if (car.gear === 0 && car.vx < -1.5) { say(car, 'Stop first to select 1'); return; }
-    if (car.gear < 6) shiftTo(car, car.gear + 1);
+    if (car.gear < car.spec.gears.length) shiftTo(car, car.gear + 1);
   }
   if (input.shiftDown) {
     const want = car.gear - 1;
@@ -133,12 +133,12 @@ function autoShift(car, input, throttle, dt) {
   const down = 1600 + throttle * spec.redline * 0.2933;                     // pressing hard = kick down (2,200 rpm of reach on a 7,500 rpm engine)
   // only go up if the next gear still pushes as hard (or the limiter is close): no upshift into a weaker gear
   const pushNow = engineTorque(spec, rpm) * gearRatio(spec, car.gear);
-  const rpmNext = car.gear < 6 ? rpm * gearRatio(spec, car.gear + 1) / gearRatio(spec, car.gear) : 0;
-  const pushNext = car.gear < 6 ? engineTorque(spec, rpmNext) * gearRatio(spec, car.gear + 1) : 0;
+  const rpmNext = car.gear < car.spec.gears.length ? rpm * gearRatio(spec, car.gear + 1) / gearRatio(spec, car.gear) : 0;
+  const pushNext = car.gear < car.spec.gears.length ? engineTorque(spec, rpmNext) * gearRatio(spec, car.gear + 1) : 0;
   const worthIt = throttle < 0.95 || pushNext >= pushNow || rpm > spec.redline - 150;
   const nearLimiter = rpm > spec.redline - 300;
   const mayUp = car.sinceShift > 0.8 && (!(car.liftHold > 0) || nearLimiter);
-  if (rpm > up && car.gear < 6 && worthIt && mayUp) { shiftTo(car, car.gear + 1); car.sinceShift = 0; }
+  if (rpm > up && car.gear < car.spec.gears.length && worthIt && mayUp) { shiftTo(car, car.gear + 1); car.sinceShift = 0; }
   else if (rpm < down && car.gear > 1 && rpm * gearRatio(spec, car.gear - 1) / gearRatio(spec, car.gear) < spec.redline - 400) { shiftTo(car, car.gear - 1); car.sinceShift = 0; }
 }
 

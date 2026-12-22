@@ -54,13 +54,14 @@ everything up to the combined crash and effects build).
 - **Reset:** R puts the car 10 m back, drive at once, 2 s see-through ghost.
 - **Punishment:** time only, no damage.
 ### HUD
-- Mini map, curve signs, fps counter.
+- Since Dec 22 a round meter in the corner (none in first person, where the car's own are), the mini map (N), curve signs; the frame rate and what the car is doing in words only on 0.
+- Start screen (any key drives), pause and settings on Esc, everything remembered, a controller with shaking, the arrows as well as W A S D (`ui/`).
 ### Timed lap
-- Enter starts it, 3-2-1 countdown, best lap always shown.
+- Enter starts it, 3-2-1 countdown, the gap to the best lap while driving, a time for each third, a result, a wrong-way sign.
 
 ### Sound
 - Made while you drive, no recordings: the Sabre's engine from its own firing, five grounds, sliding, crashes by what is hit, river, wind,
-  birds, bell, echo off houses and rock. U off / on, - and = volume. [SOUND_NOTES.md](../SOUND_NOTES.md)
+  birds, bell, echo off houses and rock; since Dec 22 also the market, farms, jungle, mill, rapids, fruit, leaves, plane and the horn. U off / on, - and = volume. [SOUND_NOTES.md](../SOUND_NOTES.md)
 
 ## 4. Effects
 ### Car effects
@@ -100,7 +101,7 @@ steps in this order on a new track and it comes out right the first time. Everyt
 3. **Shape the land after the plan** (tools/edges/shape_land.mjs): raise behind walls (the hill keeps climbing,
    capped at 38 m), cut valley drops behind rails starting 3.5 m past the deepest boundary within 10 m and never under
    the drawn shoulder, ditches kept clear of the shoulder, a final guard that puts back anything in front of a
-   boundary. Then always re-run, in order: shape_land, tools/water/paint_water_ground.mjs, tools/fill/make_fields.mjs.
+   boundary. Then always re-run it all: `node tools/edges/make_land.mjs`.
 4. **Rock walls as their own mesh** (rockwall.js): noise-displaced strata, joints and blocks, leaning back, the top
    rounding into the hill, ends sinking into the land. Never a swept box profile.
 5. **Ground colour by the land's own rules** (terrain.js): height above the valley floor, sun-facing (south) dry

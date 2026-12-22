@@ -2,13 +2,14 @@
 // audio thread what the car and the world are doing once a frame, and keeps the volume. Nothing is downloaded but this
 // code: every sound is made while you drive (SOUND_NOTES.md). A car's own voice is its file's `sound`.
 import { makePlaces, makeHearing, hearStep, hear } from './signals.js';
+import { makeAround } from './around.js';
 
 const KEY = 'peregrine.sound';
 // a car's voice: its own `sound`, with the revs its physics runs to
 export const voiceOf = (spec) => ({ idle: spec.idleRpm, redline: spec.redline, ...structuredClone(spec.sound || {}) });
-// world(): { cam: { x, y, z, yaw }, inside, wind, birds, pigeons, strings, planes, onRails }; note(text): a word on the screen
-export function createSound({ car, spec, track, state, way = null, world, note = () => {}, params = new URLSearchParams() }) {
-  const places = makePlaces(track, way), ears = makeHearing(spec), voice = voiceOf(spec);
+// world(): what signals.js hear() calls env; land: what stands along the lap (around.js makeAround); note(text): a word on the screen
+export function createSound({ car, spec, track, state, way = null, land = {}, world, note = () => {}, params = new URLSearchParams() }) {
+  const places = makePlaces(track, way), around = makeAround(track, way, land), ears = makeHearing(spec), voice = { ...voiceOf(spec), seed: Math.floor(Math.random() * 1e6) };      // (seed: other birds, other voices, every time you play)
   if (params.get('rumble') === 'on' && voice.rumble) voice.cylinders = voice.cylinders.map((c, i) => ({ ...c, pipe: voice.rumble[i] }));
   let volume = 0.9, muted = false;
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { volume = Math.max(0, Math.min(1, +s.volume)); muted = !!s.muted; } } catch (e) { /* storage blocked */ }
@@ -46,7 +47,7 @@ export function createSound({ car, spec, track, state, way = null, world, note =
   return {
     step(dt) { hearStep(ears, car, state, dt); },                       // after each physics step
     frame(input, dt) {                                                  // once a picture
-      const p = hear(ears, car, state, input || {}, { track, places, ...world() }, Math.max(1e-3, dt));
+      const p = hear(ears, car, state, input || {}, { track, places, around, ...world() }, Math.max(1e-3, dt));
       if (!node) return;
       p.volume = volume * volume; p.on = muted ? 0 : 1;
       node.port.postMessage(p);

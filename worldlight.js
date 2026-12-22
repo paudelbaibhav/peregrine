@@ -338,6 +338,9 @@ void main() {
   float nearCrowns = skyVis( P, 2.0, 1.5, 6, uTrees );
   float under = 1.0 - 0.7 * smoothstep( 1.0, 3.0, C( xz ) * uTrees );   // right under a crown: most of the sky is leaves
   float crowns = clamp( nearCrowns / max( nearOpen, 1e-3 ), 0.0, 1.0 ) * under;
+  // (Dec 22) on a hillside light comes in under the crowns from the open valley side: never the near-black of a flat forest floor
+  vec2 sl = vec2( H( xz + vec2( 4.0, 0.0 ) ) - H( xz - vec2( 4.0, 0.0 ) ), H( xz + vec2( 0.0, 4.0 ) ) - H( xz - vec2( 0.0, 4.0 ) ) ) / 8.0;
+  crowns = max( crowns, 0.38 * smoothstep( 0.2, 0.55, length( sl ) ) );
   gl_FragColor = vec4( sun, far, crowns, nearOpen );
 }`;
 // the light each 4 m spot throws back (radiance): land lit by the sun and the sky it sees, walls of houses (seen from
