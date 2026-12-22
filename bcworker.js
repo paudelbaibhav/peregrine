@@ -3,6 +3,8 @@
 // In, either   { id, rgba (Uint8Array, transferred), size, format: 'bc3' | 'bc5' }              out: { id, mips: [Uint8Array, ...] }
 // or           { id, url, size, format, half, key }: fetches and unpacks the picture here too    out: { id, mips, half: [...] or null, from }
 //   half: also the third and fourth channel (height, AO) at half size, as bc5
+//   cut: a second picture whose brightness is the first one's cut-out. In one file a canvas would turn the colour of every empty point
+//     black (it multiplies colour by alpha), and leaves seen from afar would get dark rims
 //   key: where the finished work is kept in the browser's own store (Cache Storage), so the next start only reads it back
 import { encodeBC3, encodeBC5, halve, joinMips, splitMips } from './bcpack.js';
 
@@ -29,10 +31,12 @@ function halfTwo(rgba, size) {
   }
   return out;
 }
-async function fromUrl({ url, size, format, half, key }) {
+async function fromUrl({ url, size, format, half, key, cut = null }) {
   let store = null; if (key) try { store = await caches.open(STORE); const hit = await store.match(key); if (hit) return { ...splitMips(new Uint8Array(await hit.arrayBuffer())), from: 'store' }; } catch { store = null; }
   const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  const rgba = await pixels(await r.blob(), size), out = { half: half ? pack(halfTwo(rgba, size), size >> 1, encodeBC5) : null, mips: pack(rgba, size, format === 'bc3' ? encodeBC3 : encodeBC5) };
+  const rgba = await pixels(await r.blob(), size);
+  if (cut) { const c = await fetch(cut); if (!c.ok) throw new Error(`${cut}: ${c.status}`); const a = await pixels(await c.blob(), size); for (let i = 0; i < a.length; i += 4) rgba[i + 3] = a[i]; }
+  const out = { half: half ? pack(halfTwo(rgba, size), size >> 1, encodeBC5) : null, mips: pack(rgba, size, format === 'bc3' ? encodeBC3 : encodeBC5) };
   if (store) try { await store.delete(key, { ignoreSearch: true }); await store.put(key, new Response(joinMips(out))); } catch { /* full, or a private window: worked out again next time */ }
   return { ...out, from: 'new' };
 }

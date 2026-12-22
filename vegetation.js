@@ -1,14 +1,15 @@
 // Layer 4: trees, drawn only round the car (his rule: make plants only where the player sees them).
 //
-// Each tree kind was made in Blender by Infinigen and cut down for the browser (tools/vegetation/bake_tree.py):
-// a light trunk and leaf cards (about 9k triangles) for trees close by, and 8 pictures of the full tree from
-// round about (an "imposter") for trees far away, drawn as one flat card turned to face the camera.
+// Each tree was grown for the browser (tools/vegetation/trees2, Dec 22: "make the trees look real close up"): a stem with limbs and
+// twigs, and leafy branch ends, pictures of a hundred modelled leaves each, at three levels; and 8 pictures of the full tree
+// from round about (an "imposter") for trees far away, drawn as one flat card turned to face the camera.
 // Where trees stand comes from vegplace.js, cell by cell, only for cells near the car; which cells are worked out
 // when, and which tree is drawn how, comes from vegstream.js (the Dec 20 loading fix).
 //   0 .. NEAR m               full trees, instanced; those within SHADOW_R cast shadows; skipped out of view
 //   crossing NEAR             card and full tree dissolve into each other over a third of a second (a screen dither), so nothing pops
 //   NEAR .. FAR m             imposter cards, instanced, no shadows, thinning out over the last FAR_FADE metres
 import * as THREE from 'three';
+import { WORLD } from './world.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { roadIndex, splatSampler, vistas } from './vegplace.js';
 import { createStream, NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R, SHADOW_R } from './vegstream.js';
@@ -17,6 +18,7 @@ import { readPNG, inflateBrowser } from './pngread.js';
 import { LOOK } from './light.js';
 import { makeGrass } from './grass.js';
 import { keepLeaves } from './leafcut.js';
+import { packedPictures } from './texarray.js';
 import { Copies, showCopies, shadowCopies, meshCopies } from './cull.js';
 
 export { NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R };
@@ -53,7 +55,7 @@ function addDither(sh, card) {
     // leaves: each card flutters on its own (phase from where it hangs), branches nod slower, more at the crown's rim
     { float pgPh = dot(transformed, vec3(3.1, 2.3, 2.7)) + dot(pgRoot.xz, vec2(0.37, 0.53));
       float pgRim = clamp(length(transformed.xz) * pgS / 3.0, 0.3, 1.4), pgUp = clamp(transformed.y * pgS / 5.0, 0.2, 1.0);
-      vec3 fl = vec3(sin(pgWindT * 9.0 + pgPh), 0.6 * sin(pgWindT * 11.0 + pgPh * 1.3), cos(pgWindT * 7.7 + pgPh * 0.7)) * 0.07
+      vec3 fl = vec3(sin(pgWindT * 9.0 + pgPh), 0.6 * sin(pgWindT * 11.0 + pgPh * 1.3), cos(pgWindT * 7.7 + pgPh * 0.7)) * 0.03
               + vec3(sin(pgWindT * 2.6 + pgPh * 0.21), 0.0, cos(pgWindT * 2.2 + pgPh * 0.17)) * 0.12;
       transformed += fl * pgRim * pgUp / max(pgS, 0.2); }
     #endif
@@ -86,43 +88,89 @@ async function pixelsOf(url) {
 }
 
 
-// Leaves are thin: looking towards the sun, light comes through them, yellow-green, instead of the crown going
-// dark and taking the blue of the sky (the tree eye caught backlit trees reading blue). Added after the lights.
-const LEAF_THROUGH = 0.45;
-const SUN_GLOW = LOOK.haze.sunGlow;   // hazeSunColor carries this factor; divided out to get the sun's own colour
-function addLeafLight(sh) {
-  // a card's back face keeps the card's own normal (three.js flips it for double-sided materials, which turned
-  // every leaf card seen from behind dark)
-  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); nonPerturbedNormal = normal;   // both sides of a card lit alike (no flip for the back face)');
-  // leaves are matte: looking toward the sun at a glancing angle, three.js' sky reflection turned the crowns white
-  // like frost, so the mirror part of the sky light is dropped and the sun's sheen kept small
-  sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>',
-    '#include <lights_fragment_end>\n  reflectedLight.indirectSpecular *= 0.0; reflectedLight.directSpecular *= 0.3;');
-  // the sun's direction and colour come from the haze uniforms (light.js), which every material here has
-  sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
-  #ifdef USE_FOG
+// How leaves take light (Dec 22, "make the trees look real close up"). Each leafy branch end is a picture of real, modelled leaves
+// with a second picture of which way every one of them faces (tools/vegetation/trees2), so each catches the light on its own:
+//   the side of a leaf you see is lit straight, or, with the sun behind it, glows yellow-green with the light that comes through.
+//   Both are inside the sun's own sum, so a leaf in another's shadow doesn't glow (before, every leaf toward the sun did);
+//   _AO is how much open sky that spot of the crown sees through all its other leaves (grow.py): the inside is dark, the rim light;
+//   the crown's round shape stays under it (the bent normal of grow.py), so a tree still has a sunny and a shady side.
+// (whole: a far card is a whole tree, and little light comes through a whole crown, none through its stem: wood is redder than it is green)
+const LEAF = { through: 0.42, round: 0.9, gloss: 0.45, inner: 0.45, whole: '( 1.05 * smoothstep( 0.0, 0.14, 1.0 - material.diffuseColor.r / max( material.diffuseColor.g, 1e-4 ) ) )' };
+const LEAF_PARS = /* glsl */`
+varying float vPgAO; vec3 pgSide = vec3( 0.0, 0.0, 1.0 ); float pgOpen = 1.0; float pgMany = 0.0;     // (pgMany: this point of the picture is many leaves, facing both ways: a branch end far off must not light up or go dark as one big leaf)
+void pgLeafDirect( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+  float side = dot( pgSide, directLight.direction );
+  IncidentLight l = directLight; l.color *= mix( 1.0, smoothstep( 0.0, 0.55, pgOpen ), ${LEAF.inner.toFixed(2)} );
+  vec3 through = l.color * mix( smoothstep( -0.15, 0.85, -side ), 0.38, pgMany ) * ( 1.0 + 0.9 * pow( saturate( - dot( geometryViewDir, l.direction ) ), 4.0 ) );
+  l.color *= mix( mix( 0.38, 1.0, smoothstep( -0.35, 0.25, side ) ), 0.86, pgMany );
+  RE_Direct_Physical( l, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  reflectedLight.directDiffuse += through * material.diffuseColor * vec3( 1.06, 1.12, 0.42 ) * ${LEAF.through.toFixed(2)} * RECIPROCAL_PI * PG_WHOLE;
+}
+#undef RE_Direct
+#define RE_Direct pgLeafDirect`;
+const AO_PARS = 'attribute float _ao;\nvarying float vPgAO;';
+function addLeafLight(sh, card = false) {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + (card ? 'varying float vPgAO;' : AO_PARS)).replace('#include <begin_vertex>', `#include <begin_vertex>\n  vPgAO = ${card ? '0.65' : '_ao'};`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n#define PG_WHOLE ' + (card ? LEAF.whole : '1.0') + '\n' + LEAF_PARS);
+  // T, B: the picture's own right and up on this card; Ng: the card's side toward the eye
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', `
+  float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;
+  vec3 normal = normalize( vNormal ), nonPerturbedNormal = normal;
   {
-    vec3 pgRay = normalize(vHazeWorld - cameraPosition);
-    float pgBack = pow(clamp(dot(pgRay, hazeSunDir), 0.0, 1.0), 3.0);
-    outgoingLight += diffuseColor.rgb * vec3(1.0, 1.0, 0.75) * (hazeSunColor / ${SUN_GLOW.toFixed(3)}) * pgBack * ${LEAF_THROUGH.toFixed(2)} / 3.14159;
-  }
-  #endif
-  #include <opaque_fragment>`);
+    vec3 q0 = dFdx( - vViewPosition ), q1 = dFdy( - vViewPosition ), Ng = normalize( cross( q0, q1 ) ); vec2 s0 = dFdx( vNormalMapUv ), s1 = dFdy( vNormalMapUv );
+    vec3 a = cross( q1, Ng ), b = cross( Ng, q0 ), T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float k = 1.0 / sqrt( max( max( dot( T, T ), dot( B, B ) ), 1e-20 ) );
+    vec3 m; m.xy = texture2D( normalMap, vNormalMapUv ).xy * 2.0 - 1.0; m.z = sqrt( max( 0.0, 1.0 - dot( m.xy, m.xy ) ) );
+    vec3 lean = ( T * m.x + B * m.y ) * k * ${card ? '1.0' : 'faceDirection'};
+    pgSide = normalize( lean + Ng * max( m.z, 0.15 ) ); pgOpen = vPgAO;
+    { vec2 px = vec2( textureSize( normalMap, 0 ) ), g0 = s0 * px, g1 = s1 * px; pgMany = smoothstep( 1.0, 3.4, 0.5 * log2( max( max( dot( g0, g0 ), dot( g1, g1 ) ), 1e-6 ) ) ) * ${card ? '0.0' : '1.0'}; }
+    normal = normalize( normal * ${LEAF.round.toFixed(2)} + lean ); nonPerturbedNormal = normal;
+  }`).replace('#include <normal_fragment_maps>', '');
+  // the sun reaches less of the leaves deep in the crown than the rough shadow model lets through; a far card holds its crown's own shade as one figure,
+  // measured against the level before it, so a tree keeps its brightness when it turns into a card
+  // matte seen flat, a little waxy where the light glances; no sky mirror (it turned the crowns white like frost)
+  sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  reflectedLight.indirectSpecular *= 0.12 * pgOpen; reflectedLight.directSpecular *= ${card ? '0.0' : LEAF.gloss.toFixed(2) + ' * ( 1.0 - 0.88 * pgMany )'} * pgOpen; reflectedLight.indirectDiffuse *= 0.52 + 0.72 * pgOpen; reflectedLight.directDiffuse *= ${card ? '0.86' : '0.45 + 0.75 * smoothstep( 0.08, 0.55, pgOpen )'};`);
+}
+// Bark: two pictures made to repeat (trees2/bark.py), the crown's shade (_AO), and what grows on it: moss low down and on the
+// north side, pale lichen in patches; every tree a little lighter or darker than the next.
+function addBark(sh) {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + AO_PARS + '\nvarying vec3 vPgAt; varying vec3 vPgOut; varying float vPgTone;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+  vPgAO = _ao; vPgAt = position; vPgOut = objectNormal; vPgTone = 1.0;
+  #ifdef USE_INSTANCING
+  { mat3 r = mat3( instanceMatrix ); float s = length( r[0] ); vPgAt = position * s + instanceMatrix[3].xyz * 0.37; vPgAt.y = position.y * s; vPgOut = r * objectNormal / s; vPgTone = 0.82 + 0.36 * fract( sin( dot( instanceMatrix[3].xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+  #endif`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying float vPgAO; varying vec3 vPgAt; varying vec3 vPgOut; varying float vPgTone;
+float pgH( vec3 p ) { return fract( sin( dot( p, vec3( 17.1, 113.5, 41.7 ) ) ) * 43758.5453 ); }
+float pgN( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( mix( pgH( i ), pgH( i + vec3( 1, 0, 0 ) ), f.x ), mix( pgH( i + vec3( 0, 1, 0 ) ), pgH( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( pgH( i + vec3( 0, 0, 1 ) ), pgH( i + vec3( 1, 0, 1 ) ), f.x ), mix( pgH( i + vec3( 0, 1, 1 ) ), pgH( i + vec3( 1 ) ), f.x ), f.y ), f.z ); }`)
+    .replace('#include <map_fragment>', `#include <map_fragment>
+  { float n = pgN( vPgAt * 3.1 ) * 0.65 + pgN( vPgAt * 11.0 ) * 0.35, lum = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
+    diffuseColor.rgb *= vPgTone;
+    float moss = smoothstep( 0.42, 0.62, n + 0.20 * clamp( - vPgOut.z, 0.0, 1.0 ) + 0.26 * exp( - max( vPgAt.y, 0.0 ) * 0.9 ) - 0.20 ) * 0.75;
+    float lichen = smoothstep( 0.62, 0.74, pgN( vPgAt * 6.3 + 7.0 ) * 0.7 + pgN( vPgAt * 23.0 ) * 0.3 ) * 0.32;
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.24, 0.25, 0.20 ) * ( 0.5 + 2.4 * lum ), lichen );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.052, 0.072, 0.022 ) * ( 0.5 + 4.5 * lum ), moss ); }`)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  reflectedLight.indirectDiffuse *= 0.6 + 0.6 * vPgAO; reflectedLight.indirectSpecular *= 0.3 * vPgAO; reflectedLight.directDiffuse *= 0.6 + 0.4 * vPgAO; reflectedLight.directSpecular *= 0.6 * vPgAO;`)
+    .replace('#include <normal_fragment_maps>', `{ vec3 mapN; mapN.xy = ( texture2D( normalMap, vNormalMapUv ).xy * 2.0 - 1.0 ) * normalScale; mapN.z = sqrt( max( 0.05, 1.0 - dot( mapN.xy, mapN.xy ) ) ); normal = normalize( tbn * mapN ); }`);
 }
 
 // A flat card that turns round its own upright axis to face the camera and shows the picture of the tree
 // taken from the side the camera is on (8 pictures, one every 45 degrees).
-function imposterMaterial(tex, views, tint = [1, 1, 1], k) {
-  const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
+function imposterMaterial([tex, nrm], views, tint = [1, 1, 1], k, row = 0, rows = 8) {
+  const m = new THREE.MeshStandardMaterial({ map: tex, normalMap: nrm, alphaTest: 0.5, roughness: 0.6, metalness: 0, side: THREE.DoubleSide });
   m.color.setRGB(...tint);
   m.onBeforeCompile = (sh) => {
     THREE.Material.prototype.onBeforeCompile.call(m, sh);     // keeps the haze (light.js) on these cards
-    addLeafLight(sh);
-    keepLeaves(sh, k);
+    addLeafLight(sh, true);
+    keepLeaves(sh, k, 0.6);
     addDither(sh, true);
-    sh.uniforms.pgViews = { value: views };
+    sh.uniforms.pgViews = { value: views }; sh.uniforms.pgRow = { value: new THREE.Vector2(1 - (row + 1) / rows, 1 / rows) };
+    // (a small copy of the picture must not read the row above or below: that far off, one point of it is as tall as the gap)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>');
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float pgViews;')
+      .replace('#include <common>', '#include <common>\nuniform float pgViews; uniform vec2 pgRow;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
   vec3 pgC = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   vec3 pgToCam = cameraPosition - pgC; vec2 t = normalize(pgToCam.xz + 1e-5);
@@ -131,7 +179,10 @@ function imposterMaterial(tex, views, tint = [1, 1, 1], k) {
   float a = atan(t.x, t.y) - pgYaw;
   float idx = mod(floor(a / (6.2831853 / pgViews) + 0.5), pgViews);
   #ifdef USE_MAP
-  vMapUv = vec2((idx + uv.x) / pgViews, uv.y);
+  vMapUv = vec2((idx + uv.x) / pgViews, pgRow.x + pgRow.y * uv.y);
+  #endif
+  #ifdef USE_NORMALMAP
+  vNormalMapUv = vMapUv;
   #endif`)
       .replace('#include <beginnormal_vertex>', `vec3 objectNormal = vec3(0.0, 1.0, 0.0);`)
       .replace('#include <project_vertex>', `
@@ -148,60 +199,47 @@ function imposterMaterial(tex, views, tint = [1, 1, 1], k) {
   return m;
 }
 
-export async function loadVegetation({ scene, camera, track, baked, inHouse = null, dir = './vegetation/' }) {
+export async function loadVegetation({ scene, camera, renderer = null, track, baked, inHouse = null, dir = './vegetation/' }) {
   let man;
   try { const r = await fetch(dir + 'trees.json'); if (!r.ok) return null; man = await r.json(); } catch { return null; }
   const S = baked.meta.splat;
-  const [pa, pb] = await Promise.all(S.files.map((f) => pixelsOf('./terrain/' + f)));
+  const [pa, pb] = await Promise.all(S.files.map((f) => pixelsOf(WORLD.files.land + f)));
   const world = { heightAt: baked.heightAt, road: roadIndex(track), track, ground: splatSampler(baked.meta, pa, pb, baked.ground), vistas: vistas(track), variants: {}, inHouse };
   // layer 4b: grass round the camera (grass.js); ?grass=off hides it
   let grass = null;
   if (new URLSearchParams(globalThis.location?.search || '').get('grass') !== 'off') {
-    const near = new Float32Array(await (await fetch('./terrain/' + baked.meta.near.file)).arrayBuffer());
+    const near = new Float32Array(await (await fetch(WORLD.files.land + baked.meta.near.file)).arrayBuffer());
     grass = await makeGrass({ scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, splatA: pa, splatB: pb, maps: baked.material && baked.material.userData.uniforms, road: world.road, ground: baked.ground, cover: world.ground, dir });
   }
-  const loader = new GLTFLoader(), texLoader = new THREE.TextureLoader();
+  const loader = new GLTFLoader();
   // every tree file at once (they used to load one after another), kept in the list's order
   const rocksOn = new URLSearchParams(globalThis.location?.search || '').get('rocks') !== 'off';   // ?rocks=off: no stones (the stone eye compares)
-  const [treeFiles, rman] = await Promise.all([
-    Promise.all(man.variants.map((v) => Promise.all([loader.loadAsync(dir + (v.lod || v.glb)), texLoader.loadAsync(dir + v.imposter)]))),
+  const PIC = man.pictures, pics = Object.keys(PIC);     // (all trees share four pairs of pictures: leaves, two barks, the far cards)
+  const [treeFiles, tex, rman] = await Promise.all([
+    Promise.all(man.variants.map((v) => loader.loadAsync(dir + v.glb))),
+    packedPictures(pics.flatMap((n) => [{ url: `${dir}${n}_col.webp`, colour: true, ...PIC[n], cut: PIC[n].cut ? `${dir}${n}_cut.webp` : null }, { url: `${dir}${n}_nrm.webp`, ...PIC[n], cut: null }]), renderer, 'trees').then((L) => Object.fromEntries(pics.map((n, i) => [n, [L[2 * i], L[2 * i + 1]]]))),
     rocksOn ? fetch(dir + 'rocks.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null,
   ]);
   const rockFiles = rman ? Promise.all(rman.variants.map((v) => loader.loadAsync(dir + v.glb))) : null;   // the stones load while the trees are set up
   const kinds = [], bufs = [];
   man.variants.forEach((v, g) => {
-    const [gltf, imp] = treeFiles[g];
-    imp.colorSpace = THREE.SRGBColorSpace; imp.anisotropy = 4;
-    // three detail levels (tools/vegetation/bake_lods.mjs), one material per part; the first two cast shadows (within vegstream.js SHADOW_R)
+    const gltf = treeFiles[g], tint = v.tint || [1, 1, 1];
+    // three detail levels (tools/vegetation/trees2/grow.py), one material per part; the first two cast shadows (within vegstream.js SHADOW_R)
     const band = (n, shadow, label) => ({ n, shadow, label, mat: new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16),
       col: new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3), fade: new THREE.InstancedBufferAttribute(new Float32Array(2 * n), 2), meshes: [], plain: [], box: new THREE.Box3() });
     const bands = { full: band(MAXN.full, true, ''), half: band(MAXN.half, true, '-mid'), low: band(MAXN.low, false, '-low') }, list = Object.values(bands), crown = new THREE.Vector3();
-    const parts = []; gltf.scene.traverse((o) => { if (o.isMesh) parts.push(o); }); parts.sort((a, b) => (a.name < b.name ? -1 : 1));      // (level 0 first: its crown's middle serves them all)
+    const parts = []; gltf.scene.traverse((o) => { if (o.isMesh) parts.push(o); }); parts.sort((a, b) => (a.name < b.name ? -1 : 1));
+    const shade = parts.splice(parts.findIndex((o) => /shade/.test(o.name)), 1)[0].geometry;      // the few leafy ends that throw the shadow (grow.py): one card each, flipped as below
+    { const U = shade.attributes.uv; for (let i = 0; i < U.count; i++) U.setY(i, 1 - U.getY(i)); }
+    const leafMat = new THREE.MeshStandardMaterial({ name: v.id + '_leaves', map: tex.leaves[0], normalMap: tex.leaves[1], alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.55, metalness: 0 }); leafMat.color.setRGB(...tint);
+    leafMat.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(leafMat, sh); addLeafLight(sh); keepLeaves(sh, v.leafK, 1); sh.fragmentShader = '#define PG_FACING\n' + sh.fragmentShader; sh.vertexShader = '#define PG_LEAF\n' + sh.vertexShader; addDither(sh, false); };
+    leafMat.customProgramCacheKey = () => 'pg-leaf-dither';
+    const bark = tex['bark_' + v.bark], barkMat = new THREE.MeshStandardMaterial({ name: v.id + '_bark', map: bark[0], normalMap: bark[1], roughness: 0.9, metalness: 0 }); barkMat.color.setRGB(...(v.barkTint || [1, 1, 1]));
+    barkMat.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(barkMat, sh); addBark(sh); addDither(sh, false); };
+    barkMat.customProgramCacheKey = () => 'pg-trunk-dither';
     parts.forEach((o) => {
-      const level = +(/_(\d)$/.exec(o.name) || [0, 0])[1];
-      const leaf = /leaves/.test(o.name) || o.material.alphaTest > 0 || o.material.transparent;
-      const m = o.material;
-      if (leaf) {
-        // (Dec 22: the tree files mark their leaves see-through, so three.js' loader turned their depth off, and every
-        // cloud, drawn later, landed on top of the leaves: the "clouds in front of trees")
-        m.alphaTest = 0.5; m.transparent = false; m.depthWrite = true; m.side = THREE.DoubleSide; m.color.setRGB(...(v.tint || [1, 1, 1]));
-        m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addLeafLight(sh); keepLeaves(sh, v.leafK); sh.vertexShader = '#define PG_LEAF\n' + sh.vertexShader; addDither(sh, false); };
-        m.customProgramCacheKey = () => 'pg-leaf-dither';
-      } else {
-        m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); addDither(sh, false); };
-        m.customProgramCacheKey = () => 'pg-trunk-dither';
-      }
-      m.roughness = 0.85; m.metalness = 0;
-      o.updateWorldMatrix(true, false);
-      const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
-      if (leaf) {
-        // leaf cards lit as one round crown: each card's normal points out from the crown's middle (a common
-        // trick for card foliage), so the sun side is bright and the far side darker instead of every card flat
-        if (level === 0) { geo.computeBoundingBox(); geo.boundingBox.getCenter(crown); } const c = crown;
-        const P = geo.attributes.position, N = geo.attributes.normal, t = new THREE.Vector3();
-        for (let i = 0; i < P.count; i++) { t.set(P.getX(i) - c.x, (P.getY(i) - c.y) * 0.8 + 0.3, P.getZ(i) - c.z).normalize(); N.setXYZ(i, t.x, t.y, t.z); }
-        N.needsUpdate = true;
-      }
+      const level = +(/_(\d)$/.exec(o.name) || [0, 0])[1], leaf = /leaves/.test(o.name), m = leaf ? leafMat : barkMat, geo = o.geometry;
+      const U = geo.attributes.uv; for (let i = 0; i < U.count; i++) U.setY(i, 1 - U.getY(i));       // (packed pictures run upward)
       { const b = list[level];
         const im = new THREE.InstancedMesh(withFade(geo, b.n, b.fade), m, b.n);
         im.instanceMatrix = b.mat; if (leaf) im.instanceColor = b.col;   // all parts of a tree share one matrix (one upload)
@@ -211,17 +249,17 @@ export async function loadVegetation({ scene, camera, track, baked, inHouse = nu
         scene.add(im); b.meshes.push(im);
       }
     });
-    // each view gets the copies in it (cull.js). A tree throws its shadow from a lighter level than it shows: fewer, larger
-    // leaf cards hide as much of the sun (bake_lods.mjs), and a shadow is soft. The first two levels throw the same shadow, so
-    // it doesn't change as a tree comes near; the second map, far off, takes the lightest
+    // each view gets the copies in it (cull.js). A tree throws its shadow from a model of its own, the same at every level, so the
+    // shadow doesn't change as a tree comes near: a few leafy ends that stop as much sun as a whole crown should, with gaps for
+    // the spots of light on the road; the stem from the level shown, or the lightest one in the second map, far off
     list.forEach((b, l) => {
       b.copies = new Copies({ mat: b.mat.array, col: b.col.array, fade: b.fade.array, ball: b.box.getBoundingSphere(new THREE.Sphere()), room: 0.8 });
       showCopies(b.copies, b.meshes);
-      const leaves = (p) => p[2], own = b.plain.filter((p) => !leaves(p)), light = list[Math.max(1, l)].plain.filter(leaves);     // (a trunk near by throws its own)
-      if (b.shadow) shadowCopies(b.copies, [...light, ...own], { far: list[2].plain, second: 20, reach: SHADOW_R, scene, camera, name: 'tree-' + v.id + '-shadow' });
+      const stem = (L) => L.plain.filter((p) => !p[2]), leaves = [shade, leafMat];
+      if (b.shadow) shadowCopies(b.copies, [leaves, ...stem(list[Math.max(1, l)])], { far: [leaves, ...stem(list[2])], second: 20, reach: SHADOW_R, scene, camera, name: 'tree-' + v.id + '-shadow' });
     });
-    const card = new THREE.PlaneGeometry(v.side, v.side); card.translate(0, v.centerZ, 0);
-    const cardMat = imposterMaterial(imp, v.views, v.tint, v.cardK);
+    const card = new THREE.PlaneGeometry(v.side, v.side);  card.translate(0, v.centerZ, 0);
+    const cardMat = imposterMaterial(tex.cards, v.views, tint, v.cardK, g);
     const makeCards = (n, name) => {
       const im = new THREE.InstancedMesh(withFade(card, n), cardMat, n);
       im.setColorAt(0, new THREE.Color(1, 1, 1));

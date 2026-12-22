@@ -17,8 +17,14 @@ const CUT = /* glsl */`
   vec2 lcT = vMapUv * vec2( textureSize( map, 0 ) ), lcX = dFdx( lcT ), lcY = dFdy( lcT );
   float lcMip = max( 0.0, 0.5 * log2( max( max( dot( lcX, lcX ), dot( lcY, lcY ) ), 1e-8 ) ) );
   diffuseColor.a *= 1.0 + lcMip * leafK;
+  #ifdef PG_FACING
+  // a leafy branch end seen along its edge is only streaks: it fades out, and the one that crosses it takes over
+  { vec3 e = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ); diffuseColor.a *= smoothstep( 0.10, 0.40, abs( dot( e, normalize( vViewPosition ) ) ) ); }
+  #endif
   #ifdef ALPHA_TO_COVERAGE
-  diffuseColor.a = clamp( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 1e-4 ) + 0.5, 0.0, 1.0 );
+  { float sharp = clamp( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 1e-4 ) + 0.5, 0.0, 1.0 );
+    // a small copy of a picture full of gaps: a point of it that is 70 % leaf covers 70 % of the pixel, instead of all of it
+    diffuseColor.a = mix( sharp, clamp( diffuseColor.a, 0.0, 1.0 ), leafSoft * smoothstep( 0.5, 2.5, lcMip ) ); }
   if ( diffuseColor.a <= 0.0 ) discard;
   #else
   if ( diffuseColor.a < alphaTest ) discard;
@@ -27,9 +33,10 @@ const CUT = /* glsl */`
 #endif`;
 
 // call from a material's onBeforeCompile
-export function keepLeaves(sh, k = LEAF_K) {
-  sh.uniforms.leafK = { value: k };
-  sh.fragmentShader = 'uniform float leafK;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', CUT);
+//   soft (0 to 1): how far a distant leaf picture may show its gaps as part-covered pixels (the trees' own, full of small gaps)
+export function keepLeaves(sh, k = LEAF_K, soft = 0) {
+  sh.uniforms.leafK = { value: k }; sh.uniforms.leafSoft = { value: soft };
+  sh.fragmentShader = 'uniform float leafK; uniform float leafSoft;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', CUT);
 }
 // for a material with no shader change of its own (keeps the haze's hook, light.js)
 export function leafMaterial(m, k = LEAF_K) {

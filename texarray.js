@@ -121,3 +121,23 @@ export async function packedArrays(albUrls, nrmUrls, size, renderer, label = 'te
   const [a, n, h] = await Promise.all([compressLayers(albPx, S, 'bc3'), compressLayers(nrmPx, S, 'bc5'), compressLayers(four, H, 'bc5')]);
   return done(a, n, h, 'packed now');
 }
+
+// Single pictures (not arrays), squeezed the same way: the trees' leaves, bark and far cards (vegetation.js). list: [{ url, size, colour, wrap, cut }];
+// colour: colour + cut-out (BC3, read as sRGB); otherwise two channels, which way a surface faces (BC5). cut: the address of the picture that
+// holds the cut-out (bcworker.js says why it isn't in the same file). Rows run upward (v = 0 at the foot).
+export async function packedPictures(list, renderer, label = 'pictures', small = false) {
+  if (globalThis.PEREGRINE_TEX_1024 === true || new URLSearchParams(location.search).get('tex') === '1024') small = true;
+  const ex = renderer && renderer.extensions, can = ex && ex.has('WEBGL_compressed_texture_s3tc') && ex.has('WEBGL_compressed_texture_s3tc_srgb') && ex.has('EXT_texture_compression_rgtc');
+  const t0 = performance.now(), size = (q) => (small ? q.size >> 1 : q.size), format = (q) => (q.colour ? 'bc3' : 'bc5');
+  const finish = (t, q) => { t.wrapS = t.wrapT = q.wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = q.wrap ? 16 : 8; if (q.colour) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+  const squeezed = (mips, q) => { const s = size(q), t = new THREE.CompressedTexture(mips.map((data, l) => ({ data, width: Math.max(1, s >> l), height: Math.max(1, s >> l) })), s, s, q.colour ? THREE.RGBA_S3TC_DXT5_Format : THREE.RED_GREEN_RGTC2_Format); t.generateMipmaps = false; return finish(t, q); };
+  const done = (L, how) => { console.log(`${label}: ready in ${((performance.now() - t0) / 1000).toFixed(1)} s (${how})`); return L; };
+  if (can && inWorkers()) try {
+    const L = await Promise.all(list.map(async (q) => { const at = (u) => new URL(u, location.href).href, own = await keyOf(q.url, `${format(q)}-${size(q)}`), its = q.cut && own ? await keyOf(q.cut, 'cut') : null;
+      return work({ url: at(q.url), size: size(q), format: format(q), half: false, cut: q.cut ? at(q.cut) : null, key: q.cut ? own && its && `${own}&${its.split('cut&')[1]}` : own }); }));
+    return done(L.map((x, i) => squeezed(x.mips, list[i])), `${L.filter((x) => x.from === 'store').length} of ${L.length} kept from the last start`);
+  } catch (e) { console.warn(`${label}: packing in the workers failed, doing it here`, e); }
+  const px = await Promise.all(list.map(async (q) => { const [p, a] = await Promise.all([loadPixels(q.url, size(q)), q.cut ? loadPixels(q.cut, size(q)) : null]); if (a) for (let i = 0; i < a.length; i += 4) p[i + 3] = a[i]; return p; }));
+  if (can) return done((await Promise.all(px.map((p, i) => compressLayers([p], size(list[i]), format(list[i]))))).map((m, i) => squeezed(m[0], list[i])), 'packed now');
+  return done(px.map((p, i) => { const s = size(list[i]), t = new THREE.DataTexture(p, s, s, THREE.RGBAFormat); t.generateMipmaps = true; return finish(t, list[i]); }), 'plain');
+}

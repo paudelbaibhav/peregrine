@@ -29,7 +29,7 @@ export const FAR = 880;           // m, no tree drawn past this (Dec 21: 650 -> 
 export const FAR_FADE = 60;       // m, cards thin out over the last part of their range (short, so the woods keep their density)
 export const STEP = 24;           // m of travel between rebuilds of the far set
 export const DYN_R = NEAR + HYST + STEP + 60;  // m from the last rebuild: trees checked every frame (room to finish a dissolve)
-// Detail levels (Dec 22, the optimization round; tools/vegetation/bake_lods.mjs): the full tree, half the leaf cards, a third
+// Detail levels (Dec 22, the optimization round; tools/vegetation/trees2/grow.py): the full tree, about half its leafy ends, a third
 // of them, then the flat card past NEAR. A tree goes to a finer level at `at`, back to a coarser one `hyst` further out.
 export const LEVELS = [{ at: 32, hyst: 5 }, { at: 100, hyst: 10 }, { at: NEAR, hyst: HYST }], CARD = LEVELS.length;
 export const SHADOW_R = 70;       // m, full trees nearer than this cast sun shadows (150 was tried on Dec 22: the hillsides went dark, which he turned down before)

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { register } from 'node:module';
 const root = new URL('../', import.meta.url);
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { if (s === 'three') return { url: ${JSON.stringify(new URL('vendor/three/three.module.js', root).href)}, shortCircuit: true }; return n(s, c); }`));
-const THREE = await import('three'), { Driver } = await import('../driver.js'), { gateOf, createCabin, stepCabin, PARTS } = await import('../carlive.js'), { SABRE_WRS } = await import('../cars/sabre_wrs.js');
+const THREE = await import('three'), { Driver } = await import('../driver.js'), { gateOf, createCabin, stepCabin, PARTS } = await import('../carlive.js'), { SABRE_WRS, LOOK } = await import('../cars/sabre_wrs.js');
 const spec = JSON.parse(fs.readFileSync(new URL('driver/driver.json', root))), glb = fs.readFileSync(new URL('driver/driver.glb', root)), J = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
 let bad = 0; const check = (n, ok, more = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${more !== '' ? ': ' + more : ''}`); if (!ok) bad++; };
 const D = Math.PI / 180, dt = 1 / 60, mm = (x) => (x * 1000).toFixed(1) + ' mm';
@@ -38,6 +38,16 @@ const make = () => { const d = new Driver(skeleton(), spec); d.rnd = rnd; return
 { // a knock: into a wall at 12 m/s
   const d = make(), still = () => { for (let i = 0; i < 60; i++) d.update(dt, { gear: 3 }); }; still(); const h0 = at(d, 'head'); let fwd = 0, gap = 0; d.update(dt, { gear: 3, hit: [-12, 0] }); for (let i = 0; i < 25; i++) { d.update(dt, { gear: 3 }); fwd = Math.max(fwd, at(d, 'head').x - h0.x); gap = Math.max(gap, d.miss()); } still(); still(); const back = at(d, 'head').distanceTo(h0);
   check('a crash throws the driver into the belts and back, hands on the wheel', fwd > 0.03 && fwd < 0.3 && back < 0.02 && gap < 0.03, `head ${mm(fwd)} forward, arms ${mm(gap)}`); }
+{ // the helmet against the car's own model: headrest, roof lining, visor, belt, window frame. Seen again whenever either is built anew
+  const parts = (J, b, o, name, step = 1) => { const T = [], V = []; for (const n of J.nodes) if (name.test(n.name) && n.mesh != null) for (const p of J.meshes[n.mesh].primitives) {
+    const read = (i, N) => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], s = o + (v.byteOffset || 0) + (a.byteOffset || 0), w = v.byteStride || 0; return a.componentType === 5126 ? (k) => new THREE.Vector3(b.readFloatLE(s + k * (w || 12)), b.readFloatLE(s + k * (w || 12) + 4), b.readFloatLE(s + k * (w || 12) + 8)) : a.componentType === 5125 ? (k) => b.readUInt32LE(s + k * 4) : (k) => b.readUInt16LE(s + k * 2); };
+    const at = read(p.attributes.POSITION), ix = read(p.indices), t = new THREE.Vector3(...(n.translation || [0, 0, 0])); for (let k = 0; k < J.accessors[p.attributes.POSITION].count; k += step) V.push(at(k).add(t)); if (step === 1) for (let k = 0; k < J.accessors[p.indices].count; k += 3) T.push(new THREE.Triangle(at(ix(k)).add(t), at(ix(k + 1)).add(t), at(ix(k + 2)).add(t))); } return { T, V }; };
+  const hat = parts(J, glb, 28 + glb.readUInt32LE(12), /^Driver_Helmet$/, 9).V, car = fs.readFileSync(new URL(LOOK.model, root)), C = JSON.parse(car.subarray(20, 20 + car.readUInt32LE(12)));
+  const box = new THREE.Box3().setFromPoints(hat).expandByScalar(0.12), p = new THREE.Vector3(), q = new THREE.Vector3(), out = {};
+  const walls = { headrest: /^Seat_L$/, roof: /^(Cabin_RoofLining|Cabin_Visor_L)$/, side: /^(Belt_L|Sabre_WindowFrames|Door_FL)$/ }; for (const k in walls) walls[k] = parts(C, car, 28 + car.readUInt32LE(12), walls[k]).T.filter((t) => box.intersectsTriangle(t));
+  const near = (d) => { const G = d.bones.head.G; for (const k in walls) for (const t of walls[k]) for (const v of hat) { const l = t.closestPointToPoint(p.copy(v).applyMatrix4(G), q).distanceTo(p); if (!(l > out[k])) out[k] = l; } };
+  const d = make(); d.update(0, { gear: 1 }); near(d); const rest = { ...out }; for (const s of [[1.4, 1.4], [1.4, -1.4], [-1.4, 1.4], [-1.4, -1.4]]) { d.reset(); for (let i = 0; i < 60; i++) d.update(dt, { gear: 3, ax: s[0], ay: s[1] }); near(d); }
+  const say = (o) => Object.keys(walls).map((k) => `${k} ${o[k] == null ? 'far' : mm(o[k])}`).join(', '); check('the helmet is clear of the headrest, the roof and the side, also when the head is thrown', Object.values(out).every((x) => x > 0.004), `${say(rest)}; thrown ${say(out)}`); }
 { // the cabin and the driver together, as carview.js runs them, for 100 seconds of wild driving, at three frame rates
   let ok = true, gap = 0; for (const h of [1 / 30, 1 / 60, 1 / 144]) { const d = make(), c = createCabin(), car = { gear: 1, rpm: 3000, vx: 20, vy: 0, mode: 'auto', clutch: 0 }, input = {}; let to = 0, steer = 0;
     for (let i = 0; i < 33 / h; i++) { if (rnd() < 1.2 * h) to = (rnd() - 0.5) * 58 * D; steer += Math.max(-130 * D * h, Math.min(130 * D * h, to - steer)); if (rnd() < 0.7 * h) car.gear = 1 + Math.floor(rnd() * 6); if (rnd() < h) input.brake = rnd() < 0.4 ? 1 : 0; input.throttle = 1 - (input.brake || 0); if (rnd() < 0.6 * h) input.handbrake = rnd() < 0.3;

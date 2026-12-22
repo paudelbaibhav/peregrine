@@ -122,9 +122,9 @@ make_fields and carve_hills (gullies, ledges and scree on every slope no car can
   steep bare. Tints change the hue only, never the brightness (darker tints made half the map black).
 
 ## Stage 7. Trees, grass and plants
-- Trees come from Infinigen (`tools/vegetation/bake_tree.py`, `make_list.py`), then **always**
-  `NODELIBS=<folder with meshoptimizer> node tools/vegetation/bake_lods.mjs <tree id>`: leaf cards cut to their leaves (28 to 61 % of the
-  area, nothing visible lost) and the two lighter levels, sized so the crown covers the same.
+- Trees are grown by `tools/vegetation/trees2` ([README](../tools/vegetation/trees2/README.md)): leaf pictures, bark, trees with three levels and a
+  shadow model each, far cards. A new kind of tree is one line in `sprays.py` (its leaf) and one in `grow.py` (its shape), then `make.sh`.
+- Judge a tree on its own with `tools/headless/tree_look.mjs` (8 seconds), from 4, 7 and 16 m, in sun and against it, before opening the game.
 - Then run `tools/headless/bench_trees.mjs` and write each new tree's `leafK` and `cardK` into trees.json, or it loses its leaves with distance.
 - Levels: full tree to 32 m, half the cards to 100 m, a third to 150 m, then one flat card to 880 m. Room before going back: 5, 10 and 30 m.
   A sixth of the cards from 70 m was tried: spiky crowns with dark blots and ragged trunks. Look at the levels side by side at their real

@@ -79,16 +79,16 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 
 **Speed** (High, 1424 x 695, every pass together)
 
-| | Limit | Dec 22, with the driver, the hills, the new Sabre and the city's windows |
+| | Limit | Dec 22, with the new trees, the driver, the hills, the new Sabre and the city's windows |
 |---|---|---|
 | Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
-| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.1, market 6.3, ford 5.8, summit 6.6; climb (now forest) 7.5, jungle **12.3** (a little over; up to 1.5 more in the frame that draws a big side of the car's reflection); from the driver's seat city 5.5, market 7.9, ford 6.6, climb 8.6, summit 7.7, jungle 13.4 |
-| Draws a frame | 1,300 | 852 to 1,172, and 1,272 at the lap's busiest place (metre 1,600); from the driver's seat with the mirrors about 1,170 at most |
+| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.1, market 6.1, ford 5.7, summit 6.5; climb (now forest) 7.1, jungle 11.2 (up to 1.5 more in the frame that draws a big side of the car's reflection); from the driver's seat city 5.5, market 7.7, ford 6.4, climb 8.1, summit 7.4, jungle 12.1 |
+| Draws a frame | 1,300 | 846 to 1,165, and 1,282 at the lap's busiest place (metre 1,600); from the driver's seat with the mirrors about 1,170 at most |
 | Pictures one material reads | **16, on every quality level** | 15 |
-| Texture memory, High / Low | 1,300 / 700 MB | 1,205 / 627; 6 more for the mirrors once the driver's seat is used |
-| Download | 350 MB | 336 MB |
-| Shaders, all built before the start | 100 | 95, two more in the driver's seat |
-| Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.5, climb 2.8, jungle 3.9 |
+| Texture memory, High / Low | 1,300 / 700 MB | 1,168 / 618; 6 more for the mirrors once the driver's seat is used |
+| Download | 350 MB | 331 MB |
+| Shaders, all built before the start | 100 | 94, two more in the driver's seat |
+| Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.6, climb 2.9, jungle 4.1 |
 
 `node --expose-gc tools/measure/measure.mjs high` counts all of it in 15 seconds (`lap` in place of the places: the whole lap, every 80 m).
 
@@ -122,7 +122,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Photo textures, packed | `texarray.js`, `tools/texpack.py`, the `pack_*.py` tools; unused 4K sets are listed in [OUTLINE](OUTLINE.md) section 5 (open the zip first: some hold only a preview) | [ROAD](../ROAD_NOTES.md), [TERRAIN](../TERRAIN_NOTES.md) |
 | Land, rock walls, edges | `terrain.js`, `rockwall.js`, `edges.js`, `edgekit.js`; every step after Blender in one go: `tools/edges/make_land.mjs` | [EDGES](../EDGES_NOTES.md) |
 | Hills: gullies, ledges, scree, scrub | `tools/edges/carve_hills.mjs` makes them, `hills.js` reads them (land, plants and grass ask `hillGround` what lies there) | [TERRAIN](../TERRAIN_NOTES.md#the-hills-dec-22) |
-| Trees, plants, grass, cut-out leaves | `vegstream.js`, `vegplace.js`, `plantkit.js`, `grass.js`, `leafcut.js` | [VEGETATION](../VEGETATION_NOTES.md) |
+| Trees, plants, grass, cut-out leaves | `vegstream.js`, `vegplace.js`, `plantkit.js`, `grass.js`, `leafcut.js`; a new tree is grown by `tools/vegetation/trees2/make.sh` and looked at with `tools/headless/tree_look.mjs` | [VEGETATION](../VEGETATION_NOTES.md) |
 | Houses, farms, stalls, shrines; what is in their windows | `houses.js`, `windows.js`, `villagewindows.js`, `fill.js`, `fillmesh.js`, `props.js` | [HOUSES](../HOUSES_NOTES.md) |
 | Water and drops on the car | `waterway.js`, `watermat.js`, `riverflow.js`, `riverfoam.js`, `waterfx.js`, `waterdrops.js`. Moved land, levels or stones at the river: bake its current again (test 370 says so) | [WATER](../WATER_NOTES.md) |
 | What each tyre is doing right now | `vfxsignals.js`: slide, load, power, read from the physics. Take effects and sound from here, never from the keys | [VFX](../VFX_NOTES.md) |
@@ -205,6 +205,10 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 22, the trees close up** (`tools/vegetation/trees2`, `addLeafLight` and `addBark` in `vegetation.js`). Reuse: leaves modelled one by one, photographed, and
+  hung on a branch skeleton grown into the old crown; `packedPictures` in `texarray.js` for one sheet shared by many models; a separate light model for
+  shadows. Lesson: judge a tree from 15 to 60 m as well, where a dense leaf picture closes into one paddle; keep the cut-out in a file of its own, since a
+  browser blackens the colour under empty points. Cost: 1.1 M triangles fewer in the jungle, 37 MB less memory, 0.4 more lit layers there. Not driven by Susheel yet.
 - **Dec 22, the driver** (`driver.js`, `driverseat.js`, `driver/`). Reuse: the hand solver and cloth scripts for any person who sits or holds something;
   `NoBlending` on a solid material gives it the same shader solid and as a ghost (five shaders fewer). Lesson: whatever a hand holds is moved by the
   hand, or they come apart; and look at the mirrors while driving: standing still they were right, moving they pointed anywhere (`lookAt` reads the old

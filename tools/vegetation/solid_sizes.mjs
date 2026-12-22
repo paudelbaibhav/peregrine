@@ -1,5 +1,5 @@
 // How big the solid part of each tree and stone is, for the car's collisions (solids.js). Reads the baked models
-// and writes the sizes into vegetation/trees.json (trunk: radius in m of the stem's foot, the lowest 0.4 m, at scale 1) and
+// and writes the sizes into vegetation/trees.json (trunk: radius in m of the stem's foot, 0.2 to 0.5 m up, at scale 1) and
 // vegetation/rocks.json (foot: centre offset and radius of the stone's body near the ground, at scale 1).
 //   node tools/vegetation/solid_sizes.mjs
 import fs from 'node:fs';
@@ -25,9 +25,10 @@ const pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s[Mat
 
 const trees = JSON.parse(fs.readFileSync(dir + 'trees.json'));
 for (const v of trees.variants) {
-  const pts = meshPoints(v.glb, /trunk/);
+  const pts = meshPoints(v.glb, /trunk_0/);
   const ys = pts.map((p) => p[1]), y0 = Math.min(...ys);
-  const band = pts.filter((p) => p[1] - y0 < 0.4);   // the foot of the stem (higher up, pines carry low branches)
+  let band = pts.filter((p) => p[1] > 0.2 && p[1] < 0.5 && Math.hypot(p[0], p[2]) < 0.5);   // the stem where a bumper meets it, above the spread of its roots (higher up, pines carry low branches)
+  if (v.kind === 'bush') band = pts.filter((p) => p[1] - y0 < 0.4);
   const cx = band.reduce((s, p) => s + p[0], 0) / band.length, cz = band.reduce((s, p) => s + p[2], 0) / band.length;
   const d = band.map((p) => Math.hypot(p[0] - cx, p[2] - cz));
   v.trunk = { r: +pct(d, 0.9).toFixed(3), cx: +cx.toFixed(3), cz: +cz.toFixed(3) };

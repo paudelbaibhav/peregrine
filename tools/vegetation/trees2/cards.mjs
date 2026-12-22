@@ -1,0 +1,26 @@
+// The far cards: each new tree from 8 sides (colour with the crown's own shade, and which way each spot faces), one sheet for all
+// seven, a row a tree. Also writes the trees' list (vegetation/trees.json) from what is measured here.
+//   GLENV=<folder with gl> xvfb-run -a node tools/vegetation/trees2/cards.mjs <grown folder> <sprays folder> <out folder>
+import { setup, ROOT, writePNG, decode } from '../../headless/env.mjs'; import fs from 'node:fs'; import path from 'node:path';
+const [GROWN, SPR, OUT] = process.argv.slice(2).map((p) => path.resolve(p)); const S = 1024, C = 256, V = 8, ROWS = 8, K = S / C;
+setup({ query: '', w: 64, h: 64 }); const THREE = await import(ROOT + '/vendor/three/three.module.js'), { GLTFLoader } = await import(ROOT + '/vendor/three/addons/loaders/GLTFLoader.js');
+const renderer = new THREE.WebGLRenderer({ antialias: false }), rt = new THREE.WebGLRenderTarget(S, S, { samples: 0 }), scene = new THREE.Scene(); renderer.setClearColor(0, 0);
+const pic = (f) => { const d = decode(fs.readFileSync(f)), t = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };       // (rows run down, as the trees' own places on the sheet)
+const T = { leaves: [pic(SPR + '/leaves_col.png'), pic(SPR + '/leaves_nrm.png')] }; for (const b of ['pine', 'broad']) T[b] = [pic(`${GROWN}/../bk/bark_${b}_col.png`), pic(`${GROWN}/../bk/bark_${b}_nrm.png`)];
+const mat = (t, leaf) => new THREE.ShaderMaterial({ side: leaf ? THREE.DoubleSide : THREE.FrontSide, uniforms: { a: { value: t[0] }, b: { value: t[1] }, what: { value: 0 } }, vertexShader: 'attribute float _ao; varying vec2 u; varying vec3 n; varying vec3 p; varying float o; void main() { u = uv; o = _ao; n = normalMatrix * normal; vec4 q = modelViewMatrix * vec4( position, 1.0 ); p = q.xyz; gl_Position = projectionMatrix * q; }',
+  fragmentShader: `uniform sampler2D a, b; uniform float what; varying vec2 u; varying vec3 n; varying vec3 p; varying float o; void main() { vec4 c = texture2D( a, u ); ${leaf ? 'if ( c.a < 0.45 ) discard;' : ''}
+    if ( what < 0.5 ) { gl_FragColor = vec4( c.rgb * mix( 0.36, 1.16, smoothstep( 0.02, 0.55, o ) ), 1.0 ); return; }
+    vec3 m = vec3( texture2D( b, u ).xy * 2.0 - 1.0, 0.0 ); vec3 N = normalize( n ); ${leaf ? 'vec3 L = vec3( m.xy * ( gl_FrontFacing ? 1.0 : - 1.0 ), 0.0 ); N = normalize( N * 0.9 + L * 0.6 );' : ''} N.z = max( N.z, 0.05 ); N = normalize( N ); gl_FragColor = vec4( N * 0.5 + 0.5, 1.0 ); }` });
+const files = fs.readdirSync(GROWN).filter((f) => f.endsWith('.glb')).sort((a, b) => ORDER(a) - ORDER(b)), W = C * V, H = C * ROWS, col = new Uint8Array(W * H * 4), nrm = new Uint8Array(W * H * 4), px = new Uint8Array(S * S * 4); function ORDER(f) { return ['broad_3', 'broad_7', 'bush_1', 'bush_2', 'pine_1', 'pine_2', 'pine_5'].indexOf(f.replace('.glb', '')); }
+const cards = {};
+for (const [row, f] of files.entries()) {
+  const id = f.replace('.glb', ''), b = fs.readFileSync(GROWN + '/' + f), g = await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''), box = new THREE.Box3(); let r = 0;
+  const ms = []; g.scene.traverse((o) => { if (o.isMesh && /_0$/.test(o.name)) { o.material = mat(/leaves/.test(o.name) ? T.leaves : T[id.startsWith('pine') ? 'pine' : 'broad'], /leaves/.test(o.name)); const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { r = Math.max(r, Math.hypot(P.getX(i), P.getZ(i))); } o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox); ms.push(o); } });
+  const side = +(Math.max(box.max.y + 0.1, 2 * r * 0.97) * 1.02).toFixed(2), cz = +(side / 2 - 0.06).toFixed(2); cards[id] = { side, centerZ: cz, height: +box.max.y.toFixed(2), triangles: ms.reduce((a, o) => a + o.geometry.index.count / 3, 0) }; for (const o of ms) scene.add(o);
+  for (let v = 0; v < V; v++) { const a = v * 2 * Math.PI / V, cam = new THREE.OrthographicCamera(-side / 2, side / 2, side / 2, -side / 2, 0.1, 100); cam.position.set(Math.sin(a) * 40, cz, Math.cos(a) * 40); cam.lookAt(0, cz, 0); cam.updateMatrixWorld();
+    for (const [what, out] of [[0, col], [1, nrm]]) { for (const o of ms) o.material.uniforms.what.value = what; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.readRenderTargetPixels(rt, 0, 0, S, S, px);
+      for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) { let R = 0, G = 0, B = 0, A = 0; for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const o = ((y * K + j) * S + x * K + i) * 4; if (px[o + 3] > 127) { R += px[o]; G += px[o + 1]; B += px[o + 2]; A++; } }
+        const o = ((row * C + C - 1 - y) * W + v * C + x) * 4; if (A) { out[o] = R / A; out[o + 1] = G / A; out[o + 2] = B / A; } out[o + 3] = 255 * A / (K * K); } } }
+  for (const o of ms) scene.remove(o); console.log(id, JSON.stringify(cards[id]));
+}
+fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(OUT + '/cards_col.raw', col); fs.writeFileSync(OUT + '/cards_nrm.raw', nrm); fs.writeFileSync(OUT + '/cards.json', JSON.stringify(cards, null, 1)); process.exit(0);

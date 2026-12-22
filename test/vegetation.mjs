@@ -30,7 +30,7 @@ for (const v of man.variants) (variants[v.kind] ||= []).push(v);
 const world = { heightAt, road: roadIndex(track), ground: splatSampler(meta, pa, pb), vistas: vistas(track), variants };
 
 // every tree file the list names exists
-check('every tree in the list has its files', man.variants.every((v) => fs.existsSync(root + 'vegetation/' + v.glb) && fs.existsSync(root + 'vegetation/' + v.lod) && fs.existsSync(root + 'vegetation/' + v.imposter)), `${man.variants.length} kinds`);
+check('every tree in the list has its files', man.variants.every((v) => fs.existsSync(root + 'vegetation/' + v.glb)) && Object.keys(man.pictures).every((n) => ['col', 'nrm', ...(man.pictures[n].cut ? ['cut'] : [])].every((w) => fs.existsSync(`${root}vegetation/${n}_${w}.webp`))), `${man.variants.length} kinds`);
 
 // grass (grass.js): its card picture and its four tufts are there, each with a size and a colour pull
 const gj = fs.existsSync(root + 'vegetation/grass.json') ? JSON.parse(fs.readFileSync(root + 'vegetation/grass.json')) : null;
@@ -132,7 +132,17 @@ if (fs.existsSync(root + 'vegetation/rocks.json')) {
   const bad = man.variants.filter((v) => !(v.leafK > 0 && v.leafK < 1 && v.cardK > 0 && v.cardK < 0.5)).map((v) => v.id);
   const src = (f) => fs.readFileSync(root + f, 'utf8');
   const wired = (src('vegetation.js').match(/keepLeaves\(sh, /g) || []).length === 2 && src('grass.js').includes('keepLeaves(sh)') && src('plantkit.js').includes('leafMaterial(m)');
-  check('leaves are solid to what stands behind them (they write depth)', /leaf\) \{[^}]*depthWrite = true/s.test(src('vegetation.js')) && src('plantkit.js').includes('m.depthWrite = true'));
+  check('leaves are solid to what stands behind them (they write depth)', !/transparent: true|depthWrite: false/.test(src('vegetation.js')) && src('plantkit.js').includes('m.depthWrite = true'));
+  // Dec 22, the trees close up: each tree has its three levels and the few leafy ends that throw its shadow, every leaf knows how much
+  // sky it sees, the levels stay inside what the jungle can pay for, and the crown is as tall as the tree it replaced
+  const crowns = JSON.parse(src('tools/vegetation/trees2/crowns.json')), odd = [];
+  for (const v of man.variants) {
+    const b = fs.readFileSync(root + 'vegetation/' + v.glb), g = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))), M = Object.fromEntries(g.meshes.map((m) => [m.name.replace(v.id + '_', ''), m.primitives[0]]));
+    const tris = (n) => (M[n] ? g.accessors[M[n].indices].count / 3 : 0), at = (l) => tris('leaves_' + l) + tris('trunk_' + l), most = v.kind === 'bush' ? [1700, 560, 320] : [10900, 3300, 2000];
+    const old = Math.max(...crowns[v.id].map((p) => p[1])), tall = g.accessors[M.leaves_0.attributes.POSITION].max[1];
+    if (![0, 1, 2].every((l) => at(l) > 0 && at(l) <= most[l]) || !(tris('shade') > 0 && tris('shade') <= 600) || !Object.values(M).every((m) => m.attributes._AO != null) || Math.abs(tall - old) > Math.max(0.2, 0.06 * old)) odd.push(`${v.id} ${[0, 1, 2].map(at)} shade ${tris('shade')} tall ${tall.toFixed(1)} was ${old}`);
+  }
+  check('each tree: three levels and a shadow of its own inside the budget, as tall as before', odd.length === 0, odd.join('; ') || man.variants.map((v) => v.id).join(', '));
   check('trees, cards, grass and plants keep their leaves with distance', bad.length === 0 && wired, bad.length ? 'no factors: ' + bad.join(', ') : `${man.variants.length} tree pictures with their own factors`);
 }
 
