@@ -46,7 +46,7 @@ export const LOOKING = {
   hold: 1.2, moving: 1.5, homeRate: 3.2,             // s after the mouse, m/s: then it goes home, this quickly
   lead: 7,                                           // degrees at most that a mounted camera turns into a corner
 };
-const HULL = 0.4, STEEPEST = 32;                     // m kept from the bodywork; how steeply an arm may look down on the car (degrees)
+const HULL = 0.4, BALCONY = 1.9, STEEPEST = 32;                     // m kept from the bodywork; how steeply an arm may look down on the car (degrees)
 
 // the views of one car: its own numbers over these, and what neither gives from its size
 export function viewsFor(spec) {
@@ -120,8 +120,14 @@ export function createCameras({ spec, track, heightAt, water = null, keep = null
   }
   const middle = ((spec.wheelbase || 2.6) * (0.5 - (spec.frontWeight || 0.5))) + H.centre;   // from the centre of gravity (the pose) to the body's middle
   // from `eye` out to `spot`, stopping short of a wall, a hill or a house; share: what it may use of the way (kept by the caller)
-  function reach(eye, spot, share, dt, hint) {
-    spot = offWalls(track, spot, hint); const s = nextShare(share, clearShare(track, heightAt, eye, spot, hint), dt);
+  // roomy: keeps two metres from the city's fronts above head height, where shop roofs and balconies stand out over the street
+  function reach(eye, spot, share, dt, hint, roomy = true) {
+    spot = offWalls(track, spot, hint);
+    if (roomy) {
+      const l = locate(track, spot.x, spot.y, hint), g = groundAt(track, l), over = Math.abs(l.d) - (wallOf(g, Math.sign(l.d) || 1) - BALCONY);
+      if (g.section === 'city' && spot.z > g.height + 1.2 && over > 0) { const k = Math.min(over, Math.abs(l.d)) * Math.sign(l.d) * smooth((spot.z - g.height - 1.2) / 0.6); spot = { x: spot.x + l.ty * k, y: spot.y - l.tx * k, z: spot.z }; }
+    }
+    const s = nextShare(share, clearShare(track, heightAt, eye, spot, hint), dt);
     return [{ x: mix(eye.x, spot.x, s), y: mix(eye.y, spot.y, s), z: mix(eye.z, spot.z, s) }, s];
   }
   function clean(p, pose, hint, hull = HULL) {
@@ -200,7 +206,7 @@ export function createCameras({ spec, track, heightAt, water = null, keep = null
     if (glance) { const t = a - c.yaw, dx = spot.x - pose.x, dy = spot.y - pose.y, q = mix(1, Math.min(1, 4.6 / Math.hypot(dx, dy)), Math.abs(glance)); spot.x = pose.x + (dx * Math.cos(t) - dy * Math.sin(t)) * q; spot.y = pose.y + (dx * Math.sin(t) + dy * Math.cos(t)) * q; }
     if (A.id !== 'chase' || glance) spot.z = Math.max(spot.z, floorAt(spot.x, spot.y, hint) + 0.6);
     offTrunks(spot);
-    const [p, sh] = reach(eye, spot, c.share, dt, hint); c.share = sh; clean(p, pose, hint);
+    const [p, sh] = reach(eye, spot, c.share, dt, hint, A.id !== 'chase' || !!glance); c.share = sh; clean(p, pose, hint);
     const [ahead, high, beside] = A.aim, g = 1 - Math.abs(glance), lat = A.lat * smoothSide(c.sideNow) * beside;
     const aim = { x: pose.x + (Math.cos(a) * ahead - Math.sin(a) * lat) * g, y: pose.y + (Math.sin(a) * ahead + Math.cos(a) * lat) * g, z: up0 + high + climb(ahead * g, hint, a, pose) };
     return { p, aim: aimAt(p, aim, a), fov: FEEL.fovRest + A.fov + (s.fov - FEEL.fovRest) * A.widen };

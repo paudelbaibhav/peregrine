@@ -776,7 +776,7 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
   on: {
     pause() { releaseAll(); still = 14; if (sound && sound.ctx) sound.ctx.suspend(); hud(true); lapHud(0, true); rumble(padNow.pad, IDLE_SHAKE, 1, false); },
     change() { still = 14; keepSettings(); },
-    page(p) { showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: WORLD.garage ? WORLD.garage[1] + 180 - pose.yaw * 180 / Math.PI : 42, aside: 0.3, auto: ORBIT.turn }) : p === 'photo' ? createOrbit() : null; orbitKeys.clear(); still = 14; if (post) post.cut(); },
+    page(p) { showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: WORLD.garage ? WORLD.garage[1] + 180 - pose.yaw * 180 / Math.PI : 42, aside: 0.3, auto: ORBIT.turn, fit: { long: 2 * SPEC.bodyHalf.length + 0.2, wide: 2 * SPEC.bodyHalf.width, share: 0.46 } }) : p === 'photo' ? createOrbit() : null; orbitKeys.clear(); still = 14; if (post) post.cut(); },
     free(code) { if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
     drive(was) { orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== QNAME) { chooseQuality(wantQ); location.reload(); } },
   } });
