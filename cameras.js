@@ -105,8 +105,8 @@ export function createCameras({ spec, track, heightAt, water = null, keep = null
     if (Math.abs(l.d) < wallOf(g, Math.sign(l.d) || 1)) h = Math.max(h, g.height);
     const w = water && water(x, y); return w != null ? Math.max(h, w) : h;
   };
-  function offTrunks(p) {                                             // out to the side of a tree's trunk or a big stone
-    for (const o of track.solids ? track.solids(p.x, p.y, 1) : []) {
+  function offTrunks(p) {                                             // out to the side of a tree's trunk, a big stone or a pole
+    for (const o of [...(track.solids ? track.solids(p.x, p.y, 1) : []), ...(track.posts || []).filter((o) => Math.abs(o.x - p.x) < 1 && Math.abs(o.y - p.y) < 1)]) {
       if (o.top != null && p.z > (heightAt ? heightAt(o.x, o.y) : p.z) + o.top + 0.3) continue;
       const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy), r = o.r + 0.4; if (d < r) { const k = d > 1e-3 ? r / d : 0; p.x = k ? o.x + dx * k : o.x + r; p.y = k ? o.y + dy * k : o.y; }
     }
