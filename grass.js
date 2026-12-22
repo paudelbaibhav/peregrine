@@ -168,7 +168,7 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   diffuseColor.rgb *= vPgTint * mix(0.55, 1.0, smoothstep(0.0, 0.5, vPgH));   // darker at the root, where blades shade each other`)
         // inside a clump the blades hide most of the sky from each other: only part of the sky light reaches them
         // and blades are matte: no mirror of the blue sky (without these, grass in shade glowed pale blue against the ground)
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= 1.2;\n  #if defined( USE_ENVMAP )\n  reflectedLight.indirectDiffuse += dot(iblIrradiance, vec3(0.3, 0.5, 0.2)) * vec3(0.024, 0.024, 0.017) * smoothstep(0.0, 0.7, vPgH);   // (Dec 22: a blade has a dull waxy skin; without it straw in the shade, lit by blue sky alone, went black)\n  #endif\n  reflectedLight.indirectSpecular *= 0.0; reflectedLight.directSpecular *= 0.3;');
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= 1.2;\n  #if defined( USE_ENVMAP )\n  reflectedLight.indirectDiffuse += dot(iblIrradiance, vec3(0.3, 0.5, 0.2)) * vec3(0.05, 0.05, 0.034) * smoothstep(-0.2, 0.6, vPgH);   // (Dec 22: a blade has a dull waxy skin; without it straw in the shade, lit by blue sky alone, went black. Doubled for the deep shade of the jungle)\n  #endif\n  reflectedLight.indirectSpecular *= 0.0; reflectedLight.directSpecular *= 0.3;');
     };
     m.customProgramCacheKey = () => 'pg-grass-' + P.n + '-' + P.step;
     const one = clumpGeometry(), B = P.blocks, b = P.n / B, half = b * P.step / 2;
