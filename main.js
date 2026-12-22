@@ -456,7 +456,8 @@ new GLTFLoader().load(CAR_MODEL, async (gltf) => {
   model = gltf.scene;
   // drawn solid without blending: the same shader then serves the ghost after R as well (half the car's shaders were copies for it)
   model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.transparent) m.blending = THREE.NoBlending; });
-  model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  // the body throws its shadow with both its sides: with the far ones alone (three.js' way) light leaked onto the bumper's slats and edges from within
+  model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (/Paint|BlackPlastic|GlossBlack|Carpet/.test(o.material.name)) o.material.shadowSide = THREE.DoubleSide; } });
   joinCar(model);                    // 222 pieces -> about 60 (carjoin.js)
   if (seat) { seat.material.blending = seat.shade.material.blending = THREE.NoBlending; model.getObjectByName('Car_Body').add(seat.root); Object.assign(carView.hands, { move: seat.move, mirror: seat.mirror }); }
   oneGo(model); model.traverse((o) => { if (o.isMesh) nearShadow(o); });

@@ -334,9 +334,9 @@ def handles(book):
 def trims(book, m):
     keep = H.mid(m); both = lambda a: join([a, a.mirrored()])
     # wheel arches and sills in textured black plastic
-    a = moulded(H.piece(m, H.ARCH), .005); r_ = H.relief(H.piece(m, H.SILL), B.relief_s); s = join([r_, hem(r_, LIP, lambda q: q[:, 1] > .55)])
+    a = moulded(H.piece(m, H.ARCH), .005); r_ = thin(H.relief(H.piece(m, H.SILL), B.relief_s), .0004); s = join([r_, hem(r_, LIP, lambda q: q[:, 1] > .55)])
     book.add('Sabre_ArchTrim', both(a), 'Sabre_BlackPlastic'); book.add('Sabre_Sills', both(s), 'Sabre_BlackPlastic')
-    rf = H.relief(H.piece(m, H.BLACK_F), B.relief_f, B.FOLDS_F); rr = H.relief(H.piece(m, H.BLACK_R), B.relief_r, B.FOLDS_R); bf, br = join([rf, hem(rf, LIP, keep)]), join([rr, hem(rr, LIP, keep)])
+    rf = H.relief(H.piece(m, H.BLACK_F), B.relief_f, B.FOLDS_F); rr = H.relief(H.piece(m, H.BLACK_R), B.relief_r, B.FOLDS_R); rf, rr = thin(rf, .0004), thin(rr, .0004); bf, br = join([rf, hem(rf, LIP, keep)]), join([rr, hem(rr, LIP, keep)])
     book.add('Sabre_LowerFront', both(bf), 'Sabre_BlackPlastic', 'Sabre_Bumper_Front'); book.add('Sabre_LowerRear', both(br), 'Sabre_BlackPlastic', 'Sabre_Bumper_Rear')
     cw = moulded(H.piece(m, H.COWL), -.004, keep); ch = moulded(H.piece(m, H.CHANNEL), -.002); book.add('Sabre_Cowl', both(join([cw, ch])), 'Sabre_BlackPlastic')
     for tg, d, mt in ((H.POD, .045, 'Sabre_Void'), (H.DIFF, .05, 'Sabre_Void'), (H.EXH, .060, 'Sabre_Void'), (H.VENT, .022, 'Sabre_Void')):

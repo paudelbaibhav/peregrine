@@ -498,3 +498,14 @@ Looks only: none of it touches the driving.
 469. **Only the driver's seat is inside the car** (the cabin's sound, the mirrors, the hidden head)
 470. **V goes through all and back to the first; the choice is remembered**, and blocked storage does no harm
 471. **A car brings its own numbers**, and one that brings none gets them from its size
+
+## The car's switches and lamps (test/carlive.mjs), Dec 22 2026 (Susheel: "back light hitting headlight horn and all button mechanism of car")
+
+480. **Every switch is one function**: `press(cabin, name)` for a key, a controller button or a test, and a wrong name does nothing
+481. **Turn signals** blink together, go off by themselves after the turn, and hazard beats them
+482. **Lights** go round: automatic, low, side, off; automatic comes on in the dark and stays steady in a flickering shade
+483. **High beam and fog lamps** each on their own switch, each with its own lamp in the meters
+484. **The horn and the washer** work while held; the washer makes the wipers sweep
+485. **Wipers** finish their sweep and rest at the bottom
+486. **The windows** go down and up at a real speed, and stop at the ends
+487. **The lamps' light on the world**: brake is brighter than tail, high reaches further than low, and all off is nothing

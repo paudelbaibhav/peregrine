@@ -84,7 +84,8 @@ The main ones. Which file to reuse for what: section 3 of `docs/UPGRADE_MAP.md`.
 | `index.html` | The page. |
 | `car_v3.glb` | The first car's model, from open-blend-eye. Not loaded in the game. |
 | `sabre_wrs_v2.glb` | The game's car, the Sabre WRS, with its cabin (`tools/car_sabre2/`). |
-| `carlive.js`, `carview.js` | What is alive in the car: steering wheel, lever, pedals, meters, screens, lamps, mirrors. |
+| `carlive.js`, `carview.js` | What is alive in the car: steering wheel, lever, pedals, meters, screens, lamps, mirrors, wipers and every switch. |
+| `carlamps.js` | The car's lamps on the world: headlights, brake, reverse and turn signals light the road and the walls. |
 | `driver.js`, `driverseat.js`, `driver/` | The person at the wheel: steers, changes gear, pulls the handbrake ([driver/README.md](driver/README.md)). `?driver=off`: an empty seat. |
 | `sabre_wrs_v1.glb` | The Sabre as it was until Dec 22 (`tools/car_sabre/`); not loaded any more. |
 | `test/all.mjs` | Runs every test below against one car file. |

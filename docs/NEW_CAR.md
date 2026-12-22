@@ -26,8 +26,8 @@ The physics knows cars that drive the rear wheels or all four, with any number o
 Listen without the game: `node tools/sound/render_drive.mjs`.
 
 ## 4. From the driver's seat
-Its own seat, wheel, lever gate and dials. What is measured from the car and where it stands: the lever, pedals, dials and mirrors in
-`PARTS` and `MIRRORS` of `carlive.js`. These still hold the Sabre's measures. The next car moves them into its `LOOK`, with the Sabre's as they are now, and
+Its own seat, wheel, lever gate and dials. What is measured from the car and where it stands: the lever, pedals, dials, mirrors and lamps in
+`PARTS`, `MIRRORS` and `LAMPS` of `carlive.js`. These still hold the Sabre's measures. The next car moves them into its `LOOK`, with the Sabre's as they are now, and
 `node tools/measure/fingerprint.mjs` proves the Sabre did not change.
 
 **The camera views** (V) come from the car's size by themselves. Only the driver's eye has to be measured; set it, and any view you want different, in a `views`
@@ -37,7 +37,7 @@ The person in the seat is made for one cabin: `driver: './driver/'` in `LOOK` na
 another. Until then leave the line out, and the seat is empty.
 
 ## 5. Finished
-- The bar, every line, and the budgets: about 290,000 triangles, 60 pieces from outside, 10 MB of pictures.
+- The bar, every line, and the budgets: about 350,000 triangles, 95 pieces from outside, 10 MB of pictures.
 - Both suites: `node test/all.mjs cars/<file>.js` and `node test/template.mjs`.
 - Crash it, roll it, drown it, reset it, drive it in every camera, at every quality.
 - At least the stock setup, and one more that makes it another car to drive ([NEW_SETUP.md](NEW_SETUP.md)).
