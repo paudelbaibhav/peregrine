@@ -71,7 +71,7 @@ export class Copies {
     for (let i = 0, b = 0; i < this.count && n < slot.max; i++, b += 4) {
       const x = B[b], y = B[b + 1], z = B[b + 2], r = -B[b + 3]; let seen = true;
       for (let k = 0; k < 6; k++) { const q = p[k], v = q.normal; if (v.x * x + v.y * y + v.z * z + q.constant < r) { seen = false; break; } }
-      if (!seen || (near && Math.hypot(x - eye.x, z - eye.z) < near)) continue;
+      if (!seen || (near && (x - eye.x) * (x - eye.x) + (z - eye.z) * (z - eye.z) < near * near)) continue;
       const m = slot.mat.array, o = 16 * i, d = 16 * n; for (let k = 0; k < 16; k++) m[d + k] = mat[o + k];
       if (slot.col) { const c = slot.col.array; c[3 * n] = col[3 * i]; c[3 * n + 1] = col[3 * i + 1]; c[3 * n + 2] = col[3 * i + 2]; }
       if (slot.fade) { const f = slot.fade.array; f[2 * n] = fade[2 * i]; f[2 * n + 1] = fade[2 * i + 1]; }
@@ -105,6 +105,8 @@ export function meshCopies(mesh, { scene = null, camera = null, shadow = null, r
   if (mesh.castShadow && scene) shadowCopies(c, [[shadow || g, mesh.material]], { scene, camera, name: mesh.name + '-shadow' });
   mesh.castShadow = false; c.changed(mesh.count); showCopies(c, [mesh]); return c;
 }
+// what is always near the camera (the car) is left out of the second shadow map, which begins 88 m away
+export function nearShadow(mesh) { const was = mesh.intersectsFrustum; mesh.intersectsFrustum = function (f) { return NOW.shadow && mapOf(keyOf(f)) > 0 ? false : was.call(this, f); }; }
 // The same copies in the sun's shadow maps, as `parts` ([geometry, material]: a lighter version of the model will do); far: the parts for the
 // second map, whose shadows fall about 90 m away and more.
 //   second: the nearest a copy may be to count for the second map

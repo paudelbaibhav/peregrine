@@ -60,7 +60,8 @@ import { createClouds, CLOUDS } from './clouds.js';
 import { QUALITY, pickQuality, nextQuality, makeAdapter } from './quality.js';
 import { createBench } from './bench.js';
 import { setDrawOrder } from './draworder.js';
-import { splitMesh, watchShadows, meshCopies } from './cull.js';
+import { joinCar } from './carjoin.js';
+import { splitMesh, watchShadows, meshCopies, nearShadow } from './cull.js';
 
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
 
@@ -232,6 +233,14 @@ if (params.get('cull') !== 'off') {
   for (const o of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (TILE[o.name] && o.isMesh) for (const t of splitMesh(o, TILE[o.name])) t.frustumCulled = true;
   const posts = scene.children.find((o) => o.name === 'wall-posts'); if (posts) meshCopies(posts, { scene, camera });
 }
+// See-through sheets seen from both sides (glass, water): three.js draws the back, then the front, and looks its shader up again
+// each time. A sheet has only one of the two at any pixel, so once is enough.
+function oneGo(root) { root.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; }); }
+oneGo(scene);
+scene.matrixWorldAutoUpdate = false;
+// what never moves keeps its place in the world: three.js worked every one out again, four times a frame
+const STILL = /^(terrain|road|wall|rockwall|rim|himalaya|far|houses|tree|plants|edgekit|props|start|fill|kerb|water|verge|edge)/;
+for (const top of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (STILL.test(top.name)) top.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
 let worldLight = null, ssao = null, reflections = null;
 if (POLISH) {
   const t0 = performance.now();
@@ -405,6 +414,8 @@ const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 new GLTFLoader().load(CAR_MODEL, (gltf) => {
   model = gltf.scene;
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  joinCar(model);                    // 222 pieces -> about 60 (carjoin.js)
+  oneGo(model); model.traverse((o) => { if (o.isMesh) nearShadow(o); });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
   if (post) post.attachCar(model);   // the car mask: motion blur keeps the car sharp
   if (FX) carLook.attach(model);      // the patch under the car, flat tyre bottoms, dirt, wet, brake glow
@@ -587,6 +598,7 @@ let lastDraw = performance.now();
 function drawFrame() {
   const t = performance.now(), dt = SHOT ? 10 : Math.min(0.25, (t - lastDraw) / 1000); lastDraw = t;
   if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) worldLight.adapt(camera, dt);
+  scene.updateMatrixWorld();                  // once for all the frame's views (scene.matrixWorldAutoUpdate is off)
   if (post) post.jitter(camera);              // the temporal smoothing's sub-pixel shift, for the AO pass and the picture alike
   if (ssao) { const om = scene.overrideMaterial; ssao.render(scene, camera); scene.overrideMaterial = om; }
   if (post) { if (SHOT) post.cutBlur(); post.render(scene, camera, dt); }

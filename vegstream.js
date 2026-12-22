@@ -83,7 +83,7 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     return c;
   }
 
-  let lastCell = null, queue = [], p0 = null, dyn = [], camPrev = null;
+  let lastCell = null, queue = [], p0 = null, dyn = [], at = new Float32Array(0), camPrev = null;     // (at: where each of dyn stands, side by side in memory)
   const st = { cellsMade: 0, mustMade: 0, rebuilt: false, rocksDirty: false, near: 0, far: 0, cards: 0, full: 0, half: 0, low: 0, culled: 0 };
 
   // the cells each layer wants round (x, y) that aren't worked out yet, nearest first
@@ -136,18 +136,19 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     cells.sort((a, b) => a[0] - b[0]);
     let nFar = 0;
     for (const [, c] of cells) for (let k = 0; k < c.n; k++) {
-      const d = Math.hypot(c.x[k] - x, c.y[k] - y);
+      const ex = c.x[k] - x, ey = c.y[k] - y, d = Math.sqrt(ex * ex + ey * ey);
       if (d >= FAR) continue;
       if (d < DYN_R) { (rings[Math.floor(d / 3)] ||= []).push(c, k); continue; }
       const B = bufs[c.g[k]].far;
       if (B.count >= B.max) continue;
       const m = B.count++;
-      B.mat.set(c.mat.subarray(16 * k, 16 * k + 16), 16 * m);
-      B.col.set(c.col.subarray(3 * k, 3 * k + 3), 3 * m);
+      for (let n = 0, o = 16 * m, i = 16 * k; n < 16; n++) B.mat[o + n] = c.mat[i + n];
+      for (let n = 0; n < 3; n++) B.col[3 * m + n] = c.col[3 * k + n];
       B.fade[2 * m] = 0; B.fade[2 * m + 1] = farShare(d);
       nFar++;
     }
     for (const g of rings) if (g) for (const e of g) dyn.push(e);
+    if (at.length < dyn.length) at = new Float32Array(dyn.length + 4096); for (let a = 0; a < dyn.length; a += 2) { at[a] = dyn[a].x[dyn[a + 1]]; at[a + 1] = dyn[a].y[dyn[a + 1]]; }
     // the same near trees as flat cards, for the car's reflection only (reflect.js)
     for (let a = 0; a < dyn.length; a += 2) { const c = dyn[a], k = dyn[a + 1], B = bufs[c.g[k]].mirror; if (B) put(B, c, k, 0, 1); }
     p0 = [x, y]; st.far = nFar;
@@ -156,8 +157,8 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
   function put(B, c, k, fx, fy) {
     if (B.count >= B.max) return false;
     const m = B.count++;
-    B.mat.set(c.mat.subarray(16 * k, 16 * k + 16), 16 * m);
-    B.col.set(c.col.subarray(3 * k, 3 * k + 3), 3 * m);
+    for (let n = 0, o = 16 * m, i = 16 * k; n < 16; n++) B.mat[o + n] = c.mat[i + n];
+    for (let n = 0; n < 3; n++) B.col[3 * m + n] = c.col[3 * k + n];
     B.fade[2 * m] = fx; B.fade[2 * m + 1] = fy;
     return true;
   }
@@ -178,9 +179,9 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     for (const b of bufs) for (const n of SETS) b[n].count = 0;
     const seen = [0, 0, 0, 0]; let nNear = 0, culled = 0;
     const stepF = dt / FADE_T;
-    for (let a = 0; a < dyn.length; a += 2) {
-      const c = dyn[a], k = dyn[a + 1], B = bufs[c.g[k]];
-      const d = Math.hypot(c.x[k] - x, c.y[k] - y);
+    for (let a = 0, q = 0; a < dyn.length; a += 2, q += 2) {
+      const c = dyn[a], k = dyn[a + 1], B = bufs[c.g[k]], ex = at[q] - x, ey = at[q + 1] - y;
+      const d = Math.sqrt(ex * ex + ey * ey);           // (not Math.hypot: it is many times slower, and this runs 25,000 times a frame)
       if (snap || c.fresh) { c.lev[k] = c.old[k] = target(d, CARD); c.share[k] = 1; }     // a jump, or a cell seen for the first time: the right state at once
       else if (c.share[k] < 1) { c.share[k] = Math.min(1, c.share[k] + stepF); if (c.share[k] === 1) c.old[k] = c.lev[k]; }
       else { const tg = target(d, c.lev[k]); if (tg !== c.lev[k]) { c.old[k] = c.lev[k]; c.lev[k] = tg; c.share[k] = Math.min(1, stepF); if (c.share[k] === 1) c.old[k] = tg; } }

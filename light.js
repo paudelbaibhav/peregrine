@@ -102,6 +102,7 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
   sun.shadow.radius = LOOK.shadow.radius;
   sun.shadow.bias = LOOK.shadow.bias;
   sun.shadow.normalBias = LOOK.shadow.normalBias;
+  sun.layers.enable(5);         // (post.js draws the car's mask on layer 5: a light missing there makes three.js look every shader up again)
   scene.add(sun);
 
   scene.fog = new THREE.Fog(0xffffff, 1, 2); // switches the haze on in every material (the numbers are unused)
