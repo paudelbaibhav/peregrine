@@ -23,7 +23,7 @@ export const FILL_KINDS = {
 // how the village thins out past each gate: a house about every `gap` m at the gate, every `gapFar` m `reach` m out,
 // none past it; on both sides, set back past the fence and the market, some up the hillside
 export const CHAUTARI = { at: WORLD.chautari || [] };
-export const MOUNTAIN_HOUSES = { gap: 150, up: [16, 22, 30, 40, 52], down: [45, 60, 80], spread: 4.0 };
+export const MOUNTAIN_HOUSES = { gap: 140, up: [16, 22, 30, 40, 52], down: [45, 60, 80], spread: 4.0 };
 export const VILLAGE = { gap: 26, gapFar: 120, reach: 420, offsets: [9, 13, 18, 25, 34, 46, 60, 78], hillShare: 0.35 };
 export const FILL_RULES = {
   every: 400,            // m of lap between farms
@@ -51,8 +51,12 @@ export function makeFillPlan(track, height, river) {
   const riverD = (x, y) => { let m = Infinity; for (const p of rv) m = Math.min(m, Math.hypot(p.x - x, p.y - y)); return m; };
   const way = makeWaterway(track);                      // the waterfall, the pool and the pond (waterway.js): kept clear
   const riverLevel = (x, y) => { let m = Infinity, l = 0; for (const p of rv) { const d = Math.hypot(p.x - x, p.y - y); if (d < m) { m = d; l = p.level; } } return l; };
+  // from how many spots of the lap (every 6 m, within 240 m) a house's upper floor shows over the land between (Dec 22: a farm is there to
+  // be seen; on the steeper hills the flattest shelf can lie out of sight under the road)
+  const seenFrom = (x, y, z) => { let c = 0; for (let i = 0; i < n; i += 6) { const q = P[i], d = Math.hypot(q.x - x, q.y - y); if (d > 240) continue; let ok = true;
+    for (let s = 12; ok && s < d - 9; s += 4) { const f = s / d; ok = height(q.x + (x - q.x) * f, q.y + (y - q.y) * f) < q.h + 1.3 + (z - q.h - 1.3) * f; } if (ok) c++; } return c; };
   // is a footprint (centre, radius) clear of every road part (and of the other pieces)? and how much does the land fall across it?
-  function fits(x, y, r, spread, { riverMin = R.river, riverMax = Infinity, flood = 1.2, water = true, cityMin = R.city, ring = 0 } = {}) {
+  function fits(x, y, r, spread, { riverMin = R.river, riverMax = Infinity, flood = 1.2, water = true, cityMin = R.city, ring = 0, level = 5, seen = 0 } = {}) {
     for (const k of near(x, y, r + 60)) { const q = P[k], w = Math.max(q.wallL ?? q.wall, q.wallR ?? q.wall); if (Math.hypot(q.x - x, q.y - y) - r < w + R.clear) return null; }
     for (const q of city) if (Math.abs(q.x - x) < cityMin && Math.hypot(q.x - x, q.y - y) < cityMin) return null;
     const rd = riverD(x, y); if (rd - r < riverMin || rd > riverMax) return null;
@@ -65,19 +69,21 @@ export function makeFillPlan(track, height, river) {
     if (hi - lo > spread) return null;
     if (lo < riverLevel(x, y) + flood) return null;             // above the river's flood line
     // (Dec 21) a farm needs gentle land round it for its fields, not a ledge between the new mountain walls and drops
-    if (ring) { let ok = 0; for (let a = 0; a < 8; a++) { const hh = height(x + ring * Math.cos(a * 0.785), y + ring * Math.sin(a * 0.785)); if (Math.abs(hh - hc) / ring < 0.4) ok++; } if (ok < 5) return null; }
+    if (ring) { let ok = 0; for (let a = 0; a < 8; a++) { const hh = height(x + ring * Math.cos(a * 0.785), y + ring * Math.sin(a * 0.785)); if (Math.abs(hh - hc) / ring < 0.4) ok++; } if (ok < level) return null; }
+    if (seen && seenFrom(x, y, hc + 5) < seen) return null;
     return { lo, hi, spread: hi - lo };
   }
   const side = (q, s) => (s > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
   const at = (q, d) => [q.x - Math.sin(q.heading) * d, q.y + Math.cos(q.heading) * d];
-  function add(kind, x, y, yaw, f, extra = {}) { const K = FILL_KINDS[kind]; const p = { kind, x, y, yaw, foot: f.lo - 0.35, top: f.hi, r: K.r, ...extra }; pieces.push(p); return p; }
+  function add(kind, x, y, yaw, f, extra = {}) { const K = FILL_KINDS[kind]; let lo = f.lo; for (let a = 0; a < 32; a++) for (const e of [0.9, 0.6]) lo = Math.min(lo, height(x + K.r * e * Math.cos(a * Math.PI / 16), y + K.r * e * Math.sin(a * Math.PI / 16)));
+    const p = { kind, x, y, yaw, foot: lo - 0.35, top: f.hi, r: K.r, ...extra }; pieces.push(p); return p; }
   // the best spot in a window of the lap for a piece: flattest, nearer the road is better (it is there to be seen)
   function bestSpot(i0, kind, opts = {}) {
     const K = FILL_KINDS[kind]; let best = null;
     for (let di = -R.window; di <= R.window; di += 6) {
       const i = (i0 + di + n) % n, q = P[i]; if (q.section === 'city') continue;
       for (const s of [1, -1]) for (const off of opts.offsets || R.offsets) {
-        const [x, y] = at(q, s * (side(q, s) + off + K.r)), f = fits(x, y, K.r, K.spread, opts);
+        const [x, y] = at(q, s * (side(q, s) + off + K.r)), f = fits(x, y, K.r, opts.spread ?? K.spread, opts);
         if (!f) continue;
         const score = f.spread + off * 0.06 + Math.abs(di) * 0.004;
         if (!best || score < best.score) best = { x, y, f, score, q, s };
@@ -92,21 +98,22 @@ export function makeFillPlan(track, height, river) {
     const i0 = Math.round(s0);
     if (P[i0].section === 'city' || within(i0, STRETCHES.summit)) continue;
     if (WORLD.noFarms.some(([a, z]) => i0 > a && i0 < z)) continue;            // (Dec 21: the village houses and then the jungle hold this stretch)
-    const b = bestSpot(i0, 'farmhouse', { ring: 20 }); if (!b) continue;
+    // (Dec 22: where the hills are too steep for that on five sides of eight, three will do: a house on its own shelf, as up there)
+    const b = bestSpot(i0, 'farmhouse', { ring: 20, seen: 20 }) || bestSpot(i0, 'farmhouse', { ring: 20, level: 3, spread: 5.4, seen: 20 }); if (!b) continue;
     const yaw = faceRoad(b), house = add('farmhouse', b.x, b.y, yaw, b.f, { variant: farm % 3, s: i0 });
     farm++;
-    const around = (kind, dmin, dmax, salt, tries = 14) => {
+    const around = (kind, dmin, dmax, salt, tries = 14, opts = {}) => {
       const K = FILL_KINDS[kind];
       for (let t = 0; t < tries; t++) {
         const a = yaw + Math.PI * (0.35 + 1.3 * hash(farm * 7 + salt, t)), d = dmin + (dmax - dmin) * hash(salt, farm * 13 + t);
-        const x = house.x + Math.cos(a) * d, y = house.y + Math.sin(a) * d, f = fits(x, y, K.r, K.spread);
+        const x = house.x + Math.cos(a) * d, y = house.y + Math.sin(a) * d, f = fits(x, y, K.r, opts.spread ?? K.spread, opts);
         if (f) return add(kind, x, y, kind === 'farmhouse' ? yaw + (hash(t, salt) - 0.5) * 0.5 : a + Math.PI / 2 + (hash(t, salt) - 0.5) * 0.4, f, { s: i0, variant: (farm + salt) % 3 });
       }
       return null;
     };
-    if (hash(farm, 5) < 0.55) around('farmhouse', 17, 28, 4, 20);   // a second house: a hamlet
-    around('shed', 10, 16, 1);
-    around('stack', 7, 12, 2);
+    if (hash(farm, 5) < 0.55) around('farmhouse', 17, 28, 4, 20, { seen: 15 }) || around('farmhouse', 15, 42, 4, 300, { seen: 15, spread: 5.4 });      // (then further along the slope, wherever it is level enough)   // a second house: a hamlet
+    around('shed', 10, 16, 1) || around('shed', 10, 40, 1, 300);
+    around('stack', 7, 12, 2) || around('stack', 7, 20, 2, 120);
     if (hash(farm, 9) < 0.6) around('stack', 7, 13, 3);
   }
   // 2. the river: a tea shop near the ford, a water mill on the bank downstream, a suspension bridge further down
