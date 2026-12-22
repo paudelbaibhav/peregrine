@@ -26,6 +26,7 @@ then open http://localhost:8000 in Chrome or Edge. No install or internet needed
 ## Keys and controller
 
 Press any key on the start screen and drive. **Esc** stops the game: settings, all keys, credits. Everything you change is remembered.
+In the same menu: the **garage** (car, setup, world), a **timed lap**, and a **photo stop** (look round the car, Enter saves the picture).
 
 | | Keys | Controller (Xbox names) |
 |---|---|---|
