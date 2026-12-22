@@ -101,7 +101,7 @@ only close up, one picture set for several parts, and lighter versions elsewhere
 **Works**
 - [ ] `node test/all.mjs cars/sabre_wrs.js` and `node test/all.mjs` pass. `test/crash.mjs` times itself: run it alone before believing a failure.
 - [ ] It has a check of its own that fails without it, listed in [PHYSICS_CHECKLIST.md](../PHYSICS_CHECKLIST.md).
-- [ ] The awkward moments: R, Enter, V, a roll, a hard crash, driving off, a second lap, a change of quality. The tests miss most of these.
+- [ ] `node tools/measure/play.mjs` (a minute: someone plays the game, every key, view, menu row and controller button). The awkward moments: R, Enter, V, a roll, a hard crash, driving off, a second lap, a change of quality. The tests miss most of these.
 - [ ] A file that doesn't load says so, and the game still starts where it can.
 
 **Tools for the bar.** Pictures without a graphics card: `tools/headless/serve.mjs` (needs `gl@9.0.0-rc.10` and `@napi-rs/canvas` in a folder
