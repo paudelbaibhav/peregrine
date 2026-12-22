@@ -87,9 +87,9 @@ def materials(b):
     M('Sabre_BlackPlastic', col='#17181a', rough=.62, normal='pebble', tile=.05, bump=.5)
     M('Sabre_GlossBlack', col='#08080a', rough=.05)
     kit('Sabre_Jamb', '#2a070c', .6); kit('Sabre_Void', '#050506', .9); kit('Sabre_GrilleBlack', '#111214', .34, .1); kit('Sabre_Satin', '#8e9196', .28, 1.0); kit('Sabre_Chrome', '#d8d9dc', .08, 1.0)
-    kit('Sabre_LampBlack', '#0b0b0d', .30); kit('Sabre_LampChrome', '#c4c8cf', .14, 1.0); kit('Sabre_LampRibs', '#d9dde4', .22, .6); kit('Sabre_RimInner', '#2a2b2e', .45, .7); kit('Sabre_Caliper', '#8d9094', .38, .75); kit('Sabre_Liner', '#0d0d0e', .92)
-    M('Sabre_Glass', col='#0c1012', rough=.02, alpha=.30); M('Sabre_LensClear', col='#e8edf2', rough=.03, alpha=.14); M('Sabre_LensRed', col='#8c0509', rough=.04, alpha=.62)
-    for nm, col, em, p in (('HeadBeam', '#eef3ff', '#e8f0ff', 2.2), ('DRL', '#ffffff', '#eef4ff', 7.0), ('Indicator_L', '#d9690c', '#ff7a08', .15), ('Indicator_R', '#d9690c', '#ff7a08', .15), ('TailLight', '#b00a0a', '#ff1408', 2.2), ('BrakeLight', '#8a0808', '#ff1206', .10), ('ReverseLight', '#e9ecef', '#f4f7ff', .05)): M('Sabre_' + nm, col=col, rough=.25, emit=em, power=p)
+    kit('Sabre_LampBlack', '#0b0b0d', .30); kit('Sabre_LampChrome', '#c4c8cf', .14, 1.0); kit('Sabre_LampRibs', '#d9dde4', .22, .6); kit('Sabre_RimInner', '#2a2b2e', .45, .7); kit('Sabre_Caliper', '#8d9094', .38, .75); kit('Sabre_Liner', '#0d0d0e', .92); kit('Sabre_MarkWhite', '#d6d8db', .5); kit('Sabre_MarkRed', '#d01a1e', .5); kit('Sabre_MarkBlue', '#2f7fd0', .5)
+    M('Sabre_Glass', col='#0c1012', rough=.02, alpha=.30); M('Sabre_LensClear', col='#e8edf2', rough=.03, alpha=.14); M('Sabre_LensRed', col='#c4090f', rough=.04, alpha=.50)
+    for nm, col, em, p in (('HeadBeam', '#eef3ff', '#e8f0ff', 2.2), ('FogBeam', '#9aa3ad', '#eef2ff', .02), ('DRL', '#ffffff', '#eef4ff', 7.0), ('Indicator_L', '#d9690c', '#ff7a08', .15), ('Indicator_R', '#d9690c', '#ff7a08', .15), ('TailLight', '#b00a0a', '#ff1408', 2.2), ('BrakeLight', '#c2141a', '#ff1206', .10), ('ReverseLight', '#e9ecef', '#f4f7ff', .05), ('HazardLight', '#d01a1e', '#ff2410', .4), ('DomeLight', '#d9d6cc', '#ffedcf', .02)): M('Sabre_' + nm, col=col, rough=.25, emit=em, power=p)
     M('Sabre_Reflector', col='#a30a0c', rough=.12)
     M('Sabre_Rim', col='#6d7178', rough=.22, metal=.95)
     M('Sabre_Tyre', col='#ffffff', map='tyre', normal='tyre_n', rough=.84, bump=1.0); M('Sabre_Disc', col='#8a8b8e', rough=.36, metal=1.0)
@@ -99,17 +99,30 @@ def materials(b):
 
 # ---------------------------------------------------------------- the cabin's pictures
 def dial(kind, n=512):
-    """A meter face: white marks on black, lit from inside. Sweep: from 225 degrees (lower left) clockwise 270."""
+    """A meter face, laid out as the real ones: 0 at nine o'clock, the end at five, white marks lit from inside, and a small
+    second scale low on the left (heat on the revs, fuel on the speed)."""
     k = 2; N = n * k; im = Image.new('RGB', (N, N), '#070708'); d = ImageDraw.Draw(im); c = N / 2; R = N / 2
     top, step, sub, red = (8, 1, 5, 6.1) if kind == 'rpm' else (280, 20, 2, None)
-    ang = lambda v: np.radians(225 - 270 * v / top); pt = lambda a, r: (c + np.cos(a) * R * r, c - np.sin(a) * R * r)
-    for r, col in ((.985, '#1c1c20'), (.70, '#0d0d10'), (.69, '#070708')): d.ellipse((c - R * r, c - R * r, c + R * r, c + R * r), outline=col, width=int(3 * k))
-    if red: d.arc((c - R * .955, c - R * .955, c + R * .955, c + R * .955), -np.degrees(ang(red)), -np.degrees(ang(top)), fill='#d3141a', width=int(13 * k))
+    ang = lambda v: np.radians(180 - 240 * v / top); pt = lambda a, r, o=(0, 0): (c + (np.cos(a) * r + o[0]) * R, c - (np.sin(a) * r + o[1]) * R)
+    ring = lambda r, col, w, o=(0, 0): d.ellipse((*pt(np.pi, 0, (o[0] - r, o[1] + r)), *pt(0, 0, (o[0] + r, o[1] - r))), outline=col, width=int(w * k))
+    ring(.985, '#26262b', 3); ring(.60, '#101014', 3); f = font(40)
+    if red: d.arc((c - R * .955, c - R * .955, c + R * .955, c + R * .955), -np.degrees(ang(red)), -np.degrees(ang(top)), fill='#d3141a', width=int(15 * k))
     for i in range(int(top / step) * sub + 1):
-        v = i * step / sub; big = i % sub == 0; a = ang(v); hot = red and v >= red; d.line([pt(a, .95), pt(a, .835 if big else .895)], fill='#ff3a34' if hot else '#f4f5f7', width=int((6 if big else 2.6) * k))
-        if big and (kind == 'rpm' or (v / step) % 2 == 0):
-            s = str(int(round(v))); f = font(int((62 if kind == 'rpm' else 40) * k)); w = d.textlength(s, f); x, y = pt(a, .69 if kind == 'rpm' else .665); d.text((x - w / 2, y - f.size * .58), s, '#ff5a52' if hot else '#ffffff', f)
-    s = 'x1000 r/min' if kind == 'rpm' else 'km/h'; f = font(24 * k, 'Regular'); d.text((c - d.textlength(s, f) / 2, c + R * .40), s, '#b9bcc3', f)
+        v = i * step / sub; big = i % sub == 0; a = ang(v); hot = red and v >= red; d.line([pt(a, .955), pt(a, .840 if big else .895)], fill='#ff3a34' if hot else '#f4f5f7', width=int((6 if big else 2.4) * k))
+        if big:
+            s = str(int(round(v))); f = font(int((60 if kind == 'rpm' else 32) * k)); w = d.textlength(s, f); x, y = pt(a, .70 if kind == 'rpm' else .715); d.text((x - w / 2, y - f.size * .58), s, '#ff5a52' if hot else '#ffffff', f)
+    if kind == 'speed':                       # miles inside, small and grey
+        for m_ in range(0, 175, 5):
+            a = ang(m_ * 1.609344)
+            if m_ * 1.609344 > 280: break
+            d.line([pt(a, .575), pt(a, .545 if m_ % 20 else .52)], fill='#8d9098', width=int(1.6 * k))
+            if m_ % 40 == 0: s = str(m_); f = font(19 * k, 'Regular'); x, y = pt(a, .455); d.text((x - d.textlength(s, f) / 2, y - f.size * .58), s, '#a4a7ae', f)
+    s, y = ('x1000 r/min', .30) if kind == 'rpm' else ('km/h', .30); f = font(23 * k, 'Regular'); d.text((c - d.textlength(s, f) / 2, c - R * y - f.size * .5), s, '#b9bcc3', f)
+    # the small scale: from C (or E) low on the right to H (or F) up on the left
+    o = (-.40, -.50); lo, hi = ('C', 'H') if kind == 'rpm' else ('E', 'F'); at = lambda t: np.radians(300 - 150 * t)
+    d.arc((*pt(0, 0, (o[0] - .27, o[1] + .27)), *pt(0, 0, (o[0] + .27, o[1] - .27))), 360 - 300, 360 - 150, fill='#e9eaec', width=int(3 * k))
+    for i in range(5): t = i / 4; d.line([pt(at(t), .285, o), pt(at(t), .215 if i % 2 == 0 else .245, o)], fill='#ff3a34' if (i == 0 and kind == 'speed') or (i == 4 and kind == 'rpm') else '#f4f5f7', width=int((5 if i % 4 == 0 else 3) * k))
+    for s, t in ((lo, -.10), (hi, 1.10)): f = font(28 * k); x, y = pt(at(t), .30 if s in 'CE' else .33, o); d.text((x - d.textlength(s, f) / 2, y - f.size * .58), s, '#ffffff', f)
     return im.resize((n, n), Image.LANCZOS)
 
 
@@ -126,7 +139,7 @@ def cabin_materials(b):
     im['dial_rpm'] = jpg(dial('rpm'), 92); im['dial_speed'] = jpg(dial('speed'), 92); im['gearcap'] = jpg(gear_cap(), 92); im['fuzz'] = png(fuzz())
     M('Sabre_Leather', col='#2b2b2e', rough=.52, normal='grain', tile=.045, bump=.45); M('Sabre_CabinPlastic', col='#232327', rough=.66, normal='pebble', tile=.04, bump=.35)
     M('Sabre_Suede', col='#3d3e44', rough=.96, normal='fuzz', tile=.05, bump=.8); M('Sabre_Headliner', col='#77787c', rough=.97, normal='fuzz', tile=.05, bump=.7); M('Sabre_Carpet', col='#242427', rough=1.0, normal='fuzz', tile=.03, bump=1.4)
-    M('Sabre_Stitch', col='#c01a26', rough=.7)
+    im['carbon'] = png(weave(128, 8)); M('Sabre_Carbon', col='#17181b', rough=.34, normal='carbon', tile=.020, bump=.9); M('Sabre_SuedeDark', col='#26272b', rough=.96, normal='fuzz', tile=.05, bump=.8); M('Sabre_Stitch', col='#c01a26', rough=.7)
     for k in ('Rpm', 'Speed'): M('Sabre_Dial' + k, col='#060607', rough=.35, emit='#ffffff', emap='dial_' + k.lower(), power=.55)
     M('Sabre_GearCap', col='#1a1a1c', rough=.3, emit='#ffffff', emap='gearcap', power=.35); M('Sabre_Needle', col='#ff2a18', rough=.4, emit='#ff2410', power=1.6)
     M('Sabre_ScreenMeters', col='#050608', rough=.12, emit='#ffffff', power=1.0); M('Sabre_ScreenCentre', col='#050608', rough=.10, emit='#ffffff', power=1.0)

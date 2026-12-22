@@ -218,6 +218,7 @@ def cut(m, C, F=None, level=0.0, snap=0.18, where=None):
             o = np.argsort(-w); better = w[o] < near[e[o]]
             near[e[o][better]] = w[o][better]; to[e[o][better]] = X[o][better]
         mv = (near < snap) & ~m.fix
+        e = np.unique(border(m)); mv[e[np.abs(m.P[e, 1]) > 1e-9]] = False           # an open edge stays where it is
         mv &= ~((np.abs(m.P[:, 1]) < 1e-9) & (np.abs(to[:, 1]) > 1e-6))      # the middle line stays on the middle
         m.P[mv] = to[mv]; f[mv] = 0; m.fix[mv] = True
     f[np.abs(f) < 2e-6] = 0

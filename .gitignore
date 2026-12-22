@@ -2,3 +2,5 @@ node_modules
 shots/
 terrain/src/
 *.blend1
+__pycache__/
+*.pyc
