@@ -92,4 +92,13 @@ const pad = (o = {}) => ({ index: 0, connected: true, axes: o.axes || [0, 0, 0, 
   const f = figures(SPEC), t = sets.sabre.map((s) => figures(applySetup(SPEC, s.setup))), P = SPEC.published;
   check('the garage\'s figures are what the car really does', Math.abs(f.to100 - P.zeroTo100s) < 0.6 && Math.abs(f.stop - P.brake100m) < 3 && f.top > 200 && t.every((x) => x.to100 > 3 && x.top > 150), figureLines(f).map((x) => x.join(' ')).join(', '));
 }
+{ // 11. the camera round the car
+  const { createOrbit, turnOrbit, orbitView, ORBIT } = await import('../ui/orbit.js'), car = { x: 100, y: 50, z: 1300, yaw: 0.7 }, away = (v) => Math.hypot(v.pos.x - car.x, v.pos.y - car.y, v.pos.z - car.z - ORBIT.up);
+  const o = createOrbit({ yaw: 0, pitch: 0 }), front = orbitView(o, car, 0.016), ahead = [(front.pos.x - car.x) * Math.cos(car.yaw) + (front.pos.y - car.y) * Math.sin(car.yaw)];
+  for (let i = 0; i < 400; i++) turnOrbit(o, { y: 5, zoom: 0.1, lens: 0.1 }); const top = { ...o }; for (let i = 0; i < 800; i++) turnOrbit(o, { y: -5, zoom: -0.1, lens: -0.1 });
+  check('the camera goes round the car, never under the road nor out of sight of it', ahead[0] > 6 && top.pitch === ORBIT.high && top.dist === ORBIT.far && o.pitch === ORBIT.low && o.dist === ORBIT.near && o.fov === ORBIT.fov[0], `${o.pitch} to ${top.pitch} degrees up, ${o.dist} to ${top.dist} m`);
+  const b = createOrbit(), wall = orbitView(b, car, 0.016, () => 0.5), then = orbitView(b, car, 0.016, () => 1), aside = orbitView(createOrbit({ yaw: 180, aside: 0.3 }), car, 0.016), rx = Math.sin(car.yaw), ry = -Math.cos(car.yaw);
+  check('a wall in the way brings it in at once, and it goes back out gently', Math.abs(away(wall) - 3.2) < 0.01 && away(then) > 3.2 && away(then) < 3.6, `${away(wall).toFixed(1)} m, then ${away(then).toFixed(2)} m`);
+  check('in the garage the car stands to the right of the menu', (aside.look.x - car.x) * rx + (aside.look.y - car.y) * ry < -0.5, 'seen from behind, the camera looks past its left side');
+}
 void IDLE; process.exit(fails ? 1 : 0);

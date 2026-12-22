@@ -69,6 +69,7 @@ import { loadStep } from './ui/loading.js';
 import { createSettings } from './ui/settings.js';
 import { fromKeys, together, createPad, createRumble, rumbleOf, IDLE, DRIVE_KEYS, PAD_KEYS, PAD_HELD } from './ui/controls.js';
 import { createMenu } from './ui/menu.js';
+import { createOrbit, turnOrbit, orbitView, ORBIT } from './ui/orbit.js';
 import { createDash } from './ui/dash.js';
 import { createLapHud, lapWords } from './ui/racehud.js';
 import { createGarage, loadSetups, figures, figureLines } from './ui/garage.js';
@@ -646,7 +647,7 @@ function drawFrame() {
   }
   // from the driver's seat two frames in three draw a mirror and the third a side of the car's reflection, never both in one
   // frame: from inside, the reflection is only the cabin's light
-  const seat = (camMode === 'cockpit' || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
+  const seat = !orbit && (camMode === 'cockpit' || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
   if (reflections) { if (!seat || third) reflections.updateCar(); reflections.updateWater(camera); }
   carView.drawMirrors(camera, seat, !third);
   if (coverFor > 0 && --coverFor === 0) { loadStep('done'); document.getElementById('loading').remove(); if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1') menu.start(); }
@@ -765,7 +766,7 @@ function leaveGarage() {
   const q = new URLSearchParams(location.search); for (const k of ['car', 'setup', 'world']) q.delete(k); if (!keepPick(garage.pick)) for (const k of ['car', 'setup', 'world']) q.set(k, garage.pick[k]);
   const to = q.toString() ? '?' + q : ''; if (to === location.search) location.reload(); else location.search = to;
 }
-menu = createMenu({ el: $('menu'), best: () => (laps.best != null ? fmtLap(laps.best) : ''), credits: $('credits').innerHTML,
+menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, best: () => (laps.best != null ? fmtLap(laps.best) : ''), credits: $('credits').innerHTML,
   titles: { pause: 'Paused', settings: 'Settings', garage: 'Garage' },
   facts: { garage: () => (garage.pick.car === CAR.id ? figureLines(figuresOf(garage.pick.setup), garage.pick.setup === 'stock' ? null : figuresOf('stock')) : null) },
   pages: {
@@ -774,6 +775,7 @@ menu = createMenu({ el: $('menu'), best: () => (laps.best != null ? fmtLap(laps.
       { label: laps.mode ? 'End the timed lap' : 'Timed lap', go: () => { menu.drive(); pressedOnce.lapMode = true; }, note: laps.best != null ? `From the start line. Your best is ${fmtLap(laps.best)}` : 'From the start line, once round' },
       { label: 'Back on the road', go: () => { menu.drive(); pressedOnce.reset = true; } },
       { label: 'Garage', page: 'garage', note: 'The car, its setup and the world' },
+      { label: 'Photo', page: 'photo', note: 'Look round the car and save a picture' },
       { label: 'Settings', page: 'settings' }, { label: 'Keys and controller', page: 'keys' }, { label: 'Credits', page: 'credits' }],
     garage: () => garage.rows(leaveGarage),
     settings: () => [
@@ -792,7 +794,9 @@ menu = createMenu({ el: $('menu'), best: () => (laps.best != null ? fmtLap(laps.
   on: {
     pause() { releaseAll(); still = 14; if (sound && sound.ctx) sound.ctx.suspend(); hud(true); lapHud(0, true); rumble(padNow.pad, IDLE_SHAKE, 1, false); },
     change() { still = 14; keepSettings(); },
-    drive(was) { keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== QNAME) { chooseQuality(wantQ); location.reload(); } },
+    page(p) { orbit = p === 'garage' ? createOrbit({ yaw: 42, aside: 0.3, auto: ORBIT.turn }) : p === 'photo' ? createOrbit() : null; orbitKeys.clear(); still = 14; if (post) post.cut(); },
+    free(code) { if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
+    drive(was) { orbit = null; keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== QNAME) { chooseQuality(wantQ); location.reload(); } },
   } });
 addEventListener('keydown', (e) => {                // before every other listener of the page: a key the menu took goes no further
   if (menu.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -801,7 +805,30 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && men
 addEventListener('resize', () => { still = 14; });
 function pausedFrame(dt) {                          // time stands still: the last picture stays, drawn again only when something on it changed
   if (sound && sound.ctx && sound.ctx.state === 'running') sound.ctx.suspend();
-  acc = 0; if (still > 0) { still--; moveCamera(dt); drawFrame(); }
+  acc = 0; if (orbit) return orbitFrame(dt);
+  if (still > 0) { still--; moveCamera(dt); drawFrame(); }
+}
+// round the standing car (ui/orbit.js): the garage, where the world lives on behind it, and the photo stop, where it stands still
+let orbit = null, savePhoto = false; const orbitKeys = new Set(), orbitFrom = { x: 0, y: 0, z: 0, yaw: 0 };
+addEventListener('keyup', (e) => orbitKeys.delete(e.code));
+{ const el = $('menu'); let drag = null;
+  el.addEventListener('pointerdown', (e) => { if (orbit && !(e.target.closest && e.target.closest('button'))) drag = [e.clientX, e.clientY]; });
+  addEventListener('pointermove', (e) => { if (!drag || !orbit) return; orbit.auto = 0; turnOrbit(orbit, { x: (e.clientX - drag[0]) * ORBIT.drag, y: (e.clientY - drag[1]) * ORBIT.drag }); drag = [e.clientX, e.clientY]; });
+  addEventListener('pointerup', () => { drag = null; });
+  el.addEventListener('wheel', (e) => { if (orbit) { turnOrbit(orbit, { zoom: e.deltaY * 0.001 }); e.preventDefault(); } }, { passive: false }); }
+function orbitFrame(dt) {
+  const h = (...k) => (k.some((c) => orbitKeys.has(c)) ? 1 : 0), live = menu.page === 'garage', L = padNow.look, z = padNow.throttle - padNow.brake;
+  if (L.x || L.y) orbit.auto = 0;
+  turnOrbit(orbit, { x: (h('ArrowLeft', 'KeyA') - h('ArrowRight', 'KeyD') - L.x) * ORBIT.key * dt, y: (h('ArrowUp', 'KeyW') - h('ArrowDown', 'KeyS') - L.y) * ORBIT.key * dt, zoom: -z * dt, lens: (h('KeyE') - h('KeyQ')) * dt * 0.9 });
+  if (orbit.moved) { orbit.moved = false; still = 14; } if (live) still = 1; if (still <= 0 && !savePhoto) return; still--;
+  Object.assign(orbitFrom, { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw });
+  const v = orbitView(orbit, orbitFrom, dt, (a, b) => clearShare(track, heightAt, a, b, trackState.hint), camera.aspect);
+  camera.position.set(v.pos.x, v.pos.z - BASE, -v.pos.y); camera.up.set(0, 1, 0); camera.lookAt(v.look.x, v.look.z - BASE, -v.look.y); camera.fov = v.fov; camera.updateProjectionMatrix();
+  carView.update(0, { input: {}, steer: pose.steer, crashed: false, inside: false });
+  const t = performance.now() / 1000; if (live) { TREE_WIND.pgWindT.value = t; if (water) water.update(t, camera.position); if (clouds) clouds.update(camera, t); }
+  if (veg) veg.update(camera.position.x, -camera.position.z, false, camera); if (houses) houses.update(camera); if (edgeKit) edgeKit.update(camera.position.x, camera.position.z); if (plants) plants.update(camera.position.x, camera.position.z); if (props) props.update(0, null, camera);
+  light.update(camera); drawFrame();
+  if (savePhoto) { savePhoto = false; renderer.domElement.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `peregrine-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png'); }
 }
 // the controller shakes with the car (ui/controls.js)
 const IDLE_SHAKE = { strong: 0, weak: 0 };
