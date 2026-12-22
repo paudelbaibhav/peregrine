@@ -63,7 +63,9 @@ def cut_skin(cell=.026, deg=8):
     region(B.black_f, BLACK_F, [BODY]); region(B.black_r, BLACK_R, [BODY])
     region(B.grille, GRILLE, [BODY]); region(B.fog, FOG, [BLACK_F]); region(B.slot, SLOT, [BLACK_F])
     region(B.pod_r, POD, [BLACK_R]); region(B.diff_r, DIFF, [BLACK_R]); region(B.exh_r, EXH, [BLACK_R]); region(B.vent, VENT, [ARCH]); region(B.cowl, COWL, [BODY])
-    region(B.dlo, BAND, [BODY]); region(B.channel, CHANNEL, [BODY], .05); region(panes, PANE, [BAND])
+    region(B.dlo, BAND, [BODY]); on_roof = lambda q: (np.abs(B.channel_y(q)) < .03) & (q[:, 2] > 1.27)
+    for lv in (-.0065, .0065): cut(m, B.channel_y, F, lv, where=on_roof)          # (a strip narrower than the mesh: each side is cut as a line of its own)
+    tag_inside(m, B.channel, CHANNEL, [BODY]); region(panes, PANE, [BAND])
     for lv in (-.017, .017): cut(m, divider, F, lv, where=lambda q: (np.abs(divider(q)) < .06) & (q[:, 2] > .95) & (q[:, 1] > .4))
     m.tag[(m.tag == PANE) & (np.abs(divider(m.P[m.T].mean(1))) < .017)] = BAND
     region(B.tail_strip, STRIP, [BODY])

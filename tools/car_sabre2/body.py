@@ -179,6 +179,7 @@ def vent(P): return np.maximum(VENT(P[:, 0], P[:, 2]), .60 - np.abs(P[:, 1]))
 
 _WD = [(.942, .908, 1), (.802, 1.012), (.660, 1.108), (.519, 1.189), (.355, 1.268), (.193, 1.326), (-.041, 1.369), (-.229, 1.382), (-.393, 1.384), (-.628, 1.375), (-.815, 1.347), (-1.023, 1.285), (-1.161, 1.227), (-1.312, 1.133, 1), (-1.197, 1.088), (-1.053, 1.056), (-.910, 1.038), (-.254, .985), (.437, .943)]
 WINDOW = poly(rounded(_WD, 6))
+def channel_y(P): return np.abs(P[:, 1]) - np.interp(P[:, 0], [-1.262, -.9, -.5, 0, .2], [.520, .535, .560, .584, .590])
 def channel(P):              # the black strips in the roof, from the windscreen's corners to the back window's
     x, y, z = P[:, 0], P[:, 1], P[:, 2]; a = np.abs(y); q = np.interp(x, [-1.262, -.9, -.5, 0, .2], [.520, .535, .560, .584, .590])
     return np.maximum(np.maximum(np.abs(a - q) - .0065, 1.30 - z), np.maximum(x - .30, -1.30 - x))
@@ -214,6 +215,7 @@ def door(P, front):
         f = smax(x - mid, np.interp(z, [.2, .718, .75, .79, .86, .951, 1.065, 1.13, 1.2], [-1.190, -1.198, -1.215, -1.233, -1.259, -1.288, -1.308, -1.303, -1.29]) - x, .02)
         f = smax(f, -d, .02)
     f = smax(f, (.279 - .013 * x) - z, .02)
+    f = np.maximum(f, z - np.interp(x, [-1.31, -1.2, -.6, 0, .55, .95], [1.135, 1.13, 1.05, 1.0, .965, .94]))        # (up to the glass; its frame is the black band)
     return np.maximum(f, .55 - np.abs(y))
 
 def hoodfront(a):            # where the hood ends over the grille and along the lamp's top edge

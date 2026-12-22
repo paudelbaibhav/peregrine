@@ -206,7 +206,7 @@ export function createCarView({ car, spec, track, light, reflections, params }) 
     if (root) { root.updateWorldMatrix(true, false); placeLamps(root, cabin.lamps); }
     for (const k in lampMats) for (const m of lampMats[k]) m.emissiveIntensity = GLOW.off + (GLOW[k] - GLOW.off) * cabin.lamps[k] + (k === 'head' ? GLOW.high * cabin.lamps.high : 0);
     for (const m of dials) m.emissiveIntensity = GLOW.dial; for (const m of needles) m.emissiveIntensity = GLOW.needle;
-    for (const o of small) o.visible = inside; for (const k of ['Pedal_Clutch', 'Pedal_Brake', 'Pedal_Throttle']) if (N[k]) N[k].visible = inside;
+    for (const o of small) o.visible = inside; for (const k in N) if (N[k] && /^(Pedal|Needle|Button|Stalk)_|^Handbrake$/.test(k)) N[k].visible = inside;
     if (!inside) return;
     sinceMeters += dt; sinceMap += dt; if (sinceMeters > 0.07) { sinceMeters = 0; paintMeters(); } if (sinceMap > 0.2) { sinceMap = 0; paintCentre(); }
   }

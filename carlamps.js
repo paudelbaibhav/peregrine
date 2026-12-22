@@ -9,12 +9,13 @@
 import * as THREE from 'three';
 import { hazeUniforms } from './light.js';
 
-// the lamps' places (metres, the model's frame: x forward, y up, z right) and strengths (three.js light units at 1 m; the sun is 18)
+// the lamps' places (metres, the model's frame: x forward, y up, z right) and strengths (three.js light units at 1 m; the sun is 18). Real lamps are
+// some twenty times weaker against the sun: here they are set so that the beam still shows in the jungle's shade, where a camera would open up
 export const LAMPS = {
-  head: { at: [2.12, 0.676, 0.69], low: 34, high: 80, fog: 9, reach: 170 },
-  rear: { at: [-2.25, 0.90, 0.70], tail: 0.035, brake: 0.30, reverse: 0.42, turn: 0.22, reach: 14 },
+  head: { at: [2.12, 0.676, 0.69], low: 2800, high: 7000, fog: 600, reach: 170 },
+  rear: { at: [-2.25, 0.90, 0.70], tail: 0.28, brake: 2.4, reverse: 4.0, turn: 2.6, reach: 14 },
   front: { at: [1.95, 0.70, 0.86] },
-  dome: { at: [0.02, 1.33, 0], give: 0.16 },
+  dome: { at: [0.02, 1.33, 0], give: 1.5 },
   red: [1, 0.045, 0.02], amber: [1, 0.38, 0.03], white: [1, 0.96, 0.88],
 };
 
@@ -34,9 +35,9 @@ uniform vec3 clOn; uniform mat4 clInv; uniform mat4 clCar; uniform vec3 clHead; 
 vec3 clBeam( vec3 d ) {
   float x = max( d.x, 0.05 ), h = d.z / x, v = d.y / x;
   float edge = - 0.010 + 0.24 * clamp( h - 0.01, 0.0, 0.10 );
-  float under = smoothstep( edge + 0.008, edge - 0.016, v ), low = under * ( exp( - h * h * 5.5 ) * 0.30 * exp( v * 9.0 ) + exp( - h * h * 40.0 - ( v + 0.022 ) * ( v + 0.022 ) * 900.0 ) );
+  float under = 1.0 - smoothstep( edge - 0.016, edge + 0.008, v ), low = under * ( exp( - h * h * 5.5 ) * 0.30 * exp( v * 9.0 ) + exp( - h * h * 40.0 - ( v + 0.022 ) * ( v + 0.022 ) * 900.0 ) );
   float high = exp( - h * h * 45.0 - v * v * 170.0 ) + 0.16 * exp( - h * h * 9.0 - v * v * 45.0 );
-  float fog = smoothstep( 0.0, - 0.05, v ) * exp( v * 4.0 ) * exp( - h * h * 1.3 );
+  float fog = ( 1.0 - smoothstep( - 0.05, 0.0, v ) ) * exp( v * 4.0 ) * exp( - h * h * 1.3 );
   return vec3( low, high, fog ) * step( 0.0, d.x );
 }
 `;
