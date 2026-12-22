@@ -10,7 +10,7 @@ import { placeKit } from './edgekit.js';
 import { BASE } from './trackmesh.js';
 import { meshCopies } from './cull.js';
 
-export const EDGE_TEX = ['rock', 'cliff', 'rockwall', 'mossy', 'drystone', 'rustic', 'retain', 'concrete', 'field'];
+export const EDGE_TEX = ['rock', 'cliff', 'rockwall', 'mossy', 'drystone', 'rustic', 'field'];   // (Dec 22: 'retain' and 'concrete' were loaded and never painted, 25 MB)
 export const KIT_LOD = { near: 120, far: 700, every: 8 };   // m: near version within, far version within, rebuild every
 
 let texPromise = null;
@@ -94,15 +94,17 @@ ${EK_GLSL}`)
   float wetA = (1.0 - smoothstep(ekWetA.z * 0.85, ekWetA.z, length(vEkW.xz - ekWetA.xy))) * (1.0 - smoothstep(ekWetA.w + 0.4, ekWetA.w + 1.9, vEkW.y));
   float wetB = (1.0 - smoothstep(ekWetB.z * 0.6, ekWetB.z, length(vEkW.xz - ekWetB.xy))) * (1.0 - smoothstep(ekWetB.w, ekWetB.w + 3.0, vEkW.y));
   float wetM = clamp(max(wetA, wetB) * (0.75 + 0.25 * ekNoise(vEkW * 1.3)), 0.0, 1.0);
-  alb *= 1.0 - 0.42 * wetM; rough = mix(rough, 0.16, wetM);
+  // (Dec 22: gloss is wet stone against air; under the river's surface there is none, and drowned stones glittered through it)
+  float inAir = smoothstep(ekWetA.w - 0.12, ekWetA.w + 0.04, vEkW.y); wetM *= mix(0.6, 1.0, inAir);
+  alb *= 1.0 - 0.42 * wetM; rough = mix(rough, mix(0.95, 0.16, inAir), wetM);
   diffuseColor.rgb *= alb;
-  ekRough = clamp(rough, mix(0.35, 0.12, wetM), 1.0);
+  ekRough = clamp(rough, mix(0.35, 0.12, wetM * inAir), 1.0);
   ekWorldN = normalize(mix(r.n, m.n, moss));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = ekRough;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize((viewMatrix * vec4(ekWorldN, 0.0)).xyz);`);
   };
-  m.customProgramCacheKey = () => 'peregrine-edgekit-2';
+  m.customProgramCacheKey = () => 'peregrine-edgekit-3';
   return m;
 }
 

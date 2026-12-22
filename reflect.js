@@ -2,7 +2,9 @@
 //   - the car: a live cube map round the car (128 px a side), one side redrawn every frame (all six every 6 frames)
 //     and prefiltered for the paint's roughness, as racing games do. Grass and the car itself are left out of it.
 //     The car is also lit by it (its sky light comes from the same picture), so it sits in the street's light.
-//   - the river: a cube map captured once at the crossing (again whenever the time of day changes).
+//   - the river: a cube map captured at the crossing while loading, and again, a side a frame, each time you come near it.
+//     (Dec 22: it used to be taken only once, before the sky had been moved there or a cloud drawn: more than half of the sky
+//     was missing from it, so the water mirrored a dull grey.)
 // In both, the sky dome is dimmed to the sky light's strength, so a reflected sky is as bright as the sky light that
 // lights everything else (light.js LOOK.skyLight).
 // The rest of the world uses the height-map reflections in worldlight.js.
@@ -18,7 +20,7 @@ if (!THREE.ShaderChunk.opaque_fragment.includes('pgFinite')) THREE.ShaderChunk.o
   { /* pgFinite */ vec3 pgC = gl_FragColor.rgb; if (any(isnan(pgC)) || any(isinf(pgC))) pgC = vec3(0.0); gl_FragColor.rgb = clamp(pgC, 0.0, 6e4); }`;
 
 
-export const REFLECT = { carFaces: 1, carSize: 128, carNear: 0.25, carFar: 3000, carLift: 0.9, waterSize: 256 };
+export const REFLECT = { carFaces: 1, carSize: 128, carNear: 0.25, carFar: 3000, carLift: 0.9, waterSize: 256, waterFrom: 420 };
 
 // materials that bring their own reflection: no height-map light on them (worldlight.js WL_OWN_ENV)
 function ownEnv(m, env, extra = {}) {
@@ -102,12 +104,29 @@ export function createReflections({ renderer, scene, light }) {
     ownEnv(material, waterRT.texture, { WL_NO_SSAO: '' });
     captureWater();
   }
+  // coming back to the river: its picture taken anew from REFLECT.waterFrom m away, one side a frame, as light as the car's
+  let ready = true, side = 6;
+  function updateWater(camera) {
+    if (!waterCam) return;
+    const d = camera.position.distanceTo(waterAt); if (d > REFLECT.waterFrom * 1.4) ready = true; else if (ready && d < REFLECT.waterFrom) { ready = false; side = 0; }
+    if (side > 5) return;
+    const water = scene.children.filter((o) => o.material === waterMat);
+    for (const o of cheap.show) o.visible = true;
+    captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip, ...cheap.hide], () => {
+      const off = leftOut(waterCam.children[side]).filter((o) => o.visible), prev = renderer.getRenderTarget(); for (const o of off) o.visible = false;
+      renderer.setRenderTarget(waterRT, side); renderer.render(scene, waterCam.children[side]); renderer.setRenderTarget(prev);
+      for (const o of off) o.visible = true;
+    });
+    for (const o of cheap.show) o.visible = false;
+    if (++side === 6) waterRT.texture.needsPMREMUpdate = true;
+  }
   function captureWater(before = null) {
     if (!waterCam) return;
     scene.updateMatrixWorld();                 // (main.js works these out once a frame, and this runs before the first)
     const water = waterMat ? scene.children.filter((o) => o.material === waterMat) : [];
+    if (light.sky) light.sky.position.copy(waterAt), light.sky.updateMatrixWorld();
     if (before) before(waterAt);
     captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => waterCam.update(renderer, scene));
   }
-  return { attachCar, updateCar, attachWater, captureWater, setSkip(list) { skip = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT };
+  return { attachCar, updateCar, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT };
 }

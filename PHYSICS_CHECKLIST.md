@@ -357,6 +357,18 @@ lowest planks; the car meets that water by the same drag rule (135) and keeps gr
 353. **A big pond in an open field**: over 0.8 ha of open water, stones round the water and none on a road's boundary
 354. **The water's own land shaping stays at least 22 m off every road** (the shelf and cliff, the pool, the pond and its meadow); the road-owned ground is untouched
 
+## The river's current (test/riverflow.mjs), Dec 22 2026 (numbered from 370)
+
+His call (Dec 22): "the river flow is still not that beautiful... how river flows". The current is a water simulation, baked
+(water/river.bin); the foam rides on it. Looks only: the car's water (135 to 145, 350) is unchanged. Notes: WATER_NOTES.md.
+
+370. **The baked current belongs to the river that is drawn**: a mark made from the land, the water's levels and the stones; when one of them changes, bake again (tools/water)
+371. **Fast, but water**: no broken number, 2.5 to 6.5 m/s at the quickest, standing waves of 8 to 40 cm
+372. **From the falls, across the road, to the pond**: drops of water let go in the pool get there; none leaves the river
+373. **Round its boulders**: slack or turning back behind them, quick beside them
+374. **The waves are in the water's own shape**, under 60,000 triangles, and no water hangs in the air beside the falls
+375. **It spurts where it breaks on its stones**, never on the road, 26 a second at most
+
 ## Sound (test/sound.mjs), Dec 22 2026
 
 Nobody can listen inside a test, so the sound is measured, from the same code the browser runs. Notes: SOUND_NOTES.md.

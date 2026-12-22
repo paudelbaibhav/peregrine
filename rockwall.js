@@ -127,7 +127,7 @@ ${EK_GLSL}`)
   vec3 Nw = normalize(vRwN);
   float bedN = ekNoise(vRwW * vec3(0.05, 0.6, 0.05));
   float cliffW = smoothstep(0.35, 0.65, bedN);                                   // the beds: cliff scan or rock scan
-  EkOut c = ekTri(1.0, vRwW, Nw, 1.7), r = ekTri(0.0, vRwW, Nw, 4.1), mo = ekTri(3.0, vRwW, Nw, 2.3), gr = ekTri(8.0, vRwW, Nw, 0.7);
+  EkOut c = ekTri(1.0, vRwW, Nw, 1.7), r = ekTri(0.0, vRwW, Nw, 4.1), mo = ekTri(3.0, vRwW, Nw, 2.3), gr = ekTri(6.0, vRwW, Nw, 0.7);
   vec3 alb = mix(r.alb, c.alb, cliffW); float rough = mix(r.rough, c.rough, cliffW); vec3 nn = normalize(mix(r.n, c.n, cliffW)); float ao = mix(r.ao, c.ao, cliffW);
   // a little warmer or greyer bed by bed, as layered gneiss and schist go
   alb *= mix(vec3(1.06, 1.0, 0.92), vec3(0.9, 0.93, 0.97), ekNoise(vRwW * vec3(0.02, 0.35, 0.02)));

@@ -9,12 +9,31 @@
 //   mist     big soft cards drifting off downstream and rising slowly, thinning out
 //   rings    foam rings spreading on the pool
 // Rates scale with the water falling (Q) and its impact speed; the bridge's spill throws far less (its drop is 0.4 m).
-export const WATER_FX = { near: 450, bridgeNear: 220, drops: 110, sheets: 26, spume: 7, mist: 14, rings: 5, spill: 0 };   // (spill: no bridge any more, Dec 21)
+import { RIVER_GRID, riverGrid, riverAt, fromHalf } from './riverflow.js';
+export const WATER_FX = { near: 450, bridgeNear: 220, drops: 110, sheets: 26, spume: 7, mist: 14, rings: 5, spill: 0,
+  breakers: 26, breakNear: 90 };   // spurts a second where the river breaks on its stones (Dec 22), and from how near they are drawn   // (spill: no bridge any more, Dec 21)
 
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+// Where the river breaks hardest (Dec 22): the spots of the baked current with the most white water starting in them, below
+// the pool, a few metres apart. data: riverflow.js readRiver(); share: how the spurts are dealt out among them.
+export function breakerSpots(way, data, count = 26) {
+  if (!data) return [];
+  const G = riverGrid(way), { step, nx, ny } = RIVER_GRID, all = [];
+  for (let j = 4; j < ny - 4; j += 2) for (let i = 4; i < nx - 4; i += 2) { const s = fromHalf(data.half[2][j * nx + i]); if (s > 0.6) all.push([s, i, j]); }
+  all.sort((a, b) => b[0] - a[0]);
+  const out = [];
+  for (const [s, i, j] of all) {
+    if (out.length >= count) break;
+    const X = (i + 0.5) * step, Y = (j + 0.5) * step, [x, y] = G.toWorld(X, Y), at = way.frame.locate(x, y);
+    if (!at || at.u < way.W.pool.u + way.W.pool.r || Math.abs(at.u) < 6 || out.some((p) => Math.hypot(p.x - x, p.y - y) < 2.5)) continue;   // (not under the falls, not on the road)
+    out.push({ x, y, z: way.surface(at.u) + riverAt(data, 8, X, Y) * 0.6, vx: riverAt(data, 0, X, Y), vy: riverAt(data, 1, X, Y), share: Math.min(1, s / 1.6) });
+  }
+  return out;
+}
+
 // falls: water.js buildFalls(track); way: waterway.js makeWaterway(track)
-export function createWaterFx(track, falls, way) {
+export function createWaterFx(track, falls, way, data = null) {
   const W = way.W, P = falls.plunge, impact = Math.sqrt(falls.v0 ** 2 + 2 * 9.81 * (falls.lip.top - falls.lip.base));   // m/s at the pool
   const R = track.river, n = track.points.length, edge = [];
   for (let rel = -12; rel <= 12; rel += 2) {          // the bridge's downstream edge, where the deck's water drops off
@@ -22,8 +41,8 @@ export function createWaterFx(track, falls, way) {
     const over = Math.max(0, way.level - q.h);
     if (over > 0.002) edge.push({ x: q.x + nx * d, y: q.y + ny * d, ox: -nx * way.up, oy: -ny * way.up, over });
   }
-  return { rand: rng(77), owed: { drops: 0, sheets: 0, spume: 0, mist: 0, rings: 0, spill: 0 }, plunge: P, impact, width: W.fall.width,
-    base: falls.lip.base, edge, downTop: way.downTop, counts: { drops: 0, mist: 0 } };
+  return { rand: rng(77), owed: { drops: 0, sheets: 0, spume: 0, mist: 0, rings: 0, spill: 0, breakers: 0 }, plunge: P, impact, width: W.fall.width,
+    base: falls.lip.base, edge, breakers: breakerSpots(way, data), downTop: way.downTop, counts: { drops: 0, mist: 0 } };
 }
 
 // cam: { x, y } (east, north); spawn(p): particles.js spawn (physics-style coordinates, absolute heights)
@@ -60,6 +79,15 @@ export function stepWaterFx(st, dt, cam, spawn) {
       const a = at(along()), out = 1 + 6 * r();
       spawn({ layer: 0, tex: 3, flat: 1, x: a.x + P.tx * out, y: a.y + P.ty * out, z: st.base + 0.02, size: 0.8 + r(), grow: 1.4, life: 3, col: [0.95, 0.97, 1.0], alpha: 0.3, drag: 0 });
     }
+  }
+  // the river breaking on its stones: a spurt now and then, low, flung on with the current, never two in step
+  if (st.breakers.length && Math.hypot(cam.x - st.breakers[0].x, cam.y - st.breakers[0].y) < F.breakNear) for (let k = owe('breakers', F.breakers); k > 0; k--) {
+    const b = st.breakers[Math.floor(r() * st.breakers.length)]; if (r() > b.share) continue;
+    const up = 0.7 + 1.5 * r() * r(), side = () => (r() - 0.5) * 1.1;
+    for (let n = 0; n < 3; n++) spawn({ layer: 1, tex: 2, x: b.x + side() * 0.5, y: b.y + side() * 0.5, z: b.z + 0.05, vx: b.vx * 0.5 + side(), vy: b.vy * 0.5 + side(), vz: up * (0.7 + 0.6 * r()),
+      size: 0.014 + 0.018 * r(), life: 0.7, col: [0.92, 0.95, 1.0], alpha: 0.75, gravity: 1, killBelow: b.z - 0.05, stretch: 1, floor: b.z - 1 });
+    if (r() < 0.45) spawn({ layer: 0, tex: 6, x: b.x, y: b.y, z: b.z + 0.08, vx: b.vx * 0.4 + side() * 0.4, vy: b.vy * 0.4 + side() * 0.4, vz: up * 0.8,
+      size: 0.22 + 0.25 * r(), grow: 0.8, life: 0.4 + 0.25 * r(), col: [0.95, 0.97, 1.0], alpha: 0.45, drag: 1.0, gravity: 0.6, stretch: 1, water: 1 });
   }
   // the spill off the bridge's downstream edge: drops where the sheet hits the channel, a little mist
   if (st.edge.length && Math.hypot(cam.x - st.edge[0].x, cam.y - st.edge[0].y) < F.bridgeNear) {

@@ -28,9 +28,8 @@ call), 0.17 g at 110 km/h at the deepest spot, under his 0.2 g. Deeper water ove
 that bound; his call if he wants it. Checks 350-354.
 
 ## Look
-- River and pond (watermat.js): flow-map ripples moved at the water's real speed; white water drawn in the flow's own
-  frame (long streaks along it) and moved with it; a churned chop where it boils; caustics on the shallow bed lit only
-  by the sun's own light there; the pond glassier with a fine wind ripple.
+- River and pond (watermat.js): how they move was rebuilt on Dec 22, see the end of this page; caustics on the shallow bed
+  lit only by the sun's own light there; the pond glassier with a fine wind ripple.
 - Falls (watermat.js fallMaterial): each bit of water is drawn by the time it left the brink, so its streaks fall at the
   real speed and stretch as gravity speeds them up; glassy over the brink, white once air gets in, tearing into strands
   and gaps lower down, ragged edges, a flutter that grows as it falls, lit from behind through the white water.
@@ -69,3 +68,35 @@ the same way as the grounds.
   wooden fence) past the road to the pond on the left. Water raised so the river runs over the old bridge's deck
   (kept at 12 mm deep for the 0.2 g rule), 9 shallow pools and more stones in the reach, wet dark rocks in the spray
   (`edgekitmat.js`), puddles in the road's ruts on the wet stretches (`roadmat.js`).
+
+## Dec 22: how the river moves, rebuilt ("the river flow is still not that beautiful... how river flows")
+
+**What was wrong.** The foam's pattern was laid along each spot's own flow direction, measured from the middle of the map a kilometre
+away, so the smallest bend moved it by metres: V-shaped folds and comb lines from the first second. Three more patterns slid by
+speed x the time since the game was opened, so they sheared into static after a minute or two. And the water was flat.
+
+**What a real river does** (USGS and paddlers' guides to reading water): foam starts only where water falls, breaks or shears, drifts off
+as rafts, opens into a net of threads and is gone in seconds; the current is quick between stones and turns back behind them; waves stand
+still in fast water, 2 pi v^2 / g apart; where fast shallow water meets slow deep water there is a jump.
+
+**How it is drawn now**, in the order it is made:
+1. `tools/water/river_grid.mjs DIR`: the river from the falls to the pond as a grid of 640 x 224 quarter metres, its stones rasterised from
+   their real meshes, and a shallow-water simulation on it (`swe.mjs`, second order, about 2 minutes). Two choices of ours: depths are evened
+   out (the ford is 5 cm deep and the trench beside it 3 m, too uneven for one quick river), and the two lines of stones let water through.
+2. `tools/water/bake_river.py DIR`: standing waves on that current (linear waves with their real speeds, pushed by the stones and a rough
+   bed), then where white water starts. Writes `water/river.bin` (2.9 MB). `water/foam.webp`: `make_foam.py`, our own.
+   **Run 1 and 2 again after any change to the land, the levels or the stones there**; test 370 says when.
+3. `riverfoam.js`: 20 times a second a small pass on the graphics card moves the foam along the current, and with it 'how far has this
+   water come', which the patterns are drawn by (advected texture coordinates: Max & Becker 1995, Neyret 2003; blending that keeps the
+   contrast even: Heitz & Neyret 2018). Two layers take turns every 2.2 s, and the one less stretched by the current shows more.
+   The car's wake is drawn into the same picture, so the river carries it off.
+4. `watermat.js`: the mesh is lifted by the standing waves (45 cm grid), which surge on slow sines that fit a whole number of times in 60 s.
+   `waterfx.js`: spurts at the 26 spots where the river breaks hardest.
+
+**Nothing counts from when the game was opened**: phases go round, and the falls' clock goes round every 2,890 s at a point where
+their noise repeats.
+
+**Numbers to turn:** `FOAM` in riverfoam.js (how long foam lasts), `WATER_COLOUR.still` (wave height), `.silt` (how cloudy the shallows are),
+and in bake_river.py the line `start = ...` (where white water is born) and `QUICK` (shown 1.3 times quicker than it runs).
+
+**Without the file, or on a card that can't draw into float pictures,** the river falls back to waterway.js' own flow with the same foam.

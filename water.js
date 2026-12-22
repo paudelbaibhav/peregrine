@@ -11,19 +11,21 @@
 import { BASE } from './trackmesh.js';
 import { BRIDGE } from './track.js';
 import { makeWaterway } from './waterway.js';
+import { riverGrid, riverAt, riverShare } from './riverflow.js';
 
 export const WATER_LOOK = {
   half: 13,               // m: the river's piece stops this far either side of the road's centre (the corridor takes over)
   relFrom: -26, relTo: 96, // m round the lap from the river: where the corridor is drawn
   step: 2.5,              // the river's grid (m)
   margin: 9,              // m of river grid past the water's edge on each side (the land clips it)
+  fine: 0.45, fineTo: 78,  // m: a finer grid from the falls to here, for the standing waves (riverflow.js)
 };
 
 const sm = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const roadH = (q, d) => q.h - d * Math.tan(q.bank);
 const vergeSink = (q, d) => (Math.abs(d) > q.width / 2 + 0.01 ? (q.ford ? 0.5 : 0.02) : 0);   // as road.js draws it
 
-function piece(name) { return { name, pos: [], depth: [], flow: [], aux: [], idx: [] }; }
+function piece(name) { return { name, pos: [], depth: [], flow: [], aux: [], wave: [], idx: [] }; }
 const cache = new WeakMap();
 export const wayOf = (track) => { if (!cache.has(track)) cache.set(track, makeWaterway(track)); return cache.get(track); };
 
@@ -82,23 +84,26 @@ export function riverSurface(track, u) { return wayOf(track).surface(u); }
 // the water's own surface near the lip: it draws down as it speeds up to the brink (to about the critical depth)
 export function lipDrawdown(way, u) { const W = way.W; return -0.32 * sm((u - (W.fall.u - 4)) / 4) ** 1.5; }
 
-export function buildRiver(track, heightAt) {
-  const L = WATER_LOOK, way = wayOf(track), W = way.W, F = way.frame, p = piece('water-river');
+// river: the baked current (riverflow.js readRiver), or null: then the river is flat and flows by waterway.js alone
+export function buildRiver(track, heightAt, river = null) {
+  const L = WATER_LOOK, way = wayOf(track), W = way.W, F = way.frame, p = piece('water-river'), G = river ? riverGrid(way) : null;
   // half the strip's width at u: the channel, or the pond's outline, plus a margin the land clips (whole grid steps)
   const across = (u) => {
     let half = way.channel(u).half + L.margin;
     if (u > W.pond.u0 - 20 && u < W.pond.u1 + 20) half = Math.max(half, W.pond.half * 1.25 + L.margin);
     return Math.min(half, 80);
   };
-  const strip = (us, surfaceOf) => {
+  const strip = (us, surfaceOf, step = L.step, dry = null) => {
     const rows = [];
     for (const u of us) {
-      const a = F.at(u), S = surfaceOf(u), cols = Math.ceil(across(u) / L.step);
+      const a = F.at(u), S = surfaceOf(u), cols = Math.ceil(across(u) / step);
       const still = u > W.pond.u0 + 6 && u < W.pond.u1 - 6 ? 1 : 0;
       const row = [];
       for (let c = -cols; c <= cols; c++) {
-        const d = c * L.step, x = a.x + a.lx * d, y = a.y + a.ly * d;
-        const depth = Math.max(-1, Math.min(5, S - heightAt(x, y)));
+        const d = c * step, x = a.x + a.lx * d, y = a.y + a.ly * d;
+        let depth = Math.max(-1, Math.min(5, S - heightAt(x, y)));
+        // (Dec 22) at the lip the stream is no wider than the falls: past them the land drops away, and its sheet hung in the air
+        if (u > W.fall.u - 14 && u <= W.fall.u + 0.02 && Math.abs(d) > W.fall.width / 2 + 0.6) depth = -1;
         const f = way.flow(u, d);
         // in the pond the water fans out from the inflow and gathers again toward the outlet
         let fx = a.tx, fy = a.ty;
@@ -111,12 +116,14 @@ export function buildRiver(track, heightAt) {
         p.depth.push(depth);
         p.flow.push(fx, fy, f.v * Math.min(1, Math.max(0, depth) / 0.4 + 0.25));
         p.aux.push(f.white, 1, still);
+        // the baked river: how much of it counts here, and the height of its waves' two parts (watermat.js)
+        if (G) { const [X, Y] = G.toGrid(x, y), k = riverShare(X, Y); p.wave.push(k, k && riverAt(river, 8, X, Y), k && riverAt(river, 9, X, Y)); } else p.wave.push(0, 0, 0);
       }
       rows.push(row);
     }
     for (let k = 0; k < rows.length - 1; k++) {
       const a = rows[k], b = rows[k + 1], off = (b.length - a.length) / 2;
-      if (off === 0) { for (let c = 0; c < a.length - 1; c++) p.idx.push(a[c], b[c], a[c + 1], a[c + 1], b[c], b[c + 1]); continue; }
+      if (off === 0) { for (let c = 0; c < a.length - 1; c++) if (!dry || Math.max(p.depth[a[c]], p.depth[b[c]], p.depth[a[c + 1]], p.depth[b[c + 1]]) > dry) p.idx.push(a[c], b[c], a[c + 1], a[c + 1], b[c], b[c + 1]); continue; }
       // rows of different widths: join the common middle, then fan the extra columns of the wider row onto the end ones
       const [lo, hi, flip] = off > 0 ? [a, b, false] : [b, a, true], o = Math.abs(off);
       const tri = (i, j, k2) => (flip ? p.idx.push(i, k2, j) : p.idx.push(i, j, k2));
@@ -132,12 +139,15 @@ export function buildRiver(track, heightAt) {
   // below the fall to the bridge (the sheet hides the join), and from under the bridge away to the end of the river
   // (Dec 21: no bridge and no road water any more, so one strip runs from under the fall, across the ford, to the
   // pond and the outlet: no gap where the road crossed)
-  const lower = [], below = [];
-  for (let u = W.fall.u + 1.0; u <= Math.min(950, W.outlet.u1 + (W.dir < 0 ? 4 : 670)); u += L.step) lower.push(u);
+  const lower = [], below = [], fine = [];
+  if (G) for (let u = W.fall.u + 1.0; u < L.fineTo; u += L.fine) fine.push(u);
+  if (G) fine.push(L.fineTo);
+  for (let u = G ? L.fineTo : W.fall.u + 1.0; u <= Math.min(950, W.outlet.u1 + (W.dir < 0 ? 4 : 670)); u += L.step) lower.push(u);
   // (Dec 21, his call: drive straight through the river) at the ford the river runs a hand's depth over the gravel
   // bar the car rolls on, so it reads as one river flowing across the track, not a wet patch between two pools.
   // Looks only: the physics' water at the ford stays as it was (track.js BRIDGE).
   const fordRise = (u) => FORD_LOOK.rise * sm((u + 55) / 35) * (1 - sm((u - 10) / 16));
+  if (G) strip(fine, (u) => way.surface(u) + fordRise(u), L.fine, -0.25);
   strip(lower, (u) => way.surface(u) + fordRise(u));
   strip(below, (u) => way.surface(u));
   // the shallow pools beside the crossing (waterway.js pools): a small grid each, its surface 14 cm over the lowest
@@ -149,12 +159,12 @@ export function buildRiver(track, heightAt) {
     const S = lo + 0.14, NR = 7, NA = 28, rows = [], seed = pl.x * 0.37 + pl.y * 0.71;
     const rim = (a) => pl.r * (0.78 + 0.14 * Math.sin(a * 2 + seed) + 0.09 * Math.sin(a * 3.7 - seed * 1.3) + 0.06 * Math.sin(a * 6.1 + seed * 0.4));
     const centre = p.pos.length / 3, d0 = Math.max(-1, Math.min(2, S - heightAt(pl.x, pl.y)));
-    p.pos.push(pl.x, S - BASE, -pl.y); p.depth.push(Math.min(d0, 0.14)); p.flow.push(1, 0, 0.02); p.aux.push(0, 1, 1);
+    p.pos.push(pl.x, S - BASE, -pl.y); p.depth.push(Math.min(d0, 0.14)); p.flow.push(1, 0, 0.02); p.aux.push(0, 1, 1); p.wave.push(0, 0, 0);
     for (let k = 1; k <= NR; k++) { const row = [];
       for (let a = 0; a < NA; a++) { const ang = a / NA * Math.PI * 2, t = k / NR, rr = rim(ang) * t, x = pl.x + rr * Math.cos(ang), y = pl.y + rr * Math.sin(ang);
         const bowl = 0.14 * (1 - t * t) - 0.004 * t;                 // thins to nothing at the rim
         const depth = Math.max(-1, Math.min(S - heightAt(x, y), bowl));
-        row.push(p.pos.length / 3); p.pos.push(x, S - BASE, -y); p.depth.push(depth); p.flow.push(1, 0, 0.02); p.aux.push(0, 1, 1); }
+        row.push(p.pos.length / 3); p.pos.push(x, S - BASE, -y); p.depth.push(depth); p.flow.push(1, 0, 0.02); p.aux.push(0, 1, 1); p.wave.push(0, 0, 0); }
       rows.push(row); }
     for (let a = 0; a < NA; a++) p.idx.push(centre, rows[0][(a + 1) % NA], rows[0][a]);
     for (let k = 0; k < NR - 1; k++) for (let a = 0; a < NA; a++) { const a1 = (a + 1) % NA;

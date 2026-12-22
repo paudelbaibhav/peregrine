@@ -283,9 +283,9 @@ ${COMMON}`)
     // goat pens in old rubble, read from the three sides in world space (no stretched face); moss and damp on shaded,
     // north-facing and low faces, darker earth at the foot
     vec3 Nw = normalize(vEdObjN);
-    float lay = kind == 10 ? (v > 0.45 ? 1.0 : 0.0) : kind == 11 || kind == 13 ? 2.0 : kind == 12 ? (top > 0.5 && v > 0.62 ? 8.0 : 4.0) : 5.0;   // (v on a top: metres back from the face)
+    float lay = kind == 10 ? (v > 0.45 ? 1.0 : 0.0) : kind == 11 || kind == 13 ? 2.0 : kind == 12 ? (top > 0.5 && v > 0.62 ? 6.0 : 4.0) : 5.0;   // (v on a top: metres back from the face)
     EkOut r = ekTri(lay, vEdW, Nw, floor(s / 37.0) * 0.21);
-    float moss = (kind == 12 || kind == 15 || lay > 7.5) ? 0.0 : clamp(0.5 * smoothstep(0.2, -0.6, Nw.z) + 0.35 * smoothstep(0.35, 0.0, v) + 0.45 * ekNoise(vEdW * 0.35) - 0.4, 0.0, 1.0);
+    float moss = (kind == 12 || kind == 15 || lay > 5.5) ? 0.0 : clamp(0.5 * smoothstep(0.2, -0.6, Nw.z) + 0.35 * smoothstep(0.35, 0.0, v) + 0.45 * ekNoise(vEdW * 0.35) - 0.4, 0.0, 1.0);
     EkOut m = ekTri(3.0, vEdW, Nw, 0.37);
     alb = mix(r.alb, m.alb, moss) * mix(1.0, r.ao, 0.8); rough = mix(r.rough, m.rough, moss);
     alb *= mix(0.65, 1.0, smoothstep(-0.2, 0.25, v));                 // earth splashed on the foot

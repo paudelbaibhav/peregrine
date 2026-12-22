@@ -79,14 +79,14 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 
 **Speed** (High, 1424 x 695, every pass together)
 
-| | Limit | Dec 22, `88cbebc` |
+| | Limit | Dec 22, with the new river |
 |---|---|---|
 | Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
-| Triangles a frame | 7 million in the open, 12 million in dense forest | city 3.7, market 6.2, ford 4.3, climb 5.4, summit 5.4; jungle 10.9 |
+| Triangles a frame | 7 million in the open, 12 million in dense forest | city 3.7, market 6.2, ford 4.4, climb 5.5, summit 5.5; jungle 10.9 |
 | Draws a frame | 1,300 | 769 to 1,063 |
 | Pictures one material reads | **16, on every quality level** | 15 |
-| Texture memory, High / Low | 1,300 / 700 MB | **1,322** / 611 (High a little over) |
-| Download | 350 MB | 325 MB |
+| Texture memory, High / Low | 1,300 / 700 MB | **1,315** / 670 (High a little over) |
+| Download | 350 MB | 320 MB |
 | Shaders, all built before the start | 100 | **106** (over: 14 came with the ghost look after R) |
 | Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.5, jungle 3.9 |
 
@@ -121,7 +121,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Land, rock walls, edges | `terrain.js`, `rockwall.js`, `edges.js`, `edgekit.js` | [EDGES](../EDGES_NOTES.md) |
 | Trees, plants, grass, cut-out leaves | `vegstream.js`, `vegplace.js`, `plantkit.js`, `grass.js`, `leafcut.js` | [VEGETATION](../VEGETATION_NOTES.md) |
 | Houses, farms, stalls, shrines | `houses.js`, `fill.js`, `fillmesh.js`, `props.js` | [HOUSES](../HOUSES_NOTES.md) |
-| Water and drops on the car | `waterway.js`, `watermat.js`, `waterfx.js`, `waterdrops.js` | [WATER](../WATER_NOTES.md) |
+| Water and drops on the car | `waterway.js`, `watermat.js`, `riverflow.js`, `riverfoam.js`, `waterfx.js`, `waterdrops.js`. Moved land, levels or stones at the river: bake its current again (test 370 says so) | [WATER](../WATER_NOTES.md) |
 | What each tyre is doing right now | `vfxsignals.js`: slide, load, power, read from the physics. Take effects and sound from here, never from the keys | [VFX](../VFX_NOTES.md) |
 | Smoke, dust, spray, sparks, stones, marks | `carfx.js`, `particles.js` (`spawn`, limits in `PARTS`), `marks.js` | same |
 | Wind | `wind.js`: `windAt` in code, `WIND_GLSL` in shaders | same |
@@ -153,7 +153,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Straight, thin, still or two-way water | One body of water, one direction, ragged edges | [WATER](../WATER_NOTES.md) |
 | A push nobody had looked at (water, Dec 21) | Look while you build | Susheel, Dec 21 |
 | The picture soft for days: smoothing read its history half a pixel off | Look at a still picture at full size too; `test/smoothing.mjs` | `56bdf1b` |
-| Foam turned to static after about 100 seconds | Nothing may stretch with the clock; look again after two minutes | code scan, Dec 22 |
+| Foam turned to static after about 100 seconds, and folded into stripes from the first | Nothing may stretch with the clock, and no pattern may be laid out from the map's middle along a direction that turns | [WATER](../WATER_NOTES.md) |
 | Eight faults a player would notice, with every test passing: lap clock, Enter on the roof, a freeze on the first R | Play the awkward moments (the bar, "Works") | `88cbebc` |
 | 41.5 million triangles in the jungle, most of them never seen | Budget from the first day, not in a round of its own | [OUTLINE](OUTLINE.md) 6 |
 | A picture batch failed because the land was being rebuilt | One of the two at a time | [OUTLINE](OUTLINE.md) 5 |
@@ -198,6 +198,10 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 22, the river's flow** (`watermat.js`, `riverfoam.js`, `tools/water`). Reuse: `riverfoam.js` for anything that is carried along and fades (dust,
+  leaves on water, mud); a simulation run once here and baked costs a laptop nothing. Lesson: Susheel's "not beautiful" was a wrong way of
+  drawing, not a wrong number, so tuning would never have fixed it. Look at frames in a row: stripes that hide in a still show in motion.
+  Cost: 41,000 triangles a view, 17 MB of textures, one shader; paid with two wall textures nobody painted with (25 MB) and one falls shader.
 - **Dec 22, the sound** (`sound/`). Reuse: a new sound gets a number in `hear()` or an event, and a line in `MIX`; `tools/sound/render_drive.mjs`
   writes any drive as a sound file and a spectrum picture of it shows a wrong tone at once. Lesson: Node passed while a real browser stayed silent (the
   audio thread has no `structuredClone`), so run browser code in a browser: `@sparticuz/chromium` from npm runs headless here, sound included.

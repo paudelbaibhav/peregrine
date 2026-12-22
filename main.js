@@ -170,7 +170,7 @@ window.__fill = fill;
 const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ scene, camera, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
 // layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js); the spray from the
 // tyres is now an effect (carfx.js, particles.js); ?water=grey shows the old grey ribbon
-const water = ROAD5 && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt }) : null;
+const water = ROAD5 && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt, renderer }) : null;
 window.__water = water;
 // the old wooden bridge at the crossing, half drowned (waterbridge.js): only looks, the car drives on the road as before
 const bridge = water && params.get('bridge') === 'on' ? await loadBridge({ scene, track }) : null;   // (Dec 21: gone, his call; ?bridge=on shows it)
@@ -224,7 +224,7 @@ const fxOut = {
 const mistSpots = water ? track.points.filter((p) => p.ford).filter((p, k) => k % 18 === 0) : [];
 let mistT = 0;
 // the waterfall's spray and mist, the bridge's spill (waterfx.js), spawned while the camera is near
-const waterFx = water && FX ? createWaterFx(track, water.falls, way) : null;
+const waterFx = water && FX ? createWaterFx(track, water.falls, way, water.data) : null;
 
 // ---------- polish, lighting (worldlight.js, ssao.js, reflect.js): soft and far shadows, bounce light and sky blocking
 // from a height map of the land, houses and tree crowns (worldmap.js), AO, reflections of the world; ?light=base turns
@@ -620,7 +620,7 @@ function drawFrame() {
     renderer.render(scene, camera);
     if (parts) { parts.setTarget({ depth: null, width: 1, height: 1, softOn: false }); renderer.autoClear = false; renderer.render(parts.scene, camera); renderer.autoClear = true; }
   }
-  if (reflections) reflections.updateCar();
+  if (reflections) { reflections.updateCar(); reflections.updateWater(camera); }
   if (coverFor > 0 && --coverFor === 0) document.getElementById('loading').remove();
 }
 
@@ -703,6 +703,7 @@ function updateEffects(dt) {
       z: q.h + 0.4 + Math.random() * 0.8, vx: 0, vy: 0, vz: 0, size: 6 + Math.random() * 6, grow: 0.15, life: 14 + Math.random() * 8,
       col: [0.9, 0.92, 0.95], alpha: 0.07, drag: 0.15, wind: 1 });
   }
+  if (water) { const sp = Math.hypot(vxW, vyW); if ((g.water || 0) > 0.002 && sp > 1) water.car(pose.x, pose.y, sp); else water.car(); }   // its wake (riverfoam.js)
   if (waterFx) stepWaterFx(waterFx, dt, { x: camera.position.x, y: -camera.position.z }, (p) => parts.spawn(p));
   parts.update(dt, (x, y, z) => windAt(wind, x, y, z), camera, light);
   marks.update(dt);
@@ -787,7 +788,7 @@ function frame(now) {
   if (rollers) rollers.update(dt, camera.position, rollerPuff);
   if (plants) plants.update(camera.position.x, camera.position.z);
   if (props) props.update(dt, pose, camera);
-  if (water) water.update(now / 1000);
+  if (water) water.update(now / 1000, camera.position);
   updateEffects(dt);
   if (sound) sound.frame(fxInput, dt);
   light.update(camera); if (clouds) clouds.update(camera, now / 1000);
