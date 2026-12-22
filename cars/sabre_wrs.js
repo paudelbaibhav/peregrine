@@ -99,6 +99,20 @@ export const SABRE_WRS = {
   steerGripMargin: 1.3,    // keyboard aid, as the MX-5
   steerTimeToLock: 0.22,
 
+  // ---- sound (sound/engine.js builds the engine's voice from these; SOUND_NOTES.md has the sources) ----
+  // A flat-four firing 1-3-2-4, evenly every 180 degrees. The real 2022+ car has headers of (nearly) equal length into
+  // a twin-scroll turbo [thinktuning, grimmspeed], so it is smoother than the famous older boxer rumble, which came
+  // from unequal headers. The few centimetres of difference and every other number here are [estimates].
+  sound: {
+    cylinders: [{ at: 0, pipe: 0.47 }, { at: 180, pipe: 0.52 }, { at: 360, pipe: 0.55 }, { at: 540, pipe: 0.61 }],
+    uneven: 0.12, jitter: 0.07,
+    pipe: 3.4, tail: [0.24, 0.33, 0.45, 0.58], muffle: 0.45, cutoff: 2300,
+    turbo: { shaft: 165000, whistle: 0.5, up: 0.45, down: 0.9, from: 1500, full: 3000, vent: 0.7, flutter: 0.15 },
+    pops: 0.22,
+    // the older cars' off-beat rumble, for whoever wants it (?rumble=on): one bank's headers twice as long
+    rumble: [0.36, 0.44, 0.98, 1.06],
+  },
+
   // Results to check against (test/check.mjs): 0-100 km/h 6.35 s measured [carexpert], 6.2 s (Guide Auto);
   // 0-60 mph 5.5 s [cd], 6.0 s [edmunds]. Braking 100-0 36.8 m measured [carexpert]; 60-0 mph 110 ft [edmunds].
   // Top speed: Subaru USA publishes none (Guide Auto lists 236 km/h), so the check only asks for a sane figure.

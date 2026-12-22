@@ -356,3 +356,32 @@ lowest planks; the car meets that water by the same drag rule (135) and keeps gr
 352. **The water runs one way**: its surface never rises downstream from the spring to the end of the river; the fall drops 10 m, leaves the lip at the critical speed (g q)^(1/3) and lands in the plunge pool
 353. **A big pond in an open field**: over 0.8 ha of open water, stones round the water and none on a road's boundary
 354. **The water's own land shaping stays at least 22 m off every road** (the shelf and cliff, the pool, the pond and its meadow); the road-owned ground is untouched
+
+## Sound (test/sound.mjs), Dec 22 2026
+
+Nobody can listen inside a test, so the sound is measured, from the same code the browser runs. Notes: SOUND_NOTES.md.
+
+377. **The engine sings at its firing speed** (two bangs a turn), half orders 12 to 45 dB under it
+378. **Unequal headers give the off-beat boxer rumble**
+379. **Opening the throttle at the same revs** makes exhaust and intake at least 9 dB louder
+380. **The turbo lags and breathes out on the lift**
+381. **The rev limiter stutters at the redline**
+382. **Tyre noise grows with speed as on real roads** (7 to 14 dB for double the speed)
+383. **Gravel is the loudest and brightest ground**
+384. **Stone slabs knock once every 0.8 m**
+385. **Sliding squeals on asphalt and only digs on gravel**
+386. **The cabin takes the highs away**
+387. **No broken sample, never over full scale** in a drift, a wall, a rail and the ford
+388. **A crash is heard as what it hit, a few times and not hundreds**
+389. **Driving into the river splashes once**
+390. **A harder crash is louder**
+391. **An upshift with W held: the engine lifts and its revs fall to the next gear**
+392. **The sound only listens**: the car is the same after it
+393. **Birds belong to their place, and the summit is quiet**
+394. **The waterfall roars, the summit almost whispers**
+395. **Nothing repeats**
+396. **U is silence, and the volume turns it down**
+397. **Any car has a voice**, limited at its own redline
+398. **Everything at once costs the audio thread under a third of one core**
+399. **It runs in the browser's bare audio thread**, at 44.1 kHz too
+400. **A recording plays only in its place, with no hole where it starts again**

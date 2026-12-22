@@ -1,0 +1,58 @@
+// The game's sound, browser side: starts it at the first key or click (browsers allow no sound before that), sends the
+// audio thread what the car and the world are doing once a frame, and keeps the volume. Nothing is downloaded but this
+// code: every sound is made while you drive (SOUND_NOTES.md). A car's own voice is its file's `sound`.
+import { makePlaces, makeHearing, hearStep, hear } from './signals.js';
+
+const KEY = 'peregrine.sound';
+// a car's voice: its own `sound`, with the revs its physics runs to
+export const voiceOf = (spec) => ({ idle: spec.idleRpm, redline: spec.redline, ...structuredClone(spec.sound || {}) });
+// world(): { cam: { x, y, z, yaw }, inside, wind, birds, pigeons, strings, planes, onRails }; note(text): a word on the screen
+export function createSound({ car, spec, track, state, way = null, world, note = () => {}, params = new URLSearchParams() }) {
+  const places = makePlaces(track, way), ears = makeHearing(spec), voice = voiceOf(spec);
+  if (params.get('rumble') === 'on' && voice.rumble) voice.cylinders = voice.cylinders.map((c, i) => ({ ...c, pipe: voice.rumble[i] }));
+  let volume = 0.9, muted = false;
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { volume = Math.max(0, Math.min(1, +s.volume)); muted = !!s.muted; } } catch (e) { /* storage blocked */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ volume, muted })); } catch (e) { /* storage blocked */ } };
+  let ctx = null, node = null, tried = false;
+
+  async function begin() {
+    if (tried) { if (ctx && ctx.state === 'suspended' && !document.hidden) ctx.resume(); return; }
+    tried = true;
+    try {
+      ctx = new AudioContext({ latencyHint: 'interactive' });
+      if (!ctx.audioWorklet) throw new Error('this address is not one the browser allows sound code on (use localhost or https)');
+      await ctx.audioWorklet.addModule(new URL('./worklet.js', import.meta.url));
+      node = new AudioWorkletNode(ctx, 'peregrine-sound', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { spec: voice } });
+      node.onprocessorerror = () => { note('sound stopped: something went wrong in it'); node = null; };
+      node.connect(ctx.destination);
+      // standing still, the starter turns the engine over first; already moving, it simply runs
+      node.port.postMessage({ volume: volume * volume, on: muted ? 0 : 1, rpm: car.rpm, events: [{ type: Math.abs(car.vx) < 1 ? 'start' : 'running' }] });
+      if (ctx.state === 'suspended') await ctx.resume();
+      tapes();
+    } catch (err) { console.warn('No sound:', err); note(`no sound: ${err.message || err}`); }
+  }
+  // real recordings, if any are listed (sound/files/list.json: [{ "slot": "forest", "file": "forest.ogg", "gain": 1 }])
+  async function tapes() {
+    let list = []; try { const r = await fetch(new URL('./files/list.json', import.meta.url)); if (r.ok) list = await r.json(); } catch (e) { /* none */ }
+    for (const t of list) try {
+      const r = await fetch(new URL('./files/' + t.file, import.meta.url)); if (!r.ok) throw new Error(`not found (${r.status})`);
+      const b = await ctx.decodeAudioData(await r.arrayBuffer()), data = [0, Math.min(1, b.numberOfChannels - 1)].map((c) => b.getChannelData(c).slice());
+      if (node) node.port.postMessage({ events: [{ type: 'tape', slot: t.slot, gain: t.gain ?? 1, rate: b.sampleRate, data }] }, data.map((d) => d.buffer));
+    } catch (e) { console.warn(`sound file ${t.file}:`, e.message || e); }   // (the made sound carries on without it)
+  }
+  for (const e of ['keydown', 'pointerdown', 'touchstart']) addEventListener(e, begin, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
+
+  return {
+    step(dt) { hearStep(ears, car, state, dt); },                       // after each physics step
+    frame(input, dt) {                                                  // once a picture
+      const p = hear(ears, car, state, input || {}, { track, places, ...world() }, Math.max(1e-3, dt));
+      if (!node) return;
+      p.volume = volume * volume; p.on = muted ? 0 : 1;
+      node.port.postMessage(p);
+    },
+    louder(by) { volume = Math.max(0, Math.min(1, Math.round((volume + by) * 10) / 10)); if (by > 0) muted = false; save(); note(`sound ${Math.round(volume * 100)}%${muted ? ' (off, U)' : ''}`); },
+    mute() { muted = !muted; save(); note(muted ? 'sound off' : `sound on, ${Math.round(volume * 100)}%`); },
+    ears, get ctx() { return ctx; },
+  };
+}

@@ -6,7 +6,7 @@ import { trackStep, placeOnGrid } from '../track.js';
 export const DT = 1 / 240;
 
 // One lap. cornerG: how hard the robot corners (in g, times the surface's grip); topKmh: its speed limit.
-// onStep(car, state, t) is called after every physics step.
+// onStep(car, state, t, input) is called after every physics step.
 export function robotLap(track, spec, cornerG, topKmh, onStep = () => {}) {
   const P = track.points, n = P.length;
   const car = createCar(spec);
@@ -27,14 +27,15 @@ export function robotLap(track, spec, cornerG, topKmh, onStep = () => {}) {
       target = Math.min(target, Math.sqrt(vc * vc + 2 * 0.7 * p.grip * 9.81 * k));
     }
     const err = target - car.vx;
-    trackStep(track, car, { throttle: err > 0 ? Math.min(1, err / 3) : 0, brake: err < -1 ? Math.min(1, -err / 5) : 0,
-      steer: Math.max(-1, Math.min(1, want / lock)), handbrake: false, clutch: false }, DT, st);
+    const input = { throttle: err > 0 ? Math.min(1, err / 3) : 0, brake: err < -1 ? Math.min(1, -err / 5) : 0,
+      steer: Math.max(-1, Math.min(1, want / lock)), handbrake: false, clutch: false };
+    trackStep(track, car, input, DT, st);
     travelled += (st.hint - prev + n) % n; prev = st.hint; idx = st.hint;
     worstOff = Math.max(worstOff, Math.abs(st.d) - st.ground.width / 2); // how far the car's centre went past the road edge (+)
     top = Math.max(top, car.vx * 3.6);
     if (st.hitWall > 0) wallHits++;
     t += DT;
-    onStep(car, st, t);
+    onStep(car, st, t, input);
   }
   return { t, done: travelled >= n, worstOff, top, wallHits, car, st };
 }

@@ -75,7 +75,7 @@ Gravel already sits gentler than the textbook (Wong would say ~0.71 of asphalt);
   nudges you. Small on purpose.
 
 ### Step C (later, his call): sound and gravel spray
-Not physics, so not in this step. The game has no sound yet; tyre noise per surface (driven by speed and slip),
+(Built Dec 22 2026: SOUND_NOTES.md.) Not physics, so not in this step. The game has no sound yet; tyre noise per surface (driven by speed and slip),
 gravel crunch and stones pinging would be the biggest felt difference after Step B. Dust and gravel spray from the
 real wheel slip would be a visual layer. Listed so we don't forget; needs his yes separately.
 

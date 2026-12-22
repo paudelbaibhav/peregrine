@@ -28,7 +28,7 @@ then open http://localhost:8000 in Chrome or Edge. No install or internet needed
 W throttle · S brake (hold at a stop for reverse in automatic) · A/D steer · Space handbrake ·
 Q gear up · E gear down · Left Shift clutch · M automatic/manual · T stability control · R back on the road · Enter timed lap ·
 V first person · C camera lens · N mini map · G colour look · B motion blur · H light shafts · K smoothing · O quality · F full screen ·
-L benchmark lap
+U sound off / on · - and = volume · L benchmark lap
 
 **Benchmark lap (`bench.js`):** press L, or open `http://localhost:8000/?bench=1`. The car drives itself once round (3 minutes),
 and the page saves `peregrine-benchmark-<date>.json` in the Downloads folder: frames a second, the processor's and the graphics

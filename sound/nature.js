@@ -1,0 +1,172 @@
+// The world's own sound: wind, trees, the river and the waterfall, birds, the temple bell, prayer flags, insects, a plane
+// far up. All made here; each has a place, so it gets louder as you come near and moves across as you turn.
+//
+// Quiet matters as much: on the summit there is almost nothing but the wind, and now and then the world holds its
+// breath for a while (hush), so a single bird far away is an event.
+import { Rnd, Pole, Svf, Modes, TAU, clamp, mix } from './kit.js';
+
+// ---------------------------------------------------------------- birds
+// Each call is a few notes: at (s), dur (s), f: pitch along the note (Hz, evenly spaced points), a: loudness,
+// trill: [times a second, share of the pitch], h: strength of the 2nd and 3rd overtones, rough: 0 clear .. 1 hoarse.
+// The species are ones of the Kathmandu valley and the Helambu hills; the shapes follow how field guides describe
+// their calls [my own shapes, not measured from recordings].
+export const BIRDS = {
+  sparrow: (r) => Array.from({ length: 2 + (r.unit() * 5 | 0) }, (_, k) => ({ at: k * r.pick(0.17, 0.30), dur: r.pick(0.045, 0.09), f: [r.pick(3300, 3900), r.pick(4600, 5400), r.pick(2900, 3500)], a: r.pick(0.4, 0.9), h: [0.25, 0.08] })),
+  bulbul: (r) => { const b = r.pick(0.93, 1.07); return [[1900, 2350, 2100], [2500, 2900, 2300], [2050, 1750, 1900], [2400, 2000, 1700]].slice(0, 3 + (r.unit() * 2 | 0)).map((f, k) => ({ at: k * 0.17 + r.pick(0, 0.02), dur: 0.13, f: f.map((x) => x * b), a: 0.8, h: [0.18, 0.05] })); },
+  myna: (r) => Array.from({ length: 4 + (r.unit() * 4 | 0) }, (_, k) => { const f = r.pick(1300, 3100); return { at: k * 0.19, dur: r.pick(0.07, 0.15), f: [f, f * r.pick(0.7, 1.4)], a: r.pick(0.5, 0.9), h: [0.5, 0.3], rough: r.unit() < 0.35 ? 0.5 : 0.05 }; }),
+  crow: (r) => { const f = r.pick(430, 520); return Array.from({ length: 1 + (r.unit() * 4 | 0) }, (_, k) => ({ at: k * 0.52, dur: 0.30, f: [f * 0.92, f * 1.08, f * 0.86], a: 0.9, h: [1.1, 1.3], rough: 0.75 })); },
+  // the great barbet's wail, the sound of these hills: a rising "pee-aoh", over and over, carried across a valley
+  barbet: (r) => { const f = r.pick(1050, 1220), n = 5 + (r.unit() * 6 | 0); return Array.from({ length: n }, (_, k) => ({ at: k * 0.98, dur: 0.52, f: [f * 0.92, f * 1.32, f * 1.18, f * 0.98], a: 0.6 + 0.4 * Math.min(1, k / 3), h: [0.12, 0.03] })); },
+  kite: (r) => { const f = r.pick(2500, 2900); return [{ at: 0, dur: 0.38, f: [f * 0.9, f * 1.12, f * 1.05], a: 0.8, h: [0.15, 0.04] }, { at: 0.40, dur: 0.95, f: [f * 1.08, f * 0.98, f * 0.82], a: 0.8, trill: [15, 0.055], h: [0.15, 0.04] }]; },
+  // the blue whistling thrush sings beside mountain streams, high and sweet enough to be heard over them
+  thrush: (r) => Array.from({ length: 5 + (r.unit() * 6 | 0) }, (_, k) => { const f = r.pick(2300, 4600); return { at: k * r.pick(0.24, 0.34), dur: r.pick(0.12, 0.26), f: [f, f * r.pick(0.8, 1.2), f * r.pick(0.8, 1.15)], a: r.pick(0.4, 0.9), h: [0.05, 0.01] }; }),
+  coo: (r) => { const f = r.pick(285, 335); return [{ at: 0, dur: 0.34, f: [f, f * 1.12], a: 0.6, h: [0.25, 0.08], trill: [22, 0.03] }, { at: 0.42, dur: 0.75, f: [f * 1.05, f * 1.3, f * 0.95], a: 0.9, h: [0.25, 0.08], trill: [22, 0.03] }]; },
+  tit: (r) => { const f = r.pick(4300, 5200); return Array.from({ length: 4 + (r.unit() * 5 | 0) }, (_, k) => ({ at: k * 0.2, dur: 0.085, f: k & 1 ? [f * 0.78, f * 0.76] : [f, f * 0.98], a: 0.6, h: [0.05, 0.02] })); },
+};
+// who calls where, and how often (weight)
+export const HABITAT = {
+  city: { sparrow: 5, coo: 3, myna: 2, crow: 2.2, bulbul: 1 },
+  river: { thrush: 4, bulbul: 2, tit: 1, kite: 0.6 },
+  forest: { barbet: 2.2, tit: 3, bulbul: 2.5, thrush: 0.8, sparrow: 0.4 },
+  mountain: { kite: 1.6, barbet: 1.2, tit: 0.7, crow: 0.5 },
+};
+
+class BirdVoice {
+  constructor(sr, r) { this.sr = sr; this.r = r; this.on = false; this.air = new Pole(sr, 6000); this.ph = 0; }
+  // far: metres. Distance takes the loudness and, first, the high tones.
+  call(notes, gain, pan, far) {
+    this.notes = notes; this.k = 0; this.t = 0; this.on = true; this.len = Math.max(...notes.map((n) => n.at + n.dur)) + 0.05;
+    this.gl = gain * Math.cos((pan + 1) * Math.PI / 4); this.gr = gain * Math.sin((pan + 1) * Math.PI / 4);
+    this.air.set(clamp(9000 - 22 * far, 1500, 9000));
+  }
+  sample() {
+    const { notes, t, sr, r } = this; let y = 0;
+    while (this.k < notes.length && t > notes[this.k].at + notes[this.k].dur) this.k++;
+    const n = notes[this.k];
+    if (n && t >= n.at) {
+      const u = (t - n.at) / n.dur, m = (n.f.length - 1) * u, i = Math.min(n.f.length - 2, m | 0);
+      let f = mix(n.f[i], n.f[i + 1], m - i); if (n.trill) f *= 1 + n.trill[1] * Math.sin(TAU * n.trill[0] * t);
+      this.ph += f / sr; if (this.ph > 1) this.ph -= 1;
+      const p = TAU * this.ph, env = Math.sin(Math.PI * Math.pow(u, 0.75));
+      y = (Math.sin(p) + n.h[0] * Math.sin(2 * p) + n.h[1] * Math.sin(3 * p)) * env * n.a * (n.rough ? 1 - n.rough * 0.5 + n.rough * r.next() * 0.9 : 1);
+      if (n.rough > 0.5) y += Math.sin(4 * p) * env * 0.7 * n.a;
+    }
+    this.t += 1 / sr; if (this.t > this.len) this.on = false;
+    return this.air.lp(y);
+  }
+}
+
+// ---------------------------------------------------------------- everything together
+// a temple bell: a cast bell's partials (hum, prime, tierce, quint, nominal ...), each a slightly split pair that beats
+const BELL = [[0.5, 9, 0.5], [1, 6.5, 0.9], [1.004, 6.2, 0.5], [1.19, 5, 0.7], [1.5, 3.4, 0.4], [2, 3.2, 0.9], [2.008, 3, 0.4], [2.66, 1.8, 0.4], [3.01, 1.3, 0.35], [4.1, 0.8, 0.22], [5.4, 0.5, 0.15]];
+export class Nature {
+  constructor(sr, seed = 41) {
+    this.sr = sr; this.r = new Rnd(seed); this.q = new Rnd(seed + 3); this.q2 = new Rnd(seed + 8);
+    const two = (mk) => [mk(), mk()];
+    this.wL = two(() => new Svf(sr, 260, 0.6)); this.wM = two(() => new Svf(sr, 720, 0.6)); this.wH = two(() => new Svf(sr, 3400, 0.5));
+    this.howl = [[0, 340], [1, 505]].map(([k, f]) => ({ k, f0: f, f, w: 0, s: new Svf(sr, f, 18) }));
+    this.ri = two(() => new Svf(sr, 560, 0.5)); this.riH = two(() => new Svf(sr, 2300, 0.5));
+    this.fa = two(() => new Svf(sr, 210, 0.45)); this.faM = two(() => new Svf(sr, 1100, 0.4));
+    this.bub = Array.from({ length: 10 }, () => ({ e: 0, f: 600, ph: 0, up: 0, p: 0 }));
+    this.voices = Array.from({ length: 7 }, () => new BirdVoice(sr, this.r));
+    this.bell = null; this.bellT = 0; this.bellWait = 14;
+    this.flN = new Svf(sr, 620, 0.8); this.flP = 0; this.fl2 = new Svf(sr, 1900, 0.8);
+    this.wings = Array.from({ length: 6 }, () => ({ e: 0, t: 0, n: 0, wait: 0, pl: 0.7, pr: 0.7 })); this.wiN = new Svf(sr, 1150, 0.7);
+    this.crP = 0; this.crA = 0; this.crG = 0; this.crW = 0;
+    this.plP = 0; this.plLp = new Pole(sr, 420);
+    this.next = 1.5; this.hush = 0; this.hushT = 25;
+    this.g = {}; for (const k of ['wind', 'trees', 'high', 'stream', 'fall', 'flag', 'insects', 'plane', 'calm']) this.g[k] = 0;
+    this.pan = { stream: 0, fall: 0, plane: 0, flag: 0 }; this.gust = 0; this.left = 0; this.right = 0;
+    this.count = {};
+  }
+  // e: { place: 'city'|'river'|'forest'|'mountain', wind m/s, trees 0..1, high 0..1, stream 0..1, fall 0..1, flag 0..1, insects 0..1,
+  //      plane 0..1, pans { stream, fall, plane, flag }, temple 0..1 (how near the bell is), templePan, speed m/s }
+  block(n, e) {
+    const sr = this.sr, dt = n / sr, q = this.q, G = this.g, k = 1 - Math.exp(-dt / 0.25), kp = 1 - Math.exp(-dt / 0.08);
+    // now and then everything goes still for a while
+    this.hushT -= dt; if (this.hushT <= 0) { this.hush = this.hush ? 0 : 1; this.hushT = this.hush ? q.pick(9, 20) : q.pick(35, 80); }
+    G.calm += (this.hush - G.calm) * (1 - Math.exp(-dt / 2.5));
+    const still = 1 - 0.65 * G.calm;
+    // the wind comes in slow gusts of its own on top of the game's wind
+    this.gust += (q.next() * 1.0 - this.gust) * Math.min(1, dt * 0.9);
+    const w = Math.max(0, e.wind) * (1 + 0.5 * this.gust) * still, s = Math.min(1.6, w / 5);
+    const to = { wind: 0.05 + 0.42 * Math.pow(s, 1.25), trees: e.trees * (0.05 + 0.85 * Math.pow(s, 1.4)), high: e.high * Math.pow(s, 1.5) * 0.85,
+      stream: e.stream, fall: e.fall, flag: e.flag * Math.min(1.2, 0.25 + s), insects: e.insects * still, plane: e.plane };
+    for (const key in to) G[key] += (to[key] - G[key]) * k;
+    for (const key in this.pan) this.pan[key] += ((e.pans?.[key] || 0) - this.pan[key]) * kp;
+    for (let c = 0; c < 2; c++) { this.wL[c].set(170 + 190 * s, 0.6); this.wM[c].set(520 + 380 * s, 0.6); }
+    for (const h of this.howl) { h.w += (q.next() - h.w) * Math.min(1, dt * 0.7); h.f = h.f0 * (0.85 + 0.25 * s + 0.55 * h.w); h.s.set(Math.max(120, h.f), 18); }
+    // someone calls: more often when it is quiet round the car (birds near a loud car fall silent)
+    this.next -= dt * (e.speed > 22 ? 0.45 : 1) * (1 - 0.55 * G.calm);
+    if (this.next <= 0) { this.next = q.pick(0.5, 1) * ({ city: 1.7, river: 3.0, forest: 1.9, mountain: 6.5 }[e.place] || 4); this.random(e.place, e.speed); }
+    // the bell at the temple, struck by whoever passes: one or two, then nothing for a while
+    this.bellWait -= dt;
+    if (e.temple > 0.02 && this.bellWait <= 0) { this.bellWait = q.unit() < 0.35 ? 1.6 : q.pick(16, 45); this.ring(e.temple, e.templePan || 0, q.pick(0.5, 1)); }
+    this.insW = e.insects;
+  }
+  random(place, speed = 0) {
+    const H = HABITAT[place] || HABITAT.mountain, q = this.q; let sum = 0; for (const k in H) sum += H[k];
+    let x = q.unit() * sum, who = null; for (const k in H) { x -= H[k]; if (x <= 0) { who = k; break; } }
+    who ||= Object.keys(H)[0];
+    const far = who === 'barbet' ? q.pick(90, 320) : who === 'kite' ? q.pick(70, 220) : q.pick(8, 90);
+    this.bird(who, far, q.next() * 0.95);
+  }
+  bird(who, far, pan) {
+    const v = this.voices.find((b) => !b.on); if (!v || !BIRDS[who]) return false;
+    v.call(BIRDS[who](this.q), 0.42 / (1 + far / 22), pan, far); this.count[who] = (this.count[who] || 0) + 1; return true;
+  }
+  ring(near, pan, hard) {
+    const f = 392; this.bell = new Modes(this.sr, BELL.map(([m, t, a]) => [f * m, t, a * 0.2]));
+    this.bellHit = hard * 2; this.bl = near * Math.cos((pan + 1) * Math.PI / 4); this.br = near * Math.sin((pan + 1) * Math.PI / 4); this.bellT = 9;
+  }
+  // a pigeon taking off: the wings clap a dozen times, slower and softer
+  flap(near, pan) {
+    let w = this.wings.find((x) => x.n <= 0); if (!w) return;
+    w.n = 11 + (this.q.unit() * 6 | 0); w.wait = 0; w.g = near; w.pl = Math.cos((pan + 1) * Math.PI / 4); w.pr = Math.sin((pan + 1) * Math.PI / 4); w.gap = 1 / this.q.pick(9.5, 13);
+  }
+  sample() {
+    const G = this.g, r = this.r, q = this.q2, sr = this.sr, dt = 1 / sr, P = this.pan;
+    let L = 0, R = 0;
+    for (let c = 0; c < 2; c++) {
+      const n = r.next(), m = r.next();
+      this.wL[c].run(n);
+      let y = this.wL[c].low * G.wind * 0.55 + this.wM[c].bp(n) * (G.wind * 0.13 + G.trees * 0.30) + this.wH[c].bp(m) * G.trees * 0.24;
+      const h = this.howl[c]; y += h.s.bp(n) * G.high * 0.8;
+      if (G.stream > 0.002) { const g = G.stream * (1 + (c ? 1 : -1) * 0.7 * P.stream); y += (this.ri[c].bp(m) * 0.42 + this.riH[c].bp(n) * 0.20) * g; }
+      if (G.fall > 0.002) { const g = G.fall * (1 + (c ? 1 : -1) * 0.7 * P.fall); this.fa[c].run(m); y += (this.fa[c].low * 0.8 + this.faM[c].bp(m) * 0.55 + this.riH[c].high * 0.10) * g; }
+      if (c) R += y; else L += y;
+    }
+    // bubbles: each one rings at a pitch set by its size and rises as it nears the surface (Minnaert)
+    if (G.stream > 0.01) {
+      if (q.unit() < 130 / sr) { const b = this.bub[(q.unit() * 10) | 0]; b.e = q.pick(0.15, 1); b.f = 420 * Math.pow(5.5, q.unit()); b.up = q.pick(0.5, 3.5); b.p = clamp(P.stream + q.next() * 0.5, -1, 1); b.ph = 0; }
+      for (const b of this.bub) {
+        if (b.e < 0.003) continue;
+        b.f *= 1 + b.up * dt; b.ph += b.f * dt; b.e *= 1 - (18 + 0.028 * b.f) * dt;
+        const y = Math.sin(TAU * b.ph) * b.e * G.stream * 0.085; L += y * (1 - b.p); R += y * (1 + b.p);
+      }
+    }
+    for (const v of this.voices) if (v.on) { const y = v.sample(); L += y * v.gl; R += y * v.gr; }
+    if (this.bellT > 0) { const y = this.bell.run(this.bellHit) * 0.30; this.bellHit = 0; this.bellT -= dt; L += y * this.bl; R += y * this.br; }
+    if (G.flag > 0.004) {
+      this.flP += dt * (8.5 + 5 * this.gust); const n = r.next(), a = Math.pow(Math.abs(Math.sin(Math.PI * this.flP)), 6) + 0.5 * Math.pow(Math.abs(Math.sin(2.7 * this.flP + 1)), 8);
+      const y = (this.flN.bp(n) * 0.5 + this.fl2.bp(n) * 0.25) * a * G.flag * 0.5; L += y * (1 - P.flag); R += y * (1 + P.flag);
+    }
+    for (const w of this.wings) {
+      if (w.n <= 0 && w.e < 0.002) continue;
+      w.wait -= dt; if (w.n > 0 && w.wait <= 0) { w.e = 0.35 + 0.65 * Math.min(1, w.n / 8); w.n--; w.wait = w.gap * q.pick(0.92, 1.08); }
+      w.e *= 1 - 55 * dt; const y = this.wiN.bp(r.next()) * w.e * w.g * 0.6; L += y * w.pl; R += y * w.pr;
+    }
+    // crickets and cicadas in the warm grass and the wood: a thin shimmer of short pulses
+    if (G.insects > 0.004) {
+      this.crW -= dt; if (this.crW <= 0) { this.crG = this.crG ? 0 : 1; this.crW = this.crG ? q.pick(1.5, 6) : q.pick(0.6, 4); }
+      this.crA += (this.crG - this.crA) * dt * 3; this.crP += dt;
+      const a = Math.pow(0.5 + 0.5 * Math.sin(TAU * 31 * this.crP), 3), y = Math.sin(TAU * 4350 * this.crP) * a * this.crA * G.insects * 0.028, z = Math.sin(TAU * 4710 * this.crP) * Math.pow(0.5 + 0.5 * Math.sin(TAU * 27 * this.crP + 1), 3) * (1 - this.crA) * G.insects * 0.018;
+      L += y + z * 0.4; R += y * 0.4 + z;
+    }
+    if (G.plane > 0.002) {   // two propellers, never quite together
+      this.plP += dt; let y = 0; for (let h = 1; h <= 5; h++) y += (Math.sin(TAU * 83 * h * this.plP) + Math.sin(TAU * 84.3 * h * this.plP + h)) / h;
+      y = this.plLp.lp(y * 0.10 + r.next() * 0.15) * G.plane; L += y * (1 - 0.6 * P.plane); R += y * (1 + 0.6 * P.plane);
+    }
+    this.left = L; this.right = R;
+  }
+}

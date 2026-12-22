@@ -58,6 +58,10 @@ everything up to the combined crash and effects build).
 ### Timed lap
 - Enter starts it, 3-2-1 countdown, best lap always shown.
 
+### Sound
+- Made while you drive, no recordings: the Sabre's engine from its own firing, five grounds, sliding, crashes by what is hit, river, wind,
+  birds, bell, echo off houses and rock. U off / on, - and = volume. [SOUND_NOTES.md](../SOUND_NOTES.md)
+
 ## 4. Effects
 ### Car effects
 - Tyre smoke, skid marks, dust, stones, ground shadow, dirt, brake glow, sparks, crash bits, exhaust pops,

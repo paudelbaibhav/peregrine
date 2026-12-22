@@ -127,6 +127,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Wind | `wind.js`: `windAt` in code, `WIND_GLSL` in shaders | same |
 | Birds, flags, leaves, plane, butterflies | `envfx_sim.js`, `envfx.js`, `ambient.js` (random waits) | same |
 | The car's surface: dirt, wet, brake glow | `carlook.js`, by material name | [car README](../tools/car_sabre/README.md) |
+| Sound | `sound/`: `hear()` in `signals.js` takes what happens, `event()` in `mixer.js` plays it (`hit`, `bird`, `flap`, `splash`) | [SOUND](../SOUND_NOTES.md) |
 | Cameras and how they shake | `camera.js`, `camfeel.js`, `cockpit.js` | [POST](../POST_NOTES.md) |
 | Driving, road feel, crashes | `physics.js`, `ride.js`, `crash.js`, `cars/` | [PHYSICS](../PHYSICS_NOTES.md), [SURFACE](../SURFACE_NOTES.md), [CRASH](../CRASH_NOTES.md) |
 | Speed | `draworder.js`, `cull.js`, `carjoin.js`, `quality.js`, `bench.js` | [stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start) |
@@ -197,6 +198,10 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 22, the sound** (`sound/`). Reuse: a new sound gets a number in `hear()` or an event, and a line in `MIX`; `tools/sound/render_drive.mjs`
+  writes any drive as a sound file and a spectrum picture of it shows a wrong tone at once. Lesson: Node passed while a real browser stayed silent (the
+  audio thread has no `structuredClone`), so run browser code in a browser: `@sparticuz/chromium` from npm runs headless here, sound included.
+  Cost: 0 MB, nothing on the graphics card, about 5 to 16% of one processor core on the audio thread here. Not heard by Susheel yet.
 - **Dec 22, the eight fixes** (`88cbebc`). Reuse: `test/loading.mjs`, and shaders built ahead for a look that only shows later (the ghost after R).
   Lesson: passing tests don't show what a player sees; play the awkward moments. Cost: 14 shaders, built while
   loading. Not driven by Susheel yet.

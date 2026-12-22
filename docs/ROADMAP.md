@@ -77,8 +77,8 @@ What was done:
 ### 2. Cars (now)
 - First the Sabre WRS itself, made to look and work like a real car; no new car for now (his call, Dec 22). The five ties to the Sabre that a
   second car needs loosened are in the code scan of Dec 22 (project files, research/code-scan, section 3).
-- Asked for on Dec 22 beside the car, each a task of its own: a driver, real sound for the car and the world, a better river flow, more life
-  in the world. Later: his own paint textures, crash damage. Each gets its line here when it is pushed and checked.
+- Asked for on Dec 22 beside the car, each a task of its own: a driver, a better river flow, more life
+  in the world. Done the same day: real sound for the car and the world (SOUND_NOTES.md), waiting for their ears. Later: his own paint textures, crash damage. Each gets its line here when it is pushed and checked.
 - Car modelling, later: add more cars, each with its own physics.
 - Every car's physics tracked and labelled in the physics checklist, like the Sabre WRS and MX-5 today.
 - The crash mechanism and the other systems built so far must work on every car model.

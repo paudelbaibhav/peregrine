@@ -62,6 +62,7 @@ import { createBench } from './bench.js';
 import { setDrawOrder } from './draworder.js';
 import { joinCar } from './carjoin.js';
 import { splitMesh, watchShadows, meshCopies, nearShadow } from './cull.js';
+import { createSound } from './sound/sound.js';
 
 const PHYSICS_DT = 1 / 240;    // physics runs 240 times a second, whatever the screen's frame rate
 
@@ -293,10 +294,11 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyL', 'KeyK', 'KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'Enter', 'ShiftLeft',
+const GAME_KEYS = ['KeyL', 'KeyK', 'KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'KeyU', 'Minus', 'Equal', 'Enter', 'ShiftLeft',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'];
 const held = new Set();
 let bench = null;     // made below, before the first frame (bench.js)
+let sound = null;     // made below, once the car stands on the track (sound/sound.js)
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
 const pressedOnce = { up: false, down: false, mode: false, dsc: false, lapMode: false, reset: false };
 addEventListener('keydown', (e) => {
@@ -317,6 +319,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyB' && post) { setBlurMode({ long: 'short', short: 'off', off: 'long' }[POST.blur.mode]); postNote.text = `motion blur ${POST.blur.mode}`; postNote.t = 2; }
   if (e.code === 'KeyK' && post) { POST.taa.on = !POST.taa.on; post.cut(); postNote.text = `smoothing (anti-aliasing) ${POST.taa.on ? 'on' : 'off'}`; postNote.t = 2; }
   if (e.code === 'KeyH' && post) { POST.shafts.on = !POST.shafts.on; postNote.text = `light shafts ${POST.shafts.on ? 'on' : 'off'}`; postNote.t = 2; }
+  if (sound && e.code === 'KeyU') sound.mute();                                    // sound off / on (sound/sound.js)
+  if (sound && (e.code === 'Minus' || e.code === 'Equal')) sound.louder(e.code === 'Equal' ? 0.1 : -0.1);
   if (e.code === 'KeyC') { camLens = camLens === 'classic' ? 'long' : 'classic'; postNote.text = camLens === 'long' ? 'camera: long lens (closer, lower)' : 'camera: classic'; postNote.t = 2; }
   if (e.code === 'KeyG' && post) { POST.grade = (POST.grade + 1) % GRADES.length; postNote.text = `colour: ${GRADES[POST.grade].name}`; postNote.t = 2.5; }
 });
@@ -710,6 +714,17 @@ function updateEffects(dt) {
 let fxCost = 0;
 window.__fxCost = () => fxCost;
 
+// ---------- sound (sound/, SOUND_NOTES.md): the engine, the tyres, hits and the world, made while you drive; ?sound=off ----------
+const earDir = new THREE.Vector3();
+sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: SPEC, track, state: trackState, way, params, note: (t) => { postNote.text = t; postNote.t = 2; },
+  world() {
+    const p = camera.position, x = p.x, y = -p.z, z = p.y + BASE, w = windAt(wind, x, y, z), sim = envfx ? envfx.sim : {};
+    camera.getWorldDirection(earDir);
+    return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: camMode === 'cockpit', wind: Math.min(9, Math.hypot(w[0], w[1])), birds: sim.birds, pigeons: sim.pigeons, strings: sim.strings,
+      planes: ambient && ambient.state.on ? [ambient.state] : null, onRails: !!(bench && bench.on) };
+  } });
+window.__sound = sound;
+
 // ---------- main loop ----------
 let last = performance.now(), acc = 0, shotFrames = 0, fxHit = 0, fxSolid = 0, fxInput = null, fxLaunch = false;
 function frame(now) {
@@ -755,6 +770,7 @@ function frame(now) {
     }
     trackStep(track, car, input, PHYSICS_DT, trackState);
     stepWatch(crashWatch, car, trackState, PHYSICS_DT);
+    if (sound) sound.step(PHYSICS_DT);
     frameHit = Math.max(frameHit, trackState.hitWall || 0);
     fxHit = Math.max(fxHit, trackState.hitWall || 0); fxSolid = Math.max(fxSolid, trackState.hitSolid || 0);
     if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'lap') lapDone();
@@ -773,6 +789,7 @@ function frame(now) {
   if (props) props.update(dt, pose, camera);
   if (water) water.update(now / 1000);
   updateEffects(dt);
+  if (sound) sound.frame(fxInput, dt);
   light.update(camera); if (clouds) clouds.update(camera, now / 1000);
   postNote.t -= dt;
   hud();
