@@ -76,7 +76,7 @@ The main ones. Which file to reuse for what: section 3 of `docs/UPGRADE_MAP.md`.
 | `terrain.js` | Loads the baked land (terrain/) and draws it: blends the five grounds, no visible texture repeat. |
 | `blender/peregrine_terrain/` | The Blender terrain add-on (zones, A.N.T. land, road carving, grounds, bake). |
 | `physics.js` | The car's physics. No graphics, so it also runs in Node. Read with `PHYSICS_NOTES.md`. |
-| `race.js` | The racing helper: any car's own numbers turned into easy racing, on only in the Race card. [RACE_NOTES.md](RACE_NOTES.md) |
+| `race.js` | Race's physics: the same car on race parts, worked out from its own file by one set of rules. [RACE_NOTES.md](RACE_NOTES.md) |
 | `cars/sabre_wrs.js` | The game's car: the Sabre WRS's numbers, each with its source. |
 | `cars/mx5_nd2.js` | The first car's numbers (Mazda MX-5 ND2). Kept in the physics tests, not loaded in the game. |
 | `main.js` | Puts everything together: the scene, the camera, the loop. |

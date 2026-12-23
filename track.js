@@ -7,7 +7,7 @@
 // heading 0 = +x, turning left is positive. Height is metres above sea level.
 import { contact, restitution, rollKick, sideways, stepTip, slideBody, onWheels, stepGhost, createTip, ghostSteps, hitHeight, CRASH } from './crash.js';
 import { step, FLAT, createCar } from './physics.js';
-import { raceStep, raceHit, raceOn, wasOf } from './race.js';      // (only for a car with the racing helper on: car.race)
+import { raceKeys } from './race.js';
 import { makeProfile, tyreBump, createRide, rideStep } from './ride.js';
 import { unpackPlan } from './edges.js';
 import { WORLD } from './world.js';
@@ -462,14 +462,13 @@ export function trackStep(track, car, input, dt, state) {
   // tipped up on one side's tyres: those two carry the whole car, twice their usual load, so by the tyres' own load
   // sensitivity they grip less (the same rule the tyre model uses, physics.js grip())
   if (car.tip && car.tip.phi !== 0 && onWheels(car)) env.grip *= Math.max(0.8, 1 - (car.spec.loadSensitivity ?? 0.1));
-  if (car.race) raceStep(car, input, dt, env);        // the Race card: the racing helper round the same step (race.js)
-  else if (onWheels(car)) step(car, input, dt, env);
+  if (car.spec.race) input = { ...input, steer: raceKeys(car, input.steer, input.brake ? 0 : input.throttle) };      // (Race: how far a key turns the wheels, race.js)
+  if (onWheels(car)) step(car, input, dt, env);
   else slideBody(car, env, dt);                         // on its side or roof: the body slides (crash.js)
   // what the body touched in this step, as it was: only written down, for the car's looks (damage.js). The physics never reads it
   if (state.hits && state.hits.length) state.hits.length = 0; else state.hits ??= [];
   // the roll: tipping onto two wheels, over onto the side or roof, rolling on (crash.js)
-  if (car.race && (!car.tip || car.tip.w || car.tip.phi)) car.tip = createTip();      // (in Race the car never rolls over)
-  const shift = car.race ? 0 : stepTip(car, dt); if (car.tip.land) { state.hits.push({ kind: 'ground', ...car.tip.land }); car.tip.land = null; }
+  const shift = stepTip(car, dt); if (car.tip.land) { state.hits.push({ kind: 'ground', ...car.tip.land }); car.tip.land = null; }
   if (shift) { car.x -= Math.sin(car.yaw) * shift; car.y += Math.cos(car.yaw) * shift; }
   if (car.ghost) stepGhost(car, track.cars || []);
   // walls and rails: each corner of the body box that is past the wall line is pushed back, and the corner's
@@ -530,8 +529,7 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
       ax /= sum; ay /= sum;
       const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
       car.x += nx * best; car.y += ny * best;
-      const was = car.race ? wasOf(car) : null, r = contact(car, ax, ay, nx, ny, restitution, CRASH.wallFriction);
-      if (was) raceHit(car, was, nx, ny, r.vn, loc2);
+      const r = contact(car, ax, ay, nx, ny, restitution, CRASH.wallFriction);
       if (r.vn > 0) {
         rollKick(car, sideways(car, r.jx, r.jy), hitHeight(car.spec, kindOf(side)));
         state.hitWall = Math.max(state.hitWall, r.vn);
@@ -590,8 +588,7 @@ export function hitSolids(car, solids, hits = null) {
     const wx = nx * c - ny * s, wy = nx * s + ny * c;             // the normal in the world
     car.x += wx * pen; car.y += wy * pen;
     const ax = qx * c - qy * s, ay = qx * s + qy * c;             // arm from the centre of the car to the touching point
-    const was = car.race ? wasOf(car) : null, hit = contact(car, ax, ay, wx, wy, SOLID_HIT.bounce, SOLID_HIT.friction);
-    if (was) raceHit(car, was, wx, wy, hit.vn);
+    const hit = contact(car, ax, ay, wx, wy, SOLID_HIT.bounce, SOLID_HIT.friction);
     if (!hit.vn) continue;                                         // already moving apart
     // a trunk meets the car at bumper height; a stone lower down, by how tall it stands (crash.js)
     rollKick(car, sideways(car, hit.jx, hit.jy), o.top != null ? Math.min(hitHeight(car.spec, 'trunk'), 0.7 * o.top) : hitHeight(car.spec, 'trunk'));
@@ -624,7 +621,7 @@ export function resetCar(track, car, state, dt = 1 / 240, sTarget = null) {
   while (i > 0 && P[i].s > s) i--;
   while (i < n - 1 && P[i + 1].s <= s) i++;
   const p = P[i], keep = { mode: car.mode, dscOff: car.dscOff };
-  Object.assign(car, createCar(car.spec), keep); if (car.race) raceOn(car);
+  Object.assign(car, createCar(car.spec), keep);
   car.x = p.x; car.y = p.y; car.yaw = p.heading;
   const loc = locate(track, car.x, car.y, i), g = groundAt(track, loc);
   car.z = g.height; car.ride = null; car.tip = createTip(); car.ghost = ghostSteps(dt);

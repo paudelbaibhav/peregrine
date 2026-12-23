@@ -1,6 +1,6 @@
 // A beginner at the keys, for test/race.mjs: they see where the road goes about a second ahead, press keys fully or not at all, react a
 // quarter of a second late and brake by feel. They know nothing of grip. stick: the same person with a controller, a thumb that aims roughly.
-// (Shares nothing with the racing helper: it only sees the road and the car.)
+// (Shares nothing with race.js: it only sees the road and the car.)
 import { createCar } from '../physics.js';
 import { makeTrack, trackStep, placeOnGrid, resetCar } from '../track.js';
 import { makeSolids } from '../solids.js';
