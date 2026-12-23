@@ -1,8 +1,9 @@
-"""python check.py CAR.glb : looks for parts of the cabin that come out through the body, which show as odd flaps from outside.
+"""python check.py CAR.glb [body module, such as talwar_body] : looks for parts of the cabin that come out through the body, which show as odd flaps from outside.
 Prints one line for each part that does, with how far and where (x forward, y left, z up, metres). Also the car's outer size."""
 import json, struct, sys
-import numpy as np
-import body as B
+import numpy as np, importlib, os
+if len(sys.argv) > 2: sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cars'))
+B = importlib.import_module(sys.argv[2] if len(sys.argv) > 2 else 'body')
 
 raw = open(sys.argv[1], 'rb').read(); n = struct.unpack('<I', raw[12:16])[0]; j = json.loads(raw[20:20 + n]); data = raw[28 + n:]
 KIND = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}

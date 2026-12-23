@@ -90,6 +90,27 @@ export const TALWAR_V10 = {
     uneven: 0.06, jitter: 0.04, pipe: 2.3, tail: [0.17, 0.24, 0.31, 0.4], muffle: 0.3, cutoff: 4300, turbo: null, pops: 0.45, airbox: [[140, 1.8, 0.8], [330, 1.7, 1], [690, 1.5, 0.9], [1250, 1.4, 0.6]],
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view higher than half the nose, so a dip in the road never hides it
+  views: { cockpit: { eye: [-0.248, 0.913, -0.35], pitch: 2 }, bumper: { eye: [1.88, 0.62, 0] }, tail: { eye: [-2.0, 1.26, 0] } },
+
   // What the real one did, for test/check.mjs: 0-100 3.1 s, 100-0 31.9 m [wiki, ency]; 1.02 g [fl]; 325 km/h [pack].
   published: { zeroTo100s: 3.1, brake100m: 31.9, skidpadG: [1.02, 1.02], topSpeedKmh: 325 },
+};
+
+// How the car is shown (tools/cars/talwar.py builds the model): metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './talwar_damage.js';
+export const LOOK = {
+  model: './talwar_v10.glb',
+  ghost: './cars/talwar_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 12, at: [0.12, -0.235, 0.02] },  // the driver lies back, 23 cm lower than in the saloon (carlive.js seated)
+  wheel: { x: 1.31, z: 0.80, r: 0.336 },
+  patch: { x: 4.8, z: 2.35, inner: [1.75, 0.66] },
+  rear: [1.45, 2.25],
+  screen: { length: 0.915, slope: 19.8, base: [1.045, 0.789, 0], top: [0.185, 1.098, 0], halfBase: 0.62, halfTop: 0.48 },
+  cabin: { paddles: true, wheelAxis: [-0.97815, 0.20791, 0], dialAxis: [-0.98603, 0.16657, 0], dials: { rpm: 9000, speed: 360, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.30 }, tank: 83 },
+  back: { eye: [-2.23, 0.80], half: 1.0 },
+  badge: ['TALWAR', 'V10'],
+  lamps: { head: { at: [1.88, 0.56, 0.72] }, rear: { at: [-2.14, 0.81, 0.62], behind: -2.24 }, front: { at: [1.80, 0.60, 0.83], wide: 0.95, ahead: 2.24 }, dome: { at: [-0.02, 1.09, 0], box: [0.76, 0.15, 1.18, -0.65, 1.0] } },
 };

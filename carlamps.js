@@ -18,7 +18,7 @@ const U = {
   clWhole: { value: new THREE.Vector4(1, 1, 1, 1) },       // front left, front right, rear left, rear right: 0 where a crash broke it (cardamage.js)
 };
 Object.assign(hazeUniforms, U);
-const v3 = (a) => `vec3( ${a.map((x) => x.toFixed(4)).join(', ')} )`, f = (x) => x.toFixed(4), n = (x) => (x < 0 ? '- ' : '') + Math.abs(x);
+const v3 = (a) => `vec3( ${a.map((x) => x.toFixed(4)).join(', ')} )`, f = (x) => x.toFixed(4), n = (x) => (x < 0 ? '- ' : '') + Math.abs(x) + (Number.isInteger(x) ? '.0' : '');      // (a whole number needs its point, or the shader won't compile)
 
 THREE.ShaderChunk.lights_pars_begin += `
 uniform vec3 clOn; uniform mat4 clInv; uniform mat4 clCar; uniform vec3 clHead; uniform vec3 clRear; uniform vec2 clTurn; uniform vec4 clWhole;
@@ -55,7 +55,7 @@ THREE.ShaderChunk.lights_fragment_begin += `
         if ( max( c.r, c.g ) > 1e-4 ) { clL.color = c; clL.direction = normalize( ( viewMatrix * ( clCar * vec4( - d, 0.0 ) ) ).xyz ); RE_Direct( clL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
       }
     }
-    if ( clOn.z > 0.0 && abs( clP.z ) < ${n(LAMPS.dome.box[0])} && clP.y > ${n(LAMPS.dome.box[1])} && clP.y < ${n(LAMPS.dome.box[2])} && abs( clP.x ${LAMPS.dome.box[3] < 0 ? '+' : '-'} ${Math.abs(LAMPS.dome.box[3])} ) < ${n(LAMPS.dome.box[4])} ) {
+    if ( clOn.z > 0.0 && abs( clP.z ) < ${n(LAMPS.dome.box[0])} && clP.y > ${n(LAMPS.dome.box[1])} && clP.y < ${n(LAMPS.dome.box[2])} && abs( clP.x ${LAMPS.dome.box[3] < 0 ? '+' : '-'} ${n(Math.abs(LAMPS.dome.box[3]))} ) < ${n(LAMPS.dome.box[4])} ) {
       vec3 d = clP - ${v3(LAMPS.dome.at)}; clL.color = vec3( 1.0, 0.86, 0.66 ) * clRear.z / ( dot( d, d ) + 0.08 ); clL.direction = normalize( ( viewMatrix * ( clCar * vec4( - d, 0.0 ) ) ).xyz );
       RE_Direct( clL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }

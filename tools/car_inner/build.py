@@ -19,6 +19,8 @@ CARS = {
     # sill: its height; engine: 'flat' or 'inline'; doors: each door's part name -> the node of its skin; bonnet: the node of its skin (and what stands on it)
     'sabre': dict(model='../../sabre_wrs_v2.glb', nose=2.26, tail=-2.33, half=.89, axle=(1.336, -1.336), wheel=.33, hood=((2.10, .76), (.98, .96)), firewall=.93, belt=.95, sill=.24, beam=.53, rbeam=.52, engine='flat', cooler=True, boot=(-1.25, -2.12, .43), seatback=-1.10,
                   bonnet=('Sabre_Hood', 'bonnet'), lid=('Sabre_Trunk_Lid', 'boot'), doors={'doorFL': 'Sabre_Door_Front_L', 'doorFR': 'Sabre_Door_Front_R', 'doorRL': 'Sabre_Door_Rear_L', 'doorRR': 'Sabre_Door_Rear_R'}, pillar=-.25, rear_drive=True),
+    'talwar': dict(model='../../talwar_v10.glb', nose=2.20, tail=-2.16, half=.94, axle=(1.31, -1.31), wheel=.335, hood=((2.02, .52), (1.18, .73)), firewall=1.02, belt=.80, sill=.22, beam=.38, rbeam=.52, engine='mid', bank=5, pipe=(.215, .598), cooler=False, boot=(-1.25, -2.05, .42), seatback=-.66,
+                   bonnet=('Sabre_Hood', 'bonnet'), lid=('Sabre_Trunk_Lid', 'boot'), doors={'doorFL': 'Sabre_Door_Front_L', 'doorFR': 'Sabre_Door_Front_R'}, pillar=None, rear_drive=True),
     'mx5': dict(model='../../car_v3.glb', nose=2.20, tail=-2.28, half=.93, axle=(1.16, -1.16), wheel=.33, hood=((1.97, .66), (.92, .80)), firewall=.88, belt=.80, sill=.21, beam=.48, rbeam=.52, engine='inline', cooler=False, boot=(-1.35, -2.10, .42), seatback=-.95,
                 bonnet=('Car_Bonnet', 'bonnet'), lid=('Car_Boot', 'boot'), doors={'doorFL': 'Car_Door_L', 'doorFR': 'Car_Door_R'}, pillar=None, rear_drive=True),
 }
@@ -80,6 +82,20 @@ def even(r, step):
     r = np.r_[r, r[:1]]; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]; s = np.linspace(0, L[-1], int(L[-1] / step) + 1)[:-1]; return np.stack([np.interp(s, L, r[:, k]) for k in range(3)], 1)
 
 
+def mid_engine(C, ar, zw, w):
+    """A V engine lengthwise behind the seats: two banks, a plenum with its trumpets' covers, headers, the gearbox behind it, the silencer across the tail."""
+    R = 'In_Rear'; n = C['bank']; x0 = C['seatback'] - .12; pitch = .098; L = n * pitch; xm = x0 - L / 2; z = zw + .02; put(R, box((xm, 0, z), (L / 2 + .02, .115, .135), bevel=.02), 'cast'); put(R, box((xm, 0, z - .16), (L / 2, .105, .035), bevel=.012), 'black')
+    for s in (1, -1):
+        T = rot((1, 0, 0), -45 * s); c = np.array((xm, 0, z + .06)); put(R, box(c + T @ np.array((0, 0, .175)), (L / 2, .080, .095), T, .012), 'cast'); put(R, box(c + T @ np.array((0, 0, .290)), (L / 2, .076, .024), T, .014), 'red')
+        for i in range(n):
+            x = x0 - pitch * (i + .5); a = c + T @ np.array((0, 0, .200)); put(R, tube(smooth([(x, a[1] + .02 * s, a[2] + .04), (x, a[1] - .06 * s, a[2] + .13), (x, .050 * s, z + .335)]), .020, 10), 'alu'); put(R, tube(smooth([(x, a[1] + .075 * s, a[2] - .05), (x - .02, a[1] + .15 * s, a[2] - .12), (xm - L * .35, a[1] + .13 * s, z - .10), (x0 - L - .10, .24 * s, z - .10)]), .018, 8), 'steel')
+        put(R, tube(smooth([(x0 - L - .08, .24 * s, z - .10), (ar - .20, .30 * s, z - .06), (ar - .42, .30 * s, z + .10), (ar - .60, C['pipe'][0] * s, C['pipe'][1])]), .034, 12), 'steel')
+        put(R, sheet((x0 - .02, .50 * w * s, z - .10), (-(L + .30), 0, 0), (0, 0, .34), 10, 6, .004, ribs(4, .008 * s)), 'primer', True); put(R, tube([(ar, .56 * w * s, zw), (ar, .53 * w * s, zw + .34)], .028, 12), 'black')
+    put(R, box((xm, 0, z + .345), (L / 2 + .02, .095, .036), bevel=.022), 'black'); [put(R, box((xm - L / 2 + L * (i + .5) / 5, 0, z + .383), (.006, .080, .004)), 'alu') for i in range(5)]
+    put(R, box((x0 - L - .20, 0, zw + .02), (.17, .12, .13), bevel=.03), 'cast'); [put(R, box((x0 - L - .10 - .05 * i, 0, zw + .02), (.005, .128, .138)), 'cast') for i in range(5)]
+    put(R, _turn([(0, -.34), (.085, -.34), (.105, -.30), (.105, .30), (.085, .34), (0, .34)], (C['tail'] + .36, 0, C['pipe'][1] - .02), (0, 1, 0), 24), 'steel'); put(R, bar([(x0 + .02, y, z + .40) for y in np.linspace(-.52 * w, .52 * w, 9)], .035, .035), 'primer', True)
+
+
 def build(name):
     C = CARS[name]; car = read(os.path.join(os.path.dirname(os.path.abspath(__file__)), C['model'])); nose, half, ax, ar = C['nose'], C['half'], *C['axle']; (hx, hz), (bx, bz) = C['hood']; from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
     H = car[C['bonnet'][0]].P; f, g = LinearNDInterpolator(H[:, :2], H[:, 2]), NearestNDInterpolator(H[:, :2], H[:, 2])
@@ -120,29 +136,36 @@ def build(name):
 
     # ---- the engine
     fw = C['firewall']; zw = C['wheel']
-    if C['engine'] == 'flat':
-        x = ax + .16; z = zw + .14; put(F, box((x, 0, z), (.205, .125, .125), bevel=.02), 'cast'); [put(F, box((x - .18 + .072 * k, 0, z + .10), (.006, .13, .035)), 'cast') for k in range(6)]
-        for s in (1, -1):
-            put(F, box((x - .012 * s, .235 * s, z - .005), (.185, .105, .080), bevel=.015), 'cast'); put(F, box((x - .012 * s, .360 * s, z - .008), (.180, .030, .074), bevel=.02), 'black'); [put(F, _turn([(.010, 0), (.010, .014), (0, .014)], (x - .012 * s + a, .390 * s, z + b), (0, s, 0), 6), 'zinc') for a in (-.16, 0, .16) for b in (-.05, .045)]
-            [put(F, tube(smooth([(x - .05 + .13 * k, .235 * s, z + .07), (x - .05 + .13 * k, .215 * s, z + .17), (x - .02 + .06 * k, .10 * s, z + .215)]), .023, 10), 'cast') for k in (0, 1)]; [put(F, tube(smooth([(x - .05 + .13 * k, .24 * s, z - .07), (x - .05 + .13 * k, .24 * s, z - .16), (x - .10, .12 * s, z - .20), (x - .16, 0, z - .21)]), .021, 8), 'steel') for k in (0, 1)]
-        put(F, box((x + .005, 0, z + .235), (.115, .115, .040), bevel=.02), 'cast'); put(F, _turn([(0, 0), (.036, 0), (.036, .06), (0, .06)], (x + .12, .02, z + .235), (1, 0, 0), 14), 'alu'); xt, zt_ = x + .215, z
-    else:      # four in a line, leaning over the front axle's back
-        x = ax - .02; z = zw + .20; put(F, box((x, 0, z), (.235, .105, .150), bevel=.02), 'cast'); put(F, box((x, 0, z - .20), (.21, .10, .055), bevel=.02), 'black'); put(F, box((x, .008, z + .185), (.230, .120, .040), bevel=.02), 'cast'); put(F, box((x, .012, z + .235), (.225, .105, .022), bevel=.018), 'black')
-        [put(F, box((x - .165 + .11 * k, .012, z + .262), (.030, .028, .012)), 'rubber') for k in range(4)]; [put(F, tube(smooth([(x - .165 + .11 * k, .11, z + .16), (x - .165 + .11 * k, .23, z + .18), (x - .165 + .11 * k, .27, z + .04)]), .023, 10), 'black') for k in range(4)]; put(F, box((x, .275, z + .01), (.20, .05, .055), bevel=.02), 'black')
-        [put(F, tube(smooth([(x - .165 + .11 * k, -.11, z + .15), (x - .165 + .09 * k, -.20, z + .12), (x - .10, -.21, z - .10)]), .020, 8), 'steel') for k in range(4)]; xt, zt_ = x + .245, z - .02
-    # belt and pulleys in front of it, starter, filter, pipes
-    W = [((0, zt_ - .05), .078), ((.17, zt_ + .13), .036), ((0, zt_ + .10), .040), ((-.17, zt_ + .11), .055)]; [put(F, _turn([(0, -.012), (r * .35, -.012), (r * .5, .002), (r, .002), (r, .026), (0, .026)], (xt, y, zz), (1, 0, 0), 24), 'steel') for (y, zz), r in W]; pts = []
-    for (y, zz), r in W[:1] + W[1:2] + W[3:]: a0 = np.arctan2(zz - zt_ - .04, y + 1e-6); pts += [(xt + .014, y + r * np.cos(a), zz + r * np.sin(a)) for a in np.linspace(a0 - 1.0, a0 + 1.0, 8)]
-    pts = sorted(pts, key=lambda q: np.arctan2(q[2] - zt_ - .05, q[1])); put(F, _tube(pts, .0065, 6, True), 'rubber'); put(F, _turn([(0, 0), (.055, 0), (.06, .02), (.06, .10), (.05, .13), (0, .13)], (xt - .015, .17, zt_ + .13), (-1, 0, 0), 18), 'alu'); put(F, _turn([(0, 0), (.055, 0), (.055, .14), (0, .15)], (xt - .015, -.17, zt_ + .11), (-1, 0, 0), 18), 'cast')
-    put(F, box((fw + .16, 0, zw + .03), (.16, .13, .14), bevel=.03), 'cast')
-    lid = lambda x, y: float(top(x, y)) - .055
-    if C['cooler']:      # the intercooler on top, under the scoop, with its fins
-        xi = ax + .02; zi = min(lid(xi - .13, .22), lid(xi + .13, .22)) - .045; Rt = rot((0, 1, 0), 5); put(F, box((xi, 0, zi), (.125, .205, .034), Rt), 'fins'); [put(F, box(np.array((xi, 0, zi)) + Rt @ np.array((-.112 + .0172 * k, 0, .036)), (.0025, .20, .003), Rt), 'alu') for k in range(14)]; [put(F, box((xi, .235 * s, zi), (.125, .032, .042), Rt, .02), 'cast') for s in (1, -1)]
-        put(F, tube(smooth([(xi + .05, .25, zi), (xi + .20, .30, zi - .02), (xi + .22, .16, zi - .08), (x + .15, .03, z + .24)]), .032, 12), 'rubber'); put(F, tube(smooth([(xi - .08, -.25, zi), (xi - .20, -.28, zi - .06), (xi - .22, -.22, zi - .22)]), .032, 12), 'alu')
-    yb = .44 * w; [put(F, m, fi) for m, fi in ((box((fw + .16, -yb, lid(fw + .16, -yb) - .10), (.095, .085, .085)), 'black'), (box((fw + .16, -yb, lid(fw + .16, -yb) - .012), (.090, .080, .004)), 'white'), (box((fw + .22, -yb - .05, lid(fw + .16, -yb)), (.014, .014, .012)), 'red'), (box((fw + .22, -yb + .05, lid(fw + .16, -yb)), (.012, .012, .010)), 'zinc'))]
-    put(F, tube(smooth([(fw + .22, -yb - .05, lid(fw + .16, -yb) + .004), (fw + .34, -yb - .04, lid(fw + .3, -yb) - .02), (fw + .42, -.36, zw + .30), (x, -.28, zw + .15)]), .009, 6), 'red', True)
-    xa = nose - .68; za = lid(xa, yb) - .10; put(F, box((xa, yb, za), (.115, .115, .085), bevel=.02), 'black'); [put(F, box((xa - .09 + .036 * k, yb, za + .088), (.006, .10, .005)), 'black') for k in range(6)]; put(F, tube(smooth([(xa - .10, yb - .02, za), (xa - .26, .34, za + .01), (xa - .34, .22, za - .04)]), .036, 12), 'rubber')
-    put(F, tube(smooth([(rad - .03, -rw * .9, cz + hh * .8), (rad - .16, -rw * .85, cz + hh * .95), (rad - .20, -.12, cz + hh * .7), (xt, -.05, zt_ + .16)]), .019, 10), 'rubber', True); put(F, tube(smooth([(rad - .03, rw * .9, cz - hh * .8), (rad - .15, rw * .8, cz - hh * .9), (xt, .08, zt_ - .12)]), .019, 10), 'rubber', True)
+    if C['engine'] == 'mid':
+        # its engine sits behind the seats: here a deep tray for bags, the battery and the coolers' pipes
+        tz = zw + .02; xa, xb = fw + .10, rad - .20; wt = .40 * w; put(F, sheet((xa, -wt, tz), (xb - xa, 0, 0), (0, 2 * wt, 0), 10, 10, .004, ribs(5, .006)), 'black', True)
+        for s in (1, -1): put(F, sheet((xa, wt * s, tz), (xb - xa, 0, 0), (0, 0, float(top((xa + xb) / 2, .3)) - .10 - tz), 10, 5, .004, ribs(4, .006 * s)), 'black', True); put(F, tube(smooth([(rad - .02, .30 * w * s, cz - hh * .5), (rad - .18, .46 * w * s, tz - .03), (fw, .30 * w * s, tz - .05), (fw - .3, .22 * w * s, tz - .06)]), .021, 10), 'rubber', True)
+        for x_ in (xa, xb): put(F, sheet((x_, -wt, tz), (0, 2 * wt, 0), (0, 0, float(top(x_, .2)) - .10 - tz), 10, 5, .004), 'black', True)
+        put(F, box((xb - .12, 0, tz + .07), (.085, .13, .070), bevel=.012), 'black'); put(F, box((xb - .12, .09, tz + .145), (.014, .014, .010)), 'red'); put(F, box((xb - .12, -.09, tz + .145), (.012, .012, .008)), 'zinc')
+    else:
+        if C['engine'] == 'flat':
+            x = ax + .16; z = zw + .14; put(F, box((x, 0, z), (.205, .125, .125), bevel=.02), 'cast'); [put(F, box((x - .18 + .072 * k, 0, z + .10), (.006, .13, .035)), 'cast') for k in range(6)]
+            for s in (1, -1):
+                put(F, box((x - .012 * s, .235 * s, z - .005), (.185, .105, .080), bevel=.015), 'cast'); put(F, box((x - .012 * s, .360 * s, z - .008), (.180, .030, .074), bevel=.02), 'black'); [put(F, _turn([(.010, 0), (.010, .014), (0, .014)], (x - .012 * s + a, .390 * s, z + b), (0, s, 0), 6), 'zinc') for a in (-.16, 0, .16) for b in (-.05, .045)]
+                [put(F, tube(smooth([(x - .05 + .13 * k, .235 * s, z + .07), (x - .05 + .13 * k, .215 * s, z + .17), (x - .02 + .06 * k, .10 * s, z + .215)]), .023, 10), 'cast') for k in (0, 1)]; [put(F, tube(smooth([(x - .05 + .13 * k, .24 * s, z - .07), (x - .05 + .13 * k, .24 * s, z - .16), (x - .10, .12 * s, z - .20), (x - .16, 0, z - .21)]), .021, 8), 'steel') for k in (0, 1)]
+            put(F, box((x + .005, 0, z + .235), (.115, .115, .040), bevel=.02), 'cast'); put(F, _turn([(0, 0), (.036, 0), (.036, .06), (0, .06)], (x + .12, .02, z + .235), (1, 0, 0), 14), 'alu'); xt, zt_ = x + .215, z
+        else:      # four in a line, leaning over the front axle's back
+            x = ax - .02; z = zw + .20; put(F, box((x, 0, z), (.235, .105, .150), bevel=.02), 'cast'); put(F, box((x, 0, z - .20), (.21, .10, .055), bevel=.02), 'black'); put(F, box((x, .008, z + .185), (.230, .120, .040), bevel=.02), 'cast'); put(F, box((x, .012, z + .235), (.225, .105, .022), bevel=.018), 'black')
+            [put(F, box((x - .165 + .11 * k, .012, z + .262), (.030, .028, .012)), 'rubber') for k in range(4)]; [put(F, tube(smooth([(x - .165 + .11 * k, .11, z + .16), (x - .165 + .11 * k, .23, z + .18), (x - .165 + .11 * k, .27, z + .04)]), .023, 10), 'black') for k in range(4)]; put(F, box((x, .275, z + .01), (.20, .05, .055), bevel=.02), 'black')
+            [put(F, tube(smooth([(x - .165 + .11 * k, -.11, z + .15), (x - .165 + .09 * k, -.20, z + .12), (x - .10, -.21, z - .10)]), .020, 8), 'steel') for k in range(4)]; xt, zt_ = x + .245, z - .02
+        # belt and pulleys in front of it, starter, filter, pipes
+        W = [((0, zt_ - .05), .078), ((.17, zt_ + .13), .036), ((0, zt_ + .10), .040), ((-.17, zt_ + .11), .055)]; [put(F, _turn([(0, -.012), (r * .35, -.012), (r * .5, .002), (r, .002), (r, .026), (0, .026)], (xt, y, zz), (1, 0, 0), 24), 'steel') for (y, zz), r in W]; pts = []
+        for (y, zz), r in W[:1] + W[1:2] + W[3:]: a0 = np.arctan2(zz - zt_ - .04, y + 1e-6); pts += [(xt + .014, y + r * np.cos(a), zz + r * np.sin(a)) for a in np.linspace(a0 - 1.0, a0 + 1.0, 8)]
+        pts = sorted(pts, key=lambda q: np.arctan2(q[2] - zt_ - .05, q[1])); put(F, _tube(pts, .0065, 6, True), 'rubber'); put(F, _turn([(0, 0), (.055, 0), (.06, .02), (.06, .10), (.05, .13), (0, .13)], (xt - .015, .17, zt_ + .13), (-1, 0, 0), 18), 'alu'); put(F, _turn([(0, 0), (.055, 0), (.055, .14), (0, .15)], (xt - .015, -.17, zt_ + .11), (-1, 0, 0), 18), 'cast')
+        put(F, box((fw + .16, 0, zw + .03), (.16, .13, .14), bevel=.03), 'cast')
+        lid = lambda x, y: float(top(x, y)) - .055
+        if C['cooler']:      # the intercooler on top, under the scoop, with its fins
+            xi = ax + .02; zi = min(lid(xi - .13, .22), lid(xi + .13, .22)) - .045; Rt = rot((0, 1, 0), 5); put(F, box((xi, 0, zi), (.125, .205, .034), Rt), 'fins'); [put(F, box(np.array((xi, 0, zi)) + Rt @ np.array((-.112 + .0172 * k, 0, .036)), (.0025, .20, .003), Rt), 'alu') for k in range(14)]; [put(F, box((xi, .235 * s, zi), (.125, .032, .042), Rt, .02), 'cast') for s in (1, -1)]
+            put(F, tube(smooth([(xi + .05, .25, zi), (xi + .20, .30, zi - .02), (xi + .22, .16, zi - .08), (x + .15, .03, z + .24)]), .032, 12), 'rubber'); put(F, tube(smooth([(xi - .08, -.25, zi), (xi - .20, -.28, zi - .06), (xi - .22, -.22, zi - .22)]), .032, 12), 'alu')
+        yb = .44 * w; [put(F, m, fi) for m, fi in ((box((fw + .16, -yb, lid(fw + .16, -yb) - .10), (.095, .085, .085)), 'black'), (box((fw + .16, -yb, lid(fw + .16, -yb) - .012), (.090, .080, .004)), 'white'), (box((fw + .22, -yb - .05, lid(fw + .16, -yb)), (.014, .014, .012)), 'red'), (box((fw + .22, -yb + .05, lid(fw + .16, -yb)), (.012, .012, .010)), 'zinc'))]
+        put(F, tube(smooth([(fw + .22, -yb - .05, lid(fw + .16, -yb) + .004), (fw + .34, -yb - .04, lid(fw + .3, -yb) - .02), (fw + .42, -.36, zw + .30), (x, -.28, zw + .15)]), .009, 6), 'red', True)
+        xa = nose - .68; za = lid(xa, yb) - .10; put(F, box((xa, yb, za), (.115, .115, .085), bevel=.02), 'black'); [put(F, box((xa - .09 + .036 * k, yb, za + .088), (.006, .10, .005)), 'black') for k in range(6)]; put(F, tube(smooth([(xa - .10, yb - .02, za), (xa - .26, .34, za + .01), (xa - .34, .22, za - .04)]), .036, 12), 'rubber')
+        put(F, tube(smooth([(rad - .03, -rw * .9, cz + hh * .8), (rad - .16, -rw * .85, cz + hh * .95), (rad - .20, -.12, cz + hh * .7), (xt, -.05, zt_ + .16)]), .019, 10), 'rubber', True); put(F, tube(smooth([(rad - .03, rw * .9, cz - hh * .8), (rad - .15, rw * .8, cz - hh * .9), (xt, .08, zt_ - .12)]), .019, 10), 'rubber', True)
     yd = .37 * w; put(F, _turn([(0, 0), (.115, 0), (.125, .03), (.115, .075), (.05, .10), (0, .10)], (fw + .01, yd, bz - .20), (1, 0, 0), 24), 'black'); put(F, tube([(fw + .11, yd, bz - .20), (fw + .25, yd, bz - .20)], .020, 10), 'cast'); put(F, box((fw + .18, yd, bz - .150), (.05, .028, .028), bevel=.01), 'white'); put(F, _turn([(.022, 0), (.022, .016), (0, .016)], (fw + .18, yd, bz - .124), (0, 0, 1), 12), 'black')
     put(F, box((nose - .62, -.50 * w, hz - .16), (.07, .05, .085), bevel=.02), 'white'); put(F, _turn([(.024, 0), (.024, .018), (0, .018)], (nose - .62, -.50 * w, hz - .078), (0, 0, 1), 12), 'blue'); put(F, box((fw + .15, -yd + .10, bz - .16), (.05, .06, .05), bevel=.015), 'white')
     # the wall to the cabin, the shield underneath, the subframe and the steering rack
@@ -159,7 +182,9 @@ def build(name):
         put(R, _turn([(0, 0), (.060, .0), (.085, .02), (.085, .24), (.060, .26), (0, .26)], (t + .32, .32 * w * s, .31), (0, s, 0), 18), 'steel'); put(R, tube(smooth([(t + .32, .34 * w * s, .31), (t + .55, .24 * s, .30), (ar - .22, .12 * s, .30), (ar + .30, .05, .27), (ar + .8, .03, .25)]), .024, 10), 'steel', True)
         put(R, box((t + .29, .60 * w * s, zr + .33), (.03, .09, .050), rot((0, 0, 1), 20 * s)), 'black'); put(R, tube(smooth([(t + .32, .58 * w * s, zr + .33), (t + .38, .52 * w * s, zr + .28), (t + .34, .40 * w * s, zr + .20)]), .007, 6), 'rubber', True)
     both(rear); put(R, sheet((t + .20, .60 * w, zf - .02), (0, -1.20 * w, 0), (0, 0, min(.32, C['belt'] - zf - .12)), 16, 6, .003, ribs(5, .010)), 'primer', True); put(R, bar([(rb(t + .19, y), y, zf + .32) for y in ys], .05, .035), 'primer', True)
-    put(R, sheet((b1 + .06, -.60 * w, zf), (b0 - b1 - .06, 0, 0), (0, 1.20 * w, 0), 12, 14, .003, ribs(5, .008)), 'primer', True); put(R, sheet((b1 + .09, -.55 * w, zf + .012), ((b0 - b1) * .92 - .06, 0, 0), (0, 1.10 * w, 0), 8, 8, .006), 'black', True); put(R, _turn([(.30, 0), (.27, -.15), (.24, -.16), (0, -.16)], ((b0 + b1) / 2 - .05, 0, zf), (0, 0, 1), 28), 'primer')
+    if C['engine'] == 'mid': mid_engine(C, ar, zw, w)
+    else:
+        put(R, sheet((b1 + .06, -.60 * w, zf), (b0 - b1 - .06, 0, 0), (0, 1.20 * w, 0), 12, 14, .003, ribs(5, .008)), 'primer', True); put(R, sheet((b1 + .09, -.55 * w, zf + .012), ((b0 - b1) * .92 - .06, 0, 0), (0, 1.10 * w, 0), 8, 8, .006), 'black', True); put(R, _turn([(.30, 0), (.27, -.15), (.24, -.16), (0, -.16)], ((b0 + b1) / 2 - .05, 0, zf), (0, 0, 1), 28), 'primer')
     put(R, sheet((C['seatback'], -.60 * w, zf - .05), (0, 1.20 * w, 0), (-.10, 0, C['belt'] - zf - .02), 8, 5, .004), 'black', True); put(R, _turn([(0, -.10), (.07, -.10), (.115, -.05), (.115, .05), (.08, .11), (0, .11)], (ar, 0, zw), (1, 0, 0), 18), 'cast'); put(R, bar([(ar + .16, y, zw + .04) for y in np.linspace(-.42 * w, .42 * w, 9)], .07, .05), 'black', True); put(R, bar([(ar - .18, y, zw + .04) for y in np.linspace(-.42 * w, .42 * w, 9)], .07, .05), 'black', True)
 
     # ---- the sides: the sill's steel, the middle pillar

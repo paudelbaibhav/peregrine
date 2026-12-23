@@ -39,16 +39,16 @@ def cells(n, k, seed):
     return np.clip((b - a) * k, 0, 1)
 
 
-def tyre_pictures():
+def tyre_pictures(name='SABRE', size='245/40 R18 97W'):
     W, Hh = 2048, 512; h = np.zeros((Hh, W)); y = (np.arange(Hh) + .5) / Hh; x = np.arange(W)
     im = Image.new('L', (W, Hh), 0); d = ImageDraw.Draw(im)
     def text(cx, cy, s, size, flip=False, wide=1.0):
         f = font(size); w, t = int(d.textlength(s, f)) + 8, size + 10; q = Image.new('L', (w, t), 0); ImageDraw.Draw(q).text((4, 0), s, 255, f); q = q.resize((int(w * wide), t)); q = q.transpose(Image.ROTATE_180) if flip else q; im.paste(q, (int(cx * W - q.width / 2), int(cy * Hh - t / 2)), q)
     # both sidewalls: their letters read from outside (the outside one is the lower half of the picture's end)
     for k, flip in ((.112, False), (.888, True)):
-        for c in (.13, .63): text(c, k, 'SABRE', 40, flip, 1.5)
+        for c in (.13, .63): text(c, k, name, 40, flip, 1.5)
         for c in (.38, .88): text(c, k, 'SPORT GRIP', 30, flip, 1.35)
-        for c in (.255, .755): text(c, k, '245/40 R18 97W', 17, flip, 1.2)
+        for c in (.255, .755): text(c, k, size, 17, flip, 1.2)
         for c in (.505, .005 + 1e-9): text(max(c, .03), k, 'TUBELESS RADIAL', 12, flip, 1.2)
     L = np.asarray(im.filter(ImageFilter.GaussianBlur(.8)), float) / 255; h += L * 1.6
     for c in (.045, .052, .168, .176, .824, .832, .948, .955): h += np.exp(-((y - c) / .0018) ** 2)[:, None] * .9
@@ -70,8 +70,8 @@ def ribs(n=64):
     y, x = np.mgrid[0:n, 0:n] / n; return bump(np.abs((x * 6) % 1 - .5) * 9, 1.0)
 
 
-def plate():
-    im = Image.new('RGB', (512, 256), '#f1f0ea'); d = ImageDraw.Draw(im); d.rounded_rectangle((8, 8, 503, 247), 18, outline='#7c1020', width=6); f = font(112); s = 'SABRE'; d.text(((512 - d.textlength(s, f)) / 2, 74), s, '#1b1b1d', f); f = font(28); s = 'W R S'; d.text(((512 - d.textlength(s, f)) / 2, 26), s, '#7c1020', f)
+def plate(name='SABRE', small='W R S'):
+    im = Image.new('RGB', (512, 256), '#f1f0ea'); d = ImageDraw.Draw(im); d.rounded_rectangle((8, 8, 503, 247), 18, outline='#7c1020', width=6); f = font(112); s = name; d.text(((512 - d.textlength(s, f)) / 2, 74), s, '#1b1b1d', f); f = font(28); s = small; d.text(((512 - d.textlength(s, f)) / 2, 26), s, '#7c1020', f)
     for x in (40, 472): d.ellipse((x - 8, 26, x + 8, 42), fill='#55554f')
     return im
 
@@ -79,8 +79,8 @@ def plate():
 KIT = {}
 
 
-def materials(b):
-    im = b.images; n, c = tyre_pictures(); im['tyre_n'] = png(n); im['tyre'] = jpg(c); im['grain'] = png(grain()); im['pebble'] = png(grain(256, 40, 7, 1.6)); im['ribs'] = png(ribs()); im['plate'] = jpg(plate().resize((256, 128), Image.LANCZOS))
+def materials(b, name='SABRE', small='W R S', size='245/40 R18 97W'):
+    im = b.images; n, c = tyre_pictures(name, size); im['tyre_n'] = png(n); im['tyre'] = jpg(c); im['grain'] = png(grain()); im['pebble'] = png(grain(256, 40, 7, 1.6)); im['ribs'] = png(ribs()); im['plate'] = jpg(plate(name, small).resize((256, 128), Image.LANCZOS))
     M = b.material
     def kit(name, col, rough, metal=0.0): KIT[name] = (col, rough, metal); M(name, col=col, rough=rough, metal=metal, kit=True)
     M('Sabre_Paint', col='#740b17', rough=.24, metal=.60, coat=1.0, coat_rough=.02)
