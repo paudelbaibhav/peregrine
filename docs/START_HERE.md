@@ -23,6 +23,8 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 | `claude/low-end-7al8kl` | From version 1 (`2121b6f`), Dec 23: a fifth picture quality for weak laptops, and the game chooses the quality by itself ([LOW_END](LOW_END.md)). Not driven yet, not joined yet |
 | `claude/crash-damage`, `claude/crash-sound-aq4e7i`, `claude/driver-hands-pw0oo8` | The three parts joined into it. History: don't build on them |
 | `claude/clean-keys-ztuexy` | After version 1: only driving keys on the keyboard, every setting in the menu (section 7). Not joined yet |
+| `claude/simulation-mode-1ib82v` | After version 1: the clean keys and the low-end work joined, and the new start screens: Play, Simulation, Free drive or Time lap, the garage |
+| `claude/ghost-and-runs-3z7r3s` | From that: the ghost, Start again, and City, River and Mountain with medals ([RUNS_NOTES](../RUNS_NOTES.md)). Not driven yet, not joined yet |
 | `claude/project-thread-zerpox` | The game before crash damage, with an older copy of this page. History |
 | `main` | Old. Don't build on it |
 
@@ -138,6 +140,9 @@ Their drive that day was most likely on the crash branch, before the hands were 
 a quarter of the triangles, under a third of the graphics memory and a sixth of the download; Medium, High and Ultra draw exactly as version 1. Checked: Sabre 704 of 704, MX-5 699 of 699, `play.mjs` on Lite (25), Low and High (26 each), nine starts, two laps without a freeze.
 **Open:** nobody has driven it on a weak laptop, and nobody has looked at a picture of Lite. Ask for the drive report of one that lagged (Settings, Copy the drive report).
 
+**After that, on `claude/ghost-and-runs-3z7r3s`:** the ghost of the best time, Start again in the pause menu, and three short runs with bronze, silver and gold. How it works, what it costs and what was checked: [RUNS_NOTES](../RUNS_NOTES.md).
+**Open:** the medal times are a guess from a test driver. They stand in one line, `medals` in `worlds/bhaktapur/world.js`; ask for Susheel's own times on each run and set them again.
+
 **Never settled:** the pond is hard to see from the climb; the car once went black at the city's end (a likely cause is guarded, never confirmed).
 
 ## 8. What this can't promise
@@ -154,6 +159,7 @@ a quarter of the triangles, under a third of the graphics memory and a sixth of 
 | Start of everything | `index.html`, `main.js`; each system in a file of its own name |
 | Physics | `physics.js`, `track.js`, `ride.js`, `crash.js`; every case in `PHYSICS_CHECKLIST.md` |
 | Why things are as they are | `*_NOTES.md`; older parts are history: where a number differs, the code is right |
+| Timed runs, medals, ghost | `runs.js`, `laps.js`, `ghost.js`, `ghostcar.js`; the medal times in `worlds/<name>/world.js` |
 | Tests | `test/`, all of them: `node test/all.mjs cars/<car>.js` (4 minutes) |
 | Measuring and looking | `tools/measure/`, `tools/headless/` |
 | Makers | `tools/edges`, `water`, `far`, `fill`, `houses`, `road`, `vegetation`, `car_sabre2`, `driver`, `sound`, `worlds` |

@@ -19,7 +19,8 @@ The physics knows cars that drive the rear wheels or all four, with any number o
    lamps, mirrors, screens, windscreen. The list is in the README under "The parts that move".
 3. Fill in `LOOK` at the end of the car's file: the model's path, where a wheel's middle is, the size of the patch under it, the windscreen's shape.
    All in the model's own metres: x forward, y up, z to the right, 0 halfway between the axles, on the ground.
-4. `bodyHalf` is the box that hits walls and trees: half the body's length and width.
+4. Its ghost: `node tools/ghost/make_ghost.mjs <model>.glb cars/<name>_ghost.bin 4400 300`, and the path in `LOOK.ghost`. The names of the outer parts are in that file (`BODY`). Without it only the gap in seconds shows.
+5. `bodyHalf` is the box that hits walls and trees: half the body's length and width.
 
 ## 3. How it sounds
 `sound` in the car's file: cylinders in firing order with their pipe lengths, exhaust, turbo. [SOUND_NOTES.md](../SOUND_NOTES.md) says what each does.

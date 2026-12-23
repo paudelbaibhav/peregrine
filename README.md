@@ -40,7 +40,7 @@ In the same menu: the **garage** (car, setup, world), a **timed lap**, and a **p
 | Next camera view | V | right bumper |
 | Look left, right; behind | hold Z, X; both | right stick |
 | Look round the car, closer, further | drag the mouse, wheel | |
-| Timed lap, start and end | Esc, then Timed lap | menu button, then Timed lap |
+| Start a timed run again | Esc, then Start again | menu button, then the row |
 | Signals, hazards | , . / | left, right on the cross; view |
 | Lights; high beam; horn | I; Y; J | up on the cross; right stick; left stick (pressed) |
 | Wipers | in Settings, The car | down on the cross |

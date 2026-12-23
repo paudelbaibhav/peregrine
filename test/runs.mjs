@@ -68,6 +68,6 @@ const spots = [], tape = createTape(); let steps = 0;
   const lp = createLaps(L, WORLD.start), r = by.mountain; setRun(lp, r); startLaps(lp); const t = (h) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), count = t(lapWords(lp, { run: r })), res = (time, best) => { lp.mode = false; lp.countdown = 0; lp.best = best == null ? time : Math.min(best, time); return t(lapWords(lp, { run: r, again: 'Esc, then Enter', result: { time, best, delta: best == null ? null : time - best, top: 40, sectors: [], was: null } })); };
   const one = res(r.medals[1] - 0.5, null), two = res(r.medals[1], r.medals[1] - 0.5), three = res(r.medals[2] - 1, r.medals[1]);
   check('556. count-down, result, medal, the next one, and how to start again', count === `3 Mountain Bronze ${fmtTarget(r.medals[0])}` && /^Mountain done .* Silver, new .*Next, gold .*Esc, then Enter: start again$/.test(one) && /Silver /.test(two) && !/new/.test(two) && /^Mountain in a new best time .*Gold, new/.test(three) && !/Next/.test(three), one);
-  check('556b. no key of its own: the timed runs are in the menu', !JSON.stringify(LIST.filter(([h]) => h !== 'The game')).match(/[Rr]un|[Gg]host/) && LIST.find(([h]) => h === 'The game')[1].every(([, k]) => /^Esc/.test(k)));
+  check('556b. no key of its own: the timed runs are in the menu', !JSON.stringify(LIST.filter(([h]) => h !== 'The game')).match(/[Rr]un|[Gg]host/) && /^Esc/.test(LIST.find(([h]) => h === 'The game')[1].find(([w]) => /run/.test(w))[1]));
 }
 process.exit(fails ? 1 : 0);

@@ -46,6 +46,7 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
 
   return {
+    wake: begin,                                                        // a first key that the menu took for itself
     step(dt) { hearStep(ears, car, state, dt); },                       // after each physics step
     frame(input, dt) {                                                  // once a picture
       const p = hear(ears, car, state, input || {}, { track, places, around, ...world() }, Math.max(1e-3, dt));

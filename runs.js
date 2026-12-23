@@ -1,4 +1,4 @@
-// What can be timed (Dec 23, Baibhav's pick): the whole lap, and each part of it as a short run of its own, every one with its own best
+// What can be timed (Dec 23): the whole lap, and each part of it as a short run of its own, every one with its own best
 // time, its own ghost and three medals. A run starts from standing at its first metre, like the lap. Plain logic (tested in Node).
 // The parts come from the world's sections, the medal times from its `medals` (worlds/<name>/world.js): nothing about one place stands here.
 export const MEDALS = ['bronze', 'silver', 'gold'];

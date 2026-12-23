@@ -571,3 +571,10 @@ model that is really in the game, triangle by triangle, for every car in the lis
 543. **A frame limit holds a steady 30** on a weak chip and lets go where there is room; the lighter levels never draw more points than they may
 544. **What the car drives on or hits never reads the picture quality**, and every trunk and stone within its reach is drawn at every level (`tools/measure/solid.mjs`)
 545. **Every small picture is there** and has its big one; Lite's stay under 20 MB
+550. **Four runs, one clock** (runs.js, laps.js): the whole lap, City, River and Mountain, which together are the lap
+551. **A short run is timed from its start to its finish and ends there**; backing up first costs time, cutting across is no run, another run in the middle of one ends its clock
+552. **Medals:** three times a run, bronze the longest; a mistake in them is said when the world loads
+553. **The ghost drives where the car drove**: at most 2 cm beside it, one jump at an R, under 45 KB a lap; a damaged recording is no ghost and no fault
+554. **A best lap from before stays where it was**; each run, car and setup has its own, and a browser that keeps nothing still plays
+555. **The ghost's light car** is the car's own size and under 6,000 triangles, and **nothing in the physics knows it**
+556. **The words of a run**, and no key of its own

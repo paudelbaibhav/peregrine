@@ -16,7 +16,6 @@ canvas { display: block; }
 .start .go { margin: 0; font-size: 22px; font-weight: 600; }
 .start .how { margin: 14px 0 0; font-size: 15px; color: rgba(255,255,255,.9); }
 .start .how b + b, .start .how b:not(:first-child) { margin-left: 18px; }
-.start .best { margin: 6px 0 0; font-size: 15px; color: rgba(255,255,255,.9); font-variant-numeric: tabular-nums; }
 .bar { width: 340px; height: 4px; margin-top: 16px; border-radius: 2px; background: rgba(255,255,255,.28); overflow: hidden; }
 #loadbar { height: 100%; background: #fff; transform: scaleX(.02); transform-origin: left; transition: transform .7s ease-out; }
 
@@ -24,7 +23,7 @@ canvas { display: block; }
 
 /* the menu */
 #menu { display: none; position: fixed; inset: 0; z-index: 2; }
-#menu.start { background: linear-gradient(15deg, rgba(12,15,18,.62) 0%, rgba(12,15,18,.28) 30%, rgba(12,15,18,0) 52%); cursor: pointer; }
+#menu.start { background: linear-gradient(15deg, rgba(12,15,18,.78) 0%, rgba(12,15,18,.42) 32%, rgba(12,15,18,0) 58%); }
 #menu.menu { background: linear-gradient(90deg, rgba(12,15,18,.86) 0%, rgba(12,15,18,.72) 34%, rgba(12,15,18,.12) 68%, rgba(12,15,18,0) 100%); }
 .panel { position: absolute; left: 7vw; top: 50%; transform: translateY(-50%); width: 430px; max-width: 86vw; max-height: 92vh; overflow-y: auto; }
 .panel.wide { width: 620px; }
@@ -47,9 +46,32 @@ dl { margin: 18px 0 0 15px; max-width: 400px; } dl div { display: flex; justify-
 .keys div span:first-child { width: 230px; color: rgba(255,255,255,.9); } .keys div b { width: 104px; font-weight: 600; } .keys div span:last-child { flex: 1; color: var(--soft); }
 .text { font-size: 16px; line-height: 1.6; color: rgba(255,255,255,.9); }
 
-#menu.side { background: linear-gradient(90deg, rgba(12,15,18,.84) 0%, rgba(12,15,18,.66) 30%, rgba(12,15,18,0) 50%); }
 #menu.free { background: none; cursor: grab; } #menu.free:active { cursor: grabbing; }
 .help { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 5px; background: rgba(14,16,19,.5); font-size: 14px; white-space: nowrap; }
+
+/* the start screens: the title's rows, the cards, the garage */
+.start .rows { width: 400px; max-width: 86vw; margin: 22px 0 0 -15px; }
+.rows button.big { font-size: 26px; font-weight: 700; } .start .how { margin-top: 20px; }
+.foot { display: flex; align-items: center; gap: 18px; margin: 20px 0 0 15px; font-size: 14px; color: var(--soft); } .foot b { margin: 0 5px 0 14px; color: #fff; font-weight: 600; } .foot b:first-child { margin-left: 0; }
+.back { padding: 7px 16px; border: 1px solid rgba(255,255,255,.34); border-radius: 4px; background: none; color: #fff; font: inherit; cursor: pointer; } .back:hover { background: rgba(255,255,255,.12); }
+#menu.deckpage { background: rgba(12,15,18,.66); }
+.deck { position: absolute; left: 7vw; right: 7vw; top: 50%; transform: translateY(-50%); } .deck h2 { margin: 0 0 22px; font-size: 44px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; }
+.cards { display: flex; flex-wrap: wrap; gap: 20px; } .deck .foot { margin-left: 0; }
+.card { position: relative; flex: 0 1 380px; box-sizing: border-box; min-width: 230px; padding: 22px 24px 24px; border: 2px solid rgba(255,255,255,.16); border-radius: 8px; background: rgba(20,24,29,.82); color: rgba(255,255,255,.86); font: 400 16px/1.45 system-ui; font-family: inherit; text-align: left; cursor: pointer; }
+.card b { display: block; margin-top: 16px; font-size: 26px; line-height: 1.2; font-weight: 700; color: #fff; } .card .line { display: block; margin-top: 6px; color: var(--soft); } .card em { display: block; margin-top: 12px; font-style: normal; font-weight: 600; color: var(--gold); font-variant-numeric: tabular-nums; }
+.card.at { border-color: var(--gold); background: rgba(38,41,44,.94); } .card.off { opacity: .45; cursor: default; } .card .tag { position: absolute; right: 18px; top: 16px; padding: 2px 10px; border-radius: 3px; background: rgba(255,255,255,.18); font-size: 13px; font-style: normal; font-weight: 600; color: #fff; }
+.card .art { display: block; height: 150px; } .art svg { display: block; width: 100%; height: 100%; }
+svg .bed { fill: none; stroke: rgba(255,255,255,.12); stroke-width: 11; stroke-linejoin: round; } svg .way, svg .gold { fill: none; stroke: rgba(255,255,255,.85); stroke-width: 3; stroke-linejoin: round; } svg .gold { stroke: var(--gold); } svg .mark { stroke: #fff; stroke-width: 4; } svg .dot { fill: var(--gold); } svg .check { fill: rgba(255,255,255,.3); }
+svg .body { fill: #c8313a; } svg .pane { fill: #15191d; } svg .tyre { fill: #0c0e10; } svg .rim { fill: #7d858c; } svg .floor { stroke: rgba(255,255,255,.3); stroke-width: 2; }
+#menu.garage { background: linear-gradient(90deg, rgba(12,15,18,.88) 0%, rgba(12,15,18,.74) 26%, rgba(12,15,18,0) 48%); }
+.spec { position: absolute; left: 7vw; top: 50%; transform: translateY(-50%); width: 380px; max-width: 86vw; max-height: 94vh; overflow-y: auto; } .spec h2 { margin: 0; font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: -.03em; } .spec .line { margin: 12px 0 20px; font-size: 16px; line-height: 1.45; color: var(--soft); }
+.bars { margin-bottom: 18px; } .bars div { display: flex; flex-wrap: wrap; justify-content: space-between; margin-bottom: 11px; font-size: 15px; } .bars span { color: var(--soft); } .bars b { font-weight: 600; font-variant-numeric: tabular-nums; } .bars i { position: relative; flex: 0 0 100%; height: 5px; margin-top: 5px; border-radius: 3px; background: rgba(255,255,255,.16); } .bars u { display: block; height: 5px; border-radius: 3px; background: var(--gold); } .bars s { position: absolute; top: -3px; width: 2px; height: 11px; background: #fff; }
+.stock { margin: -6px 0 14px; font-size: 13px; color: var(--soft); } .spec .rows { margin-left: -15px; }  .spec .note, .spec .foot { margin-left: 0; }
+.spec .rows button.big { margin-top: 10px; justify-content: center; border: 0; border-radius: 5px; background: rgba(255,255,255,.16); font-size: 22px; margin-left: 15px; width: calc(100% - 15px); } .spec .rows button.big.at { background: var(--gold); color: #17130a; }
+.bay { position: absolute; right: 4vw; bottom: 26px; display: flex; gap: 12px; } .slot { width: 170px; box-sizing: border-box; padding: 12px 14px 10px; border: 2px solid rgba(255,255,255,.18); border-radius: 6px; background: rgba(14,17,20,.7); font-size: 15px; } .slot svg { display: block; width: 100%; height: 48px; margin-bottom: 6px; } .slot.at { border-color: var(--gold); } .slot b { font-weight: 600; }
+.plan { position: absolute; right: 4vw; top: 26px; margin: 0; padding: 6px 14px; border-radius: 4px; background: rgba(14,17,20,.6); font-size: 16px; font-weight: 600; }
+#menu.in .deck, #menu.in .spec, #menu.in .panel { animation: come .22s ease-out; } @keyframes come { from { opacity: 0; margin-top: 14px; } to { opacity: 1; margin-top: 0; } } @media (prefers-reduced-motion: reduce) { #menu.in > * { animation: none !important; } }
+@media (max-height: 640px) { .card .art { height: 100px; } .deck h2 { margin-bottom: 14px; font-size: 32px; } .spec h2 { font-size: 40px; } .spec .line { margin: 8px 0 12px; } .bars div { margin-bottom: 7px; } .start .rows { margin-top: 10px; } .rows button.big { font-size: 21px; } }
 
 /* the timed lap */
 #laps { display: none; position: fixed; left: 50%; top: 20px; transform: translateX(-50%); text-align: center; text-shadow: 0 1px 6px rgba(0,0,0,.55); pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -72,3 +94,5 @@ dl { margin: 18px 0 0 15px; max-width: 400px; } dl div { display: flex; justify-
 #laps .what { font-size: 24px; font-weight: 600; } #laps .what .aim { font-size: 17px; color: #fff; }
 #laps .won { margin: 4px 0 6px; font-size: 20px; font-weight: 700; } #laps .won .medal { width: 17px; height: 17px; vertical-align: -2px; }
 #laps .again { display: block; width: 100%; margin-top: 10px; padding: 8px 0; border: 0; border-radius: 5px; background: rgba(255,255,255,.12); color: #fff; font: 500 15px/1.2 inherit; font-family: inherit; cursor: pointer; pointer-events: auto; } #laps .again:hover { background: rgba(255,255,255,.22); }
+svg .rest { fill: none; stroke: rgba(255,255,255,.34); stroke-width: 2; stroke-linejoin: round; }
+@media (max-width: 1500px) { .cards:has(.card:nth-child(4)) .card { flex-basis: 260px; min-width: 210px; padding: 16px 18px 18px; } .cards:has(.card:nth-child(4)) .art { height: 110px; } }

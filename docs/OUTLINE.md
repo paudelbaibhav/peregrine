@@ -58,7 +58,8 @@ everything up to the combined crash and effects build).
 - Since Dec 23 only driving has keys; every setting is in Esc, Settings, in six sections.
 - Start screen (any key drives), pause and settings on Esc, everything remembered, a controller with shaking, the arrows as well as W A S D (`ui/`).
 ### Timed lap
-- 'Timed lap' in the Esc menu starts it, 3-2-1 countdown, the gap to the best lap while driving, a time for each third, a result for 5 seconds, then only the best lap, a wrong-way sign.
+- Play, Simulation, Time lap, then the whole lap, City, River or Mountain: 3-2-1 countdown, the gap to the best time while driving, a time for each third of the lap, a result for 5 seconds, then only the best time, a wrong-way sign.
+- The best time drives along as a see-through ghost; bronze, silver and gold for each run; 'Start again' in the pause menu ([RUNS_NOTES](../RUNS_NOTES.md)).
 
 ### Sound
 - Made while you drive: the Sabre's engine from its own firing, five grounds, sliding, scraping and small things hit, river, wind,

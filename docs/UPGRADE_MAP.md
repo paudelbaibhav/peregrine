@@ -216,6 +216,8 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 23, the ghost and the short runs** (`runs.js`, `ghost.js`, `ghostcar.js`, [RUNS_NOTES](../RUNS_NOTES.md)). Reuse: a run is a start and a length, so any stretch can be timed; `tools/ghost/make_ghost.mjs` folds a car of
+  340,000 triangles into 5,600; the recording format for anything that has to drive a path again. Lesson: one light shader for everything that isn't really in the world. Not driven yet.
 - **Dec 23, weak laptops** (`claude/low-end-7al8kl`, [LOW_END](LOW_END.md)). Lite, a check of the computer before anything loads, a frame limit, a lighter start after a crash. Reuse: `scenery.js` for whatever a level leaves out,
   `small()` for a small copy of a picture, `slim.js` to give memory back, `shaders.mjs` (a real compiler, no graphics card needed). Lesson: Low was measured against High, never against a weak laptop, and still held 890 MB; a level needs
   a budget of its own. Triangles were half of it, the 130 pictures looked up for every point the other half. And test at a network address: half of what the browser tells on localhost is missing there.

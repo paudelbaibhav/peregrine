@@ -15,29 +15,27 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 export const shows = (toCar, toEye) => smooth(SEEN.near, SEEN.clear, toCar) * smooth(1, 4, toEye) * (1 - smooth(SEEN.far - SEEN.fade, SEEN.far, toEye));
 
 const END = '\n  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n}';      // (Lite draws straight to the screen: the film look comes from here, direct.js)
-const CAR_VERT = `
-attribute float wheel; uniform vec3 mids[ 4 ]; uniform vec2 turn; varying vec3 vN, vV; varying float vUp;
+// One shader for both, so the ghost and the finish add a single one to the game (a point that belongs to the finish has wheel 9)
+const VERT = `
+attribute float wheel; attribute vec2 up; uniform vec3 mids[ 4 ]; uniform vec2 turn; varying vec3 vN, vV; varying vec3 vUp;
 void main() {
   vec3 p = position, n = normal; int w = int( wheel + 0.5 );
-  if ( w > 0 ) {                       // a wheel rolls about its own axle, and the front two are steered
+  if ( w > 0 && w < 9 ) {              // a wheel rolls about its own axle, and the front two are steered
     vec3 m = w == 1 ? mids[ 0 ] : w == 2 ? mids[ 1 ] : w == 3 ? mids[ 2 ] : mids[ 3 ]; float c = cos( turn.x ), s = sin( turn.x ); mat2 R = mat2( c, s, - s, c );
     p -= m; p.xy = R * p.xy; n.xy = R * n.xy;
     if ( w < 3 ) { c = cos( turn.y ); s = sin( turn.y ); R = mat2( c, - s, s, c ); p.xz = R * p.xz; n.xz = R * n.xz; }
     p += m;
   }
-  vec4 v = modelViewMatrix * vec4( p, 1.0 ); vV = - v.xyz; vN = normalMatrix * n; vUp = n.y; gl_Position = projectionMatrix * v;
+  vec4 v = modelViewMatrix * vec4( p, 1.0 ); vV = - v.xyz; vN = normalMatrix * n; vUp = w == 9 ? vec3( up, 1.0 ) : vec3( n.y, 0.0, 0.0 ); gl_Position = projectionMatrix * v;
 }`;
-const CAR_FRAG = `
-uniform float show, gain; varying vec3 vN, vV; varying float vUp;
+const FRAG = `
+uniform float show, gain; varying vec3 vN, vV; varying vec3 vUp;      // vUp, the car: how far a face looks up; the finish: x 0 on the road, 1 at the curtain's top, below 0 the band on the road, y -1 to 1 across; z 1: the finish
 void main() {
-  float rim = 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ), a = 0.17 + 0.68 * pow( rim, 1.8 ) + 0.07 * max( vUp, 0.0 );
-  gl_FragColor = vec4( vec3( 0.52, 0.78, 1.0 ) * ( 0.7 + 0.7 * rim ) * gain, a * show );` + END;
-const LINE_VERT = 'attribute vec2 up; varying vec2 vUp2; void main() { vUp2 = up; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }';
-const LINE_FRAG = `
-uniform float show, gain; varying vec2 vUp2;                  // x: 0 on the road, 1 at the curtain's top, below 0 the band on the road; y: metres across
-void main() {
-  float side = 1.0 - smoothstep( 0.8, 1.0, abs( vUp2.y ) ), a = vUp2.x < 0.0 ? 0.75 : 0.42 * ( 1.0 - vUp2.x ) * ( 1.0 - vUp2.x );
-  gl_FragColor = vec4( vec3( 0.6, 0.84, 1.0 ) * gain, a * side * show );` + END;
+  float rim = 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ), a = 0.36 + 0.58 * pow( rim, 1.6 ) + 0.08 * max( vUp.x, 0.0 ); vec3 c = vec3( 0.15, 0.53, 1.0 ) * ( 0.8 + 0.9 * rim );
+  if ( vUp.z > 0.5 ) { a = ( vUp.x < 0.0 ? 0.9 : 0.72 * ( 1.0 - vUp.x ) * ( 1.0 - 0.5 * vUp.x ) ) * ( 1.0 - smoothstep( 0.8, 1.0, abs( vUp.y ) ) ); c = vUp.x < 0.0 ? vec3( 0.75, 0.92, 1.2 ) : vec3( 0.12, 0.50, 1.1 ); }
+  gl_FragColor = vec4( c * gain, a * show );` + END;
+const uniforms = () => ({ show: { value: 1 }, gain: { value: 1 }, turn: { value: new THREE.Vector2() }, mids: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } });
+const light = (U, o) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: false, side: THREE.FrontSide, ...o });
 
 // the file of make_ghost.mjs -> a geometry in metres and the wheels' middles
 export function readGhost(buf) {
@@ -48,14 +46,11 @@ export function readGhost(buf) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('wheel', new THREE.BufferAttribute(W, 4)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere();
   return { geometry: g, mids: [0, 1, 2, 3].map((i) => new THREE.Vector3(D.getFloat32(12 + 12 * i, true), D.getFloat32(16 + 12 * i, true), D.getFloat32(20 + 12 * i, true))) };
 }
-const light = (o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, ...o });
 
 // url: the car's ghost file, or null (a car without one has no ghost to see, only the gap in seconds). Stands in the scene as 'fx-ghost', so the corner shading and the paint's mirror leave it out, as they do every effect
 export function createGhostCar({ scene, track, spec, base, url, wheelRadius = spec.wheelRadius }) {
   const root = new THREE.Group(); root.name = 'fx-ghost'; root.visible = false; scene.add(root);
-  const U = { show: { value: 1 }, gain: { value: 1 }, turn: { value: new THREE.Vector2() }, mids: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } };
-  const make = (o) => { const m = light({ uniforms: U, vertexShader: CAR_VERT, fragmentShader: CAR_FRAG, ...o }); return m; };
-  const solid = make({ colorWrite: false, depthWrite: true, name: 'ghost, its distance' }), glow = make({ depthFunc: THREE.LessEqualDepth, name: 'ghost, its light' }); let body = null;
+  const U = uniforms(), solid = light(U, { colorWrite: false, depthWrite: true }), glow = light(U); let body = null;
   const ready = !url ? Promise.resolve(null) : fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }).then((b) => {
     const { geometry, mids } = readGhost(b); mids.forEach((m, i) => U.mids.value[i].copy(m));
     const a = new THREE.Mesh(geometry, solid); body = new THREE.Mesh(geometry, glow); a.renderOrder = 960; body.renderOrder = 961; root.add(a, body); return body;
@@ -83,14 +78,14 @@ export function createGhostCar({ scene, track, spec, base, url, wheelRadius = sp
 }
 
 // The finish of a short run: a band of light across the road and a low curtain that thins out upwards. The whole lap has its line painted on the road already.
-export const FINISH = { high: 1.7, band: 0.5, lift: 0.05, from: 500, near: 14 };      // m: the curtain's height, half the band along the road, over the road; seen from this far, and gone when you are this near
+export const FINISH = { high: 2.2, band: 0.5, lift: 0.05, from: 500, near: 14 };      // m: the curtain's height, half the band along the road, over the road; seen from this far, and gone when you are this near
 export function createFinish({ scene, track, base, runs }) {
-  const root = new THREE.Group(); root.name = 'fx-finish'; scene.add(root); const U = { show: { value: 1 }, gain: { value: 1 } }, mat = light({ uniforms: U, vertexShader: LINE_VERT, fragmentShader: LINE_FRAG, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, name: 'a finish' }), L = track.length, at = {};
+  const root = new THREE.Group(); root.name = 'fx-finish'; scene.add(root); const U = uniforms(), mat = light(U, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), L = track.length, at = {};
   for (const r of runs) if (r.len < L - 1e-6) {
     const s = (r.from + r.len) % L, n = track.points.length, i = track.points.reduce((b, p, k) => (Math.abs(p.s - s) < Math.abs(track.points[b].s - s) ? k : b), 0), P = [], V = [], I = [], half = track.points[i].width / 2 + 0.6, cuts = 10;
     const spot = (along, d) => { const p = track.points[(i + n) % n], x = p.x + Math.cos(p.heading) * along - Math.sin(p.heading) * d, y = p.y + Math.sin(p.heading) * along + Math.cos(p.heading) * d; return [x, groundAt(track, locate(track, x, y, i)).height - base + FINISH.lift, -y]; };
     for (let k = 0; k <= cuts; k++) { const e = 2 * k / cuts - 1, d = e * half, a = spot(-FINISH.band, d), b = spot(FINISH.band, d), c = spot(0, d), o = P.length / 3; P.push(...a, ...b, ...c, c[0], c[1] + FINISH.high, c[2]); V.push(-1, e, -1, e, 0, e, 1, e); if (k) I.push(o - 4, o, o - 3, o, o + 1, o - 3, o - 2, o + 2, o - 1, o + 2, o + 3, o - 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('up', new THREE.Float32BufferAttribute(V, 2)); g.setIndex(I);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('up', new THREE.Float32BufferAttribute(V, 2)); g.setAttribute('wheel', new THREE.BufferAttribute(new Uint8Array(P.length / 3).fill(9), 1)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(P.length).fill(1), 3)); g.setIndex([...I, ...I.slice().reverse()]);      // (both faces, or the same shader would be built twice)
     const m = new THREE.Mesh(g, mat); m.visible = false; m.renderOrder = 959; m.updateMatrix(); m.matrixAutoUpdate = false; root.add(m); at[r.id] = m;
   }
   // id: the run whose clock runs, or null; left: metres to its finish
