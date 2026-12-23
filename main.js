@@ -434,16 +434,16 @@ capture(car, pose); capture(car, poseA);
 const laps = createLaps(track.length, START_FINISH_AT);
 // what can be timed (runs.js): the whole lap, City, River, Mountain; the best time and the ghost of each, kept for this car with this setup (runbook.js)
 // Laps with easy driving are kept in a book of their own: they are quicker, and must not take the place of the real ones
-const BOOK_KEY = `${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}`, books = [createRunBook({ runs, key: BOOK_KEY }), createRunBook({ runs, key: BOOK_KEY + '.easy' })]; let book = books[kept.easy === true ? 1 : 0];
+const BOOK_KEY = `${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}`, books = [createRunBook({ runs, key: BOOK_KEY }), createRunBook({ runs, key: BOOK_KEY + '.easy' })]; let book = books[kept.easy === false ? 0 : 1];
 let run = runs.find((r) => r.id === kept.run) || runs[0], justDone = 0; setRun(laps, run, book.kept(run.id));       // justDone: s left of the half minute after a run in which the menu offers it again first
 const runTape = createRunTape(); if (ghostCar) ghostCar.on = kept.ghost !== false;
 let lapGo = 0, lapResult = null; const wrongWay = createWrongWay();
 if (kept.gearbox) car.mode = kept.gearbox;
 car.dscOff = kept.stability === false || !!(SPEC.setup && SPEC.setup.stability === false);
-// ---------- two ways to drive: the real physics, or easy, like a driving game (race.js). One setting for the whole game (Settings, Gameplay, Easy driving).
-// Until the player picks, it is on in Race and off in Simulation, as each card says
-const RACE_SPEC = raceSpec(SPEC); let racing = false, easy = kept.easy ?? null;
-const easyNow = () => easy ?? !!modeOf(mode).race, specNow = () => (easyNow() ? RACE_SPEC : SPEC);
+// ---------- two ways to drive: the real physics, or easy, like a driving game (race.js). One setting with one value for the whole game, whatever
+// card is entered (Settings, Gameplay, Easy driving). It starts on
+const RACE_SPEC = raceSpec(SPEC); let racing = false, easy = kept.easy !== false;
+const specNow = () => (easy ? RACE_SPEC : SPEC);
 // the car drives on where it stands, the other way. A timed run ends: half of it easy is no run
 function setEasy(on) {
   easy = on; settings.set('easy', on); if (book !== books[on ? 1 : 0]) { cancelLaps(laps); lapResult = null; justDone = 0; book = books[on ? 1 : 0]; setRun(laps, run, book.kept(run.id)); }
@@ -919,11 +919,11 @@ menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or
       { label: 'The car', page: 'car', note: 'Wipers, fog lamps, cabin light, windows' },
       { label: 'Checks', page: 'checks', note: 'Frame rate, the test lap, the drive report' }],
     gameplay: () => [
-      { label: 'Easy driving', value: () => onOff(easyNow()), change: () => setEasy(!easyNow()),
-        note: `${easyNow() ? 'Grips, turns and drifts like a driving game. Off: the real physics' : 'The real physics. On: like a driving game'}. For every mode, each with its own best laps` }],
+      { label: 'Easy driving', value: () => onOff(easy), change: () => setEasy(!easy),
+        note: `${easy ? 'Grips, turns and drifts like a driving game. Off: the real physics' : 'The real physics. On: like a driving game'}. For the whole game; best laps are kept apart` }],
     driving: () => [
       { label: 'Gears', value: () => ({ auto: 'Automatic', manual: 'Manual', clutch: 'Manual and clutch' }[car.mode]), change: (by) => { car.mode = cycle(['auto', 'manual', 'clutch'], car.mode, by); car.stalled = false; } },
-      { label: 'Stability control', value: () => onOff(!car.dscOff), change: () => { car.dscOff = !car.dscOff; }, note: easyNow() ? 'For the real physics. Easy driving does not use it' : 'Off lets the car slide: for drifting' },
+      { label: 'Stability control', value: () => onOff(!car.dscOff), change: () => { car.dscOff = !car.dscOff; }, note: easy ? 'For the real physics. Easy driving does not use it' : 'Off lets the car slide: for drifting' },
       { label: 'Controller shaking', value: () => onOff(shaking), change: () => { shaking = !shaking; } }],
     camera: () => [
       { label: 'Camera', value: () => { const n = cams.views[cams.id].note.replace('camera: ', ''); return n[0].toUpperCase() + n.slice(1); }, change: (by) => { cams.next(by); } },

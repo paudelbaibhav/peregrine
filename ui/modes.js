@@ -2,8 +2,8 @@
 // What an entry does when its drive starts is startMode in main.js, under the same id; its own rows in the pause menu are pauseRows there; its picture is ui/art.js.
 //   off: a card that is shown but can't be picked; tag: a word in its corner
 export const GAMES = [
-  { id: 'sim', title: 'Simulation', line: 'Real physics. The car grips, slides and breaks like a real one.', art: 'car', page: 'sim' },
-  { id: 'race', title: 'Race', line: 'Like a driving game. It holds the road, and drifts when you ask.', art: 'flag', page: 'race' },
+  { id: 'sim', title: 'Simulation', line: 'The road as you like it: drive freely or against the clock.', art: 'car', page: 'sim' },
+  { id: 'race', title: 'Race', line: 'Career. Free play for now, the rest comes later.', art: 'flag', page: 'race' },
 ];
 // Simulation: the first is the one a new player starts on
 export const SIM = [
@@ -11,7 +11,7 @@ export const SIM = [
   { id: 'lap', title: 'Time lap', line: 'The whole lap or a short run, against your best and three medals.', art: 'lap' },
 ];
 // Race: Career, and in it Free play for now (Dec 23: "this one for just checking the car mechanism"). name: what it is called outside its own cards;
-// race: driven the way race.js does it (`racing` in main.js)
+// race: under the Race card (`racing` in main.js). How the car drives is a setting for the whole game, not the card's (Settings, Gameplay, Easy driving)
 export const RACES = [{ id: 'career', title: 'Career', line: 'Free play for now. The rest comes later.', art: 'flag', page: 'career' }];
 export const CAREER = [{ id: 'play', title: 'Free play', name: 'Race, free play', line: 'The whole road, no clock. Try how the car drives.', art: 'road', race: true }];
 export const MODES = [...SIM, ...CAREER];

@@ -6,7 +6,7 @@ const Q = process.argv[2] || 'high', extra = process.argv[3] || '', G = globalTh
 const check = (name, ok, detail = '') => { if (!ok) fails++; out(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ': ' + detail : ''}`); }, out = console.log.bind(console); console.log = () => {};
 const errors = []; process.on('unhandledRejection', (e) => errors.push(e)); process.on('uncaughtException', (e) => { console.error(e); process.exit(2); }); let overs = 0; const cw = console.warn; console.warn = (...a) => { if (/Trying to use \d+ texture units/.test(a.join(' '))) overs++; else cw(...a); }; const ce = console.error; console.error = (...a) => { errors.push(a.join(' ')); ce(...a); };
 setup({ query: `?adapt=off&fps=0&q=${Q}${extra ? '&' + extra : ''}`, w: 1424, h: 695 });
-const on = { capture: {}, bubble: {} }, kept = {}; let pads = [], reloads = 0;
+const on = { capture: {}, bubble: {} }, kept = { 'peregrine.settings': JSON.stringify({ easy: false }) }      /* (the real physics) */; let pads = [], reloads = 0;
 G.addEventListener = (t, f, o) => ((o === true || (o && o.capture) ? on.capture : on.bubble)[t] ||= []).push(f); G.KeyboardEvent = class { constructor(type, o) { Object.assign(this, { type }, o); } };
 G.dispatchEvent = (e) => { let stop = false; e.preventDefault ||= () => {}; e.stopImmediatePropagation = () => { stop = true; }; e.stopPropagation ||= () => {}; for (const f of [...(on.capture[e.type] || []), ...(on.bubble[e.type] || [])]) { f(e); if (stop) break; } return true; };
 Object.defineProperty(G, 'localStorage', { configurable: true, value: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); }, removeItem: (k) => { delete kept[k]; } } });

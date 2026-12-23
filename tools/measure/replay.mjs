@@ -4,7 +4,7 @@
 import { setup } from './env.mjs';
 const Q = process.argv[2] || 'lite', G = globalThis; let vt = 1000, fails = 0; const say = console.log.bind(console), check = (n, ok, d = '') => { if (!ok) fails++; say(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? ': ' + d : ''}`); }; console.log = () => {};
 const errors = []; process.on('unhandledRejection', (e) => errors.push(e)); process.on('uncaughtException', (e) => errors.push(e)); const ce = console.error; console.error = (...a) => { errors.push(a.join(' ')); if (errors.length < 3) ce(...a); };
-setup({ query: `?adapt=off&fps=0&q=${Q}`, w: 1366, h: 768 }); const on = { capture: {}, bubble: {} }, kept = {}; let pads = [];
+setup({ query: `?adapt=off&fps=0&q=${Q}`, w: 1366, h: 768 }); const on = { capture: {}, bubble: {} }, kept = { 'peregrine.settings': JSON.stringify({ easy: false }) }      /* (the real physics) */; let pads = [];
 G.addEventListener = (t, f, o) => ((o === true || (o && o.capture) ? on.capture : on.bubble)[t] ||= []).push(f); G.KeyboardEvent = class { constructor(type, o) { Object.assign(this, { type }, o); } };
 G.dispatchEvent = (e) => { let stop = false; e.preventDefault ||= () => {}; e.stopImmediatePropagation = () => { stop = true; }; for (const f of [...(on.capture[e.type] || []), ...(on.bubble[e.type] || [])]) { f(e); if (stop) break; } return e; };
 const store = (o) => ({ configurable: true, value: { getItem: (k) => o[k] ?? null, setItem: (k, v) => { o[k] = String(v); }, removeItem: (k) => { delete o[k]; } } }); Object.defineProperty(G, 'localStorage', store(kept)); Object.defineProperty(G, 'sessionStorage', store({}));

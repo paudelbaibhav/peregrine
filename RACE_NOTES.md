@@ -13,7 +13,7 @@ Every step: the engine, gears, brakes, weight, air and hills are `physics.js`'s 
 - **Walking pace, reversing, sliding backwards:** the real physics on race tyres.
 - The front wheels and the hands show the turn, and in a drift they move with the keys.
 
-Settings, Gameplay, **Easy driving**: on is this, off is the real physics, in every mode and for every car. Until the player picks, it is on in Race and off in Simulation (Claude's choice, not theirs yet). It changes where the car stands; a timed run ends by it. Best laps and ghosts with easy driving are kept apart from the real ones; the medal times are the same, made for the real physics, so easy to win here. The replay goes along with every change.
+Settings, Gameplay, **Easy driving**: on is this, off is the real physics, in every mode and for every car. One value for the whole game, whatever card is entered ("Keep one setting on the setting and gameplay setting. That's all. Don't separate them"). It starts on (Claude's choice). It changes where the car stands; a timed run ends by it. Best laps and ghosts with easy driving are kept apart from the real ones; the medal times are the same, made for the real physics, so easy to win here. The replay goes along with every change.
 
 ## The drift
 | | |
