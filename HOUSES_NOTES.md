@@ -53,8 +53,8 @@ wood for carved windows. Plan and research: `game-map/next-layers/1_CITY_BUILDIN
   between two depths. None in the alley, the temple square, the city's first and last 60 m, or where a yard would reach
   toward another street. The car can drive into a yard (loose ground, like the verge, carrying on from the road at its
   lean) and hits the house it sees; the step between two depths is the side of a house, and the wall contact meets it
-  at its own angle. Where a house can't straddle a step, a low brick compound wall closes the gap (`road.js`
-  'compound'). The baked terrain keeps the old line (the yards are drawn as the verge on top of it).
+  at its own angle. Where a house can't straddle a step, a compound wall closes the gap (`road.js`
+  'compound', built in `citywalls.js`). The baked terrain keeps the old line (the yards are drawn as the verge on top of it).
 - **Irregular houses** (`make_house_kit.py` generate_variants, kit.json `generate`): 32 generated houses besides the 12
   hand-made ones: their own storey heights; per floor a lattice row, a bay window, a three-part window, a wooden or a
   concrete balcony; old brick houses built on with one or two concrete storeys (slot U: painted render); 2000s houses
@@ -68,6 +68,25 @@ wood for carved windows. Plan and research: `game-map/next-layers/1_CITY_BUILDIN
   km/h at 60 km/h), pieces fly and lie where they land, dust; they come back after 45 s once the car is 90 m away.
   `?props=off` leaves them out. Drawn in 60 m cells within 170 m of the camera.
 - Tests: houses.mjs 124b (the side of the next house stops the car), props.mjs 330-335.
+
+## The small walls between the houses (Dec 23, 2026)
+Susheel, with a photo from the driver's seat: the city has "an old vibe", but the small walls are "all same full new textured ... so unfitting and unnatural ...
+this single thin wall is just thin paper". They were right: 51 compound walls (`road.js` 'compound') were one flat sheet swept along the wall line, 1.66 m
+high everywhere, all with one clean 512-pixel brick picture that nothing else used. And at 9 more places two houses didn't quite meet (the plan counts whole
+metres), so 1 to 4 m of the line the car hits stood open. `citywalls.js` now builds all 60, and the brick faces and edge stones of the temple square's and the
+signs' low platforms.
+- **How real ones are built:** two skins of small fired bricks (21 x 10.5 x 5 cm, world-housing.net report 103) in mud mortar round a rubble core; the
+  mortar washes out of the joints and moss moves in, bricks bleach and scorch unevenly, holes stay open (photo: Changunarayan, Bhaktapur, 1999, by LBM1948 on
+  Wikimedia Commons; looked at, not used). Tops are closed with tiles, bricks on edge or lime, or have gone.
+- **Shape** (`CITYWALL`): 34 to 44 cm thick, 1.3 to 2 m high, often on a stone foot; each stretch of about 5 m its own builder: height, brick (the picture and
+  shade of the house beside it), lean, plaster, moss and one of four tops: `gone` (fallen in, single bricks left, some lying at the foot), `edge`, `tiles`, `lime`.
+  Hardly ever the same top twice in a row. The wall runs on into the houses at both ends.
+- **Surface** (`housemat.js` SURFACE.walls; hsLook z 2 = wall, 3 = one plain brick, lump of mud or lime): the houses' own brick pictures with joints washed
+  out, lime plaster left in patches with a shadow under its broken edge, damp from the street with a rim of salt, black growth under the top, moss in the joints.
+- **The car:** nothing moved. The bricks begin 2 to 10 cm behind the wall line, all thickness goes back from it, fallen bricks lie within 31 cm of it, where no wheel comes.
+- **Cost:** merged into the houses' 60 m blocks, so no draw, no picture and no shader of their own; 84,000 triangles for all of them close up (7,000 past 170 m).
+  They take 9 MB on the card; the old walls' two pictures (2.7 MB) are no longer loaded. Tests: `test/citywalls.mjs` 500 to 505.
+- Left open: up to 0.9 m between a fence or a platform and the next house, half a car's width.
 
 ## Windows, doors and shops (Dec 22, 2026)
 Susheel's yes to the coordinator's list: "City windows: many are plain black holes. Glass, curtains and a bit of room behind them would bring

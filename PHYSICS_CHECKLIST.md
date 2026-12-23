@@ -529,3 +529,12 @@ model that is really in the game, triangle by triangle, for every car in the lis
 485. **Wipers** finish their sweep and rest at the bottom
 486. **The windows** go down and up at a real speed, and stop at the ends
 487. **The lamps' light on the world**: brake is brighter than tail, high reaches further than low, and all off is nothing
+
+## The city's small walls (test/citywalls.mjs), Dec 23 2026 (Susheel: "this single thin wall is just thin paper")
+
+500. **Every small wall is a real wall**: at least 30 cm thick, and one wherever two houses don't meet
+501. **What you hit is the wall you see**: nothing but fallen bricks at its very foot stands before the wall line
+502. **No open slit between the houses** a car could look for a way through
+503. **No two walls alike**, and hardly ever the same top twice in a row
+504. **The car stops at the wall**, at a slant and nearly square on, and never gets into the bricks
+505. **They are cheap**: no draw call or picture of their own

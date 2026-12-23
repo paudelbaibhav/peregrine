@@ -14,6 +14,8 @@ import { BASE } from './trackmesh.js';
 import { packedArrays } from './texarray.js';
 import { housePlan, footprint, houseSolid } from './houses.js';
 import { dress, setTrades } from './windows.js';
+import { cityWalls, wallMesh } from './citywalls.js';
+import { roadPlan } from './road.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
 
 const FAR_LOD = 170;      // m: past this a block draws its far version
@@ -42,6 +44,10 @@ function slotLayer(slot, L) {
 //             fallen off in patches showing the brick (patches where noise passes `peel`; more near the ground),
 //             lichen and dirt on old roof tiles (`lichen` at most). All from world-space noise: no two walls alike.
 export const SURFACE = { parallax: { near: 10, far: 24, steps: [6, 14] }, macro: { scales: [3.1, 11.0], bright: 0.13, rough: 0.08 },
+  // WALLS (Dec 23): the small walls between the houses (citywalls.js), in this same material. The mud is washed out of their joints (`joint`: how dark
+  // they lie), moss sits in what is left, black growth under the top and in runs down the face, damp from the street up to about `damp` m with a rim of
+  // salt over it, and old lime plaster in patches; `sink`: how deep the joints go at least, m
+  walls: { joint: 0.42, damp: 0.42, sink: 0.022 },
   wear: { grime: 0.9, streak: 0.16, paintKeep: 0.55, peel: 0.72, lichen: 0.5 } };
 
 // OPENINGS (Dec 22): how a window, a door or a shop is drawn (windows.js says which is what). One flat pane; behind it, by depth:
@@ -181,7 +187,7 @@ function houseMaterial(tex, lay, L) {
   const uniforms = { hsAlb: { value: tex.alb }, hsNrm: { value: tex.nrm }, hsHao: { value: tex.hao }, hsTile: { value: tiles }, hsDepth: { value: depth } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   const nL = nTex + PLAIN.length, lat = L.indexOf('lattice').toFixed(1), rooms = L.indexOf('rooms').toFixed(1), fronts = L.indexOf('fronts').toFixed(1), plaster = L.indexOf('plaster').toFixed(1), plasterR = L.indexOf('plaster_rough').toFixed(1);
-  const P = SURFACE.parallax, M = SURFACE.macro, W = SURFACE.wear, f = (x) => x.toFixed(4), brick = L.indexOf('brick_old');
+  const P = SURFACE.parallax, M = SURFACE.macro, W = SURFACE.wear, O = SURFACE.walls, f = (x) => x.toFixed(4), brick = L.indexOf('brick_old');
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);   // the haze uniforms (light.js)
     Object.assign(shader.uniforms, uniforms, windUniforms);
@@ -209,6 +215,7 @@ float hsNoise(vec3 x) {          // value noise, 0..1
       .replace('#include <map_fragment>', `
   // hsLook: x texture layer (+ 16 x room), y this house's own shade (0..1), z 1 on the main wall, w 1 on the roof, -(1 + paint) on painted wood;
   // both below zero on an opening (windows.js)
+  // z 2: a small wall (citywalls.js): y its shade + 8 x its moss (0..7) + its plaster (0..7), w how far under its top, m / 5. z 3: one plain piece of it, y: 0.. a brick, 1.. mud, 2.. lime
   float layer = mod(floor(vHsLook.x + 0.5), 16.0);
   vec2 guX = dFdx(vHsUv), guY = dFdy(vHsUv); vec3 gvX = dFdx(vViewPosition), gvY = dFdy(vViewPosition);      // (all worked out here, outside every branch)
   vec3 col; hsRough = 1.0; hsAo = 1.0; hsN = vec3(0.0, 0.0, 1.0);
@@ -218,13 +225,14 @@ float hsNoise(vec3 x) {          // value noise, 0..1
   } else if (layer > ${(nTex - 0.5).toFixed(1)}) {
     col = layer < ${(nTex + 0.5).toFixed(1)} ? vec3(0.012) : vec3(0.55, 0.36, 0.09); hsRough = layer < ${(nTex + 0.5).toFixed(1)} ? 0.6 : 0.32;     // PLAIN
   } else {
-  float t = vHsLook.y;
+  float t = vHsLook.y, oldWall = step(1.5, vHsLook.z), moss = 0.0, lime = 0.0;
+  if (oldWall > 0.5 && vHsLook.z < 2.5) { float c = floor(t); lime = mod(c, 8.0) / 7.0; moss = floor(c / 8.0) / 7.0; t -= c; }
   float tile = hsTile[int(layer)];
   vec2 uvm = vHsUv;                                               // metres on the surface
   if (vHsLook.z > 0.5 || vHsLook.w > 0.5) uvm += vec2(fract(t * 13.7), fract(t * 7.31)) * tile;   // each house its own start
   vec2 uv = uvm / tile, gx = guX / tile, gy = guY / tile;
   // parallax occlusion: walk the view ray down into the height field, up close only
-  float pDist = length(vViewPosition), relief = hsDepth[int(layer)] * (1.0 - smoothstep(${f(P.near)}, ${f(P.far)}, pDist));
+  float pDist = length(vViewPosition), relief = (vHsLook.z > 1.5 && vHsLook.z < 2.5 ? max(hsDepth[int(layer)], ${f(O.sink)}) : hsDepth[int(layer)]) * (1.0 - smoothstep(${f(P.near)}, ${f(P.far)}, pDist));
   if (relief > 0.0005) {
     vec3 n0 = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
     vec3 q0 = -gvX, q1 = -gvY;
@@ -265,7 +273,41 @@ float hsNoise(vec3 x) {          // value noise, 0..1
     macro = 0.6 * hsNoise(vHsPos / ${f(M.scales[0])}) + 0.4 * hsNoise(vHsPos / ${f(M.scales[1])} + 17.0) - 0.5;
     col *= 1.0 + ${f(2 * M.bright)} * macro;
   }
-  if (vHsLook.z > 0.5) {
+  if (vHsLook.z > 2.5) {                                          // one brick, a lump of mud, the lime cap: the grain of rough plaster in their own colours
+    float what = floor(t), sh = fract(t), g = dot(col, vec3(0.3, 0.55, 0.15)) / 0.25, n = hsNoise(vHsPos * 9.0 + sh * 40.0);
+    vec3 fired = mix(mix(vec3(0.075, 0.03, 0.022), vec3(0.135, 0.046, 0.026), smoothstep(0.0, 0.35, sh)), mix(vec3(0.19, 0.066, 0.03), vec3(0.15, 0.085, 0.052), smoothstep(0.75, 1.0, sh)), smoothstep(0.4, 0.85, sh));
+    vec3 own = what < 0.5 ? fired * (0.72 + 0.56 * n) * (0.6 + 0.62 * fract(sh * 7.7)) : what < 1.5 ? vec3(0.13, 0.092, 0.058) * (0.75 + 0.5 * sh) : vec3(0.27, 0.235, 0.18) * (0.7 + 0.5 * n);
+    float up = clamp(vHsN.y, 0.0, 1.0); col = own * mix(1.0, g, 0.75) * (1.0 - 0.3 * up); A.a = 0.95;
+    float grow = hsNoise(vHsPos * 2.7 + 3.0) * 0.65 + hsNoise(vHsPos * 13.0) * 0.35;      // what lies open to the rain goes black, then green
+    col *= mix(1.0, 0.42, smoothstep(0.38, 0.6, grow) * (0.35 + 0.65 * up)); col = mix(col, vec3(0.05, 0.054, 0.02), smoothstep(0.62, 0.74, grow) * (0.15 + 0.5 * up));
+  } else if (oldWall > 0.5) {
+    vec3 p = vHsPos; float under = vHsLook.w * 5.0, y = vHsUv.y, deep = 1.0 - smoothstep(0.34, 0.66, Hh.r);      // deep: 1 in the joints
+    float n1 = hsNoise(p * 0.8 + t * 31.0), n2 = hsNoise(p * 2.9 + 5.0), n3 = hsNoise(p * 11.0);
+    col *= (0.78 + 0.42 * t) * mix(1.0, ${f(O.joint)}, deep); col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))) * vec3(1.25, 1.02, 0.8), 0.16 + 0.2 * n1);      // sun, dust and the mud run out of the joints: no fresh red
+    // lime plaster that has stayed on: ragged at the bricks' edges, thick enough to cast a line
+    float on = 0.0;
+    if (lime > 0.05) {
+      float field = 0.55 * hsNoise(p * 0.9 + 60.0 + t * 17.0) + 0.3 * hsNoise(p * 2.6 + 9.0) + 0.15 * n3 + 0.1 * (Hh.r - 0.5) - 0.16 * smoothstep(0.7, 0.1, y), edge = 0.74 - 0.42 * lime;
+      on = smoothstep(edge, edge + 0.018, field);
+      if (field > edge - 0.05) {
+        float bt = hsTile[${plasterR.replace('.0', '')}]; vec4 Pl = textureGrad(hsAlb, vec3(uvm / bt, ${plasterR}), gx * tile / bt, gy * tile / bt); vec2 Pn = textureGrad(hsNrm, vec3(uvm / bt, ${plasterR}), gx * tile / bt, gy * tile / bt).rg;
+        vec3 pc = hsLinear(Pl.rgb) * mix(vec3(1.12, 1.06, 0.95), vec3(1.0, 0.86, 0.66), step(0.5, fract(t * 5.3))) * (0.75 + 0.4 * n1);
+        col *= 1.0 - 0.45 * smoothstep(edge - 0.05, edge, field) * (1.0 - on);      // its shadow on the bricks under the broken edge
+        col = mix(col, pc, on); A.a = mix(A.a, Pl.a, on); N.rg = mix(N.rg, Pn, on); Hh.g = mix(Hh.g, 1.0, on);
+      }
+    }
+    float open = 1.0 - on;
+    // damp: dark to an uneven line, and the salt it leaves over it
+    float line = ${f(O.damp)} * (0.55 + 0.9 * n1), wet = 1.0 - smoothstep(line - 0.12, line + 0.08, y + 0.1 * n3);
+    col *= mix(vec3(1.0), vec3(0.56, 0.54, 0.52), wet); col = mix(col, vec3(0.33, 0.29, 0.25), 0.4 * smoothstep(0.45, 0.75, n2) * smoothstep(line - 0.02, line + 0.08, y) * (1.0 - smoothstep(line + 0.08, line + 0.34, y)) * (1.0 - 0.6 * deep));
+    // black growth under the top, running down where the rain does
+    float runs = hsNoise(vec3((p.x + p.z) * 4.3, p.y * 0.35, (p.x - p.z) * 4.3)), black = smoothstep(0.55 - 0.25 * moss, 0.8, runs * 0.7 + n2 * 0.3 + 0.42 * (1.0 - smoothstep(0.0, 0.2 + 0.9 * runs * runs, under)));
+    col = mix(col, col * 0.22 + vec3(0.006, 0.0055, 0.0045), 0.68 * black);
+    // moss: in the joints first, most of it near the ground, under the top and away from the sun
+    float shade = 0.5 - 0.5 * dot(normalize(vHsN), wlSunDir), where = max(1.0 - smoothstep(0.1, 0.65, y), 1.0 - smoothstep(0.0, 0.4, under));
+    float field = moss * (0.22 * shade + 0.3 * where + 0.12) + 0.6 * n2 + 0.3 * n1 - 0.86 + 0.3 * deep * open, green = smoothstep(0.02, 0.22, field + 0.16 * (n3 - 0.5));
+    col = mix(col, mix(vec3(0.05, 0.043, 0.017), vec3(0.108, 0.094, 0.034), n3), green * mix(0.38, 0.88, deep)); A.a = mix(A.a, 1.0, green); N.rg = mix(N.rg, vec2(0.5), 0.35 * green * deep);
+  } else if (vHsLook.z > 0.5) {
     if (abs(layer - ${plaster}) < 0.5 || abs(layer - ${plasterR}) < 0.5) {
       // painted fronts: whitewash, cream, pale ochre, faded pink, sky blue (2000s Kathmandu)
       vec3 paint = t < 0.35 ? vec3(1.0, 0.97, 0.9) : t < 0.6 ? vec3(1.0, 0.88, 0.66) : t < 0.8 ? vec3(0.98, 0.72, 0.52) : t < 0.92 ? vec3(1.0, 0.74, 0.72) : vec3(0.7, 0.84, 1.0);
@@ -355,6 +397,8 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
   // the rows behind the street stand on the land under them (the lowest of their four corners)
   if (heightAt) for (const h of plan.back) h.base = Math.min(...footprint(h).map(([x, y]) => heightAt(x, y)));
   setTrades(plan.houses);
+  // the small walls between the houses and the platforms' faces, each in the block of the house nearest to it: no draw call of their own
+  const walls = cityWalls(track, plan, roadPlan(track, null, plan.cover));
   const items = [...plan.houses, ...plan.back, ...plan.temples.map((t) => ({ ...t, width: 1, kitWidth: 1, depthScale: 1, wall: 'brick', roof: 'roof_brown', tint: 0.35 }))];
   const mat = houseMaterial(tex, lay, L);
 
@@ -364,6 +408,8 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
     const key = h.side + ':' + Math.floor(h.s / BLOCK);
     if (!blocks.has(key)) blocks.set(key, []); blocks.get(key).push(h);
   }
+  const wallsOf = new Map();
+  for (const w of walls) { const [x, y] = w.line[w.line.length >> 1]; let best = null, bd = Infinity; for (const [, hs] of blocks) for (const h of hs) { const d = (h.x - x) ** 2 + (h.y - y) ** 2; if (d < bd) { bd = d; best = hs; } } if (best) wallsOf.set(best, [...(wallsOf.get(best) || []), w]); }
   const group = new THREE.Group(); group.name = 'houses-layer6';
   const meshes = [], boxes = [];
   let tris = 0, trisFar = 0;
@@ -391,6 +437,7 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
         for (const k of a.idx) idx.push(base + k);
         if (lod === 'near') tris += a.idx.length / 3; else trisFar += a.idx.length / 3;
       }
+      for (const w of wallsOf.get(hs) || []) { const a = wallMesh(w, L, BASE, lod === 'far'), from = pos.length / 3; for (const [to, v] of [[pos, a.pos], [nrm, a.nrm], [uv, a.uv], [look, a.look]]) for (const e of v) to.push(e); for (const k of a.idx) idx.push(from + k); if (lod === 'near') tris += a.idx.length / 3; else trisFar += a.idx.length / 3; }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));

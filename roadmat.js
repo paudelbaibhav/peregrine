@@ -209,7 +209,7 @@ ${COMMON}`)
 // ---------------------------------------------------------------- the edges
 // kinds (road.js EDGE_KINDS): 0 rail, 1 retain, 2 parapet, 3 drystone, 4 gabion, 5 brickwall
 function edgeMaterial(tex) {
-  const uniforms = { edAlb: { value: tex.alb }, edNrm: { value: tex.nrm }, edTile: { value: [TILE.stones, TILE.brickwall] }, edText: { value: tex.text } };
+  const uniforms = { edAlb: { value: tex.alb }, edNrm: { value: tex.nrm }, edTile: { value: TILE.stones }, edText: { value: tex.text } };
   const K = tex.kit;     // the rock and wall kit's textures (edgekitmat.js) for the boundary plan's shapes, kinds 10 and up
   if (K) Object.assign(uniforms, { ekAlb: { value: K.alb }, ekNrm: { value: K.nrm }, ekHao: { value: K.hao }, ekTile: { value: K.tiles } });
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
@@ -227,7 +227,7 @@ varying vec2 vEdUv; varying float vEdKind; varying vec3 vEdObjN; varying vec3 vE
 uniform highp sampler2DArray edAlb, edNrm;
 ${K ? EK_GLSL : ''}
 vec3 edWorldN; float edUseW;
-uniform float edTile[2];
+uniform float edTile;
 uniform sampler2D edText;
 float edRough; float edMetal; vec3 edN;
 ${COMMON}`)
@@ -237,7 +237,7 @@ ${COMMON}`)
   float s = vEdUv.x, v = vEdUv.y, top = step(4.5, v); if (top > 0.5) v -= 5.0;
   vec2 uv = vec2(s, v);
   float k = pgNoise(uv * 0.13);
-  vec4 St = pgRead(edAlb, uv / edTile[0], 0.0, k), StN = pgRead(edNrm, uv / edTile[0], 0.0, k);
+  vec4 St = pgRead(edAlb, uv / edTile, 0.0, k), StN = pgRead(edNrm, uv / edTile, 0.0, k);
   vec3 stone = pgLinear(St.rgb); vec3 alb; float rough = St.a; vec2 nt = StN.rg * 2.0 - 1.0; float metal = 0.0;
   vec3 concrete = vec3(0.30, 0.29, 0.27) * (0.85 + 0.3 * pgNoise(uv * 3.0));
   if (kind == 0) {            // rail: galvanised steel, black-and-white panels along it (M2)
@@ -250,11 +250,11 @@ ${COMMON}`)
     alb = mix(concrete, stone * 0.9, inStone); nt *= inStone; rough = mix(0.9, rough, inStone);
     if (top > 0.5) { alb = concrete * 1.15; nt = vec2(0.0); rough = 0.85; }
   } else if (kind == 2) {     // hairpin parapet: rubble stone in dark mortar, lime-washed stone cap
-    vec4 B = pgRead(edAlb, uv / (edTile[0] * 2.2), 0.0, k + 0.37);
+    vec4 B = pgRead(edAlb, uv / (edTile * 2.2), 0.0, k + 0.37);
     alb = pgLinear(B.rgb) * 0.8; nt *= 1.4;
     if (top > 0.5 || v > 0.80) { alb = vec3(0.55, 0.54, 0.50) * (0.85 + 0.2 * pgNoise(uv * 4.0)); nt = vec2(0.0); rough = 0.8; }
   } else if (kind == 3) {     // dry-stone wall: bigger stones, no mortar, pale and dusty (R2)
-    vec4 B = pgRead(edAlb, uv / (edTile[0] * 2.8), 0.0, k + 0.61);
+    vec4 B = pgRead(edAlb, uv / (edTile * 2.8), 0.0, k + 0.61);
     alb = mix(pgLinear(B.rgb), vec3(0.40, 0.37, 0.33), 0.25); nt *= 1.6;
   } else if (kind == 4) {     // gabion: river stones behind a 10 cm wire grid
     float wire = max(pgBand(fract(s * 10.0), 0.5, 0.08), pgBand(fract(v * 10.0), 0.5, 0.08));
@@ -275,10 +275,8 @@ ${COMMON}`)
     if (v < 0.0) alb = vec3(0.02);                       // below the road edge: the board's dark foot
     if (kind == 7 || top > 0.5) alb = vec3(0.05, 0.05, 0.055);   // plain back and top
     rough = 0.55; nt = vec2(0.0); metal = 0.0;
-  } else if (kind == 9) {     // the temple square's platform (layer 6): brick face, worn stone flags on top
-    vec4 Br = pgRead(edAlb, uv / edTile[1], 1.0, k), BrN = pgRead(edNrm, uv / edTile[1], 1.0, k);
-    alb = pgLinear(Br.rgb) * 0.85; rough = Br.a; nt = BrN.rg * 2.0 - 1.0;
-    if (top > 0.5) { vec4 B = pgRead(edAlb, uv / (edTile[0] * 3.0), 0.0, k + 0.2); alb = mix(pgLinear(B.rgb), vec3(0.30, 0.27, 0.24), 0.55); nt *= 0.6; rough = 0.85; }
+  } else if (kind == 9) {     // the top of the temple square's platform (layer 6): worn stone flags (its brick face: citywalls.js)
+    vec4 B = pgRead(edAlb, uv / (edTile * 3.0), 0.0, k + 0.2); alb = mix(pgLinear(B.rgb), vec3(0.30, 0.27, 0.24), 0.55); nt *= 0.6; rough = 0.85;
   } else if (kind >= 10) {    // the boundary plan's shapes (steps 2 and 6)
     ${K ? `// the rock and wall kit (step 6): rock faces, outcrops and river banks in scanned rock, terrace walls in dry stone,
     // goat pens in old rubble, read from the three sides in world space (no stretched face); moss and damp on shaded,
@@ -294,9 +292,8 @@ ${COMMON}`)
     float g = kind == 10 ? 0.14 : kind == 11 ? 0.16 : kind == 12 ? 0.19 : kind == 13 ? 0.17 : kind == 14 ? 0.15 : kind == 15 ? 0.2 : 0.1;
     float grid = max(pgBand(fract(s), 0.5, 0.012), pgBand(fract(v), 0.5, 0.012));
     alb = vec3(g) * (1.0 - 0.25 * grid) * (top > 0.5 ? 1.12 : 1.0); rough = 0.9; nt = vec2(0.0); metal = 0.0;`}
-  } else {                    // city wall: red brick, stone plinth up to 40 cm, stone cap
-    vec4 Br = pgRead(edAlb, uv / edTile[1], 1.0, k), BrN = pgRead(edNrm, uv / edTile[1], 1.0, k);
-    alb = pgLinear(Br.rgb); rough = Br.a; nt = BrN.rg * 2.0 - 1.0;
+  } else {                    // the stand-in walls of ?houses=off: rubble, dressed stone at the foot and the cap (the city's real walls: citywalls.js)
+    alb = stone * vec3(0.9, 0.62, 0.5);
     if (v < 0.40 || top > 0.5 || v > 3.0) { alb = vec3(0.24, 0.23, 0.21) * (0.85 + 0.3 * pgNoise(uv * 2.5)); nt = StN.rg * 2.0 - 1.0; nt *= 0.5; rough = 0.85; }
   }
   diffuseColor.rgb *= alb;
@@ -340,8 +337,8 @@ export async function loadRoad({ scene, track, heightAt, houses = null, dir = '.
   // the 13 road layers at 2048 (his 4K sets, step 5 of the whole-map plan), compressed on the card like the houses
   const [rt, ea, en] = await Promise.all([
     packedArrays(ROAD_TEX.map((t) => `${dir}${t}_albedo.${TEX_EXT(t)}`), ROAD_TEX.map((t) => `${dir}${t}_normal.${TEX_EXT(t)}`), 2048, renderer, 'road'),
-    arrayTexture(['stones', 'brickwall'].map((t) => `${dir}${t}_albedo.png`), 512),
-    arrayTexture(['stones', 'brickwall'].map((t) => `${dir}${t}_normal.png`), 512),
+    arrayTexture(['stones'].map((t) => `${dir}${t}_albedo.png`), 512),
+    arrayTexture(['stones'].map((t) => `${dir}${t}_normal.png`), 512),
   ]);
   const debug = +(new URLSearchParams(globalThis.location?.search || '').get('roaddebug') || 0);
 

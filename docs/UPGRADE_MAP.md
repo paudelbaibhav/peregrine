@@ -128,7 +128,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Land, rock walls, edges | `terrain.js`, `rockwall.js`, `edges.js`, `edgekit.js`; every step after Blender in one go: `tools/edges/make_land.mjs` | [EDGES](../EDGES_NOTES.md) |
 | Hills: gullies, ledges, scree, scrub | `tools/edges/carve_hills.mjs` makes them, `hills.js` reads them (land, plants and grass ask `hillGround` what lies there) | [TERRAIN](../TERRAIN_NOTES.md#the-hills-dec-22) |
 | Trees, plants, grass, cut-out leaves | `vegstream.js`, `vegplace.js`, `plantkit.js`, `grass.js`, `leafcut.js`; a new tree is grown by `tools/vegetation/trees2/make.sh` and looked at with `tools/headless/tree_look.mjs` | [VEGETATION](../VEGETATION_NOTES.md) |
-| Houses, farms, stalls, shrines; what is in their windows | `houses.js`, `windows.js`, `villagewindows.js`, `fill.js`, `fillmesh.js`, `props.js` | [HOUSES](../HOUSES_NOTES.md) |
+| Houses, farms, stalls, shrines; what is in their windows; the walls between them | `houses.js`, `windows.js`, `citywalls.js`, `villagewindows.js`, `fill.js`, `fillmesh.js`, `props.js` | [HOUSES](../HOUSES_NOTES.md) |
 | Water and drops on the car | `waterway.js`, `watermat.js`, `riverflow.js`, `riverfoam.js`, `waterfx.js`, `waterdrops.js`. Moved land, levels or stones at the river: bake its current again (test 370 says so) | [WATER](../WATER_NOTES.md) |
 | What each tyre is doing right now | `vfxsignals.js`: slide, load, power, read from the physics. Take effects and sound from here, never from the keys | [VFX](../VFX_NOTES.md) |
 | Smoke, dust, spray, sparks, stones, marks | `carfx.js`, `particles.js` (`spawn`, limits in `PARTS`), `marks.js` | same |
@@ -215,6 +215,10 @@ change the rule instead of adding to it, so this page stays short enough to read
 - **Dec 23, the sound after Susheel's first drive.** Reuse: `tools/sound/layers.mjs`, `crash.mjs`, `Turns`. Lesson: every sound had been checked by itself and none against the
   car, and the clips had the engine turned low, so nobody saw that tyre roar and air were louder than the engine. Judge the whole mix as the player gets it, through
   laptop speakers. A limiter that works hard makes every crash equally loud. Cost: none. Susheel hasn't heard this version yet.
+- **Dec 23, the city's small walls** (`citywalls.js`, `SURFACE.walls` in `housemat.js`). Reuse: `wallMesh` builds a thick old brick wall along any line, with
+  loose bricks, tiles, lime or a fallen top; merged into the houses' blocks a small thing costs no draw. Lesson: one leftover picture that nothing beside it
+  uses reads as "new" at once, so take the neighbour's; and walk the line the car hits every 2 cm, not every metre: 9 open slits had passed
+  the "no invisible walls" test. Cost: 0.12 M triangles in the city, 15 draws fewer, no shader, 9 MB for the shapes, 2.7 MB of pictures saved. Not driven by Susheel yet.
 - **Dec 22, the trees close up** (`tools/vegetation/trees2`, `addLeafLight` and `addBark` in `vegetation.js`). Reuse: leaves modelled one by one, photographed, and
   hung on a branch skeleton grown into the old crown; `packedPictures` in `texarray.js` for one sheet shared by many models; a separate light model for
   shadows. Lesson: judge a tree from 15 to 60 m as well, where a dense leaf picture closes into one paddle; keep the cut-out in a file of its own, since a

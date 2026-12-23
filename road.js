@@ -18,7 +18,7 @@ export const ROAD_TEX = ['asphalt', 'herringbone', 'slabs', 'gravel',
   'asphalt_02', 'asphalt_04', 'worn_asphalt', 'klinkers', 'setts', 'slate', 'coral_gravel', 'gravel_floor', 'gravel_ground'];
 export const VARIANT_OF = [0, 1, 2, 3, 0, 0, 0, 1, 1, 2, 3, 3, 3];
 export const TEX_EXT = (name) => (ROAD_TEX.includes(name) ? 'webp' : 'png');   // (Dec 21: every road layer is a 2048 WebP)
-export const TILE = { asphalt: 4.0, herringbone: 3.0, slabs: 4.0, gravel: 2.5, stones: 1.2, brickwall: 2.0,
+export const TILE = { asphalt: 4.0, herringbone: 3.0, slabs: 4.0, gravel: 2.5, stones: 1.2,
   asphalt_02: 3.5, asphalt_04: 3.5, worn_asphalt: 3.0, klinkers: 2.0, setts: 1.6, slate: 2.4, coral_gravel: 2.5, gravel_floor: 1.8, gravel_ground: 2.5 };
 // the narrow alley of the city (C1): stone slabs; the rest of the city: herringbone brick (C2-C4).
 // track.js decides which is which (its 'slabs' and 'brick' surfaces), so the paint and the grip always agree.
@@ -59,10 +59,9 @@ export const PROFILES = {
   gabion: [[E(0, -0.3), E(0, 1.0)], [E(0, 1.0), E(1.0, 1.0)], [E(1.0, 1.0), E(1.0, -0.3)]],
   // the city's walls stand in for houses until the buildings layer: brick on a stone plinth, stone cap
   brickwall: [[E(0, -0.3), E(0, 3.0)], [E(0, 3.0), E(-0.04, 3.06)], [E(-0.04, 3.06), E(-0.04, 3.16)], [E(-0.04, 3.16), E(0.44, 3.16)], [E(0.44, 3.16), E(0.44, -0.3)]],
-  // a compound wall closing a gap in a row of houses (front yards): brick, 1.5 m, stone cap (drawn as the brick wall)
-  compound: [[E(0, -0.3), E(0, 1.52)], [E(0, 1.52), E(-0.04, 1.56)], [E(-0.04, 1.56), E(-0.04, 1.66)], [E(-0.04, 1.66), E(0.34, 1.66)], [E(0.34, 1.66), E(0.34, -0.3)]],
-  // the temple square's raised platform (layer 6): a brick face 45 cm high, its stone top running back under the temple
-  platform: [[E(0, -0.3), E(0, 0.45)], [E(0, 0.45), E(12.0, 0.45)]],
+  // (Dec 23: a compound wall closing a gap in a row of houses is built brick by brick in citywalls.js)
+  // the temple square's raised platform (layer 6): its stone top, 45 cm up, running back under the temple; its brick face and edge stones: citywalls.js
+  platform: [[E(0.3, 0.45), E(12.0, 0.45)]],
   // the boundary plan's grey shapes (heights are scaled to each spot's own height, BOUNDARY_H is the 1 here)
   rock: [[E(0, -0.6), E(0.22, 1.0)], [E(0.22, 1.0), E(6.4, 1.0)]],            // a cut face leaning back, 6 m of its top (shape_land.mjs raises the land behind)
   outcrop: [[E(0, -0.4), E(0.35, 1.0)], [E(0.35, 1.0), E(1.5, 1.0)]],         // rock showing at the foot of a bank
@@ -154,7 +153,7 @@ export function roadPlan(track, heightAt, houses = null) {
         if (houses[sgn][i] === 2) { kinds[i] = 'platform'; continue; }   // the temple square's raised platform
         if (houses[sgn][i]) { kinds[i] = 'none'; continue; }
         // a gap inside a row of houses (where a front yard steps back or forward, or between two plots): a low
-        // compound wall of brick with a stone cap, the way plots are closed off in the valley's towns
+        // compound wall of brick with a stone cap, the way plots are closed off in the valley's towns (built in citywalls.js)
         let before = 99, after = 99;
         for (let k = 1; k < 16; k++) { if (before === 99 && houses[sgn][(i - k + n) % n] === 1) before = k; if (after === 99 && houses[sgn][(i + k) % n] === 1) after = k; }
         if (before < 99 && after < 99) { kinds[i] = 'compound'; continue; }
@@ -241,13 +240,13 @@ export function buildEdges(track, plan, heightAt = null) {
     for (let c = 0; c < n;) {
       const i0 = (start + c) % n; let len = 1;
       while (len < n && kinds[(i0 + len) % n] === kinds[i0]) len++;
-      const k = kinds[i0], prof = PROFILES[k], kid = GREY.has(k) ? 10 + GREY_KINDS.indexOf(k) : EDGE_KINDS.indexOf(k === 'compound' ? 'brickwall' : k);
+      const k = kinds[i0], prof = PROFILES[k], kid = GREY.has(k) ? 10 + GREY_KINDS.indexOf(k) : EDGE_KINDS.indexOf(k);
       if (k === 'none') { c += len; continue; }      // a house stands here: it is the edge
       if (k === 'rock' && isRockWall(P[i0], sgn)) {   // Dec 21: the mountain road's rock walls are their own mesh (rockwall.js)
         for (let r = 0; r <= len; r++) cover[sgn][(i0 + r) % n] = 1;
         c += len; continue;
       }
-      if (KIT_KINDS.has(k) || k === 'bridge' || k === 'fence') {   // (fence: the wooden fences are built with the set pieces, fillmesh.js)       // the rock kit's boulders (edgekit.js) or the bridge's railing stand here: no swept shape
+      if (KIT_KINDS.has(k) || k === 'bridge' || k === 'fence' || k === 'compound') {   // (fence: the wooden fences are built with the set pieces, fillmesh.js; compound: citywalls.js)       // the rock kit's boulders (edgekit.js) or the bridge's railing stand here: no swept shape
         for (let r = 0; r <= len; r++) cover[sgn][(i0 + r) % n] = 1;
         c += len; continue;
       }

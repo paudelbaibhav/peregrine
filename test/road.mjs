@@ -50,7 +50,8 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
 }
 // 93. every barrier face stands on the physics' wall line
 {
-  const fronts = Object.entries(PROFILES).every(([k, prof]) => prof[0][0][0] === 0 && prof.flat().every(([o, u]) => o >= 0 || u > 1.5));
+  // (the platform's face is laid in brick on the same line, citywalls.js: test/citywalls.mjs 501)
+  const fronts = Object.entries(PROFILES).every(([k, prof]) => (prof[0][0][0] === 0 || k === 'platform') && prof.flat().every(([o, u]) => o >= 0 || u > 1.5));
   let worst = 0;
   for (let i = 0; i < n; i += 3) for (const sgn of [1, -1]) {
     const f = wallFacePoint(track, i, sgn), loc = locate(track, f.x, f.y, i), g = groundAt(track, loc);
