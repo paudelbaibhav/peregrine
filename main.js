@@ -16,7 +16,11 @@ import { createCameras } from './cameras.js';
 import { makePose, capture, blend } from './drawpose.js';
 import { createPost, useAlphaToCoverage, seeThrough, POST, GRADES, setBlurMode } from './post.js';
 import { FEEL } from './camfeel.js';
-import { createLaps, stepLaps, startLaps, cancelLaps, holding, revHeld, fmtLap, packBest, unpackBest, createWrongWay, stepWrongWay } from './laps.js';
+import { createLaps, setRun, stepLaps, startLaps, cancelLaps, holding, toFinish, revHeld, fmtLap, createWrongWay, stepWrongWay } from './laps.js';
+import { makeRuns, medalOf, fmtTarget, MEDALS } from './runs.js';
+import { createRunBook } from './runbook.js';
+import { createTape, clearTape, record } from './ghost.js';
+import { createGhostCar, createFinish } from './ghostcar.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight, LOOK } from './light.js';
 import { TIME } from './sun.js';
@@ -226,6 +230,8 @@ const wind = createWind();
 const parts = FX ? createParticles({ BASE }) : null;
 if (parts) scene.add(parts.bits);
 const marks = FX ? createMarks({ scene, BASE }) : null;
+// the ghost of the best lap and the light at a short run's finish (ghostcar.js); what can be timed: runs.js
+const runs = makeRuns(WORLD, track.length), ghostCar = SHOT ? null : createGhostCar({ scene, track, spec: SPEC, base: BASE, url: CAR.look.ghost || null }), finish = SHOT ? null : createFinish({ scene, track, base: BASE, runs });
 const carFx = createCarFx(7), fxSig = makeSignals(), carLook = createCarLook();
 const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind, seed: 1, tables: fillPlan ? fruitTables(fillPlan.pieces) : [],
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 3, grow: o.grow || 0.8,
@@ -360,7 +366,7 @@ let menu = null;      // made below (ui/menu.js): the start screen and the pause
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
 let woke = false;     // this key only started the drive ('Press any key to drive'): it does nothing else
 let washFor = 0;      // seconds the washer still sprays (the menu's row)
-const pressedOnce = { up: false, down: false, lapMode: false, reset: false };
+const pressedOnce = { up: false, down: false, run: null, reset: false };
 const typed = (e) => !e.ctrlKey && !e.metaKey && !e.altKey && !!e.key && e.key.length === 1;      // (a stray letter must not open the browser's own search either)
 addEventListener('keydown', (e) => {
   if (GAME_KEYS.includes(e.code) || typed(e) || (gameMode && (e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
@@ -421,8 +427,10 @@ const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FIN
 capture(car, pose); capture(car, poseA);
 // ---------- time lap mode (laps.js): 'Timed lap' in the pause menu takes the car to the start line and starts the clock; the same row ends it
 const laps = createLaps(track.length, START_FINISH_AT);
-const BEST_KEY = `peregrine.bestLap.${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}`;
-try { unpackBest(laps, localStorage.getItem(BEST_KEY)); } catch (e) { /* storage blocked */ }
+// what can be timed (runs.js): the whole lap, City, River, Mountain; the best time and the ghost of each, kept for this car with this setup (runbook.js)
+const book = createRunBook({ runs, key: `${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}` });
+let run = runs[0], justDone = 0; setRun(laps, run, book.kept(run.id));       // justDone: s left of the half minute after a run in which the menu offers it again first
+const tape = createTape(); if (ghostCar) ghostCar.on = kept.ghost !== false;
 let lapGo = 0, lapResult = null; const wrongWay = createWrongWay();
 if (kept.gearbox) car.mode = kept.gearbox;
 car.dscOff = kept.stability === false || !!(SPEC.setup && SPEC.setup.stability === false);
@@ -465,7 +473,7 @@ loadStep('car');
 // what a crash bends and breaks (cardamage.js), and what is behind the skin then; ?damage=off: the car stays whole
 const hurts = !!CAR.damage && !VIEW && params.get('damage') !== 'off', innerComes = hurts && CAR.damage.inner ? new GLTFLoader().loadAsync(CAR.damage.inner).then((g) => g.scene, (e) => { console.warn('no inner parts', e); return null; }) : null; let damage = null;
 new GLTFLoader().load(CAR_MODEL, async (gltf) => {
-  const seat = await driverComes, inner = await innerComes;
+  const seat = await driverComes, inner = await innerComes, other = ghostCar && await ghostCar.ready; if (other && post) post.attachGhost(other);
   model = gltf.scene;
   // drawn solid without blending: the same shader then serves the ghost after R as well (half the car's shaders were copies for it)
   model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.transparent) m.blending = THREE.NoBlending; });
@@ -710,28 +718,36 @@ function resetHere() {
   crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false; if (damage) damage.repair();      // (and it is whole again)
 }
 
-// ---------- time lap mode: on = the car to the start line, stopped, facing along the track, clock running ----------
-function toggleLapMode() {
-  if (bench && bench.on) bench.toggle(); lapResult = null; if (laps.mode) { cancelLaps(laps); postNote.text = 'Timed lap ended'; postNote.t = 2; return; }
+// ---------- a timed run: the car to its start line, stopped, facing along the track, 3, 2, 1 and the clock. From anywhere, also in the middle of another one ----------
+function startRun(id = run.id) {
+  if (bench && bench.on) bench.toggle(); lapResult = null; justDone = 0;
+  if (id !== run.id) { run = runs.find((r) => r.id === id) || runs[0]; setRun(laps, run, book.kept(run.id)); }
   const keep = { mode: car.mode, dscOff: car.dscOff };
   Object.assign(car, createCar(SPEC), keep);
-  Object.assign(trackState, placeOnGrid(track, car, 0));        // on the line itself
+  Object.assign(trackState, placeOnGrid(track, car, START_FINISH_AT - Math.round(run.from)));        // on the line itself
   capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
   cams.snap(pose);                                               // camera straight behind, no blur across the jump
   crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false; if (damage) damage.repair();
-  startLaps(laps); lapGo = 0;
+  startLaps(laps); lapGo = 0; clearTape(tape); book.ghost(run.id);      // (its ghost is read from the store now, not in the middle of the drive)
 }
+function endRun() { if (!laps.mode) return; cancelLaps(laps); lapResult = null; postNote.text = run.id === 'lap' ? 'Timed lap ended' : `${run.title} ended`; postNote.t = 2; }
+const AGAIN_FOR = 30;
 function lapDone() {           // the run ends; the menu starts another
-  lapResult = laps.result; lapResult.show = RESULT_FOR;
-  if (laps.newBest) try { localStorage.setItem(BEST_KEY, packBest(laps)); } catch (e) { /* storage blocked */ }
+  lapResult = laps.result; lapResult.show = RESULT_FOR; justDone = AGAIN_FOR; book.done(laps, tape);
+}
+// the ghost of the best time and the light at a short run's finish, at the moment that is drawn (between the last two physics steps)
+function drawGhost(dt, quiet) {
+  if (!ghostCar) return; const on = laps.running && !quiet && !(bench && bench.on), left = on ? toFinish(laps) : null;
+  if (on) ghostCar.update(book.ghost(run.id), Math.max(0, laps.t - PHYSICS_DT + acc), pose, camera.position, renderer.toneMappingExposure, dt); else if (ghostCar.seen) ghostCar.hide();
+  finish.update(on ? run.id : null, left, renderer.toneMappingExposure);
 }
 let lapSeen = 0;
 function lapHud(dt, quiet) {
   const t = performance.now(), real = quiet ? 0 : Math.min(1, (t - lapSeen) / 1000); lapSeen = t;      // (the player's own seconds: a frame counts for 0.1 s at most, so on a slow computer the result stood far too long)
-  lapGo -= dt; if (lapResult && (lapResult.show -= real) < 0) lapResult = null;
+  justDone = Math.max(0, justDone - real); lapGo -= dt; if (lapResult && (lapResult.show -= real) < 0) lapResult = null;
   if (laps.running) laps.top = Math.max(laps.top, Math.abs(car.vx));
   const wrong = laps.running && stepWrongWay(wrongWay, trackState.loc, car, dt);
-  lapPaint(quiet || (bench && bench.on) ? '' : lapWords(laps, { go: lapGo, wrong, result: lapResult }));
+  lapPaint(quiet || (bench && bench.on) ? '' : lapWords(laps, { go: lapGo, wrong, result: lapResult, run, again: padNow.on ? 'Menu, then A' : 'Esc, then Enter' }));
 }
 
 // ---------- visual effects, once a frame (from the drawn car, so they sit where the car is drawn) ----------
@@ -792,7 +808,7 @@ window.__sound = sound;
 
 // ---------- the start screen, the pause menu (Esc) and what is kept (ui/) ----------
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })), press = (code) => { key('keydown', code); key('keyup', code); }, padHeld = {};
-const now = () => ({ view: cams.id, lens: cams.lens, blur: POST.blur.mode, grade: POST.grade, shafts: QP.shafts ? POST.shafts.on : kept.shafts ?? true, smooth: POST.taa.on, limit, gearbox: car.mode, stability: !car.dscOff, details, shaking,
+const now = () => ({ view: cams.id, lens: cams.lens, blur: POST.blur.mode, grade: POST.grade, shafts: QP.shafts ? POST.shafts.on : kept.shafts ?? true, smooth: POST.taa.on, limit, gearbox: car.mode, stability: !car.dscOff, details, shaking, ghost: !ghostCar || ghostCar.on,
   wiper: carView.cabin.wiper, fog: carView.cabin.fog, dome: carView.cabin.dome, windows: carView.cabin.down });
 function keepSettings() { settings.watch(now()); }
 keepSettings();
@@ -808,22 +824,28 @@ function leaveGarage() {
   const q = new URLSearchParams(location.search); for (const k of ['car', 'setup', 'world']) q.delete(k); if (!keepPick(garage.pick)) for (const k of ['car', 'setup', 'world']) q.set(k, garage.pick[k]);
   const to = q.toString() ? '?' + q : ''; if (to === location.search) location.reload(); else location.search = to;
 }
+// the rows of the timed runs: 'Start again', and one for each run with its best time, its medal and what the medals ask
+const againRow = () => ({ label: 'Start again', go: () => { menu.drive(); pressedOnce.run = run.id; }, note: `${run.id === 'lap' ? 'The lap' : run.title} from its start line, at once` });
+const runRow = (r) => { const best = r.id === run.id ? laps.best : book.best(r.id), k = medalOf(r, best); return { label: r.title, value: () => (best == null ? 'Not driven' : `${k < 0 ? '' : MEDALS[k][0].toUpperCase() + MEDALS[k].slice(1) + '  '}${fmtLap(best)}`), go: () => { menu.drive(); pressedOnce.run = r.id; },
+  note: `${r.line}${r.medals ? `. Bronze ${fmtTarget(r.medals[0])}, silver ${fmtTarget(r.medals[1])}, gold ${fmtTarget(r.medals[2])}` : ''}` }; };
 menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, best: () => (laps.best != null ? fmtLap(laps.best) : ''), credits: $('credits').innerHTML,
-  titles: { pause: 'Paused', settings: 'Settings', garage: 'Garage', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
+  titles: { pause: 'Paused', settings: 'Settings', garage: 'Garage', runs: 'Timed runs', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
   facts: { garage: () => (garage.pick.car === CAR.id ? figureLines(figuresOf(garage.pick.setup), garage.pick.setup === 'stock' ? null : figuresOf('stock')) : null) },
   pages: {
     pause: () => [
-      { label: 'Drive on', go: () => menu.drive() },
-      { label: laps.mode ? 'End the timed lap' : 'Timed lap', go: () => { menu.drive(); pressedOnce.lapMode = true; }, note: laps.best != null ? `From the start line. Your best is ${fmtLap(laps.best)}` : 'From the start line, once round' },
+      ...(justDone ? [againRow(), { label: 'Drive on', go: () => menu.drive() }] : [{ label: 'Drive on', go: () => menu.drive() }, ...(laps.mode ? [againRow()] : [])]),
+      ...(laps.mode ? [{ label: run.id === 'lap' ? 'End the timed lap' : `End ${run.title}`, go: () => { menu.drive(); endRun(); }, note: 'The clock stops, and you drive on freely' }] : []),
+      { label: 'Timed runs', page: 'runs', note: 'The whole lap, City, River or Mountain, against the clock' },
       { label: 'Back on the road', go: () => { menu.drive(); pressedOnce.reset = true; } },
       { label: 'Garage', page: 'garage', note: 'The car, its setup and the world' },
       { label: 'Photo', page: 'photo', note: 'Look round the car and save a picture' },
       { label: 'Settings', page: 'settings', note: 'Driving, camera, picture, sound and the car' }, { label: 'Keys and controller', page: 'keys' }, { label: 'Credits', page: 'credits' }],
+    runs: () => runs.map(runRow),
     garage: () => garage.rows(leaveGarage),
     // one section for each kind of setting: what has no key any more is here (ui/keys.js)
     settings: () => [
       { label: 'Driving', page: 'driving', note: 'Gears, stability control, controller shaking' },
-      { label: 'Camera and screen', page: 'camera', note: 'Camera, lens, mini map, full screen' },
+      { label: 'Camera and screen', page: 'camera', note: 'Camera, lens, ghost car, mini map, full screen' },
       { label: 'Picture', page: 'picture', note: 'Colours, motion blur, smoothing, light shafts, quality' },
       { label: 'Sound', page: 'sound', note: 'On or off, and how loud' },
       { label: 'The car', page: 'car', note: 'Wipers, fog lamps, cabin light, windows' },
@@ -835,6 +857,7 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
     camera: () => [
       { label: 'Camera', value: () => { const n = cams.views[cams.id].note.replace('camera: ', ''); return n[0].toUpperCase() + n.slice(1); }, change: (by) => { cams.next(by); } },
       { label: 'Camera lens', value: () => (cams.lens === 'long' ? 'Long' : 'Classic'), change: () => { cams.lens = cams.lens === 'long' ? 'classic' : 'long'; } },
+      ...(ghostCar ? [{ label: 'Ghost car', value: () => onOff(ghostCar.on), change: () => { ghostCar.on = !ghostCar.on; }, note: 'Your best lap, driving with you in a timed run. It cannot be hit' }] : []),
       { label: 'Mini map', value: () => onOff(miniMap && miniMap.on), change: () => { if (miniMap) miniMap.toggle(); } },
       { label: 'Full screen', value: () => onOff(gameMode), change: () => { settings.set('full', !gameMode); setFull(!gameMode); }, note: fullNo ? 'The browser did not allow it. Try with the mouse or the Enter key' : 'Turned on here, it is on again next time' }],
     picture: () => [
@@ -872,6 +895,7 @@ addEventListener('keydown', (e) => {                // before every other listen
 }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden && menu.driving && !(bench && bench.on)) menu.open(); });
 addEventListener('resize', () => { still = 14; });
+$('laps').addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.again') && menu.driving) { e.target.blur(); pressedOnce.run = run.id; } });      // ('start again' under a result, for the mouse)
 function pausedFrame(dt) {                          // time stands still: the last picture stays, drawn again only when something on it changed
   if (sound && sound.ctx && sound.ctx.state === 'running') sound.ctx.suspend();
   acc = 0; if (orbit) return orbitFrame(dt);
@@ -983,7 +1007,7 @@ function oneFrame(now) {
   for (const [b, code] of Object.entries(PAD_HELD)) { const on = menu.driving && padNow.on && padNow.down[b]; if (on !== !!padHeld[b]) { padHeld[b] = on; key(on ? 'keydown' : 'keyup', code); } }
   keepSettings();
   acc += dt;
-  if (pressedOnce.lapMode) { pressedOnce.lapMode = false; toggleLapMode(); }
+  if (pressedOnce.run) { const id = pressedOnce.run; pressedOnce.run = null; startRun(id); }
   if (pressedOnce.reset) { pressedOnce.reset = false; if (!holding(laps)) resetHere(); }
   let input = readInput();
   fxInput = input;
@@ -995,7 +1019,7 @@ function oneFrame(now) {
       // off the limiter at the redline (RESEARCH-donuts-and-launch.md: the WRX "slams into the 6100-rpm limiter")
       const hot = revHeld(car, SPEC, input.throttle, PHYSICS_DT);
       if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'go') {
-        lapGo = 1;
+        lapGo = 1; record(tape, car);
         if (hot) fxLaunch = true;               // a high-rev launch: the tyres chirp and puff (carfx.js)
       }
       acc -= PHYSICS_DT; continue;
@@ -1006,6 +1030,7 @@ function oneFrame(now) {
     frameHit = Math.max(frameHit, trackState.hitWall || 0, trackState.hitSolid || 0);
     shakeHit = Math.max(shakeHit, trackState.hitWall || 0, trackState.hitSolid || 0);
     fxHit = Math.max(fxHit, trackState.hitWall || 0); fxSolid = Math.max(fxSolid, trackState.hitSolid || 0);
+    if (laps.running) record(tape, car);
     if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'lap') lapDone();
     input = { ...input, shiftUp: false, shiftDown: false }; // presses count once
     acc -= PHYSICS_DT;
@@ -1013,7 +1038,7 @@ function oneFrame(now) {
   blend(poseA, capture(car, poseB), acc / PHYSICS_DT, pose);   // the car at this frame's exact moment
   if (damage) damage.place(dt, pose);
   placeModel(dt); if (damage) damage.frame(dt, camera.position);
-  moveCamera(dt);
+  moveCamera(dt); drawGhost(dt, !menu.driving);
   carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: cams.inside, shade: shadeNow, screen: carFx.screen });
   if (veg) { track.solids.ahead(pose.x, pose.y); veg.update(camera.position.x, -camera.position.z, false, camera); }
   TREE_WIND.pgWindT.value = now / 1000;
@@ -1031,7 +1056,7 @@ function oneFrame(now) {
   postNote.t -= dt;
   hud(!menu.driving);
   lapHud(dt, !menu.driving);
-  if (miniMap) miniMap.draw(car, trackState.loc.s, dt);
+  if (miniMap) miniMap.draw(car, trackState.loc.s, dt, { ghost: ghostCar && ghostCar.seen ? ghostCar.at : null, finish: laps.mode && !laps.loop ? (run.from + run.len) % track.length : null });
   drawFrame();
   if (bench) bench.frameEnd();
   requestAnimationFrame(frame);

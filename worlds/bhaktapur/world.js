@@ -18,6 +18,9 @@ export default {
     { name: 'river', label: 'River crossing', from: 640, to: 1500 },
     { name: 'mountain', label: 'Mountain', from: 1500, to: 3720 },
   ],
+  // the medal times: [bronze, silver, gold] in seconds, from a standing start. 'lap' is the whole lap, the others are the sections above.
+  // THE ONE PLACE to change them. TARGETS
+  medals: { lap: [220, 205, 192], city: [69, 63, 58], river: [45, 42, 39.5], mountain: [107, 100, 93.5] },
 
   // ---------------------------------------------------------------- the lap (track.js)
   // ['S', length m, surface]  a straight        ['A', radius m, angle deg (+left), surface, turn name]  an arc

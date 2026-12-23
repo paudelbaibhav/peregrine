@@ -26,6 +26,6 @@ export const LIST = [
   ]],
   ['The game', [
     ['Pause and settings', 'Esc', 'menu button'],
-    ['Timed lap, start and end', 'Esc, then Timed lap', 'menu button, then Timed lap'],
+    ['Timed runs: start, start again, end', 'Esc, then the row', 'menu button, then the row'],
   ]],
 ];

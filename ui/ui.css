@@ -64,3 +64,11 @@ dl { margin: 18px 0 0 15px; max-width: 400px; } dl div { display: flex; justify-
 #laps .result .row { margin-bottom: 10px; font-size: 15px; }
 #laps .part { display: flex; padding: 5px 0; border-top: 1px solid var(--line); font-size: 16px; text-align: right; } #laps .part > :first-child { flex: 1; text-align: left; color: var(--soft); } #laps .part b { width: 96px; } #laps .part > :last-child { width: 78px; }
 #laps .best { font-size: 16px; font-weight: 500; } #laps .best b { margin-left: 8px; }
+
+/* the timed runs: medals, the run's name, the finish and 'start again' */
+#laps .medal, .rows .medal, .cards .medal { display: inline-block; width: 13px; height: 13px; margin-right: 7px; border-radius: 50%; vertical-align: -1px; box-shadow: inset 0 0 0 2px rgba(0,0,0,.22), 0 0 0 1px rgba(255,255,255,.28); }
+.medal.bronze { background: #c98850; } .medal.silver { background: #cfd6dc; } .medal.gold { background: var(--gold); }
+#laps .aim { margin-top: 3px; font-size: 14px; color: var(--soft); } #laps .aim b { margin-left: 8px; font-weight: 600; }
+#laps .what { font-size: 24px; font-weight: 600; } #laps .what .aim { font-size: 17px; color: #fff; }
+#laps .won { margin: 4px 0 6px; font-size: 20px; font-weight: 700; } #laps .won .medal { width: 17px; height: 17px; vertical-align: -2px; }
+#laps .again { display: block; width: 100%; margin-top: 10px; padding: 8px 0; border: 0; border-radius: 5px; background: rgba(255,255,255,.12); color: #fff; font: 500 15px/1.2 inherit; font-family: inherit; cursor: pointer; pointer-events: auto; } #laps .again:hover { background: rgba(255,255,255,.22); }
