@@ -23,10 +23,16 @@ export const RACE = {
   stop: 1.12, press: 1.25,                      // the brakes: how much more the tyres hold straight on than in a corner, and how much harder the pedal presses
   power: 130, powerOwn: 0.6,        // W for each kg: the cars come closer, a quick one stays a little quicker
   loose: 0.5,                       // gravel, stone and grass take away this share of what they really do
-  turn: { mass: 1400, inertia: 1.6, in: 0.26, out: 0.16, tap: 0.28, more: 3.5 },    // s from straight to full steering, for a car of this mass and turning inertia for each kg: heavier is slower. tap: the share a short press gives; past it the rest comes `more` times slower
+  turn: { mass: 1400, inertia: 1.6, in: 0.24, out: 0.14, tap: 0.42, more: 1.7 },    // s from straight to full steering, for a car of this mass and turning inertia for each kg: heavier is slower. tap: the share a short press gives; past it the rest comes `more` times slower
   steerShare: 0.94,                 // of the tyres' grip a full key turns with
-  hold: { from: 6 * RAD, full: 14 * RAD, side: 0.9 },         // slip angle it starts and is strongest at; side: g at most
-  drift: { from: 40 / 3.6, end: 24 / 3.6, angle: 28 * RAD, more: 11 * RAD, less: 14 * RAD, max: 46 * RAD, turn: 0.92, drag: [0.1, 0.25] },
+  hold: { from: 6 * RAD, full: 14 * RAD, side: 0.9, push: { from: 8 * RAD, full: 22 * RAD, side: 0.7 } },         // a slide nobody asked for (a hit, a slip): the slip angle it is caught from and strongest at; side: g at most; push: with the throttle down it is softer
+  // the drift is the player's: they start it (the handbrake and a direction, or a stab of the brake or of the throttle while they steer), their keys open and close the angle, the throttle keeps it going
+  //   first: the angle a start opens; into, back, free: how fast the angle opens with the key into the slide, closes with the key against it, and opens by itself with no key (rad/s): left alone it goes on opening, slowly
+  //   near, max: where the helper begins to hold it back from a spin, and where it stops opening; end: below this angle it is over; off: s off the throttle that end it; out: how fast it then closes
+  drift: { from: 25 / 3.6, stop: 14 / 3.6, first: 24 * RAD, rate: 75 * RAD, into: 42 * RAD, back: 48 * RAD, free: 7 * RAD, hand: 45 * RAD, near: 32 * RAD, max: 54 * RAD, end: 6 * RAD, off: 0.35, out: 62 * RAD, turn: 0.95,
+    keep: [22, 11],                 // m/s: a faster drift loses a little speed, a slower one gains some; the second at the widest angle
+    brake: { tap: 0.4, after: 0.35, held: 0.15, side: 0.4 },      // the stab of the brake: at most tap s, the throttle down with it or again after s, the key held for held s, turning with side of the grip
+    kick: { lift: [0.03, 0.4], held: 0.4, side: 0.7, power: 0.33 } },      // the stab of the throttle: off it for lift s, the key held longer, turning harder, and only where the engine has the push for it
   bounce: { keep: 0.9, off: [1.4, 3.2], round: 0.4, back: 4.2 },
 };
 // small corrections one car may have in its own file (export const RACE = { grip: 1.05 }), and how far
@@ -44,12 +50,12 @@ export function raceSetup(spec, fix = {}, without = []) {
     brakeMaxG: spec.brakeMaxG * (on.brakes ? Math.max(1, kGrip) * RACE.press * F('brakes') : 1), torqueCurve: spec.torqueCurve.map(([r, t]) => [r, t * kPower]),
     longGripFactor: (spec.longGripFactor ?? 1) * (on.brakes ? RACE.stop : 1), maxSteerDeg: Math.max(spec.maxSteerDeg, 34),
     stabilityControl: on.hold ? true : spec.stabilityControl, stabilityMinKmh: on.hold ? 1e9 : spec.stabilityMinKmh };      // (traction control stays; `hold` takes the place of the part that brakes a turning car, which knows only 0.9 g)
-  return { spec: s, real: spec, on, heavy, kGrip, kPower, turnG: s.gripStatic, tIn: clamp(RACE.turn.in * heavy, 0.14, 0.6), tOut: clamp(RACE.turn.out * heavy, 0.1, 0.4), driftK: F('drift') };
+  return { spec: s, real: spec, on, heavy, power: W * kPower, kGrip, kPower, turnG: s.gripStatic, tIn: clamp(RACE.turn.in * heavy, 0.14, 0.6), tOut: clamp(RACE.turn.out * heavy, 0.1, 0.4), driftK: F('drift') };
 }
 // what the helper keeps between steps is plain numbers in car.race (the replay copies them); the car keeps its real file, and its racing numbers are looked up by it
 const SETUPS = new WeakMap();
 export const setupOf = (car) => SETUPS.get(car.spec);
-export function raceOn(car, setup) { if (setup) SETUPS.set(car.spec, setup); car.race = { u: 0, drift: 0, driftT: 0, ease: 0, round: 0, to: 0, shown: null }; return car; }
+export function raceOn(car, setup) { if (setup) SETUPS.set(car.spec, setup); car.race = { u: 0, drift: 0, ang: 0, kick: 0, off: 0, hand: 0, lift: 0, held: 0, stab: 0, round: 0, to: 0, shown: null }; return car; }
 export function raceOff(car) { car.race = null; return car; }
 
 const looser = (S, g) => (S.on.grip ? 1 - (1 - g) * RACE.loose : g);
@@ -68,13 +74,29 @@ export function raceStep(car, input, dt, env = FLAT) {
   const most = Math.min(RACE.steerShare * mu * G / Math.max(v, 1), v / 5.5);          // the most the tyres turn it with
   const turn = R.u * most, throttle = input.throttle;
 
-  // --- the drift: the handbrake and a direction, held by the steering and the throttle, over when they are let go
+  // --- the drift: is one asked for, and what do the keys do with it
   const D = RACE.drift; let hand = !!input.handbrake;
   if (on.drift) {
-    if (!R.drift && hand && Math.abs(key) > 0.3 && car.vx > D.from) { R.drift = Math.sign(key); R.driftT = 0; }
-    if (R.drift) { R.driftT += dt; R.ease = Math.min(1, R.ease + dt / 0.35); const into = key * R.drift;
-      if (car.vx < D.end * 0.6 || v < D.end || (!hand && (into <= 0.05 || input.brake > 0.5 || (throttle === 0 && R.driftT > 0.6)))) R.drift = 0; else hand = false; }
-    if (!R.drift) R.ease = Math.max(0, R.ease - dt / 0.3);
+    const g1 = mu * G, side = car.r * car.vx / g1, power = S.power / Math.max(v, 6) / g1;      // side: how hard it turns now, as a share of the grip
+    R.hand = hand ? 0.3 : Math.max(0, R.hand - dt);
+    R.held = Math.abs(key) > 0.6 ? (R.held * key < 0 ? 0 : R.held) + Math.sign(key) * dt : 0; const held = Math.abs(R.held), hard = side * key;      // how long this key is down
+    const lifted = R.lift, B = D.brake; R.lift = throttle < 0.2 ? lifted + dt : 0;
+    if (input.brake > 0.3) R.stab = Math.max(0, R.stab) + dt; else if (R.stab > 0) R.stab = R.stab < B.tap ? -B.after : 0; else R.stab = Math.min(0, R.stab + dt);      // + how long the brake is down, - it was, a moment ago
+    const kicked = lifted > D.kick.lift[0] && lifted < D.kick.lift[1] && throttle > 0.6 && !R.stab && held > D.kick.held && hard > D.kick.side && power > D.kick.power;
+    const stabbed = R.stab && R.stab < B.tap && throttle > 0.6 && held > B.held && hard > B.side && v > 30 / 3.6;
+    const slid = throttle > 0.5 && key && -beta * key > 13 * RAD && !R.round;                  // it slides already, and the player steers into it with the throttle down
+    if (!R.drift && car.vx > D.from && !R.round) {
+      const way = R.hand && (Math.abs(key) > 0.3 ? Math.sign(key) : hand && Math.abs(side) > 0.35 ? Math.sign(side) : 0) || (kicked || stabbed || slid ? Math.sign(key) : 0);
+      if (way) { R.drift = way; R.ang = Math.max(0, -beta * way); R.kick = D.first * S.driftK; R.off = 0; R.hand = 0; R.stab = 0; }
+    }
+    if (R.drift) {
+      const into = clamp(key * R.drift, -1, 1), room = 1 - sm((R.ang - D.near) / (D.max - D.near)); R.off = throttle < 0.25 || input.brake > 0.5 ? R.off + dt : 0;
+      let to = hand ? D.hand * room : 0; to += into > 0 ? into * D.into * room * (0.5 + 0.5 * throttle) : into < 0 ? into * D.back : D.free * room;
+      if (R.kick) { to = Math.max(to, D.rate * (into < 0 ? 0.6 : 1)); if (R.ang >= R.kick) R.kick = 0; }
+      if (R.off > D.off) { to = -D.out; R.kick = 0; }
+      R.ang = clamp(R.ang + to * dt, 0, D.max); hand = false;
+      if ((R.ang < D.end && !R.kick) || v < D.stop || car.vx < D.stop * 0.5) { R.drift = 0; R.u = 0; }
+    }
   }
 
   // --- the car's own step. The front wheels are asked for the angle that turn takes at this speed (and through the slide)
@@ -89,19 +111,19 @@ export function raceStep(car, input, dt, env = FLAT) {
   // --- what is left over
   const w0 = Math.atan2(vy0, vx0);
   if (R.drift) {
-    const into = clamp(key * R.drift, -1, 1), angle = Math.min(D.max, (D.angle + (into > 0 ? into * D.more * (0.4 + 0.6 * throttle) : into * D.less)) * S.driftK), want = -R.drift * angle;
-    const path = R.drift * D.turn * mu * G / Math.max(v, 6) * (0.45 + 0.55 * Math.max(0, into)), k = R.ease;      // how fast its way bends
-    const b = Math.atan2(car.vy, Math.max(0.5, car.vx)), r = clamp(path + 3.2 * (b - want), -3.2, 3.2);
-    car.r += (r - car.r) * Math.min(1, 9 * dt) * k;
-    // its way: turned to where it should go, at most as hard as the tyres could, and the speed a drift costs is drag, in g, with the throttle down
-    const now = Math.hypot(car.vx, car.vy), went = (b - Math.atan2(vy0, vx0)) / dt + r0, dth = clamp(path - went, -mu * G / v, mu * G / v) * dt * k; let sp = now;
-    if (throttle > 0.3) sp = clamp(now, v - D.drag[1] * G * dt, v + (v < 15 ? 0.1 : -D.drag[0]) * G * dt); turnWay(car, dth, sp / Math.max(now, 0.1));
+    // the car takes the angle; the more of it, the tighter its way bends, up to what the tyres have. A key moves that a little at once, before the angle has followed
+    const want = -R.drift * R.ang, into = clamp(key * R.drift, -1, 1), path = R.drift * D.turn * mu * G / Math.max(v, 6) * clamp(0.4 + 0.6 * Math.sin(Math.min(1, R.ang / D.near) * Math.PI / 2) + 0.12 * into, 0, 1);
+    const b = Math.atan2(car.vy, Math.max(0.5, car.vx)), r = clamp(path + 3.4 * (b - want), -3, 3);
+    car.r += (r - car.r) * Math.min(1, 9 * dt);
+    const now = Math.hypot(car.vx, car.vy), went = (b - Math.atan2(vy0, vx0)) / dt + r0, dth = clamp(path - went, -mu * G / v, mu * G / v) * dt;
+    // the throttle keeps it going: a fast drift loses a little speed, a slow one gains some
+    let sp = now; if (throttle > 0.3) sp = v + clamp((lerp(D.keep[0], D.keep[1], R.ang / D.max) - v) / 60, -0.18, 0.1) * throttle * G * dt; turnWay(car, dth, sp / Math.max(now, 0.1));
   } else {
     if (R.round > 0) { /* (done above) */ } else if (on.steer && !input.handbrake) {      // the turn it was asked for comes at once, not after the tyres have built it up; and no more than that
-      car.r += clamp((turn - car.r) * Math.min(1, 7 / S.heavy * dt), -6 * dt / S.heavy, 6 * dt / S.heavy) * sm((v - 3) / 5);
+      car.r += clamp((turn - car.r) * Math.min(1, 10 / S.heavy * dt), -9 * dt / S.heavy, 9 * dt / S.heavy) * sm((v - 3) / 5);
     }
     if (on.hold) {                           // a slide: its way is turned back to its nose, softly at first
-      const b = Math.atan2(car.vy, Math.max(0.5, Math.abs(car.vx))), H = RACE.hold, k = sm((Math.abs(b) - H.from * 0.5) / (H.full - H.from * 0.5)); if (k > 0 && car.vx > 0) {
+      const b = Math.atan2(car.vy, Math.max(0.5, Math.abs(car.vx))), H = input.brake > 0.3 || throttle < 0.2 ? RACE.hold : RACE.hold.push, k = sm((Math.abs(b) - H.from * 0.5) / (H.full - H.from * 0.5)); if (k > 0 && car.vx > 0) {
         turnWay(car, -Math.sign(b) * Math.min(Math.abs(b), k * H.side * G * S.kGrip / v * dt), 1); car.r += clamp(b * 4 * k, -2.5, 2.5) * 3 * dt; }
     }
   }
