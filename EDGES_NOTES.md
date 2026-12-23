@@ -74,7 +74,7 @@ shaping never feeds back). Only raised, only from 5.7 m behind the line (check i
 - Not done: cloud shadows on the land; clouds don't block the sun shafts (they write no depth).
 
 ## Step 13: quality settings (quality.js)
-- Four settings, Low, Medium, High (default) and Ultra: ?q=low or the O key (next setting, saved, the page reloads).
+- Four settings, Low, Medium, High (default) and Ultra: ?q=low or the menu (Settings, Picture, Picture quality: saved, the page reloads).
   Each fixes at load the most pixels per CSS pixel, the shadow map, MSAA, cloud steps, ambient occlusion, sun shafts
   and (Low) 1024 textures. Trees, houses and edges are the same in every setting: the resolution drops first.
 - While driving, the resolution moves between the setting's lowest and highest share to hold 60 fps: down 10 % after

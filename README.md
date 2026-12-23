@@ -37,21 +37,21 @@ In the same menu: the **garage** (car, setup, world), a **timed lap**, and a **p
 | Handbrake | Space | A |
 | Gear up, down; clutch | Q, E; Shift | B, X; left bumper |
 | Back on the road | R | Y |
-| Next camera view; lens | V; C | right bumper |
+| Next camera view | V | right bumper |
 | Look left, right; behind | hold Z, X; both | right stick |
 | Look round the car, closer, further | drag the mouse, wheel | |
 | Timed lap, start and end | Esc, then Timed lap | menu button, then Timed lap |
 | Signals, hazards | , . / | left, right on the cross; view |
 | Lights; high beam; horn | I; Y; J | up on the cross; right stick; left stick (pressed) |
-| Wipers, washer; cabin light, fog lamps, windows | P, ;; 1, 2, 3 | down on the cross |
+| Wipers | in Settings, The car | down on the cross |
 | Pause and settings | Esc | menu button |
-| Full screen; mini map; frame rate and details | F; N; 0 | in the pause menu |
-| Sound off or on, quieter, louder | U, -, = | in the pause menu |
 
-Also as keys: M gearbox, T stability control, G colours, B motion blur, H light shafts, K smoothing, O quality, L benchmark lap. A controller works as
+Only what is needed while driving has a key; any other key does nothing. Every setting is in **Esc, Settings**, in six sections: **Driving** (gears, stability
+control, controller shaking), **Camera and screen** (camera, lens, mini map, full screen), **Picture** (colours, motion blur, smoothing, light shafts, quality),
+**Sound** (on or off, volume), **The car** (wipers, washer, fog lamps, cabin light, windows) and **Checks** (frame rate, test lap, drive report). A controller works as
 soon as one of its buttons is pressed; browsers start the sound only after a key or a click.
 
-**Benchmark lap (`bench.js`):** press L, or open `http://localhost:8000/?bench=1`. The car drives itself once round (3 minutes),
+**Benchmark lap (`bench.js`):** Esc, Settings, Checks, Test lap (Esc stops it), or open `http://localhost:8000/?bench=1`. The car drives itself once round (3 minutes),
 and the page saves `peregrine-benchmark-<date>.json` in the Downloads folder: frames a second, the processor's and the graphics
 card's time for each part of the frame, place by place, and every freeze with its cause. Run it before and after a change.
 
@@ -76,7 +76,7 @@ The main ones. Which file to reuse for what: section 3 of `docs/UPGRADE_MAP.md`.
 | `cars/sabre_wrs.js` | The game's car: the Sabre WRS's numbers, each with its source. |
 | `cars/mx5_nd2.js` | The first car's numbers (Mazda MX-5 ND2). Kept in the physics tests, not loaded in the game. |
 | `main.js` | Puts everything together: the scene, the camera, the loop. |
-| `ui/` | What is round the picture: `controls.js` (keys, controller, shaking), `menu.js` (start screen, pause), `keys.js` (the list of keys: a new key goes there too), `settings.js` (what is remembered), `dash.js` (the meter), `racehud.js` (the timed lap), `loading.js`, `ui.css`. |
+| `ui/` | What is round the picture: `controls.js` (keys, controller, shaking), `menu.js` (start screen, pause), `keys.js` (the list of keys: a new key goes there too, a setting gets a menu row and no key), `settings.js` (what is remembered), `dash.js` (the meter), `racehud.js` (the timed lap), `loading.js`, `ui.css`. |
 | `track.js` | The track: its shape, heights, banking, surfaces, walls, and what the ground does to the car (shared by the page and the tests). |
 | `trackmesh.js` | The track's plain grey shapes, as arrays: the base the later layers replaced or stand on. |
 | `sun.js` | Where the sun is for a real place, date and time (checked by `test/sun.mjs`). |

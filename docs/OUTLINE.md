@@ -54,7 +54,8 @@ everything up to the combined crash and effects build).
 - **Reset:** R puts the car 10 m back, drive at once, 2 s see-through ghost.
 - **Punishment:** time only. Crash damage is for the eyes: dents, broken glass, lost parts where the car was hit, whole again with R (`DAMAGE_NOTES.md`); it drives as before.
 ### HUD
-- Since Dec 22 a round meter in the corner (none in first person, where the car's own are), the mini map (N), curve signs; the frame rate and what the car is doing in words only on 0.
+- Since Dec 22 a round meter in the corner (none in first person, where the car's own are), the mini map, curve signs; the frame rate and what the car is doing in words only when switched on in the menu.
+- Since Dec 23 only driving has keys; every setting is in Esc, Settings, in six sections.
 - Start screen (any key drives), pause and settings on Esc, everything remembered, a controller with shaking, the arrows as well as W A S D (`ui/`).
 ### Timed lap
 - 'Timed lap' in the Esc menu starts it, 3-2-1 countdown, the gap to the best lap while driving, a time for each third, a result for 5 seconds, then only the best lap, a wrong-way sign.
@@ -172,7 +173,7 @@ His ask: every trick games use, no loss of look. What was wasteful and what chan
 | Shaders built | 135, 41 of them never used | 92 |
 | Placing the trees at the start | 14 s of processor time on the cloud machine | 1.7 s |
 
-- **Benchmark lap** (bench.js, key L): the car drives itself and the page saves what each pass costs.
+- **Benchmark lap** (bench.js, from the menu: Settings, Checks): the car drives itself and the page saves what each pass costs.
 - **Drawing order** (draworder.js), **only what each view sees** (cull.js), **trees in four levels** (vegstream.js,
   tools/vegetation/trees2), **shadows from lighter models**, **a plain picture for the
   car's reflection** (reflect.js), **the car in few pieces instead of 220** (carjoin.js; 60 from outside).

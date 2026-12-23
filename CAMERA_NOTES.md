@@ -6,7 +6,7 @@ widening with speed), `camera.js` (keeping out of walls), `cockpit.js` (the driv
 ## What V goes through
 | View | What it is | How it feels |
 |---|---|---|
-| chase | behind the car, C changes the lens | as it was, to the millimetre |
+| chase | behind the car, the menu changes the lens | as it was, to the millimetre |
 | first person | the driver's eye | as it was |
 | bonnet | just ahead of the windscreen's foot, 1.21 m up | the bonnet nods in front of you; the camera takes 65 % of the body's nod and turns a little into the corner |
 | bumper | in the nose, 68 cm up; the car itself is not drawn, its shadow is | the widest lens, the most shake, the most speed |

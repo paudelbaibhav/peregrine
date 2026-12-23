@@ -21,9 +21,9 @@ To make another real car later: copy `cars/mx5_nd2.js`, put in its numbers, chan
 | Space | handbrake (locks the rear wheels) | same |
 | Q | (the gearbox chooses) | gear up: R → N → 1 → … → 6 |
 | E | (the gearbox chooses) | gear down: 6 → … → 1 → N → R (R only when stopped) |
-| M | cycles: automatic → manual → manual + clutch → automatic | same |
 | Left Shift | (unused) | clutch, in manual + clutch only |
-| F | game mode: fullscreen, browser shortcuts blocked where the browser allows it | same |
+
+Automatic, manual or manual + clutch is picked in the menu (Esc, Settings, Driving, Gears), and kept.
 
 ## 1. Engine: torque from a curve
 
@@ -122,7 +122,7 @@ of sitting in 1st. Before this, with stability control off, full W stayed in D1 
 Stability and traction control stand back only while it is held. A slide then comes and goes with the tyres
 alone: countersteer and it is over in about a second, lift and let go and it swings round and stops. A short-lived
 drift help (holding the slide angle) was tried and removed the same morning, because its slides never ended.
-Donuts and held drifts need stability control switched off: press **T** (like the MX-5's DSC OFF button; on by default, the screen shows when it is off).
+Donuts and held drifts need stability control switched off: Esc, Settings, Driving, Stability control (like the MX-5's DSC OFF button; on by default, the screen shows when it is off).
 
 Both pedals together: modern cars cut the throttle when you brake while moving (brake override). At a
 standstill the brakes hold the car, because they are stronger than the engine.
@@ -199,11 +199,11 @@ From the same search, handled in the page rather than the physics:
 - **Stuck keys:** [Roblox: car throttle stuck](https://devforum.roblox.com/t/car-throttle-getting-stuck-at-1/318515) (a menu opened while holding a key left the throttle on). We let go of every key when the page loses focus, the tab is hidden or fullscreen changes.
 - **Inputs dropping when several keys are held:** [F1 22 keyboard](https://forums.ea.com/discussions/f1-games-franchise-discussion-en/pc-driving-with-keyboard-issue/8451668), [NFS Hot Pursuit handbrake](https://forums.ea.com/discussions/need-for-speed-franchise-discussion-en/nfs-hot-pursuit-remastered--handbrakes-dont-work-on-the-same-turns-every-time-/12390453), [NFS Unbound Shift key](https://forums.ea.com/discussions/need-for-speed-unbound-tech-issues-en/unresponsive-shift-key-during-races/9415111). Often the keyboard itself can't report some 3- or 4-key combinations ("ghosting"); a page can't fix that. Parked: key rebinding, so a player can move keys to a combination their keyboard handles.
 
-## Game mode (F)
+## Full screen (Esc, Settings, Camera and screen)
 
 Fullscreen, plus the **Keyboard Lock** API in Chrome and Edge, which lets the page catch keys the browser
 normally keeps (like Ctrl+W). Other browsers can't block their own shortcuts. Esc always leaves fullscreen
-(hold it in Chrome/Edge). Outside game mode, the game's own keys (Space, Shift, arrows, Tab) still have their
+(hold it in Chrome/Edge). Outside full screen, the game's own keys (Space, Shift, arrows, Tab) still have their
 browser action blocked, so Space doesn't scroll the page.
 
 ## Track v1 and the ground (`track.js`)

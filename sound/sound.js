@@ -53,8 +53,8 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
       p.volume = volume * volume; p.on = muted ? 0 : 1;
       node.port.postMessage(p);
     },
-    louder(by) { volume = Math.max(0, Math.min(1, Math.round((volume + by) * 10) / 10)); if (by > 0) muted = false; save(); note(`sound ${Math.round(volume * 100)}%${muted ? ' (off, U)' : ''}`); },
+    louder(by) { volume = Math.max(0, Math.min(1, Math.round((volume + by) * 10) / 10)); if (by > 0) muted = false; save(); note(`sound ${Math.round(volume * 100)}%${muted ? ' (off)' : ''}`); },
     mute() { muted = !muted; save(); note(muted ? 'sound off' : `sound on, ${Math.round(volume * 100)}%`); },
-    ears, get ctx() { return ctx; },
+    ears, get ctx() { return ctx; }, get muted() { return muted; }, get volume() { return volume; },
   };
 }

@@ -21,6 +21,7 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 |---|---|
 | `claude/project-thread-mqncxt` | **Version 1, locked Dec 23: the final playable version** and this page. Everything below, crash damage, the new crash sound and the driver's hands. Susheel plays this one. Work is joined here. Never force-push it |
 | `claude/crash-damage`, `claude/crash-sound-aq4e7i`, `claude/driver-hands-pw0oo8` | The three parts joined into it. History: don't build on them |
+| `claude/clean-keys-ztuexy` | After version 1: only driving keys on the keyboard, every setting in the menu (section 7). Not joined yet |
 | `claude/project-thread-zerpox` | The game before crash damage, with an older copy of this page. History |
 | `main` | Old. Don't build on it |
 
@@ -33,7 +34,7 @@ git switch claude/project-thread-mqncxt
 git pull
 python -m http.server 8000
 ```
-Open http://localhost:8000 and press Ctrl+F5 once. Any key drives, Esc is the menu with every key in it, L drives a lap that measures the game and gives a text to paste.
+Open http://localhost:8000 and press Ctrl+F5 once. Any key drives, Esc is the menu: every key, every setting, and under Settings, Checks a test lap that measures the game and gives a text to paste.
 
 ## 3. An empty machine
 
@@ -114,6 +115,10 @@ All of `UPGRADE_MAP.md` section 2, and these, each from a fault Susheel met whil
 the recorded crash sound (`184f705`) and the driver's hands at full lock (`8e5e3d1`), joined with no clashes. Susheel drove the whole map that day and closed the version from their side.
 A change to what plays now starts a new version on a branch of its own.
 
+**After version 1, on `claude/clean-keys-ztuexy` (from `2121b6f`):** "there are multiple keys on the keyboard that are randomly clicked if it's a setting part add it of there dedicated section on settings and remove
+the key binding" (Dec 23). Twenty keys are gone (O B K H G C N F U - = 0 L M T P ; 1 2 3); each has a row in Esc, Settings. Left: driving, looking, signals, horn, lights, Esc. `ui/keys.js` is the list and
+`test/controls.mjs` holds the game to it. Physics, picture and sound are untouched: `fingerprint.mjs high` draws and drives the same as `2121b6f`, call for call. The menu's row labels are at last the 18 px they were meant to be (a fault in `ui.css` left them at 13). `nextQuality` in `quality.js` (and the O key in its first lines) is no longer used.
+
 **Checked on the joined game, December 23**, one after the other on the cloud machine, every one passed:
 - `node test/all.mjs cars/sabre_wrs.js` 659 of 659, `cars/mx5_nd2.js` 654 of 654.
 - `play.mjs` 26 of 26 on Low, Medium, High and Ultra; 15 pictures at most in one material.
@@ -123,7 +128,7 @@ A change to what plays now starts a new version on a branch of its own.
 - `tools/sound/layers.mjs`: the engine 15 dB or more over tyres, air and world while pulling. `tools/sound/crash.mjs`: one bang, louder with the hit.
 - After the recorded crash was joined: `test/soundmix.mjs` 14, `test/sound.mjs` 33, `test/damage.mjs` 27, `crash.mjs` Ultra (worst frame 6.4 ms), `play.mjs` High 26 of 26, and both cars' whole suites again: Sabre 662 of 662, MX-5 657 of 657. The recordings add 5 MB to the download.
 
-**Only a drive on Susheel's laptop can show:** frames a second (no measured lap has ever come back: key L, then paste the text), a controller, a real Windows graphics card,
+**Only a drive on Susheel's laptop can show:** frames a second (no measured lap has ever come back: Esc, Settings, Checks, Test lap, then paste the text), a controller, a real Windows graphics card,
 and whether the crash sound is right: no test can judge it, and it was changed twice on December 23 at their word ("crash sound are not good", then "like game crash sound": now real CC0 recordings).
 Their drive that day was most likely on the crash branch, before the hands were joined, so the hands have not been driven yet.
 

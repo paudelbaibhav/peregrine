@@ -1,6 +1,7 @@
 // What the player holds, as the physics' input: the keyboard (W A S D or the arrows) and a game controller, together.
 // Plain logic, no page: test/controls.mjs drives it. A controller's buttons that do something once (change up, back on the
-// road, camera ...) are sent as the key that does the same (PAD_KEYS), so whatever a key does, its button does too.
+// road, camera ...) are sent as the key that does the same (PAD_KEYS), so whatever a key does, its button does too; the wipers
+// have a button but no key (PAD_SWITCHES).
 export const KEYS = { throttle: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   handbrake: ['Space'], clutch: ['ShiftLeft', 'ShiftRight'] };
 export const DRIVE_KEYS = Object.values(KEYS).flat();
@@ -12,7 +13,8 @@ export const fromKeys = (held) => ({ throttle: any(held, KEYS.throttle) ? 1 : 0,
 export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, view: 8, menu: 9, LS: 10, RS: 11, up: 12, down: 13, left: 14, right: 15 };
 // the key each button stands for while driving; the triggers, the left stick, A (handbrake) and LB (clutch) are read as they are
 export const PAD_KEYS = { [PAD.B]: 'KeyQ', [PAD.X]: 'KeyE', [PAD.Y]: 'KeyR', [PAD.RB]: 'KeyV', [PAD.menu]: 'Escape',
-  [PAD.left]: 'Comma', [PAD.right]: 'Period', [PAD.up]: 'KeyI', [PAD.down]: 'KeyP', [PAD.view]: 'Slash', [PAD.RS]: 'KeyY' };
+  [PAD.left]: 'Comma', [PAD.right]: 'Period', [PAD.up]: 'KeyI', [PAD.view]: 'Slash', [PAD.RS]: 'KeyY' };
+export const PAD_SWITCHES = { [PAD.down]: 'wiper' };  // a button for a switch of the car that has no key (carlive.js SWITCHES)
 export const PAD_HELD = { [PAD.LS]: 'KeyJ' };      // held as long as the button is: the horn
 export const PAD_TUNE = { dead: 0.12, curve: 1.5, trigger: 0.04, sticky: 0.35 };   // sticky: how far a stick goes before it counts as a press in a menu
 // a stick: nothing inside the dead zone, then fine near the middle and full at the rim

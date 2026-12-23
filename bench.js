@@ -1,5 +1,5 @@
 // The benchmark lap (Dec 22, the optimization round): the car drives itself once round the loop on rails, at a fixed
-// resolution, and the page writes down what every part of the frame cost. Press L (or open the game with ?bench=1).
+// resolution, and the page writes down what every part of the frame cost. Esc, Settings, Checks, Test lap (or open the game with ?bench=1).
 // Made to be run before and after a change: same car, same line, same speed, same pixels, so only the game differs.
 //
 // What it writes (a .json file in the Downloads folder, and a short text for the clipboard):
@@ -134,7 +134,7 @@ export function createBench({ renderer, scene, post, ssao, reflections, clouds, 
     gone += sp * dt; t += dt; s = start + gone;
     if (gone >= length) { place(spotAt(points, start + length - 0.01), sp); stop(); return true; }
     place(spotAt(points, s), sp);
-    if (line) line.textContent = `Benchmark lap: ${Math.round(100 * gone / length)}%. Leave the window in front. L stops it.`;
+    if (line) line.textContent = `Benchmark lap: ${Math.round(100 * gone / length)}%. Leave the window in front. Esc stops it.`;
     return true;
   }
   const frameStart = (ms) => { if (!on) return; back = null; collect(); renderer.info.reset(); cpu0 = performance.now(); cur = { s: gone, ms: null, cpu: 0, draws: 0, tris: 0, gpu: null, asked: 0, got: 0, skip: t < BENCH.settle }; const last = frames.at(-1); if (last) last.ms = ms; frames.push(cur); };

@@ -1,7 +1,8 @@
 // The controls and the screens round the game (Dec 22): the keyboard and the arrows, a controller, its shaking, what is remembered,
 // the pause menu, the meter's scale, and the timed lap's gap, parts and wrong-way sign. Run: node test/controls.mjs
 import fs from 'node:fs';
-import { fromKeys, together, createPad, createRumble, rumbleOf, stick, trigger, PAD, PAD_KEYS, PAD_HELD, IDLE } from '../ui/controls.js';
+import { fromKeys, together, createPad, createRumble, rumbleOf, stick, trigger, PAD, PAD_KEYS, PAD_SWITCHES, PAD_HELD, IDLE } from '../ui/controls.js';
+import { SWITCHES } from '../carlive.js';
 import { createSettings, clean } from '../ui/settings.js';
 import { createMenu, keysHtml } from '../ui/menu.js';
 import { topOf, angleOf, DASH } from '../ui/dash.js';
@@ -44,6 +45,8 @@ const pad = (o = {}) => ({ index: 0, connected: true, axes: o.axes || [0, 0, 0, 
   s.watch(now); const none = JSON.stringify(s.kept); s.watch({ ...now, lens: 'classic' }); s.watch({ ...now, lens: 'classic', stability: false }); const again = createSettings(store).kept;
   check('only what the player changed is kept, for the next visit too', none === '{}' && again.lens === 'classic' && again.stability === false && !('grade' in again), JSON.stringify(again));
   check('broken or strange kept settings are left out', JSON.stringify(clean({ lens: 'fish', grade: 'x', blur: 'off', stability: 1, evil: 2 })) === '{"blur":"off"}', 'only known values');
+  const car = clean({ wiper: 2, fog: true, dome: false, windows: true, full: true }), odd = clean({ wiper: 4, fog: 1, windows: 'down', full: 'yes' });
+  check('the car\'s switches and full screen are remembered too', Object.keys(car).length === 5 && !Object.keys(odd).length, JSON.stringify(car));
   const bad = createSettings(() => { throw new Error('storage blocked'); }); bad.watch(now); bad.watch({ ...now, lens: 'classic' });
   check('it works with the page\'s storage blocked', bad.kept.lens === 'classic', 'kept until the page closes');
 }
@@ -53,17 +56,26 @@ const pad = (o = {}) => ({ index: 0, connected: true, axes: o.axes || [0, 0, 0, 
     on: { pause: () => paused++, drive: (w) => ways.push(w) } });
   M.start(); const s0 = [M.driving, /any key/.test(el.innerHTML)], pass = M.key('KeyW');
   check('any driving key on the start screen drives at once, and still counts as pressed', !s0[0] && s0[1] && M.driving && pass === false && el.style.display === 'none', `the key ${pass ? 'was swallowed' : 'reaches the car'}`);
+  M.open(); const F = [M.key('KeyF'), M.key('KeyL'), M.key('KeyO'), M.key('Digit0'), M.key('F11')]; M.drive(); ways.pop(); paused = 0;
+  check('the menu keeps every key but F11 to itself', F.join() === 'true,true,true,true,false' && M.driving, 'a stray letter there changes nothing');
   const took = [M.key('Escape'), M.paused, M.key('KeyW'), M.at, M.key('KeyR')]; M.key('ArrowUp'); M.key('Enter'); M.key('ArrowRight'); M.key('ArrowRight'); M.key('ArrowLeft'); const inSet = [M.page, gears]; M.key('Escape'); const back = [M.page, M.at]; M.key('Escape');
   check('Esc stops the game, the menu takes the keys, and Esc leads back out', took[0] && took[1] && took[2] && took[3] === 2 && took[4] && inSet[0] === 'set' && inSet[1] === 1 && back[0] === 'pause' && back[1] === 1 && M.driving && paused === 1 && ways.join() === 'start,menu', `${inSet}, ${back}, ${ways}`);
   M.open(); M.padStep({ pressed: [PAD.down], nav: { x: 0, y: 0 } }, 0.016); for (let i = 0; i < 6; i++) M.padStep({ pressed: [], nav: { x: 0, y: 1 } }, 0.016); const at = M.at; M.padStep({ pressed: [PAD.A], nav: { x: 0, y: 0 } }, 0.016); M.padStep({ pressed: [PAD.B] }, 0.016); const open = M.paused; M.padStep({ pressed: [PAD.menu] }, 0.016);
   check('the same with a controller: a held stick moves one row, then waits', at === 2 && went === 1 && !open , `row ${at}, picked ${went}`);
 }
-{ // 6. every key the game knows is on the menu's page, and every button's key is one of them
-  const src = fs.readFileSync(new URL('../main.js', import.meta.url), 'utf8'), codes = [...src.matchAll(/e\.code === '((?:Key|Digit)[A-Z0-9]|Enter|Minus|Equal)'/g)].map((m) => m[1]), page = keysHtml();
-  const name = (c) => c.replace(/Key|Digit/, '').replace('Minus', '−').replace('Equal', '=').replace('Comma', ',').replace('Period', '\\.').replace('Slash', '/'), shown = (c) => new RegExp(`<b>([^<]*[ ,])?${name(c)}[ ,<]`).test(page), IN_MENU = ['KeyB', 'KeyG', 'KeyH', 'KeyK', 'KeyM', 'KeyT', 'KeyO'];
-  const missing = [...new Set(codes)].filter((c) => !IN_MENU.includes(c) && !shown(c));
-  check('every key is on the menu\'s page or is a row of its settings', codes.length > 10 && !missing.length, missing.join() || `${new Set(codes).size} keys`);
-  check('every controller button does what a key does', [...Object.values(PAD_KEYS), ...Object.values(PAD_HELD)].every((k) => codes.includes(k) || k === 'Escape' || shown(k)), Object.values(PAD_KEYS).join());
+{ // 6. only driving has keys (Dec 23): the game's keys are exactly these, all on the menu's page, and every setting is a row of the menu
+  const src = fs.readFileSync(new URL('../main.js', import.meta.url), 'utf8'), acts = [...src.matchAll(/e\.code === '(\w+)'/g)].map((m) => m[1]), look = [...src.matchAll(/held\.has\('(\w+)'\)/g)].map((m) => m[1]);
+  const switches = [...src.match(/SWITCH_KEYS = \{([^}]*)\}/)[1].matchAll(/(\w+): '(\w+)'/g)].map((m) => [m[1], m[2]]), codes = [...new Set([...acts, ...look, ...switches.map((x) => x[0])])].sort(), page = keysHtml();
+  const ALLOWED = ['Comma', 'KeyE', 'KeyI', 'KeyJ', 'KeyQ', 'KeyR', 'KeyV', 'KeyX', 'KeyY', 'KeyZ', 'Period', 'Slash'];
+  check('no key but the driving ones does anything', codes.join() === ALLOWED.join(), codes.join(' '));
+  const name = (c) => c.replace('Key', '').replace('Comma', ',').replace('Period', '\\.').replace('Slash', '/'), shown = (c) => new RegExp(`<b>([^<]*[ ,])?${name(c)}[ ,<]`).test(page), missing = codes.filter((c) => !shown(c));
+  check('every key is on the menu\'s page', !missing.length, missing.join() || `${codes.length} keys beside the pedals and the wheel`);
+  const old = ['C', 'N', 'F', 'U', '0', 'L', 'P', ';', '1, 2, 3', 'M', 'T', 'G', 'B', 'H', 'K', 'O'].filter((k) => page.includes(`<b>${k}<`) || page.includes(`<b>${k},`));
+  check('no key that is gone is still named there', !old.length, old.join() || 'none');
+  const pages = src.slice(src.indexOf('    settings: () => ['), src.indexOf('Copy the drive report')), rows = ['Gears', 'Stability control', 'Controller shaking', 'Camera', 'Camera lens', 'Mini map', 'Full screen', 'Colours', 'Motion blur', 'Smoothing', 'Light shafts', 'Picture quality', 'Sound', 'Volume', 'Wipers', 'Wash the windscreen', 'Fog lamps', 'Cabin light', 'Windows', 'Frame rate and details', 'Test lap'];
+  const lost = rows.filter((r) => !new RegExp(`label: '${r}'`).test(pages)), leads = [...pages.matchAll(/page: '(\w+)'/g)].map((m) => m[1]), dead = leads.filter((p) => !src.includes(`    ${p}: () => [`));
+  check('every setting that had a key has its row, and every section opens', !lost.length && leads.length === 6 && !dead.length, [...lost, ...dead].join() || `${rows.length} rows in ${leads.length} sections`);
+  check('every controller button does what a driving key does, or works a switch of the car', [...Object.values(PAD_KEYS), ...Object.values(PAD_HELD)].every((k) => k === 'Escape' || codes.includes(k)) && Object.values(PAD_SWITCHES).every((n) => SWITCHES[n]) && !Object.keys(PAD_SWITCHES).some((b) => b in PAD_KEYS || b in PAD_HELD), [...Object.values(PAD_KEYS), ...Object.values(PAD_SWITCHES)].join());
 }
 { // 7. the meter
   check('the meter\'s scale ends just past this car\'s limiter', topOf(6700) === 7000 && topOf(7500) === 8000 && topOf(6900) === 8000 && angleOf(0, 7000) === DASH.from && angleOf(9e9, 7000) === DASH.from + DASH.sweep, `${topOf(6700)} and ${topOf(7500)}`);

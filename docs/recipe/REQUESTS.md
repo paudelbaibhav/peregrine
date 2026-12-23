@@ -237,7 +237,7 @@ These are the notes' summaries; quotes are as the notes give them.
 **Getting and testing a build**
 - Windows laptop, PowerShell, `git pull` on the branch they play (`claude/project-thread-mqncxt` from Dec 23), `python -m http.server`, localhost (Brave on Dec 23), Ctrl+F5. Give complete commands to copy. When git or a port fails, they paste the error.
 - On Dec 21 they wanted many small pushes; since Dec 22 one pull with everything finished ("give me one work. To play."). On Dec 23: fixes as one pull, crash damage as its own.
-- They play freely, fast, with drifts and quick camera moves, then report by feel. They have not run the benchmark lap (key L) though asked seven times, so record speed and faults during any normal drive.
+- They play freely, fast, with drifts and quick camera moves, then report by feel. They have not run the benchmark lap (Esc, Settings, Checks, Test lap; key L until Dec 23) though asked seven times, so record speed and faults during any normal drive.
 - "Test driving and finding bugs" is the only part they want to keep. They mark a section done with a sentence and then don't want it changed.
 
 ---

@@ -535,8 +535,8 @@ Check: `node test/carworld.mjs`, `tools/measure/reflect_cost.mjs`, and look at a
 
 **What worked.** `ui/`: `menu.js`, `controls.js` (keys, controller, shaking), `keys.js` (the one list of keys), `settings.js`, `dash.js`, `racehud.js`, `garage.js`, `loading.js`. Laps (`laps.js`): 8 checkpoints, countdown 3, thirds, the gap 200 times a lap; the result shows 5 s, then only the best stays; a lap starts from the menu, never from Enter (December 23). Best laps are kept for each world, car and setup.
 
-**Tests.** `test/controls.mjs`, `test/laps.mjs`, `node tools/measure/play.mjs [low|medium|high|ultra]` (a minute, 22 checks on each level).
-**Went wrong.** Every test passed while the clock restarted at the line and Enter stood the car on its roof. Play the awkward moments.
+**Tests.** `test/controls.mjs`, `test/laps.mjs`, `node tools/measure/play.mjs [low|medium|high|ultra]` (a minute and a half, 32 checks on each level).
+**Went wrong.** Every test passed while the clock restarted at the line and Enter stood the car on its roof. Play the awkward moments. Every setting once had a key as well, twenty of them round the driving keys, and they were hit by accident: only driving gets keys (December 23).
 
 | | Comes along | Must be given | Must be made |
 |---|---|---|---|

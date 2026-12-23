@@ -41,7 +41,7 @@ off now, so the MSAA cost only moved.
 
 - **TAA (`post.js`):** 8-position Halton jitter, reprojection from the closest depth, the car reprojected with its own
   transform, variance clipping in YCoCg, Catmull-Rom history, feedback 0.9 (0.75 moving), a clamped sharpen after.
-  `?taa=off` or the K key turns it off.
+  `?taa=off` or the menu (Settings, Picture, Smoothing) turns it off.
 - **Specular AA (`specaa.js`):** normal variance from screen derivatives added to roughness (Tokuyoshi-Kaplanyan).
 - Anisotropic filtering 16x on every texture; the water's ripples and foam fade with the pixel's footprint.
 

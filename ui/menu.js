@@ -37,12 +37,12 @@ export function createMenu({ el, free = {}, pages, titles, credits = '', on = {}
     // a key while the menu shows; true: the menu took it, the game must not see it
     key(code, repeat = false) {
       if (state === 'drive') { if ((code === 'Escape') && !repeat) { M.open(); return true; } return false; }
-      if (state === 'start') { if (repeat || /^(Meta|Alt|Control|Caps|F\d)/.test(code)) return false; if (code === 'Escape') { M.open(); return true; } M.drive(); return code === 'Enter' || code === 'NumpadEnter'; }
-      if (free[page]) { if (code === 'Escape' || code === 'Backspace') M.back(); else if (on.free) on.free(code, repeat); return code !== 'KeyF' && code !== 'F11'; }
+      if (state === 'start') { if (repeat || /^(Meta|Alt|Control|Caps|F\d)/.test(code)) return false; if (code === 'Escape') { M.open(); return true; } M.drive(); return false; }
+      if (free[page]) { if (code === 'Escape' || code === 'Backspace') M.back(); else if (on.free) on.free(code, repeat); return code !== 'F11'; }
       if (code === 'ArrowUp' || code === 'KeyW') M.move(-1); else if (code === 'ArrowDown' || code === 'KeyS') M.move(1);
       else if (code === 'ArrowLeft' || code === 'KeyA') M.change(-1); else if (code === 'ArrowRight' || code === 'KeyD') M.change(1);
       else if (repeat) return true; else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') M.pick(); else if (code === 'Escape' || code === 'Backspace') M.back();
-      return code !== 'KeyF' && code !== 'F11';
+      return code !== 'F11';
     },
     // the controller while the menu shows: p from controls.js' read()
     padStep(p, dt) {

@@ -83,7 +83,7 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 
 | | Limit | Dec 22, with the new trees, the driver, the hills, the new Sabre and the city's windows |
 |---|---|---|
-| Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
+| Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap (Esc, Settings, Checks, Test lap) |
 | Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.0, market 5.9, ford 4.8, summit 5.4; climb (now forest) 6.0, jungle 9.5 (up to 1.8 more in the one frame in four that photographs a piece of the street for the car's reflection); from the driver's seat city 5.7, market 7.8, ford 6.6, climb 8.2, summit 7.7, jungle **12.0** |
 | Draws a frame | 1,300 | 860 to 1,180, and **1,298** at the lap's busiest place (metre 1,600); from the driver's seat with the mirrors 1,280 at most (metre 4,400) |
 | Pictures one material reads | **16, on every quality level** | 15 |
@@ -246,7 +246,7 @@ change the rule instead of adding to it, so this page stays short enough to read
   matrix when `matrixAutoUpdate` is off). Cost: 0.03 M triangles from outside, 0.12 M from the seat, 3 to 6 draws, 12 MB of textures, paid with a second
   copy of the ground's two maps (17 MB). Not driven by Susheel yet.
 - **Dec 22, the template and what is round the picture** (`world.js`, `car.js`, `setup.js`, `ui/`, `tools/worlds/`). Reuse: a world, a car or a setup is a file, checked in
-  words before anything runs; `ui/` holds the menu, the keys, the controller and what is remembered, and a new key goes in `ui/keys.js`. A second world came up in the whole game with
+  words before anything runs; `ui/` holds the menu, the keys, the controller and what is remembered, and a new key goes in `ui/keys.js`. A setting gets no key (Dec 23): give it a row in the section it belongs to (`main.js` pages), its value shown, and a field in `ui/settings.js`. A second world came up in the whole game with
   no change in it. Lesson: hash every call to the graphics card before and after (`tools/measure/fingerprint.mjs`, 35 s): "the same picture" is then a fact, and a big
   clean-up is safe. Cost: nothing in the picture. Not driven by Susheel yet.
 - **Dec 22, the bare hills and the gravel at the ford** (`hills.js`, `tools/edges/carve_hills.mjs`). Reuse: running water shapes a hill (one run here, baked,

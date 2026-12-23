@@ -1,5 +1,5 @@
 /* Everything on the screen that is not the game's picture: the loading and start screens, the menu, the timed lap and the notes.
-   The picture stays free while driving: only the meter, the mini map (N) and, for a moment, one short line. */
+   The picture stays free while driving: only the meter, the mini map and, for a moment, one short line. */
 :root { --ink: #fff; --soft: rgba(255,255,255,.74); --line: rgba(255,255,255,.2); --gold: #ffc04d; --good: #5fe08f; --bad: #ff8a7d; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2b3a44; color: var(--ink); font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
 canvas { display: block; }
@@ -29,7 +29,7 @@ canvas { display: block; }
 .panel { position: absolute; left: 7vw; top: 50%; transform: translateY(-50%); width: 430px; max-width: 86vw; max-height: 92vh; overflow-y: auto; }
 .panel.wide { width: 620px; }
 .panel h2 { margin: 0 0 18px; font-size: 40px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; }
-.rows button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 9px 12px; border: 0; border-left: 3px solid transparent; background: none; color: rgba(255,255,255,.86); font: 500 18px/1.3 inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.rows button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 9px 12px; border: 0; border-left: 3px solid transparent; background: none; color: rgba(255,255,255,.86); font: 500 18px/1.3 system-ui; font-family: inherit; text-align: left; cursor: pointer; }
 .rows button.at { border-left-color: var(--gold); background: rgba(255,255,255,.1); color: #fff; }
 .rows .v { display: flex; align-items: center; color: var(--soft); font-size: 16px; }
 .rows .v em { min-width: 120px; font-style: normal; text-align: center; font-variant-numeric: tabular-nums; }

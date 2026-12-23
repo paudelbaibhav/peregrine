@@ -56,8 +56,8 @@ What was done:
       whiter clouds, a new sun glare, the snow peaks turned to face the road, a dark stripe low on the screen fixed
       (ssao.js). His pick of colour look (soft film) is as it was; the game starts with the long lens and short motion
       blur since Dec 22. Left: his own eye on the laptop.
-  13. Speed settings and final laptop check: partly done. Four quality settings on O and adaptive resolution
-      (quality.js) are in, and since Dec 22 the optimization round (OUTLINE.md section 6) and the benchmark lap (key L).
+  13. Speed settings and final laptop check: partly done. Four quality settings in the menu and adaptive resolution
+      (quality.js) are in, and since Dec 22 the optimization round (OUTLINE.md section 6) and the benchmark lap (menu: Settings, Checks).
       Left: the check of 60 fps on High on his laptop, which only he can run.
 - The water at the crossing (Dec 21; WATER_NOTES.md, OUTLINE.md section 5): a 10 m waterfall on the right, behind a
   wooden fence, a plunge pool, and a high, fast river running as one body past the road to a pond on the left that

@@ -14,7 +14,7 @@ make each part of it good. Where a stage below names a table in a code file (LAY
 | **The idea**: where it is, what the lap goes through, the mood, the season and time of day, the road types | it is his game | ask one question: "Where is it, and what should the lap drive through?" |
 | **Photo textures**, 4K, CC0, from Poly Haven (colour, OpenGL normal, roughness), as zips in `4k/` | Poly Haven and ambientCG are blocked from the cloud machine | ship a list by name, 10 to 13 for the ground and road, about 9 for walls and rocks, 5 to 10 for farms and plants (stage 6 says which kinds) |
 | **Height files**, only if real mountains show in the distance: Copernicus GLO-30 GeoTIFF tiles of 1 x 1 degree, in a folder such as `mauntaains/` | the download needs his browser | the made-up ring of hills in farworld.js |
-| **His laptop**: a drive after each push and one benchmark lap at the end (key L) | the cloud machine has no graphics card | nothing replaces it |
+| **His laptop**: a drive after each push and one benchmark lap at the end (Esc, Settings, Checks, Test lap) | the cloud machine has no graphics card | nothing replaces it |
 
 Everything else is yours: the lap's shape, the land, the edges, plants, water, sky, sounds of wind in the trees, optimization,
 tests, notes. Write the plan first (one page: the lap, its stretches, what stands beside each) and show it, then build it all in one go: "all you
@@ -192,7 +192,7 @@ drawing things nobody could see, five times a frame (depth for the shade, the pi
    picture they are drawn into, behind the loading text, and `warmup.js` draws everything there is once, so nothing is first used in the middle of a drive (`tools/measure/stalls.mjs` checks it); nearest-point questions (road, river) work out their candidates once a cell.
 8. **Quality levels** change resolution, shadow map, texture size and effects. Never the trees, the houses or the distances.
 
-How to measure: count first (triangles by pass and by mesh, draws, pictures, memory), then fix the biggest line. On the laptop, **L** drives the
+How to measure: count first (triangles by pass and by mesh, draws, pictures, memory), then fix the biggest line. On the laptop, **Test lap** (Esc, Settings, Checks) drives the
 lap by itself for three minutes and gives the time of every pass; ask him for that text, and let it decide the order.
 
 ## Stage 13. Before every push

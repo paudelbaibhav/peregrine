@@ -20,7 +20,7 @@ See LIGHT_NOTES.md, Dec 22.
 - **Moving:** 11 m/s of wind and billows that climb 2 m/s; the same cloud looks different after half a minute.
 - **Shadows:** a 30 km map of how much sun gets through, on every lit material (`cloudShade`), at most 72 % darker.
 - **North:** cumulus thin out between 2.5 and 9.5 km north, so the range keeps clear sky; only cirrus crosses it.
-- Quality setting (O): the sky map's width, 2048 on low to 5120 on ultra.
+- Quality setting (the menu's Picture quality): the sky map's width, 2048 on low to 5120 on ultra.
 - Shape them with `tools/headless/cloud_view.mjs`: a picture in a few seconds.
 
 ## The real Himalaya and the real hills (Dec 22)

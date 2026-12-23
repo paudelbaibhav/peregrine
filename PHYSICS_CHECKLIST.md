@@ -477,9 +477,9 @@ Looks only: none of it touches the driving.
 440. **The arrows drive like W A S D**, and keys and a controller work together
 441. **A controller**: triggers and stick as far as they are pressed, nothing at rest, a button counts once, pulling it out pauses the game
 442. **It shakes** with rough road, slides and hits, never at rest, at most ten times a second, and can be switched off
-443. **What the player changes is remembered**, only that, and a blocked or broken storage does no harm
-444. **The first key drives**, and still counts as pressed; Esc stops time, the menu takes the keys, Esc leads back out; the same with a controller
-445. **Every key is on the menu's page** or is a row of its settings
+443. **What the player changes is remembered**, the car's switches and full screen too, only that, and a blocked or broken storage does no harm
+444. **The first key drives**; a pedal or steering key still counts as pressed, any other does nothing more; Esc stops time, the menu takes the keys, Esc leads back out; the same with a controller
+445. **Only driving has keys**: the game knows no others (the test holds the exact list), all of them are on the menu's page, every setting has a row in one of six sections, and any other key changes nothing, on the start screen, in the menu or on the road (also `tools/measure/play.mjs`, 50 stray keys)
 446. **The timed lap**: the gap to the best lap while driving, a time for each third, the parts add up, an older kept best lap still counts
 447. **Wrong way** shows only when driving nose first against the lap for a moment
 448. **Tyre marks at any frame rate**: unbroken at 60, 20 and 12 frames a second (`test/vfx.mjs`)

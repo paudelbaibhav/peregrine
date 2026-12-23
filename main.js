@@ -72,7 +72,7 @@ import { splitMesh, watchShadows, meshCopies, nearShadow, without } from './cull
 import { createSound } from './sound/sound.js';
 import { loadStep } from './ui/loading.js';
 import { createSettings } from './ui/settings.js';
-import { fromKeys, together, createPad, createRumble, rumbleOf, IDLE, DRIVE_KEYS, PAD_KEYS, PAD_HELD } from './ui/controls.js';
+import { fromKeys, together, createPad, createRumble, rumbleOf, IDLE, DRIVE_KEYS, PAD_KEYS, PAD_SWITCHES, PAD_HELD } from './ui/controls.js';
 import { createMenu } from './ui/menu.js';
 import { createOrbit, turnOrbit, orbitView, ORBIT } from './ui/orbit.js';
 import { createDash } from './ui/dash.js';
@@ -327,10 +327,12 @@ window.__post = post; window.__POST = POST; window.__FEEL = FEEL;
 
 // ---------- keys ----------
 // Every key the game uses has its browser action blocked (Space would scroll, Shift+keys select, ...).
-const GAME_KEYS = ['KeyL', 'KeyK', 'KeyO', 'KeyC', 'KeyH', 'KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyM', 'KeyF', 'KeyN', 'KeyT', 'KeyB', 'KeyG', 'KeyV', 'KeyZ', 'KeyX', 'KeyU', 'Minus', 'Equal', 'Enter', 'ShiftLeft',
-  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace', 'Digit0', 'ShiftRight', 'NumpadEnter'];
+// Only what is needed while driving has a key (Dec 23: "multiple keys on the keyboard that are randomly clicked"): every setting has its
+// row in the menu's Settings instead, and any other key does nothing at all. ui/keys.js lists them for the player.
+const GAME_KEYS = ['KeyR', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyV', 'KeyZ', 'KeyX', 'Enter', 'ShiftLeft',
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace', 'ShiftRight', 'NumpadEnter'];
 // the car's own switches (carlive.js SWITCHES): each key does what one stalk or button does
-const SWITCH_KEYS = { Comma: 'left', Period: 'right', Slash: 'hazard', KeyJ: 'horn', KeyI: 'lights', KeyY: 'beam', KeyP: 'wiper', Semicolon: 'washer', Digit1: 'dome', Digit2: 'fog', Digit3: 'window' };
+const SWITCH_KEYS = { Comma: 'left', Period: 'right', Slash: 'hazard', KeyJ: 'horn', KeyI: 'lights', KeyY: 'beam' };
 GAME_KEYS.push(...Object.keys(SWITCH_KEYS));
 function carSwitch(name, down = true) { if (pressSwitch(carView.cabin, name, down) && down && SAYS[name]) { postNote.text = SAYS[name](carView.cabin); postNote.t = 1.6; } }
 const held = new Set(), pad = createPad(() => (navigator.getGamepads ? navigator.getGamepads() : [])), rumble = createRumble();
@@ -339,30 +341,19 @@ let bench = null;     // made below, before the first frame (bench.js)
 let sound = null;     // made below, once the car stands on the track (sound/sound.js)
 let menu = null;      // made below (ui/menu.js): the start screen and the pause menu
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
-const pressedOnce = { up: false, down: false, mode: false, dsc: false, lapMode: false, reset: false };
+let woke = false;     // this key only started the drive ('Press any key to drive'): it does nothing else
+let washFor = 0;      // seconds the washer still sprays (the menu's row)
+const pressedOnce = { up: false, down: false, lapMode: false, reset: false };
+const typed = (e) => !e.ctrlKey && !e.metaKey && !e.altKey && !!e.key && e.key.length === 1;      // (a stray letter must not open the browser's own search either)
 addEventListener('keydown', (e) => {
-  if (GAME_KEYS.includes(e.code) || (gameMode && (e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
-  if (e.repeat) return;
+  if (GAME_KEYS.includes(e.code) || typed(e) || (gameMode && (e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
+  if (e.repeat || woke) return;
   held.add(e.code);
   if (SWITCH_KEYS[e.code] && menu && menu.driving) carSwitch(SWITCH_KEYS[e.code]);
-  if (e.code === 'Digit0') details = !details;         // the frame rate and what the car is doing, in words
   if (e.code === 'KeyR') pressedOnce.reset = true;   // R: back on the road behind, as a ghost for 2 s (crash.js)
   if (e.code === 'KeyQ') pressedOnce.up = true;
   if (e.code === 'KeyE') pressedOnce.down = true;
-  if (e.code === 'KeyM') pressedOnce.mode = true;
-  if (e.code === 'KeyT') pressedOnce.dsc = true;
-  if (e.code === 'KeyF') toggleGameMode();
-  if (e.code === 'KeyO') { const n = nextQuality(QNAME); postNote.text = `quality: ${n} (reloading)`; postNote.t = 3; setTimeout(() => location.reload(), 700); }
-  if (e.code === 'KeyL' && bench) { cancelLaps(laps); lapResult = null; bench.toggle(); }     // the benchmark lap (bench.js)
-  if (e.code === 'KeyN' && miniMap) miniMap.toggle();
   if (e.code === 'KeyV') { postNote.text = cams.next(); postNote.t = 2; }          // the next camera view (cameras.js)
-  if (e.code === 'KeyB' && post) { setBlurMode({ long: 'short', short: 'off', off: 'long' }[POST.blur.mode]); postNote.text = `motion blur ${POST.blur.mode}`; postNote.t = 2; }
-  if (e.code === 'KeyK' && post) { POST.taa.on = !POST.taa.on; post.cut(); postNote.text = `smoothing (anti-aliasing) ${POST.taa.on ? 'on' : 'off'}`; postNote.t = 2; }
-  if (e.code === 'KeyH' && post) { POST.shafts.on = !POST.shafts.on; postNote.text = `light shafts ${POST.shafts.on ? 'on' : 'off'}`; postNote.t = 2; }
-  if (sound && e.code === 'KeyU') sound.mute();                                    // sound off / on (sound/sound.js)
-  if (sound && (e.code === 'Minus' || e.code === 'Equal')) sound.louder(e.code === 'Equal' ? 0.1 : -0.1);
-  if (e.code === 'KeyC') { cams.lens = cams.lens === 'classic' ? 'long' : 'classic'; postNote.text = cams.lens === 'long' ? 'camera: long lens (closer, lower)' : 'camera: classic'; postNote.t = 2; }
-  if (e.code === 'KeyG' && post) { POST.grade = (POST.grade + 1) % GRADES.length; postNote.text = `colour: ${GRADES[POST.grade].name}`; postNote.t = 2.5; }
 });
 addEventListener('keyup', (e) => { held.delete(e.code); if (HELD.includes(SWITCH_KEYS[e.code])) carSwitch(SWITCH_KEYS[e.code], false); });
 // Tabbing away hides key releases from the page, so let go of everything: no stuck W.
@@ -371,33 +362,31 @@ addEventListener('blur', releaseAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 addEventListener('contextmenu', (e) => e.preventDefault());
 
-// Game mode (F): fullscreen, and in Chrome and Edge the Keyboard Lock API, which lets the page catch
+// Full screen (Settings, Camera and screen), and in Chrome and Edge the Keyboard Lock API, which lets the page catch
 // keys the browser normally keeps for itself (Ctrl+W, Alt+Tab is still the computer's).
-// Other browsers can't block those. Leaving: hold Esc (Chrome/Edge with the lock) or press Esc.
-let gameMode = false, leavingFull = false;
-async function toggleGameMode() {
-  if (!document.fullscreenElement) {
-    try {
-      await document.documentElement.requestFullscreen();
-      if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock();
-    } catch (err) { console.warn('Game mode not available here:', err); }
-  } else {
-    leavingFull = true; await document.exitFullscreen();
-  }
+// Other browsers can't block those. Leaving: the same row, hold Esc (Chrome/Edge with the lock) or press Esc.
+// A browser only lets a key or a click do this, so the next visit goes back to it with the key that starts the drive.
+let gameMode = false, fullNo = false;
+async function setFull(on) {
+  try {
+    if (!on) { await document.exitFullscreen(); return; }
+    await document.documentElement.requestFullscreen(); fullNo = false;
+    if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock();
+  } catch (err) { console.warn('Full screen not available here:', err); fullNo = !gameMode; if (menu && menu.paused) menu.show(); }
 }
 document.addEventListener('fullscreenchange', () => {
   gameMode = !!document.fullscreenElement;
-  if (!gameMode && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
+  if (gameMode) { if (menu && menu.paused) menu.show(); return; }           // (going in, a key that is down is still down)
+  if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
   releaseAll();
-  if (!gameMode && menu && menu.driving && !leavingFull) menu.open();       // (the browser keeps this Esc for itself, and the player pressed Esc to stop)
-  leavingFull = false;
+  if (menu && menu.driving) menu.open(); else if (menu && menu.paused) menu.show();      // (driving: the browser keeps this Esc for itself, and the player pressed Esc to stop)
 });
 
 function readInput() {
   if (menu.state === 'start' && DRIVE_KEYS.some((k) => held.has(k))) menu.drive();
   const input = { ...(menu.driving ? together(fromKeys(held), padNow) : IDLE),      // (ui/controls.js: the keys and the controller)
-    shiftUp: pressedOnce.up, shiftDown: pressedOnce.down, toggleMode: pressedOnce.mode, toggleDsc: pressedOnce.dsc };
-  pressedOnce.up = pressedOnce.down = pressedOnce.mode = pressedOnce.dsc = false; // one press = one shift
+    shiftUp: pressedOnce.up, shiftDown: pressedOnce.down };
+  pressedOnce.up = pressedOnce.down = false; // one press = one shift
   return input;
 }
 
@@ -451,6 +440,7 @@ if (params.get('pass')) setPass(params.get('pass'));
 window.__setPass = setPass;
 let model = null, body = null, coverFor = 0;
 const carView = createCarView({ car, spec: SPEC, track, light, reflections, params, camera });
+{ const C = carView.cabin; C.wiper = kept.wiper || 0; C.fog = !!kept.fog; C.dome = !!kept.dome; C.down = !!kept.windows; C.wound = C.down ? 1 : 0; }      // the switches that are settings, as they were left
 const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 
 const driverComes = loadDriver({ dir: CAR.look.driver, renderer, params });         // the person at the wheel (driverseat.js), or null
@@ -568,7 +558,7 @@ function placeModel(dt) {
   });
 }
 
-// ---------- the camera (cameras.js): V steps through the views, C the chase camera's lens, Z / X glance (both: behind), the
+// ---------- the camera (cameras.js): V steps through the views, Z / X glance (both: behind), the
 // mouse looks round the car. The chosen view is remembered (ui/settings.js); ?cam=hood starts with that one, ?lens=classic with the other lens ----------
 const cams = createCameras({ spec: SPEC, look: CAR.look, track, heightAt, water: water ? way.waterOver : null, start: params.get('cam') || kept.view });
 if (params.get('lens') === 'classic' || (kept.lens === 'classic' && params.get('lens') == null)) cams.lens = 'classic';
@@ -622,10 +612,10 @@ function hud(quiet) {        // quiet: nothing on the picture (the start screen,
   words = say('details', [fpsText, `${modeLabel(car).toLowerCase()}${car.dscOff ? ', stability control off' : ''}, ${Math.round(car.rpm / 50) * 50} rpm`, `${SECTION_NAMES[trackState.section] || ''}, ${SURFACE_NAMES[trackState.surface] || ''}`, flags.join(', ')].join('\n'), words);
 }
 
-// ---------- mini map (minimap.js): round, top right, turns with the car; N shows or hides it ----------
+// ---------- mini map (minimap.js): round, top right, turns with the car; the menu shows or hides it ----------
 miniMap = SHOT || params.get('map') === 'off' ? null : createMiniMap(track, START_FINISH_AT);
 
-// ---------- frame-rate counter (0 shows it): frames drawn per second, and the slowest frame in that second ----------
+// ---------- frame-rate counter (the menu shows it): frames drawn per second, and the slowest frame in that second ----------
 let fpsText = '-- fps';
 const fpsMeter = { frames: 0, since: performance.now(), worst: 0 };
 function countFrame(now, dtMs) {
@@ -770,12 +760,13 @@ window.__sound = sound;
 
 // ---------- the start screen, the pause menu (Esc) and what is kept (ui/) ----------
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })), press = (code) => { key('keydown', code); key('keyup', code); }, padHeld = {};
-const now = () => ({ view: cams.id, lens: cams.lens, blur: POST.blur.mode, grade: POST.grade, shafts: POST.shafts.on, smooth: POST.taa.on, gearbox: car.mode, stability: !car.dscOff, details, shaking });
+const now = () => ({ view: cams.id, lens: cams.lens, blur: POST.blur.mode, grade: POST.grade, shafts: POST.shafts.on, smooth: POST.taa.on, gearbox: car.mode, stability: !car.dscOff, details, shaking,
+  wiper: carView.cabin.wiper, fog: carView.cabin.fog, dome: carView.cabin.dome, windows: carView.cabin.down });
 function keepSettings() { settings.watch(now()); }
 keepSettings();
 let still = 0, wantQ = QNAME;                       // still: pictures left to draw while time stands (the smoothing needs a few)
 const cycle = (list, v, by) => list[(list.indexOf(v) + by + list.length) % list.length], onOff = (v) => (v ? 'On' : 'Off');
-const volume = () => { try { const v = JSON.parse(localStorage.getItem('peregrine.sound')); return v ? (v.muted ? 'Off' : `${Math.round(v.volume * 100)}%`) : '90%'; } catch (e) { return ''; } };
+const WIPERS = ['Off', 'Now and then', 'Slow', 'Fast'], flip = (name) => () => { pressSwitch(carView.cabin, name); };
 // the garage (ui/garage.js): car, setup and world; what is picked is kept, and the game loads again with it
 const setups = SHOT ? {} : await loadSetups(), garage = createGarage({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }, setups), known = {};
 const figuresOf = (id) => { const s = (setups[CAR.id] || []).find((x) => x.id === id); return (known[id] ??= figures(s ? applySetup(CAR.stock, s.setup) : CAR.stock)); };
@@ -785,7 +776,7 @@ function leaveGarage() {
   const to = q.toString() ? '?' + q : ''; if (to === location.search) location.reload(); else location.search = to;
 }
 menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, best: () => (laps.best != null ? fmtLap(laps.best) : ''), credits: $('credits').innerHTML,
-  titles: { pause: 'Paused', settings: 'Settings', garage: 'Garage' },
+  titles: { pause: 'Paused', settings: 'Settings', garage: 'Garage', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
   facts: { garage: () => (garage.pick.car === CAR.id ? figureLines(figuresOf(garage.pick.setup), garage.pick.setup === 'stock' ? null : figuresOf('stock')) : null) },
   pages: {
     pause: () => [
@@ -794,31 +785,54 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
       { label: 'Back on the road', go: () => { menu.drive(); pressedOnce.reset = true; } },
       { label: 'Garage', page: 'garage', note: 'The car, its setup and the world' },
       { label: 'Photo', page: 'photo', note: 'Look round the car and save a picture' },
-      { label: 'Settings', page: 'settings' }, { label: 'Keys and controller', page: 'keys' }, { label: 'Credits', page: 'credits' }],
+      { label: 'Settings', page: 'settings', note: 'Driving, camera, picture, sound and the car' }, { label: 'Keys and controller', page: 'keys' }, { label: 'Credits', page: 'credits' }],
     garage: () => garage.rows(leaveGarage),
+    // one section for each kind of setting: what has no key any more is here (ui/keys.js)
     settings: () => [
+      { label: 'Driving', page: 'driving', note: 'Gears, stability control, controller shaking' },
+      { label: 'Camera and screen', page: 'camera', note: 'Camera, lens, mini map, full screen' },
+      { label: 'Picture', page: 'picture', note: 'Colours, motion blur, smoothing, light shafts, quality' },
+      { label: 'Sound', page: 'sound', note: 'On or off, and how loud' },
+      { label: 'The car', page: 'car', note: 'Wipers, fog lamps, cabin light, windows' },
+      { label: 'Checks', page: 'checks', note: 'Frame rate, the test lap, the drive report' }],
+    driving: () => [
       { label: 'Gears', value: () => ({ auto: 'Automatic', manual: 'Manual', clutch: 'Manual and clutch' }[car.mode]), change: (by) => { car.mode = cycle(['auto', 'manual', 'clutch'], car.mode, by); car.stalled = false; } },
       { label: 'Stability control', value: () => onOff(!car.dscOff), change: () => { car.dscOff = !car.dscOff; }, note: 'Off lets the car slide: for drifting' },
+      { label: 'Controller shaking', value: () => onOff(shaking), change: () => { shaking = !shaking; } }],
+    camera: () => [
       { label: 'Camera', value: () => { const n = cams.views[cams.id].note.replace('camera: ', ''); return n[0].toUpperCase() + n.slice(1); }, change: (by) => { cams.next(by); } },
       { label: 'Camera lens', value: () => (cams.lens === 'long' ? 'Long' : 'Classic'), change: () => { cams.lens = cams.lens === 'long' ? 'classic' : 'long'; } },
-      { label: 'Colours', value: () => GRADES[POST.grade].name.replace(/ \(.*/, ''), change: (by) => { POST.grade = (POST.grade + by + GRADES.length) % GRADES.length; } },
-      { label: 'Motion blur', value: () => ({ short: 'Short', long: 'Long', off: 'Off' }[POST.blur.mode]), change: (by) => setBlurMode(cycle(['off', 'short', 'long'], POST.blur.mode, by)) },
-      { label: 'Light shafts', value: () => onOff(POST.shafts.on), change: () => { POST.shafts.on = !POST.shafts.on; } },
-      { label: 'Picture quality', value: () => wantQ[0].toUpperCase() + wantQ.slice(1), change: (by) => { wantQ = cycle(ORDER, wantQ, by); }, note: wantQ === QNAME ? 'Lower it if the game does not run smoothly' : 'The game loads again when you leave this menu' },
-      { label: 'Sound', value: volume, change: (by) => { if (sound) sound.louder(by * 0.1); } },
       { label: 'Mini map', value: () => onOff(miniMap && miniMap.on), change: () => { if (miniMap) miniMap.toggle(); } },
-      { label: 'Controller shaking', value: () => onOff(shaking), change: () => { shaking = !shaking; } },
+      { label: 'Full screen', value: () => onOff(gameMode), change: () => { settings.set('full', !gameMode); setFull(!gameMode); }, note: fullNo ? 'The browser did not allow it. Try with the mouse or the Enter key' : 'Turned on here, it is on again next time' }],
+    picture: () => [
+      { label: 'Colours', value: () => { const n = GRADES[POST.grade].name.replace(/ \(.*/, ''); return n[0].toUpperCase() + n.slice(1); }, change: (by) => { POST.grade = (POST.grade + by + GRADES.length) % GRADES.length; } },
+      { label: 'Motion blur', value: () => ({ short: 'Short', long: 'Long', off: 'Off' }[POST.blur.mode]), change: (by) => setBlurMode(cycle(['off', 'short', 'long'], POST.blur.mode, by)) },
+      { label: 'Smoothing', value: () => onOff(POST.taa.on), change: () => { POST.taa.on = !POST.taa.on; if (post) post.cut(); }, note: 'Calms edges and fine patterns that flicker' },
+      { label: 'Light shafts', value: () => onOff(POST.shafts.on), change: () => { POST.shafts.on = !POST.shafts.on; } },
+      { label: 'Picture quality', value: () => wantQ[0].toUpperCase() + wantQ.slice(1), change: (by) => { wantQ = cycle(ORDER, wantQ, by); }, note: wantQ === QNAME ? 'Lower it if the game does not run smoothly' : 'The game loads again when you leave this menu' }],
+    sound: () => [
+      { label: 'Sound', value: () => onOff(sound && !sound.muted), change: () => { if (sound) sound.mute(); } },
+      { label: 'Volume', value: () => (sound ? `${Math.round(sound.volume * 100)}%` : ''), change: (by) => { if (sound) sound.louder(by * 0.1); } }],
+    car: () => [
+      { label: 'Wipers', value: () => WIPERS[carView.cabin.wiper], change: (by) => { carView.cabin.wiper = (carView.cabin.wiper + by + 4) % 4; } },
+      { label: 'Wash the windscreen', go: () => { menu.drive(); carSwitch('washer'); washFor = 0.8; }, note: 'Drives on, sprays and wipes' },
+      { label: 'Fog lamps', value: () => onOff(carView.cabin.fog), change: flip('fog') },
+      { label: 'Cabin light', value: () => onOff(carView.cabin.dome), change: flip('dome') },
+      { label: 'Windows', value: () => (carView.cabin.down ? 'Down' : 'Up'), change: flip('window') }],
+    checks: () => [
       { label: 'Frame rate and details', value: () => onOff(details), change: () => { details = !details; } },
+      { label: 'Test lap', go: () => { if (!bench) return; menu.drive(); cancelLaps(laps); lapResult = null; bench.toggle(); }, note: 'The car drives round once by itself and measures the game. Esc stops it' },
       { label: 'Copy the drive report', value: () => `${recorder.record.count} ${recorder.record.count === 1 ? 'freeze' : 'freezes'}`, go: () => showReport('The drive so far', 'Copy it and send it: every freeze with its place and cause.', recorder.text()), note: `Drawn by ${CHIP || 'a graphics chip the browser does not name'}${slowChip(CHIP) ? '. That is the slower chip of a laptop: in Windows, Settings, Display, Graphics, set this browser to High performance' : ''}` }],
   },
   on: {
-    pause() { releaseAll(); still = 14; if (sound && sound.ctx) sound.ctx.suspend(); hud(true); lapHud(0, true); rumble(padNow.pad, IDLE_SHAKE, 1, false); },
+    pause() { if (bench && bench.on) bench.toggle(); releaseAll(); still = 14; if (sound && sound.ctx) sound.ctx.suspend(); hud(true); lapHud(0, true); rumble(padNow.pad, IDLE_SHAKE, 1, false); },
     change() { still = 14; keepSettings(); },
     page(p) { showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: WORLD.garage ? WORLD.garage[1] + 180 - pose.yaw * 180 / Math.PI : 42, aside: 0.3, auto: ORBIT.turn, fit: { long: 2 * SPEC.bodyHalf.length + 0.2, wide: 2 * SPEC.bodyHalf.width, share: 0.46 } }) : p === 'photo' ? createOrbit() : null; orbitKeys.clear(); still = 14; if (post) post.cut(); },
     free(code) { if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
-    drive(was) { orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== QNAME) { chooseQuality(wantQ); location.reload(); } },
+    drive(was) { if (was === 'start' && settings.get('full') && !gameMode) setFull(true); orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== QNAME) { chooseQuality(wantQ); location.reload(); } },
   } });
 addEventListener('keydown', (e) => {                // before every other listener of the page: a key the menu took goes no further
+  woke = menu.state === 'start' && !DRIVE_KEYS.includes(e.code);
   if (menu.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden && menu.driving && !(bench && bench.on)) menu.open(); });
@@ -928,7 +942,8 @@ function oneFrame(now) {
   const wasDriving = menu.driving; menu.usePad(padNow.on); menu.padStep(padNow, dt);
   if (menu.paused) { pausedFrame(dt); requestAnimationFrame(frame); return; }
   if (padNow.lost && menu.driving) menu.open();                                          // the controller went away: wait for the player
-  if (wasDriving && menu.driving) for (const b of padNow.pressed) if (PAD_KEYS[b]) press(PAD_KEYS[b]);  // a button does what its key does
+  if (wasDriving && menu.driving) for (const b of padNow.pressed) { if (PAD_KEYS[b]) press(PAD_KEYS[b]); else if (PAD_SWITCHES[b]) carSwitch(PAD_SWITCHES[b]); }  // a button does what its key does, or works a switch of the car
+  if (washFor > 0 && (washFor -= dt) <= 0) carSwitch('washer', false);
   for (const [b, code] of Object.entries(PAD_HELD)) { const on = menu.driving && padNow.on && padNow.down[b]; if (on !== !!padHeld[b]) { padHeld[b] = on; key(on ? 'keydown' : 'keyup', code); } }
   keepSettings();
   acc += dt;
@@ -956,7 +971,7 @@ function oneFrame(now) {
     shakeHit = Math.max(shakeHit, trackState.hitWall || 0, trackState.hitSolid || 0);
     fxHit = Math.max(fxHit, trackState.hitWall || 0); fxSolid = Math.max(fxSolid, trackState.hitSolid || 0);
     if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'lap') lapDone();
-    input = { ...input, shiftUp: false, shiftDown: false, toggleMode: false, toggleDsc: false }; // presses count once
+    input = { ...input, shiftUp: false, shiftDown: false }; // presses count once
     acc -= PHYSICS_DT;
   }
   blend(poseA, capture(car, poseB), acc / PHYSICS_DT, pose);   // the car at this frame's exact moment
@@ -985,7 +1000,7 @@ function oneFrame(now) {
   if (bench) bench.frameEnd();
   requestAnimationFrame(frame);
 }
-// the benchmark lap (bench.js): L, or ?bench=1 to start it with the page
+// the benchmark lap (bench.js): from the menu (Settings, Checks), or ?bench=1 to start it with the page
 bench = SHOT || !post ? null : createBench({ renderer, scene, post, ssao, reflections, clouds, points: track.points, length: track.length,
   place(q, speed) {
     Object.assign(trackState, placeOnGrid(track, car, START_FINISH_AT - q.i));
