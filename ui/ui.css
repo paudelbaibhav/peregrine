@@ -103,7 +103,7 @@ svg .body { fill: #c8313a; } svg .pane { fill: #15191d; } svg .tyre { fill: #0c0
 @media (max-height: 640px) { #hello { bottom: 7vh; } #hello .how { margin-top: 12px; } }
 /* the big map (ui/bigmap.js): the picture lies under the menu's page */
 #bigmap { position: fixed; inset: 0; z-index: 1; width: 100vw; height: 100vh; }
-#menu.map { background: linear-gradient(90deg, rgba(12,15,18,.9) 0, rgba(12,15,18,.82) calc(7vw + 330px), rgba(12,15,18,0) calc(7vw + 520px)); }
+#menu.map { user-select: none; background: linear-gradient(90deg, rgba(12,15,18,.9) 0, rgba(12,15,18,.82) calc(7vw + 330px), rgba(12,15,18,0) calc(7vw + 520px)); }
 .side { position: absolute; left: 7vw; top: 50%; transform: translateY(-50%); width: 390px; max-width: 43vw; max-height: 94vh; overflow-y: auto; }
 .side h2 { margin: 0; font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: -.03em; } .side .where { margin: 8px 0 0; font-size: 16px; color: var(--soft); } .side h3 { margin: 26px 0 8px; font-size: 17px; font-weight: 700; color: var(--gold); }
 .side .rows { margin-left: -15px; } .side .place { justify-content: flex-start; gap: 13px; } .side .place > span:nth-child(2) { flex: 1; } .side small { margin-left: 10px; font-size: 14px; font-weight: 400; color: var(--soft); }

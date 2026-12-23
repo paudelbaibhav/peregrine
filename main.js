@@ -724,7 +724,7 @@ function drawFrame() {
   const seat = !orbit && (cams.inside || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
   if (reflections && !roadState) { if ((orbit || seat || cams.carSeen || third) && (warming || drawn % SCENE.car.paint === 0)) reflections.updateCar(!seat || third, warming); reflections.updateWater(camera); }
   carView.drawMirrors(camera, seat, !third);
-  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); try { sessionStorage.removeItem('peregrine.load'); } catch (e) { /* storage blocked */ } if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving) hello.show();
+  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); try { sessionStorage.removeItem('peregrine.load'); } catch (e) { /* storage blocked */ } if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving && backAt == null) hello.show();      // (not after another car or picture quality: you were driving already)
     ready = true;
     if (!SHOT) guard.driving();
     if (!SHOT && (recorder.before || START.fell)) showReport('Last time the game stopped by itself', `${!START.fell ? '' : START.fell.from === START.fell.to ? 'It was on its lightest setting already: close other programs and browser tabs before you drive. ' : `So it starts on ${levelName(START.fell.to)} now, which asks much less of this computer. `}Copy the report and send it: it says where and what was going on.`, recorder.before ? reportText(recorder.before) : `stopped while loading on ${START.fell.from}, ${CHIP}`,
@@ -948,7 +948,7 @@ menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or
   } });
 let fullAsked = false;
 addEventListener('keydown', (e) => {                // before every other listener of the page: a key the menu took goes no further
-  if (!ready) return; if (!fullAsked) { fullAsked = true; if (settings.get('full') && !gameMode && e.code !== 'Escape') setFull(true); }      // (full screen as it was left: a browser allows it only with a key or a click)
+  if (!ready) return; if (!fullAsked && e.code !== 'Escape') { fullAsked = true; if (settings.get('full') && !gameMode) setFull(true); }      // (full screen as it was left: a browser allows it only with a key or a click)
   if (!menu.driving && !gameMode && (e.ctrlKey || e.metaKey || e.altKey)) return e.stopImmediatePropagation();      // (Ctrl+R in a menu is the browser's)
   if (menu.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); if (sound && !sound.ctx) sound.wake(); }      // (the first key may start the sound: browsers allow none before it)
 }, true);
