@@ -571,3 +571,17 @@ model that is really in the game, triangle by triangle, for every car in the lis
 543. **A frame limit holds a steady 30** on a weak chip and lets go where there is room; the lighter levels never draw more points than they may
 544. **What the car drives on or hits never reads the picture quality**, and every trunk and stone within its reach is drawn at every level (`tools/measure/solid.mjs`)
 545. **Every small picture is there** and has its big one; Lite's stay under 20 MB
+
+## The co-driver (test/codriver.mjs), Dec 23 2026 (picked from what Simulation still missed)
+560. **Every corner has its call**, the same way round as the sign beside the road, hairpin for hairpin
+561. **Every word any track can need is recorded**, short, with its licence written down
+562. **Every corner is called on every lap**, by a slow, a middling and a fast driver
+563. **No call is late**: the words are over before a hard driver has to brake, half a second to spare
+564. **The faster the car, the earlier the call**
+565. **After R the corner ahead is called again**; without it each is said once
+566. **Standing still or the wrong way round it keeps quiet**
+567. **The next lap has all its calls again**
+568. **While it says nothing the game sounds the same**, to the last bit
+569. **The car leads**: pulling, the voice is quieter than the car; at idle it does not shout
+570. **Off is off at once**, a word nobody recorded is left out, two recordings of one word take turns
+571. **In the page** it loads at the first key, speaks in a drive, not in a replay, and remembers that it was switched off

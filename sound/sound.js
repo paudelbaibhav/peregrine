@@ -3,6 +3,7 @@
 // you drive (SOUND_NOTES.md), only the crash is recorded (files/crash/). A car's own voice is its file's `sound`.
 import { makePlaces, makeHearing, hearStep, hear } from './signals.js';
 import { makeAround } from './around.js';
+import { createCoDriver } from '../codriver.js';
 
 const KEY = 'peregrine.sound';
 // a car's voice: its own `sound`, with the revs its physics runs to
@@ -11,9 +12,9 @@ export const voiceOf = (spec) => ({ idle: spec.idleRpm, redline: spec.redline, .
 export function createSound({ car, spec, track, state, way = null, land = {}, world, note = () => {}, params = new URLSearchParams() }) {
   const places = makePlaces(track, way), around = makeAround(track, way, land), ears = makeHearing(spec), voice = { ...voiceOf(spec), seed: Math.floor(Math.random() * 1e6) };      // (seed: other birds, other voices, every time you play)
   if (params.get('rumble') === 'on' && voice.rumble) voice.cylinders = voice.cylinders.map((c, i) => ({ ...c, pipe: voice.rumble[i] }));
-  let volume = 0.9, muted = false;
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { volume = Math.max(0, Math.min(1, +s.volume)); muted = !!s.muted; } } catch (e) { /* storage blocked */ }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ volume, muted })); } catch (e) { /* storage blocked */ } };
+  let volume = 0.9, muted = false, talk = true, mate = null;             // (talk: the co-driver speaks; mate: which words, and when, codriver.js)
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { volume = Math.max(0, Math.min(1, +s.volume)); muted = !!s.muted; talk = s.coDriver !== false; } } catch (e) { /* storage blocked */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ volume, muted, coDriver: talk })); } catch (e) { /* storage blocked */ } };
   let ctx = null, node = null, tried = false;
 
   async function begin() {
@@ -29,32 +30,49 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
       // standing still, the starter turns the engine over first; already moving, it simply runs
       node.port.postMessage({ volume: volume * volume, on: muted ? 0 : 1, rpm: car.rpm, events: [{ type: Math.abs(car.vx) < 1 ? 'start' : 'running' }] });
       if (ctx.state === 'suspended') await ctx.resume();
-      tapes();
+      tapes().then(calls);
     } catch (err) { console.warn('No sound:', err); note(`no sound: ${err.message || err}`); }
   }
   // the real recordings (sound/files/list.json): the crash's, { "slot": "crash", "as": "heavy", "file": "crash/heavy1.wav" }, and a place's, if there is one, { "slot": "forest", "file": "forest.ogg", "gain": 1 }
   async function tapes() {
     let list = []; try { const r = await fetch(new URL('./files/list.json', import.meta.url)); if (r.ok) list = await r.json(); } catch (e) { /* none */ }
-    const one = async (t) => { try {
+    await Promise.all(list.map(one));
+  }
+  // the co-driver's recordings: a folder with a voice.json in it (SOUND_NOTES.md: how to put in your own)
+  async function calls() {
+    try {
+      const dir = './files/codriver/', r = await fetch(new URL(dir + 'voice.json', import.meta.url)); if (!r.ok) return; const V = await r.json(), long = {};
+      await Promise.all(Object.entries(V.clips).flatMap(([as, files]) => files.map(async (f) => { const s = await one({ slot: 'codriver', as, file: 'codriver/' + f }); if (s) long[as] = Math.max(long[as] || 0, s); })));
+      if (Object.keys(long).length) mate = createCoDriver(track, long);
+    } catch (e) { console.warn('no co-driver:', e.message || e); }
+  }
+  // -> how long it is (s)
+  async function one(t) { try {
       const r = await fetch(new URL('./files/' + t.file, import.meta.url)); if (!r.ok) throw new Error(`not found (${r.status})`);
       const b = await ctx.decodeAudioData(await r.arrayBuffer()), data = Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => b.getChannelData(c).slice());
       if (node) node.port.postMessage({ events: [{ type: 'tape', slot: t.slot, as: t.as, gain: t.gain ?? 1, rate: b.sampleRate, data }] }, data.map((d) => d.buffer));
-    } catch (e) { console.warn(`sound file ${t.file}:`, e.message || e); } };   // (the made sound carries on without it)
-    await Promise.all(list.map(one));
-  }
+      return b.duration;
+    } catch (e) { console.warn(`sound file ${t.file}:`, e.message || e); return 0; } }   // (the made sound carries on without it)
   for (const e of ['keydown', 'pointerdown', 'touchstart']) addEventListener(e, begin, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
 
   return {
     step(dt) { hearStep(ears, car, state, dt); },                       // after each physics step
     frame(input, dt) {                                                  // once a picture
-      const p = hear(ears, car, state, input || {}, { track, places, around, ...world() }, Math.max(1e-3, dt));
+      const env = world(), p = hear(ears, car, state, input || {}, { track, places, around, ...env }, Math.max(1e-3, dt));
       if (!node) return;
+      // the co-driver: only in a drive of your own, not on the lap that measures the game nor while you watch one again
+      if (mate && talk && !env.onRails && !env.watching && state.loc) {
+        const c = Math.cos(car.yaw), s = Math.sin(car.yaw), words = mate.step(state.loc.s, (car.vx * c - car.vy * s) * state.loc.tx + (car.vx * s + car.vy * c) * state.loc.ty, dt);
+        if (words) (p.events ||= []).push({ type: 'say', words });
+      }
       p.volume = volume * volume; p.on = muted ? 0 : 1;
       node.port.postMessage(p);
     },
     louder(by) { volume = Math.max(0, Math.min(1, Math.round((volume + by) * 10) / 10)); if (by > 0) muted = false; save(); note(`sound ${Math.round(volume * 100)}%${muted ? ' (off)' : ''}`); },
     mute() { muted = !muted; save(); note(muted ? 'sound off' : `sound on, ${Math.round(volume * 100)}%`); },
+    // the co-driver on or off (Settings, Sound)
+    get coDriver() { return talk; }, set coDriver(on) { talk = !!on; if (mate) mate.hush(); if (!talk && node) node.port.postMessage({ events: [{ type: 'hush' }] }); save(); },
     ears, get ctx() { return ctx; }, get muted() { return muted; }, get volume() { return volume; },
   };
 }

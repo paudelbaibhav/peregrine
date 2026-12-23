@@ -847,7 +847,8 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
       { label: 'Frame limit', value: () => (limit === 'auto' ? `Auto (${pacer.st.fps || 'none'})` : limit === 'off' ? 'Off' : limit), change: (by) => { limit = cycle(['auto', '30', '60', 'off'], limit, by); pacer.set(limitOf(limit)); }, note: '30 leaves a small computer time for everything else' }],
     sound: () => [
       { label: 'Sound', value: () => onOff(sound && !sound.muted), change: () => { if (sound) sound.mute(); } },
-      { label: 'Volume', value: () => (sound ? `${Math.round(sound.volume * 100)}%` : ''), change: (by) => { if (sound) sound.louder(by * 0.1); } }],
+      { label: 'Volume', value: () => (sound ? `${Math.round(sound.volume * 100)}%` : ''), change: (by) => { if (sound) sound.louder(by * 0.1); } },
+      { label: 'Co-driver', value: () => onOff(sound && sound.coDriver), change: () => { if (sound) sound.coDriver = !sound.coDriver; }, note: 'Calls every corner before you get there' }],
     car: () => [
       { label: 'Wipers', value: () => WIPERS[carView.cabin.wiper], change: (by) => { carView.cabin.wiper = (carView.cabin.wiper + by + 4) % 4; } },
       { label: 'Wash the windscreen', go: () => { menu.drive(); carSwitch('washer'); washFor = 0.8; }, note: 'Drives on, sprays and wipes' },
