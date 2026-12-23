@@ -25,7 +25,7 @@ export const LIST = [
     ['Wipers', 'in Settings', 'down on the cross'],
   ]],
   ['The game', [
-    ['Pause and settings', 'Esc', 'menu button'],
-    ['Timed lap, start and end', 'Esc, then Timed lap', 'menu button, then Timed lap'],
+    ['Pause, settings, garage, main menu', 'Esc', 'menu button'],
+    ['In a menu: choose, go back', 'Enter, Esc', 'A, B'],
   ]],
 ];

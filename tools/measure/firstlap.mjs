@@ -18,7 +18,7 @@ const el = (id) => document.getElementById(id), kmh = () => Math.hypot(g.car.vx,
 const place = (s, v = 0) => { const i = ((Math.round(s) % g.track.points.length) + g.track.points.length) % g.track.points.length; Object.assign(g.trackState, g.placeOnGrid(g.track, g.car, g.START_FINISH_AT - i)); g.car.vx = v; g.capture(g.car, g.poseA); g.capture(g.car, g.poseB); g.capture(g.car, g.pose); };
 
 const FPS = 20, MAX = { shaders: 0, mb: 8, ms: 250 }, gl = g.renderer.getContext(), S = gl.S, L = g.track.length, where = (s) => placeAt(s, L); const { placeAt } = await import('../../bench.js');
-run(8); tap('KeyW'); run(90); while (g.laps.mode) run(); const bad = [], sums = [];
+run(8); g.menu.drive(); tap('KeyW'); run(90); while (g.laps.mode) run(); const bad = [], sums = [];
 for (let lap = 1; lap <= 2; lap++) {
   const mem = () => [...S.tex].reduce((a, t) => a + (t.bytes || 0), 0) / 1048576 + [...S.buf].reduce((a, x) => a + (x.bytes || 0), 0) / 1048576;
   let worst = 0, sent = 0, built = 0; const heap0 = (G.gc && G.gc(), process.memoryUsage().heapUsed), m0 = mem(), n = Math.round(L / (28 / FPS));
