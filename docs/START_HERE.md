@@ -1,0 +1,149 @@
+# Start here
+
+For anyone, a person or a new build agent, who has never seen this game and has no chat, notes or memory of it. Everything you need is in this repository.
+Written December 23, 2026. **Not tried yet:** nobody has built a world from this page alone. Where you have to guess, write the answer in here.
+
+## 1. The first message to paste into a new chat
+
+> You take over my browser driving game Peregrine. Repository: https://github.com/paudelbaibhav/peregrine (I'll give you access). Read `docs/START_HERE.md` on the
+> branch `claude/project-thread-zerpox` from top to bottom, then `docs/UPGRADE_MAP.md`, before you do anything. The version I play is on `claude/crash-damage`.
+> First do section 7, "What is open". Tell me what you find in a few plain sentences, and what I have to do myself, if anything. After that I give you short wishes, and you
+> build each one complete, as section 4 says. I drive it and tell you the bugs.
+
+The new account needs its own access to the repository (GitHub, read and write). Without it nothing here can be fetched or pushed.
+
+## 2. What it is, and which branch is which
+
+A car, the **Sabre WRS**, on a 4,450 m loop near Bhaktapur in Nepal, late November, 2:15 in the afternoon: brick city, gate and market, jungle, a river to drive through, a climb, a summit with the
+Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no build step, no install to play**; own physics at 240 steps a second; all sound made in code.
+
+| Branch | What it holds |
+|---|---|
+| `claude/crash-damage` | **The final playable version**: everything below, plus crash damage (`DAMAGE_NOTES.md` there). Susheel plays this one. Never force-push it |
+| `claude/project-thread-zerpox` | The same game without crash damage, and this page. Work is joined here |
+| `main` | Old. Don't build on it |
+
+Finished: the world, the car inside and out, driver, sound, trees, houses, water, sky, six cameras, menu, garage, timed lap, three setups. A second car (MX-5) exists as physics only, to test with.
+
+**Play it** (Windows, PowerShell, in the game's folder; Chrome, Edge or Brave):
+```
+git fetch origin
+git switch claude/crash-damage
+git pull
+python -m http.server 8000
+```
+Open http://localhost:8000 and press Ctrl+F5 once. Any key drives, Esc is the menu with every key in it, L drives a lap that measures the game and gives a text to paste.
+
+## 3. An empty machine
+
+The whole repository is 2.6 GB because of raw 4K pictures. The game itself is about 370 MB:
+```
+git clone --filter=blob:none --no-checkout https://github.com/paudelbaibhav/peregrine && cd peregrine
+git sparse-checkout set --no-cone '/*' '!/4k/' '!/mauntaains/' '!/kaggle/'
+git switch claude/project-thread-zerpox
+```
+- **Tests and measuring:** Node 22 and Python 3 with Pillow. Nothing else. 16 GB of memory; run one heavy tool at a time.
+- **Real pictures without a graphics card:** `mkdir ../glenv && cd ../glenv && npm i gl@9.0.0-rc.10 @napi-rs/canvas`, and `xvfb`. Then `GLENV=<that folder>` as in `docs/recipe/PASSES.md`. About 5 seconds a frame.
+- **Making new land, trees, houses, a driver:** `python3 -m pip install bpy==5.3.1 numpy scipy pillow meshoptimizer opencv-python-headless tifffile imagecodecs`. Ask Susheel before installing anything on their own computer.
+- **Pictures and height files from Poly Haven, Copernicus and the like** may refuse a cloud machine. Then give Susheel one short list with exact names to download; the raw sets already there are in `4k/` (`git sparse-checkout add 4k`).
+
+## 4. From a short wish to a finished thing
+
+Susheel says what it is and how it should look, often in one line. The rest is yours: sound, light, small life, effects, speed and testing come **in the first delivery**, never as "later".
+"I ask you a request. It's on 0%, and then when I got to play the game, it's 100%."
+
+1. **Read the wish.** Take the last word where it changes halfway. A local word (like "khalto", a deep ditch) is worth looking up.
+2. **Ask at most one round**, only what changes the result and isn't said. Otherwise take the default in brackets and say so.
+   - *World:* which real place, season and hour (a real place of the same kind; a clear afternoon)? What does the lap pass through, in order (three kinds of land, one long view)? One showpiece (water, a view or a street)?
+   - *Route:* where does it start, what does it pass, longer or tighter than the first (4 to 5 km, 15 to 20 turns)?
+   - *Car:* which real car is it like, and what is it called in the game? **Never a real maker's name, badge or logo.** Which colour, which character (grip or slide)?
+3. **Research and one page of plan** before any code: every stretch with what stops the car, the middle ground and the showpiece; five details that make each thing read as real, five that would give it away.
+4. **Build in the order of `docs/recipe/PASSES.md`**: each pass there has its goal, what worked, the commands, its tests, and what comes by itself. World and route: passes 2 to 12, then 17 to 21. Car: 13 to 18, then 20 and 21.
+5. **Look while you build**, from the driving camera and moving. Not one long check at the end, and never a push nobody has looked at.
+6. **Section 6, every line.** Then hand over: what is new, the commands to copy, what to look at, what you could not test.
+
+Short guides for the files themselves: [NEW_WORLD](NEW_WORLD.md), [NEW_CAR](NEW_CAR.md), [NEW_SETUP](NEW_SETUP.md). The bar, the budgets and what to reuse: [UPGRADE_MAP](UPGRADE_MAP.md). A track stage by stage: [TRACK_GUIDE](TRACK_GUIDE.md).
+
+| | Comes by itself | You give it in a file | You make it new |
+|---|---|---|---|
+| **World** | physics, road paint, edges by the shape of the land, grass, seven trees, farms, wind, birds, leaves, sky, clouds, sun, haze, world sound, effects, menu, laps, cameras | `worlds/<name>/world.js`: place, hour, layout, heights, sections, set pieces, river, jungle, garage spot | the land, the river's current, far mountains; other buildings, plants, birds or shop signs than Nepal's need new models and code (PASSES 22) |
+| **Route** | the same, and place, hour and pictures | a second world folder: **the code has no "second route in the same world"**, one world is one lap | its own land; its city comes out different |
+| **Car** | gears, grip, crashes, sound of a plain four-cylinder, dirt, wet, six views, garage figures | `cars/<name>.js` with a source for every number, a line in `cars/index.js` | body and cabin (about a day), a driver for its cabin, its damage list and inner parts (`cars/<name>_damage.js`, `DAMAGE_NOTES.md` on `claude/crash-damage`) |
+
+**Three traps.** Baking land for a new world with `tools/build_terrain.py` as it stands overwrites the first world's land (way round: PASSES 3). The big test suite only looks at the first world; a new one has `tools/worlds/check_world.mjs` and your eyes.
+The lever, dials, mirrors, lamps and the words on the centre screen are still the Sabre's own numbers in `carlive.js` and `carview.js`: move them into the car's file with the second car.
+
+## 5. Susheel's taste
+
+Use they. Every ask and what became of it: [recipe/REQUESTS](recipe/REQUESTS.md). The short of it:
+
+- **The yardstick is the brick city**: dense, worn, no two alike. Loved too: the waterfall, the river's current, small houses along the mountain road, the big near peaks, the soft film colours, the long lens. Don't restyle what is finished.
+- **Something real stands wherever the car is stopped.** Invisible walls were the most repeated fault; a far slope counts as one.
+- **Nothing straight, square, pointed or repeated** that nature or old hands would not make. Small filler walls need the same age and thickness as the houses.
+- **Natural, never a loop**: random waits, one wind. But it must be *seen* from the driving camera: leaves and birds were once in the game and nobody noticed them.
+- **The car leads the sound.** The world is quiet, rare and local.
+- **Water:** splashes yes; pulling, slipping or black, straight-edged sheets no.
+- **Turned down, don't bring back:** racing banners as edges, rolling boulders and rock slides, the drowned bridge, stones in front of the jungle, dark slopes, loud wind and leaves everywhere, starting a lap with Enter, a lap result that stays, a paint reflection that moves in steps, made-up physics or hidden drift help.
+- **Later, not asked for yet:** custom paint, repair, several players, missions, people, traffic, night, rain. Which second car or world: not picked.
+- **How they work:** short messages, voice walks along the lap, photos of the screen. Plain words back, no file names, one question at most. Complete commands to copy. They want to drive, not to check.
+
+## 6. Checks before a build is handed over
+
+All of `UPGRADE_MAP.md` section 2, and these, each from a fault Susheel met while driving with every test green:
+
+| Fault | The check |
+|---|---|
+| The game froze at the city gate | `node --expose-gc tools/measure/firstlap.mjs low` and `high`: two laps in order, nothing built, at most 8 MB sent in a frame |
+| It stopped at the water and the first climb | the same, and no memory gained on lap two; `node --expose-gc tools/measure/stalls.mjs low` for the cause. The game now writes down a freeze or a lost graphics card itself (`recorder.js`) |
+| The bumper camera sat inside the new nose | `node test/carviews.mjs`, and a picture of all six views, after **any** change to a body |
+| Four wipers instead of two | a picture from the seat and from the front, wipers at rest and moving |
+| World sounds drowned the car | `node test/soundmix.mjs` and `node tools/sound/layers.mjs`: the engine 12 dB over the rest while pulling. Judge the whole mix, not each sound |
+| A crash rubbed but didn't bang | `node tools/sound/crash.mjs`: one clear bang, louder with the hit |
+| Thin walls that looked new | `node test/citywalls.mjs`, and look at every small filler piece beside the houses |
+| The paint's reflection moved in steps | `node test/carworld.mjs`: it moves in every frame |
+| See-through hills on Windows | at most 16 pictures in one material on every level: `play.mjs` checks it |
+| Stopped by nothing | `node test/edges.mjs`, and drive along both sides from the seat |
+
+## 7. What is open
+
+**Tested on December 23.** On `claude/project-thread-zerpox` (`60c184d`): all tests, Sabre 623 and MX-5 618, none failed; `firstlap` clean on Low and High; `play.mjs` 26 of 26 on all four levels.
+On `claude/crash-damage` (`f404f8f`): all tests with both cars and the freeze test pass, as its builder reports; the hardest crash holds one frame for 13.4 ms, the limit is 13.
+
+**Still to run on `claude/crash-damage`** (about 25 minutes, one after the other):
+```
+git switch claude/crash-damage && git pull
+for q in low medium high ultra; do node tools/measure/play.mjs $q; done
+for q in low high; do node --expose-gc tools/measure/firstlap.mjs $q; done
+for q in low medium ultra; do node --expose-gc tools/measure/crash.mjs $q; done
+node --expose-gc tools/measure/measure.mjs high lap          # at most 1,300 draws; triangles as in UPGRADE_MAP
+node test/all.mjs cars/sabre_wrs.js && node test/all.mjs cars/mx5_nd2.js
+```
+A sound test (398) and the crash timing measure real time: run them alone before you believe a failure.
+
+**Then join the two:** on `claude/project-thread-zerpox`, `git merge origin/claude/crash-damage`, run the tests again, push. This page exists only on `claude/project-thread-zerpox` until then.
+
+**Only a drive on Susheel's laptop can show:** frames a second (no measured lap has ever come back), whether the freezes and the stop at the water are really gone, the feel, the sound mix, a controller, a real Windows graphics card. Ask them to drive the city gate, the river and the
+first climb, crash hard once, press R, and then press L and paste the text.
+
+**Never settled:** the pond is hard to see from the climb; the car once went black at the city's end (a likely cause is guarded, never confirmed).
+
+## 8. What this can't promise
+
+- A new world will not be perfect from one line. This one took three long days and about seventy corrections. The recipe saves the methods and the mistakes, not the driving.
+- A second world, a second route and a second full car have never been finished with it. Another country's houses, plants and birds, a desert, a coast or a lake need new parts first.
+- Lost and not in the repository: the photo collection for the city, the source of the carved window lattice, the source list behind the car's numbers, and the program that compared the car with photos. The finished results are all here.
+
+## 9. Where things are
+
+| | |
+|---|---|
+| Worlds, cars, setups | `worlds/`, `cars/`, `cars/setups/`; picked by `world.js`, `car.js`; in the address `?world= ?car= ?setup=` |
+| Start of everything | `index.html`, `main.js`; each system in a file of its own name |
+| Physics | `physics.js`, `track.js`, `ride.js`, `crash.js`; every case in `PHYSICS_CHECKLIST.md` |
+| Why things are as they are | `*_NOTES.md`; older parts are history: where a number differs, the code is right |
+| Tests | `test/`, all of them: `node test/all.mjs cars/<car>.js` (4 minutes) |
+| Measuring and looking | `tools/measure/`, `tools/headless/` |
+| Makers | `tools/edges`, `water`, `far`, `fill`, `houses`, `road`, `vegetation`, `car_sabre2`, `driver`, `sound`, `worlds` |
+| What exists, what could come | `docs/OUTLINE.md`, `docs/ROADMAP.md` |
+
+**Rules for working here:** a branch that starts with `claude/`, never `main`; one owner for each file when several work at once; fetch and rebase before a push; nothing half finished on a branch that is being played; no passwords, private details or real makers' names in the repository.

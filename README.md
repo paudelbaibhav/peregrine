@@ -3,6 +3,8 @@
 A browser driving game: the Sabre WRS on a 4.45 km loop near Bhaktapur on a late-November afternoon. It runs from a brick-paved
 city through a jungle, across a river and over a mountain road, with the real Himalaya in the distance.
 
+**New here? Read [docs/START_HERE.md](docs/START_HERE.md) first: it needs nothing but this repository.**
+
 **Working on it? Start with [docs/UPGRADE_MAP.md](docs/UPGRADE_MAP.md)**: the one path from an idea to finished for anything new, the bar it
 must meet, what to reuse and the mistakes already paid for. Then `docs/HANDOVER.md`. What exists: `docs/OUTLINE.md`. What's
 left: `docs/ROADMAP.md`. A whole new track: `docs/TRACK_GUIDE.md`.
