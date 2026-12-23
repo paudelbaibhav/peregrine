@@ -24,6 +24,7 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 | `claude/project-thread-mqncxt` | **Version 1, locked Dec 23: the final playable version** and this page. Everything below, crash damage, the new crash sound and the driver's hands. Susheel plays this one. Work is joined here. Never force-push it |
 | `claude/low-end-7al8kl` | From version 1 (`2121b6f`), Dec 23: a fifth picture quality for weak laptops, and the game chooses the quality by itself ([LOW_END](LOW_END.md)). Joined into `claude/simulation-mode-1ib82v` |
 | `claude/ghost-and-runs-3z7r3s` | **The newest, to build on (Dec 23): Simulation with everything.** Version 1, the light level, only driving keys, the start screens and the garage, the ghost, Start again, City, River and Mountain with medals, the co-driver and the replay (section 7). **A candidate:** Susheel drives it first and says whether it is locked |
+| `claude/game-mode-kwcfje` | The row above and **Race**: Career, Free play, with the racing helper ([RACE_NOTES](../RACE_NOTES.md)). Simulation in it is the same to the last bit. Susheel drives it to judge how the car handles |
 | `claude/simulation-mode-1ib82v` | After version 1: the light level, only driving keys, the start screens and the garage. Joined into the row above |
 | `claude/codriver-and-replay-uavxdv` | From that: the co-driver's voice and the replay. Joined into the first of these |
 | `claude/crash-damage`, `claude/crash-sound-aq4e7i`, `claude/driver-hands-pw0oo8` | The three parts joined into it. History: don't build on them |
