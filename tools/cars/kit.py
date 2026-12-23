@@ -37,7 +37,7 @@ GAP = .0045
 class Cut:
     """A skin cut into named pieces (left half)."""
     def __init__(s, cell=.026, deg=8):
-        import hashlib, pickle, tempfile; key = hashlib.md5((repr((cell, deg)) + getattr(B, "HASH", "") + open(B.__file__).read() + open(__file__).read().split('class Cut')[1].split('def __getitem__')[0]).encode()).hexdigest(); store = os.path.join(tempfile.gettempdir(), f'cut_{key}.pkl')       # (kept for the next run while the body stays as it is)
+        import hashlib, pickle, tempfile; key = hashlib.md5((repr((cell, deg)) + getattr(B, "HASH", "") + open(B.__file__).read() + open(__file__).read()).encode()).hexdigest(); store = os.path.join(tempfile.gettempdir(), f'cut_{key}.pkl')       # (kept for the next run while the body stays as it is)
         if os.path.exists(store): s.tag, s.m = pickle.load(open(store, 'rb')); return
         F = B.skin; s.tag = {'BODY': 1, 'SEAM': 91}; m = s.m = nets(F, *B.BOX, cell, half=True); refine(m, F, deg=deg, tiny=.007, rounds=3)
         for C, levels, where in B.LINES:
@@ -48,7 +48,7 @@ class Cut:
             cut(m, C, F, 0, where=lambda q, C=C: C(q) < .12); tag_inside(m, C, num(n), [num(a) for a in among])
         for n, C, among in B.SEAMS:
             w = lambda q, C=C: np.abs(C(q)) < .12; sel = [num(a) for a in among]; cut(m, C, F, GAP / 2, where=w); cut(m, C, F, -GAP / 2, where=w); c = C(m.P[m.T].mean(1)); own = np.isin(m.tag, sel); m.tag[own & (c < GAP / 2)] = 91; m.tag[own & (c < -GAP / 2)] = num(n)
-        m.N = normals(F, m.P); s.m = thin(m, H.ERR); pickle.dump((s.tag, s.m), open(store, 'wb'))
+        m.N = normals(F, m.P); s.m = shiny(m, H.ERR, deg=getattr(B, 'SHINE', 1.0)); pickle.dump((s.tag, s.m), open(store, 'wb'))
     def __getitem__(s, names): return s.m.pick(np.isin(s.m.tag, [s.tag[n] for n in ([names] if isinstance(names, str) else names)]))
 
 
@@ -143,9 +143,13 @@ def wells(book, floor=.150):
     """Behind each wheel: a round tub, closed on the inside."""
     tubs = []
     for ax_, r, R in B.ARCHES:
-        R = R + .004; t = turn([(R, 0), (R, .10), (R, .19), (R, .25), (R, .29), (R, .33), (R, .36), (R, .39)], (ax_, .535, r), (0, 1, 0), 40, 60)
+        R = R + .004; t = turn([(R, 0), (R, .10), (R, .19), (R, .25), (R, .29), (R, .33), (R, .36), (R, .39), (R, .42), (R, .45), (R, .48), (R, .52)], (ax_, .535, r), (0, 1, 0), 40, 60)
         if (t.N[:, 2] * (t.P[:, 2] - r)).sum() + (t.N[:, 0] * (t.P[:, 0] - ax_)).sum() > 0: t.N, t.T = -t.N, t.T[:, ::-1]
-        t = t.pick(t.P[t.T].mean(1)[:, 2] > floor); w = facing(turn([(0, 0), (R, 0)], (ax_, .537, r), (0, 1, 0), 40), (0, 1, 0)); w = w.pick(w.P[w.T].mean(1)[:, 2] > floor - .05); w.P[:, 2] = np.maximum(w.P[:, 2], floor - .002); tubs += [q.pick((B.skin(q.P) < -.004)[q.T].all(1)) for q in (t, w)]
+        t = t.pick(t.P[t.T].mean(1)[:, 2] > floor); w = facing(turn([(0, 0), (R, 0)], (ax_, .537, r), (0, 1, 0), 40), (0, 1, 0)); w = w.pick(w.P[w.T].mean(1)[:, 2] > floor - .05); w.P[:, 2] = np.maximum(w.P[:, 2], floor - .002); 
+        for q in (t, w):          # out to the skin itself, 4 mm behind it: what reaches further is drawn in along y, so that no slot is left between the tub and the arch
+            f = B.skin(q.P); far = f > -.004; lo, hi = np.full(len(q.P), .535), q.P[:, 1].copy(); at = q.P.copy(); at[:, 1] = lo; ok = B.skin(at) < -.004
+            for _ in range(22): at[:, 1] = (lo + hi) / 2; in_ = B.skin(at) < -.004; lo, hi = np.where(in_, at[:, 1], lo), np.where(in_, hi, at[:, 1])
+            q.P[far & ok, 1] = lo[far & ok]; q = q.pick(((f < -.004) | ok)[q.T].all(1)); e = q.P[q.T]; tubs.append(q.pick(np.linalg.norm(np.cross(e[:, 1] - e[:, 0], e[:, 2] - e[:, 0]), axis=1) > 1e-9))
     book.add('Sabre_WheelWells', both(join(tubs)), 'Sabre_Liner')
 
 

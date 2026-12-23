@@ -18,6 +18,7 @@ def view(a):
     col = np.tile(np.array(B.D['sketch'] if 'sketch' in B.D else (205, 180, 60), float), (len(i), 1)); tag = np.array(['BODY'] * len(i), object)
     for nm, C, among in B.REGIONS: m = np.isin(tag, among) & (C(Q) < 0); tag[m] = nm; col[m] = colour(nm)
     for nm, C, among in B.SEAMS: v = C(Q); on = np.isin(tag, among); g = np.linalg.norm(np.stack([C(Q + e) - C(Q - e) for e in np.eye(3) * .002], 1) / .004, axis=1); col[on & (np.abs(v) < s * .75 * np.maximum(g, .3))] = (20, 20, 20); tag[on & (v < 0)] = nm
+    for e in B.D.get('stripes', ()): on = np.isin(tag, ['BODY', 'HOOD', 'LID', 'BUMP_F', 'BUMP_R', 'DOOR_F']) & (B.stripe(e)(Q) < 0) & (col.max(1) > 25); col[on] = B.D.get('sketch2', (28, 28, 32))
     L = np.array([.35, .45, .82]); L = L / np.linalg.norm(L); rf = d - 2 * (n @ d)[:, None] * n; sh = .42 + .5 * np.clip(n @ L, 0, 1) + .12 * np.clip(n[:, 2], -1, 1); stripe = .5 + .5 * np.tanh(np.sin(np.degrees(np.arcsin(np.clip(rf[:, 2], -1, 1))) / 6.0) * 4); I[i] = np.clip(col * (sh + .10 * (stripe - .5))[:, None], 0, 255)
     # the wheels, as plain rings
     for ax_, tr, R in ((B.AX, B.TRACK_F, B.R_F), (-B.AX, B.TRACK_R, B.R_R)):
@@ -25,9 +26,9 @@ def view(a):
     return np.uint8(I.reshape(H, W, 3))
 VIEWS = dict(side=(90, 0, (0, 0, .62), 4.9, 980, 300), front=(0, 0, (0, 0, .62), 2.3, 460, 300), rear=(180, 0, (0, 0, .62), 2.3, 460, 300), top=(90, 89.9, (0, 0, .6), 4.9, 980, 420), fq=(38, 14, (0, 0, .55), 4.6, 920, 420), rq=(142, 16, (0, 0, .55), 4.6, 920, 420))
 if __name__ == '__main__':
-    t = time.time(); nm = sys.argv[1]; out = next((a for a in sys.argv[2:] if a.endswith('.png')), '/tmp/sketch.png'); vs = next((a for a in sys.argv[2:] if not a.endswith('.png')), 'side,front,rear,top,fq,rq').split(',')
+    t = time.time(); nm = sys.argv[1]; out = next((a for a in sys.argv[2:] if a.endswith('.png')), '/tmp/sketch.png'); vs = next((a for a in sys.argv[2:] if not a.endswith('.png')), 'side,front,fq,rq').split(',')
     with ProcessPoolExecutor(4) as ex: I = dict(zip(vs, ex.map(view, [(nm, *VIEWS[v]) for v in vs])))
-    rows = [r for r in ([v for v in g if v in I] for g in (('side', 'front'), ('top', 'rear'), ('fq', 'rq'))) if r]; W = max(sum(I[v].shape[1] for v in r) for r in rows); H = sum(max(I[v].shape[0] for v in r) for r in rows); Z = np.full((H, W, 3), 226, np.uint8); y = 0
+    rows = [r for r in ([v for v in g if v in I] for g in (('side', 'front', 'rear'), ('fq', 'rq'), ('top',))) if r]; W = max(sum(I[v].shape[1] for v in r) for r in rows); H = sum(max(I[v].shape[0] for v in r) for r in rows); Z = np.full((H, W, 3), 226, np.uint8); y = 0
     for r in rows:
         x = 0
         for v in r: h, w = I[v].shape[:2]; Z[y:y + h, x:x + w] = I[v]; x += w

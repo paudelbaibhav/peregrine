@@ -17,6 +17,10 @@ really drawn against the car's own file. The rest needs eyes and ears, and is be
 | Its lamps light the world from where they are | The numbers were the last car's |
 | Its dials reach its red line and top speed; needles turn about their own dial, square to it | |
 | Between the driver and each door there is air | The Talwar's first doors grew a loose shelf half a door wide along the sill, and its torn end showed at the dash |
+| No daylight below the windows: a look from the driver's eyes, every five degrees round, always ends on the cabin | The skins are drawn from one side only. A floor that narrowed under the nose left a hole by the feet, in the Talwar as well |
+| A wing is closed, seen from both sides | Half of its blades were invisible from the right |
+| No crack of daylight: in a picture all round the driver, in quarter degrees, no hole lies in the middle of the cabin | Beside the dash and behind the shoulder the road showed through in nearly every new car, too narrow for the look every five degrees. (The Sabre still has two at the dash corners: known) |
+| Three quarters of each dial can be read past the steering wheel | In the lowest cars the wheel's flat top hid half of them |
 | The drops and the wipers lie on this car's glass, through the whole sweep | Blades floated over the glass, or cut into it. The Talwar's first ones left it at the corner |
 | Three mirrors that face back | |
 | A crash knows every painted piece, and something is behind the skin | A door that isn't in the list never opens |
@@ -31,10 +35,11 @@ Also for each car: `node test/all.mjs cars/<file>.js` (drives as published, awkw
 
 Every one of these once looked right in a viewer and wrong in the game.
 
-- **From outside,** all round, close and from the chase view, in sun and in shade: one skin without steps, reflections that run through, no jagged edge at a narrow strip (add it to `FINE`),
-  gaps all of one width, no tyre standing out from ahead, nothing hanging under the tail, paint that is still its colour in the sun.
-- **From the seat,** ahead, down, to both sides: no light between the dash and the glass, no flap along the car's middle line, black bands seen from inside too, dials whole inside the wheel's
+- **From outside,** all round, close and from the chase view, in sun and in shade: one skin without steps, reflections that run through (`shiny` in sdfkit.py keeps the points they need: a fold in the shine is a missing point, not a wrong shape), no jagged edge at a narrow strip (add it to `FINE`),
+  gaps all of one width, no tyre standing out from ahead, nothing hanging under the tail, no bright slot between a tyre and the arch behind it, paint that is still its colour in the sun.
+- **From the seat,** ahead, down, to both sides: no light between the dash and the glass, no flap along the car's middle line, the pillar's cover ends under the roof and not in the window, black bands seen from inside too, dials whole inside the wheel's
   upper half, the inside mirror in the picture, no bright tube or strip that pulls the eye off the road.
+- **Two skins never lie within a centimetre of each other:** they show through one another. The lining once hid the leather of every door. Borders between two materials are cut lines (`cut`), never a choice triangle by triangle.
 - **Hands at full lock** and in a change; the foot on the right pedal.
 - **A crash** head on, at a corner, from the side and on the roof: the bonnet folds, the doors hang, the glass cracks, nothing floats, the driver stays whole.
 - **At night:** head, tail, brake, turn, reverse; the cabin's lamp.

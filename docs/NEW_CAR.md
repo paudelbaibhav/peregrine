@@ -14,8 +14,9 @@ It must have its own name: no real maker's name, badge or logo anywhere a player
 The physics knows cars that drive the rear wheels or all four, with any number of gears. **Front-wheel drive is not in it yet** (`physics.js`, step 6b), and `car.js` says so.
 
 ## 2. How it looks
-**A racing car is built by `tools/cars/`:** `<car>_body.py` (its skin and cutting lines), `<car>.py` (paint, lamps, openings, details), `<car>_cabin.py` (its cabin in numbers); `kit.py` and
-`cabin.py` do the work for every car. `python tools/cars/talwar.py talwar_v10.glb` takes about a minute. Copy the Talwar's three files and change shapes and numbers.
+**A racing car is built by `tools/cars/` from one page of numbers:** `designs/<car>.py` (body, lamps, openings, wheels, paint, cabin). In `tools/cars`: `python3 sketch.py <car>` shows the shape in half a minute,
+`python3 coach.py <car> ../../<file>.glb` builds the model, `python3 finish.py <car>` writes the rest of this section and section 5 by itself (LOOK, views, crash list, inner parts, ghost, garage card).
+Copy the page of the car that is nearest in kind (engine in front, behind, a hatchback) and change it; what each number means stands in `coach.py`, what may be left out in `designs/base.py`. The Talwar came first and has files of its own.
 
 1. Study it from photos (for measuring only, never files in the repo), then follow the README's steps: shape, cuts, creases, looks.
 2. Keep the names of the parts and the materials. They are the game's own names for things, and everything works by them: wheels, wheel, lever, pedals, needles,

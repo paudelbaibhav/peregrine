@@ -166,7 +166,7 @@ def build(name):
         for x_ in (xa, xb): put(F, sheet((x_, -wt, tz), (0, 2 * wt, 0), (0, 0, float(top(x_, .2)) - .10 - tz), 10, 5, .004), 'black', True)
         put(F, box((xb - .12, 0, tz + .07), (.085, .13, .070), bevel=.012), 'black'); put(F, box((xb - .12, .09, tz + .145), (.014, .014, .010)), 'red'); put(F, box((xb - .12, -.09, tz + .145), (.012, .012, .008)), 'zinc')
     else:
-        if C['engine'] in ('vee', 'row'): xt, zt_ = in_front(C, ax, zw, w, lambda x, y: float(top(x, y)) - .06)
+        if C['engine'] in ('vee', 'row'): x = ax - .02; z = zw + .20; xt, zt_ = in_front(C, ax, zw, w, lambda x, y: float(top(x, y)) - .06)
         elif C['engine'] == 'flat':
             x = ax + .16; z = zw + .14; put(F, box((x, 0, z), (.205, .125, .125), bevel=.02), 'cast'); [put(F, box((x - .18 + .072 * k, 0, z + .10), (.006, .13, .035)), 'cast') for k in range(6)]
             for s in (1, -1):

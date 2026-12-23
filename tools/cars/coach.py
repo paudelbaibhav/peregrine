@@ -14,7 +14,12 @@ def fair(pts, s=.002):
     """A fair curve near the points: continuous curvature, up to about s metres off them. Straight on beyond its ends."""
     a = np.array(sorted(pts), float)
     if len(a) < 5: f_ = np.interp; g = np.linspace(a[0, 0], a[-1, 0], 9); from scipy.interpolate import PchipInterpolator; a = np.c_[g, PchipInterpolator(a[:, 0], a[:, 1])(g)]
-    f = UnivariateSpline(a[:, 0], a[:, 1], w=np.ones(len(a)) / s, k=4, s=len(a) * .6); lo, hi = a[0, 0], a[-1, 0]; n = 256; g = np.linspace(lo, hi, n + 1); h = g[1] - g[0]; y, d = f(g), f.derivative()(g) * h
+    from scipy.interpolate import PchipInterpolator; lo, hi = a[0, 0], a[-1, 0]; n = 256; t_ = np.linspace(lo, hi, 400); plain = PchipInterpolator(a[:, 0], a[:, 1])(t_)
+    for more in (1, 1.3, 1.7, 2.2, 3, 4, 6, 9):          # (through some points the curve can swing metres out between two of them: a little looser, and it lies)
+        f = UnivariateSpline(a[:, 0], a[:, 1], w=np.ones(len(a)) / s, k=4, s=len(a) * .6 * more); off = np.abs(f(t_) - plain).max()
+        if off < max(.10, .15 * np.ptp(a[:, 1])): break
+        print('fair: %.2f m out between its points, looser' % off)
+    g = np.linspace(lo, hi, n + 1); h = g[1] - g[0]; y, d = f(g), f.derivative()(g) * h
     c1, c2, c3 = np.r_[d[:-1], 0], np.r_[3 * (y[1:] - y[:-1]) - 2 * d[:-1] - d[1:], 0], np.r_[2 * (y[:-1] - y[1:]) + d[:-1] + d[1:], 0]
     def q(t):
         t = np.asarray(t, float); e = np.clip((t - lo) / h, 0, n); i = np.minimum(e.astype(int), n - 1); u = e - i; v = y[i] + u * (c1[i] + u * (c2[i] + u * c3[i])); return v + np.minimum(t - lo, 0) * (d[0] / h) + np.maximum(t - hi, 0) * (d[-1] / h)
@@ -35,7 +40,10 @@ class Body:
         s.D, s.__file__ = D, file; s.AX = D['wb'] / 2; s.TRACK_F, s.TRACK_R = D['track']; s.R_F, s.R_R = D['tyre']; s.R_TYRE = s.R_F; g = D.get
         s.ARCHES = tuple((ax, r, r + a) for ax, r, a in ((s.AX, s.R_F, D['arch'][0]), (-s.AX, s.R_R, D['arch'][1])))
         s.PLAN = fair(D['plan'], .003); lo, hi, mid = g('sides', (1, 1, 0)); u = np.array(US)          # sides: how much it turns in below, above, and how round it is between
-        s._I = RectBivariateSpline([k * s.AX for k, _ in SIDE], US, np.array([np.array(q) * np.where(u < .6, lo, hi) + mid * ((u - .58) / .42) ** 2 * (u < 1.2) for _, q in SIDE]), kx=3, ky=3, s=.0004)
+        Z_ = np.array([np.array(q) * np.where(u < .6, lo, hi) + mid * ((u - .58) / .42) ** 2 * (u < 1.2) for _, q in SIDE])
+        for sm in (.0004, .0003, .0006, .0002, .0009, .00012, .0015, .003, 0):          # (some tables cannot be met that closely: then a little less closely)
+            try: s._I = RectBivariateSpline([k * s.AX for k, _ in SIDE], US, Z_, kx=3, ky=3, s=sm); break
+            except ValueError: pass
         s.HOOD, s.CROWN_F, s.DECK, s.CROWN_R = (fair(D[k], .002) for k in ('hood', 'crown_f', 'deck', 'crown_r')); s.ROOF = fair(D['roof'], .0015); s.NOSE, s.TAIL = fair(D['nose'], .002), fair(D['tail'], .002)
         s.PLAN_F, s.PLAN_R = fair(D['plan_f'], .003), fair(D['plan_r'], .003); s.WIN_Y = fair(D['win'], .002); s.RF, s.RR = lin(D['ridge_f']), lin(D['ridge_r'])
         s.join_x, s.join_w = g('join', (-.15, .70)); s.nx, s.tx = max(x for _, x in D['nose']), min(x for _, x in D['tail']); s.sfx, s.srx = s.nx - .255, s.tx + .11 + g('tail_in', .0)
@@ -52,8 +60,8 @@ class Body:
         q = D.get('scallop')                                   # the side drawn in more and more towards the back, to where the engine breathes in
         if q: d = lin(q['z'])(x) - z; w = w - q['deep'] * S(d / .045) * S((z - lin(q['low'])(x)) / .16) * S((q['from'] - x) / (q['from'] - q['to'])) ** 1.15 * S((x - q['to'] + .010) / .075)
         for ax, r, g, wide, box in D.get('flares', ((s.AX, .43, .010, .055, 0), (-s.AX, .46, .012, .055, 0))):      # fenders that stand out round their wheels; box > 0: blistered on, as wide as that beyond r
-            h = np.hypot(x - ax, z - .34); w = w + (g * S((r + box - h) / .05 + .5) * S((z - .15) / .1) if box else g * np.exp(-((h - r) / wide) ** 2) * S((z - .20) / .1))
-        return y - w
+            h = np.hypot(x - ax, z - .34); w = w + (g * S((r + box - h) / .060 + .5) * S((z - .15) / .1) if box else g * np.exp(-((h - r) / wide) ** 2) * S((z - .20) / .1))
+        return np.abs(y) - w
     def top(s, P):
         x, y, z = P[:, 0], P[:, 1], P[:, 2]; a = np.sqrt(y * y + 1e-5); D = s.D; v0, v1 = D.get('valley', ((.38, .60), (.45, .50)))          # where the valley between the fenders begins, and how wide its slope
         yc = s.RF(x); t = np.clip(a / yc, 0, 1.6); hf = s.HOOD(x) + (s.CROWN_F(x) - s.HOOD(x)) * S((t - v0[0]) / v0[1]) - .30 * np.maximum(a - yc - .02, 0) ** 1.6 - D.get('hood_round', 0) * np.minimum(t, 1) ** 2.2
@@ -72,7 +80,7 @@ class Body:
         x, z = P[:, 0], P[:, 2]; r = s.D.get('round', (.045, .055, .030)); f = smax(s.side(P), s.top(P), r[0]); f = smax(f, s.front(P), r[1]); f = smax(f, s.rear(P), r[2]); u = s.D.get('under', (.128, .13)); return smax(f, u[0] + u[1] * S((-s.AX - .31 - x) / .55) - z, .025)
     def win_at(s, x, z): h = z - s.D.get('waist', .85); k = s.D.get('lean', (.50, .95)); return s.WIN_Y(x) - k[0] * h - k[1] * h * np.maximum(h, 0)
     def cabin(s, P):
-        D = s.D; x, y, z = P[:, 0], P[:, 1], P[:, 2]; a = np.sqrt(y * y + 1e-6); b = s.belt(x) - .04 - z; w = s.win_at(x, z) - .8 * (b + np.sqrt(b * b + .012 ** 2)); f = (a - w) * .72; r = z - (s.ROOF(x) - D.get('roof_round', .040) * (a / .52) ** 2.4)
+        D = s.D; x, y, z = P[:, 0], P[:, 1], P[:, 2]; a = np.sqrt(y * y + 1e-6); b = s.belt(x) - .04 - z; w = s.win_at(x, z) - .8 * (b + np.sqrt(b * b + .012 ** 2)); f = (a - w) * .72; r = z - (s.ROOF(np.minimum(x, D['roof'][0][0])) - D.get('roof_round', .040) * (a / .52) ** 2.4)
         x0, z0, m, c = D['screen']; ws = (x - (x0 - (z - z0) * m - c * (a / .7) ** 2.2)) / np.sqrt(1 + m * m); q = D.get('cab_round', (.070, .030)); f = smax(f, r, q[0]); f = smax(f, ws, q[1])          # the windscreen: x at height z, how far back per metre up, how much it wraps
         if 'hatch' in D: x1, z1, m1, c1, r1 = D['hatch']; f = smax(f, ((x1 + (z - z1) * m1 + c1 * (a / .6) ** 2.2) - x) / np.sqrt(1 + m1 * m1), r1)                                   # a cut-off back: x at height z, how far forward per metre up
         lo, xb = D.get('cab_from', (.74, s.tx + .10)); return np.maximum(np.maximum(f, lo - z), xb - x)
@@ -89,9 +97,17 @@ class Body:
     def panes(s, P): return np.maximum(np.maximum(s.WINDOW(P[:, 0], P[:, 2]) + s.D.get('frame', .014), .030 - np.abs(s.pillar(P))), .36 - A(P))
     def foot(s, a): return s.D['foot'][0] + s.D['foot'][1] * (a / .6) ** 2                                         # the lower edge of the windscreen
     def hoodend(s, a): return s.D['hood_end'][0] - s.D['hood_end'][1] * (a / .7) ** 2.2
+    def on_glass(s, P):                                          # below 0: this is the glasshouse's metal, not the hood's (asked only near the foot of the glass)
+        o = P[:, 0] - s.D['screen'][0] - .3; i = np.flatnonzero((P[:, 0] > s.D['screen'][0] - .55) & (P[:, 0] < s.D['screen'][0] + .5))
+        if len(i):
+            if not hasattr(s, '_steep'):                         # as a distance along the glass: where a flat windscreen meets a flat hood the two skins part slowly, and the glass's black edge, so many cm wide, would climb far up it
+                x = np.linspace(s.D['screen'][0] + .15, s.D['screen'][0] - .5, 131); z = np.linspace(.4, 1.3, 451); top = V([z[np.flatnonzero(np.minimum(s.lower(q), s.cabin(q)) < 0).max()] for q in (np.c_[0 * z + v, 0 * z, z] for v in x)]); q = np.c_[x, 0 * x, top]; d = (s.cabin(q) - s.lower(q)) * .7 + .006; j = int(np.argmin(np.abs(d))); j = min(max(j, 8), len(x) - 9)
+                s._steep = float(np.clip(1.0 / max(abs(d[j + 8] - d[j - 8]) / np.linalg.norm(q[j + 8] - q[j - 8]), .05), 1, 8))
+            o[i] = ((s.cabin(P[i]) - s.lower(P[i])) * .7 + .006) * s._steep
+        return o
     def windscreen(s, P):
-        x, z, a = P[:, 0], P[:, 2], A(P); t = s.D['screen_top']; edge = a - (s.win_at(np.clip(x, s.D['screen'][0] - 1.6, s.D['screen'][0]), z) - s.D.get('post', .046)); f = smax(edge, z - (t - .030 * (a / .5) ** 2), .05); f = smax(f, s.foot(a) - z, .02); return np.maximum(f, s.D.get('screen_from', s.D['screen'][0] - .98) - x)
-    def cowl(s, P): return np.maximum(np.maximum(P[:, 0] * 0 - (s.hoodend(A(P)) - P[:, 0]), P[:, 2] - s.foot(A(P))), np.maximum(A(P) - s.D.get('cowl', .64), s.D['screen'][0] - .24 - P[:, 0]))
+        x, z, a = P[:, 0], P[:, 2], A(P); t = s.D['screen_top']; edge = a - (s.win_at(np.clip(x, s.D['screen'][0] - 1.6, s.D['screen'][0]), z) - s.D.get('post', .046)); f = smax(edge, z - (t - .030 * (a / .5) ** 2), .05); f = smax(f, s.foot(a) - z, .02); return np.maximum(np.maximum(f, s.on_glass(P)), s.D.get('screen_from', s.D['screen'][0] - .98) - x)
+    def cowl(s, P): return np.maximum(np.maximum(P[:, 0] - s.hoodend(A(P)), np.minimum(P[:, 2] - s.foot(A(P)), -s.on_glass(P))), np.maximum(A(P) - s.D.get('cowl', .64), s.D['screen'][0] - .24 - P[:, 0]))
     def spine(s, P): return np.maximum(s._SP(P[:, 0], P[:, 1]), s.D['spine']['above'] - P[:, 2])                      # one black panel down the back, over the engine: glass first, then louvres
     def backglass(s, P):
         D = s.D
@@ -99,9 +115,14 @@ class Body:
         q = D['back']; a = A(P)                                                                                       # q: half width along z (or x), from and to, how round its corners
         t = P[:, 2] if q.get('by', 'x') == 'z' else P[:, 0]; f = smax(a - lin(q['half'])(t), np.maximum(t - q['to'], q['from'] - t), q.get('r', .05)); return np.maximum(np.maximum(f, P[:, 0] - q.get('behind', 0)), q.get('above', .8) - P[:, 2])
     def louvres(s, P): return np.maximum(s.spine(P) + .016, P[:, 0] - s.D['spine']['glass'] + .020)
-    def hoodline(s, P): q = s.D['hoodline']; x, a = P[:, 0], A(P); f = smax(a - lin(q['half'])(x), x - (q['front'][0] - q['front'][1] * a * a), .03); f = smax(f, s.hoodend(a) - x, .02); return np.maximum(f, q.get('above', .45) - P[:, 2])
+    def hood_front(s, a): h, k = s.D['hoodline']['front']; return h - (s.PLAN_F(a) if k is None else k * a * a)          # the hood's front edge: bowed, or running round with the nose (None)
+    def hoodline(s, P): q = s.D['hoodline']; x, a = P[:, 0], A(P); f = smax(a - lin(q['half'])(x), x - s.hood_front(a), .03); f = smax(f, s.hoodend(a) - x, .02); return np.maximum(f, q.get('above', .45) - P[:, 2])
     def door(s, P): return np.maximum(s.DOOR(P[:, 0], P[:, 2]), .50 - A(P))
-    def bumper_f(s, P): q = s.D['bumper_f']; h = s.D['hoodline']['front']; a = A(P); l = np.where(a < q['in'], (h[0] - h[1] * a * a) - P[:, 0], P[:, 2] - lin(q['z'])(P[:, 0])); return np.maximum(l, q.get('to', s.AX + .21) - P[:, 0])
+    def bumper_f(s, P):
+        q = s.D['bumper_f']; a = A(P)
+        if 'z' not in q:          # from the hood's own corner, down to the wheel's opening
+            y = np.linspace(.15, .9, 151); x = s.hood_front(y); i = int(np.argmax(y >= lin(s.D['hoodline']['half'])(x))); z = np.linspace(.3, 1.1, 801); f = s.skin(np.c_[0 * z + x[i], 0 * z + y[i], z]); zc = float(z[np.flatnonzero(f < 0).max()]); xa = s.AX + .23; za = q.get('arch', .50); t = np.linspace(0, 1, 9); q = s.D['bumper_f'] = {**q, 'in': float(y[i]), 'z': [(xa + (x[i] - xa) * u, za + (zc - za) * (u * (1.7 - .7 * u))) for u in t] + [(s.nx, zc)]}
+        l = np.where(a < q['in'], s.hood_front(a) - P[:, 0], P[:, 2] - lin(q['z'])(P[:, 0])); return np.maximum(l, q.get('to', s.AX + .21) - P[:, 0])
     def bumper_r(s, P): q = s.D['bumper_r']; return np.maximum(P[:, 2] - lin(q['z'])(P[:, 0]), P[:, 0] + q.get('to', s.AX + .24))
     def lid(s, P): q = s.D['lid']; x, a = P[:, 0], A(P); f = smax(a - lin(q['half'])(x), x - q['from'] - q.get('bow', .10) * (a / .5) ** 2, .03); return np.maximum(f, q['above'] - P[:, 2])
     def sill(s, P): h = s.D.get('sill', .212); return np.maximum(np.maximum(P[:, 2] - h, np.abs(P[:, 0]) - (s.AX - .26)), .5 - A(P))
@@ -112,6 +133,10 @@ class Body:
     def on_side(s, pts, r=.006, out=.52): f = poly(rounded(pts, 4), r); return lambda P: np.maximum(f(P[:, 0], P[:, 2]), out - A(P))
     def on_top(s, pts, r=.006, above=.5): f = poly(rounded(pts, 4), r); return lambda P: np.maximum(f(P[:, 0], A(P)), above - P[:, 2])
 
+    def stripe(s, e):
+        if isinstance(e, dict):
+            f = poly(rounded(e['side'] if 'side' in e else e['top'], 5), .004); return (lambda P: np.maximum(f(P[:, 0], P[:, 2]), .40 - A(P))) if 'side' in e else (lambda P: np.maximum(f(P[:, 0], A(P)), e.get('above', .8) - P[:, 2]))
+        y0, y1, x0, x1, *z = e; return lambda P: np.maximum(np.maximum(y0 - A(P), A(P) - y1), np.maximum(np.maximum(x0 - P[:, 0], P[:, 0] - x1), (z[0] if z else 0) - P[:, 2]))
     def lines(s):
         D = s.D; s.CUTS = {}; R = [('HOLE', s.arch_hole, ['BODY']), ('WSCREEN', s.windscreen, ['BODY'])]
         def add(n, f, among=('BODY',)): R.append((n, f, list(among))); s.CUTS[n] = f
@@ -133,12 +158,19 @@ class Body:
         for z0, z1, *_ in D.get('grooves_r', ()): s.LINES.append((lambda P: P[:, 2], [z + d for z in (z0, z1) for d in (-.006, 0, .006, .012)], lambda q, a=z0, b=z1: (q[:, 0] < s.tx + .25) & (q[:, 2] > a - .03) & (q[:, 2] < b + .03)))
         for z0, z1, *_ in D.get('grooves_f', ()): s.LINES.append((lambda P: P[:, 2], [z + d for z in (z0, z1) for d in (-.006, 0, .006, .012)], lambda q, a=z0, b=z1: (q[:, 0] > s.nx - .3) & (q[:, 2] > a - .03) & (q[:, 2] < b + .03)))
         for c in D.get('creases', ()):
-            f = lin(c['z']); s.LINES.append((lambda P, f=f: P[:, 2] - f(P[:, 0]), (-c.get('edge', .045), -c.get('edge', .045) / 2, 0, .012), lambda q, f=f, c=c: (A(q) > .6) & (q[:, 0] > c['x'][0] - .05) & (q[:, 0] < c['x'][1] + .05) & (np.abs(q[:, 2] - f(q[:, 0])) < .09)))
+            f = lin(c['z']); s.LINES.append((lambda P, f=f: P[:, 2] - f(P[:, 0]), (-c.get('edge', .045), -c.get('edge', .045) / 2, 0, .012, .028, .048), lambda q, f=f, c=c: (A(q) > .6) & (q[:, 0] > c['x'][0] - .05) & (q[:, 0] < c['x'][1] + .05) & (np.abs(q[:, 2] - f(q[:, 0])) < .09)))
+        for ax, r, g, wide, box in D.get('flares', ()):          # the edge of a blistered fender rises within a few centimetres: rows of points along it, or the light breaks into folds there
+            if box: h_ = lambda P, ax=ax, r=r, box=box: np.hypot(P[:, 0] - ax, P[:, 2] - .34) - r - box; s.LINES.append((h_, (-.030, -.018, -.007, .007, .018, .030), lambda q, h_=h_: (A(q) > .5) & (q[:, 2] > .12) & (np.abs(h_(q)) < .07)))
         if D.get('scallop'): f = lin(D['scallop']['z']); c = D['scallop']; s.LINES.append((lambda P: P[:, 2] - f(P[:, 0]), (-.045, -.022, 0, .012), lambda q: (A(q) > .6) & (q[:, 0] > c['to'] - .05) & (q[:, 0] < c['from'] - .1) & (np.abs(q[:, 2] - f(q[:, 0])) < .09)))
         s.BOX = ((s.tx - .24, 0, .09), (s.nx + .16, max(D['half'] + .09, .98), max(z for _, z in D['roof']) + .06))
 
 
 # ------------------------------------------------------------------ building it
+def slab(o, half, bevel, y):
+    """A blade that stands free, seen from both sides: outline in (x, z), `half` thick to each side of y."""
+    a = plate(o, half, bevel, V([0, y, 0]), V([1.0, 0, 0]), V([0, 0, 1.0])); b = Mesh(a.P * [1, -1, 1] + [0, 2 * y, 0], a.T[:, ::-1], N=a.N * [1, -1, 1]); return join([a, b])
+
+
 class Coach:
     def __init__(s, book, B, cell=.026):
         s.b, s.B, s.D = book, B, B.D; kit.use(B); s.O, s.H = kit.O, kit.H; s.m = kit.Cut(cell); s.k = s.H.mid(s.m.m); s.F, s.R = s.O.Round(), s.O.Round(True)
@@ -150,8 +182,16 @@ class Coach:
         def panel(name, g, both_=True):
             if not st: return O.steel(s.b, name, g, keep=s.k, both=both_) if both_ else O.steel(s.b, name, g, both=False)
             O.steel(s.b, name, g, keep=s.k, both=both_) if both_ else O.steel(s.b, name, g, both=False); q = g.copy() if g.P[:, 1].mean() > 0 else g.mirrored()
-            for y0, y1, x0, x1 in st:                              # paint stripes over the panels: from y to y, from x to x; the same metal a hair further out
-                w = lambda P: np.maximum(np.maximum(y0 - A(P), A(P) - y1), np.maximum(x0 - P[:, 0], P[:, 0] - x1)); t = q.copy(); t.fix = np.zeros(len(t.P), bool); kit.cut(t, w, s.B.skin, 0, where=lambda e: np.abs(w(e)) < .2); t.N = kit.normals(s.B.skin, t.P); c = w(t.P[t.T].mean(1)) < 0
+            f_, mt_ = s.b.nodes[name]['parts'][0]; in_ = np.zeros(len(f_.T), bool)          # the rolled edges under a second paint are in that paint too
+            for e_ in st: in_ |= (s.B.stripe(e_)(f_.P)[f_.T] < .001).all(1)
+            in_ &= s.B.skin(f_.P[f_.T].mean(1)) < -.0004
+            if in_.any(): s.b.nodes[name]['parts'][0] = (f_.pick(~in_), mt_); s.b.more(name, f_.pick(in_), 'Sabre_Stripe')
+            for i, e_ in enumerate(st):                            # a second paint over the panels, the same metal a hair further out: (from y, to y, from x, to x), or an outline from the side or from above
+                w = s.B.stripe(e_)
+                if not (w(q.P) < 0).any(): continue
+                t = q.copy(); one = [w] if isinstance(e_, dict) else [lambda P, v=v, k=k, sg=sg: sg * ((A(P) if k == 1 else P[:, k]) - v) for v, k, sg in ((e_[0], 1, -1), (e_[1], 1, 1), (e_[2], 0, -1), (e_[3], 0, 1), *(((e_[4], 2, -1),) if len(e_) > 4 else ())) if k != 1 or v > 0]
+                for w1 in one: t.fix = np.zeros(len(t.P), bool); kit.cut(t, w1, s.B.skin, 0, where=lambda e: np.abs(w1(e)) < .3)          # each edge of it by itself: a triangle that reaches from one side of a gap to the other shows no change of sign
+                t.N = kit.normals(s.B.skin, t.P); c = w(t.P[t.T].mean(1)) < 0
                 if c.any(): t = s.H.off(t.pick(c), .0006); s.b.more(name, both(t) if both_ else (t if g.P[:, 1].mean() > 0 else t.mirrored()), 'Sabre_Stripe')
         for nm, tg in (('Body_Shell', 'BODY'), ('Hood', 'HOOD'), ('Trunk_Lid', 'LID'), ('Bumper_Front', 'BUMP_F'), ('Bumper_Rear', 'BUMP_R')):
             if s.has(tg): panel('Sabre_' + nm, s.m[tg])
@@ -311,13 +351,13 @@ class Coach:
             n = len(prof); T = [q for i_ in range(40) for j in range(n) for q in ((i_ * n + j, (i_ + 1) * n + j, (i_ + 1) * n + (j + 1) % n), (i_ * n + j, (i_ + 1) * n + (j + 1) % n, i_ * n + (j + 1) % n))]; e = 40 * n; T += [(0, j, j + 1) for j in range(1, n - 1)] + [(e, e + j + 1, e + j) for j in range(1, n - 1)]; s.b.add(nm, outward(shade(V(P), V(T), 35)), mat, par)
             for y in w['stands']:                              # each stand: a thin blade from the deck to the wing
                 g = s.O.on_top(w['x'] - c * .35, y)[0]; zt = w['z'] - .010 + .35 * c * np.sin(t); o = [(w['x'] - c * .12 + w.get('rake', .05), g[2] - .02), (w['x'] - c * .10, zt), (w['x'] - c * .62, zt + c * .27 * np.sin(t)), (w['x'] - c * .55 + w.get('rake', .05), g[2] - .02)]
-                s.b.more(nm, both(outward(plate(rounded(o, 3), .008, .002, V([0, y - .004, 0]), V([1.0, 0, 0]), V([0, 0, 1.0]), True))), w.get('stand_mat', mat))
-            if w.get('ends'): h = w['ends']; o = [(w['x'] + .02, w['z'] + .02 - w.get('drop', 0)), (w['x'] + .01, w['z'] - h - w.get('drop', 0)), (w['x'] - c - .02, w['z'] - h - w.get('drop', 0)), (w['x'] - c - .03, w['z'] + .04 + c * np.sin(t) - w.get('drop', 0))]; s.b.more(nm, both(outward(plate(rounded(o, 3), .006, .0015, V([0, hw - .001, 0]), V([1.0, 0, 0]), V([0, 0, 1.0]), True))), mat)
+                s.b.more(nm, both(slab(rounded(o, 3), .004, .002, y)), w.get('stand_mat', mat))
+            if w.get('ends'): h = w['ends']; o = [(w['x'] + .02, w['z'] + .02 - w.get('drop', 0)), (w['x'] + .01, w['z'] - h - w.get('drop', 0)), (w['x'] - c - .02, w['z'] - h - w.get('drop', 0)), (w['x'] - c - .03, w['z'] + .04 + c * np.sin(t) - w.get('drop', 0))]; s.b.more(nm, both(slab(rounded(o, 3), .003, .0015, hw + .002)), mat)
 
     def extras(s):
         for i, q in enumerate(s.D.get('scoops', ())):           # a box that catches air, laid on the skin: middle, half sizes, on what; its mouth looks forward (or back, face -1)
-            c, h, par = V(q['at'], float), V(q['half'], float), q.get('on', 'Car_Body'); fc = q.get('face', 1); r = q.get('r', .02); F = lambda P: smax(rbox(np.stack([P[:, 0] - c[0], np.abs(P[:, 1]) - c[1], P[:, 2] - c[2] - q.get('slope', 0) * (P[:, 0] - c[0])], 1), (0, 0, 0), h, r), -rbox(np.stack([P[:, 0] - c[0] - fc * h[0], np.abs(P[:, 1]) - c[1], P[:, 2] - c[2] - q.get('slope', 0) * (P[:, 0] - c[0]) - .004], 1), (0, 0, 0), (h[0] * .8, h[1] - .010, h[2] - .010), r * .6), .003)
-            lo, hi = c - h - .02, c + h + .02; lo[1] = -hi[1] if c[1] < h[1] + .001 else lo[1]; g = solid(F, lo, hi, .011, 12, .003, 2); x = c[0] + fc * h[0] * .25; dk = facing(outward(box((x, c[1], c[2] + q.get('slope', 0) * (x - c[0])), (.004, h[1] - .012, h[2] - .012), .001)), (fc, 0, 0)); nm = q.get('name', f'Sabre_Scoop{i}'); two = c[1] > h[1]; s.b.add(nm, both(g) if two else g, q.get('mat', 'Sabre_Paint'), par); s.b.more(nm, both(dk) if two else dk, 'Sabre_Void')
+            c, h, par = V(q['at'], float), V(q['half'], float), q.get('on', 'Car_Body'); fc = q.get('face', 1); r = q.get('r', .02); F = lambda P: smax(rbox(np.stack([P[:, 0] - c[0], np.abs(P[:, 1]) - c[1], P[:, 2] - c[2] - q.get('slope', 0) * (P[:, 0] - c[0])], 1), (0, 0, 0), h, r), -rbox(np.stack([P[:, 0] - c[0] - fc * h[0], np.abs(P[:, 1]) - c[1], P[:, 2] - c[2] - q.get('slope', 0) * (P[:, 0] - c[0]) - .004], 1), (0, 0, 0), (h[0] * .8, h[1] - .012, h[2] - .012), r * .6), .004)
+            up_ = V([0, 0, abs(q.get('slope', 0)) * h[0]]); lo, hi = c - h - .02 - up_, c + h + .02 + up_; lo[1] = -hi[1] if c[1] < h[1] + .001 else lo[1]; g = solid(F, lo, hi, .0055, 12, .002, 1); x = c[0] + fc * h[0] * .25; dk = facing(outward(box((x, c[1], c[2] + q.get('slope', 0) * (x - c[0])), (.004, h[1] - .012, h[2] - .012), .001)), (fc, 0, 0)); nm = q.get('name', f'Sabre_Scoop{i}'); two = c[1] > h[1]; s.b.add(nm, both(g) if two else g, q.get('mat', 'Sabre_Paint'), par); s.b.more(nm, both(dk) if two else dk, 'Sabre_Void')
         for i, (pts, r, mat, par) in enumerate(s.D.get('tubes', ())): s.b.add(f'Sabre_Bar{i}', both(tube([V(p, float) for p in pts], r, 10)), mat, par)
 
     def wheels(s):
@@ -327,13 +367,13 @@ class Coach:
         for f in (s.panels, s.glass, s.spine, s.lamps, s.openings, s.trims, s.wing, s.extras): f()
         kit.wells(s.b, .13); q = s.D['mirror']; kit.mirrors(s.b, q['at'], q['foot'], q.get('half', (.106, .058)), q.get('long', .105), q.get('stalk', .013))
         X = s.D['screen'][0]; a, _ = s.O.on_top(X - .08, 0); b, _ = s.O.on_top(X - .48, 0); c = np.linspace(X + .28, X - .33, 300); f = [x for x in c if s.B.windscreen(V([s.O.on_top(x, 0)[0]]))[0] < 0][0]; ft = s.O.on_top(f, 0)[0]; slope = np.degrees(np.arctan2(s.O.on_top(f - .40, 0)[0][2] - ft[2], .40)); s.foot, s.slope = ft, slope
-        W = s.B.windscreen; cs, sn = np.cos(np.radians(slope)), np.sin(np.radians(slope)); y_ = np.linspace(.2, .9, 141); q_ = V([s.O.on_top(f - .26, y)[0] for y in y_]); k_ = min(1.0, y_[W(q_) < 0].max() / .66)
+        W = s.B.windscreen; cs, sn = np.cos(np.radians(slope)), np.sin(np.radians(slope)); y_ = np.linspace(.2, .9, 141); q_ = [s.O.on_top(f - .26, y)[0] for y in y_]; y_ = y_[[q is not None for q in q_]]; q_ = V([q for q in q_ if q is not None]); k_ = min(1.0, y_[W(q_) < 0].max() / .66)
         def wf(y):                                        # how far up the glass from the foot of its middle its lower edge lies at y
             for x in np.linspace(f + .05, f - .5, 180):
                 p, _ = s.O.on_top(x, abs(y))
                 if p is not None and W(p[None])[0] < 0: return (ft[0] - x) * cs + (p[2] - ft[2]) * sn
             return .1
-        at_ = lambda y, c: (y * k_, wf(y * k_) + c); w = s.D.get('wipers', dict(L=(at_(.455, -.070), at_(.430, .020), at_(-.190, .020)), R=(at_(-.050, -.050), at_(-.100, .016), at_(-.450, .020)))); kit.wipers(s.b, (ft[0], ft[2]), slope, tuple((n, *w[n]) for n in ('L', 'R'))); s.wheels(); return s
+        at_ = lambda y, c: (y * k_, wf(y * k_) + c); w = s.D.get('wipers', dict(L=(at_(.455, -.070), at_(.430, .032), at_(-.190, .036)), R=(at_(-.050, -.050), at_(-.100, .018), at_(-.440, .038)))); kit.wipers(s.b, (ft[0], ft[2]), slope, tuple((n, *w[n]) for n in ('L', 'R'))); s.wheels(); return s
 
 
 def materials(D):

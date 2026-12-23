@@ -346,7 +346,21 @@ def rounded(pts, n=8):
     return [tuple(q) for q in out]
 
 
-def thin(m, err=.00025, bend=None):
+def shiny(m, F_ERR=.0003, bend=.010, deg=1.0, rounds=4):
+    """thin() for paint: a panel can lie a hair off the true surface and still show folds in its shine. So what thin() leaves is held against the whole mesh, every point where
+    the drawn normal is more than `deg` degrees off the true one stays where it was, with its neighbours, and it is thinned again."""
+    import bpy; from mathutils.bvhtree import BVHTree
+    E = np.concatenate([m.T[:, [0, 1]], m.T[:, [1, 2]], m.T[:, [2, 0]]]); lock = np.zeros(len(m.P), bool); used = np.unique(m.T); q = thin(m, F_ERR, bend)
+    for _ in range(rounds):
+        t = BVHTree.FromPolygons(q.P.tolist(), q.T.tolist()); near = [t.find_nearest(p) for p in m.P[used].tolist()]; at = np.array([n[0][:] for n in near]); T = q.T[[n[2] for n in near]]
+        a, b, c = (q.P[T[:, i]] for i in range(3)); n = np.cross(b - a, c - a); w = np.stack([(np.cross(c - b, at - b) * n).sum(1), (np.cross(a - c, at - c) * n).sum(1), (np.cross(b - a, at - a) * n).sum(1)], 1) / np.maximum((n * n).sum(1), 1e-20)[:, None]
+        N = (q.N[T] * np.clip(w, 0, 1)[..., None]).sum(1); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]; off = (N * m.N[used]).sum(1) < np.cos(np.radians(deg)); far = np.linalg.norm(at - m.P[used], axis=1) > .004; bad = np.zeros(len(m.P), bool); bad[used[off & ~far]] = True
+        if off.mean() < .002: break
+        lock |= bad; q = thin(m, F_ERR, bend, lock)
+    return q
+
+
+def thin(m, err=.00025, bend=None, lock=None):
     """Fewer triangles, never more than about `err` metres off, and sparing where the surface bends (its shine is kept):
     `bend` is what a full turn of the normal counts for, in metres. Corners stay where they were, so their exact normals
     stay true. Needs the package `meshoptimizer` (while building only)."""
@@ -358,7 +372,8 @@ def thin(m, err=.00025, bend=None):
     for g in np.unique(m.tag):
         T = m.T[m.tag == g]; u, inv = np.unique(T, return_inverse=True); I = np.ascontiguousarray(inv.ravel().astype(np.uint32)); d = np.zeros(I.size, np.uint32)
         P, N = np.ascontiguousarray(m.P[u].astype(np.float32)), np.ascontiguousarray(m.N[u].astype(np.float32)); w = np.full(3, bend / np.ptp(P, 0).max(), np.float32)
+        k_ = np.ascontiguousarray(lock[u].astype(np.uint8)) if lock is not None else None
         lib.meshopt_simplifyWithAttributes.restype = C.c_size_t; lib.meshopt_simplifyWithAttributes.argtypes = None
-        n = lib.meshopt_simplifyWithAttributes(p(d, C.c_uint), p(I, C.c_uint), L(I.size), p(P, C.c_float), L(len(P)), L(12), p(N, C.c_float), L(12), p(w, C.c_float), L(3), None, L(0), C.c_float(err), C.c_uint(4), None)
+        n = lib.meshopt_simplifyWithAttributes(p(d, C.c_uint), p(I, C.c_uint), L(I.size), p(P, C.c_float), L(len(P)), L(12), p(N, C.c_float), L(12), p(w, C.c_float), L(3), p(k_, C.c_ubyte) if lock is not None else None, L(0), C.c_float(err), C.c_uint(4), None)
         out.append((u[d[:n]].reshape(-1, 3), np.full(n // 3, g)))
     q = Mesh(m.P, np.concatenate([a for a, _ in out]), np.concatenate([b for _, b in out]), m.N); return q.pick(np.ones(len(q.T), bool))

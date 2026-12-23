@@ -5,6 +5,7 @@ import numpy as np
 import kit
 from kit import V, both, box, facing, hem, join, move, opening, outward, plate, poly, rot, rounded, shade, thin, tube, turn, Mesh, Strip, net
 import talwar_body as B
+B.SHINE = 2.2          # (its shape has more folds than the others: fewer points kept for its shine, or it is too heavy)
 kit.use(B)
 O, H = kit.O, kit.H
 PAINT = '#a83c00'                                                      # a warm marigold

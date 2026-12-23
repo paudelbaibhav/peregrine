@@ -35,15 +35,18 @@ def points(node):
 for k, most in (('L', 98), ('R', 84)):
     q, o = points('Sabre_Wiper_' + k); a, w = q[:, 2], q[:, 0] * along[0] + q[:, 1] * along[2]; r = np.hypot(a, w); i = r.argmax(); reach, a0 = r[i] - .03, np.arctan2(w[i], a[i]); o3 = V([o[0], -o[2], o[1]]); best = 0
     for deg in range(most, 40, -2):
-        t = a0 + np.radians(np.linspace(0, deg, 25)); s = o3 + np.outer(np.sin(t) * reach, along) + np.c_[0 * t, -np.cos(t) * reach, 0 * t] + up * .25; h, _ = O.hits(s, -up, .6, 120)
+        t = a0 + np.radians(np.linspace(0, deg, 49)); s = o3 + np.outer(np.sin(t) * reach, along) + np.c_[0 * t, -np.cos(t) * reach, 0 * t] + up * .25; h, _ = O.hits(s, -up, .6, 120)
         if not np.isnan(h).any() and (b.windscreen(h) < -.004).all(): best = deg; break
     wipe[k] = best
-if min(wipe.values()) < 60: print('SHORT WIPERS', wipe, 'half', hb, ht, 'reach', reach, 'pivot', o3)
+if min(wipe.values()) < 60:
+    q, o = points('Sabre_Wiper_L'); a, w = q[:, 2], q[:, 0] * along[0] + q[:, 1] * along[2]; r = np.hypot(a, w); i = r.argmax(); reach, a0 = r[i] - .03, np.arctan2(w[i], a[i]); o3 = V([o[0], -o[2], o[1]]); t = a0 + np.radians(np.linspace(0, 98, 15)); s = o3 + np.outer(np.sin(t) * reach, along) + np.c_[0 * t, -np.cos(t) * reach, 0 * t] + up * .25; h, _ = O.hits(s, -up, .6, 120); print('a0', np.degrees(a0), b.windscreen(h).round(3), h.round(2).tolist())
+    print('SHORT WIPERS', wipe, 'half', hb, ht, 'reach', reach, 'pivot', o3)
 
 wx = P(kit.V([.205, .37, .838])); cb = D['cabin']; ax_w = C.P(V([.205, .37, .838]) + V([-np.cos(np.radians(24)), 0, np.sin(np.radians(24))])) - wx; c_ax = V([-.930, 0, .368]); c_ax /= np.linalg.norm(c_ax); ax_d = C.P(V([.47, .37, .868]) + c_ax) - C.P(V([.47, .37, .868]))
 head, turn_, dome = right('Sabre_HeadBeam'), right('Sabre_Indicator_R', lambda q: q[0].startswith('Sabre_Indicator_F')), mid(MB['Sabre_DomeLight']); stop = right('Sabre_BrakeLight', lambda q: q[0].startswith('Sabre_Stop_')) if any(q[0].startswith('Sabre_Stop_') for q in MB['Sabre_BrakeLight']) else right('Sabre_TailLight'); px, pz = round(2 * H + .34, 2), round(2 * Wd + .43, 2)
-xb = far - .32; zb = float(O.on_top(xb, 0)[0][2]) + .042; eye = g(C.eye); bf = D.get('views', {})
-views = f"  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)\n  views: {{ cockpit: {{ eye: {js(eye)}, pitch: {bf.get('pitch', 2)} }}, bumper: {{ eye: {js(bf.get('bumper', (xb, max(zb, .60), 0)))} }}, tail: {{ eye: {js(bf.get('tail', (low + .23, tall + .095, 0)))} }} }},\n\n"
+xb = far - .32; zb = float(O.on_top(xb, 0)[0][2]) + .042; eye = g(V(C.eye) + [.010, 0, .025]);          # (the driver's eyes are 4 cm over the pose's own point: test/cars.mjs)
+bf = D.get('views', {})
+views = f"  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)\n  views: {{ cockpit: {{ eye: {js(eye)}, pitch: {bf.get('pitch', 2)} }}, bumper: {{ eye: {js(bf.get('bumper', (xb, max(zb, .60), 0)))} }}, tail: {{ eye: {js(bf.get('tail', (low + .23, tall + .095, 0)))} }}{', hood: { pitch: %g }' % bf['hood'] if 'hood' in bf else ''} }},\n\n"
 look = f"""
 // How the car is shown (its design: tools/cars/designs/{n}.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
 // metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.

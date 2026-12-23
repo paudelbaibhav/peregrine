@@ -71,7 +71,7 @@ def ribs(n=64):
 
 
 def plate(name='SABRE', small='W R S'):
-    im = Image.new('RGB', (512, 256), '#f1f0ea'); d = ImageDraw.Draw(im); d.rounded_rectangle((8, 8, 503, 247), 18, outline='#7c1020', width=6); f = font(112); s = name; d.text(((512 - d.textlength(s, f)) / 2, 74), s, '#1b1b1d', f); f = font(28); s = small; d.text(((512 - d.textlength(s, f)) / 2, 26), s, '#7c1020', f)
+    im = Image.new('RGB', (512, 256), '#f1f0ea'); d = ImageDraw.Draw(im); d.rounded_rectangle((8, 8, 503, 247), 18, outline='#7c1020', width=6); s = name; f = font(int(min(112, 112 * 400 / d.textlength(s, font(112))))); d.text(((512 - d.textlength(s, f)) / 2, 74), s, '#1b1b1d', f); f = font(28); s = small; d.text(((512 - d.textlength(s, f)) / 2, 26), s, '#7c1020', f)
     for x in (40, 472): d.ellipse((x - 8, 26, x + 8, 42), fill='#55554f')
     return im
 

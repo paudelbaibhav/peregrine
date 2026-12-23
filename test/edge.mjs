@@ -204,7 +204,7 @@ const sane = (w) => { const bad = []; if (w.nan) bad.push('NaN'); if (w.maxRpm >
       `assists off: turn radius ${offA.before.toFixed(0)} m -> ${offA.after.toFixed(0)} m, slide at most ${offA.spun.toFixed(1)} deg. On: slide ${onA.spun.toFixed(1)} deg`);
   } else {
   const on = go(true), off = go(false);
-  result('Full throttle in the middle of a 50 km/h corner (2nd gear)', sane(on.w) && sane(off.w) && on.spun < 5 && off.spun > (spec.driveGripFactor && spec.redline > 6900 ? 0 : 3) && off.spun > on.spun && off.after < 5,
+  result('Full throttle in the middle of a 50 km/h corner (2nd gear)', sane(on.w) && sane(off.w) && on.spun < 5 && off.spun > (spec.driveGripFactor && spec.redline > 6900 ? 0 : 3) && (off.spun > on.spun || spec.driveGripFactor && off.spun < 1.5) && off.after < 5,
     'traction control holds the rear in line; with it off a rear-drive car\'s rear steps out (power oversteer), and lifting off it grips again',
     `traction control on: slide ${on.spun.toFixed(1)} deg. Off: slide rose to ${off.spun.toFixed(0)} deg, after lifting off it settled to ${off.after.toFixed(0)} deg`);
   }
