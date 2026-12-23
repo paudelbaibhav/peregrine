@@ -20,8 +20,8 @@ export const DIRK_V8 = {
   track: 1.652,             // m: 1,674 front, 1,629 rear [ency]
   bodyHalf: { length: 2.272, width: 0.965, centre: 0 },  // half of 4543 x 1930 mm [estimate]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 44, springF: 29000, springR: 51000, damperF: 1800, damperR: 2900, tyre: 280000, tyreDamp: 100, pitchInertia: 2520, rollInertia: 540 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 44, springF: 29000, springR: 51000, damperF: 2200, damperR: 3600, tyre: 260000.00000000003, tyreDamp: 100, pitchInertia: 2520, rollInertia: 540 },
 
   // ---- engine: 4 litres ----
   idleRpm: 850,             // [estimate]
@@ -33,7 +33,7 @@ export const DIRK_V8 = {
     [7500, 674], [8100, 610],
   ],
   engineBrakeNm: 64,        // [estimate: by its size]
-  drivetrainEfficiency: 0.92,  // [tuned: 0-100 2.9 s]
+  drivetrainEfficiency: 0.87,  // [estimate: rear drive]
 
   // ---- gearbox: 7 gears, two clutches ----
   // Its ratios: [estimate: no sheet found; seventh is set by the published top speed].
@@ -41,6 +41,7 @@ export const DIRK_V8 = {
   reverse: 2.8,             // [estimate]
   finalDrive: 3.31,         // [estimate]
   shiftTime: 0.05,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 1120,        // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.21,      // kg m^2 [estimate: by its size]
@@ -53,19 +54,23 @@ export const DIRK_V8 = {
   gripStatic: 1.08,         // [estimate: its tyres and its age]
   gripSliding: 0.93,        // [estimate]
   longGripFactor: 1.22,     // [tuned: 100-0 in 29 m]
-  driveGripFactor: 1.35,    // how much harder than it corners a tyre may push off [tuned: 0-100 2.9 s]
+  driveGripFactor: 1.34,    // how much harder than it corners a tyre may push off [tuned: 0-100 2.9 s]
+  rearTyreShare: 0.527,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 6,           // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 390 mm front, 380 mm rear, carbon ceramic [estimate] ----
   brakeMaxG: 1.5,           // [estimate]; the tyres give up first
   brakeFront: 0.58,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
-  dragArea: 0.88,           // m^2: Cd 0.33 x about 1.98 m2 [estimate] = 0.65; [tuned: 341 km/h]
+  dragArea: 0.75,           // m^2: Cd 0.33 x about 1.98 m2 [estimate] = 0.65; [tuned: 341 km/h]
+  downforce: { front: 0.16, rear: 0.34 },  // m^2: about 30 and 65 kg at 200 km/h; [estimate: its kind and its wing]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 26,          // from its turning circle, 12.1 m [estimate], and the wheelbase

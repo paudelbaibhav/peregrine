@@ -29,7 +29,7 @@ const finite = (c) => [c.x, c.y, c.yaw, c.vx, c.vy, c.r].every(Number.isFinite);
 // A run on the start straight with obstacles put on the road ahead. `obst(car)` gives circles relative to the start.
 function crash({ speed, input, seconds, place, gear = 3 }) {
   const c = createCar(spec); const st = placeOnGrid(track, c, 120);
-  c.gear = gear; c.vx = speed / 3.6;
+  c.gear = Math.min(gear, spec.gears.length); c.vx = speed / 3.6;
   const fx = Math.cos(c.yaw), fy = Math.sin(c.yaw);
   const obs = place.map(([ahead, left, r]) => ({ x: c.x + fx * ahead - fy * left, y: c.y + fy * ahead + fx * left, r }));
   const t = { ...track, solids: (x, y, reach) => obs.filter((o) => Math.hypot(o.x - x, o.y - y) < reach + o.r) };

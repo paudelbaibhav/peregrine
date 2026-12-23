@@ -20,8 +20,8 @@ export const SPADONE_V12 = {
   track: 1.659,             // m: 1,672 front, 1,645 rear [ams]
   bodyHalf: { length: 2.329, width: 0.986, centre: 0 },  // half of 4657 x 1971 mm [ams]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 46, springF: 36000, springR: 50000, damperF: 2400, damperR: 3000, tyre: 280000, tyreDamp: 100, pitchInertia: 3250, rollInertia: 670 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 46, springF: 36000, springR: 50000, damperF: 3000, damperR: 3700, tyre: 290000, tyreDamp: 100, pitchInertia: 3250, rollInertia: 670 },
 
   // ---- engine: 6.5 litres ----
   idleRpm: 900,             // [estimate]
@@ -33,7 +33,7 @@ export const SPADONE_V12 = {
     [8500, 661], [8900, 625],
   ],
   engineBrakeNm: 91,        // [estimate: by its size]
-  drivetrainEfficiency: 0.92,  // [tuned: 0-100 3 s]
+  drivetrainEfficiency: 0.87,  // [estimate: rear drive]
 
   // ---- gearbox: 7 gears, two clutches ----
   // Its ratios: [ams].
@@ -41,6 +41,7 @@ export const SPADONE_V12 = {
   reverse: 2.98,            // [ams]
   finalDrive: 4.9,          // worked out: with it 340 km/h falls at the 8,500 rpm of the power peak
   shiftTime: 0.05,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 1040,        // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.23,      // kg m^2 [estimate: by its size]
@@ -53,19 +54,23 @@ export const SPADONE_V12 = {
   gripStatic: 1.04,         // [estimate: its tyres and its age]
   gripSliding: 0.89,        // [estimate]
   longGripFactor: 1.08,     // [estimate]
-  driveGripFactor: 1.35,    // how much harder than it corners a tyre may push off [tuned: 0-100 3 s]
+  driveGripFactor: 1.47,    // how much harder than it corners a tyre may push off [tuned: 0-100 3 s]
+  rearTyreShare: 0.517,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 6,           // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 398 mm front, 360 mm rear, carbon ceramic [estimate] ----
   brakeMaxG: 1.45,          // [estimate]; the tyres give up first
   brakeFront: 0.64,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
-  dragArea: 0.96,           // m^2: Cd 0.33 x about 2.16 m2 [estimate] = 0.71; [tuned: 340 km/h]
+  dragArea: 0.95,           // m^2: Cd 0.33 x about 2.16 m2 [estimate] = 0.71; [tuned: 340 km/h]
+  downforce: { front: 0.06, rear: 0.12 },  // m^2: about 12 and 24 kg at 200 km/h; [estimate: its kind and its wing]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 26,          // from its turning circle, 12.4 m [estimate], and the wheelbase

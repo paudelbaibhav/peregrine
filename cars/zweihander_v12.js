@@ -21,8 +21,8 @@ export const ZWEIHANDER_V12 = {
   track: 1.71,              // m: 1,720 front, 1,700 rear [lam]
   bodyHalf: { length: 2.39, width: 1.015, centre: 0 },  // half of 4780 x 2030 mm [lam]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 46, springF: 36000, springR: 60000, damperF: 2200, damperR: 3400, tyre: 280000, tyreDamp: 100, pitchInertia: 3080, rollInertia: 690 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 46, springF: 36000, springR: 60000, damperF: 2800, damperR: 4200, tyre: 290000, tyreDamp: 100, pitchInertia: 3080, rollInertia: 690 },
 
   // ---- engine: 6.5 litres ----
   idleRpm: 900,             // [estimate]
@@ -41,6 +41,7 @@ export const ZWEIHANDER_V12 = {
   reverse: 2.929,           // [ult]
   finalDrive: 3.756,        // rear 2.867, front 3.273 with its own gear [ult]. Times the gear between gearbox and rear axle, 1.31 [estimate]: with it 350 km/h falls at the power peak, as published
   shiftTime: 0.12,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 1000,        // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.23,      // kg m^2 [estimate: by its size]
@@ -59,19 +60,23 @@ export const ZWEIHANDER_V12 = {
   gripStatic: 1.04,         // [estimate: its tyres and its age]
   gripSliding: 0.89,        // [estimate]
   longGripFactor: 1.24,     // [tuned: 100-0 in 30 m]
-  driveGripFactor: 1.18,    // how much harder than it corners a tyre may push off [tuned: 0-100 2.9 s]
+  driveGripFactor: 1.16,    // how much harder than it corners a tyre may push off [tuned: 0-100 2.9 s]
+  rearTyreShare: 0.534,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 6,           // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 400 mm front, 380 mm rear, carbon ceramic [lam] ----
   brakeMaxG: 1.45,          // [estimate]; the tyres give up first
   brakeFront: 0.59,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
   dragArea: 0.71,           // m^2: Cd 0.33 x about 2.02 m2 [estimate] = 0.67; [tuned: 350 km/h]
+  downforce: { front: 0.06, rear: 0.15 },  // m^2: about 12 and 28 kg at 200 km/h; [estimate: its kind and its wing]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 26,          // from its turning circle, 12.5 m [lam], and the wheelbase

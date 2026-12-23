@@ -20,8 +20,8 @@ export const BROADSWORD_V8 = {
   track: 1.64,              // m: [estimate]
   bodyHalf: { length: 2.233, width: 0.971, centre: 0 },  // half of 4465 x 1942 mm [ams]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 46, springF: 36000, springR: 44000, damperF: 2400, damperR: 2600, tyre: 280000, tyreDamp: 100, pitchInertia: 3020, rollInertia: 610 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 46, springF: 36000, springR: 44000, damperF: 3000, damperR: 3300, tyre: 280000, tyreDamp: 100, pitchInertia: 3020, rollInertia: 610 },
 
   // ---- engine: 4 litres ----
   idleRpm: 700,             // [estimate]
@@ -32,7 +32,7 @@ export const BROADSWORD_V8 = {
     [7000, 480],
   ],
   engineBrakeNm: 64,        // [estimate: by its size]
-  drivetrainEfficiency: 0.92,  // [tuned: 0-100 3.6 s]
+  drivetrainEfficiency: 0.87,  // [estimate: rear drive]
 
   // ---- gearbox: 8 gears, automatic ----
   // Its ratios: [ams; the eighth, misprinted there, is 0.67 on every gearbox of this type].
@@ -40,6 +40,7 @@ export const BROADSWORD_V8 = {
   reverse: 3.32,            // [ams]
   finalDrive: 2.93,         // [ams]
   shiftTime: 0.13,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 990,         // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.21,      // kg m^2 [estimate: by its size]
@@ -52,19 +53,22 @@ export const BROADSWORD_V8 = {
   gripStatic: 1.03,         // [estimate: its tyres and its age]
   gripSliding: 0.89,        // [estimate]
   longGripFactor: 1.08,     // [estimate]
-  driveGripFactor: 1.35,    // how much harder than it corners a tyre may push off [tuned: 0-100 3.6 s]
+  driveGripFactor: 1.34,    // how much harder than it corners a tyre may push off [tuned: 0-100 3.6 s]
+  rearTyreShare: 0.518,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 6,           // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 400 mm front, 360 mm rear [ams] ----
   brakeMaxG: 1.35,          // [estimate]; the tyres give up first
   brakeFront: 0.67,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
-  dragArea: 0.8,            // m^2: Cd 0.35 x about 2.13 m2 [estimate] = 0.75; [tuned: 314 km/h]
+  dragArea: 0.75,           // m^2: Cd 0.35 x about 2.13 m2 [estimate]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 26,          // from its turning circle, 12.4 m [estimate], and the wheelbase

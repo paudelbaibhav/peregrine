@@ -22,8 +22,8 @@ export const FALCATA_V8 = {
   track: 1.663,             // m: 1,679 front, 1,647 rear [ams]
   bodyHalf: { length: 2.284, width: 0.976, centre: 0 },  // half of 4568 x 1952 mm [ams]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 45, springF: 30000, springR: 53000, damperF: 1800, damperR: 3000, tyre: 280000, tyreDamp: 100, pitchInertia: 2560, rollInertia: 570 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 45, springF: 30000, springR: 53000, damperF: 2300, damperR: 3700, tyre: 270000, tyreDamp: 100, pitchInertia: 2560, rollInertia: 570 },
 
   // ---- engine: 3.9 litres ----
   idleRpm: 850,             // [estimate]
@@ -34,7 +34,7 @@ export const FALCATA_V8 = {
     [6500, 700], [7200, 645], [8000, 587],
   ],
   engineBrakeNm: 62,        // [estimate: by its size]
-  drivetrainEfficiency: 0.81,  // [tuned: 0-100 3 s]
+  drivetrainEfficiency: 0.87,  // [estimate: rear drive]
 
   // ---- gearbox: 7 gears, two clutches ----
   // Its ratios: [ams].
@@ -42,6 +42,7 @@ export const FALCATA_V8 = {
   reverse: 2.98,            // [ams]
   finalDrive: 4.38,         // [ams]
   shiftTime: 0.05,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 1100,        // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.21,      // kg m^2 [estimate: by its size]
@@ -51,22 +52,26 @@ export const FALCATA_V8 = {
   // ---- tyres: 245/35 R20 front, 305/30 R20 rear [ams] ----
   wheelRadius: 0.346,       // m, the driven wheels', from the size
   tyreWidth: 0.275,         // m, the middle of the two
-  gripStatic: 1.03,         // [tuned: 1.02 g on the circle]
-  gripSliding: 0.89,        // [estimate]
-  longGripFactor: 1.23,     // [tuned: 100-0 in 30 m]
-  driveGripFactor: 1.35,    // how much harder than it corners a tyre may push off [tuned: 0-100 3 s]
+  gripStatic: 1.02,         // [tuned: 1.02 g on the circle]
+  gripSliding: 0.88,        // [estimate]
+  longGripFactor: 1.24,     // [tuned: 100-0 in 30 m]
+  driveGripFactor: 1.36,    // how much harder than it corners a tyre may push off [tuned: 0-100 3 s]
+  rearTyreShare: 0.527,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 6,           // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 398 mm front, 360 mm rear, carbon ceramic [ams] ----
   brakeMaxG: 1.45,          // [estimate]; the tyres give up first
   brakeFront: 0.58,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
-  dragArea: 0.79,           // m^2: Cd 0.33 [estimate] x about 2.03 m2 [estimate: size] = 0.67; [tuned: 330 km/h]
+  dragArea: 0.86,           // m^2: Cd 0.33 [estimate] x about 2.03 m2 [estimate: size] = 0.67; [tuned: 330 km/h]
+  downforce: { front: 0.16, rear: 0.31 },  // m^2: about 30 and 60 kg at 200 km/h; the maker says 325 kg at 250 km/h; wind tunnels found half of such claims or less [estimate]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 26,          // from its turning circle, 12 m [estimate], and the wheelbase

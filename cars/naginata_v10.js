@@ -20,8 +20,8 @@ export const NAGINATA_V10 = {
   track: 1.575,             // m: 1,580 front, 1,570 rear [lex]
   bodyHalf: { length: 2.253, width: 0.948, centre: 0 },  // half of 4505 x 1895 mm [lex]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 42, springF: 35000, springR: 44000, damperF: 2300, damperR: 2600, tyre: 280000, tyreDamp: 100, pitchInertia: 2770, rollInertia: 550 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 42, springF: 35000, springR: 44000, damperF: 2900, damperR: 3300, tyre: 280000, tyreDamp: 100, pitchInertia: 2770, rollInertia: 550 },
 
   // ---- engine: 4.8 litres ----
   idleRpm: 900,             // [estimate]
@@ -41,6 +41,7 @@ export const NAGINATA_V10 = {
   reverse: 3.587,           // [lex]
   finalDrive: 4.302,        // 3.417, after a gear of 1.259 in front of the gearbox [lex]
   shiftTime: 0.2,           // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 700,         // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.2,       // kg m^2 [estimate: by its size]
@@ -53,19 +54,22 @@ export const NAGINATA_V10 = {
   gripStatic: 1.02,         // [tuned: 1.02 g on the circle]
   gripSliding: 0.88,        // [estimate]
   longGripFactor: 1.09,     // [tuned: 100-0 in 34.7 m]
-  driveGripFactor: 1.33,    // how much harder than it corners a tyre may push off [tuned: 0-100 3.9 s]
+  driveGripFactor: 1.29,    // how much harder than it corners a tyre may push off [tuned: 0-100 3.9 s]
+  rearTyreShare: 0.518,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 6,           // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 390 mm front, 360 mm rear, carbon ceramic [lex] ----
   brakeMaxG: 1.4,           // [estimate]; the tyres give up first
   brakeFront: 0.66,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
   dragArea: 0.74,           // m^2: Cd 0.31 [lex] x about 1.99 m2 [estimate: size] = 0.62; [tuned: 325 km/h]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 25,          // from its turning circle, 12.2 m turning radius 6.1 m [lex], and the wheelbase

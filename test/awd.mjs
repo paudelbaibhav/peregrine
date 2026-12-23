@@ -34,7 +34,7 @@ if (spec.drive !== 'awd') {
 //    light over a crest (front load halved for a moment), so more of the push goes to the rear
 {
   // (a car that sends less to the front, or is strong enough to spin all four in 1st: a higher gear and a nose that is all but in the air)
-  const rearward = spec.frontDriveShare < 0.45, light = rearward ? 0.03 : 0.5, from = rearward ? [3, 80] : [1, 20];
+  const rearward = spec.frontDriveShare < 0.45, light = rearward ? 0.03 : 0.5, strong = Math.max(...spec.torqueCurve.map((q) => q[1])) / spec.mass > 0.6, from = strong ? [5, 180] : rearward ? [3, 80] : [1, 20];
   const c = createCar(spec); c.gear = from[0]; c.vx = from[1] / 3.6; let f = 0, all = 0;
   run(c, { ...NONE, throttle: 1 }, 0.5);
   for (let i = 0; i < 0.3 / DT; i++) {

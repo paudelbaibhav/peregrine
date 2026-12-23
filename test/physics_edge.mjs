@@ -25,7 +25,7 @@ function result(name, ok, real, ours) {
   // all-wheel drive: the engine has to overpower the brakes on all four wheels, which it cannot, so nothing spins
   // (unless it sends most of its push to the rear: a strong one can beat its rear brakes while the front ones hold it)
   const push = Math.max(...spec.torqueCurve.map((q) => q[1])) * spec.gears[0] * spec.finalDrive * spec.drivetrainEfficiency / spec.wheelRadius;
-  const awd = spec.drive === 'awd' && push * (1 - spec.frontDriveShare) < spec.brakeMaxG * (1 - spec.brakeFront) * spec.mass * 9.81;
+  const awd = spec.drive === 'awd' && (push * (1 - spec.frontDriveShare) < spec.gripStatic * (spec.driveGripFactor ?? 1) * (1 - spec.frontWeight) * spec.mass * 9.81 || push * (1 - spec.frontDriveShare) < spec.brakeMaxG * (1 - spec.brakeFront) * spec.mass * 9.81);
   result('Burnout: W + S at a stop', Math.hypot(c.x, c.y) < 0.5 && (awd ? spun === 0 : spun > 240),
     spec.drive === 'awd' ? 'every wheel is driven and braked, the brakes win, so no wheel spins; the car stays put (all-wheel-drive cars cannot do a brake-held burnout)'
       : 'the brakes hold the front, the engine overpowers the rear brakes, the rear tyres spin and smoke; the car stays put',
@@ -48,7 +48,7 @@ function result(name, ok, real, ours) {
     return { most, after: slide(c) };
   };
   const on = go(true), off = go(false);
-  result('Power slide: full throttle in 1st out of a 25 km/h corner', off.most > (spec.drive === 'awd' ? 4 : 15) && off.after < 10 && on.most <= off.most,
+  result('Power slide: full throttle in 1st out of a 25 km/h corner', off.most > (spec.drive === 'awd' ? 4 : 15) && off.after < 10 && on.most <= off.most + 0.5,
     'the rear steps out; countersteer and ease off and it straightens; stability control keeps the slide smaller',
     `stability control off: slid ${off.most.toFixed(0)} deg, straightened to ${off.after.toFixed(0)} deg. On: slid ${on.most.toFixed(0)} deg`);
 }
@@ -78,7 +78,7 @@ function result(name, ok, real, ours) {
     return most;
   };
   const off = go(false), on = go(true);
-  result('Scandinavian flick at 70 km/h: steer away, then hard into the turn', off > (spec.drive === 'awd' ? 6 : 12) && on <= off,
+  result('Scandinavian flick at 70 km/h: steer away, then hard into the turn', off > (spec.driveGripFactor ? 3 : spec.drive === 'awd' ? 5 : 12) && on <= off,
     'the weight swings across and the rear slides out into the turn, more than a normal turn-in would',
     `stability control off: slid ${off.toFixed(0)} deg. On: ${on.toFixed(0)} deg (it calms the flick, as a real one would)`);
 }

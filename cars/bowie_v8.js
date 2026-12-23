@@ -20,8 +20,8 @@ export const BOWIE_V8 = {
   track: 1.613,             // m: 1,608 front, 1,618 rear [ford]
   bodyHalf: { length: 2.399, width: 0.964, centre: 0 },  // half of 4798 x 1928 mm [ford]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 46, springF: 42000, springR: 42000, damperF: 2800, damperR: 2500, tyre: 280000, tyreDamp: 100, pitchInertia: 3210, rollInertia: 620 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 46, springF: 42000, springR: 42000, damperF: 3400, damperR: 3100, tyre: 290000, tyreDamp: 100, pitchInertia: 3210, rollInertia: 620 },
 
   // ---- engine: 5.2 litres ----
   idleRpm: 800,             // [estimate]
@@ -40,6 +40,7 @@ export const BOWIE_V8 = {
   reverse: 2.95,            // [estimate]
   finalDrive: 3.73,         // [ford]
   shiftTime: 0.25,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 840,         // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.2,       // kg m^2 [estimate: by its size]
@@ -52,19 +53,22 @@ export const BOWIE_V8 = {
   gripStatic: 1.03,         // [tuned: 1.02 g on the circle]
   gripSliding: 0.89,        // [estimate]
   longGripFactor: 1.03,     // [tuned: 100-0 in 36.7 m]
-  driveGripFactor: 1.21,    // how much harder than it corners a tyre may push off [tuned: 0-100 4.5 s]
+  driveGripFactor: 1.19,    // how much harder than it corners a tyre may push off [tuned: 0-100 4.5 s]
+  rearTyreShare: 0.504,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 6.5,         // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 394 mm front, 380 mm rear [ford] ----
   brakeMaxG: 1.3,           // [estimate]; the tyres give up first
   brakeFront: 0.72,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
   dragArea: 0.86,           // m^2: Cd 0.38 x about 2.26 m2 [estimate]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 26,          // from its turning circle, 12.3 m 40.4 ft [ford], and the wheelbase

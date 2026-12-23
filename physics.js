@@ -137,7 +137,10 @@ function autoShift(car, input, throttle, dt) {
   const pushNext = car.gear < car.spec.gears.length ? engineTorque(spec, rpmNext) * gearRatio(spec, car.gear + 1) : 0;
   const worthIt = throttle < 0.95 || pushNext >= pushNow || rpm > spec.redline - 150;
   const nearLimiter = rpm > spec.redline - 300;
-  const mayUp = car.sinceShift > 0.8 && (!(car.liftHold > 0) || nearLimiter);
+  // spec.spinHoldRpm (absent = no such rule): while its tyres spin (the engine turns faster than the road would turn it), this gearbox changes up only once the road itself would turn the engine
+  // this fast in the next gear. So a start with spinning tyres doesn't go 1, 2, 1, and a donut stays in its gear, on the limiter.
+  const spinning = spec.spinHoldRpm && car.gear < spec.gears.length && rpm > roadRpm + 300 && rpmFromSpeed(spec, car.vx, car.gear + 1) < spec.spinHoldRpm;
+  const mayUp = car.sinceShift > 0.8 && (!(car.liftHold > 0) || nearLimiter) && !spinning;
   if (rpm > up && car.gear < car.spec.gears.length && worthIt && mayUp) { shiftTo(car, car.gear + 1); car.sinceShift = 0; }
   else if (rpm < down && car.gear > 1 && rpm * gearRatio(spec, car.gear - 1) / gearRatio(spec, car.gear) < spec.redline - 400) { shiftTo(car, car.gear - 1); car.sinceShift = 0; }
 }
@@ -187,7 +190,10 @@ export const WATER_DRAG = { rho: 1000, cd: 0.75, rearShare: 0.5 };
 export function waterDragCoef(spec, depths) {
   const [fl, fr, rl, rr] = depths;
   const area = (spec.tyreWidth ?? 0.2) * (fl + fr + WATER_DRAG.rearShare * (rl + rr));
-  return 0.5 * WATER_DRAG.rho * WATER_DRAG.cd * area;
+  const c = 0.5 * WATER_DRAG.rho * WATER_DRAG.cd * area;
+  // spec.waterMaxG (absent = no limit): his rule for the river, a bit slower and never dragged at. A light car on wide tyres would feel more
+  // than that, so its water holds back at most this much at 110 km/h
+  return spec.waterMaxG ? Math.min(c, spec.waterMaxG * spec.mass * G / (110 / 3.6) ** 2) : c;
 }
 
 // ---------- tyre ----------
@@ -225,6 +231,7 @@ export function step(car, input, dt, env = FLAT) {
   // wheelspin test hold the engine to this. A wide, soft tyre at the slip that traction control keeps pushes a good deal harder than it corners.
   const kd = spec.driveGripFactor ?? 1;
   const slideGrip = spec.gripSliding * env.grip * env.slide; // friction of a sliding tyre on this ground
+  const spinGrip = slideGrip * (1 + (kd - 1) * 0.7);          // and of one the engine spins: what a tyre pushes better than it corners, it keeps for the most part when it spins
   const m = spec.mass;
   const L = spec.wheelbase;
 
@@ -258,7 +265,10 @@ export function step(car, input, dt, env = FLAT) {
   }
   if (car.shiftTimer > 0) car.shiftTimer = Math.max(0, car.shiftTimer - dt);
   // Brake override (modern cars do this): both pedals while moving = the brake wins, the throttle is cut.
-  if (brake > 0 && throttle > 0 && Math.abs(car.vx) > 2) throttle = 0;
+  if (brake > 0 && throttle > 0 && Math.abs(car.vx) > 2) { throttle = 0; if (spec.brakeWins) car.cutHeld = true; }
+  // spec.brakeWins (absent = only while it moves): once cut like that, the engine stays cut until a pedal comes up. Without it a very strong
+  // car would creep on at walking pace against its own brakes
+  if (car.cutHeld) { if (brake > 0 && input.throttle > 0) throttle = 0; else car.cutHeld = false; }
   if (car.dscActive) throttle *= 0.3; // stability control holds back the engine while it catches a slide
 
   // --- 2. steering: wheels turn at a set rate toward the key's target ---
@@ -285,8 +295,10 @@ export function step(car, input, dt, env = FLAT) {
   const transfer = m * car.ax * spec.cgHeight / L;       // accelerating moves weight to the rear
   // env.load: a crest lifts the car a little off its tyres, a dip presses it down
   // env.loadF/R: a bump presses one axle's tyres harder for a moment, a dip lightens them (ride.js)
-  const FzF = Math.max(0, m * G * env.load * (env.loadF ?? 1) * car.b / L - transfer);
-  const FzR = Math.max(0, m * G * env.load * (env.loadR ?? 1) * car.a / L + transfer);
+  let FzF = Math.max(0, m * G * env.load * (env.loadF ?? 1) * car.b / L - transfer);
+  let FzR = Math.max(0, m * G * env.load * (env.loadR ?? 1) * car.a / L + transfer);
+  // spec.downforce { front, rear } (m^2; absent = none): the air presses each axle down with half the air's density x speed squared x this
+  if (spec.downforce && car.vx > 0) { const q = 0.5 * AIR * car.vx * car.vx; FzF += q * spec.downforce.front; FzR += q * spec.downforce.rear; }
   car.loadF = FzF; car.loadR = FzR; // kept for the readout and tests
 
   // --- 4. engine and clutch ---
@@ -342,6 +354,9 @@ export function step(car, input, dt, env = FLAT) {
   // extra push to the other axle once that axle can't take it on top of its cornering (it starts to spin).
   // From here on driveForce is the rear axle's push and driveF the front's; driveTotal is both.
   const Fz0 = m * G / 2; // one axle's share at rest
+  // spec.rearTyreShare (absent = 0.5, the same tyre all round): how much of the car's rubber is behind. A wider tyre is made for more load,
+  // so it loses less of its grip under the weight of an engine or of full throttle.
+  const share = spec.rearTyreShare, F0F = share ? m * G * (1 - share) : Fz0, F0R = share ? m * G * share : Fz0;
   const driveTotal = driveForce;
   let driveF = 0;
   car.frontSpin = false;
@@ -355,13 +370,13 @@ export function step(car, input, dt, env = FLAT) {
     const openDiff = spec.axleDiffs === 'open' && !assists;
     // the inside wheel's grip on one axle (an open diff gives both wheels the same push, so the axle
     // can push at most twice what the lighter, inside wheel holds)
-    const innerRoom = (Fz) => 2 * grip(spec, Fz, Fz0, env) * Math.max(0, Fz / 2 - Math.abs(car.ay) * spec.cgHeight / (spec.track || 1.5) * Fz / G);
-    const roomOf = (Fz, slip) => {
-      const cap = grip(spec, Fz, Fz0, env) * Fz, fy = lateralForce(spec, slip, Fz, Fz0, env);
+    const innerRoom = (Fz, F0) => 2 * grip(spec, Fz, F0, env) * Math.max(0, Fz / 2 - Math.abs(car.ay) * spec.cgHeight / (spec.track || 1.5) * Fz / G);
+    const roomOf = (Fz, slip, F0) => {
+      const cap = grip(spec, Fz, F0, env) * Fz, fy = lateralForce(spec, slip, Fz, F0, env);
       const room = kd * Math.sqrt(Math.max(0, cap * cap - fy * fy));
-      return openDiff ? Math.min(room, innerRoom(Fz)) : room;
+      return openDiff ? Math.min(room, innerRoom(Fz, F0)) : room;
     };
-    const roomF = roomOf(FzF, slipF), roomR = roomOf(FzR, slipR), sgn = Math.sign(driveForce);
+    const roomF = roomOf(FzF, slipF, F0F), roomR = roomOf(FzR, slipR, F0R), sgn = Math.sign(driveForce);
     let dF = Math.abs(driveForce) * spec.frontDriveShare, dR = Math.abs(driveForce) - dF;
     const k = spec.viscousTransfer ?? 0;
     if (dF > roomF && dR < roomR) { const move = Math.min((dF - roomF) * k, roomR - dR); dF -= move; dR += move; }
@@ -369,7 +384,7 @@ export function step(car, input, dt, env = FLAT) {
     // What an open diff can't pass on is lost: the inside wheel spins up and the push it can't hold goes into
     // spinning it (the engine revs, the car doesn't go faster).
     if (openDiff && throttle > 0.05) {
-      const iF = innerRoom(FzF), iR = innerRoom(FzR);
+      const iF = innerRoom(FzF, F0F), iR = innerRoom(FzR, F0R);
       if (dF > iF) { car.lostPush += dF - iF; dF = iF; car.innerSpin = 'front'; }
       if (dR > iR) { car.lostPush += dR - iR; dR = iR; car.innerSpin = car.innerSpin ? 'both' : 'rear'; }
     }
@@ -383,8 +398,8 @@ export function step(car, input, dt, env = FLAT) {
   // A tyre can push or brake a little harder than it can corner (spec.longGripFactor, 1 = the same): the friction
   // circle becomes an ellipse, longer along the wheel.
   const kx = spec.longGripFactor ?? 1;
-  const capF = grip(spec, FzF, Fz0, env) * FzF;
-  let FyF = lateralForce(spec, slipF, FzF, Fz0, env);
+  const capF = grip(spec, FzF, F0F, env) * FzF;
+  let FyF = lateralForce(spec, slipF, FzF, F0F, env);
   let FxF = -dir * Math.min(brakeAskF, kx * Math.max(Math.sqrt(Math.max(0, capF * capF - FyF * FyF)), 0.6 * capF));
   if (driveF !== 0) {
     const roomF = kd * Math.sqrt(Math.max(0, capF * capF - FyF * FyF));
@@ -395,7 +410,7 @@ export function step(car, input, dt, env = FLAT) {
     if (throttle > 0.05 && askF > capF) {
       // the front tyres spin: sliding grip, shared between push and cornering as asked (the nose runs wide)
       car.frontSpin = true;
-      const kF = slideGrip * FzF / askF; FxF *= kF; FyF *= kF;
+      const kF = spinGrip * FzF / askF; FxF *= kF; FyF *= kF;
     }
   }
   FyF = Math.sign(FyF) * Math.min(Math.abs(FyF), Math.sqrt(Math.max(0, capF * capF - (FxF / Math.max(kx, kd)) ** 2))); // friction circle (ellipse)
@@ -416,8 +431,8 @@ export function step(car, input, dt, env = FLAT) {
     FxR = -f * vRx / vR;
     FyR = -f * vRy / vR;
   } else {
-    const capR = grip(spec, FzR, Fz0, env) * FzR;
-    FyR = lateralForce(spec, slipR, FzR, Fz0, env);
+    const capR = grip(spec, FzR, F0R, env) * FzR;
+    FyR = lateralForce(spec, slipR, FzR, F0R, env);
     // ABS with brake distribution (EBD): the rear brake backs off even more, so the rear keeps its
     // cornering grip and the car stays straight under hard braking (only 20% of grip is guaranteed to braking).
     // While stability control is catching a slide it lets the rear brakes off, so the rear tyres give all
@@ -444,7 +459,7 @@ export function step(car, input, dt, env = FLAT) {
       car.wheelSpin = true;
       // (a) Just over the limit: sliding grip, shared between push and cornering in the same proportion
       //     as they were asked for. In a corner the rear loses some grip: power oversteer.
-      const k = slideGrip * FzR / ask;
+      const k = spinGrip * FzR / ask;
       const pX = FxR * k, pY = FyR * k;
       // (b) Far over the limit (1st gear, full throttle): the wheels spin much faster than the road goes by.
       //     Like the locked handbrake tyre, the force is sliding friction pointing against the way the rubber
@@ -456,7 +471,7 @@ export function step(car, input, dt, env = FLAT) {
       if (sx * driveForce > -3 * Math.abs(driveForce)) sx = -Math.sign(driveForce) * Math.max(3, Math.abs(sx)); // spinning means at least a little slip
       const sy = car.vy - car.b * car.r;
       const sl = Math.hypot(sx, sy);
-      const f = slideGrip * FzR;
+      const f = spinGrip * FzR;
       const surplus = Math.abs(driveForce) / capR;             // how far past the grip the engine pushes
       // how far the tyre is past its grip: by the push, or by how much faster the wheel turns than the road
       const w = Math.max(0, Math.min(1, Math.max((surplus - 1) / 0.3, (car.rpm - roadRpmNow) / 1500)));

@@ -22,8 +22,8 @@ export const KHUKURI_RALLY = {
   track: 1.512,             // m: 1,517 front, 1,506 rear [ams]
   bodyHalf: { length: 1.95, width: 0.885, centre: 0 },  // half of 3900 x 1770 mm [ams]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, softer for its age, damped to a third ----
-  ride: { unsprung: 39, springF: 25000, springR: 23000, damperF: 1900, damperR: 1600, tyre: 230000, tyreDamp: 100, pitchInertia: 2020, rollInertia: 420 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, softer for its age, damped to four tenths ----
+  ride: { unsprung: 39, springF: 25000, springR: 23000, damperF: 2400, damperR: 2000, tyre: 220000.00000000003, tyreDamp: 100, pitchInertia: 2020, rollInertia: 420 },
 
   // ---- engine: 2 litres ----
   idleRpm: 900,             // [estimate]
@@ -43,6 +43,7 @@ export const KHUKURI_RALLY = {
   reverse: 3.54,            // [ams]
   finalDrive: 3.515,        // [ams, rc]. Times the gear between gearbox and shafts, 1.13 [estimate]: without it the published 220 km/h would fall far below the power peak
   shiftTime: 0.28,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 440,         // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.17,      // kg m^2 [estimate: by its size]
@@ -61,19 +62,21 @@ export const KHUKURI_RALLY = {
   gripStatic: 0.92,         // [estimate: its tyres and its age]
   gripSliding: 0.81,        // [estimate]
   longGripFactor: 1.08,     // [estimate]
-  driveGripFactor: 1.35,    // how much harder than it corners a tyre may push off [tuned: 0-100 5.7 s]
+  driveGripFactor: 1.08,    // how much harder than it corners a tyre may push off [tuned: 0-100 5.7 s]
   peakSlipDeg: 8,           // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 281 mm front, 251 mm rear [rc] ----
   brakeMaxG: 1.1,           // [estimate]; the tyres give up first
   brakeFront: 0.72,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // the real one has none; the game gives it to every car, and T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
   dragArea: 0.84,           // m^2: Cd 0.41 x about 1.98 m2 [estimate] = 0.81; [tuned: 220 km/h]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 25,          // from its turning circle, 11.6 m [ams], and the wheelbase

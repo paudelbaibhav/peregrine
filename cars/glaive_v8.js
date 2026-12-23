@@ -20,8 +20,8 @@ export const GLAIVE_V8 = {
   track: 1.435,             // m: 1,448 front, 1,422 rear [ucp]
   bodyHalf: { length: 2.07, width: 0.889, centre: 0 },  // half of 4140 x 1778 mm [ucp]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, softer for its age, damped to a third ----
-  ride: { unsprung: 39, springF: 17000, springR: 36000, damperF: 1200, damperR: 2300, tyre: 230000, tyreDamp: 100, pitchInertia: 1710, rollInertia: 350 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, softer for its age, damped to four tenths ----
+  ride: { unsprung: 39, springF: 17000, springR: 36000, damperF: 1500, damperR: 2900, tyre: 210000.00000000003, tyreDamp: 100, pitchInertia: 1710, rollInertia: 350 },
 
   // ---- engine: 7 litres ----
   idleRpm: 900,             // [estimate]
@@ -40,6 +40,7 @@ export const GLAIVE_V8 = {
   reverse: 2.22,            // [estimate]
   finalDrive: 2.77,         // [ucp, sc]
   shiftTime: 0.32,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 930,         // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.24,      // kg m^2 [estimate: by its size]
@@ -52,18 +53,21 @@ export const GLAIVE_V8 = {
   gripStatic: 1.08,         // [estimate: its tyres and its age]
   gripSliding: 0.95,        // [estimate]
   longGripFactor: 1.08,     // [estimate]
+  rearTyreShare: 0.534,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 9.5,         // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: vented discs [sc] ----
   brakeMaxG: 1.2,           // [estimate]; the tyres give up first
   brakeFront: 0.55,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // the real one has none; the game gives it to every car, and T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
   dragArea: 0.57,           // m^2: Cd 0.42 x about 1.56 m2 [estimate]; with them it reaches the 330 km/h of [sc] = 0.66; [tuned: 330 km/h]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 25,          // from its turning circle, 11.5 m [estimate], and the wheelbase

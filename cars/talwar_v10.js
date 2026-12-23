@@ -47,6 +47,7 @@ export const TALWAR_V10 = {
   reverse: 3.289,           // 2.647 x 4.89 / 3.94 [audi]
   finalDrive: 3.938,        // [ams]
   shiftTime: 0.06,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 810,         // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.2,       // kg m^2 [estimate: by its size]
@@ -71,12 +72,14 @@ export const TALWAR_V10 = {
   // ---- brakes: 380 mm front, 356 mm rear, carbon ceramic [pack] ----
   brakeMaxG: 1.45,          // [estimate]; the tyres give up first
   brakeFront: 0.59,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
   dragArea: 0.82,           // m^2: Cd 0.39 [wiki] x about 1.97 m2 [estimate: 0.86 x width x height] = 0.77; [tuned: 325 km/h]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 27,          // from its turning circle, 11.5 m [pack], and the wheelbase

@@ -20,8 +20,8 @@ export const BODKIN_S = {
   track: 1.482,             // m: 1,457 front, 1,507 rear [ucp]
   bodyHalf: { length: 1.899, width: 0.864, centre: 0 },  // half of 3797 x 1727 mm [ucp]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 30, springF: 16000, springR: 35000, damperF: 1000, damperR: 2000, tyre: 280000, tyreDamp: 100, pitchInertia: 1170, rollInertia: 280 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 30, springF: 16000, springR: 35000, damperF: 1300, damperR: 2500, tyre: 210000.00000000003, tyreDamp: 100, pitchInertia: 1170, rollInertia: 280 },
 
   // ---- engine: 1.8 litres ----
   idleRpm: 950,             // [estimate]
@@ -32,7 +32,7 @@ export const BODKIN_S = {
     [8000, 228], [8500, 212],
   ],
   engineBrakeNm: 29,        // [estimate: by its size]
-  drivetrainEfficiency: 0.87,  // [estimate: rear drive]
+  drivetrainEfficiency: 0.83,  // [tuned: 0-100 4.3 s]
 
   // ---- gearbox: 6 gears by hand ----
   // Its ratios: [sel].
@@ -40,6 +40,7 @@ export const BODKIN_S = {
   reverse: 3.25,            // [sel]
   finalDrive: 4.529,        // [sel, ucp]
   shiftTime: 0.2,           // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 340,         // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.17,      // kg m^2 [estimate: by its size]
@@ -52,18 +53,22 @@ export const BODKIN_S = {
   gripStatic: 1.1,          // [estimate: its tyres and its age]
   gripSliding: 0.95,        // [estimate]
   longGripFactor: 1.08,     // [estimate]
+  rearTyreShare: 0.518,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 6.5,         // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 308 mm front, 282 mm rear [ucp] ----
   brakeMaxG: 1.3,           // [estimate]; the tyres give up first
   brakeFront: 0.57,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
-  dragArea: 0.78,           // m^2: Cd 0.43 x about 1.71 m2 [estimate] = 0.74; [tuned: 245 km/h]
+  dragArea: 0.74,           // m^2: Cd 0.43 x about 1.71 m2 [estimate]
+  downforce: { front: 0.1, rear: 0.21 },  // m^2: about 20 and 40 kg at 200 km/h; [estimate: its kind and its wing]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 25,          // from its turning circle, 10.8 m [estimate], and the wheelbase

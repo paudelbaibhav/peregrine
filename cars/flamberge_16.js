@@ -22,8 +22,8 @@ export const FLAMBERGE_16 = {
   track: 1.705,             // m: 1,749 front, 1,661 rear [ams]
   bodyHalf: { length: 2.272, width: 1.019, centre: 0 },  // half of 4544 x 2038 mm [bug]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 46, springF: 43000, springR: 71000, damperF: 2700, damperR: 4000, tyre: 280000, tyreDamp: 100, pitchInertia: 3620, rollInertia: 800 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 46, springF: 43000, springR: 71000, damperF: 3300, damperR: 5000, tyre: 320000, tyreDamp: 100, pitchInertia: 3620, rollInertia: 800 },
 
   // ---- engine: 8 litres ----
   idleRpm: 750,             // [estimate]
@@ -41,6 +41,7 @@ export const FLAMBERGE_16 = {
   reverse: 3.2,             // [estimate]
   finalDrive: 2.66,         // [estimate: it goes with the ratios above]
   shiftTime: 0.08,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 2320,        // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.29,      // kg m^2 [estimate: by its size]
@@ -58,20 +59,24 @@ export const FLAMBERGE_16 = {
   tyreWidth: 0.32,          // m, the middle of the two
   gripStatic: 1.1,          // [estimate: its tyres and its age]
   gripSliding: 0.95,        // [estimate]
-  longGripFactor: 1.11,     // [tuned: 100-0 in 31.3 m]
-  driveGripFactor: 1.14,    // how much harder than it corners a tyre may push off [tuned: 0-100 2.5 s]
+  longGripFactor: 1.12,     // [tuned: 100-0 in 31.3 m]
+  driveGripFactor: 1.12,    // how much harder than it corners a tyre may push off [tuned: 0-100 2.5 s]
+  rearTyreShare: 0.527,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 5.5,         // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 420 mm front, 400 mm rear, carbon ceramic [bug] ----
   brakeMaxG: 1.75,          // [estimate]; the tyres give up first
   brakeFront: 0.6,          // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
   dragArea: 0.86,           // m^2: Cd 0.35 at top speed [bug] x 2.07 m2 [estimate] = 0.72; [tuned: 420 km/h]
+  downforce: { front: 0.1, rear: 0.21 },  // m^2: about 20 and 40 kg at 200 km/h; [estimate: its kind and its wing]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 27,          // from its turning circle, 11.8 m [estimate], and the wheelbase

@@ -21,8 +21,8 @@ export const KODACHI_R6 = {
   track: 1.485,             // m: 1,480 front, 1,490 rear [jb]
   bodyHalf: { length: 2.3, width: 0.893, centre: 0 },  // half of 4600 x 1785 mm [jb]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 41, springF: 39000, springR: 38000, damperF: 2600, damperR: 2300, tyre: 280000, tyreDamp: 100, pitchInertia: 2790, rollInertia: 480 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 41, springF: 39000, springR: 38000, damperF: 3200, damperR: 2800, tyre: 280000, tyreDamp: 100, pitchInertia: 2790, rollInertia: 480 },
 
   // ---- engine: 2.6 litres ----
   idleRpm: 950,             // [estimate]
@@ -42,6 +42,7 @@ export const KODACHI_R6 = {
   reverse: 3.28,            // [estimate]
   finalDrive: 3.55,         // [jb]
   shiftTime: 0.25,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 580,         // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.18,      // kg m^2 [estimate: by its size]
@@ -66,12 +67,14 @@ export const KODACHI_R6 = {
   // ---- brakes: 324 mm front, 300 mm rear [estimate] ----
   brakeMaxG: 1.2,           // [estimate]; the tyres give up first
   brakeFront: 0.72,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // the real one has none; the game gives it to every car, and T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
   dragArea: 0.69,           // m^2: Cd 0.34 x about 2.04 m2 [estimate]
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 28,          // from its turning circle, 11.2 m [jb], and the wheelbase

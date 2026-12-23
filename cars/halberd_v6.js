@@ -20,8 +20,8 @@ export const HALBERD_V6 = {
   track: 1.678,             // m: 1,694 front, 1,662 rear [ford]
   bodyHalf: { length: 2.39, width: 1.002, centre: 0 },  // half of 4779 x 2003 mm [ford]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 45, springF: 32000, springR: 54000, damperF: 2000, damperR: 3000, tyre: 280000, tyreDamp: 100, pitchInertia: 2810, rollInertia: 600 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 45, springF: 32000, springR: 54000, damperF: 2500, damperR: 3800, tyre: 270000, tyreDamp: 100, pitchInertia: 2810, rollInertia: 600 },
 
   // ---- engine: 3.5 litres ----
   idleRpm: 850,             // [estimate]
@@ -41,6 +41,7 @@ export const HALBERD_V6 = {
   reverse: 3,               // [estimate]
   finalDrive: 3.667,        // [ford]
   shiftTime: 0.06,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 1080,        // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.2,       // kg m^2 [estimate: by its size]
@@ -50,22 +51,26 @@ export const HALBERD_V6 = {
   // ---- tyres: 245/35 R20 front, 325/30 R20 rear [ford] ----
   wheelRadius: 0.352,       // m, the driven wheels', from the size
   tyreWidth: 0.285,         // m, the middle of the two
-  gripStatic: 1.11,         // [tuned: 1.11 g on the circle]
+  gripStatic: 1.1,          // [tuned: 1.11 g on the circle]
   gripSliding: 0.95,        // [estimate]
-  longGripFactor: 0.98,     // [tuned: 100-0 in 34.8 m]
-  driveGripFactor: 1.29,    // how much harder than it corners a tyre may push off [tuned: 0-100 3.3 s]
+  longGripFactor: 0.99,     // [tuned: 100-0 in 34.8 m]
+  driveGripFactor: 1.2,     // how much harder than it corners a tyre may push off [tuned: 0-100 3.3 s]
+  rearTyreShare: 0.535,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 6,           // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 394 mm front, 360 mm rear, carbon ceramic [ford] ----
   brakeMaxG: 1.45,          // [estimate]; the tyres give up first
   brakeFront: 0.58,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
   dragArea: 0.71,           // m^2: 0.690 m2 [ford]
+  downforce: { front: 0.21, rear: 0.42 },  // m^2: about 40 and 80 kg at 200 km/h; the maker says 181 kg at 240 km/h = 125 at 200
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 26,          // from its turning circle, 12.2 m [ford], and the wheelbase

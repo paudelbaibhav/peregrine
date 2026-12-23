@@ -20,8 +20,8 @@ export const NODACHI_T6 = {
   track: 1.595,             // m: 1,590 front, 1,600 rear [nis]
   bodyHalf: { length: 2.355, width: 0.948, centre: 0 },  // half of 4710 x 1895 mm [nis]: what hits walls and trees
 
-  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to a third ----
-  ride: { unsprung: 42, springF: 43000, springR: 44000, damperF: 2800, damperR: 2600, tyre: 280000, tyreDamp: 100, pitchInertia: 3430, rollInertia: 620 },
+  // ---- suspension (ride.js): all [estimate], the body at 1.55 times a second in front and a little more behind, damped to four tenths ----
+  ride: { unsprung: 42, springF: 43000, springR: 44000, damperF: 3500, damperR: 3300, tyre: 290000, tyreDamp: 100, pitchInertia: 3430, rollInertia: 620 },
 
   // ---- engine: 3.8 litres ----
   idleRpm: 750,             // [estimate]
@@ -40,6 +40,7 @@ export const NODACHI_T6 = {
   reverse: 3.383,           // [nis]
   finalDrive: 3.7,          // rear 3.700; the front axle has its own 2.937 and a gear before it [nis]
   shiftTime: 0.15,          // s [estimate]
+  spinHoldRpm: 2600,        // with its tyres spinning the automatic waits for the road, not for the engine
   clutchMaxNm: 920,         // about 1.45 x the engine's peak [estimate]
   clutchReleaseTime: 0.5,
   engineInertia: 0.21,      // kg m^2 [estimate: by its size]
@@ -55,22 +56,26 @@ export const NODACHI_T6 = {
   // ---- tyres: 255/40 R20 front, 285/35 R20 rear [nis] ----
   wheelRadius: 0.354,       // m, the driven wheels', from the size
   tyreWidth: 0.27,          // m, the middle of the two
-  gripStatic: 1.02,         // [tuned: 1.01 g on the circle]
-  gripSliding: 0.88,        // [estimate]
-  longGripFactor: 1.17,     // [tuned: 100-0 in 33 m]
+  gripStatic: 1.01,         // [tuned: 1.01 g on the circle]
+  gripSliding: 0.87,        // [estimate]
+  longGripFactor: 1.18,     // [tuned: 100-0 in 33 m]
   driveGripFactor: 1.11,    // how much harder than it corners a tyre may push off [tuned: 0-100 3.4 s]
+  rearTyreShare: 0.514,     // how much more its wider rear tyres are made to carry: half of what the widths say [estimate]
   peakSlipDeg: 6,           // [estimate]
   loadSensitivity: 0.10,
 
   // ---- brakes: 390 mm front, 380 mm rear [nis] ----
   brakeMaxG: 1.4,           // [estimate]; the tyres give up first
   brakeFront: 0.71,         // [estimate: what the front axle carries under full braking]
+  brakeWins: true,          // both pedals down: the engine stays cut until one comes up
   stabilityControl: true,   // T switches it off
   stabilityMinKmh: 10,
 
   // ---- air and road ----
   dragArea: 0.78,           // m^2: Cd 0.26 [nis] x about 2.23 m2 [estimate: size] = 0.58; [tuned: 315 km/h]
+  downforce: { front: 0.08, rear: 0.11 },  // m^2: about 15 and 22 kg at 200 km/h; the maker says 84 kg at 300 km/h = 37 at 200
   rollingResist: 0.013,
+  waterMaxG: 0.19,          // the river may slow it by this much at 110 km/h, no more: the rule for every car
 
   // ---- steering ----
   maxSteerDeg: 27,          // from its turning circle, 12.2 m [estimate], and the wheelbase
