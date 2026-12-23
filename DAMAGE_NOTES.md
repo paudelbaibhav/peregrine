@@ -32,9 +32,9 @@ go somewhere: it folds, and a bonnet, held at both ends, stands up like a tent. 
 
 | High, the same place | Whole, before this | Whole, now | Wrecked on all four sides |
 |---|---|---|---|
-| Triangles, draws a frame | 4.20 M, 865 (city) | the same | 0.5 to 0.6 M more, no more draws |
-| A hit | | | 3 to 10 ms of one frame on the cloud machine, then 2.5 a frame for half a second; 0.5 MB a frame at most |
-| Shaders | 97 | 98 | none built in a crash |
+| Triangles, draws a frame | 4.20 M, 865 (city) | the same | 0.6 to 0.8 M more, about 60 draws more |
+| A hit | | | 3 to 13 ms of one frame on the cloud machine, then 2.5 a frame for half a second; 0.5 MB a frame at most |
+| Shaders | 98 to 100 | the same | none built in a crash |
 | Download, loading | 332.6 MB | 1.5 MB more | about 1.3 s of work more while loading (cloud machine) |
 
 `node --expose-gc tools/measure/crash.mjs high` measures it: every kind of crash in the whole game, about a minute.
