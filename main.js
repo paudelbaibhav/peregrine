@@ -94,7 +94,7 @@ import { createLapHud, lapWords, RESULT_FOR } from './ui/racehud.js';
 import { createGarage, loadSetups, figures, figureBars, garageHtml } from './ui/garage.js';
 import { createShowroom, ROOM } from './ui/showroom.js';
 import { GAMES, SIM, RACES, CAREER, modeOf, pathOf } from './ui/modes.js';
-import { raceSetup, raceOn, raceOff } from './race.js';      // the racing helper: only for a drive in the Race card
+import { raceSpec } from './race.js';      // Race's physics: the same car on race parts
 import { roadArt, carArt, flagArt } from './ui/art.js';
 import { applySetup } from './setup.js';
 import { keepPick } from './pick.js';
@@ -439,9 +439,8 @@ const runTape = createRunTape(); if (ghostCar) ghostCar.on = kept.ghost !== fals
 let lapGo = 0, lapResult = null; const wrongWay = createWrongWay();
 if (kept.gearbox) car.mode = kept.gearbox;
 car.dscOff = kept.stability === false || !!(SPEC.setup && SPEC.setup.stability === false);
-// ---------- Race (race.js): the same car with the racing helper round its physics. On while a drive of the Race card runs and the helper's row says On; Simulation never has it
-const RACING = raceSetup(SPEC, CAR.race || {}); let racing = false, helper = kept.helper !== false;
-function setRacing(on) { racing = on; if (on && helper) { if (!car.race) raceOn(car, RACING); } else raceOff(car); }
+// ---------- the two physics: Simulation is the car's own file, Race the same car on race parts (race.js). The card that is entered picks which
+const RACE_SPEC = raceSpec(SPEC); let racing = false;
 // extra snapshot passes for the light eye (tools/light_eye.py): distance to every pixel, and the same view without sun
 const depthMat = new THREE.ShaderMaterial({ // distance from the camera in metres, log scale, packed into 24 bits
   vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -512,8 +511,7 @@ new GLTFLoader().load(CAR_MODEL, async (gltf) => {
   const build = async () => { await compileFor(model); ghostLook(true); const p = compileFor(model); ghostLook(false); await p; };   // (solid, then as a ghost)
   if (renderer.compileAsync) build().then(show, show); else show();
 }, undefined, (err) => {
-  document.getElementById('loading').textContent = `Could not load ${CAR_MODEL}. Open this page through a local web server (see README.md).`;
-  console.error(err);
+  console.error(err); Promise.reject(new Error(`Failed to fetch ${CAR_MODEL}`));      // (index.html tries again, and says so if it stays away)
 });
 
 // The model faces +X. Physics' ground (x, y-left) maps to Three's (x, -z).
@@ -636,7 +634,7 @@ const say = (id, text, was) => { if (text !== was) { $(id).textContent = text; $
 function hud(quiet) {        // quiet: nothing on the picture (the start screen, the photo stop)
   const inside = cams.inside, W = carView.cabin.warn;
   if (dash) dash.draw({ rpm: car.rpm, redline: SPEC.redline, gear: gearLabel(car), kmh: Math.round(Math.abs(car.vx) * 3.6), shift: car.mode !== 'auto' && car.gear > 0 && car.gear < SPEC.gears.length && car.rpm > SPEC.redline - 500,
-    lamps: { handbrake: W.handbrake, off: car.dscOff && !car.race, stability: car.dscActive, traction: car.tcsActive, left: W.left ?? W.turn, right: W.right ?? W.turn, beam: W.beam } }, !quiet && !inside);
+    lamps: { handbrake: W.handbrake, off: car.dscOff && !racing, stability: car.dscActive, traction: car.tcsActive, left: W.left ?? W.turn, right: W.right ?? W.turn, beam: W.beam } }, !quiet && !inside);
   if (miniMap) miniMap.canvas.style.visibility = quiet ? 'hidden' : '';
   // one short line, only when there is something to say
   toast = say('toast', quiet ? '' : postNote.t > 0 ? postNote.text : crashWatch.crashed && !isGhost(car) ? (padNow.on ? 'Y: back on the road' : 'R: back on the road') : car.stalled ? (padNow.on ? 'Stalled: hold the left bumper' : 'Stalled: hold Shift to start it again') : car.noteTimer > 0 ? car.note : '', toast);
@@ -653,7 +651,7 @@ function hud(quiet) {        // quiet: nothing on the picture (the start screen,
   if (trackState.hitWall > 1) flags.push('wall');
   if (isGhost(car)) flags.push('ghost');
   if (trackState.ground && trackState.ground.water > 0.001) flags.push(`in water, ${(trackState.ground.water * 1000).toFixed(0)} mm`);
-  words = say('details', [fpsText, `${modeLabel(car).toLowerCase()}${car.race ? ', racing helper' : car.dscOff ? ', stability control off' : ''}, ${Math.round(car.rpm / 50) * 50} rpm`, `${SECTION_NAMES[trackState.section] || ''}, ${SURFACE_NAMES[trackState.surface] || ''}`, flags.join(', ')].join('\n'), words);
+  words = say('details', [fpsText, `${modeLabel(car).toLowerCase()}${racing ? ', race physics' : car.dscOff ? ', stability control off' : ''}, ${Math.round(car.rpm / 50) * 50} rpm`, `${SECTION_NAMES[trackState.section] || ''}, ${SURFACE_NAMES[trackState.surface] || ''}`, flags.join(', ')].join('\n'), words);
 }
 
 // ---------- mini map (minimap.js): round, top right, turns with the car; the menu shows or hides it ----------
@@ -714,7 +712,7 @@ function drawFrame() {
   const seat = !orbit && (cams.inside || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
   if (reflections && !roadState) { if ((orbit || seat || cams.carSeen || third) && (warming || drawn % SCENE.car.paint === 0)) reflections.updateCar(!seat || third, warming); reflections.updateWater(camera); }
   carView.drawMirrors(camera, seat, !third);
-  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving) menu.start(comeBack());
+  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); try { sessionStorage.removeItem('peregrine.load'); } catch (e) { /* storage blocked */ } if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving) menu.start(comeBack());
     if (!SHOT) guard.driving();
     if (!SHOT && (recorder.before || START.fell)) showReport('Last time the game stopped by itself', `${!START.fell ? '' : START.fell.from === START.fell.to ? 'It was on its lightest setting already: close other programs and browser tabs before you drive. ' : `So it starts on ${levelName(START.fell.to)} now, which asks much less of this computer. `}Copy the report and send it: it says where and what was going on.`, recorder.before ? reportText(recorder.before) : `stopped while loading on ${START.fell.from}, ${CHIP}`,
       START.fell && START.fell.from !== START.fell.to ? [[`Go back to ${levelName(START.fell.from)}`, () => { guard.choose(START.pick === 'auto' ? START.fell.from : START.pick, START.chip); startAgain(); }]] : []); }
@@ -742,7 +740,7 @@ function resetHere() {
 function freshCar(behind) {
   if (bench && bench.on) bench.toggle(); lapResult = null; cancelLaps(laps);
   const keep = { mode: car.mode, dscOff: car.dscOff };
-  raceOff(car); Object.assign(car, createCar(SPEC), keep); setRacing(racing);      // (in Race the helper starts afresh with it)
+  Object.assign(car, createCar(racing ? RACE_SPEC : SPEC), keep);
   Object.assign(trackState, placeOnGrid(track, car, behind));
   capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
   cams.snap(pose);                                               // camera straight behind, no blur across the jump
@@ -849,19 +847,19 @@ const setups = SHOT ? {} : await loadSetups(), garage = createGarage({ car: CAR.
 // free: from the start screens the car stands ready behind the line; from the pause it simply drives on, with no clock
 let mode = modeOf(kept.mode).id;
 const startMode = {
-  free() { if (racing) { setRacing(false); freshCar(20); } cancelLaps(laps); lapResult = null; },
-  play() { if (!racing) { racing = true; freshCar(20); } cancelLaps(laps); lapResult = null; },      // (Race: from Simulation it starts afresh behind the line)
-  lap() { setRacing(false); startRun(); },             // on the line of the run that was picked: 3, 2, 1
+  free() { if (racing) { racing = false; freshCar(20); } cancelLaps(laps); lapResult = null; },
+  play() { if (!racing) { racing = true; freshCar(20); } cancelLaps(laps); lapResult = null; },      // (from one physics to the other the car starts afresh behind the line)
+  lap() { racing = false; startRun(); },             // on the line of the run that was picked: 3, 2, 1
 };
 const pauseRows = {
   free: () => [],
-  play: () => [{ label: 'Racing helper', value: () => onOff(helper), change: () => { helper = !helper; settings.set('helper', helper); setRacing(racing); }, note: helper ? 'Off drives the real car, to compare' : 'On makes the car easy to race' }],
+  play: () => [],
   lap: () => [{ label: 'Start again', go: () => begin('lap'), now: justDone > 0, note: `${run.id === 'lap' ? 'The lap' : run.title} from its start line, at once${laps.best != null ? `. Your best is ${fmtLap(laps.best)}` : ''}` },
     { label: 'Another run', page: 'runs', note: 'The whole lap, City, River or Mountain' }],
 };
 function begin(id = mode) { mode = id; settings.set('mode', id); menu.drive(); startMode[id](); }
 const chooseMode = (id) => { if (id === 'lap') { if (menu.fronts) mode = id; return menu.to('runs'); } if (!menu.fronts) return begin(id); mode = id; menu.to('garage'); };      // (Time lap asks which run first)
-function toTitle() { setRacing(false); freshCar(20); menu.start(); }
+function toTitle() { racing = false; freshCar(20); menu.start(); }
 // after the garage loaded the game anew it opens there again (kept for this tab only)
 const BACK_KEY = 'peregrine.back';
 function comeBack() { try { const m = sessionStorage.getItem(BACK_KEY); sessionStorage.removeItem(BACK_KEY); if (m && modeOf(m).id === m) { mode = m; return [...pathOf(m), ...(m === 'lap' ? ['runs'] : []), 'garage']; } } catch (e) { /* storage blocked: the title, then */ } return []; }
@@ -913,7 +911,7 @@ menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or
       { label: 'Checks', page: 'checks', note: 'Frame rate, the test lap, the drive report' }],
     driving: () => [
       { label: 'Gears', value: () => ({ auto: 'Automatic', manual: 'Manual', clutch: 'Manual and clutch' }[car.mode]), change: (by) => { car.mode = cycle(['auto', 'manual', 'clutch'], car.mode, by); car.stalled = false; } },
-      { label: 'Stability control', value: () => onOff(!car.dscOff), change: () => { car.dscOff = !car.dscOff; }, note: car.race ? 'For Simulation. In Race the helper holds the car' : 'Off lets the car slide: for drifting' },
+      { label: 'Stability control', value: () => onOff(!car.dscOff), change: () => { car.dscOff = !car.dscOff; }, note: racing ? 'For Simulation. In Race the tyres do it all' : 'Off lets the car slide: for drifting' },
       { label: 'Controller shaking', value: () => onOff(shaking), change: () => { shaking = !shaking; } }],
     camera: () => [
       { label: 'Camera', value: () => { const n = cams.views[cams.id].note.replace('camera: ', ''); return n[0].toUpperCase() + n.slice(1); }, change: (by) => { cams.next(by); } },
@@ -1028,7 +1026,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
 const sent = SHOT ? () => 0 : watchSending(renderer.getContext());
 // ---------- the drive's recorder (recorder.js): every freeze with its cause, and what stopped the game if it stops
 const recorder = createRecorder({ store: SHOT ? null : (() => { try { return localStorage; } catch (e) { return null; } })(),
-  where: () => ({ at: Math.round(trackState.loc ? trackState.loc.s : 0), place: placeAt(trackState.loc ? trackState.loc.s : 0, track.length), kmh: Math.round(Math.hypot(car.vx, car.vy) * 3.6), view: bench && bench.on ? 'benchmark lap' : cams.id }),
+  where: () => ({ at: Math.round(trackState.loc ? trackState.loc.s : 0), place: placeAt(trackState.loc ? trackState.loc.s : 0, track.length), kmh: Math.round(Math.hypot(car.vx, car.vy) * 3.6), view: bench && bench.on ? 'benchmark lap' : `${cams.id}${racing ? ', Race' : ''}` }),
   info: () => ({ chip: CHIP, quality: QNAME, drawn: `${Math.round(innerWidth * screenRatio * (POST_ON ? POST.res : 1))} x ${Math.round(innerHeight * screenRatio * (POST_ON ? POST.res : 1))}`, browser: navigator.userAgent.replace(/^Mozilla\/5.0 /, ''), threads: navigator.hardwareConcurrency, memory: navigator.deviceMemory }),
   made: () => ({ shaders: renderer.info.programs.length, pictures: renderer.info.memory.textures, shapes: renderer.info.memory.geometries, size: POST.res, sent: sent() }) });
 window.__recorder = recorder;
@@ -1126,7 +1124,7 @@ function oneFrame(now) {
 }
 // the picture and the sound of the drive after its steps; part: how much of the next one is over
 function drivePicture(dt, now, part) {
-  const quiet = !menu.driving; if (car.race && car.race.shown) fxInput = car.race.shown;      // (Race: what the pedals really do, the helper's part with it: lamps, sound, feet)
+  const quiet = !menu.driving;
   blend(poseA, capture(car, poseB), part, pose);   // the car at this frame's exact moment
   if (damage) damage.place(dt, pose);
   placeModel(dt); if (damage) damage.frame(dt, camera.position);

@@ -6,18 +6,40 @@
 <title>Peregrine</title>
 <link rel="stylesheet" href="./ui/ui.css">
 <script>
-// anything that goes wrong while the game loads is said on the loading screen (Dec 22): one failed download used to leave
-// "Loading the car..." there for good. Once the game runs the loading text is gone, and so is this.
+// Loading, before main.js is asked for (Dec 23). Three things, all here because nothing else has loaded yet:
+//   another project's service worker on this address (localhost with the same port) answers for our files: the game has none, so the one that
+//     controls this page is taken off, once, and the page loads again. Other workers and all stored data are left alone
+//   a file that doesn't arrive (a simple server drops connections when 150 files are asked for at once): the page loads again by itself, three times
+//     at most, a little later each time; what has arrived comes from the browser's own store then. An error in the game itself is never tried again
+//   what still goes wrong is said on the loading screen, with what to do (Dec 22: it used to say "Loading the car..." for good)
+// Once the game runs the loading text is gone, and so is this.
 (() => {
-  const say = (e) => {
-    const el = document.getElementById('loading'), why = e.reason || e.error || {}; if (!el || el.dataset.failed) return;
-    if (e.target && e.target !== window && !/^(SCRIPT|LINK)$/.test(e.target.tagName || '')) return;
-    el.dataset.failed = '1';
-    const what = String(why.message || e.message || (e.target && e.target.src) || (typeof why === 'string' ? why : '')).slice(0, 200);
-    el.innerHTML = '<div class="failed"><b>The game could not finish loading.</b><br>Check that its server is running and the connection is up, then reload the page.<br><small></small></div>';
+  const KEY = 'peregrine.load', MOST = 3; let store = null, leaving = false; try { store = sessionStorage; store.getItem(KEY); } catch (e) { store = null; }
+  const kept = () => { try { return JSON.parse(store.getItem(KEY)) || {}; } catch (e) { return {}; } }, keep = (o) => { try { store.setItem(KEY, JSON.stringify(o)); return JSON.stringify(kept()) === JSON.stringify(o); } catch (e) { return false; } };
+  const words = (t) => { const el = document.getElementById('loadtext'); if (el) el.textContent = t; };
+  const show = (el, what) => {
+    leaving = false; el.dataset.failed = '1'; keep({ sw: kept().sw });
+    el.innerHTML = '<div class="failed"><b>The game could not finish loading.</b><br>Reload the page. If it comes again, stop the server (Ctrl+C), start it with <b>python serve.py</b> in the game\'s folder and open the address it shows.<br><small></small></div>';
     el.querySelector('small').textContent = what;
   };
+  const say = (e) => {
+    const el = document.getElementById('loading'), why = e.reason || e.error || {}; if (!el || el.dataset.failed || leaving) return;
+    if (e.target && e.target !== window && !/^(SCRIPT|LINK)$/.test(e.target.tagName || '')) return;
+    const what = String(why.message || e.message || (e.target && (e.target.src || e.target.href)) || (typeof why === 'string' ? why : '')).slice(0, 200);
+    const missing = !!(e.target && e.target !== window && e.target.tagName) || /failed to fetch|networkerror|load failed|importing a module|dynamically imported|err_/i.test(what), k = kept(), n = k.n || 0;
+    if (!(missing && n < MOST && keep({ ...k, n: n + 1 }))) return show(el, what);
+    leaving = true; words(`Loading again (${n + 1} of ${MOST})`);      // (is the server there at all? If not, this page stays, with what to do)
+    setTimeout(() => fetch('./index.html', { cache: 'no-store' }).then(() => location.reload(), () => show(el, `${what} (the server doesn't answer)`)), 600 * (n + 1));
+  };
   addEventListener('error', say, true); addEventListener('unhandledrejection', say);
+  const start = () => { const s = document.createElement('script'); s.type = 'module'; s.src = './main.js'; document.body.append(s); };
+  addEventListener('DOMContentLoaded', async () => {
+    try {
+      const sw = navigator.serviceWorker, k = kept();
+      if (sw && sw.controller && !k.sw && keep({ ...k, sw: 1 })) { const r = await Promise.race([sw.getRegistration(), new Promise((f) => setTimeout(f, 3000))]); if (r && await r.unregister()) { leaving = true; location.reload(); return; } }
+    } catch (e) { /* not allowed here: load as it is */ }
+    start();
+  });
 })();
 </script>
 <script type="importmap">
@@ -35,6 +57,6 @@
 <p>Far hills and Himalaya produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Those organisations accept no liability for this use of the data.</p>
 <p>Drawn with three.js. The pictures, models and sounds used, with their licences, are listed in the notes that come with the game.</p>
 </template>
-<script type="module" src="./main.js"></script>
+<!-- main.js is started by the script above -->
 </body>
 </html>

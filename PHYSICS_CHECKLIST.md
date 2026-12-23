@@ -623,12 +623,16 @@ model that is really in the game, triangle by triangle, for every car in the lis
 593. **On a short run the co-driver calls every corner**, in time, from its standing start
 594. **The additions meet** (`tools/measure/together.mjs`): the replay of a run has no ghost in it and changes nothing; Start again after a run, a crash or a replay is a whole car on the line; a best lap from version 1 stays
 
-## Race: the racing helper (Dec 23, race.js, test/race.mjs)
-595. **It reads the car's own file and never changes it**; off, the real car is back; a car that grips already gets no more, a heavy one turns in slower
-596. **A beginner gets round without a hard hit**, with keys and with a controller, and not without the helper; one who never brakes too
-597. **It doesn't drive by itself**: with only the throttle the car misses the next corner, a key held against the bend is followed, its brake comes softly
-598. **Tighter, sooner, shorter**: corners, steering on the brakes, a drift on the handbrake that holds and ends, thrown sideways and back
-599. **A hit is as hard as the real one** for the damage and the sound, then the car drives on and never rolls over; R keeps the helper
-600. **The replay drives a race again to the last bit**, the helper's switch in it too
+## Race: the second physics (Dec 23, race.js, test/race.mjs)
+595. **The car's own file is only read**, gives the same race car each time, and cars keep their order in grip and power
+596. **Nothing helps and nothing drives**: `race.js` changes nothing on the car; with no key the wheels are straight
+597. **Bends**: tighter than in Simulation, no slide in a plain bend, the wheel answers at once and the turn ends with the key; it stops shorter
+598. **A drift by the handbrake or the brake**, held by taps of the keys alone, straight again within 1.5 s, never right round
+599. **Laps by four beginners**: quicker than in Simulation, fewer hard hits, hardly a spin by itself
+600. **A hit is as hard as in Simulation**; R brings the race car back; the replay drives a race again to the last bit
 601. **Simulation is the same car, bit for bit** (`tools/race/same_drive.mjs`, against another version's folder)
-602. **Race, Career, Free play in the whole game** (`tools/measure/play.mjs`): on there and nowhere else, kept best laps untouched
+602. **Race, Career, Free play in the whole game** (`tools/measure/play.mjs`): on there and nowhere else, no helper anywhere, kept best laps untouched
+
+## Loading (Dec 23, index.html, serve.py, test/loading.mjs)
+603. **A file that doesn't arrive**: the page loads again by itself, three times at most, then says what to do; an error in the game is said at once; no endless loop, also with the page's storage blocked or the server gone
+604. **Another project's service worker on the same address** is taken off once, before `main.js` is asked for; nothing else of it is touched
