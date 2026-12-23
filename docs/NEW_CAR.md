@@ -46,4 +46,4 @@ Its own list of parts, `cars/<car>_damage.js`, and what is behind its skin, from
 - Both suites: `node test/all.mjs cars/<file>.js` and `node test/template.mjs`.
 - Crash it, roll it, drown it, reset it, drive it in every camera, at every quality.
 - At least the stock setup, and one more that makes it another car to drive ([NEW_SETUP.md](NEW_SETUP.md)).
-- Its line in `cars/index.js` without `hidden`.
+- Its line in `cars/index.js` without `hidden`. Its outline for the garage's card: `python3 -I tools/ui/side_shape.py <its model>` prints it, as `side` in that line.

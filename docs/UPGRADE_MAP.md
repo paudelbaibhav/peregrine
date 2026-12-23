@@ -89,7 +89,7 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 | Pictures one material reads | **16, on every quality level** | 15 |
 | Texture memory, High / Low / Lite | 1,300 / 550 / 230 MB | 1,168 / 480 / 210; 6 more for the mirrors once the driver's seat is used |
 | Download | 350 MB | 335 MB |
-| Shaders, all built before the start | 100 | 100: full, so the next look must share one |
+| Shaders, all built before the start | 101 | 101 (the garage's room is one): full, so the next look must share one |
 | Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.6, climb 2.9, jungle 4.1 |
 
 `node --expose-gc tools/measure/measure.mjs high` counts all of it in 15 seconds (`lap` in place of the places: the whole lap, every 80 m).
@@ -218,6 +218,9 @@ change the rule instead of adding to it, so this page stays short enough to read
 
 - **Dec 23, the ghost and the short runs** (`runs.js`, `ghost.js`, `ghostcar.js`, [RUNS_NOTES](../RUNS_NOTES.md)). Reuse: a run is a start and a length, so any stretch can be timed; `tools/ghost/make_ghost.mjs` folds a car of
   340,000 triangles into 5,600; the recording format for anything that has to drive a path again. Lesson: one light shader for everything that isn't really in the world. Not driven yet.
+- **Dec 23, Simulation wrapped up** (`claude/simulation-mode-1ib82v`). Play, a card for each game and mode, a garage before the drive, a pause menu that leads everywhere. Reuse: `ui/modes.js` (a new mode is a line there, its start in
+  `startMode` and its rows in `pauseRows` in `main.js`), `freshCar(m)`, `room.js` `lightAt()` for light worked out once from lamps that are only shapes, `reflect.js` `studio()`. Lesson: hiding the whole world for a still place costs nothing and
+  gives a weak laptop its rest; and a lamp of three.js' own would have built every shader again. Costs: one shader, 3,664 corners, one small picture; the garage draws the car and the room, nothing else. Not driven yet, and seen only in pictures worked out without a graphics card.
 - **Dec 23, weak laptops** (`claude/low-end-7al8kl`, [LOW_END](LOW_END.md)). Lite, a check of the computer before anything loads, a frame limit, a lighter start after a crash. Reuse: `scenery.js` for whatever a level leaves out,
   `small()` for a small copy of a picture, `slim.js` to give memory back, `shaders.mjs` (a real compiler, no graphics card needed). Lesson: Low was measured against High, never against a weak laptop, and still held 890 MB; a level needs
   a budget of its own. Triangles were half of it, the 130 pictures looked up for every point the other half. And test at a network address: half of what the browser tells on localhost is missing there.

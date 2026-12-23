@@ -531,18 +531,18 @@ Check: `node test/carworld.mjs`, `tools/measure/reflect_cost.mjs`, and look at a
 
 ## 19. Screen, menu, laps, garage
 
-**Goal.** Any key drives; Esc stops; every choice kept; the lap clock can't be cheated; nothing over the picture that isn't needed.
+**Goal.** Enter four times from the title to the road, once with Quick start; no stray key starts anything; Esc goes one step back everywhere; every choice kept; the lap clock can't be cheated; nothing over the picture that isn't needed.
 
-**What worked.** `ui/`: `menu.js`, `controls.js` (keys, controller, shaking), `keys.js` (the one list of keys), `settings.js`, `dash.js`, `racehud.js`, `garage.js`, `loading.js`. Laps (`laps.js`): 8 checkpoints, countdown 3, thirds, the gap 200 times a lap; the result shows 5 s, then only the best stays; a lap starts from the menu, never from Enter (December 23). Best laps are kept for each world, car and setup.
+**What worked.** `ui/`: `menu.js`, `controls.js` (keys, controller, shaking), `keys.js` (the one list of keys), `settings.js`, `dash.js`, `racehud.js`, `garage.js`, `loading.js`; `modes.js` (what can be played, one line a card), `art.js` (the cards' pictures, drawn from the lap and the car's own outline), `room.js` and `showroom.js` (the garage's room: light worked out once from its own strips, one shader, the world not drawn meanwhile). Laps (`laps.js`): 8 checkpoints, countdown 3, thirds, the gap 200 times a lap; the result shows 5 s, then only the best stays; a lap starts from the menu, never from Enter (December 23). Best laps are kept for each world, car and setup.
 
-**Tests.** `test/controls.mjs`, `test/laps.mjs`, `node tools/measure/play.mjs [low|medium|high|ultra]` (a minute and a half, 32 checks on each level).
+**Tests.** `test/controls.mjs`, `test/laps.mjs`, `node tools/measure/play.mjs [low|medium|high|ultra]` (a minute and a half, 33 checks on each level), `node tools/measure/screens.mjs [level]` (every way through the screens with keys, mouse and controller).
 **Went wrong.** Every test passed while the clock restarted at the line and Enter stood the car on its roof. Play the awkward moments. Every setting once had a key as well, twenty of them round the driving keys, and they were hit by accident: only driving gets keys (December 23).
 
 | | Comes along | Must be given | Must be made |
 |---|---|---|---|
 | World | menu, garage, best laps | `title`, `line` in `worlds/index.js`; `label` in `sections`; `garage`; `spots` | credits for other height data: the text is fixed in `index.html` |
 | Route | the same | the same | a menu that groups routes under a world: doesn't exist |
-| Car | figures worked out from its physics | `title`, `line` in `cars/index.js` | nothing |
+| Car | figures worked out from its physics, its place in the garage | `title`, `line` in `cars/index.js`, and `side`: `python3 -I tools/ui/side_shape.py <model>` prints it | nothing |
 
 ---
 

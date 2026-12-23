@@ -37,14 +37,14 @@ Bronze is about 4% over the easy driver, silver 4% over the medium one, gold 2% 
 
 - **One car, one setup, one ghost.** A best lap driven in Slide is not raced in Standard.
 - **A best lap from before has no recording.** Until it is beaten, the fastest lap driven since is the ghost. Then the ghost is always the best lap.
-- **The physics never reads any of it** (test 555b). Same inputs, same drive, with or without a ghost.
+- **The physics never reads any of it** (test 565b). Same inputs, same drive, with or without a ghost.
 - **The ghost has no height of its own:** it stands on the road where it was, by the same sums as the car.
 - **Why not the look the car has after R:** that is the whole car, 340,000 triangles and about 60 draws. This is 11,200 and two.
 - **The mask** (`post.js` `attachGhost`): the ghost counts as car for the smoothing and the motion blur, so it stays sharp.
 
 ## Checks
 
-`node test/runs.mjs` (550 to 556), and in the played game `tools/measure/play.mjs` and `screens.mjs`.
+`node test/runs.mjs` (560 to 566), and in the played game `tools/measure/play.mjs` and `screens.mjs`.
 
 ## Not known
 

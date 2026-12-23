@@ -20,11 +20,11 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 | Branch | What it holds |
 |---|---|
 | `claude/project-thread-mqncxt` | **Version 1, locked Dec 23: the final playable version** and this page. Everything below, crash damage, the new crash sound and the driver's hands. Susheel plays this one. Work is joined here. Never force-push it |
-| `claude/low-end-7al8kl` | From version 1 (`2121b6f`), Dec 23: a fifth picture quality for weak laptops, and the game chooses the quality by itself ([LOW_END](LOW_END.md)). Not driven yet, not joined yet |
+| `claude/low-end-7al8kl` | From version 1 (`2121b6f`), Dec 23: a fifth picture quality for weak laptops, and the game chooses the quality by itself ([LOW_END](LOW_END.md)). Joined into the next one |
+| `claude/simulation-mode-1ib82v` | **After version 1, Dec 23, the one to build on:** the light level, only driving keys, and Simulation wrapped up: Play, the mode cards, the garage (section 7). Not driven yet |
 | `claude/crash-damage`, `claude/crash-sound-aq4e7i`, `claude/driver-hands-pw0oo8` | The three parts joined into it. History: don't build on them |
-| `claude/clean-keys-ztuexy` | After version 1: only driving keys on the keyboard, every setting in the menu (section 7). Not joined yet |
-| `claude/simulation-mode-1ib82v` | After version 1: the clean keys and the low-end work joined, and the new start screens: Play, Simulation, Free drive or Time lap, the garage |
-| `claude/ghost-and-runs-3z7r3s` | From that: the ghost, Start again, and City, River and Mountain with medals ([RUNS_NOTES](../RUNS_NOTES.md)). Not driven yet, not joined yet |
+| `claude/clean-keys-ztuexy` | After version 1: only driving keys on the keyboard, every setting in the menu (section 7). Joined into `claude/simulation-mode-1ib82v` |
+| `claude/ghost-and-runs-3z7r3s` | **From the one above, the newest:** the ghost, Start again, and City, River and Mountain with medals ([RUNS_NOTES](../RUNS_NOTES.md)). Not driven yet |
 | `claude/project-thread-zerpox` | The game before crash damage, with an older copy of this page. History |
 | `main` | Old. Don't build on it |
 
@@ -37,7 +37,7 @@ git switch claude/project-thread-mqncxt
 git pull
 python -m http.server 8000
 ```
-Open http://localhost:8000 and press Ctrl+F5 once. Any key drives, Esc is the menu: every key, every setting, and under Settings, Checks a test lap that measures the game and gives a text to paste.
+Open http://localhost:8000 and press Ctrl+F5 once. Any key drives in version 1; after it, Enter four times (Play, Simulation, Free drive, the garage's Drive). Esc is the menu: every key, every setting, and under Settings, Checks a test lap that measures the game and gives a text to paste.
 
 ## 3. An empty machine
 
@@ -138,7 +138,13 @@ Their drive that day was most likely on the crash branch, before the hands were 
 
 **After version 1, on `claude/low-end-7al8kl`:** other laptops crawled when they opened the game over the network, and one went down. Now the game looks at the computer first and starts weak ones on Lite, a level with
 a quarter of the triangles, under a third of the graphics memory and a sixth of the download; Medium, High and Ultra draw exactly as version 1. Checked: Sabre 704 of 704, MX-5 699 of 699, `play.mjs` on Lite (25), Low and High (26 each), nine starts, two laps without a freeze.
-**Open:** nobody has driven it on a weak laptop, and nobody has looked at a picture of Lite. Ask for the drive report of one that lagged (Settings, Copy the drive report).
+**Open:** nobody has driven it on a weak laptop. A picture of Lite was drawn without a graphics card on Dec 23 (the ghost task) and looked right, leaves aside, which that way of drawing can't show. Ask for the drive report of one that lagged (Settings, Copy the drive report).
+
+**After both, on `claude/simulation-mode-1ib82v`, the version to build on:** those two joined, and Simulation wrapped up: title, Play, a card for each game (Simulation; Race is shown dimmed, it is not decided), Free drive or
+Time lap, a garage with a room of its own where the car turns, then the drive. Quick start goes to the last choice. The pause menu changes mode, car and setup, starts the lap again and leads to the main menu. No stray key starts anything.
+Physics, handling, sound, the world and kept best laps are untouched. A new mode is one line in `ui/modes.js` with its start and pause rows in `main.js`. Checked: Sabre 715 of 715, MX-5 710 of 710; `play.mjs` 33 of 33 on every level;
+`screens.mjs` (every way through the screens) on Lite and High; nine starts as other laptops; `stalls.mjs` with the start screens and the garage in it; `fingerprint.mjs high`: every place and the drive drawn as before, call for call.
+**Open:** not driven yet; no real browser, graphics card or controller has shown it. How the garage looks was judged in pictures worked out from its own numbers without a graphics card, the car's paint only roughly.
 
 **After that, on `claude/ghost-and-runs-3z7r3s`:** the ghost of the best time, Start again in the pause menu, and three short runs with bronze, silver and gold. How it works, what it costs and what was checked: [RUNS_NOTES](../RUNS_NOTES.md).
 **Open:** the medal times are a guess from a test driver. They stand in one line, `medals` in `worlds/bhaktapur/world.js`; ask for Susheel's own times on each run and set them again.
