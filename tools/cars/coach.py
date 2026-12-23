@@ -107,7 +107,7 @@ class Body:
         return o
     def windscreen(s, P):
         x, z, a = P[:, 0], P[:, 2], A(P); t = s.D['screen_top']; edge = a - (s.win_at(np.clip(x, s.D['screen'][0] - 1.6, s.D['screen'][0]), z) - s.D.get('post', .046)); f = smax(edge, z - (t - .030 * (a / .5) ** 2), .05); f = smax(f, s.foot(a) - z, .02); return np.maximum(np.maximum(f, s.on_glass(P)), s.D.get('screen_from', s.D['screen'][0] - .98) - x)
-    def cowl(s, P): return np.maximum(np.maximum(P[:, 0] - s.hoodend(A(P)), np.minimum(P[:, 2] - s.foot(A(P)), -s.on_glass(P))), np.maximum(A(P) - s.D.get('cowl', .64), s.D['screen'][0] - .24 - P[:, 0]))
+    def cowl(s, P): return np.maximum(np.maximum(P[:, 0] - s.hoodend(A(P)), np.minimum(P[:, 2] - s.foot(A(P)), -s.on_glass(P)) - .009), np.maximum(A(P) - s.D.get('cowl', .64), s.D['screen'][0] - .24 - P[:, 0]))
     def spine(s, P): return np.maximum(s._SP(P[:, 0], P[:, 1]), s.D['spine']['above'] - P[:, 2])                      # one black panel down the back, over the engine: glass first, then louvres
     def backglass(s, P):
         D = s.D
@@ -190,7 +190,7 @@ class Coach:
                 w = s.B.stripe(e_)
                 if not (w(q.P) < 0).any(): continue
                 t = q.copy(); one = [w] if isinstance(e_, dict) else [lambda P, v=v, k=k, sg=sg: sg * ((A(P) if k == 1 else P[:, k]) - v) for v, k, sg in ((e_[0], 1, -1), (e_[1], 1, 1), (e_[2], 0, -1), (e_[3], 0, 1), *(((e_[4], 2, -1),) if len(e_) > 4 else ())) if k != 1 or v > 0]
-                for w1 in one: t.fix = np.zeros(len(t.P), bool); kit.cut(t, w1, s.B.skin, 0, where=lambda e: np.abs(w1(e)) < .3)          # each edge of it by itself: a triangle that reaches from one side of a gap to the other shows no change of sign
+                for w1 in one: t.fix = np.zeros(len(t.P), bool); kit.cut(t, w1, s.B.skin, 0, snap=.012, where=lambda e: np.abs(w1(e)) < .3)          # each edge of it by itself: a triangle that reaches from one side of a gap to the other shows no change of sign
                 t.N = kit.normals(s.B.skin, t.P); c = w(t.P[t.T].mean(1)) < 0
                 if c.any(): t = s.H.off(t.pick(c), .0006); s.b.more(name, both(t) if both_ else (t if g.P[:, 1].mean() > 0 else t.mirrored()), 'Sabre_Stripe')
         for nm, tg in (('Body_Shell', 'BODY'), ('Hood', 'HOOD'), ('Trunk_Lid', 'LID'), ('Bumper_Front', 'BUMP_F'), ('Bumper_Rear', 'BUMP_R')):
@@ -299,7 +299,7 @@ class Coach:
                 y = np.linspace(max(0, min(ys)), max(ys), 41); y = y[f(np.full(41, x), y) < -.003]
                 if len(y) < 3: continue
                 L = [s.O.on_top(x, a) for a in np.linspace(y.min(), y.max(), 7)]; P = [p + V(o) for p, n in L for o in ((.012, 0, -.020), (-.010, 0, -.003), (-.014, 0, -.006), (.006, 0, -.023))]; T = [t for a in range(6) for j in range(4) for t in ((a * 4 + j, a * 4 + j + 4, a * 4 + (j + 1) % 4 + 4), (a * 4 + j, a * 4 + (j + 1) % 4 + 4, a * 4 + (j + 1) % 4))]; bl.append(outward(shade(V(P), V(T), 30)))
-            if bl: s.b.more(nm, both(join(bl)), 'Sabre_GrilleBlack')
+            if bl: s.b.more(nm, both(join(bl)), 'Sabre_SuedeDark')          # (matt: black slats with any shine flash white when the sun stands over the bonnet)
 
     def trims(s):
         O, H, B, D, m, F, R = s.O, s.H, s.B, s.D, s.m, s.F, s.R; low = lambda tg, out=.004: O.moulded(m[tg], out, s.k); dark = D.get('trim', 'Sabre_BlackPlastic'); half = D['half']

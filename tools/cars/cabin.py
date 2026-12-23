@@ -146,25 +146,36 @@ def dashboard(book, C, blk):
         p, _ = on(F, np.stack([xs, 0 * xs + y, 0 * xs + .93], 1), [(0, 0, -1)], .4); far = B.skin(p) > -.0175; i = far.argmax() if far.any() else len(p) - 1
         g_ = np.linspace(.30, 1.25, 381); pg = O.hits(np.c_[g_, 0 * g_ + abs(y), 0 * g_ + 2.0], (0, 0, -1.0), 1.8, 160)[0]; ws = np.flatnonzero(B.windscreen(np.nan_to_num(pg)) < 0); P.append([p[i, 0] - .002, p[i, 2], g_[ws.max()] if len(ws) else p[i, 0]])
     from scipy.ndimage import gaussian_filter1d
-    P = V(P); xe, ze, xg = P[:, 0], P[:, 1], gaussian_filter1d(P[:, 2], 2.0, mode='nearest'); xl_ = np.minimum(xe - .030, xg - .045); R = []
-    for r_ in np.linspace(0, 1, rows): x = xl_ + r_ * (xe - xl_); t_ = O.hits(np.c_[x, np.abs(ys), 0 * x + 2.0], (0, 0, -1.0), 1.8, 160)[0][:, 2]; R.append(np.c_[x, ys, t_ - .0048 - .0122 * S((x - xl_) / .030)])
+    P = V(P)
+    for i in range(len(ys) // 2 + 1, len(ys)):          # from the middle out: where the dash meets the pillar its end jumps back by a hand; the strip runs on
+        for a_, b_ in ((i, i - 1), (len(ys) - 1 - i, len(ys) - i)):
+            if P[a_, 0] < P[b_, 0] - .02: P[a_, :2] = P[b_, 0] - .01, P[b_, 1]
+    xe, ze, xg = P[:, 0], P[:, 1], gaussian_filter1d(P[:, 2], 2.0, mode='nearest'); xl_ = np.minimum(xe - .030, xg - .033); R = []
+    for r_ in np.linspace(0, 1, rows): x = xl_ + r_ * (xe - xl_); t_ = O.hits(np.c_[x, np.abs(ys), 0 * x + 2.0], (0, 0, -1.0), 1.8, 160)[0][:, 2]; R.append(np.c_[x, ys, t_ - .0048 - .0122 * S((x - xl_) / .025)])
     top_ = R[-1][:, 2]; R.append(np.c_[xe, ys, np.minimum(ze - .02, top_ - .004)]); P = np.concatenate(R); k = len(ys); T_ = V([t for r_ in range(0, rows * k, k) for i in range(k - 1) for t in ((r_ + i, r_ + i + 1, r_ + i + k + 1), (r_ + i, r_ + i + k + 1, r_ + i + k))]); e_ = P[T_[-1]]; T_ = T_[:, ::-1] if np.cross(e_[1] - e_[0], e_[2] - e_[0])[0] > 0 else T_
     book.add('Cabin_DashApron', thin(shade(P, T_, 60), .0004), 'Sabre_Void'); book.more('Cabin_DashApron', thin(shade(P - [0, 0, .0018], T_[:-2 * (k - 1), ::-1], 60), .0004), 'Sabre_Void')          # (its hem is seen from below and, where it falls, from above)
     xo_ = xe[-1]
     # past the strip's ends, out to the body's side: a dark wall under the fender, or the road shows between the dash and the pillar
-    yw_ = C.apron - .02; g_ = np.linspace(.30, 1.25, 191); ws = np.flatnonzero(B.windscreen(np.nan_to_num(O.hits(np.c_[g_, 0 * g_ + yw_, 0 * g_ + 2.0], (0, 0, -1.0), 1.8, 160)[0])) < 0); xw_ = max(xo_, g_[ws.max()] + .012 if len(ws) else 0); q = []          # (ahead of the glass's foot: under the glass itself it would stand up into the view)
+    yw_ = C.apron - .02; g_ = np.linspace(.30, 1.25, 191); ws = np.flatnonzero(B.windscreen(np.nan_to_num(O.hits(np.c_[g_, 0 * g_ + yw_, 0 * g_ + 2.0], (0, 0, -1.0), 1.8, 160)[0])) < 0); xw_ = max(min(xo_, B.ARCHES[0][0] - B.ARCHES[0][2] - .020) if hasattr(B, 'ARCHES') else xo_, g_[ws.max()] + .012 if len(ws) else 0); q = []          # (ahead of the glass's foot: under the glass itself it would stand up into the view)
     for u in np.linspace(0, 1, 9):
         for v in np.linspace(0, 1, 8):
-            z = .56 + v * (O.on_top(xw_, yw_)[0][2] - .010 - .56); y_ = np.linspace(yw_, 1.02, 200); in_ = B.skin(np.c_[0 * y_ + xw_, y_, 0 * y_ + z]) < -.010; w_ = y_[in_].max() if in_.any() else yw_; y = yw_ + u * (w_ - yw_); q.append((xw_, y, min(z, O.on_top(xw_, y)[0][2] - .010)))
+            z = .56 + v * (O.on_top(xw_, yw_)[0][2] - .010 - .56); y_ = np.linspace(yw_, 1.02, 200); in_ = (B.skin(np.c_[0 * y_ + xw_, y_, 0 * y_ + z]) < -.010) & arch_free(np.c_[0 * y_ + xw_, y_, 0 * y_ + z]); w_ = y_[in_].max() if in_.any() else yw_; y = yw_ + u * (w_ - yw_); q.append((xw_, y, min(z, O.on_top(xw_, y)[0][2] - .010)))
     book.more('Cabin_DashApron', both(facing(snug(shade(V(q), V([t for i in range(8) for j in range(7) for t in ((i * 8 + j, i * 8 + j + 1, (i + 1) * 8 + j + 1), (i * 8 + j, (i + 1) * 8 + j + 1, (i + 1) * 8 + j))]), 60), under), (-1.0, 0, 0))), 'Sabre_Void')
+    # and the strip's hem runs on over this wall, out under the lower corner of the glass to the pillar
+    yo = np.linspace(yw_ - .004, yw_ + .130, 20); xf = []
+    for y in yo: pg = O.hits(np.c_[g_, 0 * g_ + y, 0 * g_ + 2.0], (0, 0, -1.0), 1.8, 160)[0]; ws = np.flatnonzero(B.windscreen(np.nan_to_num(pg)) < 0); xf.append(g_[ws.max()] if len(ws) and ws.max() > 5 else np.nan)
+    xf = V(xf); xf = np.where(np.isnan(xf), np.nanmin(xf) if np.isfinite(xf).any() else xw_, xf); xf = gaussian_filter1d(xf, 1.5, mode='nearest'); xb_ = np.maximum(xw_ + .004, xf + .02); R = []
+    for r_ in np.linspace(0, 1, 12): x = (xf - .033) + r_ * (xb_ - xf + .033); t_ = O.hits(np.c_[x, yo, 0 * x + 2.0], (0, 0, -1.0), 1.8, 160)[0][:, 2]; R.append(np.c_[x, yo, t_ - .0048 - .0122 * S((x - xf + .033) / .025)])
+    q = np.concatenate(R); t_ = V([t for i in range(11) for j in range(19) for t in ((i * 20 + j, i * 20 + j + 1, (i + 1) * 20 + j + 1), (i * 20 + j, (i + 1) * 20 + j + 1, (i + 1) * 20 + j))]); t_ = t_[B.skin(q[t_].mean(1)) < -.002]
+    book.more('Cabin_DashApron', both(shade(q, t_, 60)), 'Sabre_Void'); book.more('Cabin_DashApron', both(shade(q - [0, 0, .0018], t_[:, ::-1], 60)), 'Sabre_Void')
     xe_ = xe.max() + .012          # where the strip runs further ahead than this wall, a return joins the two
     if xe_ > xw_ + .015: q = [(x, yw_, .56 + v * (O.on_top(x, yw_)[0][2] - .010 - .56)) for x in np.linspace(xw_, xe_, 6) for v in np.linspace(0, 1, 8)]; book.more('Cabin_DashApron', both(facing(snug(shade(V(q), V([t for i in range(5) for j in range(7) for t in ((i * 8 + j, i * 8 + j + 1, (i + 1) * 8 + j + 1), (i * 8 + j, (i + 1) * 8 + j + 1, (i + 1) * 8 + j))]), 60), under), (0, -1.0, 0))), 'Sabre_Void')
     # and along the top of the doors, a finger behind their cards and the lining: a dark band where the two meet
     back = min(C.shelf_to + .004, C.door_x[0] - .03); q = []; xs = np.linspace(back, xw_, 60)
     holes = [(B.on_side(d_['at'], d_.get('r', .006)), d_.get('deep', .09) + .045) for d_ in getattr(B, 'D', {}).get('intakes', ())]; far_in = lambda x, y, z: max([dp for d_, dp in holes if d_(V([[x, y, z]]))[0] < .030] + [0])          # behind an opening in the side the dark band stands behind the duct
     for x in xs:
-        for h_ in np.linspace(min(-.24, min(C.shelf_z(x), C.shelf_z(C.wall_x)) - .07 - float(B.belt(x))) if x < C.door_x[0] else -.24, -.017, 7): z = min(float(B.belt(x)), O.on_top(x, .60)[0][2] + .015) + h_; y_ = np.linspace(.40, 1.02, 260); in_ = B.skin(np.c_[0 * y_ + x, y_, 0 * y_ + z]) < -.009; w_ = y_[in_].max() if in_.any() else .40; q.append((x, w_ - far_in(x, w_, z), z))
-    book.more('Cabin_DashApron', both(facing(snug(shade(V(q), V([t for i in range(59) for j in range(6) for t in ((i * 7 + j, i * 7 + j + 1, (i + 1) * 7 + j + 1), (i * 7 + j, (i + 1) * 7 + j + 1, (i + 1) * 7 + j))]), 60)), (0, -1.0, 0))), 'Sabre_Void')
+        for h_ in np.linspace(min(-.24, min(C.shelf_z(x), C.shelf_z(C.wall_x)) - .07 - float(B.belt(x))) if x < C.door_x[0] else -.24, .008, 8): z = min(float(B.belt(x)), O.on_top(x, .60)[0][2] + .015) + h_; y_ = np.linspace(.40, 1.02, 260); in_ = (B.skin(np.c_[0 * y_ + x, y_, 0 * y_ + z]) < -.009) & arch_free(np.c_[0 * y_ + x, y_, 0 * y_ + z]); w_ = y_[in_].max() if in_.any() else .40; q.append((x, w_ - far_in(x, w_, z), z))
+    book.more('Cabin_DashApron', both(facing(snug(shade(V(q), V([t for i in range(59) for j in range(7) for t in ((i * 8 + j, i * 8 + j + 1, (i + 1) * 8 + j + 1), (i * 8 + j, (i + 1) * 8 + j + 1, (i + 1) * 8 + j))]), 60)), (0, -1.0, 0))), 'Sabre_Void')
     # behind the shoulders, from the end of the shelf out to that band
     q = []; zb = float(B.belt(back)) - .028; za = min(C.shelf_z(back), C.shelf_z(C.wall_x)) - .07; za = min(za, zb - .05)
     for u in np.linspace(0, 1, 9):
@@ -260,7 +271,8 @@ def pull_in(P, by=.006):
     return P
 
 
-def snug(m, by=lambda P: np.where(P[:, 0] < -.60, .021, .014)):
+def arch_free(P): return B.arch_hole(P) > .014 if hasattr(B, 'arch_hole') else np.ones(len(P), bool)
+def snug(m, by=lambda P: np.where(P[:, 0] < -.60, .025, .014)):
     """A dark sheet that lies along the inside of the skin: cut small, every point brought inside, then thinned. (Between two far points it cut across the hollow over a door's shoulder and showed as a black sliver in the paint.)"""
     P, T = m.P, m.T
     for _ in range(2):
@@ -289,8 +301,10 @@ def linings(book, C):
     belt = lambda P: P[:, 2] - (B.belt(P[:, 0]) - .026); wall = lambda P: xb - C.wall_lean * np.maximum(P[:, 2] - C.floor, 0) - .015 - P[:, 0]; cut(m, belt, F, 0, where=lambda q: (np.abs(belt(q)) < .2) & (q[:, 1] > .4)); cut(m, wall, F, 0, where=lambda q: np.abs(wall(q)) < .1); fore = lambda P: np.maximum(C.dash[0][0] - .44 - P[:, 0], np.maximum(P[:, 2] - C.dash_z[1] + .10, .64 - P[:, 2])); cut(m, fore, F, 0, where=lambda q: np.abs(fore(q)) < .1)          # (over the dash's end the dash itself reaches the skin)
     leaf = lambda P: np.maximum(np.maximum(C.door_x[0] + .012 - P[:, 0], P[:, 0] - C.door_x[1] + .012), P[:, 2] - B.belt(P[:, 0]) + .050); m.fix[:] = False; cut(m, leaf, F, 0, where=lambda q: (np.abs(leaf(q)) < .06) & (q[:, 1] > .3)); hid = (leaf(m.P[m.T].mean(1)) < 0) & (m.P[m.T].mean(1)[:, 1] > .3) & (m.tag != 9); m.tag[hid] = 9          # behind the door's own card there is none: two skins so close show through one another
     m.N = -normals(F, m.P); m.T = m.T[:, ::-1]; c = m.P[m.T].mean(1); g_ = m.tag != 9; m.tag[g_] = 10 + 1 * ((wall(c) < 0) | (c[:, 2] > C.shelf_z(c[:, 0])))[g_] + 2 * (belt(c) > 0)[g_] + 4 * (fore(c) > 0)[g_]; m = thin(m, .0012); c = m.P[m.T].mean(1); bit = lambda b_: ((m.tag - 10) & b_) > 0          # (thinned within its borders: a wide flat triangle has its middle anywhere)
-    keep = bit(1) & (c[:, 0] < .98) & (c[:, 2] > C.floor + .01) & ~((c[:, 0] > C.dash[0][0] - .46) & (c[:, 2] > C.dash_z[1] - .06) & bit(2) & (c[:, 1] < .4)) & ~((c[:, 0] > .90) & (c[:, 2] < .75)); m = m.pick(keep & bit(4) & (m.tag != 9)); up = bit(2)
-    book.add('Cabin_RoofLining', both(m.pick(up)), 'Sabre_Headliner'); book.add('Cabin_DoorCards', both(m.pick(~up)), 'Sabre_CabinPlastic')
+    real = (B.skin(out(c)) > -.017) | (c[:, 0] < .10)          # (a wing that meets the glasshouse in a hollow leaves a second sheet deep in the cabin, where two solids join: that is no lining)
+    keep = real & bit(1) & (c[:, 0] < .98) & (c[:, 2] > C.floor + .01) & ~((c[:, 0] > C.dash[0][0] - .46) & (c[:, 2] > C.dash_z[1] - .06) & bit(2) & (c[:, 1] < .4)) & ~((c[:, 0] > .90) & (c[:, 2] < .75))
+    if (~real & bit(4) & (c[:, 2] < B.belt(c[:, 0])) & (c[:, 2] > B.belt(c[:, 0]) - .12)).any(): keep &= bit(2) | (c[:, 0] < .10) | (c[:, 2] < B.belt(c[:, 0]) - .050)          # such a sheet frays the lining's lower strip along the door: the dark band behind it does its work
+    m = m.pick(keep & bit(4) & (m.tag != 9)); up = bit(2)
     # the front pillars' trims: from the edge of the windscreen to the edge of the side window, all the way down to the dash
     rows = []
     for x in np.linspace(*C.pillar, 26):
@@ -301,7 +315,10 @@ def linings(book, C):
         if hi - lo < 2: continue
         A_, Z, d = p[lo], p[hi], n[(lo + hi) // 2]; d = d if d[1] < 0 else -d; ridge = p[(lo + hi) // 2]; rows.append([A_ + d * .003, A_ * .75 + ridge * .25 + d * .020, ridge + d * .030, Z * .75 + ridge * .25 + d * .020, Z + d * .003])
     from scipy.interpolate import UnivariateSpline
-    R = V(rows); R = R[np.argsort(R[:, 2, 0])]; R = R[np.r_[True, np.diff(R[:, 2, 0]) > 1e-4]]; sm = lambda v: UnivariateSpline(R[:, 2, 0], v, k=3, s=len(R) * .0050 ** 2); xs = np.linspace(R[:, 2, 0].max(), R[:, 2, 0].min(), 26); R = np.stack([np.stack([sm(R[:, j, k])(xs) for k in range(3)], 1) for j in range(R.shape[1])], 1); q = R.shape[1]; T = [t for i in range(len(R) - 1) for j in range(q - 1) for t in ((i * q + j, i * q + j + 1, (i + 1) * q + j + 1), (i * q + j, (i + 1) * q + j + 1, (i + 1) * q + j))]; pil = flip_to(shade(R.reshape(-1, 3), V(T), 75), V([-.2, -1.0, -.3])); pil = snug(pil, lambda P: np.where(cowl_(P) < .020, .026, .006)); book.more('Cabin_RoofLining', both(pil), 'Sabre_Headliner')
+    R = V(rows); R = R[np.argsort(R[:, 2, 0])]; R = R[np.r_[True, np.diff(R[:, 2, 0]) > 1e-4]]; sm = lambda v: UnivariateSpline(R[:, 2, 0], v, k=3, s=len(R) * .0075 ** 2); xs = np.linspace(R[:, 2, 0].max(), R[:, 2, 0].min(), 26); R = np.stack([np.stack([sm(R[:, j, k])(xs) for k in range(3)], 1) for j in range(R.shape[1])], 1); q = R.shape[1]; T = [t for i in range(len(R) - 1) for j in range(q - 1) for t in ((i * q + j, i * q + j + 1, (i + 1) * q + j + 1), (i * q + j, (i + 1) * q + j + 1, (i + 1) * q + j))]; pil = flip_to(shade(R.reshape(-1, 3), V(T), 75), V([-.2, -1.0, -.3])); pil = snug(pil, lambda P: np.where(cowl_(P) < .020, .026, .006)); book.add('Cabin_RoofLining', both(pil), 'Sabre_Headliner')
+    # behind a pillar's cover the lining stops: in a slim pillar its edge stood out past the cover as a black spike with light beside it
+    u_ = m.pick(up); d_ = m.pick(~up); under_ = lambda P: np.maximum(xs.min() + .004 - .062 * S(1 - B.panes(out(P)) / .045) - P[:, 0], B.windscreen(out(P)) - C.pillar_w + .012); u_.fix = np.zeros(len(u_.P), bool); cut(u_, under_, F, 0, snap=.05, where=lambda q: np.abs(under_(q)) < .1); u_ = u_.pick(under_(u_.P[u_.T].mean(1)) > 0)
+    m = join([u_, d_]); book.more('Cabin_RoofLining', both(u_), 'Sabre_Headliner'); book.add('Cabin_DoorCards', both(d_), 'Sabre_CabinPlastic')
     e = hem(m.pick(np.ones(len(m.T), bool)), [(0, -.010, .5), (0, -(C.inner - .005), 1)], lambda p: ((B.panes(out(p)) < .02) | (B.windscreen(out(p)) < .02) | (B.backglass(out(p)) < .02)) & ~((p[:, 0] > .55) & (p[:, 2] < .95)) & (p[:, 1] > 2e-3)); tuck(e); book.more('Cabin_RoofLining', both(e), 'Sabre_Void')          # (a rubber lip: sun along so narrow an edge falls in crumbs on the shadow map, so the edge is black, like the seal of a real one)
     # the wall behind the seats and the shelf under the back window
     wells_ = [(B.on_side(d_['at'], d_.get('r', .006)), d_.get('deep', .09) + .008) for d_ in getattr(B, 'D', {}).get('intakes', ())]          # and never into the duct of an opening in the side
@@ -310,9 +327,10 @@ def linings(book, C):
         Q = np.c_[0 * ry_ + x, ry_, 0 * ry_ + z]; f = B.skin(Q); ok = f < -.018
         if hasattr(B, 'arch_hole'): ok &= B.arch_hole(Q) > .012
         for d_, dp in wells_: ok &= ~((d_(Q) < .006) & (f > -dp))
-        return max(ry_[ok].max() if ok.any() else .05, .05)
+        return .05 if not ok[0] else float(ry_[-1] if ok.all() else ry_[max(int(np.argmin(ok)) - 1, 0)])          # (as far as it is free all the way from the middle: beyond a hollow it may be inside again)
     zs = np.linspace(C.floor, float(C.shelf_z(xb - C.wall_lean * (C.shelf_z(xb) - C.floor))) + .001, 14); P = V([(xb - C.wall_lean * (z - C.floor), y * reach(xb, z), z) for z in zs for y in np.linspace(-1, 1, 13)]); grid = lambda a, b_: V([t for i in range(a - 1) for j in range(b_ - 1) for t in ((i * b_ + j, i * b_ + j + 1, (i + 1) * b_ + j + 1), (i * b_ + j, (i + 1) * b_ + j + 1, (i + 1) * b_ + j))])
-    w = flip_to(shade(P, grid(14, 13), 50), V([1.0, 0, 0])); xs = np.linspace(P[-1, 0], C.shelf_to, 9); P = V([(x, y_, min(C.shelf_z(x), O.on_top(x, abs(y_))[0][2] - .010)) for x in xs for y in np.linspace(-1, 1, 13) for y_ in (y * min(reach(x, C.shelf_z(x)), room),)]); s = flip_to(shade(P, grid(9, 13), 50), V([0, 0, 1.0])); zt = O.on_top(C.shelf_to, 0)[0][2] - .012; P = V([(C.shelf_to, y_, min(z, O.on_top(C.shelf_to, abs(y_))[0][2] - .009)) for z in np.linspace(C.shelf_z(C.shelf_to), zt, 4) for y in np.linspace(-1, 1, 13) for y_ in (y * min(reach(C.shelf_to - .02, z), reach(C.shelf_to, z) - .02, room),)]); k = flip_to(shade(P, grid(4, 13), 50), V([1.0, 0, 0])); tuck(w); tuck(s); tuck(k); book.add('Cabin_Wall', w, 'Sabre_SuedeDark'); book.more('Cabin_Wall', join([s, k]), 'Sabre_Carpet')
+    w = flip_to(shade(P, grid(14, 13), 50), V([1.0, 0, 0])); xs = np.linspace(P[-1, 0], C.shelf_to, 9); P = V([(x, y_, min(C.shelf_z(x), O.on_top(x, abs(y_))[0][2] - .010)) for x in xs for y in np.linspace(-1, 1, 49) for y_ in (y * min(reach(x, C.shelf_z(x)), room),)]); s = flip_to(shade(P, grid(9, 49), 50), V([0, 0, 1.0])); zt = O.on_top(C.shelf_to, 0)[0][2] - .005; sz_ = float(C.shelf_z(C.shelf_to)); lap_ = .010 if 'hatch' in getattr(B, 'D', {}) else .005; rise_ = lambda y_, t_: (lambda top, lo: lo + t_ * (top - lap_ - lo))(*(lambda top: (top, min(sz_, top - lap_ - .007)))(O.on_top(C.shelf_to, abs(y_))[0][2])); P = V([(C.shelf_to, y_, rise_(y_, t_)) for t_ in np.linspace(0, 1, 4) for y in np.linspace(-1, 1, 49) for y_ in (y * min(reach(C.shelf_to - .02, sz_), reach(C.shelf_to, sz_) - .02, room),)])          # (its top follows the edge of the glass, which rises to the sides)
+    k = flip_to(shade(P, grid(4, 49), 50), V([1.0, 0, 0])); tuck(w); tuck(s); tuck(k); book.add('Cabin_Wall', w, 'Sabre_SuedeDark'); book.more('Cabin_Wall', join([s, k]), 'Sabre_Carpet')
     book.more('Cabin_Wall', join([box((xb + .010, y, (C.floor + C.shelf_z(xb)) / 2 + .06), (.010, .004, .22), .003) for y in (-.30, -.15, 0, .15, .30)]), 'Sabre_Leather')
     # the floor, rising to the toes
     x = np.sort(np.r_[np.linspace(xb - .01, C.toe[1], 24), C.tub_x, C.tub_x + .001]); y = np.linspace(-1, 1, 25); rise = lambda a: float(C.floor + (C.toe[2] - C.floor) * S((a - C.toe[0]) / (C.toe[1] - C.toe[0]))); wide = V([min(reach(a, rise(a)), reach(a, rise(a) + .06), .56 if a > C.tub_x else 9) + .004 for a in x]); X = np.repeat(x, 25); Y = np.repeat(wide, 25) * np.tile(y, 26); Z = C.floor + (C.toe[2] - C.floor) * S((X - C.toe[0]) / (C.toe[1] - C.toe[0])); fl = flip_to(shade(np.stack([X, Y, Z], 1), grid(26, 25), 60), V([0, 0, 1.0])); book.add('Cabin_Floor', fl, 'Sabre_Carpet')
@@ -326,7 +344,11 @@ def linings(book, C):
     a, b_ = up_(C.dome - .07, 0), up_(C.dome + .07, 0); R = rot((0, 1, 0), tilt(a, b_)); O_ = (a + b_) / 2; at_ = lambda u, v, h: O_ + R @ V([u, v, -h]); book.add('Cabin_RoofConsole', box(at_(0, 0, .008), (.064, .085, .012), .010, R), 'Sabre_CabinPlastic'); book.add('Lamp_Dome', join([box(at_(.020, sg * .050, .0205), (.026, .0230, .0026), .002, R) for sg in (1, -1)]), 'Sabre_DomeLight'); book.add('Button_Dome', join([box(at_(-.034, sg * .032, .0210), (.0110, .0140, .0036), .002, R) for sg in (1, -1)]), 'Sabre_CabinPlastic', at=at_(-.034, 0, .0210))
     c = V(C.mirror); eye = V(C.eye); d = eye - c; d /= np.linalg.norm(d); a = d + V([-1.0, 0, .03]); a /= np.linalg.norm(a); body_ = solid(lambda P: rbox(P, (0, 0, -.010), (.118, .030, .013), .012), (-.14, -.05, -.04), (.14, .05, .02), .009, 16, .003, 1); book.add('Mirror_Inside', world(body_, c, a), 'Sabre_CabinPlastic', at=c); t_ = O.on_top(c[0] + .045, 0)[0]; book.more('Mirror_Inside', tube([c - a * .02, c - a * .035 + V([0, 0, .015]), t_ - V([0, 0, .006])], [.009, .006, .011], 10), 'Sabre_CabinPlastic'); g = face(.226, .052, (0, 0, .0036), .012, 8); g.UV = [1, 0] + g.UV * [-1, 1]; book.add('Sabre_MirrorGlass_C', world(g, c, a), 'Sabre_Mirror_C', at=c)
     for sg, nm in ((1, 'L'), (-1, 'R')):
-        pts = pull_in(V(C.belt_path), .045) * [1, sg, 1]; w_ = V([.0235, 0, 0]); P = np.concatenate([[p - w_, p + w_] for p in pts]); T = V([t for i in range(len(pts) - 1) for t in ((2 * i, 2 * i + 1, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 2))]); q = flip_to(shade(P, T, 60), V([0, -sg, .2])); book.add('Belt_' + nm, q, C.accent if C.belts else 'Sabre_Suede'); book.more('Belt_' + nm, box(pts[0], (.032, .010, .018), .005), 'Sabre_CabinPlastic')
+        pts = pull_in(V(C.belt_path), .045); at_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]; pts = np.stack([np.interp(np.linspace(0, at_[-1], 30), at_, pts[:, k]) for k in range(3)], 1)
+        pts[:, 0] = np.minimum(pts[:, 0], C.door_x[0] - .040)          # behind the door, or its rear corner covers half of the belt
+        from scipy.ndimage import gaussian_filter1d
+        for _ in range(40): i = F(pts) > -.014; pts[i, 1] -= .005          # in front of the lining all the way, also where that goes round a duct
+        pts[:, 1] = np.minimum(pts[:, 1], gaussian_filter1d(pts[:, 1], 2.5, mode='nearest')); pts = pts * [1, sg, 1]; w_ = V([.0235, 0, 0]); P = np.concatenate([[p - w_, p + w_] for p in pts]); T = V([t for i in range(len(pts) - 1) for t in ((2 * i, 2 * i + 1, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 2))]); q = flip_to(shade(P, T, 60), V([0, -sg, .2])); book.add('Belt_' + nm, q, C.accent if C.belts else 'Sabre_Suede'); book.more('Belt_' + nm, box(pts[0], (.032, .010, .018), .005), 'Sabre_CabinPlastic')
 
 
 def dial(kind, C, n=512):

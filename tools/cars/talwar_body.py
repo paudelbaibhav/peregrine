@@ -148,7 +148,7 @@ def hoodline(P):
 def tray_glass(P): return (foot(A(P)) - P[:, 2]) / .35
 def tray_hood(P): return hoodend(A(P)) - P[:, 0]
 def cowl(P):                 # the black tray under the wipers, between the hood and the windscreen
-    return np.maximum(np.maximum(-tray_hood(P), P[:, 2] - foot(A(P))), np.maximum(A(P) - .640, .80 - P[:, 0]))
+    return np.maximum(np.maximum(-tray_hood(P), P[:, 2] - foot(A(P)) - .006), np.maximum(A(P) - .640, .80 - P[:, 0]))
 
 DOOR = poly(rounded([(.885, .30, 1), (.905, .45), (.880, .62), (.800, .78), (.720, .86, 1), (-.10, .905), (-.60, .955, 1), (-.560, .80), (-.515, .60), (-.505, .40), (-.520, .262, 1), (.20, .240), (.80, .245)], 6))
 def door(P): return np.maximum(DOOR(P[:, 0], P[:, 2]), .55 - A(P))
