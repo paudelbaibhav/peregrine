@@ -1,11 +1,11 @@
 // What the player chose, kept between visits in one place (localStorage 'peregrine.settings'). Only what they changed is kept, so
 // a later change of the game's own start values still reaches everyone who never touched that setting.
 // (The picture quality, the mini map and the sound volume kept their own places from before: guard.js, minimap.js, sound/sound.js.)
-import { SIM } from './modes.js';
+import { MODES } from './modes.js';
 const KEY = 'peregrine.settings';
 const one = (...v) => (x) => v.includes(x), bool = (x) => typeof x === 'boolean', num = (a, b) => (x) => Number.isInteger(x) && x >= a && x <= b;
-export const FIELDS = { mode: one(...SIM.map((m) => m.id)), lens: one('long', 'classic'), blur: one('long', 'short', 'off'), grade: num(0, 20), shafts: bool, smooth: bool, gearbox: one('auto', 'manual', 'clutch'),
-  stability: bool, details: bool, shaking: bool, full: bool, limit: one('auto', '30', '60', 'off'), wiper: num(0, 3), fog: bool, dome: bool, windows: bool, view: (x) => typeof x === 'string' && /^[a-z]{1,16}$/.test(x) };
+export const FIELDS = { mode: one(...MODES.map((m) => m.id)), lens: one('long', 'classic'), blur: one('long', 'short', 'off'), grade: num(0, 20), shafts: bool, smooth: bool, gearbox: one('auto', 'manual', 'clutch'),
+  stability: bool, helper: bool, details: bool, shaking: bool, full: bool, limit: one('auto', '30', '60', 'off'), wiper: num(0, 3), fog: bool, dome: bool, windows: bool, view: (x) => typeof x === 'string' && /^[a-z]{1,16}$/.test(x) };
 export const clean = (o) => { const r = {}; if (o && typeof o === 'object') for (const k in FIELDS) if (k in o && FIELDS[k](o[k])) r[k] = o[k]; return r; };
 
 export function createSettings(store = () => localStorage) {
