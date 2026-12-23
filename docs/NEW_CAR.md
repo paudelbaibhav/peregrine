@@ -45,7 +45,7 @@ The person in the seat is one for every car: `driver: './driver/'` in `LOOK`, pl
 Its own list of parts, `cars/<car>_damage.js`, and what is behind its skin, from `tools/car_inner/build.py`: [DAMAGE_NOTES.md](../DAMAGE_NOTES.md), "A new car". Without a list it stays whole.
 
 ## 6. In Race
-Nothing to make: Race's physics are worked out from the car's file. `CAR=cars/<car>.js node test/race.mjs` checks them. If it doesn't fit, the rules change for every car, never the file. [RACE_NOTES.md](../RACE_NOTES.md)
+Nothing to make: how it drives in Race is worked out from the car's file. `CAR=cars/<car>.js node test/race.mjs` checks them. If it doesn't fit, the rules change for every car, never the file. [RACE_NOTES.md](../RACE_NOTES.md)
 
 ## 7. Finished
 - [The checklist](CAR_CHECKLIST.md): `node test/cars.mjs`, then its lists for eyes, ears and hand.
