@@ -322,7 +322,7 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
   D.touched = () => chunks.some((c) => c.dirty || c.gone);
   // a rehearsal while loading: a function's first runs are ten times slower than its later ones, and the first hit should not pay for that
   { for (let i = 0; i < 16; i++) takeHit(D, { kind: i % 3 ? 'wall' : 'post', n: i % 2 ? [-1, 0, 0] : [0.3, 0, 1], at: [2, 0.5, 0], r: 0.25, vn: 12, energy: 5e4 }); mend(D);
-    for (const n of [[-1, 0, 0], [0, 0, 1], [0.9, 0, -0.4]]) { hit({ kind: n[2] === 1 ? 'post' : 'wall', n, at: [0, 0.5, -0.9], r: 0.3, vn: 12, energy: 6e4 }); for (let i = 0; i < 40 && busy(); i++) update({ dt: 0.02, budget: 60 }); scrape({ n, slide: [9, 0, 0], at: [0, 0.5, 0] }, 0.1); update({ dt: 0.12, budget: 60 }); } repair(); freshen(Infinity);
+    for (const [n, kind, energy] of [[[-1, 0, 0], 'wall', 6e4], [[0, 0, 1], 'post', 6e4], [[0.9, 0, -0.4], 'wall', 6e4], [[-1, 0, 0.05], 'post', 1.9e5], [[0.1, 0, -1], 'post', 9e4]]) { hit({ kind, n, at: kind === 'post' && n[0] < -0.5 ? [2.2, 0.5, 0.3] : [0, 0.5, n[2] < -0.5 ? 0.9 : -0.9], r: 0.3, vn: 12, energy }); for (let i = 0; i < 40 && busy(); i++) update({ dt: 0.02, budget: 60 }); scrape({ n, slide: [9, 0, 0], at: [0, 0.5, 0] }, 0.1); update({ dt: 0.12, budget: 60 }); } repair(); freshen(Infinity);
     for (const E of [...meshes, ...chunks.map((c) => c.E), ...(back ? [back] : [])]) for (const a of [...Object.values(E.at), ...(E.geo ? [E.geo.index] : [])]) a.clearUpdateRanges(); }
   const all = { D, hit, scrape, update, repair, busy, chunks, meshes, loose, behind, back, inside, whole, events, wheels, open, get sent() { return sent; }, readyIn, count: { points: chunks.reduce((s, c) => s + c.vn, 0), chunks: chunks.length } };
   return all;

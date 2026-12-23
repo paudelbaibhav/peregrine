@@ -582,6 +582,7 @@ function moveCamera(dt, paused = false) {
   if (body) body.updateWorldMatrix(true, false);
   cams.keys.left = held.has('KeyZ'); cams.keys.right = held.has('KeyX'); cams.setStick(padNow.on ? padNow.look.x : 0, padNow.on ? padNow.look.y : 0); cams.hitWall(frameHit); frameHit = 0;
   const v = cams.step({ pose, car, ride: zu, body: body ? body.matrixWorld.elements : null, base: BASE, lean: body ? [body.rotation.x, body.rotation.z] : null, hint: trackState.hint, paused, forced: bench && bench.on ? 'chase' : null }, dt);
+  if (damage && !cams.carSeen) { v.pos[0] -= damage.lean.x; v.pos[2] += damage.lean.y; v.target[0] -= damage.lean.x; v.target[2] += damage.lean.y; }      // (in the nose: it stays outside the wall that the crushed nose stands against)
   camera.position.set(...v.pos); camera.up.set(...v.up); camera.lookAt(...v.target); camera.up.set(0, 1, 0);
   camera.translateX(v.shake[0]); camera.translateY(v.shake[1]); camera.rotateZ(v.shake[2]);
   if (Math.abs(camera.fov - v.fov) > 1e-3 || camera.near !== v.near) { camera.fov = v.fov; camera.near = v.near; camera.updateProjectionMatrix(); }
@@ -955,6 +956,7 @@ function oneFrame(now) {
     acc -= PHYSICS_DT;
   }
   blend(poseA, capture(car, poseB), acc / PHYSICS_DT, pose);   // the car at this frame's exact moment
+  if (damage) damage.place(dt, pose);
   placeModel(dt); if (damage) damage.frame(dt, camera.position);
   moveCamera(dt);
   carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: cams.inside, shade: shadeNow, screen: carFx.screen });

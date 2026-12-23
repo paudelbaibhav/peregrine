@@ -111,6 +111,28 @@ export function reaches(h, lo, hi) {
   return true;
 }
 
+// ---------------------------------------------------------------- up to the wall
+// The physics' box keeps its full size, so a car whose nose is 60 cm shorter used to stand 60 cm off the wall it had hit. A real one goes on into the wall while its
+// nose folds. So the drawn car (only the drawn one) goes on by what the skin lost on the side that touches, and gives it back over the next metres it rolls.
+// How much shorter the car is, seen along n (the car's frame, away from the thing): 0 for a whole one. q: as contactOf gives it.
+export function shorter(D, q) {
+  const S = D.skin; if (!S || !D.count) return 0; const n = q.n, post = q.kind === 'post', l = post ? unit([-n[2], 0, n[0]]) : null, c = post ? q.at[0] * l[0] + q.at[2] * l[2] : 0, wide = (q.r || 0.2) + 0.12, lo = Math.max(q.low ?? -9, 0.25), hi = Math.min(q.high ?? 9, 1.1);
+  let a = Infinity, b = Infinity; const R = S.rest, P = S.P;
+  for (let i = 0; i < S.area.length; i++) {
+    const o = 3 * i; if (R[o + 1] < lo || R[o + 1] > hi) continue; if (post && Math.abs(R[o] * l[0] + R[o + 2] * l[2] - c) > wide) continue;
+    const r = R[o] * n[0] + R[o + 2] * n[2], p = P[o] * n[0] + P[o + 2] * n[2]; if (r < a) a = r; if (p < b) b = p;
+  }
+  return Number.isFinite(a) ? clamp(b - a, 0, 1) : 0;
+}
+export const LEAN = { hold: 0.12, back: 1.3, least: 1.2, share: 1 };      // s a touch counts on (a real one lasts a tenth of a second; the physics' is over at once and the car already on its way back); m rolled until about two thirds is given back; m/s, and the share of the hit's speed, that the car goes on at
+export const createLean = () => ({ x: 0, y: 0, nx: 0, ny: 0, gap: 0, px: 0, py: 0, since: 9, v: 0 });
+// a touch: n (world, away from the thing), how much shorter the car is there (m), how fast it came (m/s), where the physics has the car (x, y)
+export function touchLean(L, nx, ny, gap, vn, x, y) { L.nx = nx; L.ny = ny; L.gap = gap; L.px = x; L.py = y; L.since = 0; L.v = Math.max(L.v, vn); }
+export function stepLean(L, moved, dt, x, y) {
+  L.since += dt; if (L.since <= LEAN.hold && L.gap > 0) { const far = L.gap + clamp((x - L.px) * L.nx + (y - L.py) * L.ny, 0, L.gap), dx = -L.nx * far - L.x, dy = -L.ny * far - L.y, d = Math.hypot(dx, dy), k = d > 1e-5 ? Math.min(1, Math.max(LEAN.least, LEAN.share * L.v) * dt / d) : 0; L.x += dx * k; L.y += dy * k; }
+  else { const k = Math.exp(-moved / LEAN.back); L.x *= k; L.y *= k; } L.v *= Math.exp(-dt / 0.4); return L;
+}
+
 // ---------------------------------------------------------------- the folds
 // How far a sheet stands out of its smooth, crushed shape at p (its place on the whole car), along its own normal N. e: its
 // shortening. Folds run across the push; where the push meets the sheet head on it only gets dents. crisp: 1 metal, less for plastic.
