@@ -1,12 +1,12 @@
 // The picture of a world from above, for the big map (ui/bigmap.js): the land with its light and shade and its contour lines, every wood, house, farm and the river, all where
 // they stand in the game, because it is painted from the game's own data. Only the picture: the road, the routes and the names are drawn over it by the game, sharp at every size.
 // Made again whenever the land, the houses or the trees move. About half a minute; needs Python with Pillow for the last step (smaller, and saved as WebP).
-//   node tools/worlds/make_map.mjs [out folder, else the world's own]      -> map.webp and map.json { minX, minY, w, h (metres), px }
+//   node tools/worlds/make_map.mjs [out folder, else the world's own; another world: WORLD=<name> in front]      -> map.webp and map.json { minX, minY, w, h (metres), px }
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { spawnSync } from 'node:child_process';
 import { makeTrack } from '../../track.js'; import { loadGroundNode } from '../../ground.js'; import { loadWorld } from '../../test/world.mjs'; import { WORLD } from '../../world.js';
 import { housePlan, houseLookup, footprint } from '../../houses.js'; import { makeFillPlan, fillLookup } from '../../fill.js'; import { riverPath } from '../../trackmesh.js'; import { wayOf } from '../../water.js'; import { CELL, cellTrees, splatSampler } from '../../vegplace.js'; import { readPNG } from '../../pngread.js';
 
-const root = path.resolve(import.meta.dirname, '../..'), OUT = path.resolve(process.argv[2] || path.join(root, 'worlds/bhaktapur')), M = 1, SMALL = 1.5;      // m to a pixel while painting, and in the file
+const root = path.resolve(import.meta.dirname, '../..'), OUT = path.resolve(process.argv[2] || path.join(root, 'worlds', WORLD.id)), M = 1, SMALL = 1.5;      // m to a pixel while painting, and in the file
 const track = makeTrack(), ground = await loadGroundNode(); track.ground = ground;
 const kit = JSON.parse(fs.readFileSync(root + '/houses/houses.json')), town = housePlan(track, kit), farms = makeFillPlan(track, ground.height, riverPath(track)), way = wayOf(track);
 const inHouse = ((a, b) => (x, y) => a(x, y) || b(x, y) || way.wet(x, y, 2) || way.meadow(x, y))(houseLookup([...town.houses, ...town.back]), fillLookup(farms));

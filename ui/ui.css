@@ -97,7 +97,7 @@ svg .body { fill: #c8313a; } svg .pane { fill: #15191d; } svg .tyre { fill: #0c0
 /* over the road when the game opens (ui/hello.js) */
 #hello { position: fixed; left: 7vw; bottom: 13vh; opacity: 0; visibility: hidden; transform: translateX(-14px); transition: opacity .8s, transform .8s, visibility 0s .8s; text-shadow: 0 2px 18px rgba(0,0,0,.6), 0 1px 3px rgba(0,0,0,.5); pointer-events: none; }
 #hello.on { opacity: 1; visibility: visible; transform: none; transition: opacity .9s .15s, transform .9s .15s; }
-#hello h1 { margin: 0 0 4px -4px; font-size: clamp(56px, 7vw, 104px); line-height: 1; font-weight: 700; letter-spacing: -.035em; }
+#hello h1 { margin: 0 0 4px -4px; font-size: clamp(48px, 5.4vw, 92px); line-height: 1; font-weight: 700; letter-spacing: -.035em; }
 #hello .where { margin: 0; font-size: 22px; font-weight: 500; }
 #hello .how { display: grid; grid-template-columns: max-content max-content; gap: 6px 14px; align-items: center; margin: 24px 0 0; font-size: 16px; } #hello .how b { justify-self: start; padding: 3px 10px; border-radius: 4px; background: rgba(14,16,19,.6); font-weight: 700; text-shadow: none; }
 @media (max-height: 640px) { #hello { bottom: 7vh; } #hello .how { margin-top: 12px; } }

@@ -25,6 +25,7 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 | `claude/low-end-7al8kl` | From version 1 (`2121b6f`), Dec 23: a fifth picture quality for weak laptops, and the game chooses the quality by itself ([LOW_END](LOW_END.md)). Joined into `claude/simulation-mode-1ib82v` |
 | `claude/ghost-and-runs-3z7r3s` | **The newest, to build on (Dec 23): Simulation with everything.** Version 1, the light level, only driving keys, the start screens and the garage, the ghost, Start again, City, River and Mountain with medals, the co-driver and the replay (section 7). **A candidate:** Susheel drives it first and says whether it is locked |
 | `claude/game-mode-kwcfje` | The row above and **Race**: Career, Free play, driven like a driving game ([RACE_NOTES](../RACE_NOTES.md)). Simulation in it is the same to the last bit. Susheel drives it to judge how the car handles |
+| `claude/open-world-lo0t1q` | **The first open world (Dec 24)**, on top of the row above (`4bd01ac`): it opens on the road, no start screens, no choice between Simulation and Race; the big map (M) with the time laps on it ([MAP_NOTES](../MAP_NOTES.md)). Build on this one |
 | `claude/eleven-cars-4xxg2m` | **Twenty new cars** ([CARS.md](CARS.md)), on top of Simulation and Race. The Talwar V10 is finished and in the garage beside the Sabre; the other 19 have their driving numbers and no body yet, so they stay hidden. What every car must pass: [CAR_CHECKLIST.md](CAR_CHECKLIST.md), by machine `node test/cars.mjs` |
 | `claude/simulation-mode-1ib82v` | After version 1: the light level, only driving keys, the start screens and the garage. Joined into the row above |
 | `claude/codriver-and-replay-uavxdv` | From that: the co-driver's voice and the replay. Joined into the first of these |
@@ -43,7 +44,7 @@ git pull
 python -m http.server 8000
 ```
 That is version 1. For the newest, Simulation with everything, write `git switch claude/ghost-and-runs-3z7r3s` in the second line.
-Open http://localhost:8000 and press Ctrl+F5 once. From `claude/game-mode-kwcfje` on, `python serve.py` (port 8123) is the better server ([README](../README.md)); on Susheel's computer other programs sit on 8000 and 8080. Any key drives in version 1; in the newest, Enter four times (Play, Simulation, Free drive, the garage's Drive; Time lap asks first which run). Esc is the menu: every key, every setting, and under Settings, Checks a test lap that measures the game and gives a text to paste.
+Open http://localhost:8000 and press Ctrl+F5 once. From `claude/game-mode-kwcfje` on, `python serve.py` (port 8123) is the better server ([README](../README.md)); on Susheel's computer other programs sit on 8000 and 8080. Any key drives in version 1; in `claude/open-world-lo0t1q` just drive, M is the map; in those between, Enter four times. Esc is the menu: every key, every setting, and under Settings, Checks a test lap that measures the game and gives a text to paste.
 
 ## 3. An empty machine
 
@@ -148,7 +149,7 @@ a quarter of the triangles, under a third of the graphics memory and a sixth of 
 
 **After both, on `claude/simulation-mode-1ib82v`:** those two joined, and Simulation wrapped up: title, Play, a card for each game (Simulation; Race is shown dimmed, it is not decided), Free drive or
 Time lap, a garage with a room of its own where the car turns, then the drive. Quick start goes to the last choice. The pause menu changes mode, car and setup, starts the lap again and leads to the main menu. No stray key starts anything.
-Physics, handling, sound, the world and kept best laps are untouched. A new mode is one line in `ui/modes.js` with its start and pause rows in `main.js`. Checked: Sabre 715 of 715, MX-5 710 of 710; `play.mjs` 33 of 33 on every level;
+Physics, handling, sound, the world and kept best laps are untouched. Checked: Sabre 715 of 715, MX-5 710 of 710; `play.mjs` 33 of 33 on every level;
 `screens.mjs` (every way through the screens) on Lite and High; nine starts as other laptops; `stalls.mjs` with the start screens and the garage in it; `fingerprint.mjs high`: every place and the drive drawn as before, call for call.
 **Open:** not driven yet; no real browser, graphics card or controller has shown it. How the garage looks was judged in pictures worked out from its own numbers without a graphics card, the car's paint only roughly.
 
@@ -169,6 +170,9 @@ Lite: at most 1.98 M triangles and 429 draws. High: 102 shaders, 15 pictures at 
 **After that, on `claude/game-mode-kwcfje`:** Race can be opened: Career, Free play, driven like a driving game (`race.js`, one set of rules for every car); Settings, Gameplay, Easy driving turns it on or off in the whole game, in Simulation too. [RACE_NOTES](../RACE_NOTES.md).
 **Open:** the feel. Only a drive can say; the rules stand in `RULES` in `race.js`. What Career holds is not decided.
 
+**One open world, on `claude/open-world-lo0t1q` (Dec 24).** The player's wish: "when I open the game, it's not like simulations, race", "open world and time lapse race mode ... and a great map", "I don't need a garage or a house right away". The start screens, the cards and `ui/modes.js` are gone; free driving is the game, a time lap is picked on the map and ends in free driving. Car and setup: Esc, Change car; the game loads again and goes on where the car stood. Physics, handling, the picture of the world and kept best laps are untouched.
+**Open:** no real browser has shown it; the map was judged in pictures made from its own drawing calls. Next on it, when asked for: missions as further `KINDS` in `ui/bigmap.js`, with a filter; none is built.
+
 **Never settled:** the pond is hard to see from the climb; the car once went black at the city's end (a likely cause is guarded, never confirmed).
 
 ## 8. What this can't promise
@@ -185,6 +189,7 @@ Lite: at most 1.98 M triangles and 429 draws. High: 102 shaders, 15 pictures at 
 | Start of everything | `index.html`, `main.js`; each system in a file of its own name |
 | Physics | `physics.js`, `track.js`, `ride.js`, `crash.js`; every case in `PHYSICS_CHECKLIST.md` |
 | Why things are as they are | `*_NOTES.md`; older parts are history: where a number differs, the code is right |
+| The big map | `ui/bigmap.js`, its picture `worlds/<name>/map.webp` by `tools/worlds/make_map.mjs`; `MAP_NOTES.md` |
 | Timed runs, medals, ghost | `runs.js`, `laps.js`, `ghost.js`, `ghostcar.js`; the medal times in `worlds/<name>/world.js` |
 | Tests | `test/`, all of them: `node test/all.mjs cars/<car>.js` (4 minutes) |
 | Measuring and looking | `tools/measure/`, `tools/headless/` |

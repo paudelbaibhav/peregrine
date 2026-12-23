@@ -40,6 +40,7 @@ A mistake in the file is said in words ("hairpins names "T9", which is no turn o
 `first_land.mjs` gives rolling hills with grass, earth and rock. It is for driving, not for keeping. For the finished world bake it in Blender (stage 2) into
 the same folder with the same file names. **Do not run `tools/build_terrain.py` here as it stands: it always writes into `terrain/` and would replace the first world's land.** The way round it: [recipe/PASSES](recipe/PASSES.md), pass 3. Then `WORLD=<name> node tools/edges/make_land.mjs`: it notices a new bake and does the rest.
 
+The big map's picture (last, once the land, houses and trees stand): `WORLD=<name> node tools/worlds/make_map.mjs`, then `map: './worlds/<name>/map'` in `files` and a few `names` ([MAP_NOTES](../MAP_NOTES.md)). Without it the map shows the road alone.
 With a river: `WORLD=<name> node tools/water/river_grid.mjs /tmp/river`, then `python3 tools/water/bake_river.py /tmp/river worlds/<name>/river.bin`, and name that file in `files.river`.
 
 ## 4. What makes it this place
