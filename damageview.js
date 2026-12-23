@@ -260,7 +260,7 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
   // a: the car's push in its own frame (m/s2: forward, up, right); v: its speed
   function swing(L, dt, a, g) {
     const H = L.hinge; if (!H) return; const c = L.mid, r = t1.set(c[0] - H.at[0], c[1] - H.at[1], c[2] - H.at[2]); ax.set(...H.axis).normalize(); r.applyAxisAngle(ax, L.ang); const F = t2.set(g[0] - a[0], g[1] - a[1], g[2] - a[2]), I = Math.max(0.05, r.lengthSq() * 1.3), tq = r.cross(F).dot(ax) / I, lim = H.open || [0, H.swing];
-    L.w += (tq - (H.rest != null ? (L.ang - H.rest) * 60 : 0)) * dt; L.w *= Math.exp(-dt * (H.rest != null ? 5 : 2.2)); L.ang += L.w * dt; const [lo, hi] = H.open || [Math.min(0, lim[1]), Math.max(0, lim[1])]; if (L.ang < lo) { L.ang = lo; L.w = Math.abs(L.w) * 0.25; } if (L.ang > hi) { L.ang = hi; L.w = -Math.abs(L.w) * 0.25; } place(L);
+    L.w += (tq - (H.rest != null ? (L.ang - H.rest) * 60 : 0)) * dt; L.w *= Math.exp(-dt * (H.rest != null ? 5 : 2.2)); L.ang += L.w * dt; const [lo, hi] = H.open || [Math.min(0, lim[1]), Math.max(0, lim[1])]; const was = Math.abs(L.w); if (L.ang < lo) { L.ang = lo; L.w = Math.abs(L.w) * 0.25; } else if (L.ang > hi) { L.ang = hi; L.w = -Math.abs(L.w) * 0.25; } else { place(L); return; } if (was > 0.8) events.push({ type: 'knock', name: L.part.name, v: was * Math.sqrt(I) }); place(L);
   }
   function letGo(L, h) {
     place(L); body.updateWorldMatrix(true, false); { L.lo.fill(9); L.hi.fill(-9); for (const q of L.part.points) for (let k = 0; k < 3; k++) { L.lo[k] = Math.min(L.lo[k], q[k]); L.hi[k] = Math.max(L.hi[k], q[k]); } L.mid = L.lo.map((x, k) => (x + L.hi[k]) / 2); }      // (as it is now, bent)
@@ -273,8 +273,9 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
   function fall(L, dt) {
     const F = L.fly; if (F.rest > 0.5) return; F.v.y -= 9.81 * dt; F.at.addScaledVector(F.v, dt); dq.set(F.w.x * dt / 2, F.w.y * dt / 2, F.w.z * dt / 2, 0).multiply(F.q); F.q.set(F.q.x + dq.x, F.q.y + dq.y, F.q.z + dq.z, F.q.w + dq.w).normalize();
     // some of its own points against the ground: each that is in pushes back, and drags
-    const G = ground ? ground(F.at.x, F.at.z) : [0, 0, 0]; let deep = 0, n = 0; const r2 = (F.half[0] ** 2 + F.half[1] ** 2 + F.half[2] ** 2) / 3 + 0.02; for (const o of F.feet) { corner.set(o[0], o[1], o[2]).applyQuaternion(F.q); const y = F.at.y + corner.y, d = G[0] + G[1] * corner.x + G[2] * corner.z - y; if (d <= 0) continue; n++; deep = Math.max(deep, d);
-      pv.crossVectors(F.w, corner).add(F.v); const vn = pv.y; if (vn < 0) { const j = -vn * 1.18 / (1 + (corner.x ** 2 + corner.z ** 2) / r2); const vt = Math.hypot(pv.x, pv.z), f = vt > 1e-3 ? Math.min(0.55 * j, vt * 0.5) / vt : 0; arm.set(-pv.x * f, j, -pv.z * f); F.v.add(arm); F.w.add(corner.clone().cross(arm).divideScalar(r2)); } }
+    const G = ground ? ground(F.at.x, F.at.z) : [0, 0, 0]; let deep = 0, n = 0, hard = 0; const r2 = (F.half[0] ** 2 + F.half[1] ** 2 + F.half[2] ** 2) / 3 + 0.02; for (const o of F.feet) { corner.set(o[0], o[1], o[2]).applyQuaternion(F.q); const y = F.at.y + corner.y, d = G[0] + G[1] * corner.x + G[2] * corner.z - y; if (d <= 0) continue; n++; deep = Math.max(deep, d);
+      pv.crossVectors(F.w, corner).add(F.v); const vn = pv.y; if (-vn > hard) hard = -vn; if (vn < 0) { const j = -vn * 1.18 / (1 + (corner.x ** 2 + corner.z ** 2) / r2); const vt = Math.hypot(pv.x, pv.z), f = vt > 1e-3 ? Math.min(0.55 * j, vt * 0.5) / vt : 0; arm.set(-pv.x * f, j, -pv.z * f); F.v.add(arm); F.w.add(corner.clone().cross(arm).divideScalar(r2)); } }
+    F.quiet = (F.quiet || 0) - dt; if (hard > 0.5 && F.quiet <= 0) { F.quiet = 0.07; events.push({ type: 'land', name: L.part.name, v: hard, world: [F.at.x, F.at.y, F.at.z] }); }      // (heard, not drawn)
     if (n) { F.at.y += deep * 0.8; F.w.multiplyScalar(Math.exp(-dt * 4)); if (F.v.lengthSq() < 0.05 && F.w.lengthSq() < 0.3) F.rest += dt; else F.rest = 0; if (F.rest > 0.5) events.push({ type: 'rest' }); }
     flyTo(L);
   }
@@ -321,7 +322,7 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
   D.touched = () => chunks.some((c) => c.dirty || c.gone);
   // a rehearsal while loading: a function's first runs are ten times slower than its later ones, and the first hit should not pay for that
   { for (let i = 0; i < 16; i++) takeHit(D, { kind: i % 3 ? 'wall' : 'post', n: i % 2 ? [-1, 0, 0] : [0.3, 0, 1], at: [2, 0.5, 0], r: 0.25, vn: 12, energy: 5e4 }); mend(D);
-    for (const n of [[-1, 0, 0], [0, 0, 1], [0.9, 0, -0.4]]) { hit({ kind: n[2] === 1 ? 'post' : 'wall', n, at: [0, 0.5, -0.9], r: 0.3, vn: 12, energy: 6e4 }); for (let i = 0; i < 40 && busy(); i++) update({ dt: 0.02, budget: 60 }); scrape({ n, slide: [9, 0, 0], at: [0, 0.5, 0] }, 0.1); update({ dt: 0.12, budget: 60 }); } repair(); freshen(Infinity);
+    for (const [n, kind, energy] of [[[-1, 0, 0], 'wall', 6e4], [[0, 0, 1], 'post', 6e4], [[0.9, 0, -0.4], 'wall', 6e4], [[-1, 0, 0.05], 'post', 1.9e5], [[0.1, 0, -1], 'post', 9e4]]) { hit({ kind, n, at: kind === 'post' && n[0] < -0.5 ? [2.2, 0.5, 0.3] : [0, 0.5, n[2] < -0.5 ? 0.9 : -0.9], r: 0.3, vn: 12, energy }); for (let i = 0; i < 40 && busy(); i++) update({ dt: 0.02, budget: 60 }); scrape({ n, slide: [9, 0, 0], at: [0, 0.5, 0] }, 0.1); update({ dt: 0.12, budget: 60 }); } repair(); freshen(Infinity);
     for (const E of [...meshes, ...chunks.map((c) => c.E), ...(back ? [back] : [])]) for (const a of [...Object.values(E.at), ...(E.geo ? [E.geo.index] : [])]) a.clearUpdateRanges(); }
   const all = { D, hit, scrape, update, repair, busy, chunks, meshes, loose, behind, back, inside, whole, events, wheels, open, get sent() { return sent; }, readyIn, count: { points: chunks.reduce((s, c) => s + c.vn, 0), chunks: chunks.length } };
   return all;

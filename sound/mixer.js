@@ -3,7 +3,8 @@
 // and, the very same code, in Node for the tests and for writing a sound file of a drive (tools/sound/render_drive.mjs).
 import { Pole, Svf, Delay, Glide, Turns, Rnd, clamp, mix, smooth } from './kit.js';
 import { Engine } from './engine.js';
-import { Ground, Hits } from './ground.js';
+import { Ground } from './ground.js';
+import { Hits } from './crash.js';
 import { Nature } from './nature.js';
 import { Life } from './life.js';
 import { Controls } from './controls.js';
@@ -18,7 +19,7 @@ export const MIX = {
 };
 export const DEFAULT_STATE = {
   rpm: 800, load: 0, shaft: 0, reverse: 0, inside: 0, volume: 1, on: 1,
-  ground: { v: 0, surface: 0, slide: [0, 0], slideV: 0, press: 1, water: 0, scrape: 0, scrapeV: 0, bump: 0, abs: 0, gust: 0 },
+  ground: { v: 0, surface: 0, slide: [0, 0], slideV: 0, press: 1, water: 0, scrape: 0, scrapeV: 0, scrapeOn: 'wall', bump: 0, abs: 0, gust: 0 },
   world: { place: 'city', wind: 2, trees: 0, high: 0, stream: 0, fall: 0, flag: 0, plane: 0, pans: {}, temple: 0, templePan: 0, speed: 0, planeRate: 1 },
   controls: { horn: 0, wipe: 0, wet: 0, window: 0, open: 0, pump: 0 },
   life: { pans: {}, wind: 0, gust: 0 },                          // the market, the farms, the jungle ... (life.js, around.js)
@@ -41,9 +42,12 @@ export class SoundCore {
     this.fuzz = [142, 379, 277, 521].map((d) => ({ d, D: new Delay(700) })); this.rg = new Glide(0, 0.3); this.roomHp = new Pole(sr, 260);
     // across a valley the far side answers, late and dull
     this.val = new Delay(sr * 1.3); this.vg = new Glide(0, 0.6); this.vlp = [new Pole(sr, 750), new Pole(sr, 620)]; this.vhp = [new Pole(sr, 130), new Pole(sr, 130)];
+    this.hitF = [0, 1].map(() => ({ lp: new Pole(sr, 1700), boom: new Svf(sr, 135, 1.1) }));
     this.tapes = [];
     this.lim = 1; this.k = BLOCK; this.quiet = { engine: 1, road: 1 };      // (quiet: only for listening to the world by itself, tools/sound)
   }
+  // a crash from the seat: it comes through the car you sit in, so deep and close, the cabin booming with it; only the small bits outside go dull
+  cabX(c, x) { const F = this.hitF[c]; return F.lp.lp(x) * 0.95 + F.boom.bp(x) * 0.75 + x * 0.28; }
   // what the game sends, once a frame
   set(p) {
     const s = this.s;
@@ -54,7 +58,8 @@ export class SoundCore {
     if (e.type === 'start') this.engine.start();
     else if (e.type === 'stop') this.engine.stop();
     else if (e.type === 'running') { this.engine.state = 2; this.engine.rpm = this.s.rpm; }
-    else if (e.type === 'hit') { this.hits.add(e.kind, e.power, e.pan); if (e.power > 0.35 && !/pot|basket|wood/.test(e.kind)) for (const t of this.tapes) t.strike(Math.min(1, e.power)); }
+    else if (e.type === 'hit') { this.hits.add(e.kind, e.power, e.pan, e); if (e.power > 0.35 && !/pot|basket|wood/.test(e.kind)) for (const t of this.tapes) t.strike(Math.min(1, e.power)); }
+    else if (e.type === 'broke') this.hits.broke(e.what, e);
     else if (e.type === 'tape') this.tapes.push(new Tape(this.sr, e));
     else if (e.type === 'splash') this.ground.splash(e.power);
     else if (e.type === 'thump') this.ground.kick(e.power);
@@ -67,7 +72,7 @@ export class SoundCore {
     else if (e.type === 'shift') this.clunk = { t: 0, a: e.power ?? 1 };
   }
   block(n) {
-    const s = this.s, sr = this.sr;
+    const s = this.s, sr = this.sr; this.hits.steam = s.steam || 0;
     this.turns.block(n / sr, s.world.speed || 0); this.engine.block(n, s); this.ground.block(n, s.ground); this.nature.block(n, s.world); this.life.block(n, s.life); this.cab.block(n, s.controls);
     this.inside.to = s.inside * (1 - 0.42 * (s.controls.open || 0));       // (a window down lets the world, the tyres and the exhaust in)
     this.inside.block(n, sr); this.vol.to = s.volume * s.on; this.vol.block(n, sr);
@@ -116,17 +121,17 @@ export class SoundCore {
       const road = (ty * D.tyres + G.low * D.low + G.skid * D.skid + G.body * D.body) * Q.road + G.water * D.water;
       // (the horn sits behind the grille: from the seat the engine room and the glass are in between)
       const horn = C.hornOut * (1.15 * o + 0.72 * i), hornI = i > 0.01 && C.hornOut ? this.cabHorn.lp(horn) : 0;
-      const hush = 1 - 0.8 * H.shock, hx = H.left * D.hits / HITCAP, hy = H.right * D.hits / HITCAP, hitL = HITCAP * hx / Math.sqrt(1 + hx * hx), hitR = HITCAP * hy / Math.sqrt(1 + hy * hy);      // (a hard hit: the rest steps back, and what it leaves comes after it)
+      const hush = 1 - 0.85 * Math.min(1, H.shock * 1.3), hx = (i > 0.01 ? o * H.left + i * this.cabX(0, H.left) : H.left) * D.hits / HITCAP, hy = (i > 0.01 ? o * H.right + i * this.cabX(1, H.right) : H.right) * D.hits / HITCAP, hitL = HITCAP * hx / Math.sqrt(1 + hx * hx), hitR = HITCAP * hy / Math.sqrt(1 + hy * hy);      // (a hard hit: the rest steps back, and what it leaves comes after it)
       const car = (eng + road) * hush + sh + (i > 0.01 ? o * horn + i * hornI : horn), seat = i, near = C.outside * 0.12 * o;
       // the houses, or the rock face, throw it back: each side after its own way there and back
-      this.eL.push(eng + C.hornOut + G.skid * 0.3);
+      this.eL.push(eng + C.hornOut + G.skid * 0.3 + (hitL + hitR) * 0.8);
       const e0 = this.elp[0].lp(this.eL.read(this.ed[0].next())) * this.eg[0].next(), e1 = this.elp[1].lp(this.eL.read(this.ed[1].next())) * this.eg[1].next();
       const x0 = (eng + C.hornOut * 1.5 + G.skid * 0.4) * 0.7 + (hitL + hitR) * 0.8; this.val.push(x0); const vg = this.vg.next(); let v0 = 0, v1 = 0;
       if (vg > 0.001) { v0 = this.vhp[0].hp(this.vlp[0].lp(this.val.read(0.71 * this.sr))) * vg; v1 = this.vhp[1].hp(this.vlp[1].lp(this.val.read(1.13 * this.sr))) * vg * 0.8; }
       // and a street or a wood keeps a little of it in the air
       const rg = this.rg.next(); let rl = 0, rr = 0;
       if (rg > 0.002) {
-        let x = this.roomHp.hp(car - ty * D.tyres * Q.road + (hitL + hitR) * 0.7) * 0.22; const a = this.room; let s = 0;
+        let x = this.roomHp.hp(car - ty * D.tyres * Q.road + (hitL + hitR) * 3.2) * 0.22; const a = this.room; let s = 0;
         for (const f of this.fuzz) { const z = f.D.read(f.d), v = x - 0.62 * z; f.D.push(v); x = z + 0.62 * v; }
         for (let k = 0; k < 8; k++) s += a[k].y;
         s *= 0.25;

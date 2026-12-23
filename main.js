@@ -541,6 +541,10 @@ function placeModel(dt) {
     rollOff.subVectors(cgL, rollOff).applyQuaternion(tilt0);
     model.position.add(rollOff).addScaledVector(upN, cgHeightAt(SPEC, pose.roll) - h);
   }
+  // the dark patch under the car lies on the road, also when the car is on its side or roof (it hung in the air over the wheels)
+  const under = carLook.patchMesh(); if (under && (rolled || under.userData.rolled)) {
+    under.userData.rolled = rolled; if (rolled) { under.quaternion.copy(rollQ).invert(); under.position.set(0, 0.012 - cgHeightAt(SPEC, pose.roll), 0).applyQuaternion(under.quaternion); under.position.y += SPEC.cgHeight; } else { under.quaternion.identity(); under.position.set(0, 0.012, 0); }
+  }
   ghostLook(isGhost(car));
 
   // the body dips under braking and leans out in corners (weight transfer you can see), plus the ride's motion
@@ -582,6 +586,7 @@ function moveCamera(dt, paused = false) {
   if (body) body.updateWorldMatrix(true, false);
   cams.keys.left = held.has('KeyZ'); cams.keys.right = held.has('KeyX'); cams.setStick(padNow.on ? padNow.look.x : 0, padNow.on ? padNow.look.y : 0); cams.hitWall(frameHit); frameHit = 0;
   const v = cams.step({ pose, car, ride: zu, body: body ? body.matrixWorld.elements : null, base: BASE, lean: body ? [body.rotation.x, body.rotation.z] : null, hint: trackState.hint, paused, forced: bench && bench.on ? 'chase' : null }, dt);
+  if (damage && !cams.carSeen) { v.pos[0] -= damage.lean.x; v.pos[2] += damage.lean.y; v.target[0] -= damage.lean.x; v.target[2] += damage.lean.y; }      // (in the nose: it stays outside the wall that the crushed nose stands against)
   camera.position.set(...v.pos); camera.up.set(...v.up); camera.lookAt(...v.target); camera.up.set(0, 1, 0);
   camera.translateX(v.shake[0]); camera.translateY(v.shake[1]); camera.rotateZ(v.shake[2]);
   if (Math.abs(camera.fov - v.fov) > 1e-3 || camera.near !== v.near) { camera.fov = v.fov; camera.near = v.near; camera.updateProjectionMatrix(); }
@@ -752,14 +757,14 @@ let fxCost = 0;
 window.__fxCost = () => fxCost;
 
 // ---------- sound (sound/, SOUND_NOTES.md): the engine, the tyres, hits and the world, made while you drive; ?sound=off ----------
-const earDir = new THREE.Vector3();
+const earDir = new THREE.Vector3(), NOTHING = [];
 sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: SPEC, track, state: trackState, way: track.river ? way : null, params, land: { pieces: fillPlan && fillPlan.pieces, houses, washing: propPlan && propPlan.washing, poles: propPlan && propPlan.poles, river: water && water.data }, note: (t) => { postNote.text = t; postNote.t = 2; },
   world() {
     const p = camera.position, x = p.x, y = -p.z, z = p.y + BASE, w = windAt(wind, x, y, z), sim = envfx ? envfx.sim : {};
     camera.getWorldDirection(earDir);
     return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: cams.inside, wind: Math.min(9, Math.hypot(w[0], w[1])), pigeons: sim.wings, strings: sim.strings, cabin: carView.cabin,
       fx: { birds: sim.allBirds, events: sim.events, fruit: sim.fruit && sim.fruit.free, kicked: sim.counts && sim.counts.kicked, trees: sim.nearTrees, devils: ambient && ambient.devils.list },
-      planes: ambient && ambient.state.on ? [ambient.state] : null, onRails: !!(bench && bench.on) };
+      planes: ambient && ambient.state.on ? [ambient.state] : null, onRails: !!(bench && bench.on), broke: damage ? damage.heard : NOTHING, steam: damage && damage.steaming ? 1 : 0 };
   } });
 window.__sound = sound;
 
@@ -955,6 +960,7 @@ function oneFrame(now) {
     acc -= PHYSICS_DT;
   }
   blend(poseA, capture(car, poseB), acc / PHYSICS_DT, pose);   // the car at this frame's exact moment
+  if (damage) damage.place(dt, pose);
   placeModel(dt); if (damage) damage.frame(dt, camera.position);
   moveCamera(dt);
   carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: cams.inside, shade: shadeNow, screen: carFx.screen });

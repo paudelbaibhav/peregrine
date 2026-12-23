@@ -23,6 +23,11 @@ What is crushed already is harder to crush further, so hits add up as they shoul
 What was d metres behind the skin moves less the further back it is, so the nose is short, the wing shorter, the door where it was. A sheet that got shorter has to
 go somewhere: it folds, and a bonnet, held at both ends, stands up like a tent. A tree goes in deep and narrow, a guardrail only at its own height.
 
+## Up to the wall (Dec 23)
+The physics' box stays its full size, so a car with 60 cm less nose used to stand 60 cm off the wall. A real one goes on into the wall while its nose folds. So the **drawn** car goes on by what its skin lost on
+the side that touches (`shorter`, `stepLean` in `damage.js`, put on the pose by `place` in `cardamage.js`), stays there a tenth of a second or as long as it leans on the wall, and gives it back over the next few metres.
+The physics knows nothing of it. The bumper camera doesn't go along: it would be inside the wall. The dark patch under the car now lies on the road when the car is on its side or roof; it used to hang over the wheels.
+
 ## What keeps it from ever costing a freeze
 - **Prepared while loading.** Behind each mesh's own points stands a finer copy, on the graphics card before the start. A whole car draws the first copy, exactly as
   before. The first hit only changes which part of the list is drawn; R changes it back. Every shader is built and every piece drawn once behind the loading text.
@@ -48,5 +53,5 @@ go somewhere: it folds, and a bonnet, held at both ends, stands up like a tent. 
 4. Look: `tools/headless/crash_look.mjs` draws any hit in seconds. Then `node test/damage.mjs` and `tools/measure/crash.mjs high car=<car>`.
 
 ## Left for later
-The physics' box stays its full size, so after a deep hit there is a hand's width between the crushed nose and the wall until the car rolls away. A damaged car drives as a whole
+A damaged car drives as a whole
 one does (Susheel's call of Dec 20: the only punishment is the time you lose). Pulling to one side or losing power would be a new choice of theirs.

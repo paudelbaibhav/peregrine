@@ -9,14 +9,15 @@ import { SURFACE_LIST } from './ground.js';
 import { readControls } from './controls.js';
 import { lookAround, makeAround } from './around.js';
 
-// how hard each kind of road edge throws sound back, and what a hit on it sounds like (HIT_KINDS in ground.js)
+// how hard each kind of road edge throws sound back, and what a hit on it sounds like (HIT_KINDS in crash.js)
 export const EDGE_SOUND = {
   city: [1.0, 'wall'], rock: [0.95, 'wall'], retain: [0.95, 'wall'], terrace: [0.4, 'barrier'], outcrop: [0.4, 'barrier'], parapet: [0.3, 'barrier'],
-  gabion: [0.25, 'barrier'], barrier: [0.15, 'barrier'], boulders: [0.25, 'barrier'], pen: [0.15, 'barrier'], fence: [0.05, 'wood'], riverbank: [0.1, 'barrier'],
+  gabion: [0.25, 'barrier'], barrier: [0.15, 'barrier'], boulders: [0.25, 'barrier'], pen: [0.15, 'barrier'], fence: [0.05, 'fence'], riverbank: [0.1, 'barrier'],
   rail: [0.12, 'rail'], forest: [0.3, 'trunk'], wall: [1.0, 'wall'],
 };
 const PROP_SOUND = { pot: 'pot', potS: 'pot', potL: 'pot', doko: 'basket', crate: 'wood', wood: 'wood', fence: 'wood' };
 const FULL_HIT = 15;      // m/s straight into a wall: the loudest crash
+const ROLL_HIT = 3.6;       // m/s that a corner of the body comes down with as the car rolls over
 
 // what the land along the lap is like, worked out once: how wooded, how high and open, at every point of the track
 export function makePlaces(track, way = null) {
@@ -35,7 +36,7 @@ export function makePlaces(track, way = null) {
 
 export function makeHearing(spec) {
   return { spec, sig: makeSignals(), gear: 1, sinceHit: 9, lastHit: 0, hit: 0, hitKind: 'wall', hitPan: 0, touch: 0, steps: 0, bump: 0, zu: null, water: 0, body: false,
-    stalled: false, props: [], rpm: spec.idleRpm, scrape: 0, pigeon: [], birdT: 2, slide: [0, 0], rolled: 0, hitGap: 9 };
+    stalled: false, props: [], rpm: spec.idleRpm, scrape: 0, pigeon: [], birdT: 2, slide: [0, 0], rolled: 0, hitGap: 9, lastRoll: 0 };
 }
 
 // after every physics step (240 a second): what hit what, so no knock is missed between two pictures
@@ -57,9 +58,8 @@ export function hearStep(h, car, st, dt) {
   // the wheels dropping and jumping over the road's shape (ride.js), and the car landing on its side or roof (crash.js)
   const r = car.ride && car.ride.zu;
   if (r) { if (h.zu) for (let i = 0; i < 4; i++) h.bump = Math.max(h.bump, Math.abs(r[i] - h.zu[i]) / dt); h.zu = h.zu || [0, 0, 0, 0]; for (let i = 0; i < 4; i++) h.zu[i] = r[i]; }
-  const body = !!(car.tip && car.tip.onBody), piv = car.tip ? car.tip.piv : -1;
-  if (body && (!h.body || piv !== h.piv)) h.rolled = Math.max(h.rolled, Math.min(1, 0.3 + Math.abs(car.tip.w) * 0.25));
-  h.body = body; h.piv = piv;
+  // (how fast that corner came down. It used to be a hit each time the car changed the corner it lies on, and a car at rest on its roof changes it every step: a machine gun)
+  if (st.hits) for (const t of st.hits) if (t.kind === 'ground') h.rolled = Math.max(h.rolled, t.vn);
 }
 
 // the pedal as the engine feels it: the physics' own rules (physics.js step 1), read from outside
@@ -75,7 +75,7 @@ export function loadOf(car, input) {
 const ratioOf = (spec, gear) => (gear === -1 ? spec.reverse : spec.gears[Math.max(0, gear - 1)]) * spec.finalDrive;
 
 // one picture's worth. env: { cam: { x, y, z, yaw }, inside, places, wind m/s (the shared wind at the camera), birds, pigeons, strings, planes, onRails, cabin (carlive.js),
-// around: around.js' makeAround(), fx: { birds: list or () => list, events, fruit, kicked, trees, devils } from the living world }
+// broke, steam: what the crash damage did since the last picture (cardamage.js `heard`), around: around.js' makeAround(), fx: { birds: list or () => list, events, fruit, kicked, trees, devils } from the living world }
 export function hear(h, car, st, input, env, dt) {
   const spec = h.spec, ev = [], g = st.ground || {}, track = env.track, P = track.points, i = st.loc ? st.loc.i : 0, q = P[i] || P[0];
   const sig = readSignals(h.sig, car, spec, input, g.grip ?? 1), v = Math.abs(car.vx), speed = sig.speed, L = env.places;
@@ -104,9 +104,12 @@ export function hear(h, car, st, input, env, dt) {
   h.water = water;
   // --- hits, once each: leaning on a wall is a scrape, not a hundred crashes
   h.hitGap += dt;
-  if (h.hit > 0.7 && (h.hitGap > 0.16 || h.hit > h.lastHit * 1.4)) { ev.push({ type: 'hit', kind: h.hitKind, power: Math.pow(h.hit / FULL_HIT, 0.85), pan: h.hitPan }); h.hitGap = 0; h.lastHit = h.hit; }
-  if (h.rolled) ev.push({ type: 'hit', kind: 'ground', power: h.rolled, pan: 0 });
-  for (const p of h.props) ev.push({ type: 'hit', kind: PROP_SOUND[p.kind] || 'wood', power: clamp(0.25 + p.speed / 20, 0.2, 1), pan: panTo(env.cam, p.x, p.y) * 0.6 });
+  const broke = env.broke, seen = !!broke; let crush = seen ? 0 : null; if (seen) for (const b of broke) if (b.what === 'crush') crush = Math.max(crush, b.depth);      // (seen: the damage says what breaks, so the crash doesn't guess)
+  if (h.hit > 0.7 && (h.hitGap > 0.16 || h.hit > h.lastHit * 1.4)) { ev.push({ type: 'hit', kind: h.hitKind, power: Math.pow(h.hit / FULL_HIT, 0.85), pan: h.hitPan, crush, seen }); h.hitGap = 0; h.lastHit = h.hit; }
+  h.rollGap = (h.rollGap ?? 9) + dt; if (h.rolled > 0.6 && (h.rollGap > 0.16 || h.rolled > h.lastRoll * 1.4)) { ev.push({ type: 'hit', kind: 'ground', power: Math.min(1.2, Math.pow(h.rolled / ROLL_HIT, 0.85)), pan: 0, crush, seen }); h.rollGap = 0; h.lastRoll = h.rolled; }
+  if (seen) { let tear = 0; for (const b of broke) if (b.what !== 'crush' && ev.length < 24) { const d = Math.hypot(b.x - env.cam.x, b.y - env.cam.y); if (d < 70) ev.push({ type: 'broke', what: b.what, size: b.size, v: b.v, metal: b.metal, pan: panTo(env.cam, b.x, b.y) * 0.8, far: 1 / (1 + Math.max(0, d - 6) / 9), after: /land|knock/.test(b.what) ? 0 : tear += 0.006 + 0.022 * hash(tear * 977 + b.x) }); } broke.length = 0; }
+  // (a whole row of pots in one go: the first ones loud, the rest a clatter behind them)
+  h.many = (h.many || 0) * Math.exp(-dt / 0.35); for (const p of h.props) { ev.push({ type: 'hit', kind: PROP_SOUND[p.kind] || 'wood', power: clamp(0.25 + p.speed / 20, 0.2, 1) / (1 + 0.9 * h.many), pan: panTo(env.cam, p.x, p.y) * 0.6 }); h.many++; }
   const share = h.steps ? h.touch / h.steps : 0, rub = Math.max(car.tip && car.tip.onBody ? 1 : 0, Math.min(1, share * 1.6));
   h.scrape += (rub - h.scrape) * (1 - Math.exp(-dt / (rub > h.scrape ? 0.03 : 0.09)));
   const bump = h.bump; h.hit = 0; h.touch = 0; h.steps = 0; h.bump = 0; h.rolled = 0; h.props.length = 0;
@@ -135,11 +138,11 @@ export function hear(h, car, st, input, env, dt) {
   const life = lookAround(env.around || NOWHERE(track), h, car, i, input, env, dt, ev, world, panTo);
   return {
     rpm: h.rpm, load, shaft, reverse: car.gear === -1 ? 1 : 0, inside: env.inside ? 1 : 0,
-    ground: { v: speed * on, surface: Math.max(0, SURFACE_LIST.indexOf(st.surface)), slide: [h.slide[0], h.slide[1]], slideV: sv, press, water, scrape: h.scrape, scrapeV: speed, bump: bump * on,
+    ground: { v: speed * on, surface: Math.max(0, SURFACE_LIST.indexOf(st.surface)), slide: [h.slide[0], h.slide[1]], slideV: sv, press, water, scrape: h.scrape, scrapeV: speed, scrapeOn: car.tip && car.tip.onBody ? 'ground' : h.hitKind, bump: bump * on,
       abs: input.brake > 0.7 && car.gear !== -1 && v > 3 && !car.rearLocked ? 0.6 : 0, gust: env.wind },
     world, life, controls,
     echo: { left: back ? er : el, right: back ? el : er, wallL: back ? wr : wl, wallR: back ? wl : wr, room: city ? 0.22 : 0.05 + 0.22 * L.room[i] + 0.10 * trees, valley: high * (1 - 0.6 * trees) * 0.10 },
-    events: ev,
+    steam: env.steam || 0, events: ev,
   };
 }
 let nowhere = null; const NOWHERE = (track) => (nowhere && nowhere.track === track ? nowhere : (nowhere = makeAround(track)));     // (a place with nothing planned round it: the tests' bare track)
