@@ -19,7 +19,7 @@ export function beginnerLap(track, spec, who, { sd = 1, stick = false, prep = ()
   const P = track.points, n = P.length, L = LEVELS[who], car = createCar(spec); prep(car);
   const st = placeOnGrid(track, car, -from), next = () => ({ throttle: 1, brake: 0, steer: 0 });
   let hist = [], keys = next(), t = 0, gone = 0, prev = st.s, stuck = 0, look = 0, touch = -9, bang = -9, spun = false, wasOff = false;
-  const o = { t: 0, done: false, hits: 0, hard: 0, resets: 0, spins: 0, offs: 0, offT: 0, slideT: 0, top: 0, presses: 0, helpT: 0, at: [] };
+  const o = { t: 0, done: false, hits: 0, hard: 0, resets: 0, spins: 0, offs: 0, offT: 0, slideT: 0, top: 0, presses: 0, at: [] };
   while (t < maxT && gone < goal) {
     if (t >= look) {
       look = t + L.hold * (0.8 + 0.4 * rnd());
@@ -35,7 +35,7 @@ export function beginnerLap(track, spec, who, { sd = 1, stick = false, prep = ()
     const v = Math.hypot(car.vx, car.vy), beta = v > 4 ? Math.abs(Math.atan2(car.vy, car.vx)) : 0, h = Math.max(st.hitWall || 0, st.hitSolid || 0);
     if (h > 0.5 && t - touch > 1) o.hits++; if (h > 4 && t - bang > 1) { o.hard++; o.at.push(Math.round(st.s)); bang = t; } if (h > 0) touch = t;
     const off = Math.abs(st.d) > st.ground.width / 2; if (off) o.offT += DT; if (off && !wasOff) o.offs++; wasOff = off;
-    if (beta > 0.26) o.slideT += DT; if (beta > 1.2 && !spun) { o.spins++; spun = true; } if (beta < 0.3) spun = false; if (car.race && car.race.help > 0.02) o.helpT += DT; o.top = Math.max(o.top, v * 3.6);
+    if (beta > 0.26) o.slideT += DT; if (beta > 1.2 && !spun) { o.spins++; spun = true; } if (beta < 0.3) spun = false; o.top = Math.max(o.top, v * 3.6);
     stuck = v < 1.5 || Math.cos(car.yaw - Math.atan2(st.loc.ty, st.loc.tx)) < -0.2 || (car.tip && Math.abs(car.tip.phi) > 1.2) ? stuck + DT : 0;
     if (stuck > 2.5 && t > 4) { o.resets++; resetCar(track, car, st, DT); stuck = 0; hist = []; keys = next(); prev = st.s; }
   }

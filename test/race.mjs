@@ -24,21 +24,19 @@ if (process.argv[2] === 'parts') {
   check('a car that grips already gets no more grip, a heavy one turns in slower, a strong one stays the stronger', easy.kGrip === 1 && lorry.tIn > S.tIn * 1.2 && quick.kPower < S.kPower && quick.kPower * 2 > S.kPower, `grip x${easy.kGrip}; ${S.tIn.toFixed(2)} s, twice the weight ${lorry.tIn.toFixed(2)} s; power x${S.kPower.toFixed(2)}, twice the power x${quick.kPower.toFixed(2)}`);
   check('one car\'s own small correction works, a big one is refused', raceSetup(spec, { grip: 1.1 }).turnG > S.turnG && checkFix({ grip: 2, wings: 1 }).length === 2, 'RACE in the car\'s file');
 }
-{ // 2. a beginner at the keys, with and without it; and with a controller
-  const lap = (who, race, o = {}) => beginnerLap(track, spec, who, { ...o, prep: (c) => { if (race) raceOn(c, S); } }), a = [lap('normal', false), lap('normal', true)], b = [lap('flat', false), lap('flat', true)], p = lap('flat', true, { stick: true });
-  check('a beginner gets round without a hard hit, and not without the helper', a[1].done && a[1].hard === 0 && a[1].spins + a[1].resets === 0 && a[0].hard > 2 && a[1].t < a[0].t, `${said(a[1])}; real car: ${said(a[0])}`);
-  check('one who never lifts nor brakes gets round too', b[1].done && b[1].hard <= 1 && b[1].spins + b[1].resets === 0 && b[0].hard > 8, `${said(b[1])}; real car: ${said(b[0])}`);
-  check('the same with a controller', p.done && p.hard === 0 && p.spins + p.resets === 0, said(p));
+{ // 2. a beginner at the keys, with and without it; and with a controller. The helper drives nothing, so they do hit things: it has to be easier than the real car, not perfect
+  const laps = (who, race, stick) => { const o = { t: 0, hard: 0, spins: 0, resets: 0, offT: 0, done: true }; for (const sd of [1, 2]) { const q = beginnerLap(track, spec, who, { sd, stick, prep: (c) => { if (race) raceOn(c, S); } }); for (const k of ['hard', 'spins', 'resets', 'offT']) o[k] += q[k]; o.t += q.t / 2; o.done &&= q.done; } return o; };
+  for (const [who, name, stick] of [['careful', 'careful', false], ['normal', 'usual', false], ['hasty', 'hasty', false], ['normal', 'usual one with a controller', true]]) { const a = laps(who, false, stick), b = laps(who, true, stick);
+    check(`easier than the real car for a beginner, the ${name}`, b.done && b.t < a.t && b.hard + b.spins + b.resets <= 0.6 * (a.hard + a.spins + a.resets), `2 laps: ${said(b)}; real car: ${said(a)}`); }
 }
 const flat = (race, v, f, s, gear = v > 110 ? 4 : v > 70 ? 3 : 2) => { const c = createCar(spec), o = []; if (race) raceOn(c, S); c.vx = v / 3.6; c.gear = gear; for (let i = 0; i < s / DT; i++) { const k = K(f(i * DT)); if (race) raceStep(c, k, DT, FLAT); else step(c, k, DT, FLAT); o.push({ v: Math.hypot(c.vx, c.vy) * 3.6, yaw: c.yaw * DEG, r: c.r, b: Math.atan2(c.vy, Math.max(1, c.vx)) * DEG, x: Math.hypot(c.x, c.y), fine: Number.isFinite(c.x + c.y + c.vx + c.r) }); } return o; };
-{ // 3. it helps, it doesn't drive
-  const miss = [0, 700, 2000].map((at) => { const c = raceOn(createCar(spec), S), st = placeOnGrid(track, c, -at); let t = 0, hit = 0; while (t < 60 && !(hit > 1)) { trackStep(track, c, K({ throttle: 1 }), DT, st); t += DT; hit = Math.max(st.hitWall, st.hitSolid); } return hit > 1 ? Math.round(st.s) : null; });
-  check('with only the throttle held the car misses the next corner', miss.every(Boolean), `into the edge at metre ${miss.join(', ')}`);
-  // in the long sweeper, held against the bend: the car goes the player's way
-  const turnAway = [3330, 2900, 1880].map((at) => { const c = raceOn(createCar(spec), S), i = ((at - 150) % track.points.length), st = placeOnGrid(track, c, -i); c.vx = 16; c.gear = 3; const k = Math.sign(track.points[(at + 25) % track.points.length].k) || 1; for (let j = 0; j < 240 * 0.6; j++) trackStep(track, c, K({ throttle: 0.4, steer: k }), DT, st); for (let j = 0; j < 240 * 0.6; j++) trackStep(track, c, K({ throttle: 0.4, steer: -k }), DT, st); return c.r * -k * DEG; });
-  check('a key held against the bend turns the car that way', turnAway.every((r) => r > 5), `${turnAway.map((r) => r.toFixed(0)).join(', ')} degrees a second after 0.6 s`);
-  const c = raceOn(createCar(spec), S); let worst = 0, was = [], n = 0; beginnerLap(track, spec, 'flat', { goal: 1500, prep: (q) => raceOn(q, S), onStep: (q, st, t, k) => { was.push(q.race.brake + q.race.lift * 0.2); if (was.length > 24) worst = Math.max(worst, Math.abs(was.at(-1) - was.shift())); if (q.race.help > 0.02) n++; } });
-  check('its brake comes and goes softly', worst < 0.45 && n > 0, `at most ${(worst * 100).toFixed(0)} % of the pedal in a tenth of a second`); void c;
+{ // 3. it helps, it doesn't drive (Dec 23, their first drive: "it's auto piloting"): the pedals are the player's, and with no steering key it doesn't turn
+  const drive = (race, at, v, key, s = 2) => { const c = createCar(spec), st = placeOnGrid(track, c, -at), o = []; if (race) raceOn(c, S); c.vx = v; c.gear = v > 30 ? 4 : v > 18 ? 3 : 2; for (let j = 0; j < s / DT; j++) { trackStep(track, c, K(key(j * DT)), DT, st); if (st.hitWall > 0.1 || st.hitSolid > 0.1) break; o.push({ yaw: c.yaw, r: c.r, v: Math.hypot(c.vx, c.vy), shown: c.race && c.race.shown }); } return o; };
+  let own = 0, pedals = 0, n = 0; for (let at = 40; at < track.length - 100; at += 90) for (const v of [15, 28, 42]) { const k = K({ throttle: 1 }), a = drive(true, at, v, () => k), b = drive(false, at, v, () => k), m = Math.min(a.length, b.length) - 1; if (m < 20) continue; n++;
+    own = Math.max(own, (Math.abs(a[m].yaw - a[0].yaw) - Math.abs(b[m].yaw - b[0].yaw)) * DEG); if (a.some((p) => p.shown.throttle !== 1 || p.shown.brake !== 0 || p.shown.steer !== 0)) pedals++; }
+  check('no steering key: the helper turns nothing by itself, anywhere on the road', own < 0.5 && n > 80, `at most ${Math.max(0, own).toFixed(2)} degrees more than the real car, ${n} places and speeds`);
+  check('the throttle held: it never lifts and never brakes', pedals === 0, `${n} places and speeds`);
+  const go = drive(true, 3700, 25, (t) => ({ throttle: 0.5, steer: t < 0.6 ? 1 : 0 }), 1.6), at = go.findIndex((p, i) => i * DT > 0.6 && Math.abs(p.r) < 0.03) * DT - 0.6; check('the key let go: the turn ends, it keeps nothing of the bend', at > 0 && at < 0.6, `after ${at.toFixed(2)} s`);
 }
 { // 4. corners, brakes, slides
   const a = flat(false, 110, () => ({ throttle: 1, steer: 1 }), 2), b = flat(true, 110, () => ({ throttle: 1, steer: 1 }), 2), ra = a[360].v / 3.6 / a[360].r, rb = b[360].v / 3.6 / b[360].r, first = (o) => o.findIndex((p) => p.yaw > 10) * DT;

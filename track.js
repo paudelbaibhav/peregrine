@@ -462,7 +462,7 @@ export function trackStep(track, car, input, dt, state) {
   // tipped up on one side's tyres: those two carry the whole car, twice their usual load, so by the tyres' own load
   // sensitivity they grip less (the same rule the tyre model uses, physics.js grip())
   if (car.tip && car.tip.phi !== 0 && onWheels(car)) env.grip *= Math.max(0.8, 1 - (car.spec.loadSensitivity ?? 0.1));
-  if (car.race) raceStep(car, input, dt, env, track, loc);        // the Race card: the racing helper round the same step (race.js)
+  if (car.race) raceStep(car, input, dt, env);        // the Race card: the racing helper round the same step (race.js)
   else if (onWheels(car)) step(car, input, dt, env);
   else slideBody(car, env, dt);                         // on its side or roof: the body slides (crash.js)
   // what the body touched in this step, as it was: only written down, for the car's looks (damage.js). The physics never reads it
