@@ -52,7 +52,7 @@ function inside(v, car, st, onCar) {
 }
 const steep = (v) => Math.atan2(v.pos[1] - v.target[1], Math.hypot(v.pos[0] - v.target[0], v.pos[2] - v.target[2])) * 57.3;
 const KEYS = { ahead: {}, left: { left: true }, right: { right: true }, behind: { left: true, right: true } };
-const onCarNow = (cam, back) => VIEWS[cam.id].kind !== 'arm' && !cam.look.on;
+const onCarNow = (cam) => (VIEWS[cam.id].kind !== 'arm' || (cam.back && cam.overBoot)) && !cam.look.on;
 
 // 1. the two views from before are the same to the millimetre: the old chase camera, written out here as it was in main.js
 {

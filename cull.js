@@ -40,8 +40,14 @@ export function splitMesh(mesh, size = 200) {
 const NOW = { shadow: false, map: -1, key: 0 };
 export function watchShadows(renderer) {
   const was = renderer.shadowMap.render;
-  renderer.shadowMap.render = function (...a) { NOW.shadow = true; NOW.map = -1; NOW.key = NaN; try { return was.apply(this, a); } finally { NOW.shadow = false; } };
+  renderer.shadowMap.render = function (...a) {
+    NOW.shadow = true; NOW.map = -1; NOW.key = NaN; for (const o of OUT) o.visible = true;
+    try { return was.apply(this, a); } finally { NOW.shadow = false; for (const o of OUT) o.visible = false; }
+  };
 }
+// draws with `thing` left out of the picture, while it still throws its shadow (the car, seen from its own bumper)
+const OUT = new Set();
+export function without(thing, draw) { if (!thing || !thing.visible) return draw(); OUT.add(thing); thing.visible = false; try { return draw(); } finally { OUT.delete(thing); thing.visible = true; } }
 const keyOf = (f) => { let h = 0; for (const p of f.planes) h = h * 1.7 + p.constant + 13 * p.normal.x + 7 * p.normal.y + 3 * p.normal.z; return h; };
 // the two shadow maps come one after the other, each with its own view
 function mapOf(key) { if (key !== NOW.key) { NOW.key = key; NOW.map++; } return NOW.map; }

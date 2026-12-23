@@ -501,6 +501,16 @@ Looks only: none of it touches the driving.
 470. **V goes through all and back to the first; the choice is remembered**, and blocked storage does no harm
 471. **A car brings its own numbers**, and one that brings none gets them from its size
 
+What the views show of the car itself (test/carviews.mjs), Dec 23 2026 (Susheel's photo of the bumper view, looking out through the grille). It draws the
+model that is really in the game, triangle by triangle, for every car in the list:
+
+472. **No view looks at the car from inside its bodywork**, and none has a part of it before the lens: standing, flat out, braking, sliding, crashing; ahead, left, right, behind
+473. **From the bumper the car is left out of the picture**, whatever its nose is like, and still throws its shadow
+474. **The bonnet is in the bonnet view**, low in the picture
+475. **The wipers never sweep before the bonnet's lens**
+476. **From the driver's seat the road ahead is in view**: a car whose driver's eye nobody measured fails
+477. **The test sees the fault it was made for**: the bumper view as it was on the finished Sabre fails it
+
 ## The car's switches and lamps (test/carlive.mjs), Dec 22 2026 (Susheel: "back light hitting headlight horn and all button mechanism of car")
 
 480. **Every switch is one function**: `press(cabin, name)` for a key, a controller button or a test, and a wrong name does nothing

@@ -65,7 +65,7 @@ import { joinCar } from './carjoin.js';
 import { loadDriver } from './driverseat.js';
 import { createCarView } from './carview.js';
 import { press as pressSwitch, HELD, SAYS } from './carlive.js';
-import { splitMesh, watchShadows, meshCopies, nearShadow } from './cull.js';
+import { splitMesh, watchShadows, meshCopies, nearShadow, without } from './cull.js';
 import { createSound } from './sound/sound.js';
 import { loadStep } from './ui/loading.js';
 import { createSettings } from './ui/settings.js';
@@ -558,7 +558,7 @@ function placeModel(dt) {
 
 // ---------- the camera (cameras.js): V steps through the views, C the chase camera's lens, Z / X glance (both: behind), the
 // mouse looks round the car. The chosen view is remembered (ui/settings.js); ?cam=hood starts with that one, ?lens=classic with the other lens ----------
-const cams = createCameras({ spec: SPEC, track, heightAt, water: water ? way.waterOver : null, start: params.get('cam') || kept.view });
+const cams = createCameras({ spec: SPEC, look: CAR.look, track, heightAt, water: water ? way.waterOver : null, start: params.get('cam') || kept.view });
 if (params.get('lens') === 'classic' || (kept.lens === 'classic' && params.get('lens') == null)) cams.lens = 'classic';
 window.__cams = cams;
 { const el = renderer.domElement; let at = null;
@@ -631,10 +631,12 @@ function drawFrame() {
   if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) shadeNow = worldLight.adapt(camera, dt) / WL.adaptEV;      // (how shaded it is here, 0 to 1: the automatic lights go by it)
   scene.updateMatrixWorld();                  // once for all the frame's views (scene.matrixWorldAutoUpdate is off)
   if (post) post.jitter(camera);              // the temporal smoothing's sub-pixel shift, for the AO pass and the picture alike
-  if (ssao) { const om = scene.overrideMaterial; ssao.render(scene, camera); scene.overrideMaterial = om; }
-  if (post) { if (SHOT) post.cutBlur(); post.render(scene, camera, dt); }
-  else {
-    renderer.render(scene, camera);
+  without(!orbit && !VIEW && !cams.carSeen ? model : null, () => {      // (from the bumper the car itself is not in the picture)
+    if (ssao) { const om = scene.overrideMaterial; ssao.render(scene, camera); scene.overrideMaterial = om; }
+    if (post) { if (SHOT) post.cutBlur(); post.render(scene, camera, dt); }
+    else renderer.render(scene, camera);
+  });
+  if (!post) {
     if (parts) { parts.setTarget({ depth: null, width: 1, height: 1, softOn: false }); renderer.autoClear = false; renderer.render(parts.scene, camera); renderer.autoClear = true; }
   }
   // from the driver's seat two frames in three draw a mirror and the third a side of the car's reflection, never both in one

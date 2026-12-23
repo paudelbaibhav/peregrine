@@ -28,7 +28,14 @@ while (g.menu.paused) tap('Escape'); up('ArrowUp'); run(5); check('Esc leads bac
 const views = new Set(); for (let i = 0; i < 9; i++) { views.add(g.camMode); down('KeyV'); up('KeyV'); run(6); } check('every camera view comes round', views.size === 6 && fine(), [...views].join(', '));
 { const at = () => g.camera.position.clone().sub(g.THREE ? new g.THREE.Vector3(g.pose.x, 0, -g.pose.y) : 0), res = [], ok = [];
   for (let i = 0; i < 6; i++) { const id = g.camMode, a = at(), in0 = g.cams.inside; down('KeyZ'); run(25); const q = g.camera.quaternion.clone(); down('KeyX'); run(3); const qb = g.camera.quaternion.clone(), in1 = g.cams.inside; up('KeyX'); up('KeyZ'); run(40); const e = at(); ok.push(q.angleTo(qb) > 0.8 && in0 === (id === 'cockpit') && !in1 && Math.abs(e.length() - a.length()) < 1.5); if (!ok.at(-1)) res.push(id); tap('KeyV'); run(4); }
-  check('a glance and a look behind in every view, and back', ok.every(Boolean) && fine(), res.join(', ')); } while (g.camMode !== 'chase') tap('KeyV');
+  check('a glance and a look behind in every view, and back', ok.every(Boolean) && fine(), res.join(', ')); }
+{ // the car itself: in every view's picture but the bumper's, and always in the sun's shadow map; from the bumper it is there again at the photo stop
+  const seen = {}, body = []; let pic = 0, sh = 0; g.model.traverse((o) => { if (o.isMesh && /Sabre_Paint|Car_Paint|Paint/.test(o.material.name)) body.push(o); }); const was = body.map((o) => [o.onBeforeRender, o.onBeforeShadow]);
+  body.forEach((o, i) => { o.onBeforeRender = function (...a) { if (a[2] === g.camera) pic++; was[i][0].apply(this, a); }; o.onBeforeShadow = function (...a) { sh++; was[i][1].apply(this, a); }; });
+  for (let i = 0; i < 6; i++) { const id = g.camMode; run(2); pic = sh = 0; run(3); seen[id] = [pic > 0, sh > 0]; if (id === 'bumper') { pic = 0; g.menu.open(); g.menu.to('photo'); run(3); seen.photo = [pic > 0, true]; while (g.menu.paused) tap('Escape'); run(2); } tap('KeyV'); run(2); }
+  body.forEach((o, i) => { [o.onBeforeRender, o.onBeforeShadow] = was[i]; });
+  check('from the bumper the car is not in the picture, everywhere else it is, and it always throws its shadow', body.length > 0 && Object.entries(seen).every(([k, [p, q]]) => p === (k !== 'bumper') && q) && fine(), Object.entries(seen).map(([k, v]) => `${k} ${v[0] ? 'seen' : 'not seen'}${v[1] ? '' : ', no shadow'}`).join(', ')); }
+while (g.camMode !== 'chase') tap('KeyV');
 for (const k of ['KeyC', 'KeyG', 'KeyB', 'KeyH', 'KeyK', 'KeyN', 'KeyT', 'KeyM', 'KeyU', 'Minus', 'Equal', 'Digit0', 'Comma', 'Period', 'Slash', 'KeyJ', 'KeyI', 'KeyY', 'KeyP', 'Semicolon', 'Digit1', 'Digit2', 'Digit3', 'KeyQ', 'KeyE', 'KeyZ', 'KeyX']) { tap(k); run(2); }
 run(30); check('every key does its thing without a fault', !errors.length && fine()); while (g.car.mode !== 'auto') tap('KeyM'); if (g.car.dscOff) tap('KeyT');
 tap('Enter'); run(20); check('Enter while driving starts no lap', !g.laps.mode && g.menu.driving);

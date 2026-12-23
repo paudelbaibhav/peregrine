@@ -4,7 +4,7 @@
 //   chase    behind the car (the two lenses on C), as it has been since the start
 //   cockpit  the driver's eye (cockpit.js)
 //   hood     on the bonnet, just ahead of the windscreen: the bonnet nods in front of you, the camera is a little calmer
-//   bumper   in the nose, low over the road: no car in the picture, the most speed
+//   bumper   in the nose, low over the road: the car itself is not drawn, so nothing of any nose can be in the way; the most speed
 //   far      further back and higher, with a longer lens: more of the road ahead, the car small in the land
 //   side     low beside the rear wheel: the suspension, the dust and the wall going by. It changes to the other side of the
 //            car by itself where a wall leaves no room
@@ -27,13 +27,13 @@ export const LENS = { classic: { back: 6.8, up: 2.3, fov: 0 }, long: { back: 5.4
 // arm:   back, up (m from the car's middle), lat (m to the side), yawRate and posRate (how quickly it follows the car's
 //        heading and place, 1/s: low = lazy, shows a slide), boom (share of the springy arm), aim: [ahead, up, side] (m)
 // mount: eye (the car's frame), pitch (degrees down), steady (share of the body's nod and roll it does not follow), lead
-//        (s: turns into the corner by this much of the car's turning), near (m: what is closer is not drawn)
+//        (s: turns into the corner by this much of the car's turning), bare: the car is left out of the picture (its shadow stays)
 // both:  fov (degrees added to camfeel.js' 60), widen (share of its widening with speed), shake, note (the word on screen)
 export const VIEWS = {
   chase: { kind: 'arm', note: 'camera: chase', ...LENS.long, lat: 0, yawRate: 3, posRate: 6, boom: 1, aim: [0, 0.9, 0], widen: 1, shake: 1 },
   cockpit: { kind: 'seat', note: 'camera: first person', eye: COCKPIT.eye, pitch: COCKPIT.pitchDeg, fov: COCKPIT.fov - FEEL.fovRest, widen: 0, shake: 0 },
   hood: { kind: 'mount', note: 'camera: bonnet', pitch: 5, fov: -1, widen: 1, shake: 0.9, steady: 0.35, lead: 0.10 },
-  bumper: { kind: 'mount', note: 'camera: bumper', pitch: 1, fov: 8, widen: 1.3, shake: 1.3, steady: 0.15, lead: 0.16, near: 0.28 },
+  bumper: { kind: 'mount', note: 'camera: bumper', pitch: 1, fov: 8, widen: 1.3, shake: 1.3, steady: 0.15, lead: 0.16, bare: true },
   far: { kind: 'arm', note: 'camera: far', back: 7.8, up: 3.0, lat: 0, yawRate: 2.4, posRate: 9, boom: 0.7, aim: [3.5, 0.9, 0], fov: -10, widen: 0.8, shake: 0.5 },
   side: { kind: 'arm', note: 'camera: beside the car', back: 3.55, up: 1.05, lat: 1.7, yawRate: 8, posRate: 30, boom: 0.35, aim: [12, 0.5, 0.4], fov: -4, widen: 1.2, shake: 1.4 },
 };
@@ -48,12 +48,13 @@ export const LOOKING = {
 };
 const HULL = 0.4, BALCONY = 1.9, STEEPEST = 32;                     // m kept from the bodywork; how steeply an arm may look down on the car (degrees)
 
-// the views of one car: its own numbers over these, and what neither gives from its size
-export function viewsFor(spec) {
-  const H = spec.bodyHalf || CAR_HALF, mid = H.centre || 0, tall = spec.height || 1.45, own = spec.views || {}, V = {};
+// the views of one car: its own numbers over these, and what neither gives from its size and (look: LOOK in its file) its windscreen:
+// the bonnet's camera stands just ahead of the glass's foot, so the blades never sweep through the picture
+export function viewsFor(spec, look = null) {
+  const H = spec.bodyHalf || CAR_HALF, mid = H.centre || 0, tall = spec.height || 1.45, own = spec.views || {}, V = {}, foot = look && look.screen && look.screen.base;
   const made = {
-    hood: { eye: [mid + H.length * 0.34, tall * 0.845, 0] },
-    bumper: { eye: [mid + H.length - 0.3, tall * 0.46, 0], glanceEye: [mid + H.length - 0.45, tall * 0.76, 0] },
+    hood: { eye: foot ? [foot[0] + 0.07, foot[1] + 0.225, 0] : [mid + H.length * 0.46, tall * 0.83, 0] },
+    bumper: { eye: [mid + H.length - 0.3, tall * 0.46, 0] },
     side: { lat: H.width + 0.8, back: H.length + 1.3 },
   };
   for (const id of ORDER) V[id] = { id, ...VIEWS[id], ...made[id], ...own[id] };
@@ -65,9 +66,9 @@ const DEG = Math.PI / 180, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix
 const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-// spec: the car. track, heightAt(x, y): the land. water(x, y): the river's surface there, or null. keep: { get, set } for the choice.
-export function createCameras({ spec, track, heightAt, water = null, keep = null, start = null }) {
-  const V = viewsFor(spec), H = { centre: 0, ...(spec.bodyHalf || CAR_HALF) }, tall = spec.height || 1.45;
+// spec: the car, look: how it is shown (its windscreen's place). track, heightAt(x, y): the land. water(x, y): the river's surface there, or null. keep: { get, set } for the choice.
+export function createCameras({ spec, look = null, track, heightAt, water = null, keep = null, start = null }) {
+  const V = viewsFor(spec, look), H = { centre: 0, ...(spec.bodyHalf || CAR_HALF) }, tall = spec.height || 1.45;
   const feel = createFeel(), has = (id) => ORDER.includes(id);
   let saved = null; try { saved = keep && keep.get(); } catch (e) { /* storage blocked */ }
   const c = {
@@ -160,8 +161,8 @@ export function createCameras({ spec, track, heightAt, water = null, keep = null
     }
     // a glance to the side, or behind
     const kb = c.keys, stickBack = !still && K.y > 0.6 && Math.abs(K.x) < 0.7, back = !f.forced && !L.on && ((kb.left && kb.right) || stickBack), want = f.forced || L.on || back ? 0 : clamp((kb.left ? 1 : 0) - (kb.right ? 1 : 0) - (still ? 0 : K.x), -1, 1);
-    if (back !== c.back) { c.back = back; c.cut = true; c.glance = 0; c.backShare = 1; }
-    const jump = v.glanceEye && (want !== 0) !== (c.glance !== 0) && !back; c.glance = v.glanceEye ? want : c.glance + (want - c.glance) * Math.min(1, dt * LOOKING.glanceRate); if (jump) c.cut = true; if (!want && Math.abs(c.glance) < 0.004) c.glance = 0;
+    if (back !== c.back) { c.back = back; c.cut = true; c.glance = 0; c.backShare = 1; c.overBoot = false; }
+    c.glance += (want - c.glance) * Math.min(1, dt * LOOKING.glanceRate); if (!want && Math.abs(c.glance) < 0.004) c.glance = 0;
     // the chase arm's own heading and place are kept up in every view, so coming back to it is smooth
     const A = armOf(v.kind === 'arm' ? v : V.chase), stepping = !f.paused, up0 = pose.z + (pose.ride ? pose.ride.z : 0);   // (the camera rides with the body)
     if (f.paused && c.lens !== c.lensWas) c.pos = null; c.lensWas = c.lens;            // (the lens changed in the pause menu: show it at once)
@@ -184,9 +185,11 @@ export function createCameras({ spec, track, heightAt, water = null, keep = null
       out.pos = three(p); out.target = three(aim); return out;
     }
     if (c.back) {
-      if (onCar) return mounted(out, f, { eye: V.tail.eye, pitch: LOOKING.tailPitch, steady: 0.3 }, 180, s, 0.6, FEEL.fovRest + 2);
+      const overBoot = () => mounted(out, f, { eye: V.tail.eye, pitch: LOOKING.tailPitch, steady: 0.3 }, 180, s, 0.6, FEEL.fovRest + 2); if (onCar || (c.overBoot && f.body)) return overBoot();
       const [b, u] = LOOKING.back.arm, a = c.yaw + Math.PI, spot = { x: pose.x - Math.cos(a) * b, y: pose.y - Math.sin(a) * b, z: up0 + u }; spot.z = Math.max(spot.z, floorAt(spot.x, spot.y, hint) + 0.6); offTrunks(spot);
       const [p, sh] = reach(eye, spot, c.backShare, dt, hint); c.backShare = sh; clean(p, pose, hint);
+      // the nose is against a wall: no room for a camera ahead of it, so from over the boot, until the keys are let go
+      if (f.body && Math.hypot(p.x - pose.x, p.y - pose.y) < H.length + 1.6) { c.overBoot = out.cut = true; return overBoot(); }
       out.pos = three(p); out.target = three(aimAt(p, { ...eye, z: up0 + 0.9 }, a)); shaken(A.shake); out.fov = s.fov + LOOKING.back.fov; return out;
     }
     if (onCar) {
@@ -197,8 +200,8 @@ export function createCameras({ spec, track, heightAt, water = null, keep = null
       }
       // into the corner, by how quickly the car turns
       if (stepping) c.lead += (clamp((car.r || 0) * v.lead / DEG, -LOOKING.lead, LOOKING.lead) - c.lead) * Math.min(1, dt * 4);
-      const g = c.glance; if (id === 'bumper' && !g) c.carSeen = false; out.near = g ? 0.1 : v.near || 0.1;
-      return mounted(out, f, { ...v, eye: g && v.glanceEye ? v.glanceEye : v.eye }, g * LOOKING.glance + c.lead * (1 - Math.abs(g)), s, v.shake, FEEL.fovRest + v.fov + (s.fov - FEEL.fovRest) * v.widen);
+      const g = c.glance; c.carSeen = !v.bare;                          // (main.js leaves the car out of the picture)
+      return mounted(out, f, v, g * LOOKING.glance + c.lead * (1 - Math.abs(g)), s, v.shake, FEEL.fovRest + v.fov + (s.fov - FEEL.fovRest) * v.widen);
     }
     // behind the car (or beside it) on the arm; a glance swings the arm round the car
     const h = armView(A, s, pose, up0, eye, hint, dt, c.glance); out.pos = three(h.p); out.target = three(h.aim); out.fov = h.fov; shaken(A.shake); return out;
