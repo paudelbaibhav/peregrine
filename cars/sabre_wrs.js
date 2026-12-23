@@ -127,8 +127,16 @@ export const LOOK = {
   ghost: './cars/sabre_ghost.bin',               // its light see-through copy for the best lap's ghost (tools/ghost/make_ghost.mjs); leave it out: only the gap in seconds shows
   driver: './driver/',                           // who sits in it, made for this cabin (driver/README.md); leave it out: an empty seat
   wheel: { x: 1.336, z: 0.78, r: 0.33 },         // a wheel's middle, and its radius: the dirt round the arches, the dark spots under the tyres
-  patch: { x: 5.0, z: 2.3 },                     // the dark patch under the car: length and width
+  patch: { x: 5.0, z: 2.3, inner: [1.75, 0.62] }, // the dark patch under the car: length and width, and the half of it that is all dark
   rear: [1.5, 2.35],                             // dust gathers on the back from here to here, m behind the middle
   // the windscreen, for the drops on it: from its foot to the roof's edge, its slope in degrees, half its width at the foot and at the top
   screen: { length: 0.82, slope: 26.9, base: [1.03, 0.985, 0], top: [0.30, 1.355, 0], halfBase: 0.62, halfTop: 0.53 },
+  // the cabin, as the model has it (carlive.js says what each is): the lines the wheel and the needles turn about, the scales drawn on the dials
+  // (tools/car_sabre2/looks.py dial; small: heat, 50 to 130 degrees, and fuel, low on the left, empty on the right), the blades' sweeps, litres
+  cabin: { wheelAxis: [-0.91355, 0.40674, 0], dialAxis: [-0.92985, 0.36794, 0], dials: { rpm: 8000, speed: 280, from: 180, sweep: 240 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 101, R: 84 }, window: { drop: 0.36 }, tank: 63 },
+  back: { eye: [-2.36, 0.98], half: 0.98 },      // the reversing camera: how far behind and how high, and half the way its lines are apart
+  badge: ['SABRE', 'WRS'],                       // on the centre screen
+  // its lamps, as light on the world
+  lamps: { head: { at: [2.12, 0.676, 0.69] }, rear: { at: [-2.25, 0.90, 0.70], behind: -2.36 }, front: { at: [1.95, 0.70, 0.86], wide: 0.93, ahead: 2.3 }, dome: { at: [0.02, 1.33, 0], box: [0.74, 0.26, 1.42, -0.45, 1.5] } },
 };

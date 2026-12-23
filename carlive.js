@@ -1,26 +1,27 @@
 // What is alive in the car (tools/car_sabre2/README.md has the car's own map): the steering wheel, the gear lever going
 // through its gate, the pedals, the handbrake, the needles, the two screens, the warning lamps, the brake, reverse, tail and
 // turn signals, horn, wipers, windows and every other switch, and the three mirrors. Everything is read from the physics' own numbers; nothing here changes how the car
-// drives. The next car brings its own numbers in PARTS (where each thing turns, and about what line).
+// drives. Where each thing turns, what the dials are drawn to, where the lamps and mirrors are: each car's own, in its file (LOOK.cabin, LOOK.mirrors, LOOK.lamps).
 //
 // First half: plain maths, tested in Node (test/carlive.mjs). Second half: the drawing.
 
-export const PARTS = {
+import { CAR } from './car.js';
+// the car's own numbers over the general ones, group by group
+const own = CAR.look || {}, over = (a, b = {}) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? over(a[k] || {}, b[k]) : b[k]; return o; };
+
+export const PARTS = over({
   // the model's frame: x forward, y up, z to the right (metres). The turning points come with the model's own nodes.
-  wheelAxis: [-0.91355, 0.40674, 0],     // out of the steering wheel, towards the driver (24 degrees back)
+  // The car's: wheelAxis, dialAxis (out of the steering wheel and out of the meters, towards the driver), dials and small (as drawn on its faces), wipers, window, tank
   ratio: 9, fastest: 10,                 // turns of the wheel you see to one of the road wheels, and its top speed (rad/s). The real
                                          // car is 13.5:1; with keys two hands could not follow that (the driver's notes)
-  dialAxis: [-0.92985, 0.36794, 0],      // out of the meters
   lever: { travel: 11.0, across: 8.2 },  // degrees from neutral to a gear, and between two lanes of the gate
-  dials: { rpm: 8000, speed: 280, from: 180, sweep: 240 },   // as drawn on the faces (tools/car_sabre2/looks.py dial)
-  small: { from: 300, sweep: -150 },     // the small scales low on the left: heat (50 to 130 degrees) and fuel, empty on the right
   pedals: { Clutch: 15, Brake: 9, Throttle: 14 },            // degrees, fully pressed
   handbrake: 20,
-  tank: 63, reserve: 8,                  // litres
+  reserve: 8,                            // litres left when the fuel lamp comes on
+  paddles: false,                        // true: gears are changed by paddles behind the wheel, so the hands stay on it, and there is no clutch pedal or lever
   stalks: { signal: 7, wiper: 5, beam: 5, washer: 6 },       // degrees the stalks move
-  wipers: { L: 101, R: 84 },             // degrees each blade sweeps, from lying along the glass's foot
-  window: { drop: 0.36, time: 3.4 },     // m down, s for the whole way
-};
+  window: { time: 3.4 },                 // s for the whole way (drop, m: the car's)
+}, own.cabin);
 
 // ---------------------------------------------------------------- the gear lever: 1 3 5 in front, 2 4 6 R behind, neutral between
 // lane: -1 (1-2), 0 (3-4), 1 (5-6), 2 (R); fore: 1 front, -1 back, 0 neutral
@@ -83,8 +84,8 @@ export function stepCabin(c, car, spec, input, s, dt) {
   const g = c.shift < 1 ? leverPath(c.from, c.gear, c.shift) : gateOf(c.gear); c.lane = g.lane; c.fore = g.fore;
   // the feet: the clutch goes down for a change (or by the player's own pedal), and when standing in gear
   const v = Math.abs(car.vx || 0), shifting = c.shift < 0.85 && c.t > 1, standing = car.mode !== 'clutch' && v < 1.2 && !input.throttle && car.gear !== 0;
-  c.clutch = ease(c.clutch, car.mode === 'clutch' ? car.clutch || 0 : shifting || standing ? 1 : 0, shifting ? 26 : 9, dt);
-  c.brake = ease(c.brake, input.brake || 0, 16, dt); c.throttle = ease(c.throttle, shifting ? 0 : input.throttle || 0, 14, dt); c.hand = ease(c.hand, input.handbrake ? 1 : 0, 18, dt);
+  c.clutch = ease(c.clutch, PARTS.paddles && car.mode !== 'clutch' ? 0 : car.mode === 'clutch' ? car.clutch || 0 : shifting || standing ? 1 : 0, shifting ? 26 : 9, dt);
+  c.brake = ease(c.brake, input.brake || 0, 16, dt); c.throttle = ease(c.throttle, shifting && !PARTS.paddles ? 0 : input.throttle || 0, 14, dt); c.hand = ease(c.hand, input.handbrake ? 1 : 0, 18, dt);
   // the needles: at the start both sweep to the end and back, as the real ones do
   c.start = Math.max(0, c.start - dt); const sw = c.start > 0 ? Math.sin(Math.PI * Math.min(1, (1.6 - c.start) / 1.6)) : -1;
   c.rpm = ease(c.rpm, sw >= 0 ? sw * PARTS.dials.rpm : car.stalled ? 0 : Math.min(PARTS.dials.rpm, car.rpm || 0), 22, dt);
@@ -117,25 +118,35 @@ export function stepCabin(c, car, spec, input, s, dt) {
     low: low || c.start > 0, beam: !!c.beam || c.start > 0, fog: !!c.fog || c.start > 0 };
   return c;
 }
+// Where the person sits. The driver, their wheel, pedals, lever and handbrake were made as one, in one pose (driver/driver.json), so in every car they stand to one
+// another as they do there, and hands and feet always meet them: the car's file only says where that whole block stands (LOOK.seat: tilt, degrees nose up about
+// the hip, and at, how far it is then moved: a low car's driver lies back with the feet up). A point of the block, in the car: seated(p).
+export const HIP = [-0.20, 0.55];
+export function seated(p, seat = own.seat) {
+  if (!seat) return [...p]; const a = (seat.tilt || 0) * DEG, x = p[0] - HIP[0], y = p[1] - HIP[1], [u, v, w] = seat.at || [0, 0, 0];
+  return [HIP[0] + x * Math.cos(a) - y * Math.sin(a) + u, HIP[1] + x * Math.sin(a) + y * Math.cos(a) + v, p[2] + w];
+}
 export const needleAngle = (v, top, D = PARTS.dials) => (D.from - D.sweep * Math.max(0, Math.min(1, v / top)) - 90) * DEG;     // from straight up, against the clock
 
 // where a mirror looks, from the driver's eye: the way the light comes back (unit vectors, the model's frame)
-export const MIRRORS = {
+export const MIRRORS = over({
   C: { look: [-1, -0.035, -0.012], fov: 34, size: [640, 160] },
   L: { look: [-1, -0.045, -0.13], fov: 26, size: [320, 192] },
   R: { look: [-1, -0.045, 0.13], fov: 26, size: [320, 192] },
-};
+}, own.mirrors);
 
 // ---------------------------------------------------------------- the car's lamps as light on the world (carlamps.js puts it in the shaders)
 // the lamps' places (metres, the model's frame: x forward, y up, z right) and strengths (three.js light units at 1 m; the sun is 18). Real lamps are
 // some twenty times weaker against the sun: here they are set so that the beam still shows in the jungle's shade, where a camera would open up
-export const LAMPS = {
-  head: { at: [2.12, 0.676, 0.69], low: 2800, high: 7000, fog: 600, reach: 170 },
-  rear: { at: [-2.25, 0.90, 0.70], tail: 0.28, brake: 2.4, reverse: 4.0, turn: 2.6, reach: 14 },
-  front: { at: [1.95, 0.70, 0.86] },
-  dome: { at: [0.02, 1.33, 0], give: 1.5 },
+// The car's: where they are (at), behind: nothing nearer than this x gets the red (it would be the car itself), ahead and wide: the amber in front only shows
+// outside them, box: the cabin the roof's lamp lights [half its width, floor, roof, its middle, half its length]
+export const LAMPS = over({
+  head: { low: 2800, high: 7000, fog: 600, reach: 170 },
+  rear: { tail: 0.28, brake: 2.4, reverse: 4.0, turn: 2.6, reach: 14 },
+  front: {},
+  dome: { give: 1.5 },
   red: [1, 0.045, 0.02], amber: [1, 0.38, 0.03], white: [1, 0.96, 0.88],
-};
+}, own.lamps);
 // what is lit now, from the cabin's lamps (carlive.js, each 0..1): the numbers the shader gets
 export function lampLight(l) {
   const H = LAMPS.head, R = LAMPS.rear, z = (v) => (v > 0.02 ? v : 0);

@@ -19,14 +19,14 @@ const W = CAR.look.wheel, REAR = CAR.look.rear, PATCH = CAR.look.patch, gl = (x)
 export const LOOK = { lowAO: 0.6, patch: 0.68, spot: 0.88, sag: 0.016, bulge: 0.35, dirt: 0.9, wetDark: 0.3, wetGloss: 0.65, glow: 9,
   flake: [0.0005, 0.0035, 850, 0.30] };   // seen fully / not at all (metres a pixel), flakes a metre, tilt
 
-function patchTexture(NW = 128, H = 256, wheel = CAR.look.wheel, size = PATCH) {
+function patchTexture(NW = 128, H = 256, wheel = CAR.look.wheel, size = PATCH, inner = PATCH.inner || [PATCH.x / 2 - 0.75, PATCH.z / 2 - 0.53]) {
   // the car seen from below: long axis down the texture. Dark core under the floor, soft falloff past the sills,
   // a darker oval under each tyre (the contact)
   const c = document.createElement('canvas'); c.width = NW; c.height = H;
   const g = c.getContext('2d'), img = g.createImageData(NW, H);
   for (let j = 0; j < H; j++) for (let i = 0; i < NW; i++) {
     const x = ((j + 0.5) / H - 0.5) * size.x, z = ((i + 0.5) / NW - 0.5) * size.z;     // metres, car frame
-    const bx = Math.max(0, Math.abs(x) - 1.75), bz = Math.max(0, Math.abs(z) - 0.62);
+    const bx = Math.max(0, Math.abs(x) - inner[0]), bz = Math.max(0, Math.abs(z) - inner[1]);
     const floor = Math.exp(-((bx / 0.45) ** 2) - ((bz / 0.22) ** 2));
     let spot = 0;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {

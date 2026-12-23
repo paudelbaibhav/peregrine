@@ -126,9 +126,9 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
     const cam = new THREE.PerspectiveCamera(74, w / h, 0.05, 2500); cam.matrixAutoUpdate = false; cam.updateProjectionMatrix(); const flat = (map, color) => { const m = new THREE.MeshBasicMaterial({ map, color, fog: false }); m.name = 'mirror-back'; m.userData.keepEnv = true; return m; };
     const face = new THREE.Group(), white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; face.matrixAutoUpdate = false; face.matrix.makeBasis(r, up, n).setPosition(at.clone().addScaledVector(up, tall * 0.115).addScaledVector(n, 0.0006)); face.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), flat(rt.texture, 0xf2f2f2))); face.visible = false;
     // where a spot on the ground d metres behind the bumper and y to the side falls on the picture
-    const eye = [-2.36, 0.98], tilt = 27 * DEG, f = 1 / Math.tan(cam.fov * DEG / 2), spot = (d, y) => { const x = d, z = -eye[1], depth = x * Math.cos(tilt) - z * Math.sin(tilt), v = z * Math.cos(tilt) + x * Math.sin(tilt); return [f / cam.aspect * y / depth * w / 2, f * v / depth * h / 2]; };
+    const eye = CAR.look.back.eye, side = CAR.look.back.half, tilt = 27 * DEG, f = 1 / Math.tan(cam.fov * DEG / 2), spot = (d, y) => { const x = d, z = -eye[1], depth = x * Math.cos(tilt) - z * Math.sin(tilt), v = z * Math.cos(tilt) + x * Math.sin(tilt); return [f / cam.aspect * y / depth * w / 2, f * v / depth * h / 2]; };
     const line = (a, b, c, t) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = new THREE.Mesh(new THREE.PlaneGeometry(L, t), flat(white, c)); m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.0004); m.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]); face.add(m); };
-    for (const [d0, d1, c] of [[0.42, 0.8, 0xe02a1e], [0.8, 1.7, 0xf0a820], [1.7, 3.2, 0x35c862]]) { for (const y of [-0.98, 0.98]) line(spot(d0, y), spot(d1, y), c, 0.0013); line(spot(d0 === 0.42 ? 0.5 : d1, -0.98), spot(d0 === 0.42 ? 0.5 : d1, 0.98), c, 0.0013); }
+    for (const [d0, d1, c] of [[0.42, 0.8, 0xe02a1e], [0.8, 1.7, 0xf0a820], [1.7, 3.2, 0x35c862]]) { for (const y of [-side, side]) line(spot(d0, y), spot(d1, y), c, 0.0013); line(spot(d0 === 0.42 ? 0.5 : d1, -side), spot(d0 === 0.42 ? 0.5 : d1, side), c, 0.0013); }
     mesh.add(face); back = { face, cam, rt, fresh: false, at: new THREE.Vector3(eye[0], eye[1], 0), look: new THREE.Vector3(-Math.cos(tilt), -Math.sin(tilt), 0) };
   }
   function drawBack() {
@@ -186,7 +186,7 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
     // top: air, clock, a tune of ours
     const now = new Date(); text(g, 'OUTSIDE', 18, 18, 13, '#8d939c', 'left'); text(g, `${cabin.outside}°C`, 18, 44, 28, '#ffffff', 'left'); text(g, `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, W / 2, 32, 40, '#ffffff', 'center', 700);
-    text(g, 'SABRE', W - 18, 20, 17, '#c9ced5', 'right'); text(g, 'WRS', W - 18, 44, 22, '#e0343c', 'right', 700);
+    text(g, CAR.look.badge[0], W - 18, 20, 17, '#c9ced5', 'right'); text(g, CAR.look.badge[1], W - 18, 44, 22, '#e0343c', 'right', 700);
     g.fillStyle = '#10141a'; g.fillRect(0, 66, W, 60); g.fillStyle = '#e0343c'; g.fillRect(16, 74, 44, 44); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(32, 86); g.lineTo(48, 96); g.lineTo(32, 106); g.fill(); text(g, 'Himalaya Radio 98.2', 74, 88, 20, '#ffffff', 'left'); text(g, 'Folk songs from the hills', 74, 110, 15, '#8d939c', 'left'); text(g, '›', W - 24, 94, 34, '#8d939c');
     // the map: the way ahead is up
     const y0 = 126, y1 = 482; g.save(); g.beginPath(); g.rect(0, y0, W, y1 - y0); g.clip(); g.fillStyle = C.land; g.fillRect(0, y0, W, y1 - y0);

@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { packedArrays } from './texarray.js';
 import { Driver } from './driver.js';
+import { seated } from './carlive.js';
+import { CAR } from './car.js';
 
 export const SEAT = { close: 4.5, sky: 0.85 };       // nearer than this (m) the whole person is drawn; the share of the sky's light the cabin lets in
 
@@ -44,6 +46,7 @@ export async function loadDriver({ dir, renderer, params }) {
 
 export function seatDriver(root, spec, material) {
   const driver = new Driver(root, spec), mesh = {}; root.name = 'Driver';
+  if (CAR.look.seat) { root.position.set(...seated([0, 0, 0])); root.rotation.z = (CAR.look.seat.tilt || 0) * Math.PI / 180; }       // where this car has them (carlive.js, seated)
   root.traverse((o) => { if (!o.isSkinnedMesh) return; mesh[o.name] = o; o.material = material; o.castShadow = o.receiveShadow = true; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.05, 0.8, -0.3), 0.95); });
   const { Driver_Body: near, Driver_Helmet: helmet, Driver_Far: far } = mesh;
   // close by, the light version throws the shadow of the whole person (helmet too, which the driver's own eye does not see)

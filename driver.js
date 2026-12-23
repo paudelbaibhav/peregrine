@@ -90,7 +90,9 @@ export class Driver {
     dt = Math.min(dt, 0.05); this.time += dt; const H = HANDS, w = s.wheel || 0, R = this.hand.R, L = this.hand.L; const dw = w - this.wheelA; this.wheelA = w;
     // ---- gears and handbrake: every change is done by hand
     if (this.gear === null) { this.gear = s.gear || 0; this.to = this.from = this.gear; this.place(1); }
-    if ((s.gear || 0) !== this.gear) { this.gear = s.gear || 0; this.queue = [this.gear]; }
+    // (a car with paddles behind its wheel: the hands stay on it, the fingers of the one that pulls open for a moment)
+    if ((s.gear || 0) !== this.gear) { if (PARTS.paddles) { this.flick = (s.gear || 0) > this.gear ? 'R' : 'L'; this.flickT = 1; } else this.queue = [s.gear || 0]; this.gear = s.gear || 0; }
+    if (this.flickT > 0) this.flickT = Math.max(0, this.flickT - dt / 0.22);
     const go = (at) => { R.G0 = R.G ? R.G.clone() : this.onRim(R.a); R.k0 = R.knob || 0; R.b0 = R.brake || 0; R.e0 = R.elbow || 0; R.at = at; R.t = 0; this.idle = 0; }, home = () => { go('toWheel'); R.a1 = this.freeHold('R', w); };
     const throwing = R.at === 'knob' && this.throwT < 1;
     const other = L.at === 'wheel' || R.at !== 'wheel';                    // (never both hands off the wheel)
@@ -129,7 +131,7 @@ export class Driver {
     // ---- arms
     for (const k of 'LR') {
       const h = this.hand[k], sg = k === 'R' ? 1 : -1, bow = (a) => grip(a * sg)[2] * sg; let G, open = 0, knob = 0, brake = 0, elbow = 0; const lever = h.at === 'toKnob' || h.at === 'toBrake';
-      if (h.at === 'wheel') { G = this.onRim(h.a, k); elbow = bow(h.a); }
+      if (h.at === 'wheel') { G = this.onRim(h.a, k); elbow = bow(h.a); if (this.flickT > 0 && this.flick === k) open = 0.32 * Math.sin(Math.PI * this.flickT); }
       else if (h.at === 'knob') { G = this.onKnob(); knob = 1; } else if (h.at === 'brake') { G = this.onBrake(); brake = 1; }
       else {
         const e = ease(h.t), A = h.G0, B = h.at === 'toKnob' ? this.onKnob() : h.at === 'toBrake' ? this.onBrake() : this.onRim(h.a1, k), arc = Math.sin(Math.PI * clamp(h.t, 0, 1)); G = this.between(A, B, e, this.bones[`wrist_${k}`].head); elbow = (h.e0 || 0) * (1 - e) + (lever ? 0 : bow(h.a1)) * e;
@@ -140,7 +142,7 @@ export class Driver {
       h.G = G; h.knob = knob; h.brake = brake; h.elbow = elbow; this.reach(this.arm[k], G, k, true, elbow); this.fingers(k, G, open * (1 - (knob + brake) * .6), knob, brake);
     }
     // ---- feet
-    const shiftFoot = R.at === 'toKnob' || (R.at === 'knob' && this.throwT < 1) ? 1 : 0, cl = Math.max(s.clutch || 0, shiftFoot); this.clutch = toward(this.clutch, cl > .02 ? 1 : 0, dt / .13); this.clutchPedal = clamp(this.clutch * 1.8 - .8, 0, 1) * Math.max(s.clutch || 0, shiftFoot);
+    const shiftFoot = R.at === 'toKnob' || (R.at === 'knob' && this.throwT < 1) ? 1 : 0, cl = PARTS.paddles ? 0 : Math.max(s.clutch || 0, shiftFoot); this.clutch = toward(this.clutch, cl > .02 ? 1 : 0, dt / .13); this.clutchPedal = clamp(this.clutch * 1.8 - .8, 0, 1) * Math.max(s.clutch || 0, shiftFoot);
     this.foot = toward(this.foot, (s.brake || 0) > .02 ? 1 : 0, dt / .13); const p = this.ped, right = p.brake.clone().sub(p.throttle).multiplyScalar(ease(this.foot)), left = p.clutch.clone().sub(p.footrest).multiplyScalar(ease(this.clutch));
     right.y += .022 * Math.sin(Math.PI * this.foot); right.x -= .02 * Math.sin(Math.PI * this.foot); left.y += .02 * Math.sin(Math.PI * this.clutch); left.x -= .022 * Math.sin(Math.PI * this.clutch);
     this.onBrakePedal = clamp(this.foot * 1.8 - .8, 0, 1); this.onThrottle = clamp(1 - this.foot * 1.8, 0, 1);      // (a pedal goes down when the foot is there)

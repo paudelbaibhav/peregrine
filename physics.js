@@ -221,6 +221,9 @@ export function steerLock(spec, speed) {
 //          shiftUp, shiftDown, toggleMode: true for one step when the key is first pressed }
 export function step(car, input, dt, env = FLAT) {
   const spec = car.spec;
+  // How much harder than it corners a tyre may push the car off (spec.driveGripFactor; absent = 1, the same): traction control and the
+  // wheelspin test hold the engine to this. A wide, soft tyre at the slip that traction control keeps pushes a good deal harder than it corners.
+  const kd = spec.driveGripFactor ?? 1;
   const slideGrip = spec.gripSliding * env.grip * env.slide; // friction of a sliding tyre on this ground
   const m = spec.mass;
   const L = spec.wheelbase;
@@ -355,7 +358,7 @@ export function step(car, input, dt, env = FLAT) {
     const innerRoom = (Fz) => 2 * grip(spec, Fz, Fz0, env) * Math.max(0, Fz / 2 - Math.abs(car.ay) * spec.cgHeight / (spec.track || 1.5) * Fz / G);
     const roomOf = (Fz, slip) => {
       const cap = grip(spec, Fz, Fz0, env) * Fz, fy = lateralForce(spec, slip, Fz, Fz0, env);
-      const room = Math.sqrt(Math.max(0, cap * cap - fy * fy));
+      const room = kd * Math.sqrt(Math.max(0, cap * cap - fy * fy));
       return openDiff ? Math.min(room, innerRoom(Fz)) : room;
     };
     const roomF = roomOf(FzF, slipF), roomR = roomOf(FzR, slipR), sgn = Math.sign(driveForce);
@@ -384,18 +387,18 @@ export function step(car, input, dt, env = FLAT) {
   let FyF = lateralForce(spec, slipF, FzF, Fz0, env);
   let FxF = -dir * Math.min(brakeAskF, kx * Math.max(Math.sqrt(Math.max(0, capF * capF - FyF * FyF)), 0.6 * capF));
   if (driveF !== 0) {
-    const roomF = Math.sqrt(Math.max(0, capF * capF - FyF * FyF));
+    const roomF = kd * Math.sqrt(Math.max(0, capF * capF - FyF * FyF));
     // traction control trims the front's push to what the front tyres can take, as it does the rear's
     if (assists && throttle > 0.05 && Math.abs(car.vx) > 2 && Math.abs(driveF) > Math.max(roomF, 0.12 * capF)) { driveF = Math.sign(driveF) * Math.max(roomF, 0.12 * capF); car.tcsActive = true; }
     FxF += driveF;
-    const askF = Math.hypot(FxF, FyF);
+    const askF = Math.hypot(FxF / kd, FyF);
     if (throttle > 0.05 && askF > capF) {
       // the front tyres spin: sliding grip, shared between push and cornering as asked (the nose runs wide)
       car.frontSpin = true;
       const kF = slideGrip * FzF / askF; FxF *= kF; FyF *= kF;
     }
   }
-  FyF = Math.sign(FyF) * Math.min(Math.abs(FyF), Math.sqrt(Math.max(0, capF * capF - (FxF / kx) ** 2))); // friction circle (ellipse)
+  FyF = Math.sign(FyF) * Math.min(Math.abs(FyF), Math.sqrt(Math.max(0, capF * capF - (FxF / Math.max(kx, kd)) ** 2))); // friction circle (ellipse)
 
   // --- 8. tyre forces, rear axle (driven, braked, handbrake) ---
   let FxR, FyR;
@@ -425,11 +428,11 @@ export function step(car, input, dt, env = FLAT) {
     // the tyres or the car. It stands back while the handbrake is held and below a walking pace
     // (a launch still chirps the tyres, and W + S at a stop still does a burnout).
     if (assists && throttle > 0.05 && Math.abs(car.vx) > 2 && driveForce * (car.gear === -1 ? -1 : 1) > 0) {
-      const room = Math.max(Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.12 * capR);
+      const room = Math.max(kd * Math.sqrt(Math.max(0, capR * capR - FyR * FyR)), 0.12 * capR);
       if (Math.abs(driveForce) > room) { driveForce = Math.sign(driveForce) * room; car.tcsActive = true; }
     }
     FxR = driveForce - dir * brakeR;
-    const ask = Math.hypot(FxR, FyR);
+    const ask = Math.hypot(FxR / kd, FyR);
     // Still spinning from the last step: the wheels turn faster than the road (they slow down only as fast as
     // their inertia lets them), so the tyre is still sliding even if the push alone would now fit the grip.
     const grSpin = Math.abs(gearRatio(spec, car.gear) * spec.finalDrive) || 1;
@@ -471,8 +474,8 @@ export function step(car, input, dt, env = FLAT) {
         car.rpm = Math.max(roadRpm, Math.min(spec.redline, car.rpm + push / meff * dt / spec.wheelRadius * gr * 60 / (2 * Math.PI)));
       }
     } else {
-      FxR = Math.sign(FxR) * Math.min(Math.abs(FxR), kx * capR);
-      FyR = Math.sign(FyR) * Math.min(Math.abs(FyR), Math.sqrt(Math.max(0, capR * capR - (FxR / kx) ** 2)));
+      FxR = Math.sign(FxR) * Math.min(Math.abs(FxR), Math.max(kx, kd) * capR);
+      FyR = Math.sign(FyR) * Math.min(Math.abs(FyR), Math.sqrt(Math.max(0, capR * capR - (FxR / Math.max(kx, kd)) ** 2)));
     }
   }
   const parked = input.handbrake && Math.hypot(car.vx, car.vy) <= 0.5; // handbrake on and (almost) still

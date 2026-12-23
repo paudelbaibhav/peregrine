@@ -18,7 +18,7 @@ const U = {
   clWhole: { value: new THREE.Vector4(1, 1, 1, 1) },       // front left, front right, rear left, rear right: 0 where a crash broke it (cardamage.js)
 };
 Object.assign(hazeUniforms, U);
-const v3 = (a) => `vec3( ${a.map((x) => x.toFixed(4)).join(', ')} )`, f = (x) => x.toFixed(4);
+const v3 = (a) => `vec3( ${a.map((x) => x.toFixed(4)).join(', ')} )`, f = (x) => x.toFixed(4), n = (x) => (x < 0 ? '- ' : '') + Math.abs(x);
 
 THREE.ShaderChunk.lights_pars_begin += `
 uniform vec3 clOn; uniform mat4 clInv; uniform mat4 clCar; uniform vec3 clHead; uniform vec3 clRear; uniform vec2 clTurn; uniform vec4 clWhole;
@@ -50,12 +50,12 @@ THREE.ShaderChunk.lights_fragment_begin += `
       for ( int i = 0; i < 2; i ++ ) {
         float s = i == 0 ? - 1.0 : 1.0, turn = i == 0 ? clTurn.x : clTurn.y;
         vec3 d = clP - vec3( ${f(LAMPS.rear.at[0])}, ${f(LAMPS.rear.at[1])}, s * ${f(LAMPS.rear.at[2])} ); float r2 = dot( d, d ), out_ = max( - d.x, 0.0 ) / sqrt( r2 + 1e-4 );
-        vec3 c = ( ${v3(LAMPS.red)} * clRear.x + ${v3(LAMPS.white)} * clRear.y + ${v3(LAMPS.amber)} * turn ) * out_ / ( r2 + 0.12 ) * step( clP.x, - 2.36 ) * ( i == 0 ? clWhole.z : clWhole.w );
-        if ( turn > 0.0 && clP.x > - 1.0 ) { d = clP - vec3( ${f(LAMPS.front.at[0])}, ${f(LAMPS.front.at[1])}, s * ${f(LAMPS.front.at[2])} ); r2 = dot( d, d ); c = ( i == 0 ? clWhole.x : clWhole.y ) * ${v3(LAMPS.amber)} * turn * max( ( d.x * 0.6 + s * d.z * 0.8 ) / sqrt( r2 + 1e-4 ), 0.0 ) / ( r2 + 0.12 ) * step( 0.93, abs( clP.z ) + step( 2.3, clP.x ) ); }
+        vec3 c = ( ${v3(LAMPS.red)} * clRear.x + ${v3(LAMPS.white)} * clRear.y + ${v3(LAMPS.amber)} * turn ) * out_ / ( r2 + 0.12 ) * step( clP.x, ${n(LAMPS.rear.behind)} ) * ( i == 0 ? clWhole.z : clWhole.w );
+        if ( turn > 0.0 && clP.x > - 1.0 ) { d = clP - vec3( ${f(LAMPS.front.at[0])}, ${f(LAMPS.front.at[1])}, s * ${f(LAMPS.front.at[2])} ); r2 = dot( d, d ); c = ( i == 0 ? clWhole.x : clWhole.y ) * ${v3(LAMPS.amber)} * turn * max( ( d.x * 0.6 + s * d.z * 0.8 ) / sqrt( r2 + 1e-4 ), 0.0 ) / ( r2 + 0.12 ) * step( ${n(LAMPS.front.wide)}, abs( clP.z ) + step( ${n(LAMPS.front.ahead)}, clP.x ) ); }
         if ( max( c.r, c.g ) > 1e-4 ) { clL.color = c; clL.direction = normalize( ( viewMatrix * ( clCar * vec4( - d, 0.0 ) ) ).xyz ); RE_Direct( clL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
       }
     }
-    if ( clOn.z > 0.0 && abs( clP.z ) < 0.74 && clP.y > 0.26 && clP.y < 1.42 && abs( clP.x + 0.45 ) < 1.5 ) {
+    if ( clOn.z > 0.0 && abs( clP.z ) < ${n(LAMPS.dome.box[0])} && clP.y > ${n(LAMPS.dome.box[1])} && clP.y < ${n(LAMPS.dome.box[2])} && abs( clP.x ${LAMPS.dome.box[3] < 0 ? '+' : '-'} ${Math.abs(LAMPS.dome.box[3])} ) < ${n(LAMPS.dome.box[4])} ) {
       vec3 d = clP - ${v3(LAMPS.dome.at)}; clL.color = vec3( 1.0, 0.86, 0.66 ) * clRear.z / ( dot( d, d ) + 0.08 ); clL.direction = normalize( ( viewMatrix * ( clCar * vec4( - d, 0.0 ) ) ).xyz );
       RE_Direct( clL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }

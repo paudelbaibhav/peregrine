@@ -96,4 +96,8 @@ export const LOOK = {
   model: './car_v3.glb',
   wheel: { x: 1.28, z: 0.79, r: 0.33 }, patch: { x: 4.8, z: 2.3 }, rear: [1.45, 2.30],
   screen: { length: 0.62, slope: 32, base: [0.86, 0.82, 0], top: [0.30, 1.17, 0], halfBase: 0.60, halfTop: 0.50 },
+  // (an older model without a cabin that moves: numbers that only have to be there)
+  cabin: { wheelAxis: [-0.91355, 0.40674, 0], dialAxis: [-0.92985, 0.36794, 0], dials: { rpm: 8000, speed: 240, from: 180, sweep: 240 }, small: { from: 300, sweep: -150 }, wipers: { L: 101, R: 84 }, window: { drop: 0.30 }, tank: 45 },
+  back: { eye: [-2.0, 0.85], half: 0.90 }, badge: ['ROADSTER', '2.0'],
+  lamps: { head: { at: [1.8, 0.62, 0.62] }, rear: { at: [-1.95, 0.72, 0.62], behind: -2.05 }, front: { at: [1.7, 0.60, 0.78], wide: 0.89, ahead: 1.95 }, dome: { at: [0, 1.1, 0], box: [0.65, 0.2, 1.2, -0.3, 1.1] } },
 };
