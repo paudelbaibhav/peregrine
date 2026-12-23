@@ -16,6 +16,7 @@ really drawn against the car's own file. The rest needs eyes and ears, and is be
 | Nothing of the cabin comes out through the body; room over the helmet | Lining came through the paint like torn metal |
 | Its lamps light the world from where they are | The numbers were the last car's |
 | Its dials reach its red line and top speed; needles turn about their own dial, square to it | |
+| Between the driver and each door there is air | The Talwar's first doors grew a loose shelf half a door wide along the sill, and its torn end showed at the dash |
 | The drops and the wipers lie on this car's glass, through the whole sweep | Blades floated over the glass, or cut into it. The Talwar's first ones left it at the corner |
 | Three mirrors that face back | |
 | A crash knows every painted piece, and something is behind the skin | A door that isn't in the list never opens |

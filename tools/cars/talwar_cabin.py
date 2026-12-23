@@ -11,13 +11,13 @@ C = SimpleNamespace(
     scale=dict(rpm=(9, 1, 5, 8.5), speed=(360, 30, 3, None)), dial_from=225, dial_sweep=270,
     # the dash's section (x, z), where it is, the hollow under its upper wing, vents (y, z, half width, half height, lean)
     dash=[(1.06, .748, 1), (.92, .780), (.72, .796), (.600, .788), (.552, .752), (.545, .700), (.575, .640), (.640, .560), (.72, .500, 1), (1.06, .50, 1)], dash_x=(.36, 1.04), dash_z=(.44, .90), hollow=dict(z=.672, rise=.02, h=.022, x=.640),
-    vents=[(.655, .742, .062, .017, .3), (-.245, .742, .070, .017, -.3), (-.640, .742, .070, .017, -.3)], screen_at=(.455, 0, .610), screen_ax=(-.80, 0, .60), screen=(.140, .1925),
+    vents=[(.595, .742, .055, .017, .3), (-.245, .742, .070, .017, -.3), (-.575, .742, .070, .017, -.3)], screen_at=(.455, 0, .610), screen_ax=(-.80, 0, .60), screen=(.140, .1925),
     console_top=[(-.60, .385), (-.30, .385), (-.23, .365), (-.15, .275), (.02, .285), (.20, .318), (.33, .400), (.44, .500), (.60, .600)], console_wide=[(-.60, .092), (0, .090), (.30, .086), (.60, .110)], arm_to=-.205, keys=(.150, .195, .240), keys_y=-.028, start_x=.290, guard=True, cup_x=-.085, cup_y=-.045,
     # the doors: from x to x, the colour's sweep, the armrest (z at x = 0, its rise, from, to), the line of the lower part, handles
-    door_x=(-.470, .800), sweep=[(-.47, .700), (-.20, .690), (.10, .660), (.35, .600), (.55, .560), (.80, .600)], arm=(.520, .10, -.330, .420), low_z=.395, pull=(.10, .615, .30, .600), latch=(.40, .690), switch_x=.265, speaker=(.60, .330),
+    door_x=(-.470, .800), door_top=.014, sweep=[(-.47, .700), (-.20, .690), (.10, .660), (.35, .600), (.55, .560), (.80, .600)], arm=(.520, .10, -.330, .420), low_z=.395, pull=(.10, .615, .30, .600), latch=(.40, .690), switch_x=.265, speaker=(.60, .330),
     # the wall behind the seats, the shelf under the back window, the floor's rise to the toes, the front wheel's tub
     wall_x=-.640, wall_lean=.10, shelf_z=lambda x: .800 + .10 * np.clip((-.66 - x) / .26, 0, 1), shelf_to=-.915, toe=(.70, .93, .46), tub_x=.905, mat=(.24, .32), pillar=(.92, .18), pillar_w=.056,
-    head_z=.98, visor=(.12, .27), dome=-.02, mirror=(.395, 0, .966), apron=.60, belt_path=[(-.52, .600, .985), (-.53, .660, .84), (-.53, .715, .60), (-.52, .725, .22)])
+    head_z=.98, visor=(.015, .155), dome=-.02, mirror=(.395, 0, .966), apron=.60, belt_path=[(-.52, .600, .985), (-.53, .660, .84), (-.53, .715, .60), (-.52, .725, .22)])
 
 
 def build(book):
