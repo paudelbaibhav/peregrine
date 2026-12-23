@@ -19,6 +19,10 @@
 //  - full trees outside the view are skipped, unless the shadow they throw (worked out from the sun's height
 //    and the tree's own height) falls into the view; only full trees within SHADOW_R cast sun shadows;
 //  - cards thin out over the last FAR_FADE metres, so cells coming into range don't pop in either.
+// Dec 23 (his freezes at speed, in slides and on quick turns): the split into far and near sets was made in one go, 70,000 trees
+// and up to 7 MB for the graphics card in a single frame, and again on every frame that had worked out a new cell: 3 to 10 in a
+// row at each cell crossing, 20 to 60 ms each. Now a new split is made beside the one that shows, a slice a frame (SLICES), and
+// the two change places when it is whole; a new cell far off waits for the next split, since its trees are past their range still.
 import { CELL, cellTrees, cellRocks, cellPebbles } from './vegplace.js';
 
 export const NEAR = 150;          // m, full trees inside this (as before the fix)
@@ -27,8 +31,9 @@ export const FADE_T = 0.8;        // s, how long a tree takes to dissolve from c
 export const FADE = HYST;         // m, the band where a tree can be either
 export const FAR = 880;           // m, no tree drawn past this (Dec 21: 650 -> 880, the hillsides stay wooded to the far ridge)
 export const FAR_FADE = 60;       // m, cards thin out over the last part of their range (short, so the woods keep their density)
-export const STEP = 24;           // m of travel between rebuilds of the far set
-export const DYN_R = NEAR + HYST + STEP + 60;  // m from the last rebuild: trees checked every frame (room to finish a dissolve)
+export const STEP = 16;           // m of travel between rebuilds of the far set
+export const SLICES = 12;         // frames a rebuild is spread over (at 220 km/h and 60 frames a second the car goes 12 m meanwhile)
+export const DYN_R = NEAR + HYST + 84;  // m from the last rebuild: trees checked every frame (room to finish a dissolve)
 // Detail levels (Dec 22, the optimization round; tools/vegetation/trees2/grow.py): the full tree, about half its leafy ends, a third
 // of them, then the flat card past NEAR. A tree goes to a finer level at `at`, back to a coarser one `hyst` further out.
 export const LEVELS = [{ at: 32, hyst: 5 }, { at: 100, hyst: 10 }, { at: NEAR, hyst: HYST }], CARD = LEVELS.length;
@@ -83,7 +88,9 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     return c;
   }
 
-  let lastCell = null, queue = [], p0 = null, dyn = [], at = new Float32Array(0), camPrev = null;     // (at: where each of dyn stands, side by side in memory)
+  let lastCell = null, queue = [], p0 = null, camPrev = null;
+  // the near trees: which cell and which of its trees, and where each stands, side by side in memory
+  const nearSet = () => ({ n: 0, cell: [], k: new Uint16Array(0), at: new Float32Array(0) }); let dyn = nearSet(), spareSet = nearSet(), next = null;
   const st = { cellsMade: 0, mustMade: 0, rebuilt: false, rocksDirty: false, near: 0, far: 0, cards: 0, full: 0, half: 0, low: 0, culled: 0 };
 
   // the cells each layer wants round (x, y) that aren't worked out yet, nearest first
@@ -94,7 +101,7 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
       const R = Math.ceil(Ly.radius / CELL) + 1;
       for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
         const d = Math.hypot((i + 0.5) * CELL - x, (j + 0.5) * CELL - y);
-        if (d > Ly.radius + CELL) continue;
+        if (d > Ly.radius + CELL + (name === 'trees' ? STEP * 2 : 0)) continue;
         if (!Ly.cache.has(i + ',' + j)) queue.push({ name, i, j, d });
       }
       // forget cells well out of range (a margin, so driving along a cell edge doesn't redo them)
@@ -125,33 +132,42 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     return { madeTrees, madeRocks };
   }
 
-  // rebuild the far cards and pick the trees to check every frame, from (x, y)
+  // Split the trees into the far cards and those to check every frame, from (x, y): begun here, carried on a slice a frame, shown
+  // when it is whole. Each variant has two sets of far cards (and of the mirror's): `far` shows, `far2` is being filled.
   // Nearest first, both sets (Dec 22, the optimization round): the graphics card draws them in this order, and what a near
   // tree already covers it needn't work out again for the trees behind. The far cards by cell, the near trees by 3 m rings.
-  function rebuild(x, y) {
-    for (const b of bufs) { b.far.count = 0; if (b.mirror) b.mirror.count = 0; }
-    dyn = [];
-    const rings = [], cells = [];
-    for (const [key, c] of layers.trees.cache) { const [i, j] = key.split(',').map(Number); if (c.n) cells.push([Math.hypot((i + 0.5) * CELL - x, (j + 0.5) * CELL - y), c]); }
+  const like = (B) => ({ ...B, mat: new Float32Array(B.mat.length), col: new Float32Array(B.col.length), fade: new Float32Array(B.fade.length), count: 0 });
+  for (const b of bufs) { b.far2 ||= like(b.far); if (b.mirror) b.mirror2 ||= like(b.mirror); }
+  function begin(x, y) {
+    for (const b of bufs) { b.far2.count = 0; if (b.mirror2) b.mirror2.count = 0; }
+    const cells = []; let all = 0;
+    for (const [key, c] of layers.trees.cache) if (c.n) { const q = key.indexOf(','), i = +key.slice(0, q), j = +key.slice(q + 1), ex = (i + 0.5) * CELL - x, ey = (j + 0.5) * CELL - y; cells.push([Math.sqrt(ex * ex + ey * ey), c]); all += c.n; }
     cells.sort((a, b) => a[0] - b[0]);
-    let nFar = 0;
-    for (const [, c] of cells) for (let k = 0; k < c.n; k++) {
-      const ex = c.x[k] - x, ey = c.y[k] - y, d = Math.sqrt(ex * ex + ey * ey);
-      if (d >= FAR) continue;
-      if (d < DYN_R) { (rings[Math.floor(d / 3)] ||= []).push(c, k); continue; }
-      const B = bufs[c.g[k]].far;
-      if (B.count >= B.max) continue;
-      const m = B.count++;
-      for (let n = 0, o = 16 * m, i = 16 * k; n < 16; n++) B.mat[o + n] = c.mat[i + n];
-      for (let n = 0; n < 3; n++) B.col[3 * m + n] = c.col[3 * k + n];
-      B.fade[2 * m] = 0; B.fade[2 * m + 1] = farShare(d);
-      nFar++;
+    next = { x, y, cells, at: 0, k: 0, quota: Math.ceil(all / SLICES), far: 0, n: 0, cell: [], k_: [], ring: [], rings: new Uint32Array(Math.ceil(DYN_R / 3) + 2) };
+  }
+  // one slice; true when the split is whole
+  function carryOn(all) {
+    const N = next, { x, y } = N; let left = all ? Infinity : N.quota;
+    while (N.at < N.cells.length && left > 0) {
+      const c = N.cells[N.at][1]; let k = N.k;
+      for (; k < c.n && left > 0; k++, left--) {
+        const ex = c.x[k] - x, ey = c.y[k] - y, d = Math.sqrt(ex * ex + ey * ey);
+        if (d >= FAR) continue;
+        if (d < DYN_R) { const r = Math.floor(d / 3); N.cell.push(c); N.k_.push(k); N.ring.push(r); N.rings[r + 1]++; if (bufs[c.g[k]].mirror2) put(bufs[c.g[k]].mirror2, c, k, 0, 1); continue; }     // (mirror: the near trees as flat cards, for the car's reflection only: reflect.js)
+        if (put(bufs[c.g[k]].far2, c, k, 0, farShare(d))) N.far++;
+      }
+      if (k >= c.n) { N.at++; N.k = 0; } else N.k = k;
     }
-    for (const g of rings) if (g) for (const e of g) dyn.push(e);
-    if (at.length < dyn.length) at = new Float32Array(dyn.length + 4096); for (let a = 0; a < dyn.length; a += 2) { at[a] = dyn[a].x[dyn[a + 1]]; at[a + 1] = dyn[a].y[dyn[a + 1]]; }
-    // the same near trees as flat cards, for the car's reflection only (reflect.js)
-    for (let a = 0; a < dyn.length; a += 2) { const c = dyn[a], k = dyn[a + 1], B = bufs[c.g[k]].mirror; if (B) put(B, c, k, 0, 1); }
-    p0 = [x, y]; st.far = nFar;
+    return N.at >= N.cells.length;
+  }
+  function show() {
+    const N = next, S = spareSet, n = N.cell.length; next = null;
+    if (S.k.length < n) { S.k = new Uint16Array(n + 4096); S.at = new Float32Array(2 * (n + 4096)); }
+    for (let r = 1; r < N.rings.length; r++) N.rings[r] += N.rings[r - 1];
+    S.cell.length = n; S.n = n; for (let a = 0; a < n; a++) { const o = N.rings[N.ring[a]]++, c = N.cell[a], k = N.k_[a]; S.cell[o] = c; S.k[o] = k; S.at[2 * o] = c.x[k]; S.at[2 * o + 1] = c.y[k]; }
+    spareSet = dyn; dyn = S; spareSet.cell.length = 0; spareSet.n = 0;
+    for (const b of bufs) { [b.far, b.far2] = [b.far2, b.far]; if (b.mirror) [b.mirror, b.mirror2] = [b.mirror2, b.mirror]; }
+    st.far = N.far; st.rebuilt = true;
   }
 
   function put(B, c, k, fx, fy) {
@@ -179,8 +195,9 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     for (const b of bufs) for (const n of SETS) b[n].count = 0;
     const seen = [0, 0, 0, 0]; let nNear = 0, culled = 0;
     const stepF = dt / FADE_T;
-    for (let a = 0, q = 0; a < dyn.length; a += 2, q += 2) {
-      const c = dyn[a], k = dyn[a + 1], B = bufs[c.g[k]], ex = at[q] - x, ey = at[q + 1] - y;
+    const { cell, k: which, at } = dyn;
+    for (let a = 0, q = 0; a < dyn.n; a++, q += 2) {
+      const c = cell[a], k = which[a], B = bufs[c.g[k]], ex = at[q] - x, ey = at[q + 1] - y;
       const d = Math.sqrt(ex * ex + ey * ey);           // (not Math.hypot: it is many times slower, and this runs 25,000 times a frame)
       if (snap || c.fresh) { c.lev[k] = c.old[k] = target(d, CARD); c.share[k] = 1; }     // a jump, or a cell seen for the first time: the right state at once
       else if (c.share[k] < 1) { c.share[k] = Math.min(1, c.share[k] + stepF); if (c.share[k] === 1) c.old[k] = c.lev[k]; }
@@ -192,7 +209,7 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
       if (f > 0 && put(B[SETS[lo]], c, k, 0, f)) { seen[lo]++; nNear++; }
       if (f < 1 && put(B[SETS[hi]], c, k, f, 1)) seen[hi]++;
     }
-    for (let a = 0; a < dyn.length; a += 2) dyn[a].fresh = false;
+    for (let a = 0; a < dyn.n; a++) cell[a].fresh = false;
     st.near = nNear; st.full = seen[0]; st.half = seen[1]; st.low = seen[2]; st.cards = seen[3]; st.culled = culled;
   }
 
@@ -207,7 +224,11 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     if (moved || force) { lastCell = key; plan(x, y); }
     const { madeTrees, madeRocks } = work(x, y, force);
     st.rebuilt = false;
-    if (force || madeTrees || !p0 || Math.hypot(x - p0[0], y - p0[1]) >= STEP) { rebuild(x, y); st.rebuilt = true; }
+    if (force || !p0 || (st.mustMade && madeTrees)) { p0 = [x, y]; begin(x, y); carryOn(true); show(); }      // (at the start, after a jump: at once)
+    else {
+      if (!next && Math.hypot(x - p0[0], y - p0[1]) >= STEP) { p0 = [x, y]; begin(x, y); }
+      if (next && carryOn(false)) show();
+    }
     st.rocksDirty = !!layers.rocks && (force || moved || madeRocks);
     near(x, y, inView, sun, Math.min(0.1, Math.max(0, dt)), force);
     st.queued = queue.length;

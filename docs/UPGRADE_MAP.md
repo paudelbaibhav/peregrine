@@ -97,7 +97,9 @@ add. Count again after your last pull, not only on your own copy. Something big 
 only close up, one picture set for several parts, and lighter versions elsewhere.
 
 - [ ] Inside the table at city, market, jungle, ford, climb and summit.
-- [ ] Nothing freezes the first time it happens: shaders built while loading (`compileFor` in main.js), textures packed at 2048.
+- [ ] Nothing freezes the first time it happens: `node --expose-gc tools/measure/stalls.mjs high` and `low` pass (four minutes each: a whole drive from the
+  start line, slides, quick looks round, every view). Building the shaders is not enough: `warmup.js` draws everything once behind the loading text, so a new
+  thing must be in the scene by then, hidden or empty if need be, not made later.
 - [ ] Right on all four quality levels. A level changes resolution, shadows, texture size and effects, never what stands in the world.
 
 **Works**
@@ -165,6 +167,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Leaves, small birds and planes were in the game for a day and nobody saw them: cut-out leaves fade to nothing a few steps off, the rest was where the chase camera (12 degrees up at most) never looks | Small things get a real shape, not a cut-out picture. Put them ahead of the camera and check them from the driving seat | Dec 22, the living world |
 | Foam turned to static after about 100 seconds, and folded into stripes from the first | Nothing may stretch with the clock, and no pattern may be laid out from the map's middle along a direction that turns | [WATER](../WATER_NOTES.md) |
 | The bumper view looked out through the back of the grille (Dec 23): it was set and checked on the old nose, the finished body reached 11 cm further, and the tests knew only the car's box | When a part changes, look again at everything that was set by eye on the old one. A test that draws the real model: `test/carviews.mjs` | [CAMERA](../CAMERA_NOTES.md) |
+| Freezes at the city gate, at the water and on the first climb, on Low too (Dec 23): every benchmark counted a frame's usual cost and none its worst | First uses are drawn while loading (`warmup.js`), big sets change over a few frames (`vegstream.js` SLICES), and `stalls.mjs` plays a whole drive and lists what is built in it | `warmup.js`, `recorder.js` |
 | Eight faults a player would notice, with every test passing: lap clock, Enter on the roof, a freeze on the first R | Play the awkward moments (the bar, "Works") | `88cbebc` |
 | 41.5 million triangles in the jungle, most of them never seen | Budget from the first day, not in a round of its own | [OUTLINE](OUTLINE.md) 6 |
 | A picture batch failed because the land was being rebuilt | One of the two at a time | [OUTLINE](OUTLINE.md) 5 |
@@ -266,6 +269,10 @@ change the rule instead of adding to it, so this page stays short enough to read
 - **Dec 22, the eight fixes** (`88cbebc`). Reuse: `test/loading.mjs`, and shaders built ahead for a look that only shows later (the ghost after R).
   Lesson: passing tests don't show what a player sees; play the awkward moments. Cost: 14 shaders, built while
   loading. Not driven by Susheel yet.
+- **Dec 23, the freezes** (`warmup.js`, `recorder.js`, `vegstream.js`, `tools/measure/stalls.mjs`). Before, a lap built 7 to 9 shaders and 38 MB of pictures
+  in the middle of the drive, laid out 70,000 trees again in one frame 260 times, and held every packed texture twice. Now it builds none, the trees
+  change over 12 frames, and the page's copies are let go (1,023 -> 417 MB on High). Reuse: the recorder names the cause of any freeze on the player's own
+  machine (Settings, Copy the drive report). Lesson: when he names a place, drive there from the start line in order; the first time is what freezes.
 - **Dec 22, optimization** (`1a62d1d` to `b15b69a`). Reuse: everything in the "Speed" row. Lesson: count before changing anything, since most of the
   waste was drawing what nobody sees. A sixth of the leaf cards far off looked spiky, and tree shadows to 150 m turned the hills dark: both taken back.
 - **Dec 22, sky and Himalaya** (`4fd469d` to `e8d272e`). Reuse: haze and sky from the same air; clouds drawn into the sky, never over the world.

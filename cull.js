@@ -38,6 +38,8 @@ export function splitMesh(mesh, size = 200) {
 // ---------------------------------------------------------------- copies
 // which view is being drawn: the sun's shadow maps are told apart from the rest, and from each other, by watching three.js
 const NOW = { shadow: false, map: -1, key: 0 };
+// while the game loads everything is drawn once, in view or not (warmup.js): an empty set then shows one copy, of no size
+export const WARM = { on: false };
 export function watchShadows(renderer) {
   const was = renderer.shadowMap.render;
   renderer.shadowMap.render = function (...a) {
@@ -85,6 +87,7 @@ export class Copies {
       if (slot.fade) { const f = slot.fade.array; f[2 * n] = fade[2 * i]; f[2 * n + 1] = fade[2 * i + 1]; }
       n++;
     }
+    if (WARM.on && !n) { slot.mat.array.fill(0, 0, 16); n = 1; }
     slot.n = n; for (const a of [slot.mat, slot.col, slot.fade]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, n) * a.itemSize); a.needsUpdate = true; }
     return slot;
   }
@@ -99,9 +102,9 @@ export class Copies {
 // meshes: InstancedMeshes that show these copies (a tree's leaves and trunk). A mesh's own arrays are no longer used.
 export function showCopies(copies, meshes) {
   for (const m of meshes) {
-    m.frustumCulled = true; m.boundingSphere = FAR_AWAY; m.count = 0;
+    m.frustumCulled = true; m.boundingSphere = FAR_AWAY; m.count = 0; m.isCopies = true;
     m.intersectsFrustum = function (f) {
-      if (NOW.shadow || !copies.count) return false;
+      if (NOW.shadow || (!copies.count && !WARM.on)) return false;
       const s = copies.view(f); this.instanceMatrix = s.mat; if (this.instanceColor) this.instanceColor = s.col; if (s.fade && this.geometry.attributes.pgFade) this.geometry.attributes.pgFade = s.fade; this.count = s.n; return s.n > 0;
     };
   }
@@ -116,7 +119,7 @@ export function meshCopies(mesh, { scene = null, camera = null, shadow = null, s
   mesh.castShadow = false; c.changed(mesh.count); showCopies(c, [mesh]); return c;
 }
 // what is always near the camera (the car) is left out of the second shadow map, which begins 88 m away
-export function nearShadow(mesh) { const was = mesh.intersectsFrustum; mesh.intersectsFrustum = function (f) { return NOW.shadow && mapOf(keyOf(f)) > 0 ? false : was.call(this, f); }; }
+export function nearShadow(mesh) { const was = mesh.intersectsFrustum; mesh.intersectsFrustum = function (f) { return NOW.shadow && mapOf(keyOf(f)) > 0 && !WARM.on ? false : was.call(this, f); }; }
 // The same copies in the sun's shadow maps, as `parts` ([geometry, material]: a lighter version of the model will do); far: the parts for the
 // second map, whose shadows fall about 90 m away and more.
 //   reach: past this many metres a copy throws none (0: no limit); second: the nearest a copy may be to count for the second map
@@ -126,9 +129,9 @@ export function shadowCopies(copies, parts, { scene, camera, name, second = 45, 
   for (const map of [0, 1]) {
     const slot = copies.makeSlot(max || copies.mat.length / 16, false); let stamp = NaN;
     for (const [geometry, material] of map ? far : parts) {
-      const m = new THREE.InstancedMesh(geometry, material, 1); m.instanceMatrix = slot.mat; m.count = 0; m.name = name; m.castShadow = true; m.receiveShadow = false; m.boundingSphere = FAR_AWAY; m.matrixAutoUpdate = false;
+      const m = new THREE.InstancedMesh(geometry, material, 1); m.instanceMatrix = slot.mat; m.count = 0; m.name = name; m.castShadow = true; m.receiveShadow = false; m.boundingSphere = FAR_AWAY; m.matrixAutoUpdate = false; m.isCopies = true;
       m.intersectsFrustum = function (f) {
-        if (!NOW.shadow || !copies.count) return false; const key = keyOf(f); if (mapOf(key) !== map) return false;
+        if (!NOW.shadow || (!copies.count && !WARM.on)) return false; const key = keyOf(f); if (mapOf(key) !== map && !WARM.on) return false;
         if (stamp !== key || slot.version !== copies.version) { stamp = key; slot.version = copies.version; copies.into(slot, f, map ? second : 0, camera.position, reach); }
         this.count = slot.n; return slot.n > 0;
       };

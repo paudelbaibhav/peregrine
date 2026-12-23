@@ -95,15 +95,19 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
   }
   const P = new THREE.Vector3(), T = new THREE.Vector3(), UP = new THREE.Vector3(), M = new THREE.Matrix4(), box = new THREE.Sphere(), fr = new THREE.Frustum();
   // one mirror a frame. draw(cam, target): the scene without what a small picture cannot show (reflect.js behind)
-  function drawMirrors(camera, on, now = true) {
+  function drawMirrors(camera, on, now = true, all = false) {      // (all: every one of them at once, while the game loads)
     for (const g of Object.values(glass)) { const want = on && g.fresh ? g.pic : g.still; if (g.mesh.material !== want) g.mesh.material = want; if (!on) g.fresh = false; }
     const reversing = on && !!back && cabin.lamps.reverse > 0.5; if (back) { if (!reversing) back.fresh = false; back.face.visible = reversing && back.fresh; }
     if (!on || !now || !body || !reflections) return;
     fr.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     seen = Object.keys(glass).filter((k) => { const g = glass[k]; box.center.copy(g.at).applyMatrix4(g.mesh.matrixWorld); box.radius = 0.09; return fr.intersectsSphere(box); });
+    if (all) { if (back) { drawBack(); back.fresh = false; } for (const k in glass) { drawOne(glass[k]); glass[k].fresh = false; } return; }
     if (reversing && (turn % 2 === 0 || !seen.length)) { turn++; drawBack(); return; }
     if (!seen.length) return;
-    const g = glass[seen[turn++ % seen.length]], e = g.mesh.matrixWorld;
+    drawOne(glass[seen[turn++ % seen.length]]);
+  }
+  function drawOne(g) {
+    const e = g.mesh.matrixWorld;
     P.copy(g.at).applyMatrix4(e); T.copy(g.look).transformDirection(e).add(P); UP.set(0, 1, 0).transformDirection(e);
     g.cam.position.copy(P); g.cam.updateMatrix(); g.cam.up.copy(UP); g.cam.lookAt(T);      // (lookAt looks from the place in its matrix: without this, from where the car was when this mirror was last drawn)
     g.cam.updateMatrix(); g.cam.updateMatrixWorld(true);

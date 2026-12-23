@@ -189,7 +189,7 @@ drawing things nobody could see, five times a frame (depth for the shade, the pi
    and the sun is on every layer a camera uses (a light missing on one made three.js look up 78 shaders a frame).
    In loops over thousands use `Math.sqrt`, not `Math.hypot`.
 7. **Loading**: textures are packed in workers and kept in the browser's store, so only the first start does the work; shaders are built for the
-   picture they are drawn into, behind the loading text; nearest-point questions (road, river) work out their candidates once a cell.
+   picture they are drawn into, behind the loading text, and `warmup.js` draws everything there is once, so nothing is first used in the middle of a drive (`tools/measure/stalls.mjs` checks it); nearest-point questions (road, river) work out their candidates once a cell.
 8. **Quality levels** change resolution, shadow map, texture size and effects. Never the trees, the houses or the distances.
 
 How to measure: count first (triangles by pass and by mesh, draws, pictures, memory), then fix the biggest line. On the laptop, **L** drives the

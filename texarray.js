@@ -6,6 +6,12 @@
 // Where the card lacks either compressed format (most phones), alb and nrm drop to plain 1024.
 import * as THREE from 'three';
 
+// Once a picture is on the graphics card the page's own copy of it is let go (Dec 23). three.js keeps it, and nothing reads it again:
+// on High that was 900 MB held twice, in a browser tab, on a laptop. (After a lost graphics card the game loads again from the start.)
+export function letGo(t) {
+  t.onUpdate = () => { t.onUpdate = null; for (const m of t.mipmaps || []) m.data = null; if (t.image && t.image.data) t.image.data = null; };
+  return t;
+}
 export async function loadPixels(url, size) {
   const img = new Image(); img.src = url; await img.decode();
   const c = document.createElement('canvas'); c.width = c.height = size;
@@ -21,7 +27,7 @@ export function arrayFrom(layers, size, format = THREE.RGBAFormat, bytes = 4) {
   t.format = format; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 16;
   t.unpackAlignment = 1; t.needsUpdate = true;
-  return t;
+  return letGo(t);
 }
 function halfTwo(rgba, size, a, b) {
   const h = size >> 1, out = new Uint8Array(h * h * 2);
@@ -94,7 +100,7 @@ function compressedArray(perLayer, size, format) {
   const t = new THREE.CompressedArrayTexture(mipmaps, size, size, perLayer.length, format, THREE.UnsignedByteType);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = false; t.anisotropy = 16; t.needsUpdate = true;
-  return t;
+  return letGo(t);
 }
 // albUrls / nrmUrls: one per layer; size: the sets' own size (2048, or 1024 for an old set, scaled up to match)
 export async function packedArrays(albUrls, nrmUrls, size, renderer, label = 'textures', small = false) {

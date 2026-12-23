@@ -5,11 +5,12 @@
 // What it writes (a .json file in the Downloads folder, and a short text for the clipboard):
 //   - for each place on the lap: frames a second, the slow frames, the processor's time, the graphics card's time for each
 //     pass (WebGL's own timer, EXT_disjoint_timer_query_webgl2: Chrome and Edge; Firefox has none), draw calls, triangles
-//   - the worst frames and where on the lap they were, the graphics card the browser used, the screen, the memory, loading
+//   - every freeze with its place and its cause (recorder.js), the worst frames and where on the lap they were, the graphics card the browser used, the screen, the memory, loading
 // Nothing here runs, and nothing is wrapped, until the lap starts; it all comes off again at the end.
 // The parts that need no browser (the speed along the lap, the places, the sums) are tested in test/bench.mjs.
 
 import { WORLD } from './world.js';
+import { causeOf } from './recorder.js';
 export const BENCH = {
   version: 1,
   scale: 1.0,          // share of the full resolution the lap is drawn at (the game's own adaptive resolution is held)
@@ -64,8 +65,10 @@ export function report(frames, L) {
 // the few lines to paste
 export function shortText(R) {
   const g = (p) => (p.graphicsMs ? `, graphics ${p.graphicsMs.mid} ms` : ''), W = R.lap.whole;
-  return [`Peregrine benchmark ${R.when}`, `${R.graphicsCard}`, `${R.quality}, drawn at ${R.drawn.join(' x ')} (screen ${R.screen.join(' x ')} x ${R.pixelRatio})`,
+  const Z = R.freezes || [];
+  return [`Peregrine benchmark ${R.when}`, `${R.graphicsCard}${R.slowerChip ? ' (the slower chip of a laptop)' : ''}`, `${R.quality}, drawn at ${R.drawn.join(' x ')} (screen ${R.screen.join(' x ')} x ${R.pixelRatio})`,
     `whole lap: ${W.fps} fps, slowest 1%: ${W.low1} fps, processor ${W.processorMs.mid} ms${g(W)}`,
+    `freezes: ${Z.length}${Z.length ? ' (frames over 50 ms that stand out), the longest first:' : ''}`, ...Z.slice(0, 8).map((f) => `  ${Math.round(f.ms)} ms at ${f.at} m (${f.place}): ${f.cause}`),
     ...Object.entries(R.lap.places).map(([n, p]) => `${n}: ${p.fps} fps (slowest 1% ${p.low1}), processor ${p.processorMs.mid} ms${g(p)}`),
     ...(W.graphicsMs ? ['graphics by part: ' + Object.entries(W.graphicsPasses).sort((a, b) => b[1].mid - a[1].mid).map(([k, v]) => `${k} ${v.mid}`).join(', ') + ' ms'] : ['no graphics timer in this browser'])].join('\n');
 }
@@ -73,10 +76,10 @@ export function shortText(R) {
 // ---------------------------------------------------------------- in the browser
 // deps: renderer, scene, post, ssao, reflections, clouds, points (the track's), place(spot, speed) puts the car there,
 // resize(share | null) holds the resolution (null: back to the game's own), info() what the page knows (quality, ...)
-export function createBench({ renderer, scene, post, ssao, reflections, clouds, points, length, place, resize, info }) {
+export function createBench({ renderer, scene, post, ssao, reflections, clouds, points, length, place, resize, info, freezes = () => [], slowChip = () => false }) {
   const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const v = speedLine(points);
-  let on = false, t = 0, s = 0, start = 0, gone = 0, frames = [], cur = null, open = null, waiting = [], spare = [], undo = [], cpu0 = 0, lost = 0, depth = 0, back = null, panel = null, line = null;
+  let on = false, t = 0, s = 0, start = 0, gone = 0, frames = [], cur = null, open = null, waiting = [], spare = [], undo = [], cpu0 = 0, lost = 0, depth = 0, back = null, panel = null, line = null, before = new Set();
 
   // the graphics card's timer: one part of the frame at a time (the timer can't be nested); its answers come some frames later
   function mark(pass) {
@@ -115,7 +118,7 @@ export function createBench({ renderer, scene, post, ssao, reflections, clouds, 
   function begin() {
     if (on) return stop('stopped');
     if (panel) { panel.remove(); panel = null; }
-    on = true; t = 0; gone = 0; frames = []; cur = null; lost = 0; s = start = points[0].s; depth = 0; back = null; resize(BENCH.scale); hook();
+    on = true; before = new Set(freezes()); t = 0; gone = 0; frames = []; cur = null; lost = 0; s = start = points[0].s; depth = 0; back = null; resize(BENCH.scale); hook();
     renderer.info.autoReset = false; undo.push(() => { renderer.info.autoReset = true; });      // (count the whole frame, not its last pass)
     line = document.createElement('div'); line.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);color:#fff;font:600 16px system-ui,sans-serif;text-shadow:0 1px 3px #000a;pointer-events:none'; document.body.appendChild(line);
   }
@@ -142,7 +145,7 @@ export function createBench({ renderer, scene, post, ssao, reflections, clouds, 
     const R = { bench: BENCH.version, when: new Date().toLocaleString('sv-SE').slice(0, 16), graphicsCard: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), graphicsTimer: !!ext, timerAnswersLost: lost, ...info(),
       screen: [innerWidth, innerHeight], pixelRatio: devicePixelRatio, drawn: [gl.drawingBufferWidth, gl.drawingBufferHeight], browser: navigator.userAgent, processorThreads: navigator.hardwareConcurrency,
       memory: { textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, shaders: renderer.info.programs.length, scriptMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null },
-      loading: { files: res.length, megabytes: +(res.reduce((a, r) => a + (r.decodedBodySize || 0), 0) / 1e6).toFixed(1), lastFileAtSeconds: +(Math.max(0, ...res.map((r) => r.responseEnd)) / 1000).toFixed(1) }, lap: report(F, length) };
+      loading: { files: res.length, megabytes: +(res.reduce((a, r) => a + (r.decodedBodySize || 0), 0) / 1e6).toFixed(1), lastFileAtSeconds: +(Math.max(0, ...res.map((r) => r.responseEnd)) / 1000).toFixed(1) }, lap: report(F, length), freezes: freezes().filter((f) => !before.has(f)).sort((a, b) => b.ms - a.ms).map((f) => ({ ...f, cause: causeOf(f) })) }; R.slowerChip = slowChip(R.graphicsCard);
     const text = shortText(R), file = `peregrine-benchmark-${R.when.replace(/[: ]/g, '-')}.json`;
     globalThis.__benchResult = R;
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(R, null, 1)], { type: 'application/json' })); a.download = file; a.click();

@@ -517,7 +517,7 @@ export function createPost(renderer, { light } = {}) {
       sunMat.uniforms.sunUv.value.set(sunP.x * 0.5 + 0.5, sunP.y * 0.5 + 0.5);
       const rad = Math.tan(0.0047) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.5;   // sun disc radius, share of screen height
       sunMat.uniforms.radius.value.set(rad / camera.aspect * 0.8, rad * 0.8);
-      if (sunFront > 0) draw(sunMat, sunRT);
+      draw(sunMat, sunRT);      // (a 24-sample pass on one pixel: always, or its shader was first built the first time you faced the sun, on the climb)
       fu.sunColor.value.copy(light.sun.color);
     }
     // 5. the final pass to the screen

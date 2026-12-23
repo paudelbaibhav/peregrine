@@ -269,11 +269,12 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
       scene.add(im); return im;
     };
     const far = makeCards(MAXN.far, 'tree-' + v.id + '-far'), dcard = makeCards(MAXN.card, 'tree-' + v.id + '-card'), mirror = makeCards(MAXN.card, 'tree-' + v.id + '-mirror');
-    mirror.visible = false;      // (seen in the car's reflection alone: reflect.js)
-    const view = (im, max) => ({ mat: im.instanceMatrix.array, col: im.instanceColor.array, fade: im.geometry.attributes.pgFade.array, max, count: 0, im });
+    const far2 = makeCards(MAXN.far, 'tree-' + v.id + '-far'), mirror2 = makeCards(MAXN.card, 'tree-' + v.id + '-mirror');      // (one shows while the other is filled: vegstream.js)
+    mirror.visible = mirror2.visible = false;      // (seen in the car's reflection alone: reflect.js)
+    const view = (im, max) => ({ mat: im.instanceMatrix.array, col: im.instanceColor.array, fade: im.geometry.attributes.pgFade.array, max, count: 0, sent: 0, im });
     const bview = (b) => ({ mat: b.mat.array, col: b.col.array, fade: b.fade.array, max: b.n, count: 0, band: b });
-    bufs.push({ far: view(far, MAXN.far), card: view(dcard, MAXN.card), mirror: view(mirror, MAXN.card), full: bview(bands.full), half: bview(bands.half), low: bview(bands.low) });
-    const k = { ...v, parts: bands.full.meshes, mid: bands.half.meshes, low: bands.low.meshes, far, cards: [far, dcard], mirror };
+    bufs.push({ far: view(far, MAXN.far), card: view(dcard, MAXN.card), mirror: view(mirror, MAXN.card), far2: view(far2, MAXN.far), mirror2: view(mirror2, MAXN.card), full: bview(bands.full), half: bview(bands.half), low: bview(bands.low) });
+    const k = { ...v, parts: bands.full.meshes, mid: bands.half.meshes, low: bands.low.meshes, far, cards: [far, far2, dcard], mirror };
     (world.variants[v.kind] ||= []).push(k); kinds.push(k);
   });
 
@@ -335,7 +336,9 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
     if (camera) { camera.updateMatrixWorld(); PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(PV); }
     const st = stream.frame(x, y, { force, inView: camera ? inView : null, sun: camera ? sunNow() : null, dt });
     for (const B of bufs) {
-      if (st.rebuilt) for (const V of [B.far, B.mirror]) { const im = V.im; im.count = V.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
+      // the set being filled goes to the graphics card as it grows, a little a frame, and shows only when it is whole
+      for (const V of [B.far, B.mirror, B.far2, B.mirror2]) { const im = V.im; if (V.count < V.sent) V.sent = 0; if (V.count > V.sent) { for (const a of [im.instanceMatrix, im.instanceColor, im.geometry.attributes.pgFade]) { a.addUpdateRange(V.sent * a.itemSize, (V.count - V.sent) * a.itemSize); a.needsUpdate = true; } V.sent = V.count; } }
+      B.far.im.count = B.far.count; B.mirror.im.count = B.mirror.count; B.far2.im.count = B.mirror2.im.count = 0;
       { const im = B.card.im; im.count = B.card.count; used(im.instanceMatrix, im.count); used(im.instanceColor, im.count); used(im.geometry.attributes.pgFade, im.count); }
       for (const V of [B.full, B.half, B.low]) {
         V.band.copies.changed(V.count);

@@ -51,7 +51,10 @@ soon as one of its buttons is pressed; browsers start the sound only after a key
 
 **Benchmark lap (`bench.js`):** press L, or open `http://localhost:8000/?bench=1`. The car drives itself once round (3 minutes),
 and the page saves `peregrine-benchmark-<date>.json` in the Downloads folder: frames a second, the processor's and the graphics
-card's time for each part of the frame, place by place. Run it before and after a change.
+card's time for each part of the frame, place by place, and every freeze with its cause. Run it before and after a change.
+
+**Freezes and crashes (`recorder.js`):** the game writes down every freeze of a drive, where it was and what caused it: Esc, Settings, *Copy the drive
+report*. If the graphics card gives up or the game stops by itself, it says so and shows the same report, also at the next start.
 
 ## The physics bundle
 
