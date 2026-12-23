@@ -27,7 +27,7 @@ then open http://localhost:8000 in Chrome or Edge. No install or internet needed
 
 ## Keys and controller
 
-Press **Enter** four times: **Play**, **Simulation**, **Free drive** or **Time lap**, the **garage** with the car and its setup, and you drive. **Quick start** on the first screen goes straight to your last choice.
+Press **Enter** four times: **Play**, **Simulation**, **Free drive** or **Time lap**, the **garage** with the car and its setup, and you drive. **Time lap** first asks which run: the whole lap, City, River or Mountain, each with its best time, its ghost and a bronze, silver and gold time. **Quick start** on the first screen goes straight to your last choice.
 **Esc** stops the game: drive on, start the lap again, change the mode, the garage, a **photo stop** (look round the car, Enter saves the picture), settings, all keys, the main menu. Esc always goes one step back. Everything you change is remembered.
 
 | | Keys | Controller (Xbox names) |
@@ -40,6 +40,7 @@ Press **Enter** four times: **Play**, **Simulation**, **Free drive** or **Time l
 | Next camera view | V | right bumper |
 | Look left, right; behind | hold Z, X; both | right stick |
 | Look round the car, closer, further | drag the mouse, wheel | |
+| Start a timed run again | Esc, then Start again | menu button, then the row |
 | Another mode, the garage, the main menu | Esc | menu button |
 | In a menu: choose, go back | Enter, Esc | A, B |
 | Signals, hazards | , . / | left, right on the cross; view |
@@ -74,6 +75,7 @@ The main ones. Which file to reuse for what: section 3 of `docs/UPGRADE_MAP.md`.
 | `terrain.js` | Loads the baked land (terrain/) and draws it: blends the five grounds, no visible texture repeat. |
 | `blender/peregrine_terrain/` | The Blender terrain add-on (zones, A.N.T. land, road carving, grounds, bake). |
 | `physics.js` | The car's physics. No graphics, so it also runs in Node. Read with `PHYSICS_NOTES.md`. |
+| `race.js` | The racing helper: any car's own numbers turned into easy racing, on only in the Race card. [RACE_NOTES.md](RACE_NOTES.md) |
 | `cars/sabre_wrs.js` | The game's car: the Sabre WRS's numbers, each with its source. |
 | `cars/mx5_nd2.js` | The first car's numbers (Mazda MX-5 ND2). Kept in the physics tests, not loaded in the game. |
 | `main.js` | Puts everything together: the scene, the camera, the loop. |

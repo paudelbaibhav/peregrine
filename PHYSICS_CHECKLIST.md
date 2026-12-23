@@ -581,3 +581,54 @@ model that is really in the game, triangle by triangle, for every car in the lis
 551. **The garage leaves the world as it was**: the car on the same spot, the sun as strong, everything drawn again; nothing but the car and its room is drawn in it
 552. **Free drive starts behind the line, Time lap on it with 3, 2, 1**; Free drive ends a lap where the car stands, the main menu ends the drive
 553. **A setup picked in the garage loads the game once** and comes back to the garage, with the same mode ready
+
+## The co-driver (test/codriver.mjs), Dec 23 2026 (picked from what Simulation still missed)
+560. **Every corner has its call**, the same way round as the sign beside the road, hairpin for hairpin
+561. **Every word any track can need is recorded**, short, with its licence written down
+562. **Every corner is called on every lap**, by a slow, a middling and a fast driver
+563. **No call is late**: the words are over before a hard driver has to brake, half a second to spare
+564. **The faster the car, the earlier the call**
+565. **After R the corner ahead is called again**; without it each is said once
+566. **Standing still or the wrong way round it keeps quiet**
+567. **The next lap has all its calls again**
+568. **While it says nothing the game sounds the same**, to the last bit
+569. **The car leads**: pulling, the voice is quieter than the car; at idle it does not shout
+570. **Off is off at once**, a word nobody recorded is left out, two recordings of one word take turns
+571. **In the page** it loads at the first key, speaks in a drive, not in a replay, and remembers that it was switched off
+
+## The replay (test/replay.mjs, test/replayfilm.mjs), Dec 23 2026 (REPLAY_NOTES.md)
+572. **The same drive again, to the last bit**: countdown, gears, handbrake, a wall, a tree, broken pots, R
+573. **The driver's inputs alone are enough**: between two jumps nothing has to be put right
+574. **Any moment can be jumped to**, forwards or back
+575. **It offers the last lap, the last crash with what led to it**, and the whole drive
+576. **The tape is small** and recording costs next to nothing
+577. **The shots follow each other without a hole**
+578. **Most of the film is from the roadside**
+579. **No camera stands in the car's way, and each sees it**
+580. **A crash is not cut in two**
+581. **The same drive gives the same film**, wherever you jump first
+582. **The car stays in the picture**
+583. **While driving the sound is what it was**, to the last bit
+584. **From the roadside the car is loud as it passes**, higher coming than going
+585. **Another camera makes no click**
+
+## The ghost and the timed runs (Dec 23, test/runs.mjs)
+586. **Four runs, one clock** (runs.js, laps.js): the whole lap, City, River and Mountain, which together are the lap
+587. **A short run is timed from its start to its finish and ends there**; backing up first costs time, cutting across is no run, another run in the middle of one ends its clock
+588. **Medals:** three times a run, bronze the longest; a mistake in them is said when the world loads
+589. **The ghost drives where the car drove**: at most 2 cm beside it, one jump at an R, under 45 KB a lap; a damaged recording is no ghost and no fault
+590. **A best lap from before stays where it was**; each run, car and setup has its own, and a browser that keeps nothing still plays
+591. **The ghost's light car** is the car's own size and under 6,000 triangles, and **nothing in the physics knows it**
+592. **The words of a run**, and no key of its own
+593. **On a short run the co-driver calls every corner**, in time, from its standing start
+594. **The additions meet** (`tools/measure/together.mjs`): the replay of a run has no ghost in it and changes nothing; Start again after a run, a crash or a replay is a whole car on the line; a best lap from version 1 stays
+
+## Race: the racing helper (Dec 23, race.js, test/race.mjs)
+595. **It reads the car's own file and never changes it**; off, the real car is back; a car that grips already gets no more, a heavy one turns in slower
+596. **A beginner gets round without a hard hit**, with keys and with a controller, and not without the helper; one who never brakes too
+597. **It doesn't drive by itself**: with only the throttle the car misses the next corner, a key held against the bend is followed, its brake comes softly
+598. **Tighter, sooner, shorter**: corners, steering on the brakes, a drift on the handbrake that holds and ends, thrown sideways and back
+599. **A hit is as hard as the real one** for the damage and the sound, then the car drives on and never rolls over; R keeps the helper
+600. **The replay drives a race again to the last bit**, the helper's switch in it too
+601. **Simulation is the same car, bit for bit** (`tools/race/same_drive.mjs`, against another version's folder)
+602. **Race, Career, Free play in the whole game** (`tools/measure/play.mjs`): on there and nowhere else, kept best laps untouched

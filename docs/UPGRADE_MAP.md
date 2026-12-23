@@ -140,6 +140,8 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | The car's surface: paint, dirt, wet, brake glow | `carlook.js`, by material name | [car README](../tools/car_sabre2/README.md) |
 | What moves and glows in the car: wheel, lever, pedals, meters, lamps, mirrors | `carlive.js` (what it does), `carview.js` (draws it) | same |
 | Sound | `sound/`: `hear()` in `signals.js` takes what happens, `event()` in `mixer.js` plays it (`hit`, `bird`, `flap`, `splash`); what stands along the lap: `around.js`; the car's switches: `controls.js` | [SOUND](../SOUND_NOTES.md) |
+| The co-driver: which words, when, how loud, another voice | `codriver.js`, `sound/codriver.js`, `sound/files/codriver/` | [SOUND](../SOUND_NOTES.md) 3c |
+| The replay: tape, roadside cameras, its bar | `replay.js`, `replaycam.js`, `replayshow.js` | [REPLAY](../REPLAY_NOTES.md) |
 | The person at the wheel, hands and all | `driver.js` (what they do), `driverseat.js` (in the car), `driver/` | [driver](../driver/README.md) |
 | Cameras: the six views on V, looking about, how they shake | `cameras.js` (numbers in `VIEWS`, ask `cams.inside`), `camera.js`, `camfeel.js`, `cockpit.js` | [CAMERA](../CAMERA_NOTES.md) |
 | Driving, road feel, crashes | `physics.js`, `ride.js`, `crash.js`, `cars/` | [PHYSICS](../PHYSICS_NOTES.md), [SURFACE](../SURFACE_NOTES.md), [CRASH](../CRASH_NOTES.md) |
@@ -147,6 +149,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Speed | `draworder.js`, `cull.js`, `carjoin.js`, `quality.js`, `bench.js` | [stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start) |
 
 **Hooks that bite when forgotten**
+- **Anything new that moves or changes the car outside the physics** (a restart, a ghost, a new mode): call `tape.cut()` after it, and `tape.note('repair')` where the car is mended, or the replay goes another way. `node tools/measure/replay.mjs lite` shows it.
 - **New mesh:** give it a name and a line in `draworder.js`. If it never moves, its name must match `STILL` in main.js or it is worked out every frame.
 - **New camera:** tell `carView.update` whether the eye is in the driver's head (`inside`). In every other view the driver has their helmet on by itself.
 - **New moving part on the car:** add its node to `MOVES` in `carjoin.js`, or it is melted into the body and stops moving.
@@ -216,6 +219,10 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 23, the racing helper** (`race.js`, [RACE_NOTES](../RACE_NOTES.md)). Reuse: `test/beginner.mjs`, a made-up beginner at the keys, laps anything and counts what goes wrong; `tools/race/same_drive.mjs` proves that a version drives
+  the same as another, bit for bit. Lesson: more grip alone made it worse; what helped was a key that starts softly and a car that slows before the bend. Cost: nothing drawn, no picture, no shader. Not driven by Susheel yet.
+- **Dec 23, the ghost and the short runs** (`runs.js`, `ghost.js`, `ghostcar.js`, [RUNS_NOTES](../RUNS_NOTES.md)). Reuse: a run is a start and a length, so any stretch can be timed; `tools/ghost/make_ghost.mjs` folds a car of
+  340,000 triangles into 5,600; the recording format for anything that has to drive a path again. Lesson: one light shader for everything that isn't really in the world. Not driven yet.
 - **Dec 23, Simulation wrapped up** (`claude/simulation-mode-1ib82v`). Play, a card for each game and mode, a garage before the drive, a pause menu that leads everywhere. Reuse: `ui/modes.js` (a new mode is a line there, its start in
   `startMode` and its rows in `pauseRows` in `main.js`), `freshCar(m)`, `room.js` `lightAt()` for light worked out once from lamps that are only shapes, `reflect.js` `studio()`. Lesson: hiding the whole world for a still place costs nothing and
   gives a weak laptop its rest; and a lamp of three.js' own would have built every shader again. Costs: one shader, 3,664 corners, one small picture; the garage draws the car and the room, nothing else. Not driven yet, and seen only in pictures worked out without a graphics card.

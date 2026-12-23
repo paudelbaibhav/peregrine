@@ -448,6 +448,8 @@ export function createPost(renderer, { light } = {}) {
       };
     });
   }
+  // the ghost of the best lap (ghostcar.js): in the mask too, so it stays as sharp as your own car, beside which it drives at nearly the same speed
+  function attachGhost(mesh) { mesh.layers.enable(5); mesh.onBeforeRender = (...args) => { if (args[4] === maskMat) { maskMat.uniforms.wheelId.value = 0; maskMat.uniformsNeedUpdate = true; } }; }
   // each wheel's spin rate this frame (rad/s, from the physics: rolling, wheelspin or locked)
   function setWheelSpin(i, w) { omega[i] = w; }
 
@@ -558,7 +560,7 @@ export function createPost(renderer, { light } = {}) {
   function cutBlur() { havePrev = false; }
   // the effects' particles (particles.js): drawn by post into their own picture
   function setParticles(p) { parts = p; }
-  return { render, attachCar, setWheelSpin, cut, cutBlur, jitter, hdr, setParticles, gradeName: () => GRADES[POST.grade].name };
+  return { render, attachCar, attachGhost, setWheelSpin, cut, cutBlur, jitter, hdr, setParticles, gradeName: () => GRADES[POST.grade].name };
 }
 
 // leaves, grass and signs: smooth their cut-out edges with the picture's MSAA

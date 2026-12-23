@@ -48,8 +48,11 @@ export function raceSetup(spec, fix = {}, without = []) {
     stabilityControl: on.hold ? true : spec.stabilityControl, stabilityMinKmh: on.hold ? 1e9 : spec.stabilityMinKmh };      // (traction control stays; `hold` takes the place of the part that brakes a turning car, which knows only 0.9 g)
   return { spec: s, real: spec, on, heavy, kGrip, kPower, turnG: s.gripStatic, tIn: clamp(RACE.turn.in * heavy, 0.14, 0.6), tOut: clamp(RACE.turn.out * heavy, 0.1, 0.4), driftK: F('drift') };
 }
-export function raceOn(car, setup) { car.spec = setup.spec; car.race = { S: setup, u: 0, carry: 0, drift: 0, driftT: 0, ease: 0, brake: 0, lift: 0, round: 0, to: 0, shown: null, help: 0 }; return car; }
-export function raceOff(car) { if (car.race) { car.spec = car.race.S.real; car.race = null; } return car; }
+// what the helper keeps between steps is plain numbers in car.race (the replay copies them); the car keeps its real file, and its racing numbers are looked up by it
+const SETUPS = new WeakMap();
+export const setupOf = (car) => SETUPS.get(car.spec);
+export function raceOn(car, setup) { if (setup) SETUPS.set(car.spec, setup); car.race = { u: 0, carry: 0, drift: 0, driftT: 0, ease: 0, brake: 0, lift: 0, round: 0, to: 0, help: 0, shown: null }; return car; }
+export function raceOff(car) { car.race = null; return car; }
 
 // ---------- the road ahead: how it bends, and how fast this car takes each metre of it, both ways round. Worked out once for each car
 export function raceRoad(track, S) {
@@ -67,7 +70,7 @@ const looser = (S, g) => (S.on.grip ? 1 - (1 - g) * RACE.loose : g);
 
 // ---------- one physics step
 export function raceStep(car, input, dt, env = FLAT, track = null, loc = null) {
-  const R = car.race, S = R.S, on = S.on, spec = S.spec, v = Math.hypot(car.vx, car.vy), fwd = car.vx > 1;
+  const R = car.race, S = setupOf(car), on = S.on, spec = S.spec, v = Math.hypot(car.vx, car.vy), fwd = car.vx > 1;
   let e = env; if (on.grip && (env.grip !== 1 || env.roll)) e = { ...env, grip: looser(S, env.grip), slip: 1 + (env.slip - 1) * RACE.loose, roll: env.roll * RACE.loose };
   const mu = S.turnG * e.grip * Math.min(1, e.load || 1), beta = v > 3 ? Math.atan2(car.vy, Math.max(0.1, Math.abs(car.vx))) : 0;      // beta: + the car travels to the left of its nose
 
@@ -116,7 +119,7 @@ export function raceStep(car, input, dt, env = FLAT, track = null, loc = null) {
   let steer = key; const inp = { ...input, throttle, brake, handbrake: hand };
   if (R.drift) { const a = beta + turn * spec.wheelbase / Math.max(v, 4) * 0.5; steer = clamp(a / Math.min(full, lockNow + Math.abs(beta)), -1, 1); }
   else if (on.steer) { const a = Math.atan(turn * spec.wheelbase / Math.max(v, 2.5)) + turn * v / (mu * G) * spec.peakSlipDeg * RAD * 0.55; steer = v < 4 ? R.u : clamp(a / lockNow, -1, 1); }
-  inp.steer = steer; const vx0 = car.vx, vy0 = car.vy, r0 = car.r, offKey = car.dscOff; car.dscOff = false; step(car, inp, dt, e); car.dscOff = offKey;
+  inp.steer = steer; const vx0 = car.vx, vy0 = car.vy, r0 = car.r, offKey = car.dscOff, real = car.spec; car.dscOff = false; car.spec = spec; step(car, inp, dt, e); car.spec = real; car.dscOff = offKey;
   R.shown = { ...inp, steer: key, handbrake: !!input.handbrake }; if (R.round > 0) car.r += (R.to - car.r) * Math.min(1, 12 * dt);      // (just hit something: round to where the road goes)
   if (car.gear === -1 || v < 3) return;
 
@@ -147,7 +150,7 @@ function turnWay(car, a, k) { const c = Math.cos(a) * k, s = Math.sin(a) * k, x 
 // how the car moved before it: [vx, vy] in the world. n: out of the wall. The car keeps its way along the wall, comes off it and turns to run along it
 export const wasOf = (car) => { const c = Math.cos(car.yaw), s = Math.sin(car.yaw); return [car.vx * c - car.vy * s, car.vx * s + car.vy * c]; };
 export function raceHit(car, was, nx, ny, vn, loc = null) {
-  const R = car.race, B = RACE.bounce; if (!R || !R.S.on.bounce || !(vn > 0)) return;
+  const R = car.race, B = RACE.bounce; if (!R || !setupOf(car).on.bounce || !(vn > 0)) return;
   let [vx, vy] = was; const into = vx * nx + vy * ny; let tx = vx - into * nx, ty = vy - into * ny; const along = Math.hypot(tx, ty), hard = clamp(vn / 9, 0, 1), square = vn / Math.hypot(along, vn);
   const [ax, ay] = wasOf(car), keep = vn < 0.7 ? 0.9985 : lerp(1, B.keep, hard), away = vn < 0.7 ? Math.max(0, ax * nx + ay * ny) : Math.max(ax * nx + ay * ny, square > 0.8 ? B.back : lerp(B.off[0], B.off[1], hard));
   vx = tx * keep + nx * away; vy = ty * keep + ny * away;

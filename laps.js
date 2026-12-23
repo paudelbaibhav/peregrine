@@ -2,16 +2,25 @@
 // The clock is the physics' own fixed steps (240 a second), not the screen's frame time, so a lap time is exact and
 // the same whatever the frame rate. Invisible checkpoints spread along the loop must all be passed in order, so a lap
 // only counts if the whole track was driven (no turning round and crossing the line again, no reversing over it).
+// The same clock times a short run (runs.js: City, River, Mountain): from its own start to its own finish, once. setRun() picks which.
 export const LAPS = { checkpoints: 8, near: 60, countdown: 3, marks: 200, sectors: 3 };
 // countdown: 3, 2, 1, GO (s); near: metres either side of the line that count as crossing it
 // marks: the time is noted this many times a lap, so the gap to the best lap shows while driving; sectors: the lap's parts with a time of their own
 
-// track length L (m), start line at sLine (m along the track)
+const checks = (len) => { const cps = []; for (let k = 1; k <= LAPS.checkpoints; k++) cps.push(len * k / (LAPS.checkpoints + 1)); return cps; };
+// track length L (m), start line at sLine (m along the track). len: how far it is to the finish; the whole lap when nothing else is said
 export function createLaps(L, sLine) {
-  const cps = []; for (let k = 1; k <= LAPS.checkpoints; k++) cps.push(L * k / (LAPS.checkpoints + 1));
-  return { L, sLine, cps, mode: false, countdown: 0, u: null, running: false, t: 0, next: 0, last: null, best: null, laps: 0, newBest: false,
+  return { L, sLine, len: L, loop: true, id: 'lap', cps: checks(L), mode: false, countdown: 0, u: null, running: false, t: 0, next: 0, last: null, best: null, laps: 0, newBest: false,
     trace: [], bestTrace: null, top: 0, result: null };
 }
+// what is timed from now on. run: { id, from, len } (runs.js); kept: that run's best so far, as packBest wrote it. A clock that runs ends
+export function setRun(lp, run, kept = null) {
+  cancelLaps(lp); Object.assign(lp, { id: run.id, sLine: run.from, len: run.len, loop: run.len >= lp.L - 1e-6, cps: checks(run.len), best: null, bestTrace: null, last: null, newBest: false, trace: [], result: null });
+  if (kept) unpackBest(lp, kept);
+}
+// metres still to go to the finish of a short run; null on a whole lap, or when no clock runs
+export const toFinish = (lp) => (lp.running && !lp.loop && lp.u != null ? (lp.u > lp.L - LAPS.near ? lp.len + lp.L - lp.u : Math.max(0, lp.len - lp.u)) : null);
+
 // u: how far past the line, 0..L
 const past = (lp, s) => (((s - lp.sLine) % lp.L) + lp.L) % lp.L;
 
@@ -29,25 +38,26 @@ export function stepLaps(lp, s, dt) {
   if (lp.running) lp.t += dt;
   if (was == null) return null;
   // the time at each mark, in order (going back over ground already driven notes nothing)
-  while (lp.running && lp.trace.length < LAPS.marks - 1 && u - was < LAPS.near && u >= lp.L * (lp.trace.length + 1) / LAPS.marks && was < lp.L * (lp.trace.length + 1) / LAPS.marks) lp.trace.push(lp.t);
+  while (lp.running && lp.trace.length < LAPS.marks - 1 && u - was < LAPS.near && u >= lp.len * (lp.trace.length + 1) / LAPS.marks && was < lp.len * (lp.trace.length + 1) / LAPS.marks) lp.trace.push(lp.t);
   const forward = was > lp.L - LAPS.near && u < LAPS.near;     // crossed the line going the right way
   const back = was < LAPS.near && u > lp.L - LAPS.near;        // crossed it backwards
   if (back) { lp.next = 0; return null; }                      // behind the line again: the whole loop is still to drive
   if (lp.next < lp.cps.length && was < lp.cps[lp.next] && u >= lp.cps[lp.next] && u - was < LAPS.near) lp.next++;
-  if (!forward) return null;
-  if (lp.running && lp.next === lp.cps.length) {
+  const there = lp.loop ? forward : was < lp.len && u >= lp.len && u - was < LAPS.near;     // over the finish: the same line on a whole lap, a line of its own on a short run
+  if (!forward && !there) return null;
+  if (there && lp.running && lp.next === lp.cps.length) {
     const time = lp.t;                                          // exact to one physics step (1/240 s)
     lp.last = time; lp.laps++;
     lp.newBest = lp.best == null || time < lp.best;
     const trace = [...lp.trace, time];
-    lp.result = { time, best: lp.best, delta: lp.best == null ? null : time - lp.best, top: lp.top, sectors: trace.length === LAPS.marks ? sectorTimes(trace) : [], was: lp.bestTrace ? sectorTimes(lp.bestTrace) : null };
+    lp.result = { time, best: lp.best, delta: lp.best == null ? null : time - lp.best, top: lp.top, sectors: lp.loop && trace.length === LAPS.marks ? sectorTimes(trace) : [], was: lp.bestTrace ? sectorTimes(lp.bestTrace) : null };
     if (lp.newBest) { lp.best = time; lp.bestTrace = trace.length === LAPS.marks ? trace : null; }
     lp.mode = false; lp.running = false; lp.t = 0;             // one lap is one run: the menu starts another
     return 'lap';
   }
   // A clock that runs keeps running (Dec 22): the car stands on a slight uphill and rolls back a hair after GO, and crossing the
   // line again used to start the clock anew, so waiting cost nothing and reversing back gave a flying start.
-  if (!lp.running) { lp.running = true; lp.t = 0; lp.next = 0; lp.trace = []; lp.top = 0; }  // (no countdown before it: the lap starts at the line)
+  if (forward && !lp.running) { lp.running = true; lp.t = 0; lp.next = 0; lp.trace = []; lp.top = 0; }  // (no countdown before it: the lap starts at the line)
   return null;
 }
 // 'End the timed lap': the mode ends (the running lap is dropped; best and last stay)
@@ -61,6 +71,7 @@ export const sectorTimes = (tr) => { const out = []; let from = 0; for (let k = 
 export function gapNow(lp) { const n = lp.trace.length; return lp.running && lp.bestTrace && n ? lp.trace[n - 1] - lp.bestTrace[n - 1] : null; }
 // a part of the lap that has just ended: { k: 1.., time, gap (against the best lap's same part), age: s since }; null otherwise
 export function sectorDone(lp, show = 4) {
+  if (!lp.loop) return null;                                 // (a short run is one part by itself)
   const done = sectorTimes(lp.trace), k = done.length; if (!lp.running || !k) return null;
   const age = lp.t - lp.trace[markAt(k)]; if (age > show) return null;
   const was = lp.bestTrace ? sectorTimes(lp.bestTrace) : null; return { k, time: done[k - 1], gap: was ? done[k - 1] - was[k - 1] : null, age };

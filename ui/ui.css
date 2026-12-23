@@ -86,3 +86,26 @@ svg .body { fill: #c8313a; } svg .pane { fill: #15191d; } svg .tyre { fill: #0c0
 #laps .result .row { margin-bottom: 10px; font-size: 15px; }
 #laps .part { display: flex; padding: 5px 0; border-top: 1px solid var(--line); font-size: 16px; text-align: right; } #laps .part > :first-child { flex: 1; text-align: left; color: var(--soft); } #laps .part b { width: 96px; } #laps .part > :last-child { width: 78px; }
 #laps .best { font-size: 16px; font-weight: 500; } #laps .best b { margin-left: 8px; }
+
+/* the replay's bar (replayshow.js): away while the film runs and nobody touches anything */
+#replay.on + #menu .help { display: none; } #replay.on + #menu.free { cursor: default; } #replay.away + #menu.free { cursor: none; }
+#replay { display: none; position: fixed; left: 50%; bottom: 22px; z-index: 3; transform: translateX(-50%); width: min(1080px, 92vw); box-sizing: border-box; padding: 16px 20px 14px; border-radius: 8px; background: rgba(14,16,19,.72); transition: opacity .35s; }
+#replay.away { opacity: 0; } #replay.away:hover { opacity: 1; }
+#replay .line { position: relative; height: 6px; margin: 4px 0 14px; border-radius: 3px; background: rgba(255,255,255,.24); cursor: pointer; } #replay .line::before { content: ""; position: absolute; inset: -10px 0; }
+#replay .line i { position: absolute; inset: 0; border-radius: 3px; background: #fff; transform: scaleX(0); transform-origin: left; pointer-events: none; }
+#replay .line b { position: absolute; top: -4px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--bad); pointer-events: none; }
+#replay .line u { position: absolute; top: -5px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #fff; pointer-events: none; }
+#replay .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; } #replay .row span { flex: 1; } #replay em { margin-left: 10px; font-style: normal; font-size: 15px; color: var(--soft); font-variant-numeric: tabular-nums; }
+#replay button { padding: 7px 10px; border: 0; border-radius: 4px; background: none; color: rgba(255,255,255,.9); font: 500 15px/1.2 system-ui; font-family: inherit; white-space: nowrap; cursor: pointer; } #replay button:hover { background: rgba(255,255,255,.14); color: #fff; }
+#replay strong { font-weight: 700; color: #fff; } #replay kbd { margin-left: 7px; padding: 1px 6px; border-radius: 3px; background: rgba(255,255,255,.16); font: inherit; font-size: 12px; color: var(--soft); }
+@media (max-width: 1150px) { #replay kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) { #replay { transition: none; } }
+/* the timed runs: medals, the run's name, the finish and 'start again' */
+#laps .medal, .rows .medal, .cards .medal { display: inline-block; width: 13px; height: 13px; margin-right: 7px; border-radius: 50%; vertical-align: -1px; box-shadow: inset 0 0 0 2px rgba(0,0,0,.22), 0 0 0 1px rgba(255,255,255,.28); }
+.medal.bronze { background: #c98850; } .medal.silver { background: #cfd6dc; } .medal.gold { background: var(--gold); }
+#laps .aim { margin-top: 3px; font-size: 14px; color: var(--soft); } #laps .aim b { margin-left: 8px; font-weight: 600; }
+#laps .what { font-size: 24px; font-weight: 600; } #laps .what .aim { font-size: 17px; color: #fff; }
+#laps .won { margin: 4px 0 6px; font-size: 20px; font-weight: 700; } #laps .won .medal { width: 17px; height: 17px; vertical-align: -2px; }
+#laps .again { display: block; width: 100%; margin-top: 10px; padding: 8px 0; border: 0; border-radius: 5px; background: rgba(255,255,255,.12); color: #fff; font: 500 15px/1.2 inherit; font-family: inherit; cursor: pointer; pointer-events: auto; } #laps .again:hover { background: rgba(255,255,255,.22); }
+svg .rest { fill: none; stroke: rgba(255,255,255,.34); stroke-width: 2; stroke-linejoin: round; }
+@media (max-width: 1500px) { .cards:has(.card:nth-child(4)) .card { flex-basis: 260px; min-width: 210px; padding: 16px 18px 18px; } .cards:has(.card:nth-child(4)) .art { height: 110px; } }

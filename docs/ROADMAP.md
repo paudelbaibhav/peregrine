@@ -6,7 +6,7 @@ This file says what is done and what is left, in Baibhav's order. Keep it up to 
 ## His working rules (how they became a method: UPGRADE_MAP.md)
 - Research first, then build the best version in one go. Decide for yourself; ask only when you can't do a thing or aren't allowed to
   (Dec 21 and 22; before that every step waited for his yes).
-- Real physics only, from real sources: no made-up values, no non-physical driving assists.
+- Real physics only, from real sources: no made-up values, no non-physical driving assists. (Simulation. Race has its own helper since Dec 23, their yes: RACE_NOTES.md.)
 - Don't add things he only thinks aloud about; build what he clearly asks for, whole.
 - Look at pictures of everything while you build it (Dec 21: "don't go blind and make it"), instead of long rounds at the end. Always run
   the physics checklist and push only when it passes, with a short list of what to try. He does the last check by driving.

@@ -66,7 +66,8 @@ export function createMiniMap(track, startAt) {
   try { on = localStorage.getItem('peregrine.minimap') !== 'off'; } catch { /* storage blocked */ }
   canvas.style.display = on ? '' : 'none';
 
-  function draw(car, s, dt) {
+  // more: { ghost: { x, y } the best lap's car, finish: metres round the lap of a short run's end } or nothing
+  function draw(car, s, dt, more = null) {
     if (!on) return;
     range += (viewRange(car.vx) - range) * Math.min(1, dt * MAP.zoomRate);
     const k = R / range, cx = car.x, cy = car.y, yaw = car.yaw;
@@ -92,10 +93,11 @@ export function createMiniMap(track, startAt) {
     const ahead = roadAhead(track, s);
     ctx.beginPath(); ahead.forEach((p, m) => (m ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     ctx.strokeStyle = '#3fb6ff'; ctx.lineWidth = Math.max(width * 0.45, 3.2 / k); ctx.stroke();
-    // the start/finish line: a short white bar across the road
-    const hx = Math.cos(start.heading), hy = Math.sin(start.heading), half = Math.max(width, 7 / k) * 0.75;
-    ctx.beginPath(); ctx.moveTo(start.x + hy * half, start.y - hx * half); ctx.lineTo(start.x - hy * half, start.y + hx * half);
+    // the start/finish line: a short white bar across the road; on a short run its own finish instead
+    const end = more && more.finish != null ? P[Math.min(n - 1, Math.round(more.finish))] : start, hx = Math.cos(end.heading), hy = Math.sin(end.heading), half = Math.max(width, 7 / k) * 0.75;
+    ctx.beginPath(); ctx.moveTo(end.x + hy * half, end.y - hx * half); ctx.lineTo(end.x - hy * half, end.y + hx * half);
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 / k; ctx.stroke();
+    if (more && more.ghost) { ctx.beginPath(); ctx.arc(more.ghost.x, more.ghost.y, 4.5 / k, 0, Math.PI * 2); ctx.fillStyle = '#bfe4ff'; ctx.fill(); ctx.lineWidth = 1.5 / k; ctx.strokeStyle = '#0b1a2a'; ctx.stroke(); }      // the ghost: a pale dot
     ctx.restore();
     // the car: an arrow pointing up, a little below the centre
     const ay = R + MAP.carDown * R;

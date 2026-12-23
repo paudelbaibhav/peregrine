@@ -26,6 +26,7 @@ export const LIST = [
   ]],
   ['The game', [
     ['Pause, settings, garage, main menu', 'Esc', 'menu button'],
+    ['Start a timed run again', 'Esc, then Start again', 'menu button, then the row'],
     ['In a menu: choose, go back', 'Enter, Esc', 'A, B'],
   ]],
 ];

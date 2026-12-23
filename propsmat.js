@@ -192,6 +192,17 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
     }
     if (spawnDust) spawnDust(it, ev);
   }
+  // whole again
+  function back(id) {
+    hits.restore(id); const sl = slot[id]; if (sl) { sl.im.setMatrixAt(sl.i, place(items[id], 1)); sl.im.instanceMatrix.needsUpdate = true; }
+    for (let j = pieces.length - 1; j >= 0; j--) if (pieces[j].prop === id) pieces.splice(j, 1);
+    const k = broken.findIndex((b) => b.id === id); if (k >= 0) broken.splice(k, 1);
+  }
+  // the picture as makePropHits has it, after the replay jumped in time (its pieces are gone; the pots stand or don't). since: [{ id, t }] how long each has been broken
+  function sync(since = null) {
+    hits.events.length = 0; pieces.length = 0; const was = new Set(broken.map((b) => b.id)); broken.length = 0;
+    for (let id = 0; id < items.length; id++) { const b = hits.isBroken(id), sl = slot[id]; if (b) broken.push({ id, t: since?.find((x) => x.id === id)?.t ?? 0 }); if (sl && b !== was.has(id)) { sl.im.setMatrixAt(sl.i, b ? M.makeScale(0, 0, 0) : place(items[id], 1)); sl.im.instanceMatrix.needsUpdate = true; } }
+  }
   const dq = new THREE.Quaternion();
   function update(dt, carPos, camera) {
     for (const ev of hits.events.splice(0)) breakProp(ev);
@@ -213,14 +224,11 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
       }
     }
     // broken props come back once their time is up and the car is far away (their debris goes with them)
-    for (let k = broken.length - 1; k >= 0; k--) {
+    if (!all.hold) for (let k = broken.length - 1; k >= 0; k--) {      // (hold: the replay's tape says when)
       const b = broken[k]; b.t += dt;
       const it = items[b.id];
       if (b.t < PROPS.restoreAfter || (carPos && Math.hypot(it.x - carPos.x, it.y - carPos.y) < PROPS.restoreDist)) continue;
-      hits.restore(b.id);
-      const sl = slot[b.id]; if (sl) { sl.im.setMatrixAt(sl.i, place(it, 1)); sl.im.instanceMatrix.needsUpdate = true; }
-      for (let j = pieces.length - 1; j >= 0; j--) if (pieces[j].prop === b.id) pieces.splice(j, 1);
-      broken.splice(k, 1);
+      back(b.id); if (all.onBack) all.onBack(b.id);
     }
     // write the debris instances
     const count = new Map();
@@ -234,7 +242,7 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
   scene.add(group);
   const stats = { props: items.length, reachable: items.filter((i) => i.reach).length, poles: placed.poles.length, wires: placed.wires.length, signs: placed.signs.length, washing: placed.washing.length };
   console.log('props: ' + JSON.stringify(stats));
-  return { update, group, stats };
+  const all = { update, group, stats, back, sync, hold: false, onBack: null, get broken() { return broken.map((b) => ({ ...b })); } }; return all;
 }
 
 // signs (top half: 2 columns x 4 rows) and clothes (bottom half: 4 x 2) on one canvas, painted at start.

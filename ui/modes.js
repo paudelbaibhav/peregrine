@@ -8,7 +8,7 @@ export const GAMES = [
 // Simulation: the first is the one a new player starts on
 export const SIM = [
   { id: 'free', title: 'Free drive', line: 'The whole road, no clock.', art: 'road' },
-  { id: 'lap', title: 'Time lap', line: 'One lap from a standing start, against your best.', art: 'lap' },
+  { id: 'lap', title: 'Time lap', line: 'The whole lap or a short run, against your best and three medals.', art: 'lap' },
 ];
 // Race: Career, and in it Free play for now (Dec 23: "this one for just checking the car mechanism"). name: what it is called outside its own cards;
 // race: the racing helper drives along (race.js, turned on by setRacing in main.js)

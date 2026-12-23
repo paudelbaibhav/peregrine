@@ -624,7 +624,7 @@ export function resetCar(track, car, state, dt = 1 / 240, sTarget = null) {
   while (i > 0 && P[i].s > s) i--;
   while (i < n - 1 && P[i + 1].s <= s) i++;
   const p = P[i], keep = { mode: car.mode, dscOff: car.dscOff };
-  Object.assign(car, createCar(car.spec), keep); if (car.race) raceOn(car, car.race.S);
+  Object.assign(car, createCar(car.spec), keep); if (car.race) raceOn(car);
   car.x = p.x; car.y = p.y; car.yaw = p.heading;
   const loc = locate(track, car.x, car.y, i), g = groundAt(track, loc);
   car.z = g.height; car.ride = null; car.tip = createTip(); car.ghost = ghostSteps(dt);

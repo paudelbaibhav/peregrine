@@ -22,8 +22,10 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 | `claude/project-thread-mqncxt` | **Version 1, locked Dec 23: the final playable version** and this page. Everything below, crash damage, the new crash sound and the driver's hands. Susheel plays this one. Work is joined here. Never force-push it |
 | `claude/low-end-7al8kl` | From version 1 (`2121b6f`), Dec 23: a fifth picture quality for weak laptops, and the game chooses the quality by itself ([LOW_END](LOW_END.md)). Joined into the next one |
 | `claude/simulation-mode-1ib82v` | **After version 1, Dec 23, the one to build on:** the light level, only driving keys, and Simulation wrapped up: Play, the mode cards, the garage (section 7). Not driven yet |
+| `claude/codriver-and-replay-uavxdv` | From the row above, Dec 23: the co-driver's voice and the replay (section 7). Not driven yet, to be joined with the ghost and the short runs |
 | `claude/crash-damage`, `claude/crash-sound-aq4e7i`, `claude/driver-hands-pw0oo8` | The three parts joined into it. History: don't build on them |
 | `claude/clean-keys-ztuexy` | After version 1: only driving keys on the keyboard, every setting in the menu (section 7). Joined into `claude/simulation-mode-1ib82v` |
+| `claude/ghost-and-runs-3z7r3s` | **From the one above, the newest:** the ghost, Start again, and City, River and Mountain with medals ([RUNS_NOTES](../RUNS_NOTES.md)). Not driven yet |
 | `claude/project-thread-zerpox` | The game before crash damage, with an older copy of this page. History |
 | `main` | Old. Don't build on it |
 
@@ -137,13 +139,22 @@ Their drive that day was most likely on the crash branch, before the hands were 
 
 **After version 1, on `claude/low-end-7al8kl`:** other laptops crawled when they opened the game over the network, and one went down. Now the game looks at the computer first and starts weak ones on Lite, a level with
 a quarter of the triangles, under a third of the graphics memory and a sixth of the download; Medium, High and Ultra draw exactly as version 1. Checked: Sabre 704 of 704, MX-5 699 of 699, `play.mjs` on Lite (25), Low and High (26 each), nine starts, two laps without a freeze.
-**Open:** nobody has driven it on a weak laptop, and nobody has looked at a picture of Lite. Ask for the drive report of one that lagged (Settings, Copy the drive report).
+**Open:** nobody has driven it on a weak laptop. A picture of Lite was drawn without a graphics card on Dec 23 (the ghost task) and looked right, leaves aside, which that way of drawing can't show. Ask for the drive report of one that lagged (Settings, Copy the drive report).
 
 **After both, on `claude/simulation-mode-1ib82v`, the version to build on:** those two joined, and Simulation wrapped up: title, Play, a card for each game (Simulation; Race is shown dimmed, it is not decided), Free drive or
 Time lap, a garage with a room of its own where the car turns, then the drive. Quick start goes to the last choice. The pause menu changes mode, car and setup, starts the lap again and leads to the main menu. No stray key starts anything.
 Physics, handling, sound, the world and kept best laps are untouched. A new mode is one line in `ui/modes.js` with its start and pause rows in `main.js`. Checked: Sabre 715 of 715, MX-5 710 of 710; `play.mjs` 33 of 33 on every level;
 `screens.mjs` (every way through the screens) on Lite and High; nine starts as other laptops; `stalls.mjs` with the start screens and the garage in it; `fingerprint.mjs high`: every place and the drive drawn as before, call for call.
 **Open:** not driven yet; no real browser, graphics card or controller has shown it. How the garage looks was judged in pictures worked out from its own numbers without a graphics card, the car's paint only roughly.
+
+**After that, on `claude/ghost-and-runs-3z7r3s`:** the ghost of the best time, Start again in the pause menu, and three short runs with bronze, silver and gold. How it works, what it costs and what was checked: [RUNS_NOTES](../RUNS_NOTES.md).
+**Open:** the medal times are a guess from a test driver. They stand in one line, `medals` in `worlds/bhaktapur/world.js`; ask for Susheel's own times on each run and set them again.
+
+**After that, on `claude/game-mode-kwcfje`:** Race can be opened: Career, Free play, with the racing helper on (one helper for every car, a row in the pause menu turns it off to compare). [RACE_NOTES](../RACE_NOTES.md).
+**Open:** the feel. Only a drive can say if it helps too much or too little; the strengths stand in `RACE` in `race.js`. What Career holds is not decided.
+
+**Then, on `claude/codriver-and-replay-uavxdv`:** two of the five additions Susheel picked for Simulation. A **co-driver** calls every corner before it shows, earlier the faster the car goes (Settings, Sound; [SOUND_NOTES](../SOUND_NOTES.md) 3c). **Watch the replay** in the pause menu shows the last lap, a crash or the whole drive from the roadside ([REPLAY_NOTES](../REPLAY_NOTES.md)). Physics, handling and the game's own sound are as before, to the last bit.
+Open: only ears can say whether the voice is right, and only eyes on a real screen how the film looks; the pictures seen so far were plain test drawings.
 
 **Never settled:** the pond is hard to see from the climb; the car once went black at the city's end (a likely cause is guarded, never confirmed).
 
@@ -161,6 +172,7 @@ Physics, handling, sound, the world and kept best laps are untouched. A new mode
 | Start of everything | `index.html`, `main.js`; each system in a file of its own name |
 | Physics | `physics.js`, `track.js`, `ride.js`, `crash.js`; every case in `PHYSICS_CHECKLIST.md` |
 | Why things are as they are | `*_NOTES.md`; older parts are history: where a number differs, the code is right |
+| Timed runs, medals, ghost | `runs.js`, `laps.js`, `ghost.js`, `ghostcar.js`; the medal times in `worlds/<name>/world.js` |
 | Tests | `test/`, all of them: `node test/all.mjs cars/<car>.js` (4 minutes) |
 | Measuring and looking | `tools/measure/`, `tools/headless/` |
 | Makers | `tools/edges`, `water`, `far`, `fill`, `houses`, `road`, `vegetation`, `car_sabre2`, `driver`, `sound`, `worlds` |

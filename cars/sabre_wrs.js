@@ -124,6 +124,7 @@ export const SABRE_WRS = {
 export { DAMAGE } from './sabre_damage.js';        // what a crash does to it: its parts and how much they take (DAMAGE_NOTES.md)
 export const LOOK = {
   model: './sabre_wrs_v2.glb',
+  ghost: './cars/sabre_ghost.bin',               // its light see-through copy for the best lap's ghost (tools/ghost/make_ghost.mjs); leave it out: only the gap in seconds shows
   driver: './driver/',                           // who sits in it, made for this cabin (driver/README.md); leave it out: an empty seat
   wheel: { x: 1.336, z: 0.78, r: 0.33 },         // a wheel's middle, and its radius: the dirt round the arches, the dark spots under the tyres
   patch: { x: 5.0, z: 2.3 },                     // the dark patch under the car: length and width

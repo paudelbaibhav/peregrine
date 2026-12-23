@@ -18,9 +18,9 @@ if (process.argv[2] === 'parts') {
 }
 
 { // 1. the converter
-  const before = JSON.stringify(spec), c = raceOn(createCar(spec), S), on = c.spec !== spec && c.spec.gripStatic > spec.gripStatic; raceOff(c);
+  const before = JSON.stringify(spec), c = raceOn(createCar(spec), S), on = !!c.race && c.spec === spec && S.spec.gripStatic > spec.gripStatic; raceStep(c, K({ throttle: 1 }), DT, FLAT); const same = c.spec === spec; raceOff(c);
   const easy = raceSetup({ ...spec, gripStatic: 1.6, gripSliding: 1.4 }), lorry = raceSetup({ ...spec, mass: spec.mass * 2 }), quick = raceSetup({ ...spec, torqueCurve: spec.torqueCurve.map(([r, t]) => [r, t * 2]) });
-  check('the car\'s own file is read, never changed, and the real car is back when the helper is off', on && c.spec === spec && !c.race && JSON.stringify(spec) === before, `${spec.gripStatic} g becomes ${S.turnG.toFixed(2)} g`);
+  check('the car\'s own file is read, never changed, and the real car is back when the helper is off', on && same && c.spec === spec && !c.race && JSON.stringify(spec) === before, `${spec.gripStatic} g becomes ${S.turnG.toFixed(2)} g`);
   check('a car that grips already gets no more grip, a heavy one turns in slower, a strong one stays the stronger', easy.kGrip === 1 && lorry.tIn > S.tIn * 1.2 && quick.kPower < S.kPower && quick.kPower * 2 > S.kPower, `grip x${easy.kGrip}; ${S.tIn.toFixed(2)} s, twice the weight ${lorry.tIn.toFixed(2)} s; power x${S.kPower.toFixed(2)}, twice the power x${quick.kPower.toFixed(2)}`);
   check('one car\'s own small correction works, a big one is refused', raceSetup(spec, { grip: 1.1 }).turnG > S.turnG && checkFix({ grip: 2, wings: 1 }).length === 2, 'RACE in the car\'s file');
 }
@@ -55,6 +55,11 @@ const flat = (race, v, f, s, gear = v > 110 ? 4 : v > 70 ? 3 : 2) => { const c =
   const res = [20, 45, 90].map((deg) => [into(false, deg, 80), into(true, deg, 80), deg]);
   check('a hit is written down as hard as the real one', res.every(([a, b]) => a.first && b.first && Math.abs(a.first.vn - b.first.vn) < 0.1 * a.first.vn + 0.3 && b.first.jx * a.first.jx + b.first.jy * a.first.jy > 0), res.map(([a, b, d]) => `${d} degrees: ${b.first.vn.toFixed(1)} m/s (${a.first.vn.toFixed(1)})`).join(', '));
   check('then it comes off the wall and drives on, never on its roof', res.every(([, b]) => b.on != null && b.on < 3.5 && b.roll === 0), res.map(([a, b, d]) => `${d} degrees: after ${b.on == null ? '-' : b.on.toFixed(1)} s (real: ${a.on == null ? 'not in 8 s' : a.on.toFixed(1) + ' s'})`).join(', '));
-  const c = raceOn(createCar(spec), S), st = placeOnGrid(track, c, -300); c.race.drift = 1; resetCar(track, c, st); check('R starts it afresh with the helper still on', !!c.race && c.race.drift === 0 && c.spec === S.spec, 'on');
+  const c = raceOn(createCar(spec), S), st = placeOnGrid(track, c, -300); c.race.drift = 1; resetCar(track, c, st); check('R starts it afresh with the helper still on', !!c.race && c.race.drift === 0 && c.spec === spec, 'on');
 }
+{ // 6. the replay (replay.js) drives the same drive again, the helper and its switch with it: to the last bit
+  const { createTape, createPlayer } = await import('../replay.js'), { createWatch, stepWatch } = await import('../crash.js'), car = createCar(spec), st = placeOnGrid(track, car, 20), watch = createWatch(), tape = createTape({ car, state: st, watch }), go = (k) => { trackStep(track, car, k, DT, st); stepWatch(watch, car, st, DT); };
+  raceOn(car, S); let seen = null; for (let i = 0; i < 240 * 24; i++) { if (i === 240 * 14) { raceOff(car); tape.cut(); } if (i === 240 * 18) { raceOn(car); tape.cut(); } const k = K({ throttle: i % 700 < 560 ? 1 : 0, steer: [0, 1, 0, -1][Math.floor(i / 170) % 4], handbrake: i % 900 < 90 }); tape.step(k); go(k); tape.after(); }
+  const end = [car.x, car.y, car.yaw, car.vx, car.r], n = tape.n, p = createPlayer(tape, 0, n, { step: (k) => go(k), event() {}, damage() {} }); tape.on = false; p.seek(0); seen = [!!car.race]; while (p.next());
+  check('the replay drives a race again to the last bit, with the helper off and on in it', [car.x, car.y, car.yaw, car.vx, car.r].every((x, i) => Object.is(x, end[i])) && !!car.race && seen[0] && car.spec === spec, `${(n / 240).toFixed(0)} s, ${(Math.hypot(car.x - end[0], car.y - end[1]) * 1000).toFixed(3)} mm off`); }
 void RACE; console.log(fails ? `\n${fails} failed` : '\nall passed'); process.exit(fails ? 1 : 0);

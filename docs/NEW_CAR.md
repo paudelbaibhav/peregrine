@@ -19,7 +19,8 @@ The physics knows cars that drive the rear wheels or all four, with any number o
    lamps, mirrors, screens, windscreen. The list is in the README under "The parts that move".
 3. Fill in `LOOK` at the end of the car's file: the model's path, where a wheel's middle is, the size of the patch under it, the windscreen's shape.
    All in the model's own metres: x forward, y up, z to the right, 0 halfway between the axles, on the ground.
-4. `bodyHalf` is the box that hits walls and trees: half the body's length and width.
+4. Its ghost: `node tools/ghost/make_ghost.mjs <model>.glb cars/<name>_ghost.bin 4400 300`, and the path in `LOOK.ghost`. The names of the outer parts are in that file (`BODY`). Without it only the gap in seconds shows.
+5. `bodyHalf` is the box that hits walls and trees: half the body's length and width.
 
 ## 3. How it sounds
 `sound` in the car's file: cylinders in firing order with their pipe lengths, exhaust, turbo. [SOUND_NOTES.md](../SOUND_NOTES.md) says what each does.
@@ -40,7 +41,10 @@ another. Until then leave the line out, and the seat is empty.
 ## 5. What a crash does to it
 Its own list of parts, `cars/<car>_damage.js`, and what is behind its skin, from `tools/car_inner/build.py`: [DAMAGE_NOTES.md](../DAMAGE_NOTES.md), "A new car". Without a list it stays whole.
 
-## 6. Finished
+## 6. In Race
+Nothing to make: the racing helper reads the car's file. `CAR=cars/<car>.js node test/race.mjs` laps it with and without the helper; a small correction goes in the file as `RACE`. [RACE_NOTES.md](../RACE_NOTES.md)
+
+## 7. Finished
 - The bar, every line, and the budgets: about 335,000 triangles, 95 pieces from outside, 10 MB of pictures.
 - Both suites: `node test/all.mjs cars/<file>.js` and `node test/template.mjs`.
 - Crash it, roll it, drown it, reset it, drive it in every camera, at every quality.

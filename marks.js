@@ -88,5 +88,8 @@ export function createMarks({ scene, BASE }) {
     }
     geo.setDrawRange(0, core.used * 6);
   }
-  return { core, mesh, add, break: (w) => breakMark(core, w), update, time: () => time };
+  // the replay (replayshow.js) lays its own rubber on a clean road, and gives the drive's back: put(take()) is as it was, put(null) is clean
+  const take = () => ({ pos: core.pos.slice(0, core.used * 18), info: core.info.slice(0, core.used * 24), next: core.next, used: core.used, last: core.last.slice(), time });
+  function put(k) { core.next = k ? k.next : 0; core.used = k ? k.used : 0; core.last = k ? k.last.slice() : [null, null, null, null]; core.dirtyFrom = Infinity; core.dirtyTo = -1; if (!k) return; core.pos.set(k.pos); core.info.set(k.info); time = k.time; if (k.used) { core.dirtyFrom = 0; core.dirtyTo = k.used - 1; } }
+  return { core, mesh, add, break: (w) => breakMark(core, w), update, take, put, time: () => time };
 }

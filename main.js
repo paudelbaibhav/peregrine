@@ -16,7 +16,11 @@ import { createCameras } from './cameras.js';
 import { makePose, capture, blend } from './drawpose.js';
 import { createPost, useAlphaToCoverage, seeThrough, POST, GRADES, setBlurMode } from './post.js';
 import { FEEL } from './camfeel.js';
-import { createLaps, stepLaps, startLaps, cancelLaps, holding, revHeld, fmtLap, packBest, unpackBest, createWrongWay, stepWrongWay } from './laps.js';
+import { createLaps, setRun, stepLaps, startLaps, cancelLaps, holding, toFinish, revHeld, fmtLap, createWrongWay, stepWrongWay } from './laps.js';
+import { makeRuns, medalOf, fmtTarget, MEDALS } from './runs.js';
+import { createRunBook } from './runbook.js';
+import { createTape as createRunTape, clearTape, record } from './ghost.js';
+import { createGhostCar, createFinish } from './ghostcar.js';
 import { buildTrackMesh, BASE } from './trackmesh.js';
 import { createLight, LOOK } from './light.js';
 import { TIME } from './sun.js';
@@ -42,6 +46,9 @@ import { createWind, updateWind, windAt } from './wind.js';
 import { createEnvFx } from './envfx.js';
 import { createAmbient } from './ambient.js';
 import { placeProps, makePropHits } from './props.js';
+import { createTape } from './replay.js';
+import { createCrew } from './replaycam.js';
+import { createShow, offerWords } from './replayshow.js';
 import { createProps } from './propsmat.js';
 import { createParticles } from './particles.js';
 import { createMarks } from './marks.js';
@@ -230,6 +237,8 @@ const wind = createWind();
 const parts = FX ? createParticles({ BASE }) : null;
 if (parts) scene.add(parts.bits);
 const marks = FX ? createMarks({ scene, BASE }) : null;
+// the ghost of the best lap and the light at a short run's finish (ghostcar.js); what can be timed: runs.js
+const runs = makeRuns(WORLD, track.length), ghostCar = SHOT ? null : createGhostCar({ scene, track, spec: SPEC, base: BASE, url: CAR.look.ghost || null }), finish = SHOT ? null : createFinish({ scene, track, base: BASE, runs });
 const carFx = createCarFx(7), fxSig = makeSignals(), carLook = createCarLook();
 const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind, seed: 1, tables: fillPlan ? fruitTables(fillPlan.pieces) : [],
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 3, grow: o.grow || 0.8,
@@ -423,13 +432,15 @@ const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FIN
 capture(car, pose); capture(car, poseA);
 // ---------- time lap mode (laps.js): Time lap in the menu takes the car to the start line and starts the clock; Free drive ends it
 const laps = createLaps(track.length, START_FINISH_AT);
-const BEST_KEY = `peregrine.bestLap.${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}`;
-try { unpackBest(laps, localStorage.getItem(BEST_KEY)); } catch (e) { /* storage blocked */ }
+// what can be timed (runs.js): the whole lap, City, River, Mountain; the best time and the ghost of each, kept for this car with this setup (runbook.js)
+const book = createRunBook({ runs, key: `${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}` });
+let run = runs.find((r) => r.id === kept.run) || runs[0], justDone = 0; setRun(laps, run, book.kept(run.id));       // justDone: s left of the half minute after a run in which the menu offers it again first
+const runTape = createRunTape(); if (ghostCar) ghostCar.on = kept.ghost !== false;
 let lapGo = 0, lapResult = null; const wrongWay = createWrongWay();
 if (kept.gearbox) car.mode = kept.gearbox;
 car.dscOff = kept.stability === false || !!(SPEC.setup && SPEC.setup.stability === false);
 // ---------- Race (race.js): the same car with the racing helper round its physics. On while a drive of the Race card runs and the helper's row says On; Simulation never has it
-const RACING = VIEW ? null : raceSetup(SPEC, CAR.race || {}); let racing = false, helper = kept.helper !== false;
+const RACING = raceSetup(SPEC, CAR.race || {}); let racing = false, helper = kept.helper !== false;
 function setRacing(on) { racing = on; if (on && helper) { if (!car.race) raceOn(car, RACING); } else raceOff(car); }
 // extra snapshot passes for the light eye (tools/light_eye.py): distance to every pixel, and the same view without sun
 const depthMat = new THREE.ShaderMaterial({ // distance from the camera in metres, log scale, packed into 24 bits
@@ -470,7 +481,7 @@ loadStep('car');
 // what a crash bends and breaks (cardamage.js), and what is behind the skin then; ?damage=off: the car stays whole
 const hurts = !!CAR.damage && !VIEW && params.get('damage') !== 'off', innerComes = hurts && CAR.damage.inner ? new GLTFLoader().loadAsync(CAR.damage.inner).then((g) => g.scene, (e) => { console.warn('no inner parts', e); return null; }) : null; let damage = null;
 new GLTFLoader().load(CAR_MODEL, async (gltf) => {
-  const seat = await driverComes, inner = await innerComes;
+  const seat = await driverComes, inner = await innerComes, other = ghostCar && await ghostCar.ready; if (other && post) post.attachGhost(other);
   model = gltf.scene;
   // drawn solid without blending: the same shader then serves the ghost after R as well (half the car's shaders were copies for it)
   model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.transparent) m.blending = THREE.NoBlending; });
@@ -478,6 +489,7 @@ new GLTFLoader().load(CAR_MODEL, async (gltf) => {
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (/Paint|BlackPlastic|GlossBlack|Carpet/.test(o.material.name)) o.material.shadowSide = THREE.DoubleSide; } });
   joinCar(model);                    // 222 pieces -> about 60 (carjoin.js)
   if (hurts) damage = createCarDamage({ car, spec: SPEC, list: CAR.damage, model, inner, scene, track, state: trackState, base: BASE, edge: QP.dents, spawn: (p) => { if (FX) parts.spawn(p); } });
+  if (damage && tape) damage.noted = (kind, more) => tape.note(kind, more);
   if (seat) { seat.material.blending = seat.shade.material.blending = THREE.NoBlending; model.getObjectByName('Car_Body').add(seat.root); Object.assign(carView.hands, { move: seat.move, mirror: seat.mirror }); }
   oneGo(model); model.traverse((o) => { if (o.isMesh) nearShadow(o); });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
@@ -597,15 +609,22 @@ window.__cams = cams;
 let frameHit = 0;            // the hardest hit since the last frame (m/s): a wall, a tree or a stone
 // paused: the world stands still and only the look round moves (dt is then the real time since the last picture)
 function moveCamera(dt, paused = false) {
+  const film = show && show.on && menu.page === 'replay' ? show.shot() : null; if (film && film.kind === 'road') return roadside(film, dt);
   const zu = pose.ride ? (pose.ride.zu[0] + pose.ride.zu[1] + pose.ride.zu[2] + pose.ride.zu[3]) / 4 : 0;
   if (body) body.updateWorldMatrix(true, false);
   cams.keys.left = held.has('KeyZ'); cams.keys.right = held.has('KeyX'); cams.setStick(padNow.on ? padNow.look.x : 0, padNow.on ? padNow.look.y : 0); cams.hitWall(frameHit); frameHit = 0;
-  const v = cams.step({ pose, car, ride: zu, body: body ? body.matrixWorld.elements : null, base: BASE, lean: body ? [body.rotation.x, body.rotation.z] : null, hint: trackState.hint, paused, forced: bench && bench.on ? 'chase' : null }, dt);
+  const v = cams.step({ pose, car, ride: zu, body: body ? body.matrixWorld.elements : null, base: BASE, lean: body ? [body.rotation.x, body.rotation.z] : null, hint: trackState.hint, paused, forced: film ? film.kind : bench && bench.on ? 'chase' : null }, dt);
   if (damage && !cams.carSeen) { v.pos[0] -= damage.lean.x; v.pos[2] += damage.lean.y; v.target[0] -= damage.lean.x; v.target[2] += damage.lean.y; }      // (in the nose: it stays outside the wall that the crushed nose stands against)
   camera.position.set(...v.pos); camera.up.set(...v.up); camera.lookAt(...v.target); camera.up.set(0, 1, 0);
   camera.translateX(v.shake[0]); camera.translateY(v.shake[1]); camera.rotateZ(v.shake[2]);
   if (Math.abs(camera.fov - v.fov) > 1e-3 || camera.near !== v.near) { camera.fov = v.fov; camera.near = v.near; camera.updateProjectionMatrix(); }
   if (v.cut && post) post.cut();
+}
+
+// a camera of the replay's crew, on the roadside (replaycam.js)
+function roadside(shot, dt) {
+  const v = show.crew.look(shot, pose, dt, camera.aspect); cams.inside = false; cams.carSeen = true; frameHit = 0;
+  camera.position.set(v.pos.x, v.pos.z - BASE, -v.pos.y); camera.up.set(0, 1, 0); camera.lookAt(v.target.x, v.target.z - BASE, -v.target.y); camera.near = 0.2; camera.fov = v.fov; camera.updateProjectionMatrix(); if (v.cut && post) post.cut();
 }
 
 // ---------- readout ----------
@@ -704,6 +723,8 @@ function drawFrame() {
 // ---------- R (crash.js, track.js resetCar): back on the road 10 m behind, standing, upright, a ghost for 2 s.
 // Drive at once. In a timed lap it never goes back over the start line (that would restart the clock).
 const crashWatch = createWatch();
+// what the driver does, step by step, so that it can be watched again (replay.js); `show`: watching it (below, replayshow.js)
+const tape = SHOT ? null : createTape({ car, state: trackState, watch: crashWatch, props: track.props }); let show = null; if (props && tape) props.onBack = (id) => tape.note('pot', { id });
 function resetHere() {
   let sTarget = null;
   if (laps.mode) {
@@ -714,29 +735,44 @@ function resetHere() {
   capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
   cams.snap(pose);                                               // camera straight behind, no blur across the jump
   crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false; if (damage) damage.repair();      // (and it is whole again)
+  if (tape) { tape.note('repair'); tape.cut(); }
 }
 
 // ---------- a drive's start: a fresh car, stopped, facing along the track, so far behind the start line ----------
 function freshCar(behind) {
   if (bench && bench.on) bench.toggle(); lapResult = null; cancelLaps(laps);
   const keep = { mode: car.mode, dscOff: car.dscOff };
-  raceOff(car); Object.assign(car, createCar(SPEC), keep); setRacing(racing);
+  raceOff(car); Object.assign(car, createCar(SPEC), keep); setRacing(racing);      // (in Race the helper starts afresh with it)
   Object.assign(trackState, placeOnGrid(track, car, behind));
   capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
   cams.snap(pose);                                               // camera straight behind, no blur across the jump
   crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false; if (damage) damage.repair();
+  if (tape) { tape.note('repair'); tape.cut(); }
 }
+// ---------- a timed run (runs.js): the car on its start line, 3, 2, 1 and the clock. From anywhere, also in the middle of another one: this is 'Start again' too ----------
+function pickRun(id) { if (id === run.id) return; run = runs.find((r) => r.id === id) || runs[0]; settings.set('run', run.id); setRun(laps, run, book.kept(run.id)); }
+function startRun() {
+  freshCar(START_FINISH_AT - Math.round(run.from)); justDone = 0;
+  startLaps(laps); lapGo = 0; clearTape(runTape); book.ghost(run.id);      // (its ghost is read from the store now, not in the middle of the drive)
+}
+const AGAIN_FOR = 30;
 function lapDone() {           // the run ends, the car drives on; the pause menu starts another
-  lapResult = laps.result; lapResult.show = RESULT_FOR;
-  if (laps.newBest) try { localStorage.setItem(BEST_KEY, packBest(laps)); } catch (e) { /* storage blocked */ }
+  if (tape) tape.note('lap', { time: laps.result.time, best: laps.newBest, name: run.id === 'lap' ? '' : run.title });
+  lapResult = laps.result; lapResult.show = RESULT_FOR; justDone = AGAIN_FOR; book.done(laps, runTape);
+}
+// the ghost of the best time and the light at a short run's finish, at the moment that is drawn (between the last two physics steps)
+function drawGhost(dt, quiet) {
+  if (!ghostCar) return; const on = laps.running && !quiet && !(bench && bench.on), left = on ? toFinish(laps) : null;
+  if (on) ghostCar.update(book.ghost(run.id), Math.max(0, laps.t - PHYSICS_DT + acc), pose, camera.position, renderer.toneMappingExposure, dt); else if (ghostCar.seen) ghostCar.hide();
+  finish.update(on ? run.id : null, left, renderer.toneMappingExposure);
 }
 let lapSeen = 0;
 function lapHud(dt, quiet) {
   const t = performance.now(), real = quiet ? 0 : Math.min(1, (t - lapSeen) / 1000); lapSeen = t;      // (the player's own seconds: a frame counts for 0.1 s at most, so on a slow computer the result stood far too long)
-  lapGo -= dt; if (lapResult && (lapResult.show -= real) < 0) lapResult = null;
+  justDone = Math.max(0, justDone - real); lapGo -= dt; if (lapResult && (lapResult.show -= real) < 0) lapResult = null;
   if (laps.running) laps.top = Math.max(laps.top, Math.abs(car.vx));
   const wrong = laps.running && stepWrongWay(wrongWay, trackState.loc, car, dt);
-  lapPaint(quiet || (bench && bench.on) ? '' : lapWords(laps, { go: lapGo, wrong, result: lapResult }));
+  lapPaint(quiet || (bench && bench.on) ? '' : lapWords(laps, { go: lapGo, wrong, result: lapResult, run, again: padNow.on ? 'Menu, then A' : 'Esc, then Enter' }));
 }
 
 // ---------- visual effects, once a frame (from the drawn car, so they sit where the car is drawn) ----------
@@ -791,13 +827,13 @@ sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: 
     camera.getWorldDirection(earDir);
     return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: cams.inside, wind: Math.min(9, Math.hypot(w[0], w[1])), pigeons: sim.wings, strings: sim.strings, cabin: carView.cabin,
       fx: { birds: sim.allBirds, events: sim.events, fruit: sim.fruit && sim.fruit.free, kicked: sim.counts && sim.counts.kicked, trees: sim.nearTrees, devils: ambient && ambient.devils.list },
-      planes: ambient && ambient.state.on ? [ambient.state] : null, onRails: !!(bench && bench.on), broke: damage ? damage.heard : NOTHING, steam: damage && damage.steaming ? 1 : 0 };
+      planes: ambient && ambient.state.on ? [ambient.state] : null, onRails: !!(bench && bench.on), watching: !!(show && show.on), away: show && show.on && show.shot().kind === 'road' ? show.away(pose.x - x, pose.y - y, pose.z - z, Math.atan2(-earDir.z, earDir.x)) : null, broke: damage ? damage.heard : NOTHING, steam: damage && damage.steaming ? 1 : 0 };
   } });
 window.__sound = sound;
 
 // ---------- the start screen, the pause menu (Esc) and what is kept (ui/) ----------
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })), press = (code) => { key('keydown', code); key('keyup', code); }, padHeld = {};
-const now = () => ({ view: cams.id, lens: cams.lens, blur: POST.blur.mode, grade: POST.grade, shafts: QP.shafts ? POST.shafts.on : kept.shafts ?? true, smooth: POST.taa.on, limit, gearbox: car.mode, stability: !car.dscOff, details, shaking,
+const now = () => ({ view: cams.id, lens: cams.lens, blur: POST.blur.mode, grade: POST.grade, shafts: QP.shafts ? POST.shafts.on : kept.shafts ?? true, smooth: POST.taa.on, limit, gearbox: car.mode, stability: !car.dscOff, details, shaking, ghost: !ghostCar || ghostCar.on,
   wiper: carView.cabin.wiper, fog: carView.cabin.fog, dome: carView.cabin.dome, windows: carView.cabin.down });
 function keepSettings() { settings.watch(now()); }
 keepSettings();
@@ -814,20 +850,21 @@ const setups = SHOT ? {} : await loadSetups(), garage = createGarage({ car: CAR.
 let mode = modeOf(kept.mode).id;
 const startMode = {
   free() { if (racing) { setRacing(false); freshCar(20); } cancelLaps(laps); lapResult = null; },
-  play() { if (!racing) { setRacing(true); freshCar(20); } cancelLaps(laps); lapResult = null; },      // (Race: from Simulation it starts afresh behind the line)
-  lap() { setRacing(false); freshCar(0); startLaps(laps); lapGo = 0; },             // on the line itself: 3, 2, 1
+  play() { if (!racing) { racing = true; freshCar(20); } cancelLaps(laps); lapResult = null; },      // (Race: from Simulation it starts afresh behind the line)
+  lap() { setRacing(false); startRun(); },             // on the line of the run that was picked: 3, 2, 1
 };
 const pauseRows = {
   free: () => [],
   play: () => [{ label: 'Racing helper', value: () => onOff(helper), change: () => { helper = !helper; settings.set('helper', helper); setRacing(racing); }, note: helper ? 'Off drives the real car, to compare' : 'On makes the car easy to race' }],
-  lap: () => [{ label: 'Start the lap again', go: () => begin('lap'), note: laps.best != null ? `From the start line. Your best is ${fmtLap(laps.best)}` : 'From the start line' }],
+  lap: () => [{ label: 'Start again', go: () => begin('lap'), now: justDone > 0, note: `${run.id === 'lap' ? 'The lap' : run.title} from its start line, at once${laps.best != null ? `. Your best is ${fmtLap(laps.best)}` : ''}` },
+    { label: 'Another run', page: 'runs', note: 'The whole lap, City, River or Mountain' }],
 };
 function begin(id = mode) { mode = id; settings.set('mode', id); menu.drive(); startMode[id](); }
-const chooseMode = (id) => { if (!menu.fronts) return begin(id); mode = id; menu.to('garage'); };
+const chooseMode = (id) => { if (id === 'lap') { if (menu.fronts) mode = id; return menu.to('runs'); } if (!menu.fronts) return begin(id); mode = id; menu.to('garage'); };      // (Time lap asks which run first)
 function toTitle() { setRacing(false); freshCar(20); menu.start(); }
 // after the garage loaded the game anew it opens there again (kept for this tab only)
 const BACK_KEY = 'peregrine.back';
-function comeBack() { try { const m = sessionStorage.getItem(BACK_KEY); sessionStorage.removeItem(BACK_KEY); if (m && modeOf(m).id === m) { mode = m; return [...pathOf(m), 'garage']; } } catch (e) { /* storage blocked: the title, then */ } return []; }
+function comeBack() { try { const m = sessionStorage.getItem(BACK_KEY); sessionStorage.removeItem(BACK_KEY); if (m && modeOf(m).id === m) { mode = m; return [...pathOf(m), ...(m === 'lap' ? ['runs'] : []), 'garage']; } } catch (e) { /* storage blocked: the title, then */ } return []; }
 const ART = {}, artOf = (k) => (ART[k] ??= k === 'car' ? carArt(garage.car.side) : k === 'flag' ? flagArt() : k === 'road' || k === 'lap' ? roadArt(track.points, START_FINISH_AT, { lap: k === 'lap' }) : ''), card = (m, more = {}) => ({ label: m.title, line: m.line, art: artOf(m.art), off: m.off, tag: m.tag, ...more });
 const figuresOf = (id) => { const s = (setups[CAR.id] || []).find((x) => x.id === id); return (known[id] ??= figures(s ? applySetup(CAR.stock, s.setup) : CAR.stock)); };
 function leaveGarage() {
@@ -836,33 +873,40 @@ function leaveGarage() {
   const q = new URLSearchParams(location.search); for (const k of ['car', 'setup', 'world']) q.delete(k); if (!keepPick(garage.pick)) for (const k of ['car', 'setup', 'world']) q.set(k, garage.pick[k]);
   const to = q.toString() ? '?' + q : ''; if (to === location.search) location.reload(); else location.search = to;
 }
-menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, best: () => (laps.best != null ? fmtLap(laps.best) : ''), credits: $('credits').innerHTML, cards: ['play', 'sim', 'race', 'career'],
-  titles: { pause: 'Paused', play: 'Play', sim: 'Simulation', race: 'Race', career: 'Career', settings: 'Settings', garage: 'Garage', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
+const bestLap = () => (run.id === 'lap' ? laps.best : book.best('lap'));
+// one card for each run: how long it is and what its medals ask, your best, and the medal it won in the corner
+const runCard = (r) => { const best = r.id === run.id ? laps.best : book.best(r.id), k = medalOf(r, best); return { label: r.title, line: `${r.line}${r.medals ? `. Bronze ${fmtTarget(r.medals[0])}, silver ${fmtTarget(r.medals[1])}, gold ${fmtTarget(r.medals[2])}.` : '.'}`,
+  art: ART[r.id + ' run'] ??= roadArt(track.points, Math.round(r.from), { lap: true, part: r.len < track.length - 1e-6 ? r.len : 0 }), tag: k < 0 ? '' : MEDALS[k][0].toUpperCase() + MEDALS[k].slice(1), extra: best == null ? '' : `Your best ${fmtLap(best)}`, now: r.id === run.id, go: () => { pickRun(r.id); if (menu.fronts) menu.to('garage'); else begin('lap'); } }; };
+menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, best: () => (bestLap() != null ? fmtLap(bestLap()) : ''), credits: $('credits').innerHTML, cards: ['play', 'sim', 'runs', 'race', 'career'],
+  titles: { pause: 'Paused', replays: 'Replay', play: 'Play', sim: 'Simulation', runs: 'Time lap', race: 'Race', career: 'Career', settings: 'Settings', garage: 'Garage', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
   looks: { garage: (rows, at, foot) => { const here = garage.pick.car === CAR.id, f = here ? figuresOf(garage.pick.setup) : null;
-    return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg` : '', mode: modeOf(mode).title, foot: foot() }); } },
+    return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg` : '', mode: mode === 'lap' ? (run.id === 'lap' ? 'Time lap' : `Time lap, ${run.title}`) : modeOf(mode).title, foot: foot() }); } },
   pages: {
     title: () => [
       { label: 'Play', page: 'play', big: true, now: true },
-      ...(settings.get('mode') ? [{ label: 'Quick start', value: () => `${modeOf(mode).title}, ${CAR.title}`, go: () => begin() }] : []),
+      ...(settings.get('mode') ? [{ label: 'Quick start', value: () => `${mode === 'lap' && run.id !== 'lap' ? run.title : modeOf(mode).title}, ${CAR.title}`, go: () => begin() }] : []),
       { label: 'Settings', page: 'settings' }, { label: 'Keys and controller', page: 'keys' }, { label: 'Credits', page: 'credits' }],
     play: () => GAMES.map((g) => card(g, { page: g.page })),
-    sim: () => SIM.map((m) => card(m, { now: m.id === mode, go: () => chooseMode(m.id), extra: m.id === 'lap' && laps.best != null ? `Your best ${fmtLap(laps.best)}` : '' })),
+    sim: () => SIM.map((m) => card(m, { now: m.id === mode, go: () => chooseMode(m.id), extra: m.id === 'lap' && bestLap() != null ? `Your best lap ${fmtLap(bestLap())}` : '' })),
     race: () => RACES.map((m) => card(m, { page: m.page })),
     career: () => CAREER.map((m) => card(m, { now: m.id === mode, go: () => chooseMode(m.id) })),
     pause: () => [
-      { label: 'Drive on', go: () => menu.drive(), now: true },
+      { label: 'Drive on', go: () => menu.drive(), now: !justDone },
       ...pauseRows[mode](),
       { label: 'Back on the road', go: () => { menu.drive(); pressedOnce.reset = true; }, note: 'A few metres back, on its wheels and whole' },
+      ...(show && tape.offers().length ? [{ label: 'Watch the replay', page: 'replays', note: 'Your last lap, a crash or the whole drive, filmed from the roadside' }] : []),
       { label: 'Change mode', page: racing ? 'play' : 'sim', note: `Now: ${modeOf(mode).title}` },
       { label: 'Garage', page: 'garage', note: 'The car and its setup' },
       { label: 'Photo', page: 'photo', note: 'Look round the car and save a picture' },
       { label: 'Settings', page: 'settings', note: 'Driving, camera, picture, sound and the car' }, { label: 'Keys and controller', page: 'keys' },
       { label: 'Main menu', go: toTitle, note: 'Ends this drive' }],
+    runs: () => runs.map(runCard),
+    replays: () => tape.offers().map((o) => offerWords(o, fmtLap)).map((w, i) => ({ label: w.label, value: () => w.value, note: w.note, go: () => { if (show.open(tape.offers()[i].id)) menu.to('replay'); } })),
     garage: () => garage.rows(leaveGarage, menu && menu.fronts ? { label: 'Drive' } : { label: 'Drive on' }),
     // one section for each kind of setting: what has no key any more is here (ui/keys.js)
     settings: () => [
       { label: 'Driving', page: 'driving', note: 'Gears, stability control, controller shaking' },
-      { label: 'Camera and screen', page: 'camera', note: 'Camera, lens, mini map, full screen' },
+      { label: 'Camera and screen', page: 'camera', note: 'Camera, lens, ghost car, mini map, full screen' },
       { label: 'Picture', page: 'picture', note: 'Colours, motion blur, smoothing, light shafts, quality' },
       { label: 'Sound', page: 'sound', note: 'On or off, and how loud' },
       { label: 'The car', page: 'car', note: 'Wipers, fog lamps, cabin light, windows' },
@@ -874,6 +918,7 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
     camera: () => [
       { label: 'Camera', value: () => { const n = cams.views[cams.id].note.replace('camera: ', ''); return n[0].toUpperCase() + n.slice(1); }, change: (by) => { cams.next(by); } },
       { label: 'Camera lens', value: () => (cams.lens === 'long' ? 'Long' : 'Classic'), change: () => { cams.lens = cams.lens === 'long' ? 'classic' : 'long'; } },
+      ...(ghostCar ? [{ label: 'Ghost car', value: () => onOff(ghostCar.on), change: () => { ghostCar.on = !ghostCar.on; }, note: 'Your best lap, driving with you in a timed run. It cannot be hit' }] : []),
       { label: 'Mini map', value: () => onOff(miniMap && miniMap.on), change: () => { if (miniMap) miniMap.toggle(); } },
       { label: 'Full screen', value: () => onOff(gameMode), change: () => { settings.set('full', !gameMode); setFull(!gameMode); }, note: fullNo ? 'The browser did not allow it. Try with the mouse or the Enter key' : 'Turned on here, it is on again next time' }],
     picture: () => [
@@ -886,7 +931,8 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
       { label: 'Frame limit', value: () => (limit === 'auto' ? `Auto (${pacer.st.fps || 'none'})` : limit === 'off' ? 'Off' : limit), change: (by) => { limit = cycle(['auto', '30', '60', 'off'], limit, by); pacer.set(limitOf(limit)); }, note: '30 leaves a small computer time for everything else' }],
     sound: () => [
       { label: 'Sound', value: () => onOff(sound && !sound.muted), change: () => { if (sound) sound.mute(); } },
-      { label: 'Volume', value: () => (sound ? `${Math.round(sound.volume * 100)}%` : ''), change: (by) => { if (sound) sound.louder(by * 0.1); } }],
+      { label: 'Volume', value: () => (sound ? `${Math.round(sound.volume * 100)}%` : ''), change: (by) => { if (sound) sound.louder(by * 0.1); } },
+      { label: 'Co-driver', value: () => onOff(sound && sound.coDriver), change: () => { if (sound) sound.coDriver = !sound.coDriver; }, note: 'Calls every corner before you get there' }],
     car: () => [
       { label: 'Wipers', value: () => WIPERS[carView.cabin.wiper], change: (by) => { carView.cabin.wiper = (carView.cabin.wiper + by + 4) % 4; } },
       ...(menu.fronts ? [] : [{ label: 'Wash the windscreen', go: () => { menu.drive(); carSwitch('washer'); washFor = 0.8; }, note: 'Drives on, sprays and wipes' }]),
@@ -902,19 +948,21 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
     pause() { if (bench && bench.on) bench.toggle(); releaseAll(); still = 14; if (sound && sound.ctx) sound.ctx.suspend(); hud(true); lapHud(0, true); rumble(padNow.pad, IDLE_SHAKE, 1, false); },
     change() { still = 14; keepSettings(); },
     page(p) {
+      if (show && show.on) { if (p !== 'replay' && p !== 'photo') show.close(); else show.show(p === 'replay'); }
       if (p === 'title' && wantQ !== PICKED) { guard.choose(wantQ, START.chip); return startAgain(); }      // (from the pause it waits for the drive: on.drive)
       showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: ORBIT.first, pitch: 7, aside: 0.3, auto: ORBIT.turn, fit: { long: 2 * SPEC.bodyHalf.length + 0.2, wide: 2 * SPEC.bodyHalf.width, share: 0.46, turns: true } }) : p === 'photo' ? createOrbit() : null;
       orbitKeys.clear(); still = 14; if (post) post.cut(); if (menu.fronts && !orbit && sound && sound.ctx && !document.hidden) sound.ctx.resume();
     },
-    free(code) { if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
-    drive(was) { if (was === 'start' && settings.get('full') && !gameMode) setFull(true); orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== PICKED) { guard.choose(wantQ, START.chip); startAgain(); } },
+    free(code, repeat) { if (menu.page === 'replay') return show.key(code, repeat); if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
+    drive(was) { if (show && show.on) show.close(); if (tape) tape.cut(); if (was === 'start' && settings.get('full') && !gameMode) setFull(true); orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== PICKED) { guard.choose(wantQ, START.chip); startAgain(); } },
   } });
 addEventListener('keydown', (e) => {                // before every other listener of the page: a key the menu took goes no further
   if (!menu.driving && !gameMode && (e.ctrlKey || e.metaKey || e.altKey)) return e.stopImmediatePropagation();      // (Ctrl+R in a menu is the browser's)
   if (menu.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); if (sound && !sound.ctx) sound.wake(); }      // (the first key may start the sound: browsers allow none before it)
 }, true);
-document.addEventListener('visibilitychange', () => { if (document.hidden && menu.driving && !(bench && bench.on)) menu.open(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && menu.driving && !(bench && bench.on)) menu.open(); if (document.hidden && show && show.playing) show.play(false); });
 addEventListener('resize', () => { still = 14; });
+$('laps').addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.again') && menu.driving) { e.target.blur(); begin('lap'); } });      // ('start again' under a result, for the mouse)
 function pausedFrame(dt) {                          // time stands still: the last picture stays, drawn again only when something on it changed
   if (sound && sound.ctx && sound.ctx.state === 'running') sound.ctx.suspend();
   acc = 0; if (orbit) return orbitFrame(dt);
@@ -1002,6 +1050,15 @@ function frame(now) {
   workWas = performance.now() - t;
 }
 let last = performance.now(), acc = 0, shotFrames = 0, fxHit = 0, fxSolid = 0, fxInput = null, fxLaunch = false;
+// one step of the physics, and what looks and sounds go by afterwards
+function driveStep(input) {
+  trackStep(track, car, input, PHYSICS_DT, trackState);
+  stepWatch(crashWatch, car, trackState, PHYSICS_DT); if (damage) damage.step(PHYSICS_DT);
+  if (sound) sound.step(PHYSICS_DT);
+  frameHit = Math.max(frameHit, trackState.hitWall || 0, trackState.hitSolid || 0);
+  shakeHit = Math.max(shakeHit, trackState.hitWall || 0, trackState.hitSolid || 0);
+  fxHit = Math.max(fxHit, trackState.hitWall || 0); fxSolid = Math.max(fxSolid, trackState.hitSolid || 0);
+}
 function oneFrame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   if (!VIEW) countFrame(now, now - last);
@@ -1028,7 +1085,10 @@ function oneFrame(now) {
     return;
   }
   padNow = pad.read();
-  const wasDriving = menu.driving; menu.usePad(padNow.on); menu.padStep(padNow, dt);
+  const wasDriving = menu.driving; menu.usePad(padNow.on);
+  if (show && show.on && menu.page === 'replay') { show.usePad(padNow.on); for (const b of padNow.pressed) show.pad(b); padNow.pressed = padNow.pressed.filter((b) => b === 1 || b === 9); }      // (its own buttons; B and the menu button lead out, as everywhere)
+  menu.padStep(padNow, dt);
+  if (show && show.on && menu.page === 'replay') { watchFrame(dt, now); requestAnimationFrame(frame); return; }
   if (menu.paused || (orbit && !menu.driving)) { pausedFrame(dt); requestAnimationFrame(frame); return; }
   if (padNow.lost && menu.driving) menu.open();                                          // the controller went away: wait for the player
   if (wasDriving && menu.driving) for (const b of padNow.pressed) { if (PAD_KEYS[b]) press(PAD_KEYS[b]); else if (PAD_SWITCHES[b]) carSwitch(PAD_SWITCHES[b]); }  // a button does what its key does, or works a switch of the car
@@ -1042,31 +1102,35 @@ function oneFrame(now) {
   if (bench && bench.drive(dt)) acc = 0;        // the benchmark lap: the car on rails, no physics
   while (acc >= PHYSICS_DT) {
     capture(car, poseA);                        // the step before the newest one
+    if (tape) tape.step(input, holding(laps));
     if (holding(laps)) {                        // 3, 2, 1: the car stays on the line (no physics step)
       // held at the line the engine revs freely with the throttle, as in neutral (physics.js' own free-rev), and bounces
       // off the limiter at the redline (RESEARCH-donuts-and-launch.md: the WRX "slams into the 6100-rpm limiter")
       const hot = revHeld(car, SPEC, input.throttle, PHYSICS_DT);
       if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'go') {
-        lapGo = 1;
+        if (tape) tape.note('go');
+        lapGo = 1; record(runTape, car);
         if (hot) fxLaunch = true;               // a high-rev launch: the tyres chirp and puff (carfx.js)
       }
       acc -= PHYSICS_DT; continue;
     }
-    trackStep(track, car, input, PHYSICS_DT, trackState);
-    stepWatch(crashWatch, car, trackState, PHYSICS_DT); if (damage) damage.step(PHYSICS_DT);
-    if (sound) sound.step(PHYSICS_DT);
-    frameHit = Math.max(frameHit, trackState.hitWall || 0, trackState.hitSolid || 0);
-    shakeHit = Math.max(shakeHit, trackState.hitWall || 0, trackState.hitSolid || 0);
-    fxHit = Math.max(fxHit, trackState.hitWall || 0); fxSolid = Math.max(fxSolid, trackState.hitSolid || 0);
+    driveStep(input); if (tape) tape.after();
+    if (laps.running) record(runTape, car);
     if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'lap') lapDone();
     input = { ...input, shiftUp: false, shiftDown: false }; // presses count once
     acc -= PHYSICS_DT;
   }
-  if (car.race && car.race.shown) fxInput = car.race.shown;     // (what the pedals really do, the helper's part with it: lamps, sound, feet)
-  blend(poseA, capture(car, poseB), acc / PHYSICS_DT, pose);   // the car at this frame's exact moment
+  drivePicture(dt, now, acc / PHYSICS_DT);
+  if (bench) bench.frameEnd();
+  requestAnimationFrame(frame);
+}
+// the picture and the sound of the drive after its steps; part: how much of the next one is over
+function drivePicture(dt, now, part) {
+  const quiet = !menu.driving; if (car.race && car.race.shown) fxInput = car.race.shown;      // (Race: what the pedals really do, the helper's part with it: lamps, sound, feet)
+  blend(poseA, capture(car, poseB), part, pose);   // the car at this frame's exact moment
   if (damage) damage.place(dt, pose);
   placeModel(dt); if (damage) damage.frame(dt, camera.position);
-  moveCamera(dt);
+  moveCamera(dt); drawGhost(dt, !menu.driving);
   carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: cams.inside, shade: shadeNow, screen: carFx.screen });
   if (veg) { track.solids.ahead(pose.x, pose.y); veg.update(camera.position.x, -camera.position.z, false, camera); }
   TREE_WIND.pgWindT.value = now / 1000;
@@ -1078,17 +1142,43 @@ function oneFrame(now) {
   if (props) props.update(dt, pose, camera);
   if (water) water.update(now / 1000, camera.position);
   updateEffects(dt);
-  if (sound) sound.frame(fxInput, dt);
-  shake(dt);
+  if (sound && !(show && show.on && !show.playing)) sound.frame(fxInput, dt);
+  if (!show || !show.on) shake(dt);
   light.update(camera); if (clouds) clouds.update(camera, now / 1000);
   postNote.t -= dt;
-  hud(!menu.driving);
-  lapHud(dt, !menu.driving);
-  if (miniMap) miniMap.draw(car, trackState.loc.s, dt);
+  hud(quiet);
+  lapHud(dt, quiet);
+  if (miniMap && !quiet) miniMap.draw(car, trackState.loc.s, dt, { ghost: ghostCar && ghostCar.seen ? ghostCar.at : null, finish: laps.mode && !laps.loop ? (run.from + run.len) % track.length : null });
   drawFrame();
-  if (bench) bench.frameEnd();
-  requestAnimationFrame(frame);
 }
+// ---------- the replay (replay.js the tape, replaycam.js the cameras, replayshow.js the film and its bar): a page of the pause menu, in every mode ----------
+function watchFrame(dt, now) {
+  if (menu.page !== 'replay') return; const f = show.frame(dt); fxInput = show.player.input;
+  if (sound && sound.ctx && !document.hidden) { if (show.playing && sound.ctx.state === 'suspended') sound.ctx.resume(); else if (!show.playing && sound.ctx.state === 'running') sound.ctx.suspend(); }
+  if (f.draw) drivePicture(Math.max(f.dt, 1e-4), now, f.acc);
+}
+show = SHOT ? null : createShow({ tape, crew: createCrew({ track, heightAt }), el: $('replay'), game: {
+  before() { capture(car, poseA); },
+  step(input, countdown, unseen) { if (countdown) revHeld(car, SPEC, input.throttle, PHYSICS_DT); else if (unseen) { trackStep(track, car, input, PHYSICS_DT, trackState); stepWatch(crashWatch, car, trackState, PHYSICS_DT); } else driveStep(input); },
+  event(e) { if (e.kind === 'pot') { if (props) props.back(e.id); else track.props.restore(e.id); } else if (!damage) return; else if (e.kind === 'repair') damage.repair(); else if (e.kind === 'hit' || e.kind === 'rub') damage.now(e); },
+  damage(hits, n) { if (damage) damage.setTo(hits, n); },
+  // the car is somewhere else: the camera cuts, no tyre mark is drawn across the gap; far: the player jumped, so the road is clean again and the smoke is gone
+  jumped(far) {
+    capture(car, poseA); capture(car, poseB); capture(car, pose); cams.snap(pose); placeModel(1); if (post) post.cut(); frameHit = shakeHit = fxHit = fxSolid = 0; if (marks) for (let k = 0; k < 4; k++) marks.break(k); carFx.lastMark.fill(null);
+    if (!far) return; if (marks) marks.put(null); if (parts) for (const L of [parts.core.soft, parts.core.bright, parts.core.bits]) L.p.length = 0; if (props) props.sync();
+  },
+  keep() {
+    const was = { marks: marks && marks.take(), bent: damage && damage.bent.slice(), broken: props && props.broken, body: { ...carFx.body }, tread: carFx.tread.slice(), disc: carFx.disc.slice(), wet: carFx.wet.slice(), n: tape.n };
+    if (damage) damage.watching = true; if (props) props.hold = true;
+    return () => {
+      if (damage) { damage.watching = false; damage.setTo(was.bent, was.n); } if (props) { props.sync(was.broken); props.hold = false; } if (marks) { marks.put(was.marks); for (let k = 0; k < 4; k++) marks.break(k); }
+      Object.assign(carFx.body, was.body); for (const k of ['tread', 'disc', 'wet']) carFx[k].splice(0, 4, ...was[k]); if (parts) for (const L of [parts.core.soft, parts.core.bright, parts.core.bits]) L.p.length = 0;
+      capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0; cams.snap(pose); frameHit = shakeHit = fxHit = fxSolid = 0; placeModel(1); if (damage) damage.finish(); if (veg) veg.update(pose.x, pose.y, true); drivePicture(1e-4, last, 0); if (post) post.cut(); still = 14;
+    };
+  },
+  sound(on) { if (!sound || !sound.ctx) return; if (on) sound.ctx.resume(); else sound.ctx.suspend(); }, photo() { menu.to('photo'); }, leave() { menu.back(); },
+} });
+window.__show = show; window.__tape = tape;
 // the benchmark lap (bench.js): from the menu (Settings, Checks), or ?bench=1 to start it with the page
 bench = SHOT || !post ? null : createBench({ renderer, scene, post, ssao, reflections, clouds, points: track.points, length: track.length,
   place(q, speed) {
@@ -1109,7 +1199,7 @@ if (renderer.compileAsync) await compileFor(scene);
 requestAnimationFrame(frame);
 
 // for testing from the console / a headless browser
-window.__race = () => ({ racing, helper, on: !!car.race }); window.__car = car; window.__trackPoints = track.points;
+window.__car = car; window.__trackPoints = track.points;
 window.__track = trackState;
 window.__light = light; window.__renderer = renderer;
 window.__miniMap = miniMap;
