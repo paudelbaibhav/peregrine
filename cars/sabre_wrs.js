@@ -121,6 +121,7 @@ export const SABRE_WRS = {
 
 // How the car is shown: the model and the few measures the effects need to sit right on it, all in the model's own metres (x forward,
 // y up, z to the right, 0 halfway between the axles on the ground). The names of its parts are the game's own: tools/car_sabre2/README.md.
+export { DAMAGE } from './sabre_damage.js';        // what a crash does to it: its parts and how much they take (DAMAGE_NOTES.md)
 export const LOOK = {
   model: './sabre_wrs_v2.glb',
   driver: './driver/',                           // who sits in it, made for this cabin (driver/README.md); leave it out: an empty seat

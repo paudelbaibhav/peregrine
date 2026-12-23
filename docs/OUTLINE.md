@@ -52,7 +52,7 @@ everything up to the combined crash and effects build).
 ### Crashes and reset
 - **Crash physics:** corner hits that spin the car, tip-overs and rolls from tripped hits, real wall friction.
 - **Reset:** R puts the car 10 m back, drive at once, 2 s see-through ghost.
-- **Punishment:** time only, no damage.
+- **Punishment:** time only. Crash damage is for the eyes: dents, broken glass, lost parts where the car was hit, whole again with R (`DAMAGE_NOTES.md`); it drives as before.
 ### HUD
 - Since Dec 22 a round meter in the corner (none in first person, where the car's own are), the mini map (N), curve signs; the frame rate and what the car is doing in words only on 0.
 - Start screen (any key drives), pause and settings on Esc, everything remembered, a controller with shaking, the arrows as well as W A S D (`ui/`).
