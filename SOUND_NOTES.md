@@ -3,8 +3,8 @@
 Susheel's ask (call, Dec 22): the Sabre's own sound, "not any other car", throttle and all; the sound of the world (birds as they
 fly, forest, wind, mountain, and places with none); and the sound of the car meeting it (each ground, drifting, crashes).
 
-**No recording ships.** Every sound is worked out while you drive, by code in the browser's audio thread. Nothing to download, nothing
-that can be heard repeating, no licence to keep, and the throttle answers at once. U: off / on. - and =: volume. ?sound=off leaves it out.
+**Only the crash is recorded** (section 3b; 5 MB in `files/crash/`, all CC0). Every other sound is worked out while you drive, by code in the browser's audio thread: nothing
+that can be heard repeating, and the throttle answers at once. U: off / on. - and =: volume. ?sound=off leaves it out.
 Browsers allow no sound before the first key or click: that key turns the starter.
 
 **The car leads** (Susheel, first drive, Dec 23: "I can't even hear car sound", "every sound are loud", "everywhere on map"). The engine is 12 dB or more over
@@ -24,7 +24,7 @@ tyres, air and world together while it pulls, 6 at idle and off the gas. World s
 | `controls.js` | horn, signal relay, stalks, switches, wipers, handbrake; `readControls` is the one place that knows the cabin's names |
 | `mixer.js` | outside and inside, echo and street, limiter, `MIX` (how loud each part is) |
 | `signals.js` | the car and the place turned into the numbers above. Tyres from `vfxsignals.js`, wind from `wind.js`. Never writes back |
-| `tape.js`, `files/` | real recordings, when there are any (section 6) |
+| `tape.js`, `files/` | the crash's recordings (section 3b), and others when there are any (section 6) |
 | `worklet.js`, `sound.js` | the browser side |
 
 `main.js` only makes it, calls `sound.step` after each physics step and `sound.frame` once a picture.
@@ -69,7 +69,17 @@ muffler, tailpipe; air rushing in through the airbox; the block; the turbo.
 - Quiet: the summit has few calls and only wind, and now and then everything goes still for 10 to 20 s.
 - Echo: each side of the road sends sound back by what stands there and how far off (`EDGE_SOUND`).
 
-## 3b. Crashes (built anew Dec 23, after the second complaint: "crash sound are not good")
+## 3b. Crashes: real recordings (Dec 23, "can't you get a normal crash sound ... like game crash sound")
+**What plays:** `Takes` in `crash.js`, 29 files in `files/crash/`, listed in `files/list.json`, loaded at the first key or click. A bump plays a light one, a good knock a middle one, a hard crash a
+long one with crunch and glass; four takes each, never the same twice running, each time a little higher or lower, and louder the harder the hit (`real`). Over it: a rail's rattle, wood breaking or stones, by
+what was hit. When the damage breaks a pane or a lamp, or a part lands on the road, that is a recording too (`broke`), kept under the big one and no more than a few at once.
+- **Changing them:** `TAKE` is how loud each set is, `REAL` all of them together. `tools/sound/make_crash.py` mixes the files out of the source recordings; `files/crash/SOURCES.md` has every source, author and page. To swap one,
+  put another wav under the same name.
+- **Sources:** among them a real car hitting a real car (from beside it and from inside), a school bus being crushed, and the layered crash that many games use. All CC0, each read on its own page.
+- **If they can't be loaded** the made crash below plays instead. It is also still what pots, baskets, crates and the scraping are.
+- Checks: 536 to 538, and 492 at the game's own mix. `game_crash.mjs` loads them the way the browser does and writes what the player hears.
+
+### The made crash underneath (built Dec 23, after the second complaint: "crash sound are not good")
 **What was wrong**, found by playing the whole game's crashes (`game_crash.mjs`) to a trained sound classifier (`ear.py`): it heard "music, drum machine, xylophone", a roll was "toilet flush" and scraping
 "waterfall". The reasons, each seen in the pictures of the sound:
 - One small set of tones was struck again and again (blows, glass and falling bits): that is an instrument. A tone sliding from 370 to 125 Hz lay under it: a drum machine's drum.
@@ -96,11 +106,11 @@ Every splinter, crumb and bit has its own pitch. How long and how much: from the
 - **Scraping** catches and lets go, by what it is on (`RUB`): brick joints and a groan, a rail's bolts and a screech, stones, planks, the road.
 - From the seat it is deeper and closer. The street throws it back.
 - `LEVEL` in `crash.js` is the mix of the crash's own parts, set by trying some 400 mixes on the classifier, for "smash, breaking, crushing" and against "drum, gunshot, explosion, music". After: "shatter, breaking, glass,
-  crushing"; the hardest head-on ones still score as "gunshot" too. It is no person: **only a drive with the sound on tells whether it is right.** No real recording could be reached from here to hold it against.
+  crushing"; the hardest head-on ones still score as "gunshot" too. It is no person: **only a drive with the sound on tells whether it is right.**
 - Costs the audio thread what it did before (`cost.mjs`).
 
 ## 4. Checking without ears
-`node test/sound.mjs` (377 to 400, 406 to 413, 488) and `node test/soundmix.mjs` (489 to 493 and 530 to 535: what leads, at the game's own mix, and the crashes). `node --expose-gc tools/sound/game_crash.mjs out [seat]` crashes the whole real game nine ways and writes what the player hears; `tools/sound/ear.py` says what it sounds like to a trained classifier. `node tools/sound/world.mjs out.wav [city market jungle river mill plane summit goats farm temple]` drives
+`node test/sound.mjs` (377 to 400, 406 to 413, 488) and `node test/soundmix.mjs` (489 to 493 and 530 to 538: what leads, at the game's own mix, and the crashes). `node --expose-gc tools/sound/game_crash.mjs out [seat]` crashes the whole real game nine ways and writes what the player hears; `tools/sound/ear.py` says what it sounds like to a trained classifier. `node tools/sound/world.mjs out.wav [city market jungle river mill plane summit goats farm temple]` drives
 past each place with the engine low, with the real land and the living world. `node tools/sound/render_drive.mjs out.wav launch` writes a drive as a sound file (scenes in `scenes.mjs`: launch,
 limiter, city, alley, gravel, ford, drift, wall, rail, summit, tour, lap; then `inside`, `rumble`). Look at it as a picture:
 `ffmpeg -i out.wav -lavfi showspectrumpic=s=900x300 out.png`. That picture found most faults: a steady bright line is a note that shouldn't be there.
@@ -114,9 +124,9 @@ limiter, city, alley, gravel, ford, drift, wall, rail, summit, tour, lap; then `
   A new kind of thing needs a line there, its reach in `REACH`, and a sound of that name in `life.js` (`BEDS`, `block`, `sample`).
   Road edges get their echo and crash sound in `EDGE_SOUND`, birds their place in `HABITAT`. Then case 407 finds what starts too suddenly.
 
-## 6. Real recordings (Susheel downloads; the cloud machine can't reach these sites)
+## 6. Real recordings of places and roads (none yet; to be downloaded by hand)
 Put a file in `sound/files/` and a line in `list.json`: `[{ "slot": "forest", "file": "forest.ogg", "gain": 1 }]`. Slots: city, forest, river, fall,
-mountain, asphalt, gravel, crash. It plays under the made sound, in its place only, from random spots that fade into each other.
+mountain, asphalt, gravel. It plays under the made sound, in its place only, from random spots that fade into each other.
 Trim, level and save as Ogg first (a minute is about 1 MB; the whole download must stay under 350 MB).
 All CC0 on their own pages (read Dec 22): any use, no credit needed. Freesound needs a free account to download.
 
@@ -128,7 +138,6 @@ All CC0 on their own pages (read Dec 22): any use, no credit needed. Freesound n
 | city | "Town Ambience during the day", 1:57 | freesound.org/people/serøutōnin--deprivəd/sounds/882906 |
 | gravel | "Driving a Truck in Gravel", nvisiblesound, 1:58 | freesound.org/people/nvisiblesound/sounds/571437 |
 | asphalt | "Car rolling on asphalt", orlandorizo, 1:29 | freesound.org/people/orlandorizo/sounds/591079 |
-| crash | "Car Crash", squareal, 4 s | freesound.org/people/squareal/sounds/237375 |
 
 The engine: no free recording of the right car was found. "WRX - Exhaust sounds" (ulose2piranha, CC0, 35 s, freesound 273334) is a 2003 car with
 the old engine and another exhaust; the Sonniss "Subaru Impreza WRX" library costs 119 USD and is an Impreza too. Both would make it another car.

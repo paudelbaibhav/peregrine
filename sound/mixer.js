@@ -47,7 +47,7 @@ export class SoundCore {
     this.lim = 1; this.k = BLOCK; this.quiet = { engine: 1, road: 1 };      // (quiet: only for listening to the world by itself, tools/sound)
   }
   // a crash from the seat: it comes through the car you sit in, so deep and close, the cabin booming with it; only the small bits outside go dull
-  cabX(c, x) { const F = this.hitF[c]; return F.lp.lp(x) * 0.95 + F.boom.bp(x) * 0.75 + x * 0.28; }
+  cabX(c, x) { const F = this.hitF[c]; return F.lp.lp(x) * 0.95 + F.boom.bp(x) * 0.75 + x * 0.42; }
   // what the game sends, once a frame
   set(p) {
     const s = this.s;
@@ -58,8 +58,9 @@ export class SoundCore {
     if (e.type === 'start') this.engine.start();
     else if (e.type === 'stop') this.engine.stop();
     else if (e.type === 'running') { this.engine.state = 2; this.engine.rpm = this.s.rpm; }
-    else if (e.type === 'hit') { this.hits.add(e.kind, e.power, e.pan, e); if (e.power > 0.35 && !/pot|basket|wood/.test(e.kind)) for (const t of this.tapes) t.strike(Math.min(1, e.power)); }
+    else if (e.type === 'hit') { this.hits.add(e.kind, e.power, e.pan, e); }
     else if (e.type === 'broke') this.hits.broke(e.what, e);
+    else if (e.type === 'tape' && e.slot === 'crash') this.hits.takes.load(e.as, e.data[0], e.data[1], e.rate);
     else if (e.type === 'tape') this.tapes.push(new Tape(this.sr, e));
     else if (e.type === 'splash') this.ground.splash(e.power);
     else if (e.type === 'thump') this.ground.kick(e.power);
@@ -100,7 +101,7 @@ export class SoundCore {
       this.k++;
       E.sample(); G.sample(); H.sample(); N.sample(); F.sample(); C.sample();
       let tl = 0, tr = 0, gl = 0, gr = 0;                          // recordings: of the world, and of the car on the ground
-      for (const t of this.tapes) { t.sample(); if (t.slot === 'asphalt' || t.slot === 'gravel' || t.once) { gl += t.left; gr += t.right; } else { tl += t.left; tr += t.right; } }
+      for (const t of this.tapes) { t.sample(); if (t.slot === 'asphalt' || t.slot === 'gravel') { gl += t.left; gr += t.right; } else { tl += t.left; tr += t.right; } }
       const i = this.inside.next(), o = 1 - i;
       // the car's own voice
       let ex = this.soft[1].lp(this.soft[0].lp(E.exhaust)), inn = E.intake, me = E.mech, tu = E.turbo;
@@ -131,7 +132,7 @@ export class SoundCore {
       // and a street or a wood keeps a little of it in the air
       const rg = this.rg.next(); let rl = 0, rr = 0;
       if (rg > 0.002) {
-        let x = this.roomHp.hp(car - ty * D.tyres * Q.road + (hitL + hitR) * 3.2) * 0.22; const a = this.room; let s = 0;
+        let x = this.roomHp.hp(car - ty * D.tyres * Q.road + (hitL + hitR) * 1.8) * 0.22; const a = this.room; let s = 0;
         for (const f of this.fuzz) { const z = f.D.read(f.d), v = x - 0.62 * z; f.D.push(v); x = z + 0.62 * v; }
         for (let k = 0; k < 8; k++) s += a[k].y;
         s *= 0.25;

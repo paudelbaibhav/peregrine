@@ -1,6 +1,6 @@
 // The game's sound, browser side: starts it at the first key or click (browsers allow no sound before that), sends the
-// audio thread what the car and the world are doing once a frame, and keeps the volume. Nothing is downloaded but this
-// code: every sound is made while you drive (SOUND_NOTES.md). A car's own voice is its file's `sound`.
+// audio thread what the car and the world are doing once a frame, and keeps the volume. Every sound is made while
+// you drive (SOUND_NOTES.md), only the crash is recorded (files/crash/). A car's own voice is its file's `sound`.
 import { makePlaces, makeHearing, hearStep, hear } from './signals.js';
 import { makeAround } from './around.js';
 
@@ -32,14 +32,15 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
       tapes();
     } catch (err) { console.warn('No sound:', err); note(`no sound: ${err.message || err}`); }
   }
-  // real recordings, if any are listed (sound/files/list.json: [{ "slot": "forest", "file": "forest.ogg", "gain": 1 }])
+  // the real recordings (sound/files/list.json): the crash's, { "slot": "crash", "as": "heavy", "file": "crash/heavy1.wav" }, and a place's, if there is one, { "slot": "forest", "file": "forest.ogg", "gain": 1 }
   async function tapes() {
     let list = []; try { const r = await fetch(new URL('./files/list.json', import.meta.url)); if (r.ok) list = await r.json(); } catch (e) { /* none */ }
-    for (const t of list) try {
+    const one = async (t) => { try {
       const r = await fetch(new URL('./files/' + t.file, import.meta.url)); if (!r.ok) throw new Error(`not found (${r.status})`);
-      const b = await ctx.decodeAudioData(await r.arrayBuffer()), data = [0, Math.min(1, b.numberOfChannels - 1)].map((c) => b.getChannelData(c).slice());
-      if (node) node.port.postMessage({ events: [{ type: 'tape', slot: t.slot, gain: t.gain ?? 1, rate: b.sampleRate, data }] }, data.map((d) => d.buffer));
-    } catch (e) { console.warn(`sound file ${t.file}:`, e.message || e); }   // (the made sound carries on without it)
+      const b = await ctx.decodeAudioData(await r.arrayBuffer()), data = Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => b.getChannelData(c).slice());
+      if (node) node.port.postMessage({ events: [{ type: 'tape', slot: t.slot, as: t.as, gain: t.gain ?? 1, rate: b.sampleRate, data }] }, data.map((d) => d.buffer));
+    } catch (e) { console.warn(`sound file ${t.file}:`, e.message || e); } };   // (the made sound carries on without it)
+    await Promise.all(list.map(one));
   }
   for (const e of ['keydown', 'pointerdown', 'touchstart']) addEventListener(e, begin, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });

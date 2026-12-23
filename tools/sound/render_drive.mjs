@@ -11,13 +11,14 @@ import { makeAround } from '../../sound/around.js';
 import { makePlaces, makeHearing, hearStep, hear } from '../../sound/signals.js';
 import { robotLap, DT } from '../../test/robot.mjs';
 import { wav, rms, peak, dB } from './measure.mjs';
+import { withTakes } from './takes.mjs';
 
 export const SR = 48000;
 // records a drive: feed step() after every physics step (240 Hz); a picture every 4th, as at 60 fps
 export function recorder({ spec = SABRE_WRS, inside = 0, rumble = false, track, land = {}, seed = 0, log = null }) {
   const way = makeWaterway(track), places = makePlaces(track, way), around = makeAround(track, way, land), ears = makeHearing(spec), voice = { ...voiceOf(spec), seed };
   if (rumble) voice.cylinders.forEach((c, i) => { c.pipe = voice.rumble[i]; });
-  const core = new SoundCore(SR, voice), L = [], R = [], n = SR / 60; let k = 0, started = false;
+  const core = withTakes(new SoundCore(SR, voice)), L = [], R = [], n = SR / 60; let k = 0, started = false;
   const r = { core, ears, inside, cam: null, extra: {}, L, R,
     step(car, st, input) {
       hearStep(ears, car, st, DT);
