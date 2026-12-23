@@ -220,6 +220,9 @@ change the rule instead of adding to it, so this page stays short enough to read
 - **Dec 23, the driver's hands at full lock** (`driver.js` `grip()`, `8e5e3d1`). Reuse: `test/driver.mjs` measures the real mesh (wrist bend, arm length, shoulder pull, cloth stretch) at slow,
   quick and held steering and at 30 to 144 frames. Lesson: "the hand reaches the rim" passed while the wrist folded 79 degrees and the sleeve stretched five times; test how a body bends, not
   only where it touches. Cost: none. Not driven by Susheel yet.
+- **Dec 23, the crash recorded** (`Takes` in `sound/crash.js`, `184f705`). Susheel heard the made crash and asked for "a normal crash sound ... like game crash sound": 29 takes mixed from CC0 recordings
+  (`tools/sound/make_crash.py`, sources in `sound/files/crash/SOURCES.md`), light, middle and hard, never the same twice running; the made crash plays if they can't load. Lesson: when the player
+  asks for what games sound like, a recording beats a better model. Cost: 5 MB of download, loaded at the first key. Only their ears can pass it.
 - **Dec 23, the crash sound built anew** (`sound/crash.js`, `0b650ff`). Reuse: `tools/sound/game_crash.mjs` records the whole game's crashes; `tools/sound/ear.py`, a public sound
   classifier, says what a sound is heard as (the old crash was "drum machine"). Lesson: a few tones struck again and again make an instrument, and a crash peaks after its first sample;
   give the sound what broke, not only the speed. The drawn car now reaches the wall with its folded nose. Cost: the audio thread as before. Only Susheel's ears can pass it.

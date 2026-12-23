@@ -15,7 +15,7 @@ The repository is public, so anyone can read it; to push, the new account needs 
 ## 2. What it is, and which branch is which
 
 A car, the **Sabre WRS**, on a 4,450 m loop near Bhaktapur in Nepal, late November, 2:15 in the afternoon: brick city, gate and market, jungle, a river to drive through, a climb, a summit with the
-Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no build step, no install to play**; own physics at 240 steps a second; all sound made in code.
+Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no build step, no install to play**; own physics at 240 steps a second; all sound made in code but the crash, which is recorded (CC0, `sound/files/crash/SOURCES.md`).
 
 | Branch | What it holds |
 |---|---|
@@ -101,7 +101,7 @@ All of `UPGRADE_MAP.md` section 2, and these, each from a fault Susheel met whil
 | Four wipers instead of two | a picture from the seat and from the front, wipers at rest and moving |
 | World sounds drowned the car | `node test/soundmix.mjs` and `node tools/sound/layers.mjs`: the engine 12 dB over the rest while pulling. Judge the whole mix, not each sound |
 | A crash rubbed but didn't bang | `node tools/sound/crash.mjs`: one clear bang, louder with the hit |
-| A crash sounded like a drum machine (Dec 23) | `node test/soundmix.mjs` (530 to 535), then `node --expose-gc tools/sound/game_crash.mjs out` and listen through laptop speakers. Only ears decide |
+| A crash sounded like a drum machine, then not like a game's (Dec 23) | `node test/soundmix.mjs` (530 to 538), then `node --expose-gc tools/sound/game_crash.mjs out` and listen through laptop speakers. Only ears decide |
 | Arms stretched and wrists folded at full lock (Dec 23) | `node test/driver.mjs`, and a picture from the seat at full lock both ways and held there |
 | Thin walls that looked new | `node test/citywalls.mjs`, and look at every small filler piece beside the houses |
 | The paint's reflection moved in steps | `node test/carworld.mjs`: it moves in every frame |
@@ -111,7 +111,7 @@ All of `UPGRADE_MAP.md` section 2, and these, each from a fault Susheel met whil
 ## 7. What is open
 
 **Version 1 is locked (December 23).** It is the branch `claude/project-thread-mqncxt` as pushed that day, its last commit named "Version 1 locked": the game of `60c184d`, crash damage (`f404f8f`),
-the crash sound (CRASHSOUND) and the driver's hands at full lock (`8e5e3d1`), joined with no clashes. Susheel drove the whole map that day and closed the version from their side.
+the recorded crash sound (`184f705`) and the driver's hands at full lock (`8e5e3d1`), joined with no clashes. Susheel drove the whole map that day and closed the version from their side.
 A change to what plays now starts a new version on a branch of its own.
 
 **Checked on the joined game, December 23**, one after the other on the cloud machine, every one passed:
@@ -121,9 +121,10 @@ A change to what plays now starts a new version on a branch of its own.
 - `crash.mjs` Low, Medium, Ultra: the worst frame in a hit 12.4 ms (limit 13), R makes the car whole, no memory kept.
 - `measure.mjs high lap` (chase view, every 80 m): at most 1,167 draws (metre 2,240) and 8.7 M triangles (metre 1,040, jungle); 1,180 MB of textures, 333.5 MB to download, 100 shaders.
 - `tools/sound/layers.mjs`: the engine 15 dB or more over tyres, air and world while pulling. `tools/sound/crash.mjs`: one bang, louder with the hit.
+- After the recorded crash was joined: `test/soundmix.mjs` 14, `test/sound.mjs` 33, `test/damage.mjs` 27, `crash.mjs` Ultra (worst frame 6.4 ms), `play.mjs` High 26 of 26, and both cars' whole suites again: Sabre 662 of 662, MX-5 657 of 657. The recordings add 5 MB to the download.
 
 **Only a drive on Susheel's laptop can show:** frames a second (no measured lap has ever come back: key L, then paste the text), a controller, a real Windows graphics card,
-and whether the crash sound is right: no test can judge it, and it was rebuilt twice on December 23 at their word ("crash sound are not good", "like game crash sound").
+and whether the crash sound is right: no test can judge it, and it was changed twice on December 23 at their word ("crash sound are not good", then "like game crash sound": now real CC0 recordings).
 Their drive that day was most likely on the crash branch, before the hands were joined, so the hands have not been driven yet.
 
 **Never settled:** the pond is hard to see from the climb; the car once went black at the city's end (a likely cause is guarded, never confirmed).

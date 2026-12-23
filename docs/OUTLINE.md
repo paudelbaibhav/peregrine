@@ -60,8 +60,8 @@ everything up to the combined crash and effects build).
 - 'Timed lap' in the Esc menu starts it, 3-2-1 countdown, the gap to the best lap while driving, a time for each third, a result for 5 seconds, then only the best lap, a wrong-way sign.
 
 ### Sound
-- Made while you drive, no recordings: the Sabre's engine from its own firing, five grounds, sliding, crashes by what is hit, river, wind,
-  birds, bell, echo off houses and rock; since Dec 22 also the market, farms, jungle, mill, rapids, fruit, leaves, plane and the horn. U off / on, - and = volume. [SOUND_NOTES.md](../SOUND_NOTES.md)
+- Made while you drive: the Sabre's engine from its own firing, five grounds, sliding, scraping and small things hit, river, wind,
+  birds, bell, echo off houses and rock; since Dec 22 also the market, farms, jungle, mill, rapids, fruit, leaves, plane and the horn. U off / on, - and = volume. The one recording: the crash, 29 CC0 takes by what is hit and how hard, sources in `sound/files/crash/SOURCES.md` (Dec 23). [SOUND_NOTES.md](../SOUND_NOTES.md)
 
 ## 4. Effects
 ### Car effects
