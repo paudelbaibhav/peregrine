@@ -61,8 +61,9 @@ log('along the lap:'); for (const m of memory) log('  ' + JSON.stringify(m).repl
 log('first times, in order:'); { const seen = new Set(); for (const e of events) if (e.kind !== 'shape changed' && !seen.has(e.kind + e.name + e.mat + e.doing)) { seen.add(e.kind + e.name + e.mat + e.doing); if (e.kind !== 'shape' || e.bytes > 1e5) log(`  ${e.doing} at ${e.at}: ${e.kind} ${(e.bytes / 1e6).toFixed(2)} MB ${e.mat} ${e.name} ${e.from}`); } }
 log('long frames:'); for (const f of sort.slice(-25).reverse()) log(`  ${f.ms} ms  ${f.doing} at ${f.at}, ${(f.up / 1e6).toFixed(2)} MB sent, ${events.filter((e) => e.frame === f.frame).length} things made: ${f.part}`);
 log('most sent:'); for (const f of [...played].sort((a, b) => b.up - a.up).slice(0, 15)) log(`  ${(f.up / 1e6).toFixed(2)} MB  ${f.doing} at ${f.at}, ${f.ms} ms: ${f.part}`);
-const late = events.filter((e) => e.doing !== 'switches' && (e.kind === 'shader' || e.kind === 'picture made')), big = played.filter((f) => f.up > 4e6).length;
+const late = events.filter((e) => !(e.doing === 'settings: picture' && e.bytes === 32 ** 3 * 4) && e.doing !== 'switches' && (e.kind === 'shader' || e.kind === 'picture made')), big = played.filter((f) => f.up > 4e6).length;
 const check = (what, ok, got) => { log(`${ok ? 'PASS' : 'FAIL'}  ${what}: ${got}`); if (!ok) process.exitCode = 1; };
+// (the table of another film colour, 0.13 MB, is made when the player picks that colour in the standing menu: post.js)
 check('no shader and no picture is built after the loading text', !late.length, late.length ? late.slice(0, 5).map((e) => `${e.mat} ${e.name} at ${e.at}`).join(', ') : 'none');
 check('no frame sends more than 4 MB to the graphics card (three at most, after a jump)', big <= 3, `${big}`); check('no fault is thrown', !errors.length, `${errors.length}`);
 if (OUT) fs.writeFileSync(OUT, JSON.stringify({ load, frames, events })); process.exit();
