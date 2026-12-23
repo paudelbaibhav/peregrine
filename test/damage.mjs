@@ -1,7 +1,7 @@
 // Crash damage (damage.js): how deep, where, what comes loose, and every car's own list against its own model. Run from the game folder: node test/damage.mjs
 // What it costs while driving is tools/measure/crash.mjs; what it looks like, tools/headless/crash_look.mjs. DAMAGE_NOTES.md.
 import fs from 'node:fs';
-import { createDamage, mend, takeHit, bend, fold, foldNoise, tent, hurtParts, contactOf, CRUSH, STIFF, DEEPEST } from '../damage.js';
+import { createDamage, mend, takeHit, bend, fold, foldNoise, tent, hurtParts, contactOf, shorter, createLean, touchLean, stepLean, CRUSH, STIFF, DEEPEST } from '../damage.js';
 import { CARS } from '../cars/index.js';
 import { specOf } from '../car.js';
 import { createCar } from '../physics.js';
@@ -37,6 +37,9 @@ const depth = (q, D = block()) => { const h = takeHit(D, q); return h ? h.depth 
   const most = 0.5 * MX5_ND2.mass * 14 * 14; check('no more energy goes into the metal than the car had', a && a.q.energy < most && a.q.energy > 0.6 * most, a && `${(a.q.energy / 1000).toFixed(0)} of ${(most / 1000).toFixed(0)} kJ`); }
 { const car = createCar(MX5_ND2); car.tip = { phi: Math.PI / 2, w: 0, piv: 3, onBody: true }; const q = contactOf(car, { kind: 'ground', vn: 3, energy: 5000 }); check('lying on its right side, the ground pushes at the right side', q.n[2] < -0.99 && q.energy > 0); car.tip.phi = Math.PI; const r = contactOf(car, { kind: 'ground', vn: 3, energy: 5000 }); check('and on its roof, at the roof', r.n[1] < -0.99); }
 
+{ // up to the wall: the drawn car goes on by what its nose lost while it touches, and gives it back as it rolls away
+  const D = block(), q = wall(15); const whole = shorter(D, q); takeHit(D, q); const gap = shorter(D, q), side = shorter(D, { ...q, n: [0, 0, 1] }), L = createLean(), dt = 1 / 60; touchLean(L, -1, 0, gap, 15, 0, 0); for (let i = 0; i < 4; i++) stepLean(L, 0.03, dt, -0.03 * i, 0); const near = L.x; for (let i = 0; i < 60; i++) stepLean(L, 0, dt, -0.1, 0); const stands = L.x; for (let i = 0; i < 100; i++) stepLean(L, 0.08, dt, -0.1 - 0.08 * i, 0);
+  check('a crushed nose is drawn at the wall, not a nose length before it', whole === 0 && gap > 0.3 && side < 0.02 && Math.abs(near - gap) < 0.12 && stands > 0.7 * near && Math.abs(L.x) < 0.01, `${(gap * 100).toFixed(0)} cm shorter, ${(near * 100).toFixed(0)} cm further in while it touches, ${(L.x * 100).toFixed(1)} after rolling 8 m`); }
 // ---- every car's list: its parts are in its model, and break in the right order
 for (const c of CARS) {
   const mod = await import(`../cars/${c.file}`), D = mod.DAMAGE, spec = specOf(mod); if (!D) { check(`${c.title}: has a damage list`, !mod.LOOK, 'none: it stays whole in a crash'); continue; }

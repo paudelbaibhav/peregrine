@@ -16,7 +16,8 @@ tyres, air and world together while it pulls, 6 at idle and off the gas. World s
 |---|---|
 | `kit.js` | noise, filters, delays, ringing bodies, `Turns` (whose turn it is among the world's random sounds) |
 | `engine.js` | the engine: cylinders, pipes, turbo, intake, limiter, starter, gearbox whine |
-| `ground.js` | tyres on five grounds, sliding, water, the air past the car, scraping; `Hits`: what a crash sounds like, by what it hits |
+| `ground.js` | tyres on five grounds, sliding, water, the air past the car |
+| `crash.js` | `Hits`: a crash, what breaks in it and what lands after it; `Scrape`: the body dragged along something (3b) |
 | `nature.js` | wind, trees, river, waterfall, thirteen birds, wings, temple bell, flags, the plane |
 | `life.js` | the market, people, kitchens, tea shops, farm animals, goat bells, the mill, the chorten's bell, cicadas, rapids, falling stones, leaves, fruit, what rushes past |
 | `around.js` | which of those is how near, on which side, and what just happened: read from the map's own plans and the living world |
@@ -46,8 +47,7 @@ muffler, tailpipe; air rushing in through the airbox; the block; the turbo.
 ## 3. The ground, hits and the world
 - Asphalt: a rush round 800 Hz, about 35 dB more per tenfold speed. Brick: joints 11 cm apart, uneven. Slabs: a knock each 0.8 m, front axle
   then rear. Gravel: separate stones, some on the floor of the car. Sliding: rubber sticks and slips, so it squeals on hard ground and digs on loose.
-- Hits: wall, rail (rings on), stones, trunk, ground (rolling over), pot, basket, wood. A bang, struck metal that folds, glass when it's hard, bits falling after. About
-  9 dB from 30 to 100 km/h, and the engine steps back for a moment. Scraping sounds only while the car slides along something. Hardly anything lies under 150 Hz: a laptop can't play it.
+- Hits and scraping: 3b. The engine steps back for about a second. Hardly anything lies under 150 Hz: a laptop can't play it.
 - Birds of the Kathmandu valley and Helambu: sparrow, crow, myna, bulbul, pigeon in the city; great barbet, tit, Indian cuckoo ("kafal pakyo"),
   laughingthrush in the wood; blue whistling thrush by the river; kite over the mountain. The calls' shapes are ours, not measured. Kites and crows call from birds you see; pigeons' wings clap as they go up.
 - **Everything the map has** (Susheel, Dec 22). `around.js` reads the map's own plans, so a stall or a farm that moves takes its sound along:
@@ -69,8 +69,38 @@ muffler, tailpipe; air rushing in through the airbox; the block; the turbo.
 - Quiet: the summit has few calls and only wind, and now and then everything goes still for 10 to 20 s.
 - Echo: each side of the road sends sound back by what stands there and how far off (`EDGE_SOUND`).
 
+## 3b. Crashes (built anew Dec 23, after the second complaint: "crash sound are not good")
+**What was wrong**, found by playing the whole game's crashes (`game_crash.mjs`) to a trained sound classifier (`ear.py`): it heard "music, drum machine, xylophone", a roll was "toilet flush" and scraping
+"waterfall". The reasons, each seen in the pictures of the sound:
+- One small set of tones was struck again and again (blows, glass and falling bits): that is an instrument. A tone sliding from 370 to 125 Hz lay under it: a drum machine's drum.
+- The loudest moment was the very first sample, and it fell from there. A real crash shoves the car for 60 to 130 ms while beams and sheets fold.
+- **A wooden fence that stops the car cracked like a crate**, with no car in the sound. **A car at rest on its roof banged at every step**, up to 60 times a second. A row of pots was 25 full hits.
+- The sound knew the speed, not what broke: a pane that fell out was silent, and glass was heard where none broke.
+
+**How it works now** (`crash.js`): the hit, a hard front and then the body shoved in uneven lumps; the crush, up to 2,500 snaps a second in seven bands of noise, many small and few big (crumpled sheets
+click with energies that follow 1/E [kramer]); the car's sheets, 56 tones spread evenly and new in every hit, so none is a note; the thing hit; all pressed together, as a recording of a crash is.
+Every splinter, crumb and bit has its own pitch. How long and how much: from the speed and from the metres the body gave.
+
+| Met | What you hear beside the car |
+|---|---|
+| House, rock | dead and hard, then crumbs of brick |
+| Rail | a short clang that buzzes on its bolts |
+| Stones, gabions, river edge | a knock, stones that roll on |
+| Tree | a deep knock, splinters |
+| Wooden fence that holds | planks cracking |
+| Road, rolling over | each corner as hard as it really comes down; silent at rest |
+| Pots, baskets, crates | their own clatter; the first of a row loud, the rest behind it |
+
+- **What the damage does is heard** (`cardamage.js` `heard`, `broke` in `crash.js`): a side pane into crumbs that patter down after, the windscreen cracking, lamps, a part tearing half off or away, each time it
+  meets the road and how hard, a hanging part knocking against the car, the open radiator for some seconds. With `?damage=off`, or in a test without the damage, light and heavy hits guess the glass.
+- **Scraping** catches and lets go, by what it is on (`RUB`): brick joints and a groan, a rail's bolts and a screech, stones, planks, the road.
+- From the seat it is deeper and closer. The street throws it back.
+- `LEVEL` in `crash.js` is the mix of the crash's own parts, set by trying some 400 mixes on the classifier, for "smash, breaking, crushing" and against "drum, gunshot, explosion, music". After: "shatter, breaking, glass,
+  crushing"; the hardest head-on ones still score as "gunshot" too. It is no person: **only a drive with the sound on tells whether it is right.** No real recording could be reached from here to hold it against.
+- Costs the audio thread what it did before (`cost.mjs`).
+
 ## 4. Checking without ears
-`node test/sound.mjs` (377 to 400, 406 to 413, 488) and `node test/soundmix.mjs` (489 to 493: what leads, at the game's own mix). `node tools/sound/world.mjs out.wav [city market jungle river mill plane summit goats farm temple]` drives
+`node test/sound.mjs` (377 to 400, 406 to 413, 488) and `node test/soundmix.mjs` (489 to 493 and 530 to 535: what leads, at the game's own mix, and the crashes). `node --expose-gc tools/sound/game_crash.mjs out [seat]` crashes the whole real game nine ways and writes what the player hears; `tools/sound/ear.py` says what it sounds like to a trained classifier. `node tools/sound/world.mjs out.wav [city market jungle river mill plane summit goats farm temple]` drives
 past each place with the engine low, with the real land and the living world. `node tools/sound/render_drive.mjs out.wav launch` writes a drive as a sound file (scenes in `scenes.mjs`: launch,
 limiter, city, alley, gravel, ford, drift, wall, rail, summit, tour, lap; then `inside`, `rumble`). Look at it as a picture:
 `ffmpeg -i out.wav -lavfi showspectrumpic=s=900x300 out.png`. That picture found most faults: a steady bright line is a note that shouldn't be there.
@@ -107,4 +137,5 @@ the old engine and another exhaust; the Sonniss "Subaru Impreza WRX" library cos
 - gtplanet: https://www.gtplanet.net/polyphony-digital-explains-how-gran-turismo-7-engine-sounds-work-reveals-lotus-evora-and-amg-one-20260925/
 - baldan: S. Baldan, H. Lachambre, S. Delle Monache, P. Boussard, physically informed engine model: https://core.ac.uk/download/53578982.pdf
 - thinktuning: https://thinktuning.com/wrx-unequal-length-headers/ ; grimmspeed: https://www.grimmspeed.com/blogs/tech-talk/2022-wrx-header-upgrade-is-it-necessary
+- kramer: E. Kramer, A. Lobkovsky, Universal power law in the noise from a crumpled elastic sheet: https://arxiv.org/abs/cond-mat/9510090
 - Tyre noise peaking near 800 to 1,000 Hz, bubbles (Minnaert), bell partials: textbook knowledge, not looked up.

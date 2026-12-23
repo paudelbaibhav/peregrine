@@ -33,7 +33,7 @@ export const HIT_KINDS = {
   // body: how much of the car is in it; dead: how fast the noise closes up; bright: its top at the start, Hz; own: what was hit, ringing: [lo Hz, hi Hz, decay s at lo, at hi, strength];
   // loose: what comes off it: [how many, lo Hz, hi Hz, decay s, strength, over s, how dry]
   wall:    { body: 1.0, bright: 6200, own: [120, 700, 0.06, 0.02, 0.7], loose: [60, 500, 3800, 0.010, 0.30, 0.9, 1] },            // brick, plaster, rock: dead, then crumbs
-  rail:    { body: 0.9, bright: 7600, own: [150, 3400, 0.75, 0.13, 2.6], buzz: 1, loose: [8, 900, 4200, 0.05, 0.12, 0.5, 0.6] },    // a steel beam on posts rings and rattles on its bolts
+  rail:    { body: 0.9, bright: 7600, own: [150, 3400, 0.75, 0.13, 2.1], buzz: 1, loose: [8, 900, 4200, 0.05, 0.12, 0.5, 0.6] },    // a steel beam on posts rings and rattles on its bolts
   barrier: { body: 1.0, bright: 5400, own: [210, 1500, 0.06, 0.03, 1.8], loose: [64, 260, 1900, 0.024, 0.60, 1.2, 0.9] },           // stones knock and roll
   trunk:   { body: 1.0, bright: 4600, own: [95, 620, 0.20, 0.06, 3.0], loose: [60, 500, 3400, 0.012, 0.62, 0.7, 1] },             // wood: a deep knock, splinters
   fence:   { body: 0.85, bright: 5000, own: [150, 1100, 0.09, 0.03, 1.6], loose: [80, 260, 2900, 0.020, 0.75, 0.8, 0.9] },         // a wooden fence that holds: planks crack
@@ -45,7 +45,7 @@ export const HIT_KINDS = {
 // the crunch: seven bands of noise, each let through by its own snaps. Hz, how fast a snap dies there (1/s), level
 const BANDS = [[170, 60, 0.45], [330, 85, 0.85], [640, 120, 1.15], [1150, 190, 1.25], [2100, 310, 1.2], [3800, 500, 1.0], [6800, 850, 0.75]];
 // how loud each part of it is. Set with a trained listener (tools/sound/ear.py, SOUND_NOTES.md 3b), then looked at as pictures
-export const LEVEL = { rush: 0.52, rushMid: 0.15, low: 0.62, front: 1.45, crunch: 1.6, chassis: 0.16, sheet: 0.12, own: 0.07, thing: 0.038, press: 0.85, bright: 1.2, dull: 0.40, top: 2.6, long: 1.2, stay: 0.33, bits: 0.70, glass: 1.25, ring: 0.87 };
+export const LEVEL = { rush: 0.55, rushMid: 0.15, low: 0.54, front: 1.3, crunch: 1.15, chassis: 0.10, sheet: 0.11, own: 0.10, thing: 0.034, press: 0.82, bright: 1.5, dull: 0.20, top: 2.7, long: 1.1, stay: 0.65, bits: 1.05, glass: 1.3, ring: 0.95 };
 const CARS = 3, SHEET = 56, OWN = 36, CHASSIS = 9;
 
 class Wreck {      // one hit of the car, kept and used again
@@ -58,7 +58,7 @@ class Wreck {      // one hit of the car, kept and used again
   start(K, p, big, pan) {
     const r = this.r, log = (lo, hi, u) => lo * Math.pow(hi / lo, u);
     Object.assign(this, { on: true, t: 0, K, p, big, n: 0, fold: 1, next: 0, snap: 0, lump: 1, hush: 0, buzz: 0, force: 0, slow: 0,
-      T: 0.030 + 0.070 * big, tail: 0.022 + 0.050 * big, crunchFor: (0.05 + 0.25 * big) * LEVEL.long, g: 0.03 + 0.35 * Math.pow(p, 1.4), life: 0.45 + 1.5 * big + (K.buzz ? 0.7 : 0),
+      T: 0.035 + 0.105 * big, tail: 0.022 + 0.060 * big, crunchFor: (0.05 + 0.25 * big) * LEVEL.long, g: 0.03 + 0.31 * Math.pow(p, 1.4), life: 0.45 + 1.5 * big + (K.buzz ? 0.7 : 0),
       pl: Math.cos((pan + 1) * Math.PI / 4) * 1.41, pr: Math.sin((pan + 1) * Math.PI / 4) * 1.41 });
     this.e.fill(0); this.f.forEach((f, k) => f.set(BANDS[k][0] * r.pick(0.85, 1.18)));
     // the body's sheets, spread evenly over the scale and moved about, so close together that none is a note
@@ -99,7 +99,7 @@ export class Hits {
   constructor(sr, seed = 23) {
     this.sr = sr; this.r = new Rnd(seed); this.nz = new Rnd(seed + 7); this.cars = Array.from({ length: CARS }, () => new Wreck(sr, this.r)); this.bits = new Bits(sr, 96);
     this.wait = []; this.t = 0; this.due = 1e9; this.left = 0; this.right = 0; this.shock = 0;
-    this.puff = new Svf(sr, 1500, 0.5); this.puffE = 0; this.puffD = 9; this.puffP = 0; this.fizz = new Svf(sr, 5200, 0.6); this.fizzE = 0; this.fizzP = 0; this.hiss = new Svf(sr, 4300, 0.55); this.hissE = 0; this.steam = 0;
+    this.puff = new Svf(sr, 1500, 0.5); this.puffE = 0; this.puffD = 9; this.puffP = 0; this.fizz = new Svf(sr, 5200, 0.6); this.fizzE = 0; this.fizzP = 0; this.hiss = new Svf(sr, 4300, 0.55); this.hissE = 0; this.hissT = 0; this.steam = 0;
   }
   later(t, f, t60, a, pan, dry = 0) { t += this.t; this.wait.push([t, f, t60, a, pan, dry]); if (t < this.due) this.due = t; }
   // n bits between lo and hi Hz, most of them early, over `over` seconds from t0
@@ -141,7 +141,7 @@ export class Hits {
     this.bits.sample(n); L += this.bits.L * LEVEL.bits; R += this.bits.R * LEVEL.bits;
     if (this.puffE > 1e-4) { this.puffE *= 1 - this.puffD * dt; const x = this.puff.bp(n) * this.puffE; L += x * (1 - 0.5 * this.puffP); R += x * (1 + 0.5 * this.puffP); }
     if (this.fizzE > 1e-4) { this.fizzE *= 1 - 24 * dt; this.fizz.run(r.next()); const x = (this.fizz.band * 0.6 + this.fizz.high * 0.5) * this.fizzE * 0.5; L += x * (1 - 0.5 * this.fizzP); R += x * (1 + 0.5 * this.fizzP); }
-    this.hissE += (this.steam - this.hissE) * 3 * dt; if (this.hissE > 1e-3) { const x = this.hiss.bp(r.next()) * this.hissE * 0.035; L += x; R += x; }      // the radiator, open
+    this.hissT = this.steam ? this.hissT + dt : 0; this.hissE += (this.steam * Math.exp(-this.hissT / 7) - this.hissE) * 3 * dt; if (this.hissE > 1e-3) { const x = this.hiss.bp(r.next()) * this.hissE * 0.022; L += x; R += x; }      // the radiator, open
     this.left = L; this.right = R;
   }
 }

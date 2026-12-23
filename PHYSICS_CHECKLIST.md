@@ -549,3 +549,13 @@ model that is really in the game, triangle by triangle, for every car in the lis
 515. **What the physics writes down reaches the right side of the car**: front, side, behind, lying on its side, on its roof
 516. **Every car's list fits its own model**, and what hangs has something to hang from
 517. **A crash builds no shader, holds no frame up and leaves nothing in memory**, and R makes the car whole (tools/measure/crash.mjs)
+518. **A crushed nose is drawn at the wall**, not a nose length before it, and the car gives that back as it rolls away
+
+## Crash sounds (test/soundmix.mjs), Dec 23 2026 ("crash sound are not good")
+
+530. **A crash has no note in it**: no line of its spectrum stands 20 dB over its neighbours, whatever is hit
+531. **It is a crush and not a tick**: loud for 0.1 to 0.45 s, over in 2, a light one shorter
+532. **The car is in every crash that stops it**, a wooden fence too
+533. **What the damage breaks is heard**: a pane in the highs, a part as hard as it lands
+534. **At rest on its roof the car is silent**, one slam is one hit, and each broken thing is told once
+535. **Scraping catches and lets go**, it is no even hiss

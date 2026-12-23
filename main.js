@@ -541,6 +541,10 @@ function placeModel(dt) {
     rollOff.subVectors(cgL, rollOff).applyQuaternion(tilt0);
     model.position.add(rollOff).addScaledVector(upN, cgHeightAt(SPEC, pose.roll) - h);
   }
+  // the dark patch under the car lies on the road, also when the car is on its side or roof (it hung in the air over the wheels)
+  const under = carLook.patchMesh(); if (under && (rolled || under.userData.rolled)) {
+    under.userData.rolled = rolled; if (rolled) { under.quaternion.copy(rollQ).invert(); under.position.set(0, 0.012 - cgHeightAt(SPEC, pose.roll), 0).applyQuaternion(under.quaternion); under.position.y += SPEC.cgHeight; } else { under.quaternion.identity(); under.position.set(0, 0.012, 0); }
+  }
   ghostLook(isGhost(car));
 
   // the body dips under braking and leans out in corners (weight transfer you can see), plus the ride's motion
