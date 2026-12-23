@@ -562,3 +562,12 @@ model that is really in the game, triangle by triangle, for every car in the lis
 536. **The crash is a recorded one**: light, middle and hard, four takes each, with rail, wood, stone, glass and falling parts; small, and every source written down as CC0
 537. **The harder the hit, the louder its recording**, from a bump to a wreck
 538. **Never the same take twice running**, thirty hits at once stay sound, and all of it ends
+
+## Weak computers (Dec 23)
+539. **Every known graphics chip gets the level that suits it**, the usual weak laptop gets Lite, a strong one still gets High
+540. **A missing fact never raises the level**: memory, threads, the chip's name or squeezed pictures not told, in every combination; nothing known at all is Lite
+541. **A start that never came to an end starts lighter**, two crashes lead to Lite and no further, the player's pick comes back when they say so, another tab or a sleeping computer is no crash
+542. **A computer that ran a level well keeps it**, version 1's drive record included; one that was too slow starts a level lower
+543. **A frame limit holds a steady 30** on a weak chip and lets go where there is room; the lighter levels never draw more points than they may
+544. **What the car drives on or hits never reads the picture quality**, and every trunk and stone within its reach is drawn at every level (`tools/measure/solid.mjs`)
+545. **Every small picture is there** and has its big one; Lite's stay under 20 MB

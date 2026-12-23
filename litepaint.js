@@ -131,7 +131,6 @@ EkOut ekTri( float layer, vec3 P, vec3 N, float k ) {
 }
 // moss without a picture of its own: the stone under it, green
 EkOut ekMoss( EkOut r ) { float l = dot( r.alb, vec3( 0.3, 0.6, 0.1 ) ); r.alb = vec3( 0.055, 0.068, 0.026 ) * ( 0.5 + 4.0 * l ); r.rough = 0.95; return r; }`;
-export const stoneLite = { r: 'EkOut m = ekMoss( r );' };
 export const rockWallLite = `
   vec3 Nw = normalize( vRwN ); float bedN = ekNoise( vRwW * vec3( 0.05, 0.6, 0.05 ) );
   EkOut c = ekTri( bedN > 0.5 ? 1.0 : 0.0, vRwW, Nw, 1.7 ); vec3 alb = c.alb * mix( vec3( 1.06, 1.0, 0.92 ), vec3( 0.9, 0.93, 0.97 ), ekNoise( vRwW * vec3( 0.02, 0.35, 0.02 ) ) ); float n6 = ekNoise( vRwW * 0.6 );

@@ -20,6 +20,7 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 | Branch | What it holds |
 |---|---|
 | `claude/project-thread-mqncxt` | **Version 1, locked Dec 23: the final playable version** and this page. Everything below, crash damage, the new crash sound and the driver's hands. Susheel plays this one. Work is joined here. Never force-push it |
+| `claude/low-end-7al8kl` | From version 1 (`2121b6f`), Dec 23: a fifth picture quality for weak laptops, and the game chooses the quality by itself ([LOW_END](LOW_END.md)). Not driven yet, not joined yet |
 | `claude/crash-damage`, `claude/crash-sound-aq4e7i`, `claude/driver-hands-pw0oo8` | The three parts joined into it. History: don't build on them |
 | `claude/project-thread-zerpox` | The game before crash damage, with an older copy of this page. History |
 | `main` | Old. Don't build on it |
@@ -105,6 +106,7 @@ All of `UPGRADE_MAP.md` section 2, and these, each from a fault Susheel met whil
 | Arms stretched and wrists folded at full lock (Dec 23) | `node test/driver.mjs`, and a picture from the seat at full lock both ways and held there |
 | Thin walls that looked new | `node test/citywalls.mjs`, and look at every small filler piece beside the houses |
 | The paint's reflection moved in steps | `node test/carworld.mjs`: it moves in every frame |
+| It crawled on other laptops and took one down (Dec 23) | `node tools/measure/start.mjs` (nine kinds of laptop), `measure.mjs lite lap` against the budget in [LOW_END](LOW_END.md), `solid.mjs lite`, `shaders.mjs lite` and `low` |
 | See-through hills on Windows | at most 16 pictures in one material on every level: `play.mjs` checks it |
 | Stopped by nothing | `node test/edges.mjs`, and drive along both sides from the seat |
 
@@ -126,6 +128,10 @@ A change to what plays now starts a new version on a branch of its own.
 **Only a drive on Susheel's laptop can show:** frames a second (no measured lap has ever come back: key L, then paste the text), a controller, a real Windows graphics card,
 and whether the crash sound is right: no test can judge it, and it was changed twice on December 23 at their word ("crash sound are not good", then "like game crash sound": now real CC0 recordings).
 Their drive that day was most likely on the crash branch, before the hands were joined, so the hands have not been driven yet.
+
+**After version 1, on `claude/low-end-7al8kl`:** other laptops crawled when they opened the game over the network, and one went down. Now the game looks at the computer first and starts weak ones on Lite, a level with
+a quarter of the triangles, under a third of the graphics memory and a sixth of the download; Medium, High and Ultra draw exactly as version 1. Checked: Sabre 704 of 704, MX-5 699 of 699, `play.mjs` on Lite (25), Low and High (26 each), nine starts, two laps without a freeze.
+**Open:** nobody has driven it on a weak laptop, and nobody has looked at a picture of Lite. Ask for the drive report of one that lagged (Settings, Copy the drive report).
 
 **Never settled:** the pond is hard to see from the climb; the car once went black at the city's end (a likely cause is guarded, never confirmed).
 

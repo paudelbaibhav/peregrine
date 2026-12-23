@@ -7,6 +7,7 @@
 // gravel, darker and lasting), 2 wet print (dark, dries in about a minute and a half), 3 tyre tracks through a dusty
 // patch on the paving (faint, the tyres press and clear the dust).
 import * as THREE from 'three';
+import { DIRECT } from './scenery.js';
 
 export const MARKS = { max: 6000, lift: 0.02, life: [900, 1200, 95, 420], fadeIn: 0.15,
   col: [[0.16, 0.16, 0.17], [0.62, 0.58, 0.53], [0.5, 0.5, 0.52], [0.8, 0.78, 0.75]], strength: [0.85, 0.75, 0.7, 0.6] };
@@ -54,7 +55,7 @@ varying float vA, vEdge; varying vec3 vCol;
 void main() {
   float e = vEdge * 2.0 - 1.0;
   float a = vA * ( 1.0 - e * e * e * e );                  // soft edges across the strip
-  gl_FragColor = vec4( mix( vec3( 1.0 ), vCol, clamp( a, 0.0, 1.0 ) ), 1.0 );
+  gl_FragColor = vec4( mix( vec3( 1.0 ), vCol, clamp( a, 0.0, 1.0 ) ), 1.0 );${DIRECT ? '\n  gl_FragColor.rgb = pow( gl_FragColor.rgb, vec3( 0.4545 ) );      // (on the screen\'s own scale, not on light)' : ''}
 }`;
 
 export function createMarks({ scene, BASE }) {

@@ -9,6 +9,7 @@
 // (no files, no licences).
 // Coordinates in: physics style (x east, y north, z up, absolute heights). Drawn: three.js (x, y up, z = -north), y - BASE.
 import * as THREE from 'three';
+import { DIRECT } from './scenery.js';
 
 export const PARTS = { maxSoft: 2600, maxBright: 1800, maxBits: 300, stretch: 0.035, soft: 0.6, nearFade: [0.6, 2.2] };
 
@@ -164,7 +165,10 @@ void main() {
   if ( a < 0.002 ) discard;
   float fwdK = ( vRow > 5.5 || ( vRow > 1.5 && vRow < 2.5 ) ) ? 2.6 : 0.9;          // water lets the sun through: bright against it
   vec3 rgb = vHot > 0.5 ? vCol.rgb * t.rgb : vCol.rgb * t.rgb * ( sunRad * ( 0.5 + fwdK * pow( vFwd, 4.0 ) ) + skyRad );
-  gl_FragColor = vec4( rgb * a, addLayer > 0.5 ? 0.0 : a );
+${DIRECT ? `  #ifdef TONE_MAPPING
+  rgb = linearToOutputTexel( vec4( toneMapping( rgb ), 1.0 ) ).rgb;          // (drawn straight on the screen: the film look here, before it is thinned)
+  #endif
+` : ''}  gl_FragColor = vec4( rgb * a, addLayer > 0.5 ? 0.0 : a );
 }`;
 
 export function createParticles({ BASE }) {
@@ -188,9 +192,9 @@ export function createParticles({ BASE }) {
     const attrs = { pos: at('iPos', 3), vel: at('iVel', 3), size: at('iSize', 1), col: at('iCol', 4), misc: at('iMisc', 4) };
     g.instanceCount = 0;
     const u = { ...uniforms, addLayer: { value: add ? 1 : 0 } };
-    const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, transparent: true, depthWrite: false, depthTest: false,
+    const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, transparent: true, depthWrite: false, depthTest: DIRECT,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, toneMapped: false });
+      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, toneMapped: DIRECT });      // (straight on the screen: hidden by what stands in front, with no depth picture to read)
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = add ? 2 : 1;
     mesh.name = add ? 'fx-bright' : 'fx-soft';
     scene.add(mesh);
