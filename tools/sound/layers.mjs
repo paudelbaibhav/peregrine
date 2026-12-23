@@ -6,6 +6,7 @@ import { SABRE_WRS } from '../../cars/sabre_wrs.js';
 import { SoundCore, MIX } from '../../sound/mixer.js';
 import { voiceOf } from '../../sound/sound.js';
 import { spectrum } from './measure.mjs';
+import { withTakes } from './takes.mjs';
 
 const SR = 48000, KEEP = JSON.parse(JSON.stringify(MIX));
 // (and a laptop's small speakers give next to nothing under 250 Hz: 24 dB less for every octave down)
@@ -24,7 +25,7 @@ export function record(W, o) {
 }
 export function replay(P, parts, inside, seed = 21) {
   for (const m of ['out', 'in']) for (const k in KEEP[m]) MIX[m][k] = parts.includes(k) ? KEEP[m][k] : 0;
-  const c = new SoundCore(SR, { ...voiceOf(SABRE_WRS), seed }), n = SR / 60, L = new Float32Array(P.length * n), R = new Float32Array(P.length * n);
+  const c = withTakes(new SoundCore(SR, { ...voiceOf(SABRE_WRS), seed })), n = SR / 60, L = new Float32Array(P.length * n), R = new Float32Array(P.length * n);
   P.forEach((p, i) => { const q = { ...p, inside }; if (!i) q.events = [{ type: 'running' }]; c.set(q); c.render(L.subarray(i * n, (i + 1) * n), R.subarray(i * n, (i + 1) * n)); });
   for (const m of ['out', 'in']) Object.assign(MIX[m], KEEP[m]); return { L, R, core: c };
 }

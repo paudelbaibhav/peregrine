@@ -1,4 +1,7 @@
-// A crash, as sound. Made from what a crash is, no recordings (SOUND_NOTES.md section 3b has the reasons and the numbers).
+// A crash, as sound: real recordings (`Takes`, files in files/crash/, mixed by tools/sound/make_crash.py), a light, a middle and a hard one, each in several takes, with the thing hit
+// and what breaks laid over it. The player asked for "a normal crash sound, like game crash sound" (Dec 23), and no made one was good enough for him.
+//
+// Under it, only for when the recordings could not be loaded (and for the pots, baskets and crates, which need no recording), the made crash (SOUND_NOTES.md section 3b):
 //
 //   1 the hit      metal meets the thing: a hard front, then the whole body shoved for a tenth of a second (a crash takes 60 to 130 ms, it is no drum beat)
 //   2 the crush    beams and sheets fold one after the other: thousands of tiny snaps, most of them small, a few big (their energies follow 1/E, Kramer and Lobkovsky 1995)
@@ -95,10 +98,36 @@ class Wreck {      // one hit of the car, kept and used again
   }
 }
 
+// the recordings: { heavy: [take, take ...], mid, light, rail, wood, stone, glass, crack, metal, plastic }
+const VOICES = 16, REAL = 0.60;
+// how loud each set is played, and what the thing hit lays over the crash
+export const TAKE = { heavy: 1.0, mid: 0.80, light: 0.62, rail: 0.42, wood: 0.60, stone: 0.50, glass: 0.36, crack: 0.30, metal: 0.30, plastic: 0.30 };
+const OVER = { rail: 'rail', trunk: 'wood', fence: 'wood', barrier: 'stone' };
+export class Takes {
+  constructor(sr, r) { this.sr = sr; this.r = r; this.sets = {}; this.last = {}; this.v = Array.from({ length: VOICES }, () => ({ on: false, x: null, y: null, p: 0, up: 1, l: 0, q: 0, wait: 0, a: 1, zl: 0, zr: 0 })); this.live = 0; this.L = 0; this.R = 0; }
+  load(as, L, R, rate) { (this.sets[as] ||= []).push({ L, R: R || L, up: rate / this.sr }); }
+  get ready() { const s = this.sets; return !!(s.heavy && s.mid && s.light); }
+  // never the same take twice running, never at quite the same pitch. top: how bright, Hz (0: as it is)
+  play(as, g, pan = 0, { up = 1, after = 0, top = 0 } = {}) {
+    const S = this.sets[as]; if (!S || g < 0.004) return; const r = this.r; let k = Math.min(S.length - 1, r.unit() * S.length | 0); if (k === this.last[as]) k = (k + 1) % S.length; this.last[as] = k;
+    let v = this.v[0], far = -1; for (const c of this.v) { if (!c.on) { v = c; break; } const d = c.p / c.x.length; if (d > far) { far = d; v = c; } }
+    if (!v.on) this.live++; const T = S[k], w = (clamp(pan, -1, 1) + 1) * Math.PI / 4; g *= TAKE[as] * 1.414;
+    v.on = true; v.x = T.L; v.y = T.R; v.p = 0; v.up = T.up * up * r.pick(0.95, 1.05); v.l = g * Math.cos(w); v.q = g * Math.sin(w); v.wait = after * this.sr | 0; v.a = top ? 1 - Math.exp(-TAU * Math.min(top, this.sr * 0.45) / this.sr) : 1; v.zl = v.zr = 0;
+  }
+  sample() {
+    this.L = this.R = 0; if (!this.live) return;
+    for (const v of this.v) {
+      if (!v.on) continue; if (v.wait > 0) { v.wait--; continue; }
+      const i = v.p | 0, f = v.p - i, x = v.x, y = v.y; if (i >= x.length - 2) { v.on = false; this.live--; continue; }
+      v.zl += v.a * (x[i] + (x[i + 1] - x[i]) * f - v.zl); v.zr += v.a * (y[i] + (y[i + 1] - y[i]) * f - v.zr); this.L += v.zl * v.l; this.R += v.zr * v.q; v.p += v.up;
+    }
+  }
+}
+
 export class Hits {
   constructor(sr, seed = 23) {
     this.sr = sr; this.r = new Rnd(seed); this.nz = new Rnd(seed + 7); this.cars = Array.from({ length: CARS }, () => new Wreck(sr, this.r)); this.bits = new Bits(sr, 96);
-    this.wait = []; this.t = 0; this.due = 1e9; this.left = 0; this.right = 0; this.shock = 0;
+    this.takes = new Takes(sr, new Rnd(seed + 3)); this.big = -9; this.many = 0; this.wasAt = 0; this.wait = []; this.t = 0; this.due = 1e9; this.left = 0; this.right = 0; this.shock = 0;
     this.puff = new Svf(sr, 1500, 0.5); this.puffE = 0; this.puffD = 9; this.puffP = 0; this.fizz = new Svf(sr, 5200, 0.6); this.fizzE = 0; this.fizzP = 0; this.hiss = new Svf(sr, 4300, 0.55); this.hissE = 0; this.hissT = 0; this.steam = 0;
   }
   later(t, f, t60, a, pan, dry = 0) { t += this.t; this.wait.push([t, f, t60, a, pan, dry]); if (t < this.due) this.due = t; }
@@ -107,6 +136,15 @@ export class Hits {
     const r = this.r; for (let k = 0; k < n; k++) { const u = r.unit(), w = r.unit(), f = lo * Math.pow(hi / lo, u); this.later(t0 + over * w * w, f, t60 * r.pick(0.5, 1.6) * Math.pow(lo / f, 0.25), a * Math.min(1.6, 0.14 / (r.unit() + 0.08)) * (1 - 0.6 * w), pan + r.pick(-wide, wide), dry); }
   }
   dust(e, f, d, pan) { if (e > this.puffE) { this.puff.set(f); this.puffE = e; this.puffD = d; this.puffP = pan; } }
+  // a hit of the car, recorded. p as in add()
+  real(kind, p, pan) {
+    const T = this.takes, g = 0.10 + 0.90 * Math.pow(Math.min(p, 1.7), 1.15), on = kind === 'ground' ? 0.9 : 1, soon = this.t - this.big < 0.7;      // (soon: the second knock of the same crash is no new crash)
+    if (p < 0.32) T.play('light', g * 1.5, pan, { top: 3500 + 26000 * p });
+    else if (p < 0.55 || soon) T.play('mid', g * 1.15, pan, { up: 1.10 - 0.20 * Math.min(1, p), top: 7000 + 22000 * p });
+    else { T.play('heavy', g, pan, { up: 1.08 - 0.12 * Math.min(1.2, p) }); this.big = this.t; }
+    if (OVER[kind]) T.play(OVER[kind], g * on, pan, { after: 0.012, up: 1.05 - 0.12 * Math.min(1, p) });
+    this.shock = Math.max(this.shock, Math.min(1, p * 1.25));
+  }
   // power 0..1 (a 60 km/h square hit is 1), pan -1..1; more.crush: metres the body gave, more.seen: the damage tells what breaks (broke), don't guess it
   add(kind, power, pan = 0, more = {}) {
     const K = HIT_KINDS[kind] || HIT_KINDS.wall, r = this.r, p = clamp(power, 0.02, 1.7), g = Math.pow(p, 0.9);
@@ -114,6 +152,7 @@ export class Hits {
       const [f, t60, a] = K.thud, [n, lo, hi, d, b, over, dry] = K.loose; for (let k = 0; k < 5; k++) this.bits.add(f * r.pick(0.7, 1.9), t60 * r.pick(0.8, 1.6), a * 0.55 * g, pan, dry);
       this.shower(Math.round(n * (0.45 + 0.55 * p)), lo, hi, d, b * g, 0.11, pan, 0, 0.55, dry); this.shower(Math.round(n * 0.8 * (0.4 + 0.6 * p)), lo, hi, d, b * 0.50 * g, over, pan, 0.10, 0.8, dry); this.dust(K.dust * g, (lo * hi) ** 0.5, 26, pan); return;
     }
+    if (this.takes.ready) return this.real(kind, p, pan);
     const hard = smooth(0.08, 1.3, p), big = more.crush == null ? hard : 0.5 * hard + 0.5 * smooth(0.0, 0.55, more.crush);
     let w = this.cars[0]; for (const c of this.cars) { if (!c.on) { w = c; break; } if (c.t > w.t) w = c; } w.start(K, p, big, pan); this.shock = Math.max(this.shock, Math.min(1, p * 1.25));
     this.shower(Math.round(75 * big), 480, 4600, 0.015, 0.60 * g, 0.22 + 0.35 * big, pan, 0.015, 0.6, 0.85);      // grille, lamps' housings, clips, the plastic behind the bumper
@@ -123,6 +162,13 @@ export class Hits {
   // what the damage did, once each: glass, screen (cracks and stays), lamp, hang (tears half off), part (comes off), land (a part meets the road, v m/s), knock (a hanging part swings against the car, v)
   broke(what, { size = 0.6, pan = 0, v = 1, far = 1, metal = 0, after = 0 } = {}) {
     const r = this.r; let a = far;
+    if (this.takes.ready) {      // recorded too: glass, a crack, a sheet or a piece of plastic coming down
+      // (a hard crash tears ten things off in one moment and its recording has them in it already: they stay under it, and a rain of parts is a few clatters, not forty)
+      const T = this.takes, n = this.many = this.many * Math.exp((this.wasAt - this.t) / 0.22) + 1, g = Math.pow(clamp(v / 5, 0.03, 1.2), 0.8) * a; this.wasAt = this.t; if (n > 5) return;
+      a *= (this.t - this.big < 0.12 ? 0.5 : 1) / (0.6 + 0.4 * n);
+      if (what === 'glass') T.play('glass', a * (0.5 + 0.5 * size), pan, { after }); else if (what === 'screen') T.play('crack', a, pan, { after }); else if (what === 'lamp') T.play('glass', 0.45 * a, pan, { up: 1.35, after });
+      else if (what === 'hang' || what === 'part') T.play(metal ? 'metal' : 'plastic', 0.8 * a, pan, { after }); else T.play(metal ? 'metal' : 'plastic', g * (what === 'knock' ? 0.45 : 1.2) / (0.6 + 0.4 * n), pan, { after, top: 2500 + 16000 * g }); return;
+    }
     if (what === 'glass') { a *= LEVEL.glass;      // a side pane goes into a thousand crumbs at once; they patter onto the road half a second later
       this.fizzE = Math.max(this.fizzE, 1.1 * size * a); this.fizzP = pan; this.shower(Math.round(70 * Math.min(1.5, 0.4 + size)), 2300, 11500, 0.034, 0.46 * a, 0.30, pan, 0.012 + after, 0.7); this.shower(Math.round(48 * Math.min(1.5, 0.4 + size)), 2800, 10500, 0.024, 0.26 * a, 0.60, pan, 0.36 + after, 0.9);
     } else if (what === 'screen') { this.shower(16, 900, 5200, 0.012, 0.55 * a, 0.09, pan, 0.01 + after, 0.4, 0.8); this.fizzE = Math.max(this.fizzE, 0.16 * a); this.fizzP = pan; }
@@ -138,6 +184,7 @@ export class Hits {
     const r = this.nz, n = r.next(), dt = 1 / this.sr; let L = 0, R = 0; this.t += dt; this.shock *= 1 - 1.25 * dt;
     if (this.t >= this.due) { const W = this.wait; let due = 1e9, j = 0; for (let i = 0; i < W.length; i++) { const w = W[i]; if (w[0] <= this.t) this.bits.add(w[1], w[2], w[3], w[4], w[5]); else { if (w[0] < due) due = w[0]; W[j++] = w; } } W.length = j; this.due = due; }
     for (let i = 0; i < CARS; i++) { const w = this.cars[i]; if (!w.on) continue; w.sample(n, r.next()); L += (w.sig + w.wide) * w.pl; R += (w.sig - w.wide) * w.pr; }
+    this.takes.sample(); L += this.takes.L * REAL; R += this.takes.R * REAL;
     this.bits.sample(n); L += this.bits.L * LEVEL.bits; R += this.bits.R * LEVEL.bits;
     if (this.puffE > 1e-4) { this.puffE *= 1 - this.puffD * dt; const x = this.puff.bp(n) * this.puffE; L += x * (1 - 0.5 * this.puffP); R += x * (1 + 0.5 * this.puffP); }
     if (this.fizzE > 1e-4) { this.fizzE *= 1 - 24 * dt; this.fizz.run(r.next()); const x = (this.fizz.band * 0.6 + this.fizz.high * 0.5) * this.fizzE * 0.5; L += x * (1 - 0.5 * this.fizzP); R += x * (1 + 0.5 * this.fizzP); }

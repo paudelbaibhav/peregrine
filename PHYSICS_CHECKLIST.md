@@ -559,3 +559,6 @@ model that is really in the game, triangle by triangle, for every car in the lis
 533. **What the damage breaks is heard**: a pane in the highs, a part as hard as it lands
 534. **At rest on its roof the car is silent**, one slam is one hit, and each broken thing is told once
 535. **Scraping catches and lets go**, it is no even hiss
+536. **The crash is a recorded one**: light, middle and hard, four takes each, with rail, wood, stone, glass and falling parts; small, and every source written down as CC0
+537. **The harder the hit, the louder its recording**, from a bump to a wreck
+538. **Never the same take twice running**, thirty hits at once stay sound, and all of it ends
