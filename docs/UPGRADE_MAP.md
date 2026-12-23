@@ -89,7 +89,7 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 | Pictures one material reads | **16, on every quality level** | 15 |
 | Texture memory, High / Low / Lite | 1,300 / 550 / 230 MB | 1,168 / 480 / 210; 6 more for the mirrors once the driver's seat is used |
 | Download | 350 MB | 335 MB |
-| Shaders, all built before the start | 101 | 101 (the garage's room is one): full, so the next look must share one |
+| Shaders, all built before the start | 102 | 102 (the garage's room is one; the ghost and the finish share one small one, the only look for what isn't really in the world): full, so the next look must share one |
 | Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.6, climb 2.9, jungle 4.1 |
 
 `node --expose-gc tools/measure/measure.mjs high` counts all of it in 15 seconds (`lap` in place of the places: the whole lap, every 80 m).

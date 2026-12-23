@@ -77,5 +77,5 @@ New or changed pictures: `python3 tools/small/make_small.py` makes `small/` agai
 ## Not known
 
 - **Frames a second on any weak laptop.** All of this is counted, none of it was timed on a real chip. Settings, "Copy the drive report", gives the level, the chip's name and the frame rate as text.
-- **How Lite looks.** Its shaders compile and its light uses version 1's own far-off formula, but no picture of it has been looked at.
+- **How Lite looks on a real screen.** On Dec 23 pictures of it were drawn for the first time, without a graphics card (Mesa's software driver): the mountain, the city, the market, the replay. The world looked right. The car didn't: its clear coat mirrored the open sky in the narrowest street, so the red paint was chalky white there. Fixed in `litelight.js` with no picture read more.
 - Over a network address the browser gives the game no sound engine (`audioWorklet` needs https or localhost). It was so in version 1.

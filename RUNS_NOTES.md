@@ -44,7 +44,11 @@ Bronze is about 4% over the easy driver, silver 4% over the medium one, gold 2% 
 
 ## Checks
 
-`node test/runs.mjs` (586 to 592), and in the played game `tools/measure/play.mjs` and `screens.mjs`.
+`node test/runs.mjs` (586 to 593), and in the played game `tools/measure/play.mjs`, `screens.mjs` and `together.mjs` (with the replay, a crash and the co-driver).
+
+What it costs: one shader, two draws and 11,200 triangles while a ghost drives, one draw near a finish, 119 KB to download, nothing in free drive. Whole lap on Lite: at most 1.98 M triangles and 429 draws (limits 2 M and 450).
+
+Pictures drawn without a graphics card (Mesa's software driver, Dec 23) show the ghost on Lite and Low: on the mountain, in a city street and before the finish at the market.
 
 ## Not known
 
