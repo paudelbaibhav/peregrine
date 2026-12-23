@@ -600,7 +600,7 @@ model that is really in the game, triangle by triangle, for every car in the lis
 572. **The same drive again, to the last bit**: countdown, gears, handbrake, a wall, a tree, broken pots, R
 573. **The driver's inputs alone are enough**: between two jumps nothing has to be put right
 574. **Any moment can be jumped to**, forwards or back
-575. **It offers the last crash with what led to it**, and the whole drive
+575. **It offers the last lap, the last crash with what led to it**, and the whole drive
 576. **The tape is small** and recording costs next to nothing
 577. **The shots follow each other without a hole**
 578. **Most of the film is from the roadside**

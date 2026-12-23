@@ -88,7 +88,7 @@ svg .body { fill: #c8313a; } svg .pane { fill: #15191d; } svg .tyre { fill: #0c0
 #laps .best { font-size: 16px; font-weight: 500; } #laps .best b { margin-left: 8px; }
 
 /* the replay's bar (replayshow.js): away while the film runs and nobody touches anything */
-#replay.on + #menu .help { display: none; }
+#replay.on + #menu .help { display: none; } #replay.on + #menu.free { cursor: default; } #replay.away + #menu.free { cursor: none; }
 #replay { display: none; position: fixed; left: 50%; bottom: 22px; z-index: 3; transform: translateX(-50%); width: min(1080px, 92vw); box-sizing: border-box; padding: 16px 20px 14px; border-radius: 8px; background: rgba(14,16,19,.72); transition: opacity .35s; }
 #replay.away { opacity: 0; } #replay.away:hover { opacity: 1; }
 #replay .line { position: relative; height: 6px; margin: 4px 0 14px; border-radius: 3px; background: rgba(255,255,255,.24); cursor: pointer; } #replay .line::before { content: ""; position: absolute; inset: -10px 0; }
