@@ -338,7 +338,7 @@ def trims(book, m):
     book.add('Sabre_ArchTrim', both(a), 'Sabre_BlackPlastic'); book.add('Sabre_Sills', both(s), 'Sabre_BlackPlastic')
     rf = H.relief(H.piece(m, H.BLACK_F), B.relief_f, B.FOLDS_F); rr = H.relief(H.piece(m, H.BLACK_R), B.relief_r, B.FOLDS_R); rf, rr = thin(rf, .0004), thin(rr, .0004); bf, br = join([rf, hem(rf, LIP, keep)]), join([rr, hem(rr, LIP, keep)])
     book.add('Sabre_LowerFront', both(bf), 'Sabre_BlackPlastic', 'Sabre_Bumper_Front'); book.add('Sabre_LowerRear', both(br), 'Sabre_BlackPlastic', 'Sabre_Bumper_Rear')
-    cw = moulded(H.piece(m, H.COWL), -.004, keep); ch = moulded(H.piece(m, H.CHANNEL), -.002); book.add('Sabre_Cowl', both(join([cw, ch])), 'Sabre_BlackPlastic')
+    cw = H.relief(H.piece(m, H.COWL), B.tray, [(C, lv, None) for C, lvs in ((B.tray_hood, (.004, .010, .016)), (B.tray_glass, (.006, .014, .022))) for lv in lvs], .008); cw = join([cw, hem(cw, LIP, keep)]); ch = moulded(H.piece(m, H.CHANNEL), -.002); book.add('Sabre_Cowl', both(join([cw, ch])), 'Sabre_BlackPlastic')
     for tg, d, mt in ((H.POD, .045, 'Sabre_Void'), (H.DIFF, .05, 'Sabre_Void'), (H.EXH, .060, 'Sabre_Void'), (H.VENT, .022, 'Sabre_Void')):
         p = H.off(H.piece(m, tg), .007); w, b = bucket(p, d, .05, H.mid(p) if tg == H.DIFF else None); book.more('Sabre_LowerRear' if tg != H.VENT else 'Sabre_ArchTrim', both(join([w] if tg == H.EXH else [w, b])), mt); book.more('Sabre_LowerRear', both(b), 'Sabre_Satin') if tg == H.EXH else None
     # three slats in the vent behind the front wheel
@@ -384,16 +384,23 @@ def trims(book, m):
     # rear plate with its lamp housing, wipers
     q, n = on_rear(0, .832); zz = np.cross(n, V([0, 1.0, 0])); zz = zz if zz[2] > 0 else -zz; pl = plate([(-.155, -.078), (.155, -.078), (.155, .078), (-.155, .078)], .003, .001, q + n * .004, V([0, -1.0, 0]), zz, True)
     book.add('Sabre_Plate', pl, 'Sabre_Plate', 'Sabre_Trunk_Lid')
-    # the wipers, parked: each a node of its own that turns about its pivot (carview.js lays it on the glass at every angle)
-    for nm, y0, r1, ra in (('L', .500, .660, .360), ('R', -.055, .490, .270)):
-        o, n = on_top(1.012 - .150 * (abs(y0) / .7) ** 2.2, y0); n = np.array([np.sin(np.radians(27)), 0, np.cos(np.radians(27))]); er = V([0, -1.0, 0]); ew = np.cross(n, er); ew = ew if ew[2] > 0 else -ew
-        def at(r, w, h):
-            q = o + er * r + ew * w; p, _ = hit(q + n * .25, -n, .6); return (q if p is None else p) + n * h
-        L = np.linspace(.030, r1, 15); lay = lambda pr, rs, w0: shade(V([at(r, w0(r) + w, h) for r in rs for w, h in pr]), V([t for i in range(len(rs) - 1) for j in range(len(pr)) for t in ((i * len(pr) + j, (i + 1) * len(pr) + j, (i + 1) * len(pr) + (j + 1) % len(pr)), (i * len(pr) + j, (i + 1) * len(pr) + (j + 1) % len(pr), i * len(pr) + (j + 1) % len(pr)))]), 50)
-        out = lambda m_: m_ if ((m_.P[m_.T].mean(1) - m_.P.mean(0)) * m_.N[m_.T].mean(1))[:, 2].sum() > 0 else Mesh(m_.P, m_.T[:, ::-1], N=-m_.N)
-        blade_ = out(lay([(-.004, .002), (-.0075, .012), (-.002, .017), (.0035, .016), (.0025, .002)], L, lambda r: .034)); rs = np.linspace(-.012, ra, 9)
-        arm_ = shade(V([at(r, .004 + .026 * np.clip(r / ra, 0, 1) + w * (1 - .45 * max(r, 0) / ra), .010 + .020 * np.sin(np.pi * np.clip((r + .012) / ra, 0, 1) * .8) + h) for r in rs for w, h in ((-.0095, 0), (-.0075, .010), (.0075, .010), (.0095, 0))]), V([t for i in range(len(rs) - 1) for j in range(4) for t in ((i * 4 + j, (i + 1) * 4 + j, (i + 1) * 4 + (j + 1) % 4), (i * 4 + j, (i + 1) * 4 + (j + 1) % 4, i * 4 + (j + 1) % 4))]), 40); arm_ = out(arm_)
-        cap_ = turn([(0, .030), (.0085, .029), (.0115, .024), (.0125, .004)], o, n, 18, 40); book.add('Sabre_Wiper_' + nm, join([blade_, arm_, cap_]), 'Sabre_BlackPlastic', at=o)
+    # the wipers, parked: each a node of its own that turns about its pivot (carview.js lays it on the glass at every angle). As on the real
+    # car they are one long and one short flat blade (64 and 41 cm) that lie in the dark band along the foot of the glass, nearly one after the other, so the driver
+    # hardly sees them; each arm lies under its blade and holds it by the middle; the pivots stand sunk in the tray, ahead of the glass.
+    # y runs to the left; w is how far up the glass from the point (1.0, .98), h how far off it
+    n = V([np.sin(np.radians(27)), 0, np.cos(np.radians(27))]); up = V([-n[2], 0, n[0]]); O = V([1.0, 0, .98])
+    def at(y, w, h): p, _ = hit(O + V([0, y, 0]) + up * w + n * .25, -n, .6); return p + n * h
+    def lay(pr, ys, ws, hs, wide):          # a bar: its section (across, up) at every station
+        q = len(pr); P = V([at(y, w + a * s_, h + b) for y, w, h, s_ in zip(ys, ws, hs, wide) for a, b in pr]); T = [t for i in range(len(ys) - 1) for j in range(q) for t in ((i * q + j, (i + 1) * q + j, (i + 1) * q + (j + 1) % q), (i * q + j, (i + 1) * q + (j + 1) % q, i * q + (j + 1) % q))]
+        e = (len(ys) - 1) * q; T += [(0, j, j + 1) for j in range(1, q - 1)] + [(e, e + j + 1, e + j) for j in range(1, q - 1)]; return shade(P, V(T), 40)
+    for nm, (y0, w0), (ya, wa), (yb, wb) in (('L', (.462, .000), (.440, .043), (-.200, .017)), ('R', (-.050, -.046), (-.150, .003), (-.556, .051))):
+        o = at(y0, w0, -.010); g = np.linspace(0, 1, 17); ys, ws = ya + (yb - ya) * g, wa + (wb - wa) * g; thin_ = 1 - .45 * np.abs(2 * g - 1) ** 4
+        rub = lay([(-.0012, .0008), (.0012, .0008), (.0022, .0065), (-.0022, .0065)], ys, ws, 0 * g, 1 + 0 * g); body = lay([(-.0062, .0062), (.0062, .0062), (.0050, .0092), (.0006, .0135), (-.0040, .0098)], ys, ws, 0 * g, thin_)
+        ym, wm = (ya + yb) / 2, (wa + wb) / 2; t = np.linspace(0, 1, 11); L_ = lambda a, b: a + (b - a) * t
+        arm = lay([(-.0080, 0), (.0080, 0), (.0062, .0062), (-.0062, .0062)], L_(y0, ym), L_(w0, wm - .001) - .004 * np.sin(np.pi * t), .001 + .0125 * S(t / .25), 1 - .42 * t)
+        d = .021 * np.sign(yb - ya); m_ = (wb - wa) / (yb - ya); hold = lay([(-.0085, 0), (.0085, 0), (.0085, .0100), (.0050, .0135), (-.0050, .0135), (-.0085, .0100)], V([ym - d, ym + d]), V([wm - d * m_, wm + d * m_]), V([.0050, .0050]), V([1, 1]))
+        cap_ = turn([(0, .020), (.0095, .0192), (.0125, .015), (.0135, .004), (.0135, -.020)], o, n, 20, 40); ws_ = [m if (((m.P[m.T].mean(1) - m.P.mean(0)) * m.N[m.T].mean(1)).sum(1)).sum() > 0 else Mesh(m.P, m.T[:, ::-1], N=-m.N) for m in (rub, body, arm, hold)]
+        book.add('Sabre_Wiper_' + nm, join(ws_ + [cap_]), 'Sabre_BlackPlastic', at=o)
     sp = solid(B.spoiler, (-2.42, -.52, 1.03), (-2.08, .52, 1.17), .011, 12, .003, 2); sp = sp.pick(B.skin(sp.P[sp.T].mean(1)) > -.004); book.add('Sabre_Spoiler', sp, 'Sabre_Paint', 'Sabre_Trunk_Lid')
     # the fuel flap's round seam, right side only
     t = np.linspace(0, 2 * np.pi, 60, endpoint=False); pts = [on_side(-1.596 + .098 * np.cos(a), .853 + .098 * np.sin(a)) for a in t]; book.add('Sabre_FuelFlap', tube([(q - n_ * .0008) * [1, -1, 1] for q, n_ in pts], .0019, 6, True), 'Sabre_Void')
@@ -402,6 +409,16 @@ def trims(book, m):
 def frame_to(n):
     """Turns a box whose thin side faces +x so that it faces n."""
     n = n / np.linalg.norm(n); u = np.cross([0, 0, 1.0], n); u /= np.linalg.norm(u); return np.stack([n, u, np.cross(n, u)], 1)
+
+
+def finer(g, C, lv, cell=.016):
+    """Smaller triangles along the line C = lv, so that a cut there follows it round a corner instead of cutting the corner off."""
+    from sdfkit import _edges, split
+    for _ in range(9):
+        U, te = _edges(g.T); A, B_ = g.P[U[:, 0]], g.P[U[:, 1]]; mid_ = (A + B_) / 2; L = np.linalg.norm(A - B_, axis=1); mark = (L > cell) & (np.abs(C(mid_) - lv) < np.maximum(L * .55, .01)); lon = te[np.arange(len(te)), L[te].argmax(1)]
+        for _ in range(3): mark[lon[mark[te].any(1)]] = True
+        if not mark.any(): break
+        split(g, mark, U, te, project(B.skin, mid_[mark], 2))
 
 
 def glass(book, m):
@@ -414,8 +431,9 @@ def glass(book, m):
         q = p.pick(s)
         for sg, f in (('L', lambda a: a), ('R', lambda a: a.mirrored())): book.add(f'Sabre_Glass_{nm}_{sg}', f(q), 'Sabre_Glass', 'Car_Body')
     for tg, C, nm, w in ((H.WSCREEN, B.windscreen, 'Windscreen', .030), (H.BGLASS, B.backglass, 'Back', .028)):
-        g = H.piece(m, tg); e = hem(g, [(.0, .002, 1), (.0, .010, 1)], k); cut(g, C, B.skin, -w); g.N = normals(B.skin, g.P); c = C(g.P[g.T].mean(1)); fr = g.pick(c > -w)
-        book.add('Sabre_Glass_' + nm, both(H.off(g.pick(c <= -w), -.0025)), 'Sabre_Glass'); book.add('Sabre_Frit_' + nm, both(join([H.off(fr, -.0022), e])), 'Sabre_GlossBlack')
+        g = H.piece(m, tg); e = hem(g, [(.0, .002, 1), (.0, .010, 1)], k); finer(g, C, -w); cut(g, C, B.skin, -w); g.N = normals(B.skin, g.P); c = C(g.P[g.T].mean(1)); fr, pane = thin(g.pick(c > -w), .0006), thin(g.pick(c <= -w), .0006)
+        book.add('Sabre_Glass_' + nm, both(H.off(pane, -.0025)), 'Sabre_Glass'); book.add('Sabre_Frit_' + nm, both(join([H.off(fr, -.0022), e])), 'Sabre_GlossBlack')
+        i = H.off(fr, -.0040); book.add('Cabin_Frit_' + nm, both(Mesh(i.P, i.T[:, ::-1], i.tag, -i.N)), 'Sabre_Void')          # (the game draws one side only: without this the band is not there from the seat)
 
 
 def panels(book, m):

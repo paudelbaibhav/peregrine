@@ -90,7 +90,7 @@ def dash(P):
 def dashboard(book):
     F = dash; m = nets(F, (.30, -.80, .54), (1.03, .80, .99), .0165); refine(m, F, deg=11, tiny=.004, rounds=2, where=lambda q: q[:, 0] < .80)
     # what closes the gap between the dash and the foot of the windscreen
-    ys = np.linspace(-.70, .70, 29); x = 1.045 - .150 * (np.abs(ys) / .7) ** 2.2; g_ = V([(a - .004, y, z) for z, a_ in ((.84, x), (.982, x)) for a, y in zip(a_, ys)]); g_[29:, 2] -= .018 * (np.abs(ys) / .6) ** 2; T_ = V([t for i in range(28) for t in ((i, i + 1, i + 30), (i, i + 30, i + 29))]); book.add('Cabin_DashApron', flip_to(shade(g_, T_, 60), V([-1.0, 0, 0])), 'Sabre_Void')
+    ys = np.linspace(-.70, .70, 29); x = 1.022 - .150 * (np.abs(ys) / .7) ** 2.2; g_ = V([(a - .004, y, z) for z, a_ in ((.84, x), (.982, x)) for a, y in zip(a_, ys)]); g_[29:, 2] -= .018 * (np.abs(ys) / .6) ** 2; T_ = V([t for i in range(28) for t in ((i, i + 1, i + 30), (i, i + 30, i + 29))]); book.add('Cabin_DashApron', flip_to(shade(g_, T_, 60), V([-1.0, 0, 0])), 'Sabre_Void')
     # pads: soft top, stitched passenger pad, hard lower part
     split_ = lambda P: P[:, 2] - .7935; cut(m, split_, F, 0, where=lambda q: q[:, 0] < .60); m.fix[:] = False
     lipz = lambda P: P[:, 2] - .9135 + .012 * (np.abs(P[:, 1]) / .7) ** 2

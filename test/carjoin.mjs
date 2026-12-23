@@ -39,6 +39,8 @@ for (const file of ['sabre_wrs_v2.glb', 'car_v3.glb']) {
     check(`${file}: glass and lenses, and only they, are looked through (post.js car mask, ssao.js)`, g > 0 && solid === 0, `${g} pieces`); }
   if (file.startsWith('sabre')) { const names = ['Steer_Wheel', 'Gear_Lever', 'Gear_Boot', 'Handbrake', 'Pedal_Clutch', 'Pedal_Brake', 'Pedal_Throttle', 'Needle_Rpm', 'Needle_Speed', 'Needle_Temp', 'Needle_Fuel', 'Horn_Pad', 'Stalk_L', 'Stalk_R', 'Button_Hazard', 'Button_Dome', 'Button_Window', 'Sabre_Wiper_L', 'Sabre_Wiper_R'], own = names.filter((k) => { const q = two.getObjectByName(k); return q && q.getObjectByProperty('isMesh', true) && q.getWorldPosition(new THREE.Vector3()).lengthSq() > 0.01; });
     check(`${file}: the steering wheel, the lever, the pedals, the needles, the switches and the wipers stay on their own, each at its turning point`, own.length === names.length, names.filter((k) => !own.includes(k)).join(' ') || own.join(' ')); }
+  if (file.startsWith('sabre')) { const top = ['L', 'R'].map((k) => new THREE.Box3().setFromObject(one.getObjectByName('Sabre_Wiper_' + k)).max.y), band = one.getObjectByName('Cabin_Frit_Windscreen');
+    check(`${file}: the wipers rest low at the foot of the glass, behind its dark band, which is there from the seat too`, Math.max(...top) < 1.035 && !!band, `${top.map((y) => y.toFixed(3)).join(' and ')} m high at most`); }
   const w = ['FL', 'FR', 'RL', 'RR'].every((t) => { const q = two.getObjectByName(`Wheel_${t}_Spin`); return !q || q.getObjectByProperty('isMesh', true); }), body = two.getObjectByName('Car_Body');
   check(`${file}: each wheel keeps its own node and meshes, the body its node`, w && !!body);
 }

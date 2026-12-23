@@ -232,6 +232,12 @@ def cowl(P):                 # the black tray under the wipers, between hood and
     f = np.maximum(x - (1.100 - .15 * (a / .6) ** 2.2), (.930 - .15 * (a / .7) ** 2.2) - x)
     return np.maximum(np.maximum(f, z - (.992 - .018 * (a / .6) ** 2)), a - .665)
 
+def tray_hood(P): return (1.100 - .15 * (np.abs(P[:, 1]) / .6) ** 2.2) - P[:, 0]
+def tray_glass(P): return ((.990 - .018 * (np.abs(P[:, 1]) / .6) ** 2) - P[:, 2]) / .3
+def tray(P):                 # it is sunk between the hood's edge and the foot of the glass
+    k = S(tray_hood(P) / .016) * S(tray_glass(P) / .022) * S((.665 - np.abs(P[:, 1])) / .05); floor = (.957 - .016 * (P[:, 1] / .6) ** 2 - P[:, 2]) / .9      # (one even floor, whatever bulge of the hood ends there)
+    return -.004 * (1 - k) + np.clip(floor, -.040, -.004) * k
+
 LID = poly([(.0, 1.3), (.62, 1.3), (.600, 1.050), (.556, 1.035), (.522, 1.001), (.488, .960), (.462, .912), (.411, .818), (.388, .782), (.374, .757), (.355, .740), (.327, .730), (-.3, .727), (-.3, 1.3)], .010)
 def trunk(P):
     x, y, z = P[:, 0], P[:, 1], P[:, 2]

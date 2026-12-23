@@ -37,6 +37,11 @@ It needs numpy, scipy, pillow and meshoptimizer.
 - **Cabin parts can come out through the body**, mostly at sharp corners, and look like torn paint from outside. `check.py` finds them, `tuck()` cures them.
 - **A big triangle is tested at all three corners**, not at its middle: the wheel wells stuck out 5 cm.
 
+- **What is painted on a pane needs a second face inside.** The game draws one side only, so from the seat the dark band round the glass was not there, and the wipers
+  it hides on a real car stood in full view.
+- **Cut a curved line only in small triangles** (`finer()` in `outside.py`): in big ones the band lost all its lower corners.
+- **Wipers are judged from the seat.** Parked, they lie in the dark band; the arm holds the blade by its middle and lies under it, or two wipers read as four.
+
 ## How close it is
 Against the real car's outline, half of it is within 0.5 cm from the side and 0.8 cm from front and back; nine tenths within 1.5 and 2 cm. Length, width
 with mirrors and height are within 1, 2 and 0 cm. The list we worked through, biggest first: hood scoop 32 cm too far back, nose 10 cm short, grille 10 cm too

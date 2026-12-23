@@ -18,7 +18,7 @@ export const PARTS = {
   handbrake: 20,
   tank: 63, reserve: 8,                  // litres
   stalks: { signal: 7, wiper: 5, beam: 5, washer: 6 },       // degrees the stalks move
-  wipers: { L: 98, R: 92 },              // degrees each blade sweeps, from lying along the glass's foot
+  wipers: { L: 101, R: 84 },             // degrees each blade sweeps, from lying along the glass's foot
   window: { drop: 0.36, time: 3.4 },     // m down, s for the whole way
 };
 
