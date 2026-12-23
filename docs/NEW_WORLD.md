@@ -32,7 +32,7 @@ A mistake in the file is said in words ("hairpins names "T9", which is no turn o
 | `setpieces`, `stretches`, `mountain`, `puddles` | what stands at the edges by hand; the rest the land decides (stage 3) | the land decides all |
 | `ford` with `river`, `roadWater` | where the lap crosses the river, and the whole water: fall, pool, pond, outlet | a dry world |
 | `jungle`, `views`, `chautari`, `noFarms`, `spots` | the thick wood; open views; resting places; no farms here; names for the benchmark lap | none, or the world's name |
-| `garage` | where the car stands in the garage and which way it is seen first: your world's best view | where the player stopped |
+| `garage` | a sunny, open spot on the lap: the garage's room stands there, so the sun can light the car in it (the room hides the world; the second number is not used any more) | where the player stopped |
 | `files.far` | the real mountains in the distance (stage 9) | sky down to the hills |
 
 ## 3. The real land

@@ -5,7 +5,7 @@ import { setup } from './env.mjs';
 const Q = process.argv[2] || 'high', extra = process.argv[3] || '', G = globalThis; let vt = 1000, fails = 0; const real = performance.now.bind(performance), t0 = real();
 const check = (name, ok, detail = '') => { if (!ok) fails++; out(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ': ' + detail : ''}`); }, out = console.log.bind(console); console.log = () => {};
 const errors = []; process.on('unhandledRejection', (e) => errors.push(e)); process.on('uncaughtException', (e) => { console.error(e); process.exit(2); }); let overs = 0; const cw = console.warn; console.warn = (...a) => { if (/Trying to use \d+ texture units/.test(a.join(' '))) overs++; else cw(...a); }; const ce = console.error; console.error = (...a) => { errors.push(a.join(' ')); ce(...a); };
-setup({ query: `?adapt=off&q=${Q}${extra ? '&' + extra : ''}`, w: 1424, h: 695 });
+setup({ query: `?adapt=off&fps=0&q=${Q}${extra ? '&' + extra : ''}`, w: 1424, h: 695 });
 const on = { capture: {}, bubble: {} }, kept = {}; let pads = [], reloads = 0;
 G.addEventListener = (t, f, o) => ((o === true || (o && o.capture) ? on.capture : on.bubble)[t] ||= []).push(f); G.KeyboardEvent = class { constructor(type, o) { Object.assign(this, { type }, o); } };
 G.dispatchEvent = (e) => { let stop = false; e.preventDefault ||= () => {}; e.stopImmediatePropagation = () => { stop = true; }; e.stopPropagation ||= () => {}; for (const f of [...(on.capture[e.type] || []), ...(on.bubble[e.type] || [])]) { f(e); if (stop) break; } return true; };

@@ -479,7 +479,7 @@ Looks only: none of it touches the driving.
 442. **It shakes** with rough road, slides and hits, never at rest, at most ten times a second, and can be switched off
 443. **What the player changes is remembered**, the car's switches and full screen too, only that, and a blocked or broken storage does no harm
 444. **The first key drives**; a pedal or steering key still counts as pressed, any other does nothing more; Esc stops time, the menu takes the keys, Esc leads back out; the same with a controller
-445. **Only driving has keys**: the game knows no others (the test holds the exact list), all of them are on the menu's page, every setting has a row in one of six sections, and any other key changes nothing, on the start screen, in the menu or on the road (also `tools/measure/play.mjs`, 50 stray keys)
+445. **Only driving has keys**: the game knows no others (the test holds the exact list), all of them are on the menu's page, every setting has a row in one of six sections, and any other key changes nothing, on the start screens, in the menu or on the road (also `tools/measure/play.mjs`, 50 stray keys)
 446. **The timed lap**: the gap to the best lap while driving, a time for each third, the parts add up, an older kept best lap still counts
 447. **Wrong way** shows only when driving nose first against the lap for a moment
 448. **Tyre marks at any frame rate**: unbroken at 60, 20 and 12 frames a second (`test/vfx.mjs`)
@@ -571,3 +571,13 @@ model that is really in the game, triangle by triangle, for every car in the lis
 543. **A frame limit holds a steady 30** on a weak chip and lets go where there is room; the lighter levels never draw more points than they may
 544. **What the car drives on or hits never reads the picture quality**, and every trunk and stone within its reach is drawn at every level (`tools/measure/solid.mjs`)
 545. **Every small picture is there** and has its big one; Lite's stay under 20 MB
+
+## The start screens and the garage (Dec 23, test/controls.mjs and tools/measure/screens.mjs)
+546. **No stray key and no button but A starts anything** on the title; Enter, Space, a click or A picks; Esc and B go one step back on every screen and stop at the title
+547. **The cursor starts on the last choice**, steps over a card that is not ready, and such a card can't be clicked
+548. **Every entry of Simulation has a start and pause rows of its own**; only finished games can be picked
+549. **The garage is lit by its own strips**, brightest under them and on the car; the camera never leaves the room
+550. **The cards' pictures are true**: the world's own lap, the outline of every finished car
+551. **The garage leaves the world as it was**: the car on the same spot, the sun as strong, everything drawn again; nothing but the car and its room is drawn in it
+552. **Free drive starts behind the line, Time lap on it with 3, 2, 1**; Free drive ends a lap where the car stands, the main menu ends the drive
+553. **A setup picked in the garage loads the game once** and comes back to the garage, with the same mode ready

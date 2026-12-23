@@ -42,7 +42,7 @@ const tick = () => { vt += 1000 / 60; __tick(vt); };
 seed = 7; for (let k = 0; k < 5; k++) tick();
 const L = g.track.length, list = L > 4000 ? { city: 330, market: 705, jungle: 1010, ford: 1285, climb: 1590, switchback: 1900, summit: 2620, drop: 3090, cityIn: 3750, alley: 4060 } : { a: 5, b: L * 0.3, c: L * 0.7 };
 for (const [name, s] of Object.entries(list)) { put(s); g.post.cut(); for (let k = 0; k < 6; k++) tick(); H = crypto.createHash('md5'); count = 0; tick(); tick(); tick(); log(name.padEnd(12), H.digest('hex').slice(0, 16), count, 'calls'); H = null; }
-put(120); g.held.add('KeyW'); H = crypto.createHash('md5'); count = 0; const car = () => md(JSON.stringify([g.car.x, g.car.y, g.car.z, g.car.yaw, g.car.vx, g.car.rpm, g.car.gear]));
+if (!g.menu.driving) g.menu.drive(); put(120); g.held.add('KeyW'); H = crypto.createHash('md5'); count = 0; const car = () => md(JSON.stringify([g.car.x, g.car.y, g.car.z, g.car.yaw, g.car.vx, g.car.rpm, g.car.gear]));
 for (let k = 0; k < 150; k++) { if (k === 60) g.held.add('KeyA'); if (k === 75) g.held.delete('KeyA'); if (k === 120) g.held.add('KeyS'); tick(); } g.held.clear();
 log('driving'.padEnd(12), H.digest('hex').slice(0, 16), count, 'calls, car', car(), Math.round(g.car.vx * 3.6), 'km/h'); H = null;
 log('shaders'.padEnd(12), md([...shaders].sort().join()), shaders.size, '| meshes', md(g.scene.children.map((o) => o.name).join())); console.error(((real() - t0) / 1000).toFixed(0) + ' s'); process.exit(0);

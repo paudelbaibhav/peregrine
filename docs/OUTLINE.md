@@ -56,9 +56,9 @@ everything up to the combined crash and effects build).
 ### HUD
 - Since Dec 22 a round meter in the corner (none in first person, where the car's own are), the mini map, curve signs; the frame rate and what the car is doing in words only when switched on in the menu.
 - Since Dec 23 only driving has keys; every setting is in Esc, Settings, in six sections.
-- Start screen (any key drives), pause and settings on Esc, everything remembered, a controller with shaking, the arrows as well as W A S D (`ui/`).
+- Start screens (Dec 23): Play, a card for each game (Simulation; Race shown as not ready), Free drive or Time lap, the garage, then the drive; Quick start to the last choice; pause and settings on Esc, everything remembered, a controller with shaking, the arrows as well as W A S D (`ui/`).
 ### Timed lap
-- 'Timed lap' in the Esc menu starts it, 3-2-1 countdown, the gap to the best lap while driving, a time for each third, a result for 5 seconds, then only the best lap, a wrong-way sign.
+- Time lap, on the start screens or in the Esc menu, starts it, 3-2-1 countdown, the gap to the best lap while driving, a time for each third, a result for 5 seconds, then only the best lap, a wrong-way sign.
 
 ### Sound
 - Made while you drive: the Sabre's engine from its own firing, five grounds, sliding, scraping and small things hit, river, wind,
