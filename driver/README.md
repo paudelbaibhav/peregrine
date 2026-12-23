@@ -25,7 +25,7 @@ Nothing is a recording. Each frame `carview.js` calls `move()` between the cabin
 ## Another car
 0. `driver: './driver/'` in the car's `LOOK` (`cars/`) names this folder; without it the seat stays empty.
 1. Give the car its own `cabin.json` (as `tools/car_sabre2/cabin.json`) and `PARTS` in `carlive.js`.
-2. Build the driver with those sizes. The build scripts and the finished cloth are in the project's shared files, `research/driver/build/` (they need Blender's Python and MakeHuman's add-on, so they are not part of the game). 1.5 minutes; 10 more if the seat moves by more than a few centimetres and the cloth has to fall again.
+2. Build the driver with those sizes. The build scripts and the finished cloth are in `tools/driver/` (they need Blender's Python and MakeHuman's add-on). 1.5 minutes; 10 more if the seat moves by more than a few centimetres and the cloth has to fall again.
 3. `node test/driver.mjs` says so when a driver doesn't fit its cabin.
 
 ## Where it comes from

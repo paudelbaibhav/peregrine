@@ -1,5 +1,7 @@
 # The upgrade map: how anything new gets into Peregrine
 
+New here, or no memory of this project? [START_HERE](START_HERE.md) comes first. How each part was made: [recipe/PASSES](recipe/PASSES.md). What was asked and turned down: [recipe/REQUESTS](recipe/REQUESTS.md).
+
 Read this whole page before you start any upgrade: a car, a driver, a sound, an effect, an animal, water, a track. It is the
 way the game got its look, made into one path. Details sit behind the links. Three kinds have a template of their own, a file or a folder and one line in a
 list: a **world** ([NEW_WORLD.md](NEW_WORLD.md)), a **car setup** ([NEW_SETUP.md](NEW_SETUP.md)) and a **car** ([NEW_CAR.md](NEW_CAR.md)). Hold each to the bar below.
@@ -113,7 +115,7 @@ only close up, one picture set for several parts, and lighter versions elsewhere
 
 **Tools for the bar.** Pictures without a graphics card: `tools/headless/serve.mjs` (needs `gl@9.0.0-rc.10` and `@napi-rs/canvas` in a folder
 outside the repo; one game at a time, about 6.5 GB). Scores: the eyes in `tools/`; they point at problems, your own look decides.
-The game while it is driven, effects on, frame by frame: `tools/headless/drive.mjs`. Counts: `measure.mjs` in the project's shared files (`research/optimization/measure/`, copy the folder first). It takes 15 seconds and needs only
+The game while it is driven, effects on, frame by frame: `tools/headless/drive.mjs`. Counts: `tools/measure/measure.mjs`. It takes 15 seconds and needs only
 Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jungle out.json`, and a last word `raster` for the lit pixels.
 
 ## 3. Already there: use it

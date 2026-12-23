@@ -1,0 +1,112 @@
+{
+ "_": "Blender axes, metres: x forward, y left, z up. From tools/car_sabre2/cabin.json; the hip and lean are fitted so the driver's eye is the game's first-person eye.",
+ "wheel": {
+  "centre": [
+   0.205,
+   0.37,
+   0.838
+  ],
+  "axis": [
+   -0.9135,
+   0.0,
+   0.4067
+  ],
+  "R": 0.1835,
+  "tube": 0.0168,
+  "flat": 0.15,
+  "tube_across": 0.0148
+ },
+ "knob": {
+  "centre": [
+   0.062,
+   0.0,
+   0.668
+  ],
+  "r": 0.026,
+  "pivot": [
+   0.085,
+   0.0,
+   0.43
+  ]
+ },
+ "handbrake": {
+  "pivot": [
+   -0.165,
+   0.062,
+   0.478
+  ],
+  "tip": [
+   0.06,
+   0.062,
+   0.54
+  ],
+  "r": 0.0155,
+  "travel_deg": 20
+ },
+ "pedals": {
+  "clutch": [
+   0.635,
+   0.475,
+   0.405
+  ],
+  "brake": [
+   0.635,
+   0.375,
+   0.405
+  ],
+  "throttle": [
+   0.635,
+   0.262,
+   0.355
+  ],
+  "footrest": [
+   0.655,
+   0.585,
+   0.37
+  ]
+ },
+ "floor_z": 0.275,
+ "hip": [
+  -0.215,
+  0.37,
+  0.522
+ ],
+ "torso_back_deg": 22,
+ "seat": {
+  "back_lean_deg": 14,
+  "back_x_at_z": [
+   [
+    0.6,
+    -0.36
+   ],
+   [
+    0.8,
+    -0.42
+   ],
+   [
+    0.92,
+    -0.46
+   ]
+  ],
+  "cushion_top_z": [
+   [
+    -0.25,
+    0.44
+   ],
+   [
+    -0.05,
+    0.465
+   ],
+   [
+    0.05,
+    0.49
+   ]
+  ]
+ },
+ "eye": [
+  -0.24,
+  0.37,
+  1.17
+ ],
+ "seat_shift": 0
+}

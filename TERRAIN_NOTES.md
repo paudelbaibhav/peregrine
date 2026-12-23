@@ -83,7 +83,7 @@ buildings; frame rate not measured on a real laptop GPU yet (this machine render
   mapped from above; a three-way projection fixes that later).
 
 ## The hills (Dec 22)
-His words: "smooth mounds with smeared ground. They need real rock, bushes and grass." What it was: the 16 m far land was drawn on underneath and came up
+The fault, in Claude's own list that day: smooth mounds with smeared ground, in need of real rock, bushes and grass. What it was: the 16 m far land was drawn on underneath and came up
 through the cut valleys as round mounds; the soil photo has stretched, torn edges of its own; and a 4 m grid holds no gully or ledge.
 - **Shape** (`tools/edges/carve_hills.mjs`, 20 s, `terrain/hills.png`): water runs down the land and cuts (stream power, solved uphill in one go), soil creeps
   and rounds, hard beds of rock stay out as ledges with loose stones under them. A mask keeps it at exactly zero on roads, verges, open ground, fields,
