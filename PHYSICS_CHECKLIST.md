@@ -407,6 +407,14 @@ Nobody can listen inside a test, so the sound is measured, from the same code th
 413. **Every control in the cabin has its sound**, and none sounds at rest
 488. **Every switch of the Sabre, pressed as its key does it, is heard in the seat**, and nothing sounds at rest
 
+What you really hear while driving (test/soundmix.mjs), Dec 23 2026, after Susheel's first drive by ear:
+
+489. **The engine is what you hear**: 12 dB over tyres, air and world together, 6 at idle and off the gas, from behind and from the seat
+490. **Driving, the world speaks at most three times a minute**, and leaves only in the jungle
+491. **Nothing comes by the clock**: 7 to 18 s between two random sounds, never the same one within 90 s
+492. **A crash is a bang**: over the engine and the scraping, louder the harder the hit
+493. **Leaning still against a wall makes no sound**
+
 ## The living world: leaves, birds, planes, market, sky (test/envfx.mjs), Dec 22 2026 (numbered from 360)
 Looks only: none of it touches the driving.
 

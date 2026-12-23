@@ -54,7 +54,7 @@ export class Ground {
     }
     T.wet = smooth(0.0003, 0.005, s.water) * Math.min(1.6, Math.pow(v / 14, 1.35)) * 0.8;
     T.air = Math.pow(Math.hypot(v, 0) / 38.9, 2.7) * (1 + 0.10 * (s.gust || 0));
-    T.scrape = s.scrape * Math.min(1, 0.25 + s.scrapeV / 14);
+    T.scrape = s.scrape * smooth(0.6, 9, s.scrapeV);                  // (leaning still against a wall makes no sound)
     const e = 1 - Math.exp(-dt / 0.03);
     for (const key in T) this.now[key] += (T[key] - this.now[key]) * e;
     for (const q of this.sq) { q.a += (q.to - q.a) * (1 - Math.exp(-dt / (q.to > q.a ? 0.05 : 0.09))); q.f += (q.fTo - q.f) * k; }
@@ -141,59 +141,61 @@ export class Ground {
 }
 
 // ---------------------------------------------------------------- hits
-// A hit is built from what gets hit: a low thud (the car's mass), the body's sheet metal crumpling (many short knocks
-// close together, longer the harder the hit), the thing itself ringing (a rail rings, a wall doesn't), glass and grit.
+// A crash, as you hear it: the BANG (the car's mass stopping, all at once), the body's sheet metal crumpling (blows close together, longer the
+// harder the hit), what was hit ringing or not (a rail rings, a wall doesn't), glass, and bits coming down afterwards.
+// (Dec 23, Susheel's first drive: "rubbing sound but not the impact". Every hit did play, but four times over what the mix can hold, so the limiter pressed
+// soft and hard ones to the same level and took the punch out; what was left was mostly deep notes a laptop can't play, and hiss, much like the scraping.)
 const spread = (r, n, lo, hi, t0, t1, a) => Array.from({ length: n }, () => { const u = r.unit(), f = lo * Math.pow(hi / lo, u); return [f, t0 + (t1 - t0) * (1 - u) * r.pick(0.6, 1.2), a * r.pick(0.4, 1)]; });
 export const HIT_KINDS = {
-  //        thud, crumple, own: [n, lo Hz, hi Hz, decay s hi, lo, level], grit, brightness
-  wall:    { thud: 1.0, crumple: 1.0, own: null, grit: 0.7 },          // houses, rock: dead and hard
-  rail:    { thud: 0.6, crumple: 0.8, own: [9, 190, 2600, 0.15, 1.3, 0.5], grit: 0.1 },   // a steel beam on posts rings on
-  barrier: { thud: 0.9, crumple: 0.7, own: [5, 240, 1100, 0.03, 0.09, 0.5], grit: 1.0 },  // stones, gabions, boulders
-  trunk:   { thud: 1.1, crumple: 0.8, own: [5, 110, 620, 0.05, 0.16, 0.8], grit: 0.2 },   // wood: a deep knock
-  ground:  { thud: 1.2, crumple: 1.0, own: null, grit: 0.5 },          // landing on the side or the roof
-  pot:     { thud: 0.05, crumple: 0, own: [12, 850, 6200, 0.03, 0.10, 0.9], shards: 14, grit: 0.35 },   // fired clay
-  basket:  { thud: 0.05, crumple: 0, own: [6, 500, 2600, 0.01, 0.03, 0.4], shards: 7, grit: 0.4 },
-  wood:    { thud: 0.25, crumple: 0, own: [9, 210, 1700, 0.03, 0.09, 1.0], shards: 6, grit: 0.15 },     // crates, firewood, fences
+  //        body: how much of the car is in it; tone: the bang's middle, Hz; own: what was hit: [n, lo Hz, hi Hz, decay s hi, lo, level]; grit
+  wall:    { body: 1.0, tone: 620, own: null, grit: 0.7 },             // houses, rock: dead and hard
+  rail:    { body: 0.8, tone: 820, own: [11, 230, 3100, 0.18, 1.1, 1.0], grit: 0.1 },    // a steel beam on posts rings on
+  barrier: { body: 0.9, tone: 520, own: [6, 240, 1300, 0.03, 0.09, 0.7], grit: 1.0 },    // stones, gabions, boulders
+  trunk:   { body: 1.0, tone: 430, own: [7, 130, 900, 0.05, 0.16, 1.2], grit: 0.25 },    // wood: a deep crack
+  ground:  { body: 1.1, tone: 480, own: null, grit: 0.5 },             // landing on the side or the roof
+  pot:     { body: 0, own: [12, 850, 6200, 0.03, 0.10, 0.9], shards: 14, grit: 0.35 },   // fired clay
+  basket:  { body: 0, own: [6, 500, 2600, 0.01, 0.03, 0.4], shards: 7, grit: 0.4 },
+  wood:    { body: 0, own: [9, 210, 1700, 0.03, 0.09, 1.0], shards: 6, grit: 0.15 },     // crates, firewood, fences
 };
 export class Hits {
-  constructor(sr, seed = 23) { this.sr = sr; this.r = new Rnd(seed); this.v = []; this.out = 0; this.pan = 0; this.left = 0; this.right = 0; }
+  constructor(sr, seed = 23) { this.sr = sr; this.r = new Rnd(seed); this.v = []; this.left = 0; this.right = 0; this.shock = 0; }
   // power 0..1 (a 60 km/h square hit is 1), pan -1..1
   add(kind, power, pan = 0) {
-    const K = HIT_KINDS[kind] || HIT_KINDS.wall, r = this.r, sr = this.sr, p = clamp(power, 0.02, 1.3);
+    const K = HIT_KINDS[kind] || HIT_KINDS.wall, r = this.r, sr = this.sr, p = clamp(power, 0.02, 1.4), car = K.body > 0;
     if (this.v.length >= 5) this.v.shift();
-    const big = K.crumple * smooth(0.10, 0.8, p);
-    const knocks = [];                                               // [time s, strength]
-    if (K.crumple) for (let k = 0, t = 0; k < 3 + 26 * big; k++) { knocks.push([t, (k ? r.pick(0.15, 0.7) : 1) * Math.exp(-t / (0.10 + 0.22 * big))]); t += r.pick(0.002, 0.012 + 0.03 * k / 20); }
-    const own = K.own ? new Modes(sr, spread(r, K.own[0], K.own[1], K.own[2], K.own[3], K.own[4], K.own[5])) : null;
+    const big = smooth(0.12, 0.85, p), knocks = [];                    // blows of the metal: [time s, strength]
+    if (car) for (let k = 0, t = 0; k < 2 + 24 * big; k++) { knocks.push([t, (k ? r.pick(0.2, 0.8) : 1) * Math.exp(-t / (0.05 + 0.20 * big))]); t += r.pick(0.004, 0.014 + 0.04 * k / 20); }
+    const bits = []; if (car && p > 0.3) for (let k = 0; k < 3 + 12 * big; k++) bits.push([0.22 + (0.5 + 0.9 * big) * r.unit(), r.pick(0.1, 0.55)]);
     const shards = []; for (let k = 0; k < (K.shards || 0) * (0.5 + p); k++) shards.push([0.01 + 0.45 * r.unit() * r.unit(), r.pick(0.08, 0.5)]);
+    if (car) this.shock = Math.max(this.shock, Math.min(1, p * 1.25));      // for a moment nothing else counts (mixer.js)
     this.v.push({
-      t: 0, p, K, pl: Math.cos((pan + 1) * Math.PI / 4), pr: Math.sin((pan + 1) * Math.PI / 4),
-      thud: new Modes(sr, [[46 + 10 * r.unit(), 0.32, 1], [83, 0.22, 0.8], [148, 0.14, 0.45]]),
-      metal: K.crumple ? new Modes(sr, spread(r, 30, 170, 6500, 0.008, 0.07 + 0.08 * big, 0.42)) : null, knocks, ki: 0, e: 0,
-      own, shards: shards.sort((a, b) => a[0] - b[0]), si: 0, se: 0,
-      big, cr: K.crumple * (0.35 + 0.65 * big), crush: new Svf(sr, 1500, 0.4),
-      glass: p > 0.55 && K.crumple ? new Modes(sr, spread(r, 9, 3300, 9800, 0.04, 0.16, 0.5)) : null, ge: 0,
-      grit: new Svf(sr, 1500, 0.6), gritE: 1, life: 1.0 + 1.6 * big + (kind === 'rail' ? 1.2 : 0),
+      t: 0, p, K, car, big, g: car ? 0.07 + 0.44 * Math.pow(p, 1.5) : Math.pow(p, 0.8) * 0.75, pl: Math.cos((pan + 1) * Math.PI / 4), pr: Math.sin((pan + 1) * Math.PI / 4),
+      ph: 0, f0: r.pick(330, 410), bang: new Svf(sr, (K.tone || 600) * r.pick(0.9, 1.1), 0.45), be: 1, bd: 1 / (0.022 + 0.060 * big),
+      metal: car ? new Modes(sr, spread(r, 26, 260, 4200, 0.012, 0.09 + 0.10 * big, 0.5)) : null, crush: new Svf(sr, 1250, 0.45), knocks: knocks, ki: 0, e: 0,
+      own: K.own ? new Modes(sr, spread(r, ...K.own)) : null, shards: shards.sort((a, b) => a[0] - b[0]), si: 0,
+      glass: car && p > 0.45 ? new Modes(sr, spread(r, 11, 2900, 8800, 0.05, 0.20, 0.6)) : null, gp: smooth(0.45, 1, p),
+      bits: bits.sort((a, b) => a[0] - b[0]), bi: 0, bit: car ? new Modes(sr, spread(r, 7, 750, 4200, 0.02, 0.07, 0.6)) : null,
+      grit: new Svf(sr, 1500, 0.6), gritE: 1, hp: new Pole(sr, 90), hp2: new Pole(sr, 60), life: car ? 0.6 + 1.5 * big + (kind === 'rail' ? 0.9 : 0) : 1.0,
     });
   }
   sample() {
     let L = 0, R = 0; const r = this.r, sr = this.sr, dt = 1 / sr;
+    this.shock *= 1 - 3.2 / sr;
     for (let i = this.v.length - 1; i >= 0; i--) {
-      const h = this.v[i], K = h.K, n = r.next();
-      const first = h.t === 0;
-      while (h.ki < h.knocks.length && h.knocks[h.ki][0] <= h.t) { h.e = Math.max(h.e, h.knocks[h.ki][1]); h.ki++; }
-      h.e *= 1 - 420 / sr;
-      let s = h.thud.run(first ? K.thud : 0) * 1.1;
-      if (h.metal) { h.cr *= 1 - 13 / (sr * (0.35 + h.big)); const c = h.crush.bp(n) * h.cr; s += h.metal.run((h.e * 1.2 + h.cr * 0.2) * n) * 0.10 + h.e * n * 0.5 + c * 1.3 + h.crush.high * h.cr * 0.5; }
-      if (h.own) {
-        while (h.si < h.shards.length && h.shards[h.si][0] <= h.t) h.se = h.shards[h.si++][1];
-        const x = first ? 0.9 : h.se * 0.8; h.se = 0;
-        s += h.own.run(x) * 0.36;
+      const h = this.v[i], n = r.next(), first = h.t === 0; let s = 0;
+      if (h.car) {
+        // the bang: a hard front, then gone; under it the car's mass, a blow that falls in pitch
+        h.be *= 1 - h.bd * dt; h.bang.run(n); s += (h.bang.band * 1.5 + h.bang.low * 0.5) * h.be * h.K.body;
+        const u = h.t / 0.09; if (u < 5) { h.ph += (125 + (h.f0 - 125) * Math.exp(-1.7 * u)) * dt; s += Math.sin(TAU * h.ph) * Math.exp(-u * 1.1) * Math.min(1, h.t * 900) * 0.75 * h.K.body; }
+        // the metal folding
+        let blow = 0; while (h.ki < h.knocks.length && h.knocks[h.ki][0] <= h.t) { blow = h.knocks[h.ki++][1]; h.e = Math.max(h.e, blow); }
+        h.e *= 1 - 190 * dt; const c = h.crush.bp(n) * h.e; s += (c * 0.8 + h.metal.run(blow * 1.6 + h.e * n * 0.35) * 0.30) * (0.35 + 0.65 * h.big);
+        if (h.glass) { let x = 0; if (h.t < 0.02 || h.t < 1.0 && r.unit() < 120 * Math.exp(-h.t * 3.2) * dt) x = r.unit(); s += (h.glass.run(x * (h.t < 0.02 ? n * 0.35 : 1)) * 0.20 + h.crush.high * Math.exp(-h.t * 17) * 0.16) * h.gp; }
+        let b = 0; while (h.bi < h.bits.length && h.bits[h.bi][0] <= h.t) b = h.bits[h.bi++][1]; s += h.bit.run(b) * 0.22;
       }
-      if (h.glass) { if (h.t < 0.7 && r.unit() < 70 * (1 - h.t / 0.7) / sr) h.ge = r.unit(); s += h.glass.run(h.ge) * 0.14 * h.p; h.ge = 0; }   // splinters, each its own little ping
-      h.gritE *= 1 - 7 / sr;
-      s += h.grit.bp(n) * h.gritE * K.grit * 0.22;
-      s *= Math.pow(h.p, 0.8) * Math.min(1, (h.life - h.t) * 12);
+      if (h.own) { let x = first ? 0.9 : 0; while (h.si < h.shards.length && h.shards[h.si][0] <= h.t) x = h.shards[h.si++][1] * 0.8; s += h.own.run(x) * 0.36; }
+      h.gritE *= 1 - 7 * dt; s += h.grit.bp(n) * h.gritE * h.K.grit * 0.20;
+      s = h.hp2.hp(h.hp.hp(s)) * h.g * Math.min(1, (h.life - h.t) * 12);
       L += s * h.pl; R += s * h.pr;
       h.t += dt; if (h.t >= h.life) this.v.splice(i, 1);
     }

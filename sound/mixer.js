@@ -1,7 +1,7 @@
 // All the sounds together: what you hear outside (behind the car) and inside (in the driver's seat), the echo off the
 // houses and the rock, the volume and a limiter so it never crackles. Runs in the browser's audio thread (worklet.js)
 // and, the very same code, in Node for the tests and for writing a sound file of a drive (tools/sound/render_drive.mjs).
-import { Pole, Svf, Delay, Glide, clamp, mix } from './kit.js';
+import { Pole, Svf, Delay, Glide, Turns, Rnd, clamp, mix, smooth } from './kit.js';
 import { Engine } from './engine.js';
 import { Ground, Hits } from './ground.js';
 import { Nature } from './nature.js';
@@ -10,15 +10,16 @@ import { Controls } from './controls.js';
 import { Tape } from './tape.js';
 
 const BLOCK = 32;
+const LIFT = 2.6, PRESENCE = 1.4, CAP = 0.62, HITCAP = 0.95;      // the engine's own bus (render)
 // how loud each part is, outside (chase camera, behind the car) and inside (the cabin takes the highs and the world away)
 export const MIX = {
-  out: { exhaust: 0.42, intake: 0.32, mech: 0.38, turbo: 0.52, tyres: 0.46, low: 0.30, skid: 0.46, wind: 0.26, water: 0.44, body: 0.46, hits: 1.7, world: 0.80 },
-  in: { exhaust: 0.27, intake: 0.52, mech: 0.55, turbo: 0.32, tyres: 0.31, low: 0.46, skid: 0.23, wind: 0.32, water: 0.27, body: 0.40, hits: 1.45, world: 0.22 },
+  out: { exhaust: 0.42, intake: 0.32, mech: 0.38, turbo: 0.24, tyres: 0.17, low: 0.18, skid: 0.40, wind: 0.09, water: 0.32, body: 0.42, hits: 1.5, world: 0.44 },
+  in: { exhaust: 0.27, intake: 0.52, mech: 0.55, turbo: 0.15, tyres: 0.14, low: 0.22, skid: 0.22, wind: 0.08, water: 0.20, body: 0.36, hits: 1.35, world: 0.15 },
 };
 export const DEFAULT_STATE = {
   rpm: 800, load: 0, shaft: 0, reverse: 0, inside: 0, volume: 1, on: 1,
   ground: { v: 0, surface: 0, slide: [0, 0], slideV: 0, press: 1, water: 0, scrape: 0, scrapeV: 0, bump: 0, abs: 0, gust: 0 },
-  world: { place: 'city', wind: 2, trees: 0, high: 0, stream: 0, fall: 0, flag: 0, insects: 0, plane: 0, pans: {}, temple: 0, templePan: 0, speed: 0, planeRate: 1 },
+  world: { place: 'city', wind: 2, trees: 0, high: 0, stream: 0, fall: 0, flag: 0, plane: 0, pans: {}, temple: 0, templePan: 0, speed: 0, planeRate: 1 },
   controls: { horn: 0, wipe: 0, wet: 0, window: 0, open: 0, pump: 0 },
   life: { pans: {}, wind: 0, gust: 0 },                          // the market, the farms, the jungle ... (life.js, around.js)
   echo: { left: 0, right: 0, wallL: 6, wallR: 6, room: 0, valley: 0 },     // how hard the thing beside the road is (0..1), how far (m), how closed in the place is
@@ -26,13 +27,14 @@ export const DEFAULT_STATE = {
 
 export class SoundCore {
   constructor(sr, spec = {}) {
-    this.sr = sr; this.engine = new Engine(sr, spec); this.ground = new Ground(sr); this.hits = new Hits(sr); this.nature = new Nature(sr, 41 + (spec.seed || 0)); this.life = new Life(sr, 67 + (spec.seed || 0)); this.cab = new Controls(sr);
+    this.sr = sr; this.engine = new Engine(sr, spec); this.ground = new Ground(sr); this.hits = new Hits(sr); this.turns = new Turns(new Rnd(29 + (spec.seed || 0))); this.nature = new Nature(sr, 41 + (spec.seed || 0), this.turns); this.life = new Life(sr, 67 + (spec.seed || 0), this.turns); this.cab = new Controls(sr);
     this.s = JSON.parse(JSON.stringify(DEFAULT_STATE)); this.M = { ...MIX.out }; this.D = {};
     for (const k in this.M) this.D[k] = 0;
     this.inside = new Glide(0, 0.08); this.vol = new Glide(1, 0.05);
     // the cabin: steel, glass and carpet let the lows through and hum along
     this.cabE = new Pole(sr, 520); this.cabE2 = new Pole(sr, 1100); this.cabM = new Pole(sr, 1500); this.cabT = new Pole(sr, 620); this.cabW = [new Pole(sr, 800), new Pole(sr, 800)];
-    this.boom = new Svf(sr, 88, 2.4); this.cabHorn = new Pole(sr, 2100); this.cabH = [new Pole(sr, 2400), new Pole(sr, 2400)];
+    // (soft: the rush of gas in the exhaust is a hiss once the engine is lifted)
+    this.boom = new Svf(sr, 88, 2.4); this.pres = new Svf(sr, 950, 0.45); this.dull = new Pole(sr, 1500); this.dcB = new Pole(sr, 18); this.soft = [new Pole(sr, 3000), new Pole(sr, 3000)]; this.duck = new Glide(1, 0.8); this.airLp = new Pole(sr, 700); this.cabHorn = new Pole(sr, 2100); this.cabH = [new Pole(sr, 2400), new Pole(sr, 2400)];
     this.eL = new Delay(sr * 0.25); this.elp = [new Pole(sr, 3200), new Pole(sr, 3200)]; this.eg = [new Glide(0, 0.15), new Glide(0, 0.15)]; this.ed = [new Glide(sr * 0.03, 0.2), new Glide(sr * 0.03, 0.2)];
     this.room = [1103, 1361, 1693, 1987, 2309, 2711, 3109, 3547].map((d) => ({ d: Math.round(d * sr / 44100), D: new Delay(sr * 0.1), lp: new Pole(sr, 3000), y: 0 }));
     // (scattered first: walls are never flat, so the street doesn't ring)
@@ -56,7 +58,7 @@ export class SoundCore {
     else if (e.type === 'tape') this.tapes.push(new Tape(this.sr, e));
     else if (e.type === 'splash') this.ground.splash(e.power);
     else if (e.type === 'thump') this.ground.kick(e.power);
-    else if (e.type === 'bird') this.nature.bird(e.who, e.far, e.pan);
+    else if (e.type === 'bird') { if (this.turns.ask(e.who)) this.nature.bird(e.who, e.far, e.pan); }
     else if (e.type === 'flap') this.nature.flap(e.near, e.pan, e.kind);
     else if (e.type === 'fruit') this.life.fruit(e.v, e.pan, e.far, e.car);
     else if (e.type === 'leaves') this.life.leaves(e.n, e.pan);
@@ -66,7 +68,7 @@ export class SoundCore {
   }
   block(n) {
     const s = this.s, sr = this.sr;
-    this.engine.block(n, s); this.ground.block(n, s.ground); this.nature.block(n, s.world); this.life.block(n, s.life); this.cab.block(n, s.controls);
+    this.turns.block(n / sr, s.world.speed || 0); this.engine.block(n, s); this.ground.block(n, s.ground); this.nature.block(n, s.world); this.life.block(n, s.life); this.cab.block(n, s.controls);
     this.inside.to = s.inside * (1 - 0.42 * (s.controls.open || 0));       // (a window down lets the world, the tyres and the exhaust in)
     this.inside.block(n, sr); this.vol.to = s.volume * s.on; this.vol.block(n, sr);
     const i = this.inside.v;
@@ -83,6 +85,7 @@ export class SoundCore {
       t.level.block(n, sr);
     }
     this.vg.to = s.echo.valley * (1 - 0.8 * i); this.vg.block(n, sr);
+    this.duck.to = 1 / (1 + ((s.world.speed || 0) / 15) ** 1.6); this.duck.block(n, sr);      // the faster the car, the less of the world is left
     this.rg.to = s.echo.room * (1 - 0.7 * i); this.rg.block(n, sr);
   }
   render(L, R, n = L.length) {
@@ -95,13 +98,15 @@ export class SoundCore {
       for (const t of this.tapes) { t.sample(); if (t.slot === 'asphalt' || t.slot === 'gravel' || t.once) { gl += t.left; gr += t.right; } else { tl += t.left; tr += t.right; } }
       const i = this.inside.next(), o = 1 - i;
       // the car's own voice
-      let ex = E.exhaust, inn = E.intake, me = E.mech, tu = E.turbo;
+      let ex = this.soft[1].lp(this.soft[0].lp(E.exhaust)), inn = E.intake, me = E.mech, tu = E.turbo;
       if (i > 0.01) {
         const e2 = this.cabE2.lp(this.cabE.lp(ex)); ex = o * ex + i * (e2 * 0.95 + this.boom.bp(ex) * 0.55);
         inn = o * inn + i * this.cabM.lp(inn); me = o * me + i * this.cabH[0].lp(me); tu = o * tu + i * this.cabH[1].lp(tu);
       }
-      const eng = (ex * D.exhaust + inn * D.intake + me * D.mech + tu * D.turbo) * Q.engine;
-      let ty = G.tyres; if (i > 0.01) ty = o * ty + i * this.cabT.lp(ty) * 1.2;
+      const e1st = (ex * D.exhaust + inn * D.intake + me * D.mech + tu * D.turbo) * Q.engine;
+      // the car leads: lifted, most of all the part of its voice a laptop's small speakers can play, and rounded off at the top so it never shouts
+      const e2nd = (e1st + this.pres.bp(e1st) * PRESENCE) * LIFT / CAP, eng = this.dcB.hp(CAP * e2nd / Math.sqrt(1 + e2nd * e2nd));
+      let ty = this.dull.lp(G.tyres); if (i > 0.01) ty = o * ty + i * this.cabT.lp(ty) * 1.2;
       let sh = 0;
       if (this.clunk) {   // the gear lever: two small knocks, heard inside
         const c = this.clunk; c.t += 1 / this.sr; c.m ||= new Svf(this.sr, 1350, 3); c.l ||= new Svf(this.sr, 260, 2.5);
@@ -111,16 +116,17 @@ export class SoundCore {
       const road = (ty * D.tyres + G.low * D.low + G.skid * D.skid + G.body * D.body) * Q.road + G.water * D.water;
       // (the horn sits behind the grille: from the seat the engine room and the glass are in between)
       const horn = C.hornOut * (1.15 * o + 0.72 * i), hornI = i > 0.01 && C.hornOut ? this.cabHorn.lp(horn) : 0;
-      const car = eng + road + sh + (i > 0.01 ? o * horn + i * hornI : horn), seat = i, near = C.outside * 0.12 * o;
+      const hush = 1 - 0.8 * H.shock, hx = H.left * D.hits / HITCAP, hy = H.right * D.hits / HITCAP, hitL = HITCAP * hx / Math.sqrt(1 + hx * hx), hitR = HITCAP * hy / Math.sqrt(1 + hy * hy);      // (a hard hit: the rest steps back, and what it leaves comes after it)
+      const car = (eng + road) * hush + sh + (i > 0.01 ? o * horn + i * hornI : horn), seat = i, near = C.outside * 0.12 * o;
       // the houses, or the rock face, throw it back: each side after its own way there and back
-      this.eL.push(eng + C.hornOut + (G.tyres + G.skid) * 0.3);
+      this.eL.push(eng + C.hornOut + G.skid * 0.3);
       const e0 = this.elp[0].lp(this.eL.read(this.ed[0].next())) * this.eg[0].next(), e1 = this.elp[1].lp(this.eL.read(this.ed[1].next())) * this.eg[1].next();
-      const x0 = (eng + C.hornOut * 1.5 + G.skid * 0.4) * 0.7 + (H.left + H.right) * 0.8; this.val.push(x0); const vg = this.vg.next(); let v0 = 0, v1 = 0;
+      const x0 = (eng + C.hornOut * 1.5 + G.skid * 0.4) * 0.7 + (hitL + hitR) * 0.8; this.val.push(x0); const vg = this.vg.next(); let v0 = 0, v1 = 0;
       if (vg > 0.001) { v0 = this.vhp[0].hp(this.vlp[0].lp(this.val.read(0.71 * this.sr))) * vg; v1 = this.vhp[1].hp(this.vlp[1].lp(this.val.read(1.13 * this.sr))) * vg * 0.8; }
       // and a street or a wood keeps a little of it in the air
       const rg = this.rg.next(); let rl = 0, rr = 0;
       if (rg > 0.002) {
-        let x = this.roomHp.hp(car + (H.left + H.right) * 0.5) * 0.22; const a = this.room; let s = 0;
+        let x = this.roomHp.hp(car - ty * D.tyres * Q.road + (hitL + hitR) * 0.7) * 0.22; const a = this.room; let s = 0;
         for (const f of this.fuzz) { const z = f.D.read(f.d), v = x - 0.62 * z; f.D.push(v); x = z + 0.62 * v; }
         for (let k = 0; k < 8; k++) s += a[k].y;
         s *= 0.25;
@@ -128,9 +134,9 @@ export class SoundCore {
         rl = (a[0].y - a[2].y + a[4].y - a[6].y) * rg; rr = (a[1].y - a[3].y + a[5].y - a[7].y) * rg;
       }
       let wl = N.left + F.left + tl, wr = N.right + F.right + tr; if (i > 0.01) { wl = o * wl + i * this.cabW[0].lp(wl) * 1.4; wr = o * wr + i * this.cabW[1].lp(wr) * 1.4; }
-      const vol = this.vol.next();
-      let l = car + G.wind * D.wind * Q.road * (1 + 0.12 * N.gust) + e0 + rl + v0 + v1 * 0.4 + C.left * seat + near + H.left * D.hits + wl * D.world + gl * D.tyres;
-      let r = car + G.wind * D.wind * Q.road * (1 - 0.12 * N.gust) + e1 + rr + v1 + v0 * 0.4 + C.right * seat + near + H.right * D.hits + wr * D.world + gr * D.tyres;
+      const vol = this.vol.next(), wd = D.world * this.duck.next(), air = this.airLp.lp(G.wind) * D.wind * Q.road;
+      let l = car + air * (1 + 0.12 * N.gust) + e0 + rl + v0 + v1 * 0.4 + C.left * seat + near + hitL + wl * wd + gl * D.tyres;
+      let r = car + air * (1 - 0.12 * N.gust) + e1 + rr + v1 + v0 * 0.4 + C.right * seat + near + hitR + wr * wd + gr * D.tyres;
       l *= vol; r *= vol;
       // the limiter: anything too loud is turned down at once and let back up over a quarter of a second
       const top = Math.max(Math.abs(l), Math.abs(r)) * this.lim, over = top > 0.89 ? 0.89 / top : 1;

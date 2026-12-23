@@ -65,6 +65,18 @@ export class Modes {
   }
 }
 
+// Whose turn it is. The world speaks one thing at a time and leaves long gaps: every bird, voice, bell or bleat that comes by chance asks here
+// first (Susheel's first drive, Dec 23: "too repetitive, too much, everywhere on the map"). Slowly 7 to 18 s apart, at speed 22 to 55 s, and the same kind not again
+// for a minute and a half
+export class Turns {
+  constructor(r) { this.r = r; this.t = 0; this.next = r.pick(2, 6); this.last = {}; this.pace = 1; this.count = 0; }
+  block(dt, speed) { this.t += dt; this.pace = 1 + 2.1 * smooth(4, 16, speed); }
+  ask(kind) {
+    if (this.t < this.next || this.t < (this.last[kind] ?? -1e9)) return false;
+    this.last[kind] = this.t + 90; this.next = this.t + this.r.pick(7, 18) * this.pace; this.count++; return true;
+  }
+}
+
 // a value that glides to its target, once per block (tau s), with a straight ramp inside the block
 export class Glide {
   constructor(v = 0, tau = 0.03) { this.v = v; this.to = v; this.tau = tau; this.d = 0; this.x = v; }

@@ -209,6 +209,9 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 23, the sound after Susheel's first drive.** Reuse: `tools/sound/layers.mjs`, `crash.mjs`, `Turns`. Lesson: every sound had been checked by itself and none against the
+  car, and the clips had the engine turned low, so nobody saw that tyre roar and air were louder than the engine. Judge the whole mix as the player gets it, through
+  laptop speakers. A limiter that works hard makes every crash equally loud. Cost: none. Susheel hasn't heard this version yet.
 - **Dec 22, the trees close up** (`tools/vegetation/trees2`, `addLeafLight` and `addBark` in `vegetation.js`). Reuse: leaves modelled one by one, photographed, and
   hung on a branch skeleton grown into the old crown; `packedPictures` in `texarray.js` for one sheet shared by many models; a separate light model for
   shadows. Lesson: judge a tree from 15 to 60 m as well, where a dense leaf picture closes into one paddle; keep the cut-out in a file of its own, since a
@@ -252,10 +255,10 @@ change the rule instead of adding to it, so this page stays short enough to read
 - **Dec 22, the sound** (`sound/`). Reuse: a new sound gets a number in `hear()` or an event, and a line in `MIX`; `tools/sound/render_drive.mjs`
   writes any drive as a sound file and a spectrum picture of it shows a wrong tone at once. Lesson: Node passed while a real browser stayed silent (the
   audio thread has no `structuredClone`), so run browser code in a browser: `@sparticuz/chromium` from npm runs headless here, sound included.
-  Cost: 0 MB, nothing on the graphics card, about 5 to 21% of one processor core on the audio thread here. Not heard by Susheel yet.
+  Cost: 0 MB, nothing on the graphics card, about 5 to 21% of one processor core on the audio thread here. Susheel heard it on Dec 23: too loud everywhere, see above.
 - **Dec 22, everything the map has, heard** (`sound/around.js`, `life.js`, `controls.js`). Reuse: a sound hangs on the map's own plan (`fill.js` pieces,
   houses, the baked river), so it moves with the thing; `tools/sound/world.mjs` lets you hear each place without the engine. Lesson: drive the whole lap in
-  numbers, metre by metre, and look for steps: that found a river roaring 45 m above the water. Cost: no draw, no file to download. Not heard by Susheel yet.
+  numbers, metre by metre, and look for steps: that found a river roaring 45 m above the water. Cost: no draw, no file to download. Susheel heard it on Dec 23: too loud everywhere, see above.
 - **Dec 22, the living world** (leaves, birds, trails, market, sky). Reuse: things in the air as one box moved by the shader alone
   (`airGLSL`), `Builder.hang()` for cloth, `sim.events` and `sim.wings` for sound, `drive.mjs` for motion. Lesson: first find out why what
   is there isn't seen; most of this ask was already in the game. Cost: no new shader or picture file, draws within 3 of before and up to

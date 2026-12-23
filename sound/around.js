@@ -61,13 +61,12 @@ export function lookAround(A, h, car, i, input, env, dt, ev, w, pan) {
   const put = (k, s, g = 1) => { if (s) { L[k] = Math.min(1, s.g * g); L.pans[k] = side(s); } };
   const stalls = many(A.stalls, cam, REACH.stall); put('cloth', stalls); put('crowd', many(A.stalls, cam, REACH.crowd));
   const cloths = near(A.washing, cam, REACH.washing); if (cloths && cloths.g > (L.cloth || 0)) put('cloth', cloths);
-  const home = A.homes[i]; L.home = home * 0.8; if (home > 0.02) L.crowd = Math.max(L.crowd || 0, home * 0.13);
+  const home = A.homes[i]; L.home = home * 0.8; if (home > 0.02) L.crowd = Math.max(L.crowd || 0, home * 0.06);
   const shops = near(A.shops, cam, 9); if (shops && shops.g * 0.42 > (L.crowd || 0)) put('crowd', shops, 0.42);
   put('stove', near(A.stove, cam, REACH.stove)); put('cups', near(A.tea, cam, REACH.cups)); put('clay', near(A.clay, cam, REACH.clay));
   put('farm', near(A.farm, cam, REACH.farm)); put('goats', near(A.goats, cam, REACH.goats)); put('mill', near(A.mill, cam, REACH.mill)); put('shrine', near(A.shrine, cam, REACH.shrine));
   put('rapid', many(A.rapids, cam, REACH.rapid));
   L.stones = A.stones[i]; L.wood = A.wood[i]; L.jungle = A.wood[i] * (w.place === 'mountain' ? 0.35 : 1) * (1 - w.high);
-  w.insects = (w.insects || 0) * (1 - home);
   // the car's own wind on the stalls' cloth: strongest right beside it
   if (stalls) { let d = 99; for (const s of A.stalls) d = Math.min(d, Math.hypot(s.x - car.x, s.y - car.y)); L.gust = smooth(6, 24, v) * smooth(20, 11, d); }
   // the leaves of the resting tree move even in still air (a pipal's do)
@@ -91,7 +90,6 @@ export function lookAround(A, h, car, i, input, env, dt, ev, w, pan) {
     w.plane = old ? 0.62 / (1 + (d / 620) ** 1.7) : 0; if (w.plane < 0.02) w.plane = 0; w.pans.plane = pan(cam, a[1], a[2]); w.planeRate = 343 / (343 + clamp(back, -90, 90));
   }
   // --- fruit off the market's tables: each piece as it lands, rolls on and meets the car
-  for (const e of fx.events || []) if (e.what === 'fruit') ev.push({ type: 'hit', kind: 'basket', power: 0.22, pan: pan(cam, e.x, e.y) * 0.7 });
   const Z = h.fruit ||= []; let falls = 0;
   for (const f of fx.fruit || []) {
     const o = Z[f.k] ||= { vz: 0, hit: false }, up = f.on && f.wait <= 0;
@@ -102,25 +100,25 @@ export function lookAround(A, h, car, i, input, env, dt, ev, w, pan) {
     }
     o.vz = up ? f.vz : 0; o.hit = !!f.hit;
   }
-  // --- leaves: the car's wind lifts them off the road, or a gust does
-  if (fx.kicked != null) { const k = fx.kicked - (h.kicked ?? fx.kicked); h.kicked = fx.kicked; if (k > 0) ev.push({ type: 'leaves', n: Math.min(8, k), pan: 0 }); }
+  // --- leaves: only where the trees stand over the road, and only when the car itself drives through them
+  if (fx.kicked != null) { const k = fx.kicked - (h.kicked ?? fx.kicked); h.kicked = fx.kicked; if (k > 1 && v > 6 && A.wood[i] > 0.5) ev.push({ type: 'leaves', n: Math.min(8, k), pan: 0 }); }
   // --- what stands close beside the road goes by with a rush of air: trunks, poles, the city gates, the posts of a rail
   if (v > 6 && !(car.tip && car.tip.onBody)) {
     const hx = car.vx * Math.cos(car.yaw) - car.vy * Math.sin(car.yaw), hy = car.vx * Math.sin(car.yaw) + car.vy * Math.cos(car.yaw), fxx = hx / v, fyy = hy / v, step = v * dt, loud = Math.min(1, (v / 32) ** 1.6);
     let k = 0;
     const by = (x, y, wide) => { const dx = x - car.x, dy = y - car.y, along = dx * fxx + dy * fyy; if (along > 0 || along < -step || k > 2) return; const s = -dx * fyy + dy * fxx, d = Math.max(0.6, Math.abs(s) - 0.9); if (d > 12) return; k++; ev.push({ type: 'pass', g: loud * Math.min(1, 0.35 + wide * 0.5) / (1 + (d / 3.2) ** 1.5), pan: -Math.sign(s) * 0.85, w: clamp((0.4 + d * 0.6 + wide * 0.4) / v, 0.02, 0.3) }); };
-    for (const t of fx.trees || []) by(t.x, t.y, 1.2); for (const p of A.posts) if (Math.abs(p.x - car.x) < 12 && Math.abs(p.y - car.y) < 12) by(p.x, p.y, p.w);
+    for (const t of fx.trees || []) by(t.x, t.y, 1.2); for (const p of A.posts) if (p.w > 1 && Math.abs(p.x - car.x) < 12 && Math.abs(p.y - car.y) < 12) by(p.x, p.y, p.w);
   }
   // --- birds. The ones you see are the ones you hear
   h.birdT -= dt;
   const birds = h.birdT <= 0 ? (typeof fx.birds === 'function' ? fx.birds() : fx.birds) : null;
   if (birds) {
-    h.n = (h.n || 0) + 1; const r = hash(h.n); h.birdT = 1.1 + 3.2 * r; let best = null, bs = 0;
+    h.n = (h.n || 0) + 1; const r = hash(h.n); h.birdT = 9 + 16 * r; let best = null, bs = 0;
     // whoever is near and has something to say; a bird that called a moment ago waits (soaring kites call seldom)
     for (const b of birds) { const T = TALK[b.kind]; if (!T) continue; const d = Math.hypot(b.x - cam.x, b.y - cam.y, b.z - cam.z); if (d > T.reach) continue; const s = T.often / (1 + d / 60) * (0.2 + hash(h.n * 7.1 + b.x * 0.37 + b.y * 0.11)); if (s > bs) { bs = s; best = b; h.far = d; } }
-    if (best && hash(h.n * 3.3) < TALK[best.kind].say) { const T = TALK[best.kind]; ev.push({ type: 'bird', who: T.who, far: h.far, pan: pan(cam, best.x, best.y) }); if (T.chat && hash(h.n * 5.7) < 0.7) h.birdT = 0.25 + 0.5 * r; }
+    if (best && hash(h.n * 3.3) < TALK[best.kind].say) { const T = TALK[best.kind]; ev.push({ type: 'bird', who: T.who, far: h.far, pan: pan(cam, best.x, best.y) }); }
   }
-  for (const e of fx.events || []) if (e.what === 'birds') { const d = Math.hypot(e.x - cam.x, e.y - cam.y); if (d < 120) for (let k = 0; k < 2; k++) ev.push({ type: 'bird', who: 'alarm', far: d + 6 * k, pan: clamp(pan(cam, e.x, e.y) + (k - 0.5) * 0.4, -1, 1) }); }
+  for (const e of fx.events || []) if (e.what === 'birds') { const d = Math.hypot(e.x - cam.x, e.y - cam.y); if (d < 70) ev.push({ type: 'bird', who: 'alarm', far: d, pan: pan(cam, e.x, e.y) }); }
   return L;
 }
 // who says what: how far it carries, how readily it calls, and whether a flock chatters on

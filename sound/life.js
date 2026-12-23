@@ -4,7 +4,7 @@
 // All made here from noise, buzz and ringing bodies: no recording, no words anybody could know, nothing that comes round again.
 //
 // Levels and sides come from around.js. A sound with a level of 0 costs nothing.
-import { Rnd, Pole, Svf, Modes, TAU, clamp, mix } from './kit.js';
+import { Rnd, Pole, Svf, Modes, Turns, TAU, clamp, mix } from './kit.js';
 
 // ---------------------------------------------------------------- throats: people and animals
 // A buzz (the vocal folds) through three resonances (the mouth). A note: at, dur (s), f: pitch along it (Hz), F: the resonances
@@ -81,7 +81,8 @@ class Knock {
 // ---------------------------------------------------------------- everything together
 const BEDS = ['crowd', 'cloth', 'stove', 'cups', 'clay', 'home', 'farm', 'goats', 'mill', 'shrine', 'rapid', 'wash', 'jungle', 'devil', 'stones', 'wood'];
 export class Life {
-  constructor(sr, seed = 67) {
+  constructor(sr, seed = 67, turns = null) {
+    this.turns = turns || new Turns(new Rnd(seed + 17)); this.own = !turns;
     this.sr = sr; this.r = new Rnd(seed); this.q = new Rnd(seed + 4); this.q2 = new Rnd(seed + 9);
     this.g = {}; this.p = {}; this.wait = {}; for (const k of BEDS) { this.g[k] = 0; this.p[k] = 0; this.wait[k] = this.q.pick(0.3, 4); }
     this.throats = Array.from({ length: 8 }, () => new Throat(sr, this.r)); this.knocks = [];
@@ -92,9 +93,9 @@ export class Life {
     this.miP = 0; this.miA = S(780, 0.6); this.miB = S(240, 0.8);
     this.ra = [S(300, 0.6), S(330, 0.6)]; this.rb = [S(1250, 0.5), S(1400, 0.5)]; this.ram = [0, 0]; this.raT = [0, 0];
     this.wa = S(620, 0.7); this.wb = S(1700, 0.6); this.waP = 0;
-    this.ci = [[4650, 122], [5700, 164], [6900, 143]].map(([f, am], k) => ({ s: S(f, 9), am, ph: 0, a: 0, to: 0, wait: k * 2, pan: [-0.6, 0.55, 0.05][k] }));
+    this.ci = [[4650, 122], [5700, 164], [6900, 143]].map(([f, am], k) => ({ s: S(f, 9), am, ph: 0, a: 0, to: 0, wait: 8 + 27 * k, pan: [-0.6, 0.55, 0.05][k] }));
     this.dv = S(640, 0.8); this.dvH = S(2600, 0.7); this.dvP = 0;
-    this.leaf = Array.from({ length: 7 }, (_, k) => ({ e: 0, d: 0, p: 0, s: S(2300 + 900 * k, 1.1) })); this.pile = 0; this.leafPan = 0;
+    this.leafT = 0; this.fruitT = 0; this.fruits = 4; this.passT = 0; this.brush = { t: 9, d: 0.3, a: 0, p: 0, s: S(1350, 0.6), l: new Pole(sr, 2400) };
     this.rush = Array.from({ length: 6 }, () => ({ on: false, s: S(700, 0.7) })); this.puff = { e: 0, d: 0, up: 0, s: S(2700, 2.2) };
     this.left = 0; this.right = 0; this.count = {};
   }
@@ -102,37 +103,38 @@ export class Life {
   throat(who, gain, pan, far) { const v = this.throats.find((x) => !x.on); if (!v) return false; v.call(THROATS[who](this.q), gain, pan, far); this.note(who); return true; }
   knock(kind, times, gain, pan = 0, far = 10) { if (this.knocks.length > 15) this.knocks.shift(); this.knocks.push(new Knock(this.sr, kind, times, gain, clamp(pan, -1, 1), far, this.q)); this.note(kind); }
   // the car goes by something standing close beside it: the air between them is squeezed and let go. w: s it takes to pass
-  pass(g, pan, w) { const v = this.rush.find((x) => !x.on) || this.rush[0]; Object.assign(v, { on: true, t: -3 * w, w, g, pl: Math.cos((pan + 1) * Math.PI / 4), pr: Math.sin((pan + 1) * Math.PI / 4), f: this.q.pick(520, 820) }); this.note('pass'); }
-  leaves(n, pan = 0) { this.pile = Math.min(90, this.pile + n * 7); this.leafPan += (pan - this.leafPan) * 0.3; }
+  pass(g, pan, w) { if (this.passT > 0) return; this.passT = this.q.pick(0.5, 1.4); const v = this.rush.find((x) => !x.on) || this.rush[0]; Object.assign(v, { on: true, t: -3 * w, w, g, pl: Math.cos((pan + 1) * Math.PI / 4), pr: Math.sin((pan + 1) * Math.PI / 4), f: this.q.pick(520, 820) }); this.note('pass'); }
+  // the car goes through a drift of leaves under the trees: one soft brush of air, and not again for a while (around.js says where)
+  leaves(n, pan = 0) { if (this.leafT > 0) return; this.leafT = this.q.pick(5, 14); this.brush.t = 0; this.brush.d = this.q.pick(0.22, 0.45); this.brush.a = this.q.pick(0.5, 1) * Math.min(1, 0.4 + n / 8); this.brush.p = pan; this.note('leaves'); }
   // fruit: v m/s down onto the ground, or into the car
-  fruit(v, pan, far, car) { if (this.fruitT > 0) return; this.fruitT = 0.028; const a = Math.min(1, v / 5), g = 0.55 / (1 + far / 9); if (car) this.knock('juice', [[0, 0.5 + 0.5 * a]], g * 1.3, pan, far); else this.knock('fruit', [[0, 0.25 + 0.75 * a]], g, pan, far); }
+  fruit(v, pan, far, car) { if (this.fruitT > 0 || this.fruits < 1) return; this.fruits--; this.fruitT = 0.09; const a = Math.min(1, v / 5), g = 0.55 / (1 + far / 9); if (car) this.knock('juice', [[0, 0.5 + 0.5 * a]], g * 1.3, pan, far); else this.knock('fruit', [[0, 0.25 + 0.75 * a]], g, pan, far); }
   // e: levels 0..1 by BEDS' names, pans { same names }, wind m/s, gust 0..1 (the car's own wake on the cloth)
   block(n, e) {
     const dt = n / this.sr, q = this.q, G = this.g, P = this.p, k = 1 - Math.exp(-dt / 0.2); let any = 0;
     for (const b of BEDS) { G[b] += ((e[b] || 0) - G[b]) * k; if (G[b] < 1e-4) G[b] = 0; any += G[b]; P[b] += ((e.pans?.[b] || 0) - P[b]) * k; }
     this.any = any > 0.002; const wind = e.wind || 0;
-    this.fruitT = (this.fruitT || 0) - dt; const far = (b, near) => near / Math.sqrt(Math.max(0.02, G[b]));                     // how far off a source of this level sounds
-    const due = (b, lo, hi, least = 0.03) => { if (G[b] < least) return false; this.wait[b] -= dt; if (this.wait[b] > 0) return false; this.wait[b] = q.pick(lo, hi); return true; };
+    if (this.own) this.turns.block(dt, e.speed || 0); this.fruitT -= dt; this.leafT -= dt; this.passT -= dt; this.fruits = Math.min(4, this.fruits + dt * 0.4); const far = (b, near) => near / Math.sqrt(Math.max(0.02, G[b]));                     // how far off a source of this level sounds
+    const due = (b, lo, hi, least = 0.03) => { if (G[b] < least) return false; this.wait[b] -= dt; if (this.wait[b] > 0) return false; if (!this.turns.ask(b)) { this.wait[b] = q.pick(2, 9); return false; } this.wait[b] = q.pick(lo, hi); return true; };
     const side = (b, w = 0.35) => clamp(P[b] + q.next() * w, -1, 1);
     if (G.crowd > 0.03) {
       for (let i = 0; i < 3; i++) { if (q.unit() < dt * 5) this.murT[i] = q.unit(); this.mur[i] += (this.murT[i] - this.mur[i]) * Math.min(1, dt * 9); }
       if (due('crowd', 0.35, 1.9)) { const w = q.unit() < 0.10 && G.crowd > 0.3 ? 'seller' : 'talk', d = q.pick(6, 34); this.throat(w, (w === 'seller' ? 0.55 : 0.36) * Math.min(1, G.crowd * 1.3) / (1 + d / 14), side('crowd', 0.8), d + far('crowd', 8)); }
     }
-    if (due('cups', 1.5, 6)) { const c = 1 + (q.unit() * 3 | 0), T = [[0, q.pick(0.3, 1)]]; for (let i = 1; i < c; i++) T.push([T[i - 1][0] + q.pick(0.07, 0.4), q.pick(0.2, 0.8)]); this.knock('clink', T, 0.16 * G.cups, side('cups', 0.2), far('cups', 6)); }
+    if (due('cups', 1.5, 6)) { const c = 1 + (q.unit() * 3 | 0), T = [[0, q.pick(0.3, 1)]]; for (let i = 1; i < c; i++) T.push([T[i - 1][0] + q.pick(0.07, 0.4), q.pick(0.2, 0.8)]); this.knock('clink', T, 0.24 * G.cups, side('cups', 0.2), far('cups', 6)); }
     if (due('stove', 2.5, 8)) { const T = []; for (let i = 0, t = 0; i < 2 + q.unit() * 4; i++) { T.push([t, q.pick(0.3, 0.9)]); t += q.pick(0.12, 0.3); } this.knock('pan', T, 0.17 * G.stove, side('stove', 0.2), far('stove', 6)); }
     if (due('clay', 1.2, 5)) { const T = []; for (let i = 0, t = 0; i < 1 + q.unit() * 4; i++) { T.push([t, q.pick(0.3, 0.9)]); t += q.pick(0.22, 0.5); } this.knock('clay', T, 0.22 * G.clay, side('clay', 0.2), far('clay', 6)); }
     // from the houses: a pressure cooker lets go, somebody calls indoors, a dog in a lane
     if (due('home', 6, 19)) { const x = q.unit(); if (x < 0.4) { this.puff.up = 1; this.puff.d = q.pick(1.2, 2.6); this.puff.a = G.home * q.pick(0.05, 0.13); this.puff.p = side('home', 0.9); this.note('cooker'); } else if (x < 0.75) { const d = q.pick(35, 110); this.throat('dog', 0.55 * G.home / (1 + d / 16), side('home', 0.9), d); } else this.throat('talk', 0.16 * G.home, side('home', 0.9), 30); }
-    if (due('farm', 3.5, 12)) { const x = q.unit(), d = far('farm', 14); if (x < 0.42) this.throat('hen', 0.42 * G.farm, side('farm'), d); else if (x < 0.60) this.throat('rooster', 0.6 * Math.sqrt(G.farm) * 0.7, side('farm'), d); else if (x < 0.78) this.throat('cow', 0.95 * G.farm, side('farm'), d); else if (x < 0.90) this.throat('dog', 0.5 * G.farm, side('farm'), d); else this.bells('cowbell', G.farm * 0.5, side('farm'), d); }
+    if (due('farm', 3.5, 12, 0.12)) { const x = q.unit(), d = far('farm', 14); if (x < 0.42) this.throat('hen', 0.42 * G.farm, side('farm'), d); else if (x < 0.60) this.throat('rooster', 0.6 * Math.sqrt(G.farm) * 0.7, side('farm'), d); else if (x < 0.78) this.throat('cow', 0.95 * G.farm, side('farm'), d); else if (x < 0.90) this.throat('dog', 0.5 * G.farm, side('farm'), d); else this.bells('cowbell', G.farm * 0.5, side('farm'), d); }
     if (due('goats', 1.6, 7)) { const d = far('goats', 12); if (q.unit() < 0.42) this.throat('goat', 0.62 * G.goats, side('goats', 0.5), d); else this.bells('bell', G.goats * 0.42, side('goats', 0.5), d); }
     if (due('shrine', 3, 11) && wind > 0.6) { const T = [[0, q.pick(0.3, 0.8)]]; for (let i = 0; i < q.unit() * 3; i++) T.push([T[i][0] + q.pick(0.15, 0.8), q.pick(0.2, 0.7)]); this.knock('chime', T, 0.20 * G.shrine, side('shrine', 0.1), far('shrine', 8)); }
-    if (due('mill', 6.5, 8.5)) { this.creak(0.42 * G.mill, side('mill', 0.05), 26, 60, 0.7); this.knock('wood', [[0.8, 0.8], [1.02, 0.5]], 0.5 * G.mill, P.mill, 30); }
+    if (due('mill', 20, 50)) { this.creak(0.42 * G.mill, side('mill', 0.05), 26, 60, 0.7); this.knock('wood', [[0.8, 0.8], [1.02, 0.5]], 0.5 * G.mill, P.mill, 30); }
     // the wood itself: a woodpecker now and then, a trunk that groans when the wind leans on it
     if (due('wood', 7, 24, 0.25)) { if (q.unit() < 0.5 || wind < 1.4) { const c = 13 + (q.unit() * 9 | 0), T = []; for (let i = 0; i < c; i++) T.push([i * (0.047 - 0.0006 * i), 0.35 + 0.65 * Math.sin(Math.PI * (i + 1) / (c + 2))]); const d = q.pick(30, 120); this.knock('beak', T, 0.6 * G.wood / (1 + d / 25), q.next() * 0.9, d); } else this.creak(0.16 * G.wood * Math.min(1.4, wind / 3), q.next() * 0.8, 16, 42, 1.1); }
     // a few stones let go of the rock face and come down
     if (due('stones', 9, 34, 0.2)) this.trickle(0.36 * G.stones, side('stones', 0.15), q.pick(12, 60));
-    if (G.jungle > 0.004) for (const c of this.ci) { c.wait -= dt; if (c.wait <= 0) { c.to = c.to > 0.3 ? q.pick(0, 0.12) : q.pick(0.5, 1); c.wait = c.to > 0.3 ? q.pick(4, 13) : q.pick(1.5, 8); } c.a += (c.to - c.a) * Math.min(1, dt * (c.to > c.a ? 0.7 : 1.3)); }
-    this.flapRate = (1 + 1.9 * wind + 10 * (e.gust || 0)) / this.sr; this.flapA = Math.min(1.3, 0.25 + wind / 6 + 0.9 * (e.gust || 0));
+    if (G.jungle > 0.004) for (const c of this.ci) { c.wait -= dt; if (c.wait <= 0) { c.to = c.to > 0.3 ? 0 : q.pick(0.5, 1); c.wait = c.to ? q.pick(3, 7) : q.pick(35, 110); } c.a += (c.to - c.a) * Math.min(1, dt * (c.to > c.a ? 0.7 : 1.3)); }
+    this.flapRate = (0.25 + 3 * (e.gust || 0)) / this.sr; this.flapA = Math.min(1.3, 0.25 + wind / 6 + 0.9 * (e.gust || 0));
     for (let c = 0; c < 2; c++) { if (q.unit() < dt * 11) this.raT[c] = q.unit(); this.ram[c] += (this.raT[c] - this.ram[c]) * Math.min(1, dt * 14); }
     for (const v of this.rush) if (v.on) v.s.set(v.f * (1 - 0.28 * Math.tanh(v.t / v.w)), 0.7);     // (coming, then going: the pitch falls)
     this.alive = this.throats.some((v) => v.on);
@@ -144,11 +146,7 @@ export class Life {
     const G = this.g, P = this.p, r = this.r, q = this.q2, sr = this.sr, dt = 1 / sr; let L = 0, R = 0;
     if (this.alive) for (const v of this.throats) if (v.on) { const y = v.sample(); L += y * v.gl; R += y * v.gr; }
     for (let i = this.knocks.length - 1; i >= 0; i--) { const v = this.knocks[i], y = v.sample(); L += y * v.gl; R += y * v.gr; if (v.t > v.len) this.knocks.splice(i, 1); }
-    if (this.pile > 0.05) {      // dry leaves: each a few crisp ticks, no two alike
-      if (q.unit() < (3 + this.pile * 5) * dt) { const g = this.leaf[(q.unit() * 7) | 0]; g.e = q.pick(0.15, 1) * q.pick(0.3, 1); g.d = q.pick(90, 420); g.p = clamp(this.leafPan + q.next() * 0.7, -1, 1); this.pile -= 1; }
-      this.pile *= 1 - 0.9 * dt;
-    }
-    for (const g of this.leaf) if (g.e > 0.003) { g.e *= 1 - g.d * dt; const y = g.s.bp(r.next()) * g.e * 0.34; L += y * (1 - g.p); R += y * (1 + g.p); }
+    const B = this.brush; if (B.t < B.d) { B.t += dt; const u = B.t / B.d, y = B.l.lp(B.s.bp(r.next())) * Math.sin(Math.PI * Math.sqrt(u)) ** 2 * B.a * 0.16; L += y * (1 - B.p); R += y * (1 + B.p); }
     for (const v of this.rush) if (v.on) { v.t += dt; const u = v.t / v.w, y = v.s.bp(r.next()) * v.g / (1 + u * u * 1.6) * Math.min(1, (3 - Math.abs(u)) * 2); L += y * v.pl; R += y * v.pr; if (u > 3) v.on = false; }
     const f = this.puff; if (f.up) { f.e += ((f.d > 0 ? 1 : 0) - f.e) * dt * (f.d > 0 ? 14 : 5); f.d -= dt; const n = r.next(), y = (f.s.bp(n) * 0.9 + f.s.high * 0.22) * f.e * f.a; L += y * (1 - f.p); R += y * (1 + f.p); if (f.d < 0 && f.e < 0.003) f.up = 0; }
     if (this.any) {

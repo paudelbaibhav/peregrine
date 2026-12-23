@@ -3,7 +3,7 @@
 //
 // Quiet matters as much: on the summit there is almost nothing but the wind, and now and then the world holds its
 // breath for a while (hush), so a single bird far away is an event.
-import { Rnd, Pole, Svf, Modes, TAU, clamp, mix } from './kit.js';
+import { Rnd, Pole, Svf, Modes, Turns, TAU, clamp, mix } from './kit.js';
 
 // ---------------------------------------------------------------- birds
 // Each call is a few notes: at (s), dur (s), f: pitch along the note (Hz, evenly spaced points), a: loudness,
@@ -69,7 +69,8 @@ const BELL = [[0.5, 9, 0.5], [1, 6.5, 0.9], [1.004, 6.2, 0.5], [1.19, 5, 0.7], [
 const PROP = [0, 0.7, 0.62, 0.48, 0.40, 0.28, 0.24, 0.16, 0.13];      // (the third of three blades' beat: a buzz, not a hum)
 const WINGS = { pigeon: { n: 11, f: [9.5, 13], a: 1, s: 'wiN', d: 55 }, dove: { n: 13, f: [11, 14], a: 0.75, s: 'wiH', d: 48 }, myna: { n: 12, f: [14, 19], a: 0.55, s: 'wiN', d: 80 }, egret: { n: 7, f: [4, 5], a: 0.6, s: 'wiL', d: 22 } };
 export class Nature {
-  constructor(sr, seed = 41) {
+  constructor(sr, seed = 41, turns = null) {
+    this.turns = turns || new Turns(new Rnd(seed + 17)); this.own = !turns; this.blow = 0; this.blowTo = 0; this.blowT = 6;
     this.sr = sr; this.r = new Rnd(seed); this.q = new Rnd(seed + 3); this.q2 = new Rnd(seed + 8);
     const two = (mk) => [mk(), mk()];
     this.wL = two(() => new Svf(sr, 260, 0.6)); this.wM = two(() => new Svf(sr, 720, 0.6)); this.wH = two(() => new Svf(sr, 3400, 0.5));
@@ -82,14 +83,13 @@ export class Nature {
     this.flN = new Svf(sr, 620, 0.8); this.flP = 0; this.fl2 = new Svf(sr, 1900, 0.8);
     this.wings = Array.from({ length: 6 }, () => ({ e: 0, t: 0, n: 0, wait: 0, pl: 0.7, pr: 0.7 })); this.wiN = new Svf(sr, 1150, 0.7); this.wiH = new Svf(sr, 2600, 0.6); this.wiL = new Svf(sr, 380, 0.7);
     this.gulp = Array.from({ length: 5 }, () => ({ e: 0, up: 0, a: 0, d: 0, p: 0 })); this.faB = new Svf(sr, 95, 0.7); this.faAir = two(() => new Pole(sr, 6000)); this.plR = 1;
-    this.crP = 0; this.crA = 0; this.crG = 0; this.crW = 0;
     this.plP = 0; this.plLp = new Pole(sr, 850);
     this.next = 1.5; this.hush = 0; this.hushT = 25;
-    this.g = {}; for (const k of ['wind', 'trees', 'high', 'stream', 'fall', 'flag', 'insects', 'plane', 'calm']) this.g[k] = 0;
+    this.g = {}; for (const k of ['wind', 'trees', 'high', 'stream', 'fall', 'flag', 'plane', 'calm']) this.g[k] = 0;
     this.pan = { stream: 0, fall: 0, plane: 0, flag: 0 }; this.gust = 0; this.left = 0; this.right = 0;
     this.count = {}; this.gulps = 0;
   }
-  // e: { place: 'city'|'river'|'forest'|'mountain', wind m/s, trees 0..1, high 0..1, stream 0..1, fall 0..1, flag 0..1, insects 0..1,
+  // e: { place: 'city'|'river'|'forest'|'mountain', wind m/s, trees 0..1, high 0..1, stream 0..1, fall 0..1, flag 0..1,
   //      plane 0..1, pans { stream, fall, plane, flag }, temple 0..1 (how near the bell is), templePan, speed m/s }
   block(n, e) {
     const sr = this.sr, dt = n / sr, q = this.q, G = this.g, k = 1 - Math.exp(-dt / 0.25), kp = 1 - Math.exp(-dt / 0.08);
@@ -100,26 +100,30 @@ export class Nature {
     // the wind comes in slow gusts of its own on top of the game's wind
     this.gust += (q.next() * 1.0 - this.gust) * Math.min(1, dt * 0.9);
     const w = Math.max(0, e.wind) * (1 + 0.5 * this.gust) * still, s = Math.min(1.6, w / 5);
-    const to = { wind: 0.05 + 0.42 * Math.pow(s, 1.25), trees: e.trees * (0.05 + 0.85 * Math.pow(s, 1.4)), high: e.high * Math.pow(s, 1.5) * 0.85,
-      stream: e.stream, fall: e.fall, flag: e.flag * Math.min(1.2, 0.25 + s), insects: e.insects * still, plane: e.plane };
+    // wind is never a steady hiss: most of the time there is none to hear, then a gust comes through and is gone; long and strong only high up
+    this.blowT -= dt; if (this.blowT <= 0) { this.blowTo = this.blowTo > 0.1 ? 0 : q.pick(0.4, 1); this.blowT = this.blowTo ? q.pick(2.5, 6) : q.pick(14, 45) / (1 + 1.5 * e.high); }
+    this.blow += (this.blowTo - this.blow) * (1 - Math.exp(-dt / 1.3)); const b = this.blow;
+    const to = { wind: b * (0.05 + 0.30 * e.high) * Math.pow(s, 1.25), trees: b * e.trees * 0.5 * Math.pow(s, 1.4), high: b * e.high * Math.pow(s, 1.5) * 0.7,
+      stream: e.stream, fall: e.fall, flag: e.flag * Math.min(1.2, 0.25 + s), plane: e.plane };
     for (const key in to) G[key] += (to[key] - G[key]) * k;
     for (const key in this.pan) this.pan[key] += ((e.pans?.[key] || 0) - this.pan[key]) * kp;
     for (let c = 0; c < 2; c++) { this.wL[c].set(170 + 190 * s, 0.6); this.wM[c].set(520 + 380 * s, 0.6); }
     for (const h of this.howl) { h.w += (q.next() - h.w) * Math.min(1, dt * 0.7); h.f = h.f0 * (0.85 + 0.25 * s + 0.55 * h.w); h.s.set(Math.max(120, h.f), 18); }
     // someone calls: more often when it is quiet round the car (birds near a loud car fall silent)
-    this.next -= dt * (e.speed > 22 ? 0.45 : 1) * (1 - 0.55 * G.calm);
-    if (this.next <= 0) { this.next = q.pick(0.5, 1) * ({ city: 1.7, river: 3.0, forest: 1.9, mountain: 6.5 }[e.place] || 4); this.random(e.place, e.speed); }
+    if (this.own) this.turns.block(dt, e.speed || 0);
+    this.next -= dt * (1 - 0.55 * G.calm);
+    if (this.next <= 0) { this.next = q.pick(0.5, 1) * ({ city: 14, river: 18, forest: 10, mountain: 24 }[e.place] || 16); this.random(e.place); }
     // the bell at the temple, struck by whoever passes: one or two, then nothing for a while
     this.bellWait -= dt;
-    if (e.temple > 0.02 && this.bellWait <= 0) { this.bellWait = q.unit() < 0.35 ? 1.6 : q.pick(16, 45); this.ring(e.temple, e.templePan || 0, q.pick(0.5, 1)); }
+    if (e.temple > 0.02 && this.bellWait <= 0 && this.turns.ask('temple')) { this.bellWait = q.pick(80, 200); this.ring(e.temple, e.templePan || 0, q.pick(0.5, 1)); }
     this.plR += ((e.planeRate || 1) - this.plR) * kp;
     // (the fall from afar is a low roar; close by you hear the spray: G.fall is near 1 there)
     if (G.fall > 0.002) for (const p of this.faAir) p.set(900 + 9000 * Math.min(1, G.fall) ** 1.3);
   }
-  random(place, speed = 0) {
+  random(place) {
     const H = HABITAT[place] || HABITAT.mountain, q = this.q; let sum = 0; for (const k in H) sum += H[k];
     let x = q.unit() * sum, who = null; for (const k in H) { x -= H[k]; if (x <= 0) { who = k; break; } }
-    who ||= Object.keys(H)[0];
+    who ||= Object.keys(H)[0]; if (!this.turns.ask(who)) { this.next = q.pick(0.8, 3); return; }
     const far = who === 'barbet' ? q.pick(90, 320) : who === 'kite' ? q.pick(70, 220) : q.pick(8, 90);
     this.bird(who, far, q.next() * 0.95);
   }
@@ -174,13 +178,6 @@ export class Nature {
       if (w.n <= 0 && w.e < 0.002) continue;
       w.wait -= dt; if (w.n > 0 && w.wait <= 0) { w.e = 0.35 + 0.65 * Math.min(1, w.n / 8); w.n--; w.wait = w.gap * q.pick(0.92, 1.08); }
       w.e *= 1 - w.d * dt; const y = this[w.s].bp(r.next()) * w.e * w.g * 0.6; L += y * w.pl; R += y * w.pr;
-    }
-    // crickets and cicadas in the warm grass and the wood: a thin shimmer of short pulses
-    if (G.insects > 0.004) {
-      this.crW -= dt; if (this.crW <= 0) { this.crG = this.crG ? 0 : 1; this.crW = this.crG ? q.pick(1.5, 6) : q.pick(0.6, 4); }
-      this.crA += (this.crG - this.crA) * dt * 3; this.crP += dt;
-      const a = Math.pow(0.5 + 0.5 * Math.sin(TAU * 31 * this.crP), 3), y = Math.sin(TAU * 4350 * this.crP) * a * this.crA * G.insects * 0.028, z = Math.sin(TAU * 4710 * this.crP) * Math.pow(0.5 + 0.5 * Math.sin(TAU * 27 * this.crP + 1), 3) * (1 - this.crA) * G.insects * 0.018;
-      L += y + z * 0.4; R += y * 0.4 + z;
     }
     if (G.plane > 0.002) {   // two propellers, never quite together
       this.plP += dt * this.plR; let y = 0; for (let h = 1; h <= 8; h++) y += (Math.sin(TAU * 83 * h * this.plP) + Math.sin(TAU * 84.3 * h * this.plP + h)) * PROP[h];

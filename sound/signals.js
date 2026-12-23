@@ -131,7 +131,7 @@ export function hear(h, car, st, input, env, dt) {
   const controls = readControls(h.controls ||= {}, env.cabin, input, dt, ev);
   const wl = Math.max(1, wallOf(q, 1) - (st.d || 0)), wr = Math.max(1, wallOf(q, -1) + (st.d || 0)), [el, er] = h.edge.map((k) => (EDGE_SOUND[k] || [0.1])[0]);
   const back = st.loc && Math.cos(cam.yaw - Math.atan2(st.loc.ty, st.loc.tx)) < 0;   // looking back along the lap: left and right change places
-  const world = { place, wind: env.wind, trees, high, stream, fall, flag, insects: clamp(0.25 + 0.6 * trees - 0.9 * high, 0, 1), plane: 0, planeRate: 1, pans, temple, templePan, speed };
+  const world = { place, wind: env.wind, trees, high, stream, fall, flag, plane: 0, planeRate: 1, pans, temple, templePan, speed };
   const life = lookAround(env.around || NOWHERE(track), h, car, i, input, env, dt, ev, world, panTo);
   return {
     rpm: h.rpm, load, shaft, reverse: car.gear === -1 ? 1 : 0, inside: env.inside ? 1 : 0,

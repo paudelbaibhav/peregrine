@@ -90,9 +90,9 @@ const V = voiceOf(SABRE_WRS);
   check(392, 'the sound only listens: the car is the same after it', !changed, changed ? 'changed' : 'unchanged');
 }
 { // the world
-  const calls = (place) => { const c = new SoundCore(SR, V); c.set({ world: { ...DEFAULT_STATE.world, place } }); for (let i = 0; i < 180 * SR / 32; i++) c.nature.block(32, c.s.world), c.nature.voices.forEach((v) => { v.on = false; }); return c.nature.count; };
+  const calls = (place) => { const c = new SoundCore(SR, V); c.set({ world: { ...DEFAULT_STATE.world, place } }); for (let i = 0; i < 900 * SR / 32; i++) c.turns.block(32 / SR, 0), c.nature.block(32, c.s.world), c.nature.voices.forEach((v) => { v.on = false; }); return c.nature.count; };
   const city = calls('city'), forest = calls('forest'), top = calls('mountain'), n = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-  check(393, 'birds belong to their place, and the summit is quiet', city.sparrow > 5 && !city.barbet && forest.barbet > 2 && !forest.coo && n(top) < n(city) / 2, `in 3 minutes: city ${n(city)}, forest ${n(forest)}, summit ${n(top)}`);
+  check(393, 'birds belong to their place, and the summit is quiet', city.sparrow > 1 && !city.barbet && forest.barbet > 1 && !forest.coo && n(top) < n(city) && n(city) < 90, `standing 15 minutes: city ${n(city)}, forest ${n(forest)}, summit ${n(top)}`);
   const world = (w) => lev((() => { const c = new SoundCore(SR, V); c.engine.stop(); c.set({ world: { ...DEFAULT_STATE.world, ...w } }); const x = new Float32Array(SR * 3); c.render(x, x.slice()); return x.subarray(SR); })());
   const near = world({ place: 'river', fall: 1, stream: 0.6 }), still = world({ place: 'mountain', high: 1, wind: 1 });
   check(394, 'the waterfall roars, the summit almost whispers', near - still > 15, `${f1(near)} against ${f1(still)} dB`);
@@ -130,7 +130,7 @@ const V = voiceOf(SABRE_WRS);
   }
   check(407, 'round the whole lap no place starts or stops at once', jump < 0.2 && kinds.size >= 17, `biggest step in 2 m: ${jump.toFixed(2)} (${where}); ${kinds.size} kinds of place heard`);
   const m = visit(W, { s0: 640, kmh: 34, seconds: 9, seed: 2 }), j = visit(W, { s0: 1000, kmh: 60, seconds: 4 }), c = m.rec.core.life.count, by = j.rec.core.life.count.pass || 0;
-  check(408, 'market fruit is heard landing, and leaves and posts as the car goes by', c.fruit > 15 && by > 1 && m.S.counts.kicked > 20 && m.S.fruit.dropped > 20, `${m.S.fruit.dropped} pieces fell, ${c.fruit} knocks, ${by} rushes of air past the jungle's trunks, ${m.S.counts.kicked} leaves stirred`);
+  check(408, 'market fruit is heard landing, a few pieces; leaves only under the trees, one soft brush; trunks as they go by', c.fruit > 2 && c.fruit < 14 && !c.leaves && by > 1 && (j.rec.core.life.count.leaves || 0) === 1 && m.S.counts.kicked > 20 && m.S.fruit.dropped > 20, `${m.S.fruit.dropped} pieces fell, ${c.fruit} knocks, ${by} rushes of air past the jungle's trunks, ${m.S.counts.kicked} leaves stirred`);
   // the plane: nothing until its sound has come the way, higher as it comes, lower as it goes
   { const h = makeHearing(SABRE_WRS), still = { x: 0, y: 9000, yaw: 0, vx: 0, vy: 0 }; let first = 0, hi = 0, lo = 2;
     for (let k = 0; k < 40 * 30; k++) { const w = { pans: {}, trees: 0, flag: 0 }; lookAround(A, h, still, 0, none, { cam: { x: 0, y: 9000, z: 1300, yaw: 0 }, wind: 0, planes: [{ x: -1200 + 2 * k, y: 9500, z: 1480 }] }, 1 / 30, [], w, panTo); if (!w.plane) continue; first ||= k / 30; hi = Math.max(hi, w.planeRate); lo = Math.min(lo, w.planeRate); }
