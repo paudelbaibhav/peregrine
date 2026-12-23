@@ -100,10 +100,16 @@ const pad = (o = {}) => ({ index: 0, connected: true, axes: o.axes || [0, 0, 0, 
   check('the wrong-way sign: only when driving nose first against the lap for a moment', !right && !back && !turned && !short && wrong && !clear, 'not when backing up, turning round or standing');
 }
 { // 10. the garage
-  const { createGarage, figures, figureLines, loadSetups } = await import('../ui/garage.js'), { SPEC } = await import('../car.js'), { applySetup } = await import('../setup.js'), sets = await loadSetups();
+  const { createGarage, figures, figureLines, figureBars, loadSetups, shelf, SHELF } = await import('../ui/garage.js'), { CARS } = await import('../cars/index.js'), { SPEC } = await import('../car.js'), { applySetup } = await import('../setup.js'), sets = await loadSetups();
   const now = { car: 'sabre', setup: 'stock', world: 'bhaktapur' }, g = createGarage(now, sets), row = (n) => g.rows(() => {}).find((r) => r.label === n);
-  const one = [!row('Car'), !row('World'), g.rows().at(-1).label === 'Drive' && g.rows().at(-1).now, g.cars.map((c) => c.id).join() === 'sabre']; row('Setup').change(1); const two = g.pick.setup, ch = g.changed; g.reset();
+  const done = CARS.filter((c) => !c.hidden), one = [!!row('Car') === done.length > 1, !row('World'), g.rows().at(-1).label === 'Drive' && g.rows().at(-1).now, g.cars.map((c) => c.id).join() === done.map((c) => c.id).join(), done.every((c) => c.side && !c.numbersOnly && !c.trial)]; row('Setup').change(1); const two = g.pick.setup, ch = g.changed; g.reset();
   check('the garage shows rows only where there is a choice, and no car without a body', one.every(Boolean) && two !== 'stock' && ch && !g.changed && g.world.title === 'Bhaktapur' && g.car.title === 'Sabre WRS', `stock, then ${two}`);
+  if (row('Car')) {
+    row('Setup').change(1); const seenAll = new Set(); for (let k = 0; k < g.cars.length; k++) { row('Car').change(1); seenAll.add(g.pick.car); if (g.pick.car !== 'sabre' && !g.setup) seenAll.add('no setup'); } const back = g.pick.car === 'sabre' && seenAll.size === g.cars.length; row('Car').change(1); const other = g.pick.car, load = g.rows().at(-1).label, stock = !sets[other] && g.pick.setup === 'stock'; g.reset();
+    check('turning through the cars shows each one and comes round again; another car starts in its own stock trim', back && load === 'Load it' && (stock || !!sets[other]), `${[...seenAll].join(', ')}; ${other}: ${load}`);
+  }
+  const many = Array.from({ length: 21 }, (_, k) => ({ id: 'c' + k })), strips = many.map((c) => shelf(many, c.id)); check('with twenty-one cars the shelf still fits: a few round the picked one, which is always in the middle', strips.every((x, k) => x.length === SHELF && x[SHELF >> 1].id === 'c' + k && new Set(x).size === SHELF) && shelf(many.slice(0, 3), 'c1').length === 3, `${SHELF} of 21`);
+  const quick = figureBars({ power: 1479, weight: 1995, to100: 2.4, top: 420, stop: 31 }), slow = figureBars({ power: 181, weight: 1050, to100: 7, top: 216, stop: 38 }); check('the bars have room for every car, from 181 to 1,479 hp', quick.every((b, k) => b[2] < 1 && b[2] > slow[k][2] + 0.1) && slow.every((b) => b[2] > 0.15), quick.map((b, k) => `${b[0]} ${slow[k][2].toFixed(2)} to ${b[2].toFixed(2)}`).join(', '));
   const f = figures(SPEC), t = sets.sabre.map((s) => figures(applySetup(SPEC, s.setup))), P = SPEC.published;
   check('the garage\'s figures are what the car really does', Math.abs(f.to100 - P.zeroTo100s) < 0.6 && Math.abs(f.stop - P.brake100m) < 3 && f.top > 200 && t.every((x) => x.to100 > 3 && x.top > 150), figureLines(f).map((x) => x.join(' ')).join(', '));
 }

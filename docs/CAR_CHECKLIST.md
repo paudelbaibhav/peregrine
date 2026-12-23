@@ -1,0 +1,50 @@
+# The checklist every car passes before a player sees it
+
+Everything that once went wrong on the Sabre, turned into a line. What a machine can check is in `node test/cars.mjs` (part of `node test/all.mjs`): it measures the model that is
+really drawn against the car's own file. The rest needs eyes and ears, and is below. A new mistake becomes a new line here, and a check there if it can be one.
+
+## 1. By itself: `node test/cars.mjs [id]`
+
+| The check | The mistake behind it |
+|---|---|
+| Every part that moves, lights up or is written on is there | A renamed node fails silently: a needle stands still, a lamp stays dark |
+| No maker, model or badge that exists | Names are read in the title, the badge, every node, finish and picture |
+| Within its budget: 335,000 triangles, 10 MB of pictures | The first cut of the Sabre had 526,000 outside alone |
+| Its body fills the box that hits walls; its height, axles and wheels are the physics' | The nose once stood 11 cm out of the box, and the bumper view looked through the grille |
+| All four tyres touch the ground, none stands out of the body | |
+| Hands and feet on the wheel, pedals and lever; the seat view at the driver's eyes | The hands once held air beside the wheel. In a lower car the whole block moves as one: `LOOK.seat` |
+| Nothing of the cabin comes out through the body; room over the helmet | Lining came through the paint like torn metal |
+| Its lamps light the world from where they are | The numbers were the last car's |
+| Its dials reach its red line and top speed; needles turn about their own dial, square to it | |
+| The drops and the wipers lie on this car's glass, through the whole sweep | Blades floated over the glass, or cut into it. The Talwar's first ones left it at the corner |
+| Three mirrors that face back | |
+| A crash knows every painted piece, and something is behind the skin | A door that isn't in the list never opens |
+| A garage card, a ghost, a sound of its own | |
+| Only the chosen car is loaded | Twenty cars are 200 MB: one is 10 |
+| A whole number in the car's file still makes a sound shader | A dome box that ended in `1.0` was written as `1`, and the whole world stopped drawing |
+
+Also for each car: `node test/all.mjs cars/<file>.js` (drives as published, awkward cases, six views from every side, sound), `node test/controls.mjs` (the garage with it),
+`python3 tools/car_sabre2/check.py <model> <car>_body` while building.
+
+## 2. In the real game, by eye
+
+Every one of these once looked right in a viewer and wrong in the game.
+
+- **From outside,** all round, close and from the chase view, in sun and in shade: one skin without steps, reflections that run through, no jagged edge at a narrow strip (add it to `FINE`),
+  gaps all of one width, no tyre standing out from ahead, nothing hanging under the tail, paint that is still its colour in the sun.
+- **From the seat,** ahead, down, to both sides: no light between the dash and the glass, no flap along the car's middle line, black bands seen from inside too, dials whole inside the wheel's
+  upper half, the inside mirror in the picture, no bright tube or strip that pulls the eye off the road.
+- **Hands at full lock** and in a change; the foot on the right pedal.
+- **A crash** head on, at a corner, from the side and on the roof: the bonnet folds, the doors hang, the glass cracks, nothing floats, the driver stays whole.
+- **At night:** head, tail, brake, turn, reverse; the cabin's lamp.
+- **Lite:** the same car, only simpler light.
+
+## 3. By ear
+
+- Idle, pull away, full throttle to the limiter, lift off: it must be another engine than the car before it, not the same one faster.
+- From the seat and from outside. No hiss, no click at a change.
+
+## 4. In the hand
+
+- Two cars of one kind must not drive alike. Drive them after one another, on the same bend.
+- Simulation with keys and with a controller, then Race. Nothing in the car's file is changed for either.

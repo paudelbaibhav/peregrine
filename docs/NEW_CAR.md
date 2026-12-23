@@ -14,6 +14,9 @@ It must have its own name: no real maker's name, badge or logo anywhere a player
 The physics knows cars that drive the rear wheels or all four, with any number of gears. **Front-wheel drive is not in it yet** (`physics.js`, step 6b), and `car.js` says so.
 
 ## 2. How it looks
+**A racing car is built by `tools/cars/`:** `<car>_body.py` (its skin and cutting lines), `<car>.py` (paint, lamps, openings, details), `<car>_cabin.py` (its cabin in numbers); `kit.py` and
+`cabin.py` do the work for every car. `python tools/cars/talwar.py talwar_v10.glb` takes about a minute. Copy the Talwar's three files and change shapes and numbers.
+
 1. Study it from photos (for measuring only, never files in the repo), then follow the README's steps: shape, cuts, creases, looks.
 2. Keep the names of the parts and the materials. They are the game's own names for things, and everything works by them: wheels, wheel, lever, pedals, needles,
    lamps, mirrors, screens, windscreen. The list is in the README under "The parts that move".
@@ -28,15 +31,14 @@ Listen without the game: `node tools/sound/render_drive.mjs`.
 
 ## 4. From the driver's seat
 Its own seat, wheel, lever gate and dials. What is measured from the car and where it stands: the lever, pedals, dials, mirrors and lamps in
-`PARTS`, `MIRRORS` and `LAMPS` of `carlive.js`. These still hold the Sabre's measures. The next car moves them into its `LOOK`, with the Sabre's as they are now, and
-`node tools/measure/fingerprint.mjs` proves the Sabre did not change.
+`cabin`, `mirrors` and `lamps` in the car's `LOOK` (general values: `PARTS`, `MIRRORS`, `LAMPS` in `carlive.js`). A lower car moves driver, wheel, pedals and seat as one block with
+`seat: { tilt, at }`; `cabin.paddles: true` leaves the hands on the wheel at a change.
 
 **The camera views** (V) come from the car's size and its windscreen (`LOOK.screen`) by themselves, and `node test/carviews.mjs` looks at your model through each of them:
 run it after every change to the body, and look at the six yourself. Only the driver's eye has to be measured; set it, and any view you want different, in a `views`
 block in the car's file: `views: { cockpit: { eye: [forward, up, right] } }`. All the numbers: [CAMERA_NOTES.md](../CAMERA_NOTES.md), "A new car".
 
-The person in the seat is made for one cabin: `driver: './driver/'` in `LOOK` names their folder, and [driver/README.md](../driver/README.md) says how to make them fit
-another. Until then leave the line out, and the seat is empty.
+The person in the seat is one for every car: `driver: './driver/'` in `LOOK`, placed by `seat`. Leave the line out and the seat is empty.
 
 ## 5. What a crash does to it
 Its own list of parts, `cars/<car>_damage.js`, and what is behind its skin, from `tools/car_inner/build.py`: [DAMAGE_NOTES.md](../DAMAGE_NOTES.md), "A new car". Without a list it stays whole.
@@ -45,6 +47,7 @@ Its own list of parts, `cars/<car>_damage.js`, and what is behind its skin, from
 Nothing to make: Race's physics are worked out from the car's file. `CAR=cars/<car>.js node test/race.mjs` checks them. If it doesn't fit, the rules change for every car, never the file. [RACE_NOTES.md](../RACE_NOTES.md)
 
 ## 7. Finished
+- [The checklist](CAR_CHECKLIST.md): `node test/cars.mjs`, then its lists for eyes, ears and hand.
 - The bar, every line, and the budgets: about 335,000 triangles, 95 pieces from outside, 10 MB of pictures.
 - Both suites: `node test/all.mjs cars/<file>.js` and `node test/template.mjs`.
 - Crash it, roll it, drown it, reset it, drive it in every camera, at every quality.

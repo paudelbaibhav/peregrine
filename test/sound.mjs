@@ -110,7 +110,7 @@ const V = voiceOf(SABRE_WRS);
 { // the volume, another car, the cost
   const off = mix({ on: 0, rpm: 4000, load: 1 }).L, half = mix({ volume: 0.25, rpm: 3000, load: 0.3 }).L, whole = mix({ volume: 1, rpm: 3000, load: 0.3 }).L;
   check(396, 'U is silence, and the volume turns it down', peak(off.subarray(SR / 2)) < 1e-3 && Math.abs(lev(whole) - lev(half) - 12) < 1.5, `off ${peak(off.subarray(SR / 2)).toExponential(1)}; a quarter: ${f1(lev(half) - lev(whole))} dB`);
-  const v = voiceOf(other), p = spectrum(hold(v, 3000, 1)); check(397, `any car has a voice (${other.name})`, v.redline === other.redline && dB(order(p, SR, 3000, 2)) > -40, `limiter at ${v.redline} rpm, ${f1(lev(hold(v, 3000, 1)))} dB at 3,000`);
+  const v = voiceOf(other), p = spectrum(hold(v, 3000, 1)); check(397, `any car has a voice (${other.name})`, v.redline === other.redline && dB(order(p, SR, 3000, other.sound.cylinders.length / 2)) > -40, `limiter at ${v.redline} rpm, ${f1(lev(hold(v, 3000, 1)))} dB at 3,000`);
   const ms = +execFileSync(process.execPath, [new URL('../tools/sound/cost.mjs', import.meta.url).pathname]).toString();      // (in a program of its own, as the browser's audio thread is)
   check(398, 'everything at once costs the audio thread under a third of one core', ms < 330, `${ms} ms a second`);
 }

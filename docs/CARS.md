@@ -40,15 +40,13 @@ Published in brackets. Braking from 100 km/h, sideways grip on a 50 m circle.
   8.6 for the Falcata (8.1), 10.2 for the Degen (10.8), 11.7 for the Nodachi (12.2), 5.9 for the Flamberge (6.1 to 6.5), 9.0 for the Zweihander (8.9), 7.3 for the Dirk (7.8).
 
 ## 3. What the physics cannot do yet
-Nothing in `physics.js` was changed for these cars.
-1. **A tyre can push only as hard as it corners.** Traction control holds the engine to the cornering grip (`room` in steps 6b, 7 and 8), though `longGripFactor` already lets the same
-   tyre brake harder. So strong rear-drive cars are 0.4 to 1.7 s too slow to 100. The cars' files hold the missing number as `driveGripFactor` (1 where it is absent): multiply `room` and
-   `roomF` by it, divide the push by it in `ask` and `askF`, and take the larger of it and `longGripFactor` in the friction ellipse. With that, and nothing else, all of section 1 lands within 10 % of the published times
-   but the Spadone (3.5 s against 3.0) and the Broadsword (3.9 against 3.6), and the Sabre and the roadster do not change.
+`physics.js` has one new optional number for these cars, the first point. A car without it drives exactly as before.
+1. **Done: `driveGripFactor`**, how much harder a tyre pushes than it corners (1 where it is absent). Traction control used to hold the engine to the cornering grip, so strong rear-drive cars were
+   0.4 to 1.7 s too slow to 100. With it all of section 1 lands within 10 % of the published times but the Spadone (3.5 s against 3.0) and the Broadsword (3.9 against 3.6).
 2. **No downforce.** The Flamberge, the Dirk, the Halberd and the Degen grip more the faster they go; here they grip the same at every speed.
 3. **One grip for both axles.** Most of these have wider tyres behind.
 4. **The automatic can go 1, 2, 1, 2 in a wheelspin start** (Broadsword, Glaive, Halberd), and changes up in a donut.
 5. **No speed limiter**, no launch control, one final drive (a gearbox with two is worked into its ratios), and a fixed share for all-wheel drive with a coupling, not a clutch that is steered.
 
 ## 4. Where each car stands
-The Talwar passes every physics case. The other nineteen have their numbers; a few cases of `test/edge.mjs`, `feel.mjs`, `ride.mjs` and `crash.mjs` still wait for point 1 and 4 above or for their own turn.
+The Talwar is complete: body, cabin, sound, damage, ghost and garage card (built by `tools/cars/talwar.py`), through [the checklist](CAR_CHECKLIST.md). The other nineteen have their numbers; a few cases of `test/edge.mjs`, `feel.mjs`, `ride.mjs` and `crash.mjs` still wait for points 2 to 4 above or for their own turn.

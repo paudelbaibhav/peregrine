@@ -7,7 +7,7 @@ from kit import V, both, box, facing, hem, join, move, opening, outward, plate, 
 import talwar_body as B
 kit.use(B)
 O, H = kit.O, kit.H
-PAINT = '#c04e04'                                                      # a warm marigold
+PAINT = '#a83c00'                                                      # a warm marigold
 
 
 def panels(book, m):
@@ -35,7 +35,7 @@ def spine(book, m):
         for y in ys:
             a, b = (O.on_top(q_, abs(y))[0] * [1, np.sign(y) or 1, 1] for q_ in (x, x - .08)); d = (b - a) / np.linalg.norm(b - a); n = np.cross(d, [0, 1.0, 0]); n = n * np.sign(n[2]); P += [a - d * dx + n * dz for dx, dz in pr]
         q = len(pr); T = [t for i_ in range(14) for j in range(q) for t in ((i_ * q + j, (i_ + 1) * q + j, (i_ + 1) * q + (j + 1) % q), (i_ * q + j, (i_ + 1) * q + (j + 1) % q, i_ * q + (j + 1) % q))]; bl.append(outward(shade(V(P), V(T), 30)))
-    book.add('Sabre_Louvres', join(bl), 'Sabre_BlackPlastic', 'Sabre_Trunk_Lid')
+    book.add('Sabre_Louvres', join(bl), 'Sabre_GrilleBlack', 'Sabre_Trunk_Lid')
 
 
 # ------------------------------------------------------------------ lamps
@@ -117,7 +117,7 @@ def outside(book, cell=.026):
 
 def materials(book):
     import looks; looks.materials(book, 'TALWAR', 'V 10', '245/30 R20 90Y'); M = book.material
-    M('Sabre_Paint', col=PAINT, rough=.24, metal=.35, coat=1.0, coat_rough=.02); looks.KIT.pop('Sabre_Jamb', None); M('Sabre_Jamb', col='#3a1a06', rough=.6, kit=True); M('Sabre_Rim', col='#5d6066', rough=.24, metal=.92); M('Sabre_Caliper', col='#d8a514', rough=.35, metal=.1, kit=True)
+    M('Sabre_Paint', col=PAINT, rough=.26, metal=.45, coat=1.0, coat_rough=.02); looks.KIT.pop('Sabre_Jamb', None); M('Sabre_Jamb', col='#3a1a06', rough=.6, kit=True); M('Sabre_Rim', col='#5d6066', rough=.24, metal=.92); M('Sabre_Caliper', col='#d8a514', rough=.35, metal=.1, kit=True)
     return looks
 
 

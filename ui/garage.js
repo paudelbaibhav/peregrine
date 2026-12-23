@@ -21,12 +21,15 @@ export function figureLines(now, stock = null) {
     ['Top speed', `${now.top} km/h${stock ? d(now.top, stock.top, 0) : ''}`], ['100 to 0 km/h', `${now.stop.toFixed(0)} m${stock ? d(now.stop, stock.stop, 0) : ''}`]];
 }
 
-// the same as bars, 0 to 1, longer is better: [name, words, how long, how long in stock trim or null]
+// the same as bars, 0 to 1, longer is better (drawn so that a 180 hp roadster and a 1,500 hp car both have room; power by its root, or every road car would be a stub): [name, words, how long, how long in stock trim or null]
 export function figureBars(now, stock = null) {
-  const c = (x) => Math.max(0.04, Math.min(1, x)), F = { power: (f) => f.power / 400, to100: (f) => (f.to100 === null ? 0 : (13 - f.to100) / 10), top: (f) => f.top / 300, stop: (f) => (62 - f.stop) / 34 }, w = Object.fromEntries(figureLines(now)), names = { power: 'Power', to100: '0 to 100 km/h', top: 'Top speed', stop: '100 to 0 km/h' };
+  const c = (x) => Math.max(0.04, Math.min(1, x)), F = { power: (f) => Math.sqrt(f.power / 1550), to100: (f) => (f.to100 === null ? 0 : (12 - f.to100) / 10), top: (f) => f.top / 440, stop: (f) => (60 - f.stop) / 34 }, w = Object.fromEntries(figureLines(now)), names = { power: 'Power', to100: '0 to 100 km/h', top: 'Top speed', stop: '100 to 0 km/h' };
   return Object.keys(F).map((k) => [names[k], w[names[k]], c(F[k](now)), stock ? c(F[k](stock)) : null]);
 }
 
+// the cards along the foot of the page: all of them while they fit, else those round the picked one, as on a shelf that turns with it
+export const SHELF = 5;
+export function shelf(cars, id) { const n = cars.length, at = Math.max(0, cars.findIndex((c) => c.id === id)); return n <= SHELF + 1 ? cars : Array.from({ length: SHELF }, (_, k) => cars[(at + k - (SHELF >> 1) + n) % n]); }
 export const seen = (list, keep) => list.filter((x) => !x.hidden || x.id === keep);
 // pick: { car, setup, world } as it will be; now: as the game runs. setups: car id -> [{ id, title, line }] with their files read
 // rows(drive, words): only what there is a choice in, and the button that drives, last, with the cursor on it
@@ -49,7 +52,7 @@ export function garageHtml(garage, rows, at, { bars = null, weight = '', mode = 
   const car = garage.car, r = rows[at], pct = (x) => `${Math.round(x * 100)}%`;
   return `<div class="spec"><h2>${esc(car.title)}</h2><p class="line">${esc(car.line)}${weight ? `, ${esc(weight)}` : ''}</p>${bars ? `<div class="bars">${bars.map(([n, w, x, was]) => `<div><span>${esc(n)}</span><b>${esc(w)}</b><i><u style="width:${pct(x)}"></u>${was === null || Math.abs(was - x) < 0.004 ? '' : `<s style="left:${pct(was)}"></s>`}</i></div>`).join('')}</div>${bars.some((b) => b[3] !== null && Math.abs(b[3] - b[2]) >= 0.004) ? '<p class="stock">The white mark is the stock car</p>' : ''}` : ''}
 ${rowsHtml(rows, at)}<p class="note">${r && r.note ? esc(r.note) : ''}</p>${foot}</div>
-<div class="bay">${garage.cars.map((c) => `<div class="slot${c.id === car.id ? ' at' : ''}">${carArt(c.side)}<b>${esc(c.title)}</b></div>`).join('')}</div>${mode ? `<p class="plan">${esc(mode)}</p>` : ''}`;
+<div class="bay">${shelf(garage.cars, car.id).map((c) => `<div class="slot${c.id === car.id ? ' at' : ''}">${carArt(c.side)}<b>${esc(c.title)}</b></div>`).join('')}${garage.cars.length > SHELF + 1 ? `<small>${garage.cars.indexOf(car) + 1} of ${garage.cars.length}</small>` : ''}</div>${mode ? `<p class="plan">${esc(mode)}</p>` : ''}`;
 }
 export const loadSetups = async () => { const out = {}; for (const s of SETUPS) { const m = (await import(`../cars/setups/${s.file}`)).default; (out[s.car] ||= []).push({ id: s.id, hidden: s.hidden, title: m.title, line: m.line, setup: m }); } return out; };
 export const SETUP_LIST = SETUPS;
