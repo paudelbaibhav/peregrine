@@ -18,7 +18,7 @@ This file says what is done and what is left, in Baibhav's order. Keep it up to 
 ## Done
 Everything in OUTLINE.md: setup and rules, the world (map and track, lighting, post-processing), the vehicle
 (Sabre WRS, its physics, cameras), gameplay (crashes and reset, HUD, timed lap) and all effects.
-Latest combined build: branch `claude/project-thread-zerpox` (crashes + effects), physics checks all passing on both cars.
+Latest combined build: branch `claude/project-thread-mqncxt`, version 1 as locked on Dec 23, every check passing on both cars.
 
 ## Left, in order
 
@@ -83,6 +83,9 @@ What was done:
 - Every car's physics tracked and labelled in the physics checklist, like the Sabre WRS and MX-5 today.
 - The crash mechanism and the other systems built so far must work on every car model.
 - Realistic crash models for the cars (dents, broken parts).
+
+- **Version 1, locked Dec 23:** the Sabre with crash damage, the new crash sound and the driver's hands, on `claude/project-thread-mqncxt` ([START_HERE](START_HERE.md) section 7).
+  Planned, on hold until asked: Game mode beside the real driving (REQUESTS 78).
 
 ### 3. Tracks
 - The template to add new worlds, cars and setups fast is there (Dec 22): [NEW_WORLD.md](NEW_WORLD.md), [NEW_CAR.md](NEW_CAR.md), [NEW_SETUP.md](NEW_SETUP.md). A small second world

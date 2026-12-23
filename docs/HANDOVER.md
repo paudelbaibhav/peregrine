@@ -1,6 +1,6 @@
 # Handover: read this first
 
-You are picking up **Peregrine**, a browser driving game. **Read [UPGRADE_MAP.md](UPGRADE_MAP.md) first, whole:** it is the one path every
+You are picking up **Peregrine**, a browser driving game. Start with [START_HERE.md](START_HERE.md). Then **read [UPGRADE_MAP.md](UPGRADE_MAP.md) whole:** it is the one path every
 upgrade follows, the bar it must meet, what to reuse and which mistakes are already paid for. Then this file, then the notes of
 the system you will touch. If you were given a task, start it: the map says how to decide things without asking.
 
@@ -58,7 +58,7 @@ The owner named the assistant this was built with "Martha". If he calls you Mart
 
 ## Setup facts
 - Repo: paudelbaibhav/peregrine. Work on `claude/...` branches, never main. The latest full build is on
-  `claude/project-thread-zerpox`.
+  `claude/project-thread-mqncxt` (version 1, locked Dec 23).
 - He's on Windows PowerShell: give commands one per line, each in its own code block.
 - He downloads assets himself (Poly Haven, zips, 4K since Dec 21; the game packs them at 2048) and pushes them; you unpack, use only what's
   needed, and keep the repo clean.

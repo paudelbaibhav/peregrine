@@ -521,7 +521,7 @@ The camera's side (`post.js` `POST`): bloom 4.5 %, blur 1/120 s, grain 0.012, vi
 
 ## 18b. Crash damage and the car's reflection (both still in test)
 
-**Crash damage** lives on `claude/crash-damage` with its own guide, `DAMAGE_NOTES.md`. One system bends any car's own body: depth from the energy of the hit with stiffness from crash tests, folds, a bonnet that stands up, cracked glass, dead lamps, parts that hang and fall. Only looks; the physics never reads it.
+**Crash damage** is in the game since version 1, with its own guide, `DAMAGE_NOTES.md`. One system bends any car's own body: depth from the energy of the hit with stiffness from crash tests, folds, a bonnet that stands up, cracked glass, dead lamps, parts that hang and fall. Only looks; the physics never reads it.
 Prepared while loading, 2.5 ms a frame, nothing built in a crash. A new car brings `cars/<car>_damage.js` and `cars/<car>_inner.glb` (`tools/car_inner/build.py`), no other code. Check: `node test/damage.mjs`, `node --expose-gc tools/measure/crash.mjs high`, `tools/headless/crash_look.mjs`.
 
 **The car's reflection** (`carworld.js`, `reflect.js`): photos of the street are taken one at a time along the road and painted anew round the car in every frame, at a sixth of the old drawing. The old way redrew one side in six pictures, and it looked slow on the paint. Comes by itself in any world and on any car.
@@ -580,7 +580,7 @@ On the laptop: L drives a lap and saves the times; that is the only place where 
 **Goal.** Every line of the bar in `UPGRADE_MAP.md` section 2 is true, or is told as not checked.
 
 **In order**
-1. `git fetch origin claude/project-thread-zerpox`, rebase, count again.
+1. `git fetch origin claude/project-thread-mqncxt` (or the branch START_HERE section 2 names), rebase, count again.
 2. `node test/all.mjs` and `node test/all.mjs cars/sabre_wrs.js` (47 files each), `node test/sun.mjs`, `node test/template.mjs`.
 3. `WORLD=<name> node tools/worlds/check_world.mjs`. **This is the only test of a new world**: seven checks. The large suite looks at Bhaktapur alone. Trees, houses, windows, water, sound and hills of a second world are watched by nobody until those files take `WORLD`.
 4. `play.mjs` on four levels, `firstlap.mjs` low and high, `measure.mjs`.

@@ -4,7 +4,7 @@ For whoever builds the next world, route or car: the taste behind this game, ask
 December 21 to 23, 2026; the asks from December 19 and 20 are summaries from the notes files. Quotes are Susheel's own words about the game, spelling kept; **(voice)** can hold mishearings.
 Codes like `6fcb143` are commits. A number in brackets, like (69), points to an ask in part 2. Use they for Susheel.
 
-**State:** every fix from the December 23 drive is in the game and passed its tests, none has been judged on the laptop yet. Crash damage is on the branch `claude/crash-damage`.
+**State:** every fix from the December 23 drive is in the game and passed its tests, none has been judged on the laptop yet. Crash damage, the new crash sound and the driver's hands followed, and version 1 was locked on Dec 23 on `claude/project-thread-mqncxt`.
 
 ---
 
@@ -159,10 +159,14 @@ These are the notes' summaries; quotes are as the notes give them.
 70. **Lap result and Enter.** "that should be vanish and only best should be there"; "we should not start lap mode when we press enter as now we have that in setting". Result goes after 5 seconds; timed laps start only from the Esc menu (`a0a80be`).
 71. **City's small walls.** "this single thin wall it’s just thin papper". 51 thin walls found, all one new brick picture, and 9 open slits; rebuilt thick, worn and each one different (`36b2e1d`). Waits for a drive.
 72. **Paint reflection.** "we can simply reflect that reflect color so it also move fast as we are moving". Each side was redrawn only every sixth picture. Built from their idea: photos of the street, painted anew in every frame (`60c184d`). Still in test, waits for a drive.
-73. **Crash damage.** Dec 22: "Many versions, so it doesn't like it's hard coded." Dec 23: "How many 1 car need do we make them constant or each car body has there own number". Offered and accepted: no separate wrecks, one shared system that bends the car's own body, and a part list for each car; added by them: "to much crash should look like they are crashed and damage actually". Built, on the branch `claude/crash-damage`. Still in test, waits for a drive.
+73. **Crash damage.** Dec 22: "Many versions, so it doesn't like it's hard coded." Dec 23: "How many 1 car need do we make them constant or each car body has there own number". Offered and accepted: no separate wrecks, one shared system that bends the car's own body, and a part list for each car; added by them: "to much crash should look like they are crashed and damage actually". Built (`f404f8f`), joined into version 1. Waits for a drive.
 74. **The recipe.** "copy everything how we made it every keywords every passes every request so now when I decide to add world or even add a new route , new car and there sound and visual and those tiny living effects and everything should be already there all I have to give is what I want it’s look and it’s build from 0 to one at single try all it need is me test driving and finding bugs". This folder and `docs/START_HERE.md`. **Not yet tried by a fresh builder.**
+75. **Crash sound, again.** "crash sound are not good". Heard by a sound classifier as a drum machine; built anew as a crush with what breaks in it, and the folded car drawn up to the wall (`0b650ff`). Waits for their ears.
+76. **The driver's hands.** "turning hand far left and far right the hand stretch unusual". The wrist folded up to 79 degrees and the sleeve stretched at full lock; new holds on the rim, wrist and elbow that follow it (`8e5e3d1`). Waits for a drive.
+77. **The lock.** "fix these and prepare the final doc then it's done we lock here", "complete the task until it's lock". Version 1 joined and checked on `claude/project-thread-mqncxt`, this folder and `docs/START_HERE.md` brought up to date (Dec 23).
+78. **Game mode.** The real driving felt hard ("right now it's simulation and racing game"; what is hardest: "Everything"). Offered and accepted ("Yes, build it"): a Game mode picked on the start screen, with more grip, help into corners and out of slides, an easy handbrake drift, shorter stops, a bounce off crashes; Real mode unchanged. Then: "No don't build it right now" (Dec 23). On hold until they ask.
 
-**Later ideas they or the plan named, not asked for yet:** custom paint textures, a repair feature, damage lasting through a game, game modes on the same map, missions on the mini map, two or more players, a tunnel. People, traffic, night and rain were only offered by Claude.
+**Later ideas they or the plan named, not asked for yet:** custom paint textures, a repair feature, damage lasting through a game, more game modes on the same map (Game mode itself is asked for, 78), missions on the mini map, two or more players, a tunnel. People, traffic, night and rain were only offered by Claude.
 
 ---
 
@@ -230,7 +234,7 @@ These are the notes' summaries; quotes are as the notes give them.
 - Silence: say what runs, what comes next and whether they must do anything.
 
 **Getting and testing a build**
-- Windows laptop, PowerShell, `git pull` on `claude/project-thread-zerpox`, `python -m http.server`, localhost (Brave on Dec 23), Ctrl+F5. Give complete commands to copy. When git or a port fails, they paste the error.
+- Windows laptop, PowerShell, `git pull` on the branch they play (`claude/project-thread-mqncxt` from Dec 23), `python -m http.server`, localhost (Brave on Dec 23), Ctrl+F5. Give complete commands to copy. When git or a port fails, they paste the error.
 - On Dec 21 they wanted many small pushes; since Dec 22 one pull with everything finished ("give me one work. To play."). On Dec 23: fixes as one pull, crash damage as its own.
 - They play freely, fast, with drifts and quick camera moves, then report by feel. They have not run the benchmark lap (key L) though asked seven times, so record speed and faults during any normal drive.
 - "Test driving and finding bugs" is the only part they want to keep. They mark a section done with a sentence and then don't want it changed.

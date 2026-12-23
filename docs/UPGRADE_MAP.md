@@ -215,6 +215,14 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 23, version 1 locked.** Crash damage, the new crash sound and the driver's hands joined on `claude/project-thread-mqncxt`, every check of the bar and of START_HERE section 6
+  run again on the joined game. From here a change to what plays is a new version on a new branch; Game mode, planned and on hold, would leave Real mode as it is.
+- **Dec 23, the driver's hands at full lock** (`driver.js` `grip()`, `8e5e3d1`). Reuse: `test/driver.mjs` measures the real mesh (wrist bend, arm length, shoulder pull, cloth stretch) at slow,
+  quick and held steering and at 30 to 144 frames. Lesson: "the hand reaches the rim" passed while the wrist folded 79 degrees and the sleeve stretched five times; test how a body bends, not
+  only where it touches. Cost: none. Not driven by Susheel yet.
+- **Dec 23, the crash sound built anew** (`sound/crash.js`, `0b650ff`). Reuse: `tools/sound/game_crash.mjs` records the whole game's crashes; `tools/sound/ear.py`, a public sound
+  classifier, says what a sound is heard as (the old crash was "drum machine"). Lesson: a few tones struck again and again make an instrument, and a crash peaks after its first sample;
+  give the sound what broke, not only the speed. The drawn car now reaches the wall with its folded nose. Cost: the audio thread as before. Only Susheel's ears can pass it.
 - **Dec 23, crash damage** (`DAMAGE_NOTES.md`). Reuse: a finer copy of a mesh behind its own points, shown by changing the draw range, costs nothing until it is needed; a rehearsal while loading,
   because a function's first run is ten times slower. Lesson: count the draws of the broken thing too: loose parts in their own materials cost 230 draws, in two goes none.
   Cost: whole car nothing, a wreck 0.6 M triangles, one shader, 1.5 MB. Not driven by Susheel yet.

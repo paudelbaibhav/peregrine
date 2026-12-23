@@ -1,12 +1,12 @@
 # Start here
 
 For anyone, a person or a new build agent, who has never seen this game and has no chat, notes or memory of it. Everything you need is in this repository.
-Written December 23, 2026. **Not tried yet:** nobody has built a world from this page alone. Where you have to guess, write the answer in here.
+Written December 23, 2026, and brought up to date the same day as the final page for **version 1, locked on December 23** (section 7). **Not tried yet:** nobody has built a world from this page alone. Where you have to guess, write the answer in here.
 
 ## 1. The first message to paste into a new chat
 
 > You take over my browser driving game Peregrine. Repository: https://github.com/paudelbaibhav/peregrine (I'll give you access). Read `docs/START_HERE.md` on the
-> branch `claude/project-thread-zerpox` from top to bottom, then `docs/UPGRADE_MAP.md`, before you do anything. The version I play is on `claude/crash-damage`.
+> branch `claude/project-thread-mqncxt` from top to bottom, then `docs/UPGRADE_MAP.md`, before you do anything. The version I play is on `claude/project-thread-mqncxt` too.
 > First do section 7, "What is open". Tell me what you find in a few plain sentences, and what I have to do myself, if anything. After that I give you short wishes, and you
 > build each one complete, as section 4 says. I drive it and tell you the bugs.
 
@@ -19,8 +19,9 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 
 | Branch | What it holds |
 |---|---|
-| `claude/crash-damage` | **The final playable version**: everything below, plus crash damage (`DAMAGE_NOTES.md` there). Susheel plays this one. Never force-push it |
-| `claude/project-thread-zerpox` | The same game without crash damage, and this page. Work is joined here |
+| `claude/project-thread-mqncxt` | **Version 1, locked Dec 23: the final playable version** and this page. Everything below, crash damage, the new crash sound and the driver's hands. Susheel plays this one. Work is joined here. Never force-push it |
+| `claude/crash-damage`, `claude/crash-sound-aq4e7i`, `claude/driver-hands-pw0oo8` | The three parts joined into it. History: don't build on them |
+| `claude/project-thread-zerpox` | The game before crash damage, with an older copy of this page. History |
 | `main` | Old. Don't build on it |
 
 Finished: the world, the car inside and out, driver, sound, trees, houses, water, sky, six cameras, menu, garage, timed lap, three setups. A second car (MX-5) exists as physics only, to test with.
@@ -28,7 +29,7 @@ Finished: the world, the car inside and out, driver, sound, trees, houses, water
 **Play it** (Windows, PowerShell, in the game's folder; Chrome, Edge or Brave):
 ```
 git fetch origin
-git switch claude/crash-damage
+git switch claude/project-thread-mqncxt
 git pull
 python -m http.server 8000
 ```
@@ -40,7 +41,7 @@ The whole repository is 2.6 GB because of raw 4K pictures. The game itself is ab
 ```
 git clone --filter=blob:none --no-checkout https://github.com/paudelbaibhav/peregrine && cd peregrine
 git sparse-checkout set --no-cone '/*' '!/4k/' '!/mauntaains/' '!/kaggle/'
-git switch claude/project-thread-zerpox
+git switch claude/project-thread-mqncxt
 ```
 - **Tests and measuring:** Node 22 and Python 3 with Pillow. Nothing else. 16 GB of memory; run one heavy tool at a time.
 - **Real pictures without a graphics card:** `mkdir ../glenv && cd ../glenv && npm i gl@9.0.0-rc.10 @napi-rs/canvas`, and `xvfb`. Then `GLENV=<that folder>` as in `docs/recipe/PASSES.md`. About 5 seconds a frame.
@@ -68,7 +69,7 @@ Short guides for the files themselves: [NEW_WORLD](NEW_WORLD.md), [NEW_CAR](NEW_
 |---|---|---|---|
 | **World** | physics, road paint, edges by the shape of the land, grass, seven trees, farms, wind, birds, leaves, sky, clouds, sun, haze, world sound, effects, menu, laps, cameras | `worlds/<name>/world.js`: place, hour, layout, heights, sections, set pieces, river, jungle, garage spot | the land, the river's current, far mountains; other buildings, plants, birds or shop signs than Nepal's need new models and code (PASSES 22) |
 | **Route** | the same, and place, hour and pictures | a second world folder: **the code has no "second route in the same world"**, one world is one lap | its own land; its city comes out different |
-| **Car** | gears, grip, crashes, sound of a plain four-cylinder, dirt, wet, six views, garage figures | `cars/<name>.js` with a source for every number, a line in `cars/index.js` | body and cabin (about a day), a driver for its cabin, its damage list and inner parts (`cars/<name>_damage.js`, `DAMAGE_NOTES.md` on `claude/crash-damage`) |
+| **Car** | gears, grip, crashes, sound of a plain four-cylinder, dirt, wet, six views, garage figures | `cars/<name>.js` with a source for every number, a line in `cars/index.js` | body and cabin (about a day), a driver for its cabin, its damage list and inner parts (`cars/<name>_damage.js`, `DAMAGE_NOTES.md`) |
 
 **Three traps.** Baking land for a new world with `tools/build_terrain.py` as it stands overwrites the first world's land (way round: PASSES 3). The big test suite only looks at the first world; a new one has `tools/worlds/check_world.mjs` and your eyes.
 The lever, dials, mirrors, lamps and the words on the centre screen are still the Sabre's own numbers in `carlive.js` and `carview.js`: move them into the car's file with the second car.
@@ -84,6 +85,7 @@ Use they. Every ask and what became of it: [recipe/REQUESTS](recipe/REQUESTS.md)
 - **The car leads the sound.** The world is quiet, rare and local.
 - **Water:** splashes yes; pulling, slipping or black, straight-edged sheets no.
 - **Turned down, don't bring back:** racing banners as edges, rolling boulders and rock slides, the drowned bridge, stones in front of the jungle, dark slopes, loud wind and leaves everywhere, starting a lap with Enter, a lap result that stays, a paint reflection that moves in steps, made-up physics or hidden drift help.
+- **Planned, on hold until Susheel asks for it:** a Game mode beside the real driving, picked on the start screen: much more grip, it slows into corners and straightens itself, an easy handbrake drift, shorter stops, a bounce off crashes. Real mode would stay exactly as locked. Planned on Dec 23, then "don't build it right now"; not in version 1.
 - **Later, not asked for yet:** custom paint, repair, several players, missions, people, traffic, night, rain. Which second car or world: not picked.
 - **How they work:** short messages, voice walks along the lap, photos of the screen. Plain words back, no file names, one question at most. Complete commands to copy. They want to drive, not to check.
 
@@ -99,6 +101,8 @@ All of `UPGRADE_MAP.md` section 2, and these, each from a fault Susheel met whil
 | Four wipers instead of two | a picture from the seat and from the front, wipers at rest and moving |
 | World sounds drowned the car | `node test/soundmix.mjs` and `node tools/sound/layers.mjs`: the engine 12 dB over the rest while pulling. Judge the whole mix, not each sound |
 | A crash rubbed but didn't bang | `node tools/sound/crash.mjs`: one clear bang, louder with the hit |
+| A crash sounded like a drum machine (Dec 23) | `node test/soundmix.mjs` (530 to 535), then `node --expose-gc tools/sound/game_crash.mjs out` and listen through laptop speakers. Only ears decide |
+| Arms stretched and wrists folded at full lock (Dec 23) | `node test/driver.mjs`, and a picture from the seat at full lock both ways and held there |
 | Thin walls that looked new | `node test/citywalls.mjs`, and look at every small filler piece beside the houses |
 | The paint's reflection moved in steps | `node test/carworld.mjs`: it moves in every frame |
 | See-through hills on Windows | at most 16 pictures in one material on every level: `play.mjs` checks it |
@@ -106,24 +110,21 @@ All of `UPGRADE_MAP.md` section 2, and these, each from a fault Susheel met whil
 
 ## 7. What is open
 
-**Tested on December 23.** On `claude/project-thread-zerpox` (`60c184d`): all tests, Sabre 623 and MX-5 618, none failed; `firstlap` clean on Low and High; `play.mjs` 26 of 26 on all four levels.
-On `claude/crash-damage` (`f404f8f`): all tests with both cars and the freeze test pass, as its builder reports; the hardest crash holds one frame for 13.4 ms, the limit is 13.
+**Version 1 is locked (December 23).** It is the branch `claude/project-thread-mqncxt` as pushed that day, its last commit named "Version 1 locked": the game of `60c184d`, crash damage (`f404f8f`),
+the crash sound (CRASHSOUND) and the driver's hands at full lock (`8e5e3d1`), joined with no clashes. Susheel drove the whole map that day and closed the version from their side.
+A change to what plays now starts a new version on a branch of its own.
 
-**Still to run on `claude/crash-damage`** (about 25 minutes, one after the other):
-```
-git switch claude/crash-damage && git pull
-for q in low medium high ultra; do node tools/measure/play.mjs $q; done
-for q in low high; do node --expose-gc tools/measure/firstlap.mjs $q; done
-for q in low medium ultra; do node --expose-gc tools/measure/crash.mjs $q; done
-node --expose-gc tools/measure/measure.mjs high lap          # at most 1,300 draws; triangles as in UPGRADE_MAP
-node test/all.mjs cars/sabre_wrs.js && node test/all.mjs cars/mx5_nd2.js
-```
-A sound test (398) and the crash timing measure real time: run them alone before you believe a failure.
+**Checked on the joined game, December 23**, one after the other on the cloud machine, every one passed:
+- `node test/all.mjs cars/sabre_wrs.js` 659 of 659, `cars/mx5_nd2.js` 654 of 654.
+- `play.mjs` 26 of 26 on Low, Medium, High and Ultra; 15 pictures at most in one material.
+- `firstlap.mjs` Low and High: two laps, no shader built, at most 6.5 MB in a frame, nothing gained on lap two. `stalls.mjs` Low and High: nothing built after loading, one frame over 4 MB after a jump.
+- `crash.mjs` Low, Medium, Ultra: the worst frame in a hit 12.4 ms (limit 13), R makes the car whole, no memory kept.
+- `measure.mjs high lap` (chase view, every 80 m): at most 1,167 draws (metre 2,240) and 8.7 M triangles (metre 1,040, jungle); 1,180 MB of textures, 333.5 MB to download, 100 shaders.
+- `tools/sound/layers.mjs`: the engine 15 dB or more over tyres, air and world while pulling. `tools/sound/crash.mjs`: one bang, louder with the hit.
 
-**Then join the two:** on `claude/project-thread-zerpox`, `git merge origin/claude/crash-damage`, run the tests again, push. This page exists only on `claude/project-thread-zerpox` until then.
-
-**Only a drive on Susheel's laptop can show:** frames a second (no measured lap has ever come back), whether the freezes and the stop at the water are really gone, the feel, the sound mix, a controller, a real Windows graphics card. Ask them to drive the city gate, the river and the
-first climb, crash hard once, press R, and then press L and paste the text.
+**Only a drive on Susheel's laptop can show:** frames a second (no measured lap has ever come back: key L, then paste the text), a controller, a real Windows graphics card,
+and whether the crash sound is right: no test can judge it, and it was rebuilt twice on December 23 at their word ("crash sound are not good", "like game crash sound").
+Their drive that day was most likely on the crash branch, before the hands were joined, so the hands have not been driven yet.
 
 **Never settled:** the pond is hard to see from the climb; the car once went black at the city's end (a likely cause is guarded, never confirmed).
 
