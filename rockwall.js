@@ -12,8 +12,9 @@
 // Plain geometry here (Node can run it); the material needs three.js.
 import { MOUNTAIN } from './edges.js';
 import { BASE } from './trackmesh.js';
+import { S as SCENE, PAINT_LITE } from './scenery.js';
 
-export const ROCKWALL = { step: 0.5, rowH: 0.45, foot: -0.9, capRows: 7, capReach: 9.0, push: 1.25, nearFoot: 0.15, run: 4 };
+export const ROCKWALL = { step: 0.5 * SCENE.land.rockwall, rowH: 0.45 * SCENE.land.rockwall, foot: -0.9, capRows: 7, capReach: 9.0, push: 1.25, nearFoot: 0.15, run: 4 };
 
 // value noise in 3D (deterministic), 0..1
 function h3(i, j, k) { let h = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul(k | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -109,7 +110,7 @@ export function buildRockWalls(track, ground) {
 
 // The material: his cliff and rock scans painted from the three sides (edges/tex via EK_GLSL), the two alternating by
 // bed, darker in the hollows and cracks, moss on ledges and faces turned from the sun, dry grass on the rounded top.
-export function rockWallMaterial(THREE, tex, EK_GLSL) {
+export function rockWallMaterial(THREE, tex, EK_GLSL, lite = null) {
   const uniforms = { ekAlb: { value: tex.alb }, ekNrm: { value: tex.nrm }, ekHao: { value: tex.hao }, ekTile: { value: tex.tiles } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
@@ -123,7 +124,7 @@ export function rockWallMaterial(THREE, tex, EK_GLSL) {
 varying vec3 vRwW; varying vec3 vRwN;
 float rwRough; vec3 rwN;
 ${EK_GLSL}`)
-      .replace('#include <map_fragment>', `
+      .replace('#include <map_fragment>', lite || `
   vec3 Nw = normalize(vRwN);
   float bedN = ekNoise(vRwW * vec3(0.05, 0.6, 0.05));
   float cliffW = smoothstep(0.35, 0.65, bedN);                                   // the beds: cliff scan or rock scan
@@ -143,7 +144,7 @@ ${EK_GLSL}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize((viewMatrix * vec4(rwN, 0.0)).xyz);`);
   };
-  m.customProgramCacheKey = () => 'peregrine-rockwall';
+  m.customProgramCacheKey = () => (lite ? 'peregrine-rockwall-lite' : 'peregrine-rockwall');
   return m;
 }
 
@@ -155,7 +156,7 @@ export async function loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
   g.setIndex(G.idx); g.computeVertexNormals(); g.computeBoundingSphere();
-  const mesh = new THREE.Mesh(g, rockWallMaterial(THREE, tex, EK_GLSL));
+  const mesh = new THREE.Mesh(g, rockWallMaterial(THREE, tex, EK_GLSL, PAINT_LITE ? (await import('./litepaint.js')).rockWallLite : null));
   mesh.name = 'rockwall'; mesh.castShadow = true; mesh.receiveShadow = true;
   scene.add(mesh);
   return { mesh, triangles: G.idx.length / 3 };

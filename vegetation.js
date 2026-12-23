@@ -19,10 +19,12 @@ import { LOOK } from './light.js';
 import { makeGrass } from './grass.js';
 import { keepLeaves } from './leafcut.js';
 import { packedPictures } from './texarray.js';
-import { Copies, showCopies, shadowCopies, meshCopies } from './cull.js';
+import { Copies, showCopies, shadowCopies, meshCopies, SECOND } from './cull.js';
+import { S as SCENE } from './scenery.js';
+import { small } from './smallfiles.js';
 
 export { NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R };
-const MAXN = { full: 2000, half: 6000, low: 9000, card: 9000, far: 24000 };   // (Dec 21: full trees out to 150 m, the jungle's undergrowth)   // (Dec 21: about twice the trees, and the jungle)     // per tree variant
+const MAXN = SCENE.trees.room;   // (Dec 21: full trees out to 150 m, the jungle's undergrowth)   // (Dec 21: about twice the trees, and the jungle)     // per tree variant
 
 // The dissolve between two levels of a tree: each instance carries pgFade = (from, to) and keeps the pixels where a fixed
 // screen pattern lies between them: the finer level 0 to f, the coarser one f to 1 (a far card 0 to less than 1, which thins
@@ -214,20 +216,20 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
   const loader = new GLTFLoader();
   // every tree file at once (they used to load one after another), kept in the list's order
   const rocksOn = new URLSearchParams(globalThis.location?.search || '').get('rocks') !== 'off';   // ?rocks=off: no stones (the stone eye compares)
-  const PIC = man.pictures, pics = Object.keys(PIC);     // (all trees share four pairs of pictures: leaves, two barks, the far cards)
+  const own = SCENE.pictures.trees, PIC = own ? Object.fromEntries(Object.entries(man.pictures).map(([n, p]) => [n, { ...p, size: own[n.split('_')[0]] }])) : man.pictures, pics = Object.keys(PIC);     // (all trees share four pairs of pictures: leaves, two barks, the far cards)
   const [treeFiles, tex, rman] = await Promise.all([
     Promise.all(man.variants.map((v) => loader.loadAsync(dir + v.glb))),
     packedPictures(pics.flatMap((n) => [{ url: `${dir}${n}_col.webp`, colour: true, ...PIC[n], cut: PIC[n].cut ? `${dir}${n}_cut.webp` : null }, { url: `${dir}${n}_nrm.webp`, ...PIC[n], cut: null }]), renderer, 'trees').then((L) => Object.fromEntries(pics.map((n, i) => [n, [L[2 * i], L[2 * i + 1]]]))),
     rocksOn ? fetch(dir + 'rocks.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null,
   ]);
-  const rockFiles = rman ? Promise.all(rman.variants.map((v) => loader.loadAsync(dir + v.glb))) : null;   // the stones load while the trees are set up
+  const rockFiles = rman ? Promise.all(rman.variants.map((v) => loader.loadAsync(small(dir + v.glb)))) : null;   // the stones load while the trees are set up
   const kinds = [], bufs = [];
   man.variants.forEach((v, g) => {
     const gltf = treeFiles[g], tint = v.tint || [1, 1, 1];
     // three detail levels (tools/vegetation/trees2/grow.py), one material per part; the first two cast shadows (within vegstream.js SHADOW_R)
     const band = (n, shadow, label) => ({ n, shadow, label, mat: new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16),
       col: new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3), fade: new THREE.InstancedBufferAttribute(new Float32Array(2 * n), 2), meshes: [], plain: [], box: new THREE.Box3() });
-    const bands = { full: band(MAXN.full, true, ''), half: band(MAXN.half, true, '-mid'), low: band(MAXN.low, false, '-low') }, list = Object.values(bands), crown = new THREE.Vector3();
+    const bands = { full: band(MAXN.full, true, ''), half: band(MAXN.half, true, '-mid'), low: band(MAXN.low, MAXN.half < 2, '-low') }, list = Object.values(bands), crown = new THREE.Vector3();
     const parts = []; gltf.scene.traverse((o) => { if (o.isMesh) parts.push(o); }); parts.sort((a, b) => (a.name < b.name ? -1 : 1));
     const shade = parts.splice(parts.findIndex((o) => /shade/.test(o.name)), 1)[0].geometry;      // the few leafy ends that throw the shadow (grow.py): one card each, flipped as below
     { const U = shade.attributes.uv; for (let i = 0; i < U.count; i++) U.setY(i, 1 - U.getY(i)); }
@@ -258,7 +260,7 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
       const stem = (L) => L.plain.filter((p) => !p[2]), leaves = [shade, leafMat];
       // for the corner shade (ssao.js), which looks 1.1 m round a point and is gone at 100 m, the lightest stem will do from the second level on: that view drew 0.3 M more
       if (l === 1) { const light = stem(list[2])[0]; for (const m of b.meshes) if (!m.userData.leaf && light) m.userData.corner = withFade(light[0], b.n); }
-      if (b.shadow) shadowCopies(b.copies, [leaves, ...stem(list[Math.max(1, l)])], { far: [leaves, ...stem(list[2])], second: 20, reach: SHADOW_R, scene, camera, name: 'tree-' + v.id + '-shadow' });
+      if (b.shadow) shadowCopies(b.copies, [leaves, ...stem(list[Math.max(1, l)])], { far: [leaves, ...stem(list[2])], second: Math.min(20, SECOND), reach: SHADOW_R, scene, camera, name: 'tree-' + v.id + '-shadow' });
     });
     const card = new THREE.PlaneGeometry(v.side, v.side);  card.translate(0, v.centerZ, 0);
     const cardMat = imposterMaterial(tex.cards, v.views, tint, v.cardK, g);
@@ -305,8 +307,8 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
       im.name = 'tree-rock-' + v.id + '-' + label; scene.add(im);
       return meshCopies(im, { scene, camera, shadow: shadow ? meshes.small.geometry.clone().applyMatrix4(meshes.small.matrixWorld) : null });
     };
-    rockKinds.push({ ...v, near: make(meshes.big, 800, true, 'near'), far: make(meshes.small, 2500, false, 'far'),
-      pebbles: make(meshes.small, 4000, false, 'pebbles', 0.7) });   // pebbles darker still: small bright specks read as litter
+    rockKinds.push({ ...v, near: make(meshes.big, SCENE.stones.room[0], true, 'near'), far: make(meshes.small, SCENE.stones.room[1], false, 'far'),
+      pebbles: make(meshes.small, SCENE.stones.room[2], false, 'pebbles', 0.7) });   // pebbles darker still: small bright specks read as litter
   }
   world.rocks = rockKinds;
   const STILL = new URLSearchParams(globalThis.location?.search || '').has('view');   // snapshots: no wind, so two shots of a spot match
@@ -358,11 +360,11 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
       for (const L of stream.cells('rocks').values()) for (const t of L) {
         const d = Math.hypot(t.x - x, t.y - y); if (d > ROCK_FAR) continue;
         const k = rockKinds[t.v], sink = 0.12 * t.scale * (k.size ? k.size[2] : 1.5);   // bury the stone's foot a little, so it sits in the ground
-        if (d < ROCK_NEAR) { if (k.near.count < 800) put(k.near, t, sink); } else if (k.far.count < 2500) put(k.far, t, sink);
+        if (d < ROCK_NEAR) { if (k.near.count < SCENE.stones.room[0]) put(k.near, t, sink); } else if (k.far.count < SCENE.stones.room[1]) put(k.far, t, sink);
       }
       for (const Lp of stream.cells('pebbles').values()) for (const t of Lp) {
         if (Math.hypot(t.x - x, t.y - y) > PEBBLE_R) continue;
-        const k = rockKinds[t.v]; if (k.pebbles.count < 4000) put(k.pebbles, t, 0.2 * t.scale * (k.size ? k.size[2] : 1.5));
+        const k = rockKinds[t.v]; if (k.pebbles.count < SCENE.stones.room[2]) put(k.pebbles, t, 0.2 * t.scale * (k.size ? k.size[2] : 1.5));
       }
       let nr = 0, np = 0;
       for (const k of rockKinds) for (const im of [k.near, k.far, k.pebbles]) {

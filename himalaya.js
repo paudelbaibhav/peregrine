@@ -5,13 +5,15 @@
 // Both get their colour and their slopes from a picture; the light, the haze and the sky light are the same as on everything else.
 //   credit for the height files: far/hima.json, shown in the game's help panel
 import * as THREE from 'three';
+import { S as SCENE } from './scenery.js';
+import { small } from './smallfiles.js';
 
-const texture = (url, renderer, srgb) => new THREE.TextureLoader().loadAsync(url).then((t) => {
+const texture = (url, renderer, srgb) => new THREE.TextureLoader().loadAsync(small(url)).then((t) => {
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t;
 });
 export async function loadFarLand(url, { renderer }) {
-  const get = (n) => fetch(url + n).then((r) => { if (!r.ok) throw new Error('missing ' + url + n); return r; });
+  const light = SCENE.far.snow !== 'far/hima.bin', get = (n) => fetch((light && n.startsWith('hima.') ? './small/far/' : url) + n).then((r) => { if (!r.ok) throw new Error('missing ' + url + n); return r; });
   const [info, buffer, hills, heights, color, shape, sky, hColor, hShape] = await Promise.all([get('hima.json').then((r) => r.json()), get('hima.bin').then((r) => r.arrayBuffer()),
     get('hills.json').then((r) => r.json()), get('hills.bin').then((r) => r.arrayBuffer()), texture(url + 'hima_color.webp', renderer, true), texture(url + 'hima_shape.webp', renderer),
     texture(url + 'hima_sky.webp', renderer), texture(url + 'hills_color.webp', renderer, true), texture(url + 'hills_shape.webp', renderer)]);

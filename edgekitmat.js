@@ -9,9 +9,11 @@ import { packedArrays } from './texarray.js';
 import { placeKit } from './edgekit.js';
 import { BASE } from './trackmesh.js';
 import { meshCopies } from './cull.js';
+import { S as SCENE, PAINT_LITE } from './scenery.js';
+import { kitLite } from './litepaint.js';
 
 export const EDGE_TEX = ['rock', 'cliff', 'rockwall', 'mossy', 'drystone', 'rustic', 'field'];   // (Dec 22: 'retain' and 'concrete' were loaded and never painted, 25 MB)
-export const KIT_LOD = { near: 120, far: 700, every: 8 };   // m: near version within, far version within, rebuild every
+export const KIT_LOD = { near: SCENE.kit.near, far: SCENE.kit.far, every: 8 };   // m: near version within, far version within, rebuild every
 
 let texPromise = null;
 // the kit's three arrays (alb, nrm, hao) and each layer's tile size, loaded once for both users
@@ -20,7 +22,7 @@ export function loadEdgeTextures(renderer, dir = './edges/tex/') {
     let meta = null;
     try { meta = await (await fetch(dir + 'layers.json')).json(); } catch { return null; }
     const tiles = EDGE_TEX.map((n) => meta.layers.find((l) => l.name === n)?.tile_m ?? 3);
-    const t = await packedArrays(EDGE_TEX.map((n) => `${dir}${n}_albedo.webp`), EDGE_TEX.map((n) => `${dir}${n}_normal.webp`), 2048, renderer, 'rock and wall kit');
+    const t = await packedArrays(EDGE_TEX.map((n) => `${dir}${n}_albedo.webp`), EDGE_TEX.map((n) => `${dir}${n}_normal.webp`), 2048, renderer, 'rock and wall kit', false, { hao: !PAINT_LITE, skip: PAINT_LITE ? [3] : [] });
     return { ...t, tiles };
   })();
   return texPromise;
@@ -28,7 +30,7 @@ export function loadEdgeTextures(renderer, dir = './edges/tex/') {
 
 // GLSL shared by the kit and the road's edges: read a layer from the three sides in world space
 //   ekTri(layer, world position, world normal, k) -> colour (linear) and roughness, world normal, AO and height
-export const EK_GLSL = `
+export const EK_GLSL = PAINT_LITE ? kitLite(EDGE_TEX.length) : `
 uniform highp sampler2DArray ekAlb, ekNrm, ekHao;
 uniform float ekTile[${EDGE_TEX.length}];
 float ekHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -84,7 +86,7 @@ ${EK_GLSL}`)
   EkOut r = ekTri(2.0, vEkW, Nw, vEkSeed * 7.0);
   // moss and damp: on faces turned away from the sky and the sun (north), and low on the stone
   float moss = clamp(0.55 * smoothstep(0.2, -0.6, Nw.z) + 0.3 * smoothstep(0.6, -0.2, Nw.y) + 0.4 * ekNoise(vEkW * 0.7) - 0.35, 0.0, 1.0);
-  EkOut m = ekTri(3.0, vEkW, Nw, vEkSeed * 5.0 + 0.3);
+  ${PAINT_LITE ? 'EkOut m = ekMoss(r);' : 'EkOut m = ekTri(3.0, vEkW, Nw, vEkSeed * 5.0 + 0.3);'}
   vec3 alb = mix(r.alb, m.alb, moss); float rough = mix(r.rough, m.rough, moss);
   // each stone its own shade, and earth on its foot where it meets the ground
   alb *= 0.82 + 0.36 * vEkSeed;
@@ -104,7 +106,7 @@ ${EK_GLSL}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize((viewMatrix * vec4(ekWorldN, 0.0)).xyz);`);
   };
-  m.customProgramCacheKey = () => 'peregrine-edgekit-3';
+  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-edgekit-lite' : 'peregrine-edgekit-3');
   return m;
 }
 

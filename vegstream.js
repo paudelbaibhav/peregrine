@@ -24,24 +24,26 @@
 // row at each cell crossing, 20 to 60 ms each. Now a new split is made beside the one that shows, a slice a frame (SLICES), and
 // the two change places when it is whole; a new cell far off waits for the next split, since its trees are past their range still.
 import { CELL, cellTrees, cellRocks, cellPebbles } from './vegplace.js';
+import { S as SCENE } from './scenery.js';
+const T = SCENE.trees;            // (how far and how full, by quality level; the numbers below are Medium's and up)
 
-export const NEAR = 150;          // m, full trees inside this (as before the fix)
-export const HYST = 30;           // m, a full tree turns back into a card only past NEAR + HYST (no flicker on the line)
+export const NEAR = T.levels[2].at;    // 150:          // m, full trees inside this (as before the fix)
+export const HYST = T.levels[2].hyst;  // 30:           // m, a full tree turns back into a card only past NEAR + HYST (no flicker on the line)
 export const FADE_T = 0.8;        // s, how long a tree takes to dissolve from card to full tree or back
 export const FADE = HYST;         // m, the band where a tree can be either
-export const FAR = 880;           // m, no tree drawn past this (Dec 21: 650 -> 880, the hillsides stay wooded to the far ridge)
-export const FAR_FADE = 60;       // m, cards thin out over the last part of their range (short, so the woods keep their density)
+export const FAR = T.far;              // 880:           // m, no tree drawn past this (Dec 21: 650 -> 880, the hillsides stay wooded to the far ridge)
+export const FAR_FADE = T.fade;        // 60:       // m, cards thin out over the last part of their range (short, so the woods keep their density)
 export const STEP = 16;           // m of travel between rebuilds of the far set
 export const SLICES = 12;         // frames a rebuild is spread over (at 220 km/h and 60 frames a second the car goes 12 m meanwhile)
 export const DYN_R = NEAR + HYST + 84;  // m from the last rebuild: trees checked every frame (room to finish a dissolve)
 // Detail levels (Dec 22, the optimization round; tools/vegetation/trees2/grow.py): the full tree, about half its leafy ends, a third
 // of them, then the flat card past NEAR. A tree goes to a finer level at `at`, back to a coarser one `hyst` further out.
-export const LEVELS = [{ at: 32, hyst: 5 }, { at: 100, hyst: 10 }, { at: NEAR, hyst: HYST }], CARD = LEVELS.length;
-export const SHADOW_R = 70;       // m, full trees nearer than this cast sun shadows (150 was tried on Dec 22: the hillsides went dark, which he turned down before)
+export const LEVELS = T.levels, CARD = LEVELS.length;      // (from Medium up: 32, 100 and 150 m)
+export const SHADOW_R = T.shadow;      // 70:       // m, full trees nearer than this cast sun shadows (150 was tried on Dec 22: the hillsides went dark, which he turned down before)
 export const SHADOW_KEEP = 12;    // m, full trees this close are always kept
 export const SHADOW_MAX = 60;     // m, longest tree shadow looked for (a low sun)
-export const ROCK_NEAR = 120, ROCK_FAR = 400, PEBBLE_R = 60;   // m: full stones, light stones, pebbles
-export const BUDGET_MS = 1.5;     // ms per frame for working out new cells
+export const ROCK_NEAR = SCENE.stones.near, ROCK_FAR = SCENE.stones.far, PEBBLE_R = SCENE.stones.pebbles;   // 120, 400, 60:   // m: full stones, light stones, pebbles
+export const BUDGET_MS = T.ms;         // 1.5:     // ms per frame for working out new cells
 export const JUMP = 200;          // m: a camera jump this big (a snapshot spot, a reset) works everything out at once
 
 const now = () => (globalThis.performance ? performance.now() : Date.now());
@@ -54,6 +56,9 @@ export function target(d, was) {
 }
 // How much of a far card is drawn (thins out over the last FAR_FADE metres).
 export function farShare(d) { return Math.max(0, Math.min(1, (FAR - d) / FAR_FADE)); }
+// Low and Lite draw only a share of the trees far off, always the same ones, and those a little wider, so a wood keeps its weight. (None of them can be hit: the car is hundreds of metres away)
+const THIN = T.thin < 1, WIDE = THIN ? 1 / Math.sqrt(T.thin) : 1;
+export const leftOut = (d, x, y) => THIN && d > T.thinFrom && (((x * 7.13 + y * 3.77) % 1) + 1) % 1 > T.thin + (1 - T.thin) * Math.max(0, 1 - (d - T.thinFrom) / 60);
 
 // variants: the tree list in the order of trees.json: [{ kind, scale, side, centerZ }]
 // base: the scene's zero height (BASE). bufs: one per variant, each { far, card, full, half, low } with
@@ -66,7 +71,7 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     rocks: { radius: ROCK_FAR, must: ROCK_NEAR + CELL, cache: new Map(), make: (i, j) => cellRocks(world, i, j, seed) },
     pebbles: { radius: PEBBLE_R, must: PEBBLE_R + 10, cache: new Map(), make: (i, j) => cellPebbles(world, i, j, seed) },
   };
-  if (!rocks) { delete layers.rocks; delete layers.pebbles; }
+  if (!rocks) { delete layers.rocks; delete layers.pebbles; } else if (!PEBBLE_R) delete layers.pebbles;
 
   // A cell's trees, with everything the drawing needs worked out once: the instance matrix (turn round the
   // upright axis, uniform scale, position), the leaf colour, and a sphere round the crown for the view test.
@@ -152,9 +157,9 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
       const c = N.cells[N.at][1]; let k = N.k;
       for (; k < c.n && left > 0; k++, left--) {
         const ex = c.x[k] - x, ey = c.y[k] - y, d = Math.sqrt(ex * ex + ey * ey);
-        if (d >= FAR) continue;
-        if (d < DYN_R) { const r = Math.floor(d / 3); N.cell.push(c); N.k_.push(k); N.ring.push(r); N.rings[r + 1]++; if (bufs[c.g[k]].mirror2) put(bufs[c.g[k]].mirror2, c, k, 0, 1); continue; }     // (mirror: the near trees as flat cards, for the car's reflection only: reflect.js)
-        if (put(bufs[c.g[k]].far2, c, k, 0, farShare(d))) N.far++;
+        if (d >= FAR || leftOut(d, c.x[k], c.y[k])) continue;
+        if (d < DYN_R) { const r = Math.floor(d / 3); N.cell.push(c); N.k_.push(k); N.ring.push(r); N.rings[r + 1]++; if (T.mirror && bufs[c.g[k]].mirror2) put(bufs[c.g[k]].mirror2, c, k, 0, 1); continue; }     // (mirror: the near trees as flat cards, for the car's reflection only: reflect.js)
+        const B = bufs[c.g[k]].far2; if (put(B, c, k, 0, farShare(d))) { N.far++; if (THIN && d > T.thinFrom) { const o = 16 * (B.count - 1); B.mat[o] *= WIDE; B.mat[o + 2] *= WIDE; B.mat[o + 8] *= WIDE; B.mat[o + 10] *= WIDE; } }
       }
       if (k >= c.n) { N.at++; N.k = 0; } else N.k = k;
     }
@@ -235,5 +240,5 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     return st;
   }
 
-  return { frame, stats: st, layers, cells: (name) => layers[name].cache, get queue() { return queue; } };
+  return { frame, stats: st, layers, cells: (name) => (layers[name] ? layers[name].cache : new Map()), get queue() { return queue; } };
 }

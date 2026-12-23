@@ -14,6 +14,8 @@ import * as THREE from 'three';
 import { packedArrays } from './texarray.js';
 import { hillMesh, loadHills, HILLS_FILE } from './hills.js';
 import { inflateBrowser } from './pngread.js';
+import { S as SCENE, PAINT_LITE } from './scenery.js';
+import { groundLite } from './litepaint.js';
 
 export const GROUNDS = ['grass', 'soil', 'rock', 'gravel', 'city', 'field', 'furrows', 'crag', 'dry'];   // field, furrows: step 7 (terraced farmland, splat B alpha)
 // Dec 22, the bare hills: crag = the rock that comes out of the slopes, dry = November's straw-coloured hill grass (both already
@@ -51,7 +53,7 @@ export function gridMesh(G, H, under) {
 
 // the land near the track with its carved hills (hills.js): every point also carries what lies there
 export function hillsMesh(N, near, H) {
-  const m = hillMesh(N, near, H), geo = new THREE.BufferGeometry();
+  const m = hillMesh(N, near, H, SCENE.land.coarse), geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.pos), 3));
   geo.setAttribute('pgHill', new THREE.BufferAttribute(new Uint8Array(m.hill), 4, true));
   geo.setIndex(new THREE.BufferAttribute(new Uint32Array(m.idx), 1));
@@ -78,8 +80,9 @@ export function groundMaterial(meta, tex) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 pgHill; varying vec4 vPgHill;\nvarying vec3 vPgWorld; varying vec3 vPgUp;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvPgHill = pgHill; vPgWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vPgUp = normalize(mat3(modelMatrix) * objectNormal);');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
+    const lite = PAINT_LITE && groundLite(GROUNDS.length);
+    shader.fragmentShader = (lite ? shader.fragmentShader.replace('#include <common>', '#include <common>' + lite.common).replace('#include <map_fragment>', lite.map) : shader.fragmentShader)
+      .replace('#include <common>', lite ? '#include <common>' : `#include <common>
 varying vec3 vPgWorld; varying vec3 vPgUp; varying vec4 vPgHill;
 uniform sampler2D pgSplatA, pgSplatB;
 uniform highp sampler2DArray pgAlb, pgNrm, pgHao;
@@ -221,7 +224,7 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize((viewMatrix * vec4(pgN, 0.0)).xyz);`);
   };
-  m.customProgramCacheKey = () => 'peregrine-ground-6';
+  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-ground-lite' : 'peregrine-ground-6');
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -234,10 +237,10 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   const [near, far, hills] = await Promise.all([bin(meta.near.file), bin(meta.far.file), loadHills(dir + HILLS_FILE, meta.near, inflateBrowser).catch(() => null)]);
   if (!hills) console.warn('terrain: no carved hills (terrain/hills.png)');
   const tl = new THREE.TextureLoader();
-  const splat = (f) => tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 16; return t; });
+  const splat = (f) => tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = SCENE.pictures.sharp; return t; });
   // the five grounds at 2048, compressed on the graphics card (texarray.js), as the houses
   const [splatA, splatB, tex] = await Promise.all([splat(meta.splat.files[0]), splat(meta.splat.files[1]),
-    packedArrays(GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].albedo : dir + meta.grounds[g].albedo)), GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].normal : dir + meta.grounds[g].normal)), texSize, renderer, 'ground')]);
+    packedArrays(GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].albedo : dir + meta.grounds[g].albedo)), GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].normal : dir + meta.grounds[g].normal)), texSize, renderer, 'ground', false, { hao: !PAINT_LITE, skip: PAINT_LITE ? [6] : [] })]);
   { const hs = []; for (let k = 0; k < near.length; k += 97) if (Number.isFinite(near[k])) hs.push(near[k]); hs.sort((a, b) => a - b);
     meta.altLow = hs[Math.floor(hs.length * 0.08)]; meta.altHigh = hs[Math.floor(hs.length * 0.97)]; }
   const material = groundMaterial(meta, { splatA, splatB, ...tex });
@@ -245,7 +248,7 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   const inside = (x, y) => x > N.minX + 20 && x < N.minX + (N.nx - 1) * N.step - 20 && y > N.minY + 20 && y < N.minY + (N.ny - 1) * N.step - 20;
   const meshes = [new THREE.Mesh(hills ? hillsMesh(meta.near, near, hills) : gridMesh(meta.near, near), material), new THREE.Mesh(gridMesh(meta.far, far, inside), material)];
   meshes[0].name = 'terrain'; meshes[1].name = 'terrain-far';
-  for (const m of meshes) { m.receiveShadow = true; m.castShadow = true; }
+  for (const m of meshes) { m.receiveShadow = true; m.castShadow = SCENE.light.landShadow; }      // (Lite: the far sun map has the hills' shade; worldlight.js)
   // (Dec 22) one ground for everyone: what stands on the land is set on the same triangles as the land is drawn with
   const ground = makeGround(meta, near, far, hills);
   return { meta, meshes, material, heightAt: ground.height, ground, hills };

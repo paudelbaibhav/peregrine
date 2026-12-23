@@ -17,7 +17,10 @@
 import * as THREE from 'three';
 import { hazeUniforms } from './light.js';
 import { AIR_TEX, AIR_SKY_GLSL } from './sky.js';
+import { S as SCENE } from './scenery.js';
+import { PCF_ONE, LITE_LIGHT, liteMaps } from './litelight.js';
 
+const LITE = SCENE.light.kind === 'lite', MID = SCENE.light.kind === 'mid';      // (scenery.js: Lite and Low light a surface with fewer readings; every other level as before)
 export const WL = {
   sunAngle: 1.0,        // degrees: the sun's width seen through the valley's air, for the softness of shadows (disc 0.53 + aureole)
   blockerReach: 25,     // m: the furthest a shadow-casting object is looked for, for the softness
@@ -97,8 +100,8 @@ vec2 wlDisk( int i, int n, float phi ) {
 				// 1. how far above this point do the things that shade it stand? (average blocker depth)
 				float search = max( ${WL.blockerReach.toFixed(1)} * wlSunTan * uvPerM, 2.0 * texel );
 				float sum = 0.0, n = 0.0;
-				for ( int i = 0; i < 12; i ++ ) {
-					float d = texture2D( shadowMap, shadowCoord.xy + wlDisk( i, 12, phi ) * search ).r;
+				for ( int i = 0; i < ${SCENE.light.find || 1}; i ++ ) {
+					float d = texture2D( shadowMap, shadowCoord.xy + wlDisk( i, ${SCENE.light.find || 1}, phi ) * search ).r;
 					if ( d < shadowCoord.z ) { sum += d; n += 1.0; }
 				}
 				if ( n > 0.0 ) {
@@ -106,13 +109,14 @@ vec2 wlDisk( int i, int n, float phi ) {
 					float dist = ( shadowCoord.z - sum / n ) / zPerM;
 					float pen = max( dist * wlSunTan * uvPerM, ${WL.minSoft.toFixed(2)} * texel );
 					float lit = 0.0;
-					for ( int i = 0; i < 16; i ++ ) lit += step( shadowCoord.z, texture2D( shadowMap, shadowCoord.xy + wlDisk( i, 16, phi + 1.7 ) * pen ).r );
-					shadow = lit / 16.0;
+					for ( int i = 0; i < ${SCENE.light.taps}; i ++ ) lit += step( shadowCoord.z, texture2D( shadowMap, shadowCoord.xy + wlDisk( i, ${SCENE.light.taps}, phi + 1.7 ) * pen ).r );
+					shadow = lit / ${SCENE.light.taps.toFixed(1)};
 				}
 			}
 			return mix( 1.0, shadow, shadowIntensity );
 		}
 	` + S.slice(basicEnd);
+  if (LITE) S = PCF_ONE(S);
   // the cascades: tell getShadow which one it reads, then past the last cascade hand over to the far sun map
   S = S.replace('float cascadeShadow = getShadow(', '#ifndef SHADOWMAP_TYPE_PCF\n\t\t\t\t\t\twlShadowM = sunShadowMatrix[ cascadeOffset + i ];\n\t\t\t\t\t#endif\n\t\t\t\t\tfloat cascadeShadow = getShadow(');
   S = S.replace('\t\t\t\t}\n\t\t\t}\n\t\t\treturn shadow;\n\t\t}', `\t\t\t\t}
@@ -131,7 +135,7 @@ vec2 wlDisk( int i, int n, float phi ) {
 }
 
 // ---------------------------------------------------------------- 2-4. bounce light, sky blocking, AO, reflections
-THREE.ShaderChunk.lights_pars_begin = DECL + THREE.ShaderChunk.lights_pars_begin + `
+THREE.ShaderChunk.lights_pars_begin = DECL + THREE.ShaderChunk.lights_pars_begin + (LITE ? LITE_LIGHT : `
 const float WL_HPI = 1.5707963267948966;
 const float WL_D0 = 2.0, WL_D1 = 3.6, WL_D2 = 6.2, WL_D3 = 10.5, WL_D4 = 17.5, WL_D5 = 29.0;
 float wlStep( int s ) { return s == 0 ? WL_D0 : s == 1 ? WL_D1 : s == 2 ? WL_D2 : s == 3 ? WL_D3 : s == 4 ? WL_D4 : WL_D5; }
@@ -186,7 +190,7 @@ vec3 wlIndirect( vec3 P, vec3 N, vec3 envIrr, float skyK, float viewDist ) {
   float crownK = mix( vis.b, 1.0, 0.7 * smoothstep( 1.5, 4.0, P.y - wlH( P.xz ) ) );
   float skyCell = vis.g * vis.a * crownK;
   vec3 cheap = skyN * skyCell + PI * Lhere * ( 1.0 - open * skyCell );
-  float near = 1.0 - smoothstep( ${WL.nearGI[0].toFixed(1)}, ${WL.nearGI[1].toFixed(1)}, viewDist );
+  ${MID ? 'return cheap;' : ''}float near = 1.0 - smoothstep( ${WL.nearGI[0].toFixed(1)}, ${WL.nearGI[1].toFixed(1)}, viewDist );
   #ifdef USE_ALPHATEST
     near = 0.0;
   #endif
@@ -240,10 +244,12 @@ float wlSSAO( float viewZ ) {
   }
   return ws > 1e-4 ? sum / ws : 1.0;
 }
-`;
+`);
 
 {
   const M = THREE.ShaderChunk.lights_fragment_maps;
+  if (LITE) THREE.ShaderChunk.lights_fragment_maps = liteMaps(M);
+  else {
   const irr = '\t\t\tiblIrradiance += getIBLIrradiance( geometryNormal );';
   const rad = '\tradiance += iblRadiance;';
   if (!M.includes(irr) || !M.includes(rad)) throw new Error('worldlight: three.js lights chunk changed');
@@ -275,6 +281,7 @@ ${rad}`) + `
   }
 #endif
 `;
+  }
 }
 
 // (the sky dome's own strength in captured reflections: sky.js, wlSkyScale)

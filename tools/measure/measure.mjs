@@ -3,13 +3,13 @@
 import fs from 'node:fs'; import { setup, net, pixels } from './env.mjs'; import { reads } from './reads.mjs';
 const Q = process.argv[2] || 'high', LIST = process.argv[3] || 'city,market,jungle,ford,climb,summit', SPOTS = LIST === 'lap' ? Array.from({ length: 56 }, (_, i) => String(i * 80)) : LIST.split(','), RASTER = process.argv.includes('raster'), DRIVE = process.argv.includes('drive'), OUT = process.argv.slice(4).find((a) => a.endsWith('.json'));
 const AT = { city: 330, market: 705, jungle: 1010, ford: null, climb: 1590, summit: 2620 }, W = +(process.env.W || 1424), H = +(process.env.H || 695);
-setup({ query: '?adapt=off&q=' + Q + (process.env.EXTRA || ''), w: W, h: H }); process.on('unhandledRejection', (e) => { console.error('REJ', e); process.exit(1); });
+setup({ query: '?adapt=off&fps=0&q=' + Q + (process.env.EXTRA || ''), w: W, h: H }); process.on('unhandledRejection', (e) => { console.error('REJ', e); process.exit(1); });
 const log = console.log; console.log = () => {}; const t0 = performance.now(); await import(process.env.GAME + '/main.js'); const g = globalThis.__g; for (let i = 0; i < 900 && !g.model; i++) await new Promise((r) => setTimeout(r, 50)); console.log = log;
 const R = { q: Q, W, H, loadMs: performance.now() - t0, spots: {} };
 const { renderer, THREE } = g, gl = renderer.getContext(), S = gl.S;
 // which pass a draw belongs to
 const rr = renderer.render.bind(renderer), T = {}; let depth = 0; const clock = (k, f) => { const a = performance.now(); const r = f(); (T[k] ||= []).push(performance.now() - a); return r; };
-renderer.render = (sc, cam) => { const rt = renderer.getRenderTarget(); let p = 'post'; if (sc === g.scene) p = rt === g.ssao.depthRT ? 'ao-depth' : rt === g.post.hdr ? 'main' : g.reflections.ofCar(rt) ? 'car-cube' : cam.isPerspectiveCamera && sc.overrideMaterial ? 'car-mask' : 'main?'; const was = S.pass; S.pass = p; clock('render ' + p, () => rr(sc, cam)); S.pass = was; };
+renderer.render = (sc, cam) => { const rt = renderer.getRenderTarget(); let p = 'post'; if (sc === g.scene) p = g.ssao && rt === g.ssao.depthRT ? 'ao-depth' : rt === (g.post ? g.post.hdr : null) ? 'main' : g.reflections && g.reflections.ofCar(rt) ? 'car-cube' : cam.isPerspectiveCamera && sc.overrideMaterial ? 'car-mask' : 'main?'; const was = S.pass; S.pass = p; clock('render ' + p, () => rr(sc, cam)); S.pass = was; };
 const sm = renderer.shadowMap.render.bind(renderer.shadowMap); renderer.shadowMap.render = (...a) => { const was = S.pass; S.pass = 'shadow'; clock('shadow', () => sm(...a)); S.pass = was; };
 const rbd = renderer.renderBufferDirect.bind(renderer); renderer.renderBufferDirect = (cam, sc, geo, mat, obj, grp) => { S.cur = { name: obj.name || obj.parent?.name || obj.type, mat: mat.name || mat.type, obj, geo, m: mat, cam }; rbd(cam, sc, geo, mat, obj, grp); S.cur = null; };
 for (const [o, k, n] of [[g.veg, 'update', 'trees update'], [g.clouds, 'update', 'clouds update'], [g.houses, 'update', 'houses update'], [g.props, 'update', 'props update'], [g.edgeKit, 'update', 'edges update'], [g.plants, 'update', 'plants update'], [g.water, 'update', 'water update']]) if (o) { const f = o[k].bind(o); o[k] = (...a) => clock(n, () => f(...a)); }
@@ -20,7 +20,7 @@ const put = (s) => { const s0 = Math.floor(s), fr = s - s0; Object.assign(g.trac
 const tick = () => { now += 16.67; __tick(now); };
 const med = (a) => { const b = [...a].sort((x, y) => x - y); return +(b[b.length >> 1] || 0).toFixed(2); };
 for (const spot of SPOTS) {
-  put(AT[spot] ?? +spot); g.post.cut(); for (let k = 0; k < 10; k++) tick(); g.capture(g.car, g.poseA);
+  put(AT[spot] ?? +spot); if (g.post) g.post.cut(); for (let k = 0; k < 10; k++) tick(); g.capture(g.car, g.poseA);
   S.frame = { draws: [], uploads: 0, uploadBytes: 0, blits: [], clears: 0, switches: 0, reads: 0 }; tick(); const f = S.frame; S.frame = null;
   const r = R.spots[spot] = { draws: f.draws.length, tris: Math.round(f.draws.reduce((a, d) => a + d.tri * d.inst, 0)), uploads: f.uploads, uploadMB: +(f.uploadBytes / 1e6).toFixed(2), switches: f.switches, reads: f.reads, pass: {}, cats: {} };
   for (const d of f.draws) { const p = (r.pass[d.pass || '?'] ||= { draws: 0, tris: 0, verts: 0 }); p.draws++; p.tris += Math.round(d.tri * d.inst); const c = ((r.cats[d.pass] ||= {})[d.pass === 'post' ? 'post' : cat(d.name)] ||= [0, 0]); c[0]++; c[1] += Math.round(d.tri * d.inst); }

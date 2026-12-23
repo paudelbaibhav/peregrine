@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { HAZE_GLSL } from './sky.js';
 import { hazeUniforms } from './light.js';
+import { S as SCENE } from './scenery.js';
 
 export const CLOUDS = {
   base: 1700, top: 3300,     // the layer above BASE (m): bases about 3000 m above the sea (November over the mid-hills)
@@ -35,7 +36,7 @@ export const CLOUDS = {
   range: [2800, 4300],      // m: past this no cloud anywhere from west to east round by the north, where the range fills the skyline
   size: [4096, 1024],        // the sky map (quality.js)
   tiles: [16, 4],            // tiles a map is traced in, one a frame
-  steps: 110, sunSteps: 6,
+  steps: Math.round(110 * SCENE.clouds.steps), sunSteps: SCENE.clouds.steps < 1 ? 4 : 6,
   shadow: 0.72,              // how dark a cloud's shadow is at most (0 none, 1 all the sun gone)
   shadowSize: 512, shadowSpan: 30000,   // the shadow map's cells, and the square of land it covers (m)
   cirrus: 0.55,              // the thin high ice cloud (0 none)
@@ -335,6 +336,7 @@ export function createClouds({ renderer, light, params }) {
   relight();
   const prevTime = light.onTime; light.onTime = () => { if (prevTime) prevTime(); relight(); all(cam, time); };
 
+  let painted = 0;      // (Lite: the air's picture for the haze, 300,000 points, is painted anew every so many frames: it drifts too slowly to tell)
   let a = 0, b = 1, c = 2, tile = 0, time = 0, primed = false; const cam = new THREE.Vector3();
   function begin(m, origin, t) { m.from.copy(origin); m.at = t; tile = 0; }
   function tiles(m, from, n) {      // n tiles of the map being made
@@ -362,7 +364,7 @@ export function createClouds({ renderer, light, params }) {
     U.cmFromA.value.copy(A.from); U.cmFromB.value.copy(B.from); U.cmGoneA.value.set(wx_ * (t - A.at), wz * (t - A.at)); U.cmGoneB.value.set(wx_ * (t - B.at), wz * (t - B.at));
     U.cmFade.value = f; U.cmOn.value = 1;
     const P = light.air.airUniforms; P.csA.value = A.shade.texture; P.csB.value = B.shade.texture; P.csGoneA.value.copy(U.cmGoneA.value); P.csGoneB.value.copy(U.cmGoneB.value); P.csFade.value = f; P.csSpan.value = CLOUDS.shadowSpan; P.csOn.value = S.csOn.value = 1;
-    light.air.paint();
+    if (painted++ % SCENE.clouds.paint === 0) light.air.paint();
   }
   // once a frame, before the picture is drawn
   function update(camera, seconds) {

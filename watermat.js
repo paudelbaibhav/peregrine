@@ -20,6 +20,7 @@
 // moved by its time of flight.
 // Ripple maps: three.js' example water normals (MIT licence), water/normal_a.webp and normal_b.webp.
 import * as THREE from 'three';
+import { S as SCENE } from './scenery.js';
 import { buildRiver, buildFalls, wayOf } from './water.js';
 import { RIVER_FILE, readRiver } from './riverflow.js';
 import { createRiverFoam, FOAM, FOAM_GLSL } from './riverfoam.js';
@@ -299,13 +300,13 @@ function sheetGeometry(s) {
 export async function loadWater({ scene, track, heightAt, renderer = null }) {
   const loader = new THREE.TextureLoader();
   const tex = await Promise.all(['./water/normal_a.webp', './water/normal_b.webp', './water/foam.webp'].map((u) => loader.loadAsync(u)));
-  for (const t of tex) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 16; }
+  for (const t of tex) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = SCENE.pictures.sharp; }
   // the baked current between the falls and the pond (riverflow.js); without it, or without a graphics card that can
   // draw into such pictures, the river flows by waterway.js alone
   let data = null, foam = null;
   if (renderer && renderer.extensions.has('EXT_color_buffer_float')) try { const r = await fetch(RIVER_FILE); if (r.ok) data = readRiver(await r.arrayBuffer()); } catch { data = null; }
   if (!data) console.warn('the river: no baked current (water/river.bin) or no float pictures; it flows by waterway.js alone');
-  if (data) foam = createRiverFoam({ renderer, way: wayOf(track), data, pattern: tex[2] });
+  if (data && !SCENE.light.kind.startsWith('lite')) foam = createRiverFoam({ renderer, way: wayOf(track), data, pattern: tex[2] });
   const mat = waterMaterial(tex, foam);
   // (Dec 21, his call: no road or bridge at the crossing; the car drives through the river itself, so there is no
   // separate sheet of water on the road any more, only the river, one body from the falls to the pond)

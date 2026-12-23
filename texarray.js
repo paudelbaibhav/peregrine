@@ -5,6 +5,9 @@
 //   alb  colour + roughness  BC3      nrm  normal x, y  BC5      hao  height, AO  BC5 at half size
 // Where the card lacks either compressed format (most phones), alb and nrm drop to plain 1024.
 import * as THREE from 'three';
+import { S as SCENE } from './scenery.js';
+import { small as smaller } from './smallfiles.js';
+import { canKeep, clearOld } from './picstore.js';
 
 // Once a picture is on the graphics card the page's own copy of it is let go (Dec 23). three.js keeps it, and nothing reads it again:
 // on High that was 900 MB held twice, in a browser tab, on a laptop. (After a lost graphics card the game loads again from the start.)
@@ -25,7 +28,7 @@ export function arrayFrom(layers, size, format = THREE.RGBAFormat, bytes = 4) {
   layers.forEach((l, i) => data.set(l, i * size * size * bytes));
   const t = new THREE.DataArrayTexture(data, size, size, layers.length);
   t.format = format; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 16;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = SCENE.pictures.sharp;
   t.unpackAlignment = 1; t.needsUpdate = true;
   return letGo(t);
 }
@@ -51,7 +54,7 @@ const POOL = { jobs: [], workers: [], idle: [], wait: new Map(), id: 0 };
 function work(job, transfer = []) {
   return new Promise((resolve, reject) => {
     job.id = POOL.id++; POOL.wait.set(job.id, { resolve, reject }); POOL.jobs.push([job, transfer]);
-    const most = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+    const most = Math.max(1, Math.min(SCENE.pictures.workers, (navigator.hardwareConcurrency || 4) - SCENE.pictures.spare));      // (some threads stay free: the page itself, Windows and the player's other programs want one too)
     if (!POOL.idle.length && POOL.workers.length < most) {
       const w = new Worker(new URL('./bcworker.js', import.meta.url), { type: 'module' }); POOL.workers.push(w); POOL.idle.push(w);
       w.onmessage = (e) => { const q = POOL.wait.get(e.data.id); POOL.wait.delete(e.data.id); POOL.idle.push(w); if (e.data.error) q.reject(new Error(e.data.error)); else q.resolve(e.data); next(); };
@@ -69,16 +72,16 @@ const compressLayers = async (layers, size, format) => (await Promise.all(layers
 
 // ---- kept between starts (Dec 22, the optimization round). Unpacking and squeezing 116 pictures of 2048 x 2048 took about two
 // minutes of processor time at every start, always with the same answer. The answer now stays in the browser's own store for
-// this page (about 700 MB on disk; the browser may clear it, and then it is worked out again). A file's date and size are part
+// this page (picstore.js; about 700 MB on disk; the browser may clear it, and then it is worked out again). A file's date and size are part
 // of its name there, so a changed picture is always packed anew. ?texstore=off: as before.
 const STORE = 'peregrine-textures-1';                   // (bcworker.js)
 let storeOk = null;
 function canStore() {
   return storeOk ??= (async () => {
     try {
-      if (new URLSearchParams(location.search).get('texstore') === 'off' || !globalThis.caches) return false;
-      for (const k of await caches.keys()) if (/^peregrine-textures-/.test(k) && k !== STORE) await caches.delete(k);
-      const e = await navigator.storage?.estimate?.(); return !e || e.quota - e.usage > 1.2e9 || e.usage > 3e8;
+      if (new URLSearchParams(location.search).get('texstore') === 'off' || !canKeep()) return false;
+      await clearOld('peregrine-textures-', STORE);
+      const e = await navigator.storage?.estimate?.(); return !e || e.quota - e.usage > (SCENE.pictures.dir ? 3e8 : 1.2e9) || e.usage > (SCENE.pictures.dir ? 3e7 : 3e8);
     } catch { return false; }
   })();
 }
@@ -99,29 +102,33 @@ function compressedArray(perLayer, size, format) {
   });
   const t = new THREE.CompressedArrayTexture(mipmaps, size, size, perLayer.length, format, THREE.UnsignedByteType);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = false; t.anisotropy = 16; t.needsUpdate = true;
+  t.generateMipmaps = false; t.anisotropy = SCENE.pictures.sharp; t.needsUpdate = true;
   return letGo(t);
 }
+// a layer the level never paints with (`skip`): there, so the numbers of the others stay, but empty and never fetched
+const blankMips = (size) => { const L = []; for (let s = size; ; s = Math.max(1, s >> 1)) { L.push(new Uint8Array(Math.ceil(s / 4) ** 2 * 16)); if (s === 1) return L; } };
 // albUrls / nrmUrls: one per layer; size: the sets' own size (2048, or 1024 for an old set, scaled up to match)
-export async function packedArrays(albUrls, nrmUrls, size, renderer, label = 'textures', small = false) {
+// skip: layers left empty; hao: false: no height and shade (scenery.js paint 'lite' reads neither)
+export async function packedArrays(albUrls, nrmUrls, size, renderer, label = 'textures', small = false, { skip = [], hao = true } = {}) {
   // the Low setting and ?tex=1024: half the size, squeezed too (a quarter of the memory; plain 1024 took as much as squeezed 2048)
   if (globalThis.PEREGRINE_TEX_1024 === true || new URLSearchParams(location.search).get('tex') === '1024') small = true;
-  const S = small ? Math.min(1024, size) : size, H = S >> 1;
+  const S = Math.min(SCENE.pictures.size, small ? Math.min(1024, size) : size), H = S >> 1; albUrls = albUrls.map(smaller); nrmUrls = nrmUrls.map(smaller);
   const can = renderer && renderer.extensions.has('WEBGL_compressed_texture_s3tc') && renderer.extensions.has('EXT_texture_compression_rgtc');
   const plain = !can;
   const t0 = performance.now(), done = (a, n, h, how) => {
     console.log(`${label}: textures ready in ${((performance.now() - t0) / 1000).toFixed(1)} s (${how})`);
-    return { alb: compressedArray(a, S, THREE.RGBA_S3TC_DXT5_Format), nrm: compressedArray(n, S, THREE.RED_GREEN_RGTC2_Format), hao: compressedArray(h, H, THREE.RED_GREEN_RGTC2_Format), mode: `compressed ${S}` };
+    return { alb: compressedArray(a, S, THREE.RGBA_S3TC_DXT5_Format), nrm: compressedArray(n, S, THREE.RED_GREEN_RGTC2_Format), hao: hao ? compressedArray(h, H, THREE.RED_GREEN_RGTC2_Format) : null, mode: `compressed ${S}` };
   };
   if (!plain && inWorkers()) try {
-    const [a, n] = await Promise.all([layersFrom(albUrls, S, 'bc3', false), layersFrom(nrmUrls, S, 'bc5', true)]), all = [...a, ...n], kept = all.filter((x) => x.from === 'store').length;
+    const none = skip.length ? { mips: blankMips(S), half: blankMips(H) } : null, only = (L) => L.filter((_, i) => !skip.includes(i)), whole = (L) => (none ? albUrls.map((_, i) => (skip.includes(i) ? none : L.shift())) : L);
+    const [a, n] = await Promise.all([layersFrom(only(albUrls), S, 'bc3', false).then(whole), layersFrom(only(nrmUrls), S, 'bc5', hao).then(whole)]), all = [...a, ...n], kept = all.filter((x) => x.from === 'store').length;
     return done(a.map((x) => x.mips), n.map((x) => x.mips), n.map((x) => x.half), `${kept} of ${all.length} kept from the last start`);
   } catch (e) { console.warn(`${label}: packing in the workers failed, doing it here`, e); }
-  const [albPx, nrmPx] = await Promise.all([Promise.all(albUrls.map((u) => loadPixels(u, S))), Promise.all(nrmUrls.map((u) => loadPixels(u, S)))]);
+  const [albPx, nrmPx] = await Promise.all([Promise.all(albUrls.map((u, i) => (skip.includes(i) ? new Uint8Array(S * S * 4) : loadPixels(u, S)))), Promise.all(nrmUrls.map((u, i) => (skip.includes(i) ? new Uint8Array(S * S * 4) : loadPixels(u, S))))]);
   const two = nrmPx.map((p) => halfTwo(p, S, 2, 3));
   if (plain) {
-    const fit = (p) => (S === 1024 ? p : halfRGBA(p, S));
-    return { alb: arrayFrom(albPx.map(fit), 1024), nrm: arrayFrom(nrmPx.map(fit), 1024), hao: arrayFrom(two, H, THREE.RGFormat, 2), mode: 'plain 1024' };
+    const fit = (p) => (S <= 1024 ? p : halfRGBA(p, S)), to = Math.min(1024, S);
+    return { alb: arrayFrom(albPx.map(fit), to), nrm: arrayFrom(nrmPx.map(fit), to), hao: arrayFrom(two, H, THREE.RGFormat, 2), mode: `plain ${to}` };
   }
   const four = two.map((p) => { const o = new Uint8Array(p.length * 2); for (let i = 0, k = 0; i < p.length; i += 2, k += 4) { o[k] = p[i]; o[k + 1] = p[i + 1]; } return o; });
   const [a, n, h] = await Promise.all([compressLayers(albPx, S, 'bc3'), compressLayers(nrmPx, S, 'bc5'), compressLayers(four, H, 'bc5')]);
@@ -132,10 +139,11 @@ export async function packedArrays(albUrls, nrmUrls, size, renderer, label = 'te
 // colour: colour + cut-out (BC3, read as sRGB); otherwise two channels, which way a surface faces (BC5). cut: the address of the picture that
 // holds the cut-out (bcworker.js says why it isn't in the same file). Rows run upward (v = 0 at the foot).
 export async function packedPictures(list, renderer, label = 'pictures', small = false) {
+  list = list.map((q) => ({ ...q, url: smaller(q.url), cut: q.cut ? smaller(q.cut) : q.cut }));
   if (globalThis.PEREGRINE_TEX_1024 === true || new URLSearchParams(location.search).get('tex') === '1024') small = true;
   const ex = renderer && renderer.extensions, can = ex && ex.has('WEBGL_compressed_texture_s3tc') && ex.has('WEBGL_compressed_texture_s3tc_srgb') && ex.has('EXT_texture_compression_rgtc');
-  const t0 = performance.now(), size = (q) => (small ? q.size >> 1 : q.size), format = (q) => (q.colour ? 'bc3' : 'bc5');
-  const finish = (t, q) => { t.wrapS = t.wrapT = q.wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = q.wrap ? 16 : 8; if (q.colour) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+  const t0 = performance.now(), size = (q) => (small && !SCENE.pictures.dir ? q.size >> 1 : q.size), format = (q) => (q.colour ? 'bc3' : 'bc5');
+  const finish = (t, q) => { t.wrapS = t.wrapT = q.wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = Math.min(q.wrap ? 16 : 8, SCENE.pictures.sharp); if (q.colour) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
   const squeezed = (mips, q) => { const s = size(q), t = new THREE.CompressedTexture(mips.map((data, l) => ({ data, width: Math.max(1, s >> l), height: Math.max(1, s >> l) })), s, s, q.colour ? THREE.RGBA_S3TC_DXT5_Format : THREE.RED_GREEN_RGTC2_Format); t.generateMipmaps = false; return finish(t, q); };
   const done = (L, how) => { console.log(`${label}: ready in ${((performance.now() - t0) / 1000).toFixed(1)} s (${how})`); return L; };
   if (can && inWorkers()) try {

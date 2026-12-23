@@ -12,6 +12,8 @@ import * as THREE from 'three';
 import { packedArrays } from './texarray.js';
 import { WORLD } from './world.js';
 import { loadEdgeTextures, EK_GLSL } from './edgekitmat.js';
+import { S as SCENE, PAINT_LITE } from './scenery.js';
+import { roadLite, NOISE } from './litepaint.js';
 import { ROAD_TEX, VARIANT_OF, TEX_EXT, TILE, EDGE_KINDS, POST, BANNER, FORD_OPEN, roadPlan, buildRoadSurface, buildEdges } from './road.js';
 
 async function loadPixels(url, size) {
@@ -35,12 +37,15 @@ async function arrayTexture(urls, size) {
   t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 16;
+  t.generateMipmaps = true; t.anisotropy = SCENE.pictures.sharp;
   t.needsUpdate = true;
   return t;
 }
 
-const COMMON = `
+const COMMON = PAINT_LITE ? `${NOISE}
+vec4 pgRead(highp sampler2DArray t, vec2 uv, float layer, float k) { return texture(t, vec3(uv, layer)); }
+float pgBand(float x, float c, float w) { float d = abs(x - c) - w * 0.5, fw = max(fwidth(x), 1e-4); return 1.0 - smoothstep(-fw, fw, d); }
+` : `
 float pgHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float pgNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -78,8 +83,9 @@ attribute vec2 rdUv; attribute vec4 rdRoad; attribute vec4 rdSurf; attribute vec
 varying vec2 vRdUv; varying vec4 vRdRoad; varying vec4 vRdSurf; varying vec3 vRdTan;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vRdUv = rdUv; vRdRoad = rdRoad; vRdSurf = rdSurf; vRdTan = rdTan;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
+    const lite = PAINT_LITE && roadLite(FORD_OPEN);
+    shader.fragmentShader = (lite ? shader.fragmentShader.replace('#include <common>', '#include <common>' + lite.common).replace('#include <map_fragment>', lite.map) : shader.fragmentShader)
+      .replace('#include <common>', lite ? '#include <common>' : `#include <common>
 varying vec2 vRdUv; varying vec4 vRdRoad; varying vec4 vRdSurf; varying vec3 vRdTan;
 uniform highp sampler2DArray rdAlb, rdNrm, rdHao;
 uniform float rdTile[13];
@@ -201,7 +207,7 @@ ${COMMON}`)
     normal = normalize(T * rdN.x + B * rdN.y + normal * rdN.z);
   }`);
   };
-  m.customProgramCacheKey = () => 'peregrine-road-3';
+  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-road-lite' : 'peregrine-road-3');
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -285,7 +291,7 @@ ${COMMON}`)
     float lay = kind == 10 ? (v > 0.45 ? 1.0 : 0.0) : kind == 11 || kind == 13 ? 2.0 : kind == 12 ? (top > 0.5 && v > 0.62 ? 6.0 : 4.0) : 5.0;   // (v on a top: metres back from the face)
     EkOut r = ekTri(lay, vEdW, Nw, floor(s / 37.0) * 0.21);
     float moss = (kind == 12 || kind == 15 || lay > 5.5) ? 0.0 : clamp(0.5 * smoothstep(0.2, -0.6, Nw.z) + 0.35 * smoothstep(0.35, 0.0, v) + 0.45 * ekNoise(vEdW * 0.35) - 0.4, 0.0, 1.0);
-    EkOut m = ekTri(3.0, vEdW, Nw, 0.37);
+    ${PAINT_LITE ? 'EkOut m = ekMoss(r);' : 'EkOut m = ekTri(3.0, vEdW, Nw, 0.37);'}
     alb = mix(r.alb, m.alb, moss) * mix(1.0, r.ao, 0.8); rough = mix(r.rough, m.rough, moss);
     alb *= mix(0.65, 1.0, smoothstep(-0.2, 0.25, v));                 // earth splashed on the foot
     edWorldN = normalize(mix(r.n, m.n, moss)); edUseW = 1.0; nt = vec2(0.0); metal = 0.0;` : `
@@ -327,7 +333,7 @@ function bannerText() {
   for (const x of [250, 300, 1850, 1900]) g.fillRect(x + 50, 95, 22, 90);
   g.restore();
   const t = new THREE.CanvasTexture(c);
-  t.anisotropy = 16; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = SCENE.pictures.sharp; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
 }
 
@@ -336,7 +342,7 @@ export async function loadRoad({ scene, track, heightAt, houses = null, dir = '.
   const plan = roadPlan(track, heightAt, houses);
   // the 13 road layers at 2048 (his 4K sets, step 5 of the whole-map plan), compressed on the card like the houses
   const [rt, ea, en] = await Promise.all([
-    packedArrays(ROAD_TEX.map((t) => `${dir}${t}_albedo.${TEX_EXT(t)}`), ROAD_TEX.map((t) => `${dir}${t}_normal.${TEX_EXT(t)}`), 2048, renderer, 'road'),
+    packedArrays(ROAD_TEX.map((t) => `${dir}${t}_albedo.${TEX_EXT(t)}`), ROAD_TEX.map((t) => `${dir}${t}_normal.${TEX_EXT(t)}`), 2048, renderer, 'road', false, { hao: !PAINT_LITE, skip: PAINT_LITE ? [3, 5, 6, 8, 9, 12] : [] }),
     arrayTexture(['stones'].map((t) => `${dir}${t}_albedo.png`), 512),
     arrayTexture(['stones'].map((t) => `${dir}${t}_normal.png`), 512),
   ]);

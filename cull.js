@@ -8,6 +8,9 @@
 //   Copies        an instanced mesh keeps, for each view, only the copies in it. The sun's shadow maps get meshes of their
 //                 own, one for each map, so they can use a lighter version of the model
 import * as THREE from 'three';
+import { S as SCENE } from './scenery.js';
+// what stands nearer to the eye than this can't throw its shadow into the second shadow map: that one begins about 88 m out with shadows to 380 m, sooner where they end sooner (scenery.js)
+export const SECOND = SCENE.light.range < 380 ? 0.1 * SCENE.light.range : 45;
 
 // ---------------------------------------------------------------- tiles
 // size: the tile's side in metres (plan). The tiles take the mesh's name and place; returns them.
@@ -124,7 +127,7 @@ export function nearShadow(mesh) { const was = mesh.intersectsFrustum; mesh.inte
 // second map, whose shadows fall about 90 m away and more.
 //   reach: past this many metres a copy throws none (0: no limit); second: the nearest a copy may be to count for the second map
 //   (that map begins about 90 m out: what stands close by can't throw its shadow there)
-export function shadowCopies(copies, parts, { scene, camera, name, second = 45, max = null, far = parts, reach = 0 }) {
+export function shadowCopies(copies, parts, { scene, camera, name, second = SECOND, max = null, far = parts, reach = 0 }) {
   const out = [];
   for (const map of [0, 1]) {
     const slot = copies.makeSlot(max || copies.mat.length / 16, false); let stamp = NaN;

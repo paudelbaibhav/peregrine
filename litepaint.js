@@ -1,0 +1,184 @@
+// How Lite paints the ground, the road, the walls, the stones, the houses and the farms (scenery.js paint: 'lite'): the same pictures, colours and rules as the
+// full paint in terrain.js, roadmat.js, edgekitmat.js, rockwall.js, housemat.js and fillmesh.js, from a few readings instead of dozens (Dec 23).
+//   one reading where the full paint takes two or three to hide the pictures' repeat, from the one side a surface faces most instead of three
+//   the slow patches and wobbles come out of one small picture of random numbers (NOISE) instead of four sines each
+//   no depth in brick joints, no rooms behind the windows, no second and third layer where one covers nearly all
+// Each block below takes the place of the `#include <map_fragment>` part of its material and sets the same names, so the rest of the material is shared.
+import * as THREE from 'three';
+import { hazeUniforms } from './light.js';
+import { PAINT_LITE } from './scenery.js';
+
+// random numbers, 256 x 256, smooth between them. g is r again 37 across and 17 up, so a point in three dimensions needs one reading too
+let noise = null;
+export function noiseTexture() {
+  if (noise) return noise; const n = 256, d = new Uint8Array(n * n * 2), r = new Uint8Array(n * n); let s = 90210;
+  for (let i = 0; i < r.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; r[i] = s >>> 24; }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const k = y * n + x; d[2 * k] = r[k]; d[2 * k + 1] = r[((y + 17) & 255) * n + ((x + 37) & 255)]; }
+  noise = new THREE.DataTexture(d, n, n, THREE.RGFormat, THREE.UnsignedByteType); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.minFilter = noise.magFilter = THREE.LinearFilter; noise.unpackAlignment = 1; noise.needsUpdate = true;
+  return noise;
+}
+if (PAINT_LITE) hazeUniforms.pgRandom = { value: noiseTexture() };        // (light.js hands these to every material)
+
+export const NOISE = `
+#ifndef PG_RANDOM
+#define PG_RANDOM
+uniform sampler2D pgRandom;
+float pgNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return textureLod( pgRandom, ( i + f + 0.5 ) / 256.0, 0.0 ).r; }
+float pgNoise3( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); vec2 q = textureLod( pgRandom, ( i.xy + vec2( 37.0, 17.0 ) * i.z + f.xy + 0.5 ) / 256.0, 0.0 ).rg; return mix( q.x, q.y, f.z ); }
+float pgHash( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1137 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
+vec3 pgLinear( vec3 c ) { return c * ( c * ( c * 0.305306011 + 0.682171111 ) + 0.012522878 ); }
+#endif
+`;
+// the side a surface faces most: the picture's own two directions there, for a point P with normal N (world); s, u: those directions in the world
+const SIDE = `
+void pgFace( vec3 P, vec3 N, out vec2 uv, out vec3 s, out vec3 u ) {
+  vec3 a = abs( N ) * vec3( 1.0, 1.15, 1.0 );
+  if ( a.y >= a.x && a.y >= a.z ) { uv = P.xz; s = vec3( 1.0, 0.0, 0.0 ); u = vec3( 0.0, 0.0, 1.0 ); }
+  else if ( a.x > a.z ) { uv = P.zy; s = vec3( 0.0, 0.0, 1.0 ); u = vec3( 0.0, 1.0, 0.0 ); }
+  else { uv = P.xy; s = vec3( 1.0, 0.0, 0.0 ); u = vec3( 0.0, 1.0, 0.0 ); }
+}
+// (the picture's sharpness worked out from the point itself, never from uv: uv jumps where one side hands over to the next)
+void pgFoot( vec3 px, vec3 py, vec3 s, vec3 u, out vec2 dx, out vec2 dy ) { dx = vec2( dot( px, s ), dot( px, u ) ); dy = vec2( dot( py, s ), dot( py, u ) ); }
+`;
+
+// ---------------------------------------------------------------- the land (terrain.js)
+// n: how many grounds there are; order: grass soil rock gravel city field furrows crag dry
+export const groundLite = (n) => ({ common: `
+varying vec3 vPgWorld; varying vec3 vPgUp; varying vec4 vPgHill;
+uniform sampler2D pgSplatA, pgSplatB; uniform highp sampler2DArray pgAlb, pgNrm;
+uniform vec4 pgSplatRect, pgLook; uniform vec2 pgAlt; uniform float pgTile[ ${n} ];
+float pgRough; vec3 pgN;
+${NOISE}${SIDE}
+vec3 pgOwn( float i ) { return i < 0.5 ? vec3( 1.0 ) : i < 1.5 ? vec3( 1.10, 0.96, 0.78 ) : i < 6.5 ? vec3( 1.0 ) : i < 7.5 ? vec3( 1.78, 1.73, 1.68 ) : vec3( 0.60, 0.61, 0.47 ); }
+void pgPaint( float i, vec2 uv, vec2 dx, vec2 dy, float w, inout vec3 alb, inout vec2 nt, inout float rough, inout float ws ) {
+  float T = 1.0 / pgTile[ int( i + 0.5 ) ]; vec4 a = textureGrad( pgAlb, vec3( uv * T, i ), dx * T, dy * T );
+  float b = w * ( 0.65 + 0.7 * dot( a.rgb, vec3( 0.3, 0.6, 0.1 ) ) );         // (a picture's light spots are its high ones: grass in the hollows, stones through the soil)
+  alb += pgLinear( a.rgb ) * pgOwn( i ) * b; rough += a.a * b; nt += ( textureGrad( pgNrm, vec3( uv * T, i ), dx * T, dy * T ).rg * 2.0 - 1.0 ) * b; ws += b;
+}`,
+map: `
+  vec2 pgW = vec2( vPgWorld.x, - vPgWorld.z ), suv = ( pgW - pgSplatRect.xy ) / pgSplatRect.zw; vec3 pgPx = dFdx( vPgWorld ), pgPy = dFdy( vPgWorld );
+  vec4 sa = texture( pgSplatA, suv ), sb = texture( pgSplatB, suv ); vec3 pgUpN = normalize( vPgUp );
+  float n1 = pgNoise( pgW * 0.37 + 3.0 ), n2 = pgNoise( pgW * 1.3 - 9.0 ), slow = pgNoise( pgW * 0.055 + 40.0 ), pgHl = vPgHill.a, up = pgUpN.y + 0.10 * ( n1 - 0.5 ) + 0.08 * ( n2 - 0.5 );
+  // what lies here: terrain.js' own rules for the hills, the cliffs and the fields
+  float crag = max( smoothstep( 0.30, 0.62, vPgHill.r + 0.45 * ( n1 - 0.5 ) ), smoothstep( 0.60, 0.50, up ) ), stones = clamp( vPgHill.b * 1.3 + 0.8 * smoothstep( 0.08, 0.3, vPgHill.r ), 0.0, 1.0 ) * ( 1.0 - crag ) * smoothstep( 0.25, 0.6, n1 + 0.2 * n2 );
+  float torn = 0.85 * smoothstep( 0.75, 0.60, up ) * ( 1.0 - crag ) * ( 1.0 - 0.7 * vPgHill.g ), turf = ( 1.0 - crag ) * ( 1.0 - 0.9 * stones ) * ( 1.0 - 0.85 * torn ), dry = smoothstep( 0.35, 0.7, slow * 0.6 + n1 * 0.4 + 0.25 * ( 0.86 - up ) - 0.45 * vPgHill.g );
+  float cl = smoothstep( 0.80, 0.62, pgUpN.y ) * ( 1.0 - pgHl ), sl = smoothstep( 0.9, 0.78, pgUpN.y ) * ( 1.0 - cl ) * ( 1.0 - pgHl ), fld = ( 1.0 - sb.a ) * ( 1.0 - sb.r ) * smoothstep( 0.55, 0.8, pgUpN.y ), keep = ( 1.0 - cl ) * ( 1.0 - fld );
+  float grass = mix( sa.r, turf * ( 1.0 - 0.8 * dry ), pgHl ) * keep, soil = max( mix( sa.g, torn, pgHl ) * keep, sl * 0.6 * ( 1.0 - sb.r ) ), rock = mix( sa.b, stones, pgHl ) * keep, gravel = sa.a * ( 1.0 - pgHl ) * keep, city = sb.r * keep, straw = turf * dry * pgHl, bare = max( crag * pgHl, cl );
+  // the two that cover most of it, and no more
+  float i0 = 0.0, w0 = grass, i1 = 1.0, w1 = soil; if ( w1 > w0 ) { i0 = 1.0; w0 = soil; i1 = 0.0; w1 = grass; }
+  #define PG_NEXT( k, w ) if ( w > w0 ) { i1 = i0; w1 = w0; i0 = k; w0 = w; } else if ( w > w1 ) { i1 = k; w1 = w; }
+  PG_NEXT( 2.0, rock ) PG_NEXT( 3.0, gravel ) PG_NEXT( 4.0, city ) PG_NEXT( 5.0, fld ) PG_NEXT( 7.0, bare ) PG_NEXT( 8.0, straw )
+  // which way a slope faces and how high it lies: gold in the south and up high, green by the water and in the shade
+  float altT = clamp( ( vPgWorld.y - pgAlt.x ) / max( pgAlt.y - pgAlt.x, 1.0 ), 0.0, 1.0 ), south = clamp( pgUpN.z / max( length( pgUpN.xz ), 1e-3 ), - 1.0, 1.0 ) * smoothstep( 0.995, 0.85, pgUpN.y );
+  float wetL = clamp( sb.g * 1.4 + 0.55 * vPgHill.g * pgHl + smoothstep( 0.22, 0.0, altT ) * 0.7, 0.0, 1.0 ), dryT = clamp( 0.35 + 0.45 * south + 0.7 * ( slow - 0.5 ) + 0.25 * altT - 0.9 * wetL, 0.0, 1.0 );
+  vec3 tint = mix( mix( vec3( 0.70, 1.02, 0.62 ), vec3( 1.14, 1.0, 0.70 ), dryT ), vec3( 0.68, 0.86, 0.66 ), smoothstep( 0.1, 0.7, - south ) * ( 1.0 - wetL ) * 0.8 ); tint /= dot( tint, vec3( 0.299, 0.587, 0.114 ) );
+  vec3 s, u, alb = vec3( 0.0 ); vec2 uv, dx, dy, nt = vec2( 0.0 ); float rough = 0.0, ws = 0.0; pgFace( vPgWorld, pgUpN + vec3( 0.0, 0.12 * ( n2 - 0.5 ), 0.0 ), uv, s, u ); pgFoot( pgPx, pgPy, s, u, dx, dy );
+  pgPaint( i0, uv, dx, dy, max( w0, 0.01 ), alb, nt, rough, ws ); if ( w1 > 0.14 * w0 ) pgPaint( i1, uv, dx, dy, w1, alb, nt, rough, ws );
+  alb /= ws; rough /= ws; nt /= ws; alb *= mix( vec3( 1.0 ), tint, clamp( grass / max( w0 + w1, 0.01 ), 0.0, 1.0 ) );
+  alb *= 0.84 + 0.32 * slow; alb *= ( 1.0 - pgLook.y * sb.g ) * clamp( 1.0 - ( sb.b - 0.5 ) * pgLook.z, 0.65, 1.15 ) * 0.93;
+  float far = length( vPgWorld - cameraPosition ); alb *= mix( 1.0, 0.86, clamp( grass + straw, 0.0, 1.0 ) * smoothstep( 40.0, 140.0, far ) * smoothstep( 0.35, 0.65, n1 ) );       // (the bushes that are not drawn there)
+  diffuseColor.rgb *= alb; pgRough = clamp( rough * mix( 1.0, 0.6, sb.g ), 0.3, 1.0 ); pgN = normalize( pgUpN + ( nt.x * s + nt.y * u ) * pgLook.x * 0.9 );` });
+
+// ---------------------------------------------------------------- the road (roadmat.js): two sets for each surface instead of three to five
+export const roadLite = (ford) => ({ common: `
+varying vec2 vRdUv; varying vec4 vRdRoad; varying vec4 vRdSurf; varying vec3 vRdTan;
+uniform highp sampler2DArray rdAlb, rdNrm; uniform float rdTile[ 13 ]; uniform vec4 rdLook, rdPud; uniform vec3 rdOpen;
+float rdRough; vec3 rdN;
+${NOISE}
+float pgBand( float x, float c, float w ) { float d = abs( x - c ) - w * 0.5, fw = max( fwidth( x ), 1e-4 ); return 1.0 - smoothstep( - fw, fw, d ); }
+void rdPaint( float i, vec2 q, vec2 dx, vec2 dy, float w, inout vec3 alb, inout vec2 nt, inout float rough ) {
+  float T = 1.0 / rdTile[ int( i + 0.5 ) ]; vec4 a = textureGrad( rdAlb, vec3( q * T, i ), dx * T, dy * T ); alb += pgLinear( a.rgb ) * w; rough += a.a * w; nt += ( textureGrad( rdNrm, vec3( q * T, i ), dx * T, dy * T ).rg * 2.0 - 1.0 ) * w;
+}`,
+map: `
+  float d = vRdUv.x, s = vRdUv.y, hw = vRdRoad.x, ad = abs( d ); vec2 q = vRdUv, dx = dFdx( q ), dy = dFdy( q );
+  float na = pgNoise( vec2( d * 0.45, s * 0.3 ) + 2.0 ), nb = pgNoise( vec2( d * 1.3, s * 1.1 ) ), slow = pgNoise( q * 0.045 + 5.0 ), mid = pgNoise( q * 0.14 );
+  { float nz = na * 0.6 + nb * 0.4, dS = abs( s - rdOpen.x ); if ( rdOpen.y > 0.0 && dS < rdOpen.y - rdOpen.z * nz ) discard;
+    if ( rdOpen.y > 0.0 && dS < rdOpen.y + ${ford.fray.toFixed(1)} && ad > mix( 0.4, hw + 3.2, smoothstep( rdOpen.y - 3.0, rdOpen.y + ${ford.fray.toFixed(1)}, dS ) ) + ( nz - 0.5 ) * 3.4 ) discard; }
+  float onRoad = 1.0 - smoothstep( hw - 0.02, hw + 0.02, ad ); vec4 w = vRdSurf;
+  float ag = w.x / max( w.x + w.w, 1e-3 ), t = w.x + w.w; if ( t > 0.02 ) { float r = smoothstep( 0.35, 0.65, ag + ( nb - 0.5 ) * 0.7 ); w.x = t * r; w.w = t * ( 1.0 - r ); }
+  float city = w.y + w.z; if ( onRoad < 0.5 ) w = vec4( w.x, 0.0, city, w.w );
+  float yardM = smoothstep( hw + 0.8, hw + 1.1, ad ) * city; if ( yardM > 0.0 ) { float slab = smoothstep( 0.7, 0.82, pgNoise( q * 0.3 + 7.0 ) ); w = mix( w, vec4( 0.0, city * ( 1.0 - slab ), city * slab, 0.0 ), yardM ); }
+  // the surface that covers most here, in its two sets, one giving way to the other in patches; a second surface only where two meet
+  float g = smoothstep( 0.42, 0.6, 0.65 * slow + 0.35 * mid ), rutM = 1.0 - smoothstep( 0.15, 0.45, abs( ad - 0.8 ) ), edgeM = smoothstep( hw - 2.5, hw - 0.4, ad );
+  vec3 alb = vec3( 0.0 ); vec2 nt = vec2( 0.0 ); float rough = 0.0;
+  if ( w.x > 0.02 ) { if ( g < 0.98 ) rdPaint( 0.0, q, dx, dy, w.x * ( 1.0 - g ), alb, nt, rough ); if ( g > 0.02 ) rdPaint( 4.0, q, dx, dy, w.x * g, alb, nt, rough ); }
+  if ( w.y > 0.02 ) { if ( g < 0.98 ) rdPaint( 1.0, q, dx, dy, w.y * ( 1.0 - g ), alb, nt, rough ); if ( g > 0.02 ) rdPaint( 7.0, q, dx, dy, w.y * g, alb, nt, rough ); }
+  if ( w.z > 0.02 ) rdPaint( 2.0, q, dx, dy, w.z, alb, nt, rough );
+  if ( w.w > 0.02 ) { float k = clamp( g + 0.5 * rutM - 0.5 * edgeM, 0.0, 1.0 ); if ( k < 0.98 ) rdPaint( 10.0, q, dx, dy, w.w * ( 1.0 - k ), alb, nt, rough ); if ( k > 0.02 ) rdPaint( 11.0, q, dx, dy, w.w * k, alb, nt, rough ); }
+  float ws = max( w.x + w.y + w.z + w.w, 1e-3 ); alb /= ws; nt /= ws; rough /= ws; alb *= 0.84 + 0.24 * mid;
+  float lanes = abs( ad - hw * 0.5 ), patchy = 0.55 + 0.45 * na, wheel = smoothstep( 0.75, 0.15, abs( lanes - 0.85 ) ) * w.x * onRoad * rdLook.z * patchy; alb *= 1.0 - 0.08 * wheel; rough -= 0.06 * wheel;
+  float dash = pgBand( d, 0.0, 0.15 ) * smoothstep( 0.40, 0.38, fract( s / 8.0 ) ) * smoothstep( 0.0, 0.02, fract( s / 8.0 ) ), paint = clamp( pgBand( ad, hw - 0.30, 0.15 ) + dash, 0.0, 1.0 ) * w.x * ( 0.75 + 0.25 * nb );
+  alb = mix( alb, vec3( 0.62, 0.38, 0.03 ) * rdLook.y, paint ); rough = mix( rough, 0.62, paint ); nt *= 1.0 - paint * 0.8;
+  float rut = ( pgBand( d, 0.8, 0.7 ) + pgBand( d, - 0.8, 0.7 ) ) * w.w * onRoad; alb *= 1.0 - 0.14 * rut; nt *= 1.0 - 0.6 * rut;
+  alb = mix( alb, vec3( 0.20, 0.19, 0.17 ), 0.12 * ( 1.0 - smoothstep( 0.0, 0.6, hw - ad ) ) * onRoad * ( 1.0 - city ) );
+  alb *= 1.0 + 0.25 * pgBand( ad, hw + 0.125, 0.25 ) * city - 0.35 * pgBand( ad, hw + 0.42, 0.34 ) * city; alb *= 1.0 - 0.45 * vRdRoad.z; rough *= 1.0 - 0.55 * vRdRoad.z;
+  float pudM = 0.0, zone = smoothstep( rdPud.x, rdPud.x + 40.0, s ) * ( 1.0 - smoothstep( rdPud.y - 10.0, rdPud.y, s ) ) + smoothstep( rdPud.z, rdPud.z + 10.0, s ) * ( 1.0 - smoothstep( rdPud.w - 40.0, rdPud.w, s ) );
+  if ( zone > 0.0 ) { float pn = 0.7 * pgNoise( vec2( d * 0.42, s * 0.16 ) + 31.0 ) + 0.3 * pgNoise( vec2( d * 1.3, s * 0.6 ) + 5.0 ) + 0.12 * rutM * onRoad + 0.08 * ( 1.0 - onRoad ), ring = smoothstep( 0.55, 0.64, pn ) * zone;
+    pudM = smoothstep( 0.64, 0.68, pn ) * zone; alb *= 1.0 - 0.32 * ring - 0.25 * pudM; rough = mix( mix( rough, rough * 0.55, ring ), 0.04, pudM ); nt *= 1.0 - 0.95 * pudM; }
+  alb *= mix( 0.82, 1.0, onRoad ) * ( 1.0 - 0.18 * yardM * ( 1.0 - smoothstep( 0.0, 0.8, vRdRoad.y - ad ) ) ) * 0.93; rough = mix( min( rough + 0.08, 1.0 ), rough, onRoad );
+  diffuseColor.rgb *= alb; rdRough = clamp( rough, mix( 0.25, 0.04, pudM ), 1.0 ); rdN = normalize( vec3( nt * rdLook.x, 1.0 ) );` });
+
+// ---------------------------------------------------------------- stones and walls (edgekitmat.js EK_GLSL and the three that paint with it)
+export const kitLite = (n) => `
+uniform highp sampler2DArray ekAlb, ekNrm; uniform float ekTile[ ${n} ];
+${NOISE}${SIDE}
+float ekNoise( vec3 p ) { return pgNoise3( p ); }
+struct EkOut { vec3 alb; float rough; vec3 n; float ao; float h; };
+EkOut ekTri( float layer, vec3 P, vec3 N, float k ) {
+  float T = 1.0 / ekTile[ int( layer + 0.5 ) ]; vec2 uv, dx, dy; vec3 s, u; pgFace( P, N, uv, s, u ); pgFoot( dFdx( P ), dFdy( P ), s, u, dx, dy );
+  vec4 a = textureGrad( ekAlb, vec3( uv * T + k * vec2( 1.0, 1.7 ), layer ), dx * T, dy * T ); vec2 n = textureGrad( ekNrm, vec3( uv * T + k * vec2( 1.0, 1.7 ), layer ), dx * T, dy * T ).rg * 2.0 - 1.0;
+  EkOut o; o.alb = pgLinear( a.rgb ); o.rough = a.a; o.h = 0.5; o.ao = clamp( 0.55 + 1.5 * dot( o.alb, vec3( 0.3, 0.6, 0.1 ) ), 0.0, 1.0 ); o.n = normalize( N + ( n.x * s + n.y * u ) * 1.3 ); return o;
+}
+// moss without a picture of its own: the stone under it, green
+EkOut ekMoss( EkOut r ) { float l = dot( r.alb, vec3( 0.3, 0.6, 0.1 ) ); r.alb = vec3( 0.055, 0.068, 0.026 ) * ( 0.5 + 4.0 * l ); r.rough = 0.95; return r; }`;
+export const stoneLite = { r: 'EkOut m = ekMoss( r );' };
+export const rockWallLite = `
+  vec3 Nw = normalize( vRwN ); float bedN = ekNoise( vRwW * vec3( 0.05, 0.6, 0.05 ) );
+  EkOut c = ekTri( bedN > 0.5 ? 1.0 : 0.0, vRwW, Nw, 1.7 ); vec3 alb = c.alb * mix( vec3( 1.06, 1.0, 0.92 ), vec3( 0.9, 0.93, 0.97 ), ekNoise( vRwW * vec3( 0.02, 0.35, 0.02 ) ) ); float n6 = ekNoise( vRwW * 0.6 );
+  float moss = clamp( 0.6 * smoothstep( 0.55, 0.85, Nw.y ) + 0.35 * smoothstep( 0.3, - 0.5, dot( Nw, normalize( vec3( - 0.3, 0.2, 1.0 ) ) ) ) + 0.35 * n6 - 0.4, 0.0, 1.0 ), l = dot( c.alb, vec3( 0.3, 0.6, 0.1 ) );
+  alb = mix( alb, vec3( 0.055, 0.068, 0.026 ) * ( 0.5 + 4.0 * l ), moss ); alb = mix( alb, vec3( 0.19, 0.155, 0.075 ) * ( 0.6 + 2.0 * l ), smoothstep( 0.72, 0.9, Nw.y ) * smoothstep( 0.35, 0.6, n6 ) );
+  diffuseColor.rgb *= alb * mix( 1.0, c.ao, 0.85 ); rwRough = clamp( mix( c.rough, 0.95, moss ), 0.45, 1.0 ); rwN = c.n;`;
+
+// ---------------------------------------------------------------- farms, sheds, tea shops (fillmesh.js)
+export const farmLite = { common: `${NOISE}${SIDE}`, map: `
+  vec3 N = normalize( vFkN ), P = vFkW; float layer = vFkL, T = 1.0 / fkTile[ int( layer + 0.5 ) ]; vec2 uv, dx, dy; vec3 s, u; pgFace( P, N, uv, s, u ); pgFoot( dFdx( P ), dFdy( P ), s, u, dx, dy );
+  vec4 a = textureGrad( fkAlb, vec3( uv * T, layer ), dx * T, dy * T ); vec2 n = textureGrad( fkNrm, vec3( uv * T, layer ), dx * T, dy * T ).rg * 2.0 - 1.0;
+  fkWorldN = normalize( N + ( n.x * s + n.y * u ) * 1.2 ); diffuseColor.rgb *= clamp( pgLinear( a.rgb ) * vFkT * 0.9, 0.0, 0.9 ); fkRough = clamp( a.a, 0.3, 1.0 );` };
+
+// ---------------------------------------------------------------- the houses (housemat.js). L: the names of the picture layers; paint: the colours on wood
+export const houseLite = (L, nTex, paint, wear) => { const at = (n) => L.indexOf(n).toFixed(1), v3 = (c) => `vec3( ${c.map((x) => x.toFixed(4)).join(', ')} )`; return { common: `
+varying vec2 vHsUv; varying vec4 vHsLook; varying vec3 vHsPos; varying vec3 vHsN;
+uniform highp sampler2DArray hsAlb, hsNrm, hsHao; uniform float hsTile[ ${nTex + 2} ];
+float hsRough; vec3 hsN; float hsAo; vec3 hsSkyCol = vec3( 1.0 ), hsSunCol = vec3( 1.0 ); float hsShine = 1.0;
+const vec3 hsPaint[ ${paint.length} ] = vec3[]( ${paint.map(v3).join(', ')} );
+${NOISE}`,
+map: `
+  float layer = mod( floor( vHsLook.x + 0.5 ), 16.0 ), t = vHsLook.y; vec2 gx = dFdx( vHsUv ), gy = dFdy( vHsUv ); vec3 col; hsRough = 1.0; hsAo = 1.0; hsN = vec3( 0.0, 0.0, 1.0 );
+  if ( vHsLook.z < - 0.5 ) {
+    // an opening: a dim room as one colour, lighter toward its floor, a curtain in some, bars, and the sky in the glass
+    float c1 = floor( - vHsLook.z + 0.5 ), c2 = floor( - vHsLook.w + 0.5 ), cur = floor( c1 / 1024.0 ), W = mod( c1, 1024.0 ) * 0.01, H = mod( c2, 512.0 ) * 0.01, flags = floor( c2 / 512.0 ), r1 = fract( t * 17.31 ), r2 = fract( t * 53.7 );
+    bool glass = mod( flags, 2.0 ) > 0.5, shop = floor( ( vHsLook.x + 0.5 ) / 16.0 ) < 7.5; float v = clamp( vHsUv.y / max( H, 0.1 ), 0.0, 1.0 ), uu = clamp( vHsUv.x / max( W, 0.1 ), 0.0, 1.0 ), px = abs( gx.x ) + abs( gy.x );
+    vec3 room = mix( vec3( 0.060, 0.046, 0.034 ), vec3( 0.030, 0.026, 0.024 ), v ) * ( shop ? 2.2 : 1.0 ) * ( 0.7 + 0.6 * r1 ); if ( shop ) room *= 0.6 + 0.9 * pgNoise( vec2( uu * 7.0 + t * 90.0, v * 6.0 ) );
+    float cloth = mod( cur, 8.0 ) > 0.5 ? smoothstep( 0.0, 0.03, abs( uu - 0.5 ) - 0.5 + ( mod( cur, 8.0 ) < 1.5 ? 0.5 : 0.24 ) ) : 0.0; vec3 cc = mix( vec3( 0.32, 0.22, 0.14 ), vec3( 0.16, 0.24, 0.30 ), r2 ) * ( 0.75 + 0.25 * sin( uu * 60.0 ) ) * mix( 1.0, 0.6, v );
+    col = mix( room, cc * 0.6, cloth ); if ( mod( floor( flags / 4.0 ), 2.0 ) > 0.5 ) col = mix( col, vec3( 0.03 ), max( 1.0 - smoothstep( 0.0, px + 0.008, abs( fract( vHsUv.y / 0.125 ) - 0.5 ) * 0.125 ), 0.0 ) * clamp( 0.013 / ( px + 1e-4 ), 0.0, 1.0 ) );
+    hsSkyCol = col; hsSunCol = col; hsShine = glass ? 0.85 : 0.0; hsRough = glass ? 0.12 : 1.0; col = vec3( 1.0 );
+  } else if ( layer > ${(nTex - 0.5).toFixed(1)} ) { col = layer < ${(nTex + 0.5).toFixed(1)} ? vec3( 0.012 ) : vec3( 0.55, 0.36, 0.09 ); hsRough = layer < ${(nTex + 0.5).toFixed(1)} ? 0.6 : 0.32; }
+  else {
+    float oldWall = step( 1.5, vHsLook.z ), moss = 0.0, lime = 0.0; if ( oldWall > 0.5 && vHsLook.z < 2.5 ) { float c = floor( t ); lime = mod( c, 8.0 ) / 7.0; moss = floor( c / 8.0 ) / 7.0; t -= c; }
+    float tile = hsTile[ int( layer ) ]; vec2 uvm = vHsUv; if ( vHsLook.z > 0.5 || vHsLook.w > 0.5 ) uvm += vec2( fract( t * 13.7 ), fract( t * 7.31 ) ) * tile;
+    vec3 p = vec3( uvm / tile, layer ); vec4 A = textureGrad( hsAlb, p, gx / tile, gy / tile ); vec2 N = textureGrad( hsNrm, p, gx / tile, gy / tile ).rg;
+    if ( ( abs( layer - ${at('lattice')} ) < 0.5 || abs( layer - ${at('fronts')} ) < 0.5 ) && textureGrad( hsHao, p, gx / tile, gy / tile ).r < 0.5 ) discard;
+    col = pgLinear( A.rgb ); float lum = dot( col, vec3( 0.3, 0.55, 0.15 ) ), slow = pgNoise3( vHsPos * 0.45 + 3.0 ), mid = pgNoise3( vHsPos * 1.7 );
+    if ( vHsLook.w < - 0.5 ) { col = mix( hsPaint[ int( - vHsLook.w - 0.5 ) ] * ( 0.45 + min( lum * 9.0, 1.1 ) ), col * 1.2, 0.6 * smoothstep( 0.5, 0.78, mid ) ); A.a = 0.68; }
+    if ( vHsLook.z > 2.5 ) { float what = floor( t ), sh = fract( t ); vec3 own = what < 0.5 ? mix( vec3( 0.11, 0.04, 0.025 ), vec3( 0.17, 0.075, 0.042 ), sh ) : what < 1.5 ? vec3( 0.13, 0.092, 0.058 ) : vec3( 0.27, 0.235, 0.18 ); col = own * ( 0.4 + 2.4 * lum ) * ( 0.75 + 0.5 * mid ); A.a = 0.95; }
+    else if ( oldWall > 0.5 ) {
+      col *= ( 0.6 + 0.35 * t ); col = mix( col, vec3( dot( col, vec3( 0.3, 0.55, 0.15 ) ) ) * vec3( 1.25, 1.02, 0.8 ), 0.26 ); col = mix( col, vec3( 0.40, 0.36, 0.29 ) * ( 0.75 + 0.4 * slow ), smoothstep( 0.0, 0.03, slow * 0.6 + mid * 0.4 - 0.74 + 0.42 * lime ) * step( 0.05, lime ) );
+      col *= mix( 0.62, 1.0, smoothstep( 0.1, 0.5, vHsUv.y ) ); col = mix( col, col * 0.3, 0.6 * smoothstep( 0.5, 0.8, mid * 0.6 + 0.42 * ( 1.0 - smoothstep( 0.0, 0.7, vHsLook.w * 5.0 ) ) ) ); col = mix( col, vec3( 0.075, 0.066, 0.025 ), 0.7 * moss * smoothstep( 0.35, 0.6, mid + 0.2 * slow ) );
+    } else if ( vHsLook.z > 0.5 ) {
+      if ( abs( layer - ${at('plaster')} ) < 0.5 || abs( layer - ${at('plaster_rough')} ) < 0.5 ) { vec3 paint = t < 0.35 ? vec3( 1.0, 0.97, 0.9 ) : t < 0.6 ? vec3( 1.0, 0.88, 0.66 ) : t < 0.8 ? vec3( 0.98, 0.72, 0.52 ) : t < 0.92 ? vec3( 1.0, 0.74, 0.72 ) : vec3( 0.7, 0.84, 1.0 ); col *= mix( vec3( 1.0 ), paint, ${wear.paintKeep.toFixed(3)} + ${(1 - wear.paintKeep).toFixed(3)} * slow ); col *= 1.0 - 0.10 * smoothstep( 0.55, 0.85, mid ); }
+      else col *= 0.86 + 0.28 * t;
+    }
+    if ( vHsLook.w > 0.5 ) { col *= 0.9 + 0.2 * fract( t * 7.3 ); col = mix( col, vec3( 0.12, 0.12, 0.09 ), 0.35 * smoothstep( 0.55, 0.8, mid ) ); }
+    col *= 0.9 + 0.22 * slow; if ( abs( vHsN.y ) < 0.5 && oldWall < 0.5 ) col = mix( col, col * vec3( 0.6, 0.56, 0.5 ), 0.85 * ( 1.0 - smoothstep( 0.12, ${wear.grime.toFixed(2)} + 0.7 * mid, vHsUv.y ) ) );
+    hsRough = clamp( A.a, 0.3, 1.0 ); vec2 nn = N * 2.0 - 1.0; hsN = normalize( vec3( nn, sqrt( max( 0.05, 1.0 - dot( nn, nn ) ) ) ) ); hsAo = clamp( 0.7 + lum, 0.0, 1.0 );
+  }` }; };
