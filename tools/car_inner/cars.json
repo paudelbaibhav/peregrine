@@ -1,0 +1,3 @@
+{
+  "falcata": {"model": "../../falcata_v8.glb", "nose": 2.264, "tail": -2.31, "half": 0.951, "axle": [1.325, -1.325], "wheel": 0.3398, "hood": [[2.0300000000000002, 0.554], [1.185, 0.756]], "firewall": 0.99, "belt": 0.859, "sill": 0.22, "beam": 0.4, "rbeam": 0.52, "cooler": false, "boot": [-1.265, -2.22, 0.42], "seatback": -0.66, "bonnet": ["Sabre_Hood", "bonnet"], "lid": ["Sabre_Trunk_Lid", "boot"], "doors": {"doorFL": "Sabre_Door_Front_L", "doorFR": "Sabre_Door_Front_R"}, "pillar": null, "rear_drive": true, "pipe": [0.56, 0.47], "engine": "mid", "bank": 4}
+}

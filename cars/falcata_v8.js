@@ -85,6 +85,28 @@ export const FALCATA_V8 = {
     uneven: 0.06, jitter: 0.05, pipe: 2.5, tail: [0.19, 0.26, 0.35, 0.45], muffle: 0.36, cutoff: 3300, turbo: { shaft: 150000, whistle: 0.35, up: 0.3, down: 0.8, from: 1500, full: 3000, vent: 0.45, flutter: 0.1 }, pops: 0.45,
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.248, 0.938, -0.35], pitch: 2 }, bumper: { eye: [1.986, 0.61, 0.0] }, tail: { eye: [-2.047, 1.308, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-100 3.0 s [us]; 100-0 30 m, 1.02 g [fl]; over 330 km/h (maker).
   published: { zeroTo100s: 3, brake100m: 30, skidpadG: [1.02, 1.02], topSpeedKmh: 330 },
+};
+
+// How the car is shown (its design: tools/cars/designs/falcata.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './falcata_damage.js';
+export const LOOK = {
+  model: './falcata_v8.glb',
+  ghost: './cars/falcata_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 12, at: [0.12, -0.21, 0.02] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.325, z: 0.840, r: 0.340 },
+  patch: { x: 4.91, z: 2.38, inner: [1.805, 0.675] },
+  rear: [1.465, 2.297],
+  screen: { length: 0.885, slope: 21.7, base: [1.036, 0.813, 0.0], top: [0.213, 1.139, 0.0], halfBase: 0.66, halfTop: 0.62 },
+  cabin: { paddles: true, wheelAxis: [-0.97815, 0.20791, 0.0], dialAxis: [-0.98603, 0.16657, 0.0], dials: { rpm: 9000, speed: 360, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 78 },
+  back: { eye: [-2.247, 0.675], half: 1.01 },
+  badge: ["FALCATA", "V 8"],
+  lamps: { head: { at: [1.795, 0.615, 0.763] }, rear: { at: [-2.124, 0.732, 0.731], behind: -2.287 }, front: { at: [1.684, 0.703, 0.831], wide: 0.97, ahead: 2.326 }, dome: { at: [-0.003, 1.134, 0.0], box: [0.76, 0.177, 1.228, -0.65, 1.016] } },
 };

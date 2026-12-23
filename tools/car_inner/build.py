@@ -25,6 +25,10 @@ CARS = {
                 bonnet=('Car_Bonnet', 'bonnet'), lid=('Car_Boot', 'boot'), doors={'doorFL': 'Car_Door_L', 'doorFR': 'Car_Door_R'}, pillar=None, rear_drive=True),
 }
 
+# the cars of tools/cars bring their own lines: tools/cars/finish.py writes them
+_more = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cars.json')
+if os.path.exists(_more): CARS.update(json.load(open(_more)))
+
 parts = {}
 def put(node, m, fin, soft=False):
     m = Mesh(m.P, m.T, N=m.N); i = FIN.index(fin); m.UV = np.tile([((i % 4) + (.72 if soft else .4)) / 4, ((i // 4) + .5) / 4], (len(m.P), 1)); parts.setdefault(node, []).append(m)
@@ -82,11 +86,30 @@ def even(r, step):
     r = np.r_[r, r[:1]]; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]; s = np.linspace(0, L[-1], int(L[-1] / step) + 1)[:-1]; return np.stack([np.interp(s, L, r[:, k]) for k in range(3)], 1)
 
 
+def in_front(C, ax, zw, w, low):
+    """An engine under a long bonnet, lengthwise behind the front axle's middle: a V of two banks, or one row. low(x, y): how high it may stand."""
+    F = 'In_Front'; n = C.get('bank', 4); row = C['engine'] == 'row'; pitch = .098 if not row else .092; L = n * pitch; x1 = min(ax + .16, C['nose'] - .56); xm = x1 - L / 2; fw = C['firewall']; roof = min(low(x1 - .06, .16), low(xm, .20), low(x1 - L + .04, .16)); z = min(zw + .06, roof - .40); k = min(1.0, (roof - z) / .40)
+    put(F, box((xm, 0, z), (L / 2 + .02, .115, .135 * k), bevel=.02), 'cast'); put(F, box((xm, 0, z - .16 * k), (L / 2, .105, .035), bevel=.012), 'black')
+    if row:
+        put(F, box((xm, .010, z + .185 * k), (L / 2, .090, .070), bevel=.02), 'cast'); put(F, box((xm, .010, z + .275 * k), (L / 2 - .01, .072, .026), bevel=.018), C.get('covers', 'red')); [put(F, box((x1 - pitch * (i + .5), .010, z + .305 * k), (.026, .022, .008)), 'rubber') for i in range(n)]
+        for i in range(n): x = x1 - pitch * (i + .5); put(F, tube(smooth([(x, .09, z + .19 * k), (x, .20, z + .22 * k), (x, .26, z + .10)]), .021, 10), 'alu'); put(F, tube(smooth([(x, -.08, z + .17 * k), (x - .01, -.17, z + .13 * k), (xm - L * .3, -.20, z - .04), (xm - L * .5, -.20, z - .16)]), .018, 8), 'steel')
+        put(F, box((xm, .275, z + .07), (L / 2 - .02, .05, .055), bevel=.02), 'alu')
+        for a in ((xm - .08, xm + .12) if C.get('turbos', 0) > 1 else (xm,) if C.get('turbos') else ()): put(F, _turn([(.03, -.07), (.075, -.05), (.080, .0), (.060, .02), (.075, .04), (.070, .08), (.04, .09), (0, .09)], (a, -.245, z + .04), (1, 0, 0), 22), 'cast'); put(F, _turn([(.045, 0), (.062, .02), (.062, .05), (.04, .06), (0, .06)], (a + .09, -.245, z + .04), (1, 0, 0), 20), 'alu')
+    else:
+        for s in (1, -1):
+            T = rot((1, 0, 0), -45 * s); c = np.array((xm, 0, z + .05 * k)); put(F, box(c + T @ np.array((0, 0, .160 * k)), (L / 2, .078, .085 * k), T, .012), 'cast'); put(F, box(c + T @ np.array((0, 0, .262 * k)), (L / 2, .072, .022), T, .014), C.get('covers', 'red'))
+            for i in range(n): x = x1 - pitch * (i + .5); a = c + T @ np.array((0, 0, .185 * k)); put(F, tube(smooth([(x, a[1] + .02 * s, a[2] + .03), (x, a[1] - .05 * s, a[2] + .11 * k), (x, .045 * s, z + .30 * k)]), .019, 10), 'alu'); put(F, tube(smooth([(x, a[1] + .07 * s, a[2] - .05), (x - .02, a[1] + .13 * s, a[2] - .12), (xm - L * .35, a[1] + .10 * s, z - .10), (x1 - L - .06, .20 * s, z - .16)]), .017, 8), 'steel')
+            if C.get('turbos'): put(F, _turn([(.03, -.07), (.070, -.05), (.076, .0), (.056, .02), (.070, .04), (.066, .08), (.04, .09), (0, .09)], (x1 - .06, .30 * s, z - .05), (1, 0, 0), 22), 'cast')
+        put(F, box((xm, 0, z + .325 * k), (L / 2, .105, .034), bevel=.022), 'black'); [put(F, box((xm - L / 2 + L * (i + .5) / 5, 0, z + .325 * k + .035), (.006, .088, .004)), 'alu') for i in range(5)]
+    put(F, box(((x1 - L + fw) / 2 - .02, 0, zw + .02), (max(.04, abs(x1 - L - fw) / 2), .12, .13), bevel=.03), 'cast'); put(F, tube([(x1 - .02, y, min(roof, low(x1 - .02, abs(y))) - .012) for y in np.linspace(-.50 * w, .50 * w, 9)], .014, 10), 'alu')
+    return x1 + .02, z
+
+
 def mid_engine(C, ar, zw, w):
     """A V engine lengthwise behind the seats: two banks, a plenum with its trumpets' covers, headers, the gearbox behind it, the silencer across the tail."""
-    R = 'In_Rear'; n = C['bank']; x0 = C['seatback'] - .12; pitch = .098; L = n * pitch; xm = x0 - L / 2; z = zw + .02; put(R, box((xm, 0, z), (L / 2 + .02, .115, .135), bevel=.02), 'cast'); put(R, box((xm, 0, z - .16), (L / 2, .105, .035), bevel=.012), 'black')
+    R = 'In_Rear'; n = C['bank']; x0 = C.get('engine_x', C['seatback'] - .12); pitch = C.get('pitch', .098); L = n * pitch; xm = x0 - L / 2; z = zw + .02; put(R, box((xm, 0, z), (L / 2 + .02, .115, .135), bevel=.02), 'cast'); put(R, box((xm, 0, z - .16), (L / 2, .105, .035), bevel=.012), 'black')
     for s in (1, -1):
-        T = rot((1, 0, 0), -45 * s); c = np.array((xm, 0, z + .06)); put(R, box(c + T @ np.array((0, 0, .175)), (L / 2, .080, .095), T, .012), 'cast'); put(R, box(c + T @ np.array((0, 0, .290)), (L / 2, .076, .024), T, .014), 'red')
+        T = rot((1, 0, 0), -C.get('lean', 45) * s); c = np.array((xm, 0, z + .06)); put(R, box(c + T @ np.array((0, 0, .175)), (L / 2, .080, .095), T, .012), 'cast'); put(R, box(c + T @ np.array((0, 0, .290)), (L / 2, .076, .024), T, .014), 'red')
         for i in range(n):
             x = x0 - pitch * (i + .5); a = c + T @ np.array((0, 0, .200)); put(R, tube(smooth([(x, a[1] + .02 * s, a[2] + .04), (x, a[1] - .06 * s, a[2] + .13), (x, .050 * s, z + .335)]), .020, 10), 'alu'); put(R, tube(smooth([(x, a[1] + .075 * s, a[2] - .05), (x - .02, a[1] + .15 * s, a[2] - .12), (xm - L * .35, a[1] + .13 * s, z - .10), (x0 - L - .10, .24 * s, z - .10)]), .018, 8), 'steel')
         put(R, tube(smooth([(x0 - L - .08, .24 * s, z - .10), (ar - .20, .30 * s, z - .06), (ar - .42, .30 * s, z + .10), (ar - .60, C['pipe'][0] * s, C['pipe'][1])]), .034, 12), 'steel')
@@ -143,7 +166,8 @@ def build(name):
         for x_ in (xa, xb): put(F, sheet((x_, -wt, tz), (0, 2 * wt, 0), (0, 0, float(top(x_, .2)) - .10 - tz), 10, 5, .004), 'black', True)
         put(F, box((xb - .12, 0, tz + .07), (.085, .13, .070), bevel=.012), 'black'); put(F, box((xb - .12, .09, tz + .145), (.014, .014, .010)), 'red'); put(F, box((xb - .12, -.09, tz + .145), (.012, .012, .008)), 'zinc')
     else:
-        if C['engine'] == 'flat':
+        if C['engine'] in ('vee', 'row'): xt, zt_ = in_front(C, ax, zw, w, lambda x, y: float(top(x, y)) - .06)
+        elif C['engine'] == 'flat':
             x = ax + .16; z = zw + .14; put(F, box((x, 0, z), (.205, .125, .125), bevel=.02), 'cast'); [put(F, box((x - .18 + .072 * k, 0, z + .10), (.006, .13, .035)), 'cast') for k in range(6)]
             for s in (1, -1):
                 put(F, box((x - .012 * s, .235 * s, z - .005), (.185, .105, .080), bevel=.015), 'cast'); put(F, box((x - .012 * s, .360 * s, z - .008), (.180, .030, .074), bevel=.02), 'black'); [put(F, _turn([(.010, 0), (.010, .014), (0, .014)], (x - .012 * s + a, .390 * s, z + b), (0, s, 0), 6), 'zinc') for a in (-.16, 0, .16) for b in (-.05, .045)]

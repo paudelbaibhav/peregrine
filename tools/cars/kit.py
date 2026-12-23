@@ -37,7 +37,7 @@ GAP = .0045
 class Cut:
     """A skin cut into named pieces (left half)."""
     def __init__(s, cell=.026, deg=8):
-        import hashlib, pickle, tempfile; key = hashlib.md5((repr((cell, deg)) + open(B.__file__).read() + open(__file__).read().split('class Cut')[1].split('def __getitem__')[0]).encode()).hexdigest(); store = os.path.join(tempfile.gettempdir(), f'cut_{key}.pkl')       # (kept for the next run while the body stays as it is)
+        import hashlib, pickle, tempfile; key = hashlib.md5((repr((cell, deg)) + getattr(B, "HASH", "") + open(B.__file__).read() + open(__file__).read().split('class Cut')[1].split('def __getitem__')[0]).encode()).hexdigest(); store = os.path.join(tempfile.gettempdir(), f'cut_{key}.pkl')       # (kept for the next run while the body stays as it is)
         if os.path.exists(store): s.tag, s.m = pickle.load(open(store, 'rb')); return
         F = B.skin; s.tag = {'BODY': 1, 'SEAM': 91}; m = s.m = nets(F, *B.BOX, cell, half=True); refine(m, F, deg=deg, tiny=.007, rounds=3)
         for C, levels, where in B.LINES:
