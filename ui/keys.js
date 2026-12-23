@@ -28,7 +28,7 @@ export const LIST = [
   ]],
   ['The game', [
     ['Pause and settings', 'Esc', 'menu button'],
-    ['Timed lap, start and end', 'Enter', ''],
+    ['Timed lap, start and end', 'Esc, then Timed lap', 'menu button, then Timed lap'],
     ['Full screen', 'F', ''],
     ['Sound off or on, quieter, louder', 'U, −, =', ''],
     ['Frame rate and driving details', '0', ''],

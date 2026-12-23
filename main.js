@@ -73,7 +73,7 @@ import { fromKeys, together, createPad, createRumble, rumbleOf, IDLE, DRIVE_KEYS
 import { createMenu } from './ui/menu.js';
 import { createOrbit, turnOrbit, orbitView, ORBIT } from './ui/orbit.js';
 import { createDash } from './ui/dash.js';
-import { createLapHud, lapWords } from './ui/racehud.js';
+import { createLapHud, lapWords, RESULT_FOR } from './ui/racehud.js';
 import { createGarage, loadSetups, figures, figureLines } from './ui/garage.js';
 import { applySetup } from './setup.js';
 import { keepPick } from './pick.js';
@@ -349,10 +349,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') pressedOnce.dsc = true;
   if (e.code === 'KeyF') toggleGameMode();
   if (e.code === 'KeyO') { const n = nextQuality(QNAME); postNote.text = `quality: ${n} (reloading)`; postNote.t = 3; setTimeout(() => location.reload(), 700); }
-  if (e.code === 'KeyL' && bench) bench.toggle();     // the benchmark lap (bench.js)
+  if (e.code === 'KeyL' && bench) { cancelLaps(laps); lapResult = null; bench.toggle(); }     // the benchmark lap (bench.js)
   if (e.code === 'KeyN' && miniMap) miniMap.toggle();
   if (e.code === 'KeyV') { postNote.text = cams.next(); postNote.t = 2; }          // the next camera view (cameras.js)
-  if (e.code === 'Enter' || e.code === 'NumpadEnter') pressedOnce.lapMode = true;   // time lap mode on / off (laps.js)
   if (e.code === 'KeyB' && post) { setBlurMode({ long: 'short', short: 'off', off: 'long' }[POST.blur.mode]); postNote.text = `motion blur ${POST.blur.mode}`; postNote.t = 2; }
   if (e.code === 'KeyK' && post) { POST.taa.on = !POST.taa.on; post.cut(); postNote.text = `smoothing (anti-aliasing) ${POST.taa.on ? 'on' : 'off'}`; postNote.t = 2; }
   if (e.code === 'KeyH' && post) { POST.shafts.on = !POST.shafts.on; postNote.text = `light shafts ${POST.shafts.on ? 'on' : 'off'}`; postNote.t = 2; }
@@ -410,7 +409,7 @@ if (VIEW && params.get('look')) { const [lx, ly] = params.get('look').split(',')
 // 20 m behind the start/finish line (or, for a snapshot, at the view's spot on the lap)
 const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FINISH_AT - VIEW.carS) : placeOnGrid(track, car, 20);
 capture(car, pose); capture(car, poseA);
-// ---------- time lap mode (laps.js): Enter takes the car to the start line and starts the clock; Enter again ends it
+// ---------- time lap mode (laps.js): 'Timed lap' in the pause menu takes the car to the start line and starts the clock; the same row ends it
 const laps = createLaps(track.length, START_FINISH_AT);
 const BEST_KEY = `peregrine.bestLap.${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}`;
 try { unpackBest(laps, localStorage.getItem(BEST_KEY)); } catch (e) { /* storage blocked */ }
@@ -663,7 +662,7 @@ function resetHere() {
 
 // ---------- time lap mode: on = the car to the start line, stopped, facing along the track, clock running ----------
 function toggleLapMode() {
-  lapResult = null; if (laps.mode) { cancelLaps(laps); postNote.text = 'Timed lap ended'; postNote.t = 2; return; }
+  if (bench && bench.on) bench.toggle(); lapResult = null; if (laps.mode) { cancelLaps(laps); postNote.text = 'Timed lap ended'; postNote.t = 2; return; }
   const keep = { mode: car.mode, dscOff: car.dscOff };
   Object.assign(car, createCar(SPEC), keep);
   Object.assign(trackState, placeOnGrid(track, car, 0));        // on the line itself
@@ -672,15 +671,17 @@ function toggleLapMode() {
   crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false;
   startLaps(laps); lapGo = 0;
 }
-function lapDone() {           // the run ends; Enter for another
-  lapResult = laps.result; lapResult.show = 14;
+function lapDone() {           // the run ends; the menu starts another
+  lapResult = laps.result; lapResult.show = RESULT_FOR;
   if (laps.newBest) try { localStorage.setItem(BEST_KEY, packBest(laps)); } catch (e) { /* storage blocked */ }
 }
+let lapSeen = 0;
 function lapHud(dt, quiet) {
-  lapGo -= dt; if (lapResult && (lapResult.show -= dt) < 0) lapResult = null;
+  const t = performance.now(), real = quiet ? 0 : Math.min(1, (t - lapSeen) / 1000); lapSeen = t;      // (the player's own seconds: a frame counts for 0.1 s at most, so on a slow computer the result stood far too long)
+  lapGo -= dt; if (lapResult && (lapResult.show -= real) < 0) lapResult = null;
   if (laps.running) laps.top = Math.max(laps.top, Math.abs(car.vx));
   const wrong = laps.running && stepWrongWay(wrongWay, trackState.loc, car, dt);
-  lapPaint(quiet ? '' : lapWords(laps, { go: lapGo, wrong, result: lapResult }));
+  lapPaint(quiet || (bench && bench.on) ? '' : lapWords(laps, { go: lapGo, wrong, result: lapResult }));
 }
 
 // ---------- visual effects, once a frame (from the drawn car, so they sit where the car is drawn) ----------

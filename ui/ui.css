@@ -63,4 +63,4 @@ dl { margin: 18px 0 0 15px; max-width: 400px; } dl div { display: flex; justify-
 #laps .result .head { font-size: 18px; font-weight: 600; color: var(--gold); }
 #laps .result .row { margin-bottom: 10px; font-size: 15px; }
 #laps .part { display: flex; padding: 5px 0; border-top: 1px solid var(--line); font-size: 16px; text-align: right; } #laps .part > :first-child { flex: 1; text-align: left; color: var(--soft); } #laps .part b { width: 96px; } #laps .part > :last-child { width: 78px; }
-#laps .again { margin-top: 10px; font-size: 14px; color: var(--soft); }
+#laps .best { font-size: 16px; font-weight: 500; } #laps .best b { margin-left: 8px; }

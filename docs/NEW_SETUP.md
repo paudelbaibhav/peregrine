@@ -33,7 +33,7 @@ export default {
 ## 3. Drive it and measure it
 - `http://localhost:8000/?setup=<id>`, against the stock car on the same corners.
 - `node test/template.mjs`: it must stay inside the limits and still drive. It prints 0 to 100 and top speed beside stock.
-- A timed lap each way (Enter). Best laps are kept apart for each setup.
+- A timed lap each way (Esc, Timed lap). Best laps are kept apart for each setup.
 - Then the awkward things: a full stop from top speed, a kerb in mid corner, gravel, lifting off in a fast bend, the ford.
 
 ## 4. Finished

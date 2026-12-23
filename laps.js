@@ -42,7 +42,7 @@ export function stepLaps(lp, s, dt) {
     const trace = [...lp.trace, time];
     lp.result = { time, best: lp.best, delta: lp.best == null ? null : time - lp.best, top: lp.top, sectors: trace.length === LAPS.marks ? sectorTimes(trace) : [], was: lp.bestTrace ? sectorTimes(lp.bestTrace) : null };
     if (lp.newBest) { lp.best = time; lp.bestTrace = trace.length === LAPS.marks ? trace : null; }
-    lp.mode = false; lp.running = false; lp.t = 0;             // one lap is one run: Enter for another
+    lp.mode = false; lp.running = false; lp.t = 0;             // one lap is one run: the menu starts another
     return 'lap';
   }
   // A clock that runs keeps running (Dec 22): the car stands on a slight uphill and rolls back a hair after GO, and crossing the
@@ -50,7 +50,7 @@ export function stepLaps(lp, s, dt) {
   if (!lp.running) { lp.running = true; lp.t = 0; lp.next = 0; lp.trace = []; lp.top = 0; }  // (no countdown before it: the lap starts at the line)
   return null;
 }
-// Enter while in time lap mode: the mode ends (the running lap is dropped; best and last stay)
+// 'End the timed lap': the mode ends (the running lap is dropped; best and last stay)
 export function cancelLaps(lp) { lp.countdown = 0; lp.mode = false; lp.running = false; lp.t = 0; lp.next = 0; lp.u = null; }
 
 // ---------- against the best lap
@@ -86,7 +86,7 @@ export function fmtLap(t) {
   const m = Math.floor(t / 60), s = t - m * 60;
   return `${m}:${s < 10 ? '0' : ''}${s.toFixed(3)}`;
 }
-// Enter: a standing start at the line: 3, 2, 1 with the car held, then the clock starts on GO
+// 'Timed lap': a standing start at the line: 3, 2, 1 with the car held, then the clock starts on GO
 export function startLaps(lp) { lp.mode = true; lp.running = false; lp.t = 0; lp.next = 0; lp.u = 0; lp.countdown = LAPS.countdown; lp.trace = []; lp.top = 0; lp.result = null; }
 // true while the car must stay still (the countdown)
 export const holding = (lp) => lp.mode && lp.countdown > 0;

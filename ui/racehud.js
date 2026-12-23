@@ -1,6 +1,7 @@
 // The timed lap on the screen: the clock, the gap to the best lap, each part of the lap as it ends, the wrong-way sign and the
-// result. All words come from laps.js' numbers; this only sets them out, and writes to the page only when a word changed.
+// result, which goes away by itself (RESULT_FOR) and leaves the best lap standing. All words come from laps.js' numbers; this only sets them out, and writes to the page only when a word changed.
 import { fmtLap, fmtGap, gapNow, sectorDone, holding } from '../laps.js';
+export const RESULT_FOR = 5;      // s the result of a lap stays up
 const gap = (g) => (g == null ? '' : `<span class="${g < 0 ? 'ahead' : 'behind'}">${fmtGap(g)}</span>`);
 
 export function lapWords(laps, { go = 0, wrong = false, result = null } = {}) {
@@ -13,8 +14,8 @@ export function lapWords(laps, { go = 0, wrong = false, result = null } = {}) {
   if (result) return `<div class="result"><div class="head">${result.delta == null ? 'First lap done' : result.delta < 0 ? 'New best lap' : 'Lap done'}</div><div class="cur">${fmtLap(result.time)}</div>`
     + (result.delta == null ? '' : `<div class="row">${gap(result.delta)} to your best, ${fmtLap(result.best)}</div>`)
     + result.sectors.map((t, i) => `<div class="part"><span>Part ${i + 1}</span><b>${fmtLap(t)}</b>${gap(result.was ? t - result.was[i] : null) || '<span></span>'}</div>`).join('')
-    + `<div class="part"><span>Top speed</span><b>${Math.round(result.top * 3.6)} km/h</b><span></span></div><div class="again">Enter for another lap</div></div>`;
-  return '';
+    + `<div class="part"><span>Top speed</span><b>${Math.round(result.top * 3.6)} km/h</b><span></span></div></div>`;
+  return laps.best != null ? `<div class="best">Best<b>${fmtLap(laps.best)}</b></div>` : '';                 // driving freely: the best lap, and nothing else
 }
 export function createLapHud(el) {
   let last = null;

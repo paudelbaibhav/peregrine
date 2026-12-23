@@ -319,7 +319,7 @@ car's spin on every knock (not physics) is gone. Case 63 (walls hold) and 81 (a 
 315. **Scraping a wall at full throttle never beats the open road** (his case: 120 km/h at 8 deg, then flat out along the wall): the hit costs speed, friction takes 0.5 x how hard the car presses (crash models use 0.15, steel on steel 0.42-0.57), so a light scrape costs little, as in real life (his call Dec 20: keep real friction)
 316. **Up on two wheels: less grip**: the two tyres still down carry the whole car, twice their load, so they grip less by the tyres' own load sensitivity
 317. **The ghost after R is see-through** (pulsing between a quarter and half seen), not switched on and off (drawn only, main.js)
-318. **Put on the start line after a roll**: Enter for a timed lap (or the benchmark) stands the car on its wheels, and it drives off; the clock runs from GO and never starts again in a run, so a wait, a roll back or a run-up counts (test/crash.mjs, test/laps.mjs)
+318. **Put on the start line after a roll**: a timed lap from the menu (or the benchmark) stands the car on its wheels, and it drives off; the clock runs from GO and never starts again in a run, so a wait, a roll back or a run-up counts (test/crash.mjs, test/laps.mjs)
 
 ## The land is the edge: boundaries and driving on the real land (test/edges.mjs), Dec 21 2026 (numbered from 330)
 

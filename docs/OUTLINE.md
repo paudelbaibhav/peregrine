@@ -57,7 +57,7 @@ everything up to the combined crash and effects build).
 - Since Dec 22 a round meter in the corner (none in first person, where the car's own are), the mini map (N), curve signs; the frame rate and what the car is doing in words only on 0.
 - Start screen (any key drives), pause and settings on Esc, everything remembered, a controller with shaking, the arrows as well as W A S D (`ui/`).
 ### Timed lap
-- Enter starts it, 3-2-1 countdown, the gap to the best lap while driving, a time for each third, a result, a wrong-way sign.
+- 'Timed lap' in the Esc menu starts it, 3-2-1 countdown, the gap to the best lap while driving, a time for each third, a result for 5 seconds, then only the best lap, a wrong-way sign.
 
 ### Sound
 - Made while you drive, no recordings: the Sabre's engine from its own firing, five grounds, sliding, crashes by what is hit, river, wind,

@@ -53,7 +53,7 @@ The owner named the assistant this was built with "Martha". If he calls you Mart
   CI (`.github/workflows/physics.yml`) runs both on every push.
 - Run the game: `python -m http.server 8000` in the repo folder, then open http://localhost:8000.
 - Keys: W/S throttle and brake, A/D steer, Space handbrake, Q/E gears, Left Shift clutch, M gearbox mode, T stability
-  control, N mini map, V first person, R reset, Enter timed lap, G colour look, B motion blur, C camera lens, H light shafts,
+  control, N mini map, V first person, R reset, Esc the menu (timed lap there), G colour look, B motion blur, C camera lens, H light shafts,
   K smoothing, O quality, F full screen and keys held by the game, L benchmark lap.
 
 ## Setup facts

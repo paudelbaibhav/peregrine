@@ -200,7 +200,7 @@ check('Restitution follows the crash tests', Math.abs(restitution(5) - 0.45) < 1
     `most sideways grip in a hard turn at 60 km/h: ${up.toFixed(2)} g on four wheels, ${tipped.toFixed(2)} g tipped up on two (load sensitivity ${spec.loadSensitivity ?? 0.1})`);
 }
 
-// 318. put on the grid (Enter for a timed lap, the benchmark) after a roll: on its wheels and able to drive off
+// 318. put on the grid (a timed lap, the benchmark) after a roll: on its wheels and able to drive off
 {
   const car = createCar(spec), st = placeOnGrid(track, car, 20); car.tip = { ...createTip(), phi: Math.PI, onBody: true }; car.ghost = 100;
   Object.assign(car, createCar(spec)); Object.assign(st, placeOnGrid(track, car, 0));
