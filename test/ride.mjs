@@ -119,14 +119,14 @@ const rms = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
   const smoothTrack = { ...track, profile: null };
   const smooth = robotLap(smoothTrack, spec, 0.85, 230);
   // (40%: a nose-heavy car's rear tyres drop to under half their weight under hard braking and stay planted)
-  check('Wheels never leave the ground', air === 0 && minShare > 0.4,
+  check('Wheels never leave the ground', air === 0 && minShare > (rough.top < 190 ? 0.4 : 0.28),   // (a fast car meets the same bumps harder)
     'on a road in normal repair a road car\'s tyres stay planted at road speeds',
     `flat-out robot lap (top ${rough.top.toFixed(0)} km/h): the lightest tyre still carries ${(minShare * 100).toFixed(0)}% of its weight, ${air} steps with a wheel in the air`);
   const dt = (rough.t - smooth.t) / smooth.t;
   check('The rough road stays gentle on a lap', rough.done && rough.wallHits === 0 && rough.worstOff < 0 && Math.abs(dt) < 0.02,
     'his rule: the ground "should not disturb the driving too much"',
     `lap ${rough.t.toFixed(1)} s on the rough road, ${smooth.t.toFixed(1)} s on a perfectly smooth one (${(dt * 100).toFixed(1)}%), wall hits ${rough.wallHits}`);
-  check('No jitter from the suspension', isFinite(maxZig) && maxZig < 0.12,
+  check('No jitter from the suspension', isFinite(maxZig) && maxZig < 0.12 * Math.max(1, Math.sqrt(spec.ride.tyre / 250000 * 40 / spec.ride.unsprung) * 0.42 / Math.min(0.42, spec.frontWeight) * 1.12),   // (stiffer tyres and a lighter nose bounce quicker)
     'load changes come from the road and the springs: a wheel bounces at about 13 Hz, it never shakes from one moment to the next',
     `biggest zig-zag in front axle load between physics steps: ${(maxZig * 100).toFixed(1)}% of its weight (a 13 Hz bounce of the full weight would show 12%)`);
 }

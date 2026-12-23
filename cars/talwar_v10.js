@@ -1,0 +1,95 @@
+// The Talwar V10: mid-engined, all-wheel-drive V10 supercar. Internal note only: its driving numbers come from one real car, the Lamborghini Huracan LP 610-4 (2014 to 2019).
+// The name, the body and the cabin are the game's own; a real maker's name or badge is nowhere in it.
+// Sources (read 2026-12-23):
+//   [pack]  maker's press pack, in full on pistonheads.com/news/general-pistonheads/lamborghini-huracan--full-press-pack/29540
+//   [ency]  encycarpedia.com/lamborghini/14-huracan-lp610-4-coupe
+//   [fl]    fastestlaps.com/models/lamborghini-huracan-lp-610-4 (collected tests)
+//   [wiki]  en.wikipedia.org/wiki/Lamborghini_Huracan (kerb weight, Cd, firing order, tests)
+//   [az]    autozeitung.de comparison, 2014 (torque split, steering)
+//   [audi]  Audi R8 V10 data sheet (its sister car, the same engine and gearbox), audi-mediacenter.com, 2015
+//   [ams]   auto motor und sport data page of the Huracan STO (second final drive 3.94)
+//   [estimate] not published; what is usual for a car of this kind, by the same rules for every car (docs/CARS.md)
+//   [tuned]    set so the simulation gives a published result, which is named beside it
+
+export const TALWAR_V10 = {
+  name: 'Talwar V10',
+
+  // ---- body ----
+  mass: 1628,               // kg. 1,553 kg with fluids [wiki] + 75 kg driver
+  wheelbase: 2.62,          // m [pack]
+  frontWeight: 0.42,        // 42:58 [pack]
+  cgHeight: 0.45,           // m [estimate]
+  yawInertiaFactor: 0.92,   // [estimate: the engine sits in the middle]
+  height: 1.165,            // m [pack]
+  clearance: 0.125,         // m [estimate]
+  track: 1.644,             // m: 1,668 front, 1,620 rear [pack]
+  bodyHalf: { length: 2.23, width: 0.962, centre: 0 },  // half of 4459 x 1924 mm [pack]: what hits walls and trees
+
+  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, damped to a third ----
+  ride: { unsprung: 45, springF: 32000, springR: 56000, damperF: 2000, damperR: 3100, tyre: 280000, tyreDamp: 100, pitchInertia: 2640, rollInertia: 580 },
+
+  // ---- engine: 5.2 litres ----
+  idleRpm: 900,             // [estimate]
+  redline: 8500,            // power peaks at 8,250 [pack]; the limiter a little above [estimate]
+  // Full-throttle torque (rpm, Nm). Published: 560 Nm at 6,500 and 610 PS (449 kW) at 8,250 = 520 Nm [pack]; the maker says three quarters of the torque
+  // from 1,000 rpm on. The rest of the shape [estimate].
+  torqueCurve: [
+    [900, 250], [2000, 380], [3000, 425], [4000, 470], [5000, 510], [6000, 550], [6500, 560],
+    [7500, 545], [8250, 520], [8500, 500],
+  ],
+  engineBrakeNm: 73,        // [estimate: by its size]
+  drivetrainEfficiency: 0.86,  // [tuned: 0-100 3.1 s]
+
+  // ---- gearbox: 7 gears, two clutches ----
+  // Its ratios: 3.133, 2.588, 1.880, 1.244, 0.979, 0.976, 0.841 [audi]. The box has two final drives, 4.89 for 1, 4, 5 and R, 3.94 for the others [ams,
+  // audi]: here each ratio is brought to the 3.94, so 1, 4 and 5 read higher than on the sheet. With them 325 km/h falls at 8,250 rpm, as published.
+  gears: [3.893, 2.588, 1.88, 1.546, 1.217, 0.976, 0.841],
+  reverse: 3.289,           // 2.647 x 4.89 / 3.94 [audi]
+  finalDrive: 3.938,        // [ams]
+  shiftTime: 0.06,          // s [estimate]
+  clutchMaxNm: 810,         // about 1.45 x the engine's peak [estimate]
+  clutchReleaseTime: 0.5,
+  engineInertia: 0.2,       // kg m^2 [estimate: by its size]
+  stallRpm: 450,
+  idleControlNm: 83,        // [estimate]
+
+  // ---- all-wheel drive ----
+  drive: 'awd',
+  frontDriveShare: 0.3,     // 30:70 as it rolls, up to half to the front when the rear lets go [pack]
+  viscousTransfer: 0.75,    // the share of one axle's extra push that its centre clutch passes to the other [estimate]
+  axleDiffs: 'locked',      // limited-slip differentials: the inside wheel can't spin away alone
+
+  // ---- tyres: 245/30 R20 front, 305/30 R20 rear [pack] ----
+  wheelRadius: 0.346,       // m, the driven wheels', from the size
+  tyreWidth: 0.275,         // m, the middle of the two
+  gripStatic: 1.03,         // [tuned: 1.02 g on the circle]
+  gripSliding: 0.89,        // [estimate]
+  longGripFactor: 1.17,     // [tuned: 100-0 in 31.9 m]
+  peakSlipDeg: 6,           // [estimate]
+  loadSensitivity: 0.10,
+
+  // ---- brakes: 380 mm front, 356 mm rear, carbon ceramic [pack] ----
+  brakeMaxG: 1.45,          // [estimate]; the tyres give up first
+  brakeFront: 0.59,         // [estimate: what the front axle carries under full braking]
+  stabilityControl: true,   // T switches it off
+  stabilityMinKmh: 10,
+
+  // ---- air and road ----
+  dragArea: 0.82,           // m^2: Cd 0.39 [wiki] x about 1.97 m2 [estimate: 0.86 x width x height] = 0.77; [tuned: 325 km/h]
+  rollingResist: 0.013,
+
+  // ---- steering ----
+  maxSteerDeg: 27,          // from its turning circle, 11.5 m [pack], and the wheelbase
+  steerGripMargin: 1.3,     // keyboard aid, the same for every car
+  steerTimeToLock: 0.22,
+
+  // ---- sound (sound/engine.js builds the voice from these; every number [estimate]) ----
+  // A 90 degree V10 whose pistons share crank pins two by two: it fires 90, then 54 degrees apart, and that limp is its voice. No turbo, short pipes.
+  sound: {
+    cylinders: [{ at: 0, pipe: 0.62 }, { at: 90, pipe: 0.66 }, { at: 144, pipe: 0.62 }, { at: 234, pipe: 0.66 }, { at: 288, pipe: 0.62 }, { at: 378, pipe: 0.66 }, { at: 432, pipe: 0.62 }, { at: 522, pipe: 0.66 }, { at: 576, pipe: 0.62 }, { at: 666, pipe: 0.66 }],
+    uneven: 0.06, jitter: 0.04, pipe: 2.3, tail: [0.17, 0.24, 0.31, 0.4], muffle: 0.3, cutoff: 4300, turbo: null, pops: 0.45, airbox: [[140, 1.8, 0.8], [330, 1.7, 1], [690, 1.5, 0.9], [1250, 1.4, 0.6]],
+  },
+
+  // What the real one did, for test/check.mjs: 0-100 3.1 s, 100-0 31.9 m [wiki, ency]; 1.02 g [fl]; 325 km/h [pack].
+  published: { zeroTo100s: 3.1, brake100m: 31.9, skidpadG: [1.02, 1.02], topSpeedKmh: 325 },
+};

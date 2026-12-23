@@ -1,0 +1,84 @@
+// The Claymore V12: 1990s mid-engined V12 with the driver in the middle. Internal note only: its driving numbers come from one real car, the McLaren F1 (1994).
+// The name, the body and the cabin are the game's own; a real maker's name or badge is nowhere in it.
+// Sources (read 2026-12-23):
+//   [wiki]  en.wikipedia.org/wiki/McLaren_F1
+//   [gt]    F1 GT road car specification (allcarcentral.com)
+//   [ac]    Autocar road test, May 1994, autocar.co.uk/node/58215
+//   [estimate] not published; what is usual for a car of this kind, by the same rules for every car (docs/CARS.md)
+//   [tuned]    set so the simulation gives a published result, which is named beside it
+
+export const CLAYMORE_V12 = {
+  name: 'Claymore V12',
+
+  // ---- body ----
+  mass: 1215,               // kg. 1,140 kg dry [wiki] + 75 kg driver and little fuel, as it was tested; full of fluids it is 1,260 without the driver
+  wheelbase: 2.718,         // m [wiki]
+  frontWeight: 0.42,        // 42:58 [wiki]
+  cgHeight: 0.45,           // m [estimate]
+  yawInertiaFactor: 0.92,   // [estimate: the engine sits in the middle]
+  height: 1.14,             // m [wiki]
+  clearance: 0.12,          // m [estimate]
+  track: 1.52,              // m: 1,568 front, 1,472 rear (road car) [estimate: the GT's wider ones are 1,620 and 1,582, gt]
+  bodyHalf: { length: 2.144, width: 0.91, centre: 0 },  // half of 4287 x 1820 mm [wiki]: what hits walls and trees
+
+  // ---- suspension (ride.js): all [estimate], the body at 1.65 times a second in front and a little more behind, softer for its age, damped to a third ----
+  ride: { unsprung: 38, springF: 18000, springR: 32000, damperF: 1300, damperR: 2000, tyre: 230000, tyreDamp: 100, pitchInertia: 2120, rollInertia: 370 },
+
+  // ---- engine: 6.1 litres ----
+  idleRpm: 850,             // [estimate]
+  redline: 7500,            // [wiki]
+  // Full-throttle torque (rpm, Nm). Published: 650 Nm at 5,600 and 461 kW at 7,400 = 595 Nm [wiki]; the rest [estimate].
+  torqueCurve: [
+    [850, 350], [1500, 480], [2500, 560], [4000, 625], [5600, 650], [6500, 628], [7000, 610],
+    [7400, 595], [7500, 588],
+  ],
+  engineBrakeNm: 85,        // [estimate: by its size]
+  drivetrainEfficiency: 0.87,  // [estimate: rear drive]
+
+  // ---- gearbox: 6 gears by hand ----
+  // Its ratios: [wiki, gt].
+  gears: [3.23, 2.19, 1.71, 1.39, 1.16, 0.93],
+  reverse: 3.02,            // [estimate]
+  finalDrive: 2.922,        // 2.37 [wiki, gt], times a gear between engine and gearbox, 1.233 [worked out: with it the published 372 km/h falls at the 7,500 rpm limiter]
+  shiftTime: 0.25,          // s [estimate]
+  clutchMaxNm: 940,         // about 1.45 x the engine's peak [estimate]
+  clutchReleaseTime: 0.5,
+  engineInertia: 0.22,      // kg m^2 [estimate: by its size]
+  stallRpm: 450,
+  idleControlNm: 98,        // [estimate]
+
+  // ---- tyres: 235/45 R17 front, 315/45 R17 rear [wiki] ----
+  wheelRadius: 0.358,       // m, the driven wheels', from the size
+  tyreWidth: 0.275,         // m, the middle of the two
+  gripStatic: 1,            // [estimate: its tyres and its age]
+  gripSliding: 0.88,        // [estimate]
+  longGripFactor: 1.08,     // [estimate]
+  driveGripFactor: 1.26,    // how much harder than it corners a tyre may push off [tuned: 0-160 6.3 s]
+  peakSlipDeg: 7.5,         // [estimate]
+  loadSensitivity: 0.10,
+
+  // ---- brakes: 332 mm front, 305 mm rear, no servo [wiki] ----
+  brakeMaxG: 1.25,          // [estimate]; the tyres give up first
+  brakeFront: 0.58,         // [estimate: what the front axle carries under full braking]
+  stabilityControl: true,   // the real one has none; the game gives it to every car, and T switches it off
+  stabilityMinKmh: 10,
+
+  // ---- air and road ----
+  dragArea: 0.57,           // m^2: Cd 0.32 x 1.79 m2 = 0.57 [wiki]
+  rollingResist: 0.013,
+
+  // ---- steering ----
+  maxSteerDeg: 25,          // from its turning circle, 13 m [wiki, gt], and the wheelbase
+  steerGripMargin: 1.3,     // keyboard aid, the same for every car
+  steerTimeToLock: 0.22,
+
+  // ---- sound (sound/engine.js builds the voice from these; every number [estimate]) ----
+  // A V12 that draws its air through a scoop over your head: the intake is as loud as the pipes.
+  sound: {
+    cylinders: [{ at: 0, pipe: 0.56 }, { at: 60, pipe: 0.6 }, { at: 120, pipe: 0.56 }, { at: 180, pipe: 0.6 }, { at: 240, pipe: 0.56 }, { at: 300, pipe: 0.6 }, { at: 360, pipe: 0.56 }, { at: 420, pipe: 0.6 }, { at: 480, pipe: 0.56 }, { at: 540, pipe: 0.6 }, { at: 600, pipe: 0.56 }, { at: 660, pipe: 0.6 }],
+    uneven: 0.05, jitter: 0.04, pipe: 2.2, tail: [0.18, 0.25, 0.33, 0.43], muffle: 0.28, cutoff: 3900, turbo: null, pops: 0.3, airbox: [[110, 2, 1.2], [240, 1.9, 1.2], [520, 1.6, 1], [980, 1.5, 0.7]],
+  },
+
+  // What the real one did, for test/check.mjs: 0-100 mph 6.3 s [ac]; 372 km/h on its limiter, 386 with the limiter raised for the record [wiki].
+  published: { zeroTo160s: 6.3, topSpeedKmh: 372 },
+};

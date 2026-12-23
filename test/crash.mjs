@@ -94,16 +94,17 @@ const CITY = 3795, RAIL = 3030, RIVER = 1250;
   check('Hard cornering never tips it over', tipAt(1.2) === 0 && tipAt(ssf + 0.05) > 0.1,
     `SSF ${ssf.toFixed(2)} g: at 1.2 g sideways (more than its tyres give) the wheels stay down; at ${(ssf + 0.05).toFixed(2)} g it would tip`);
 }
-// 306. tripped rollover: sliding sideways into the river's low barrier
+// 306. tripped rollover: sliding sideways into the river's low barrier (a low, wide car takes more speed to go over than a saloon)
+let over = 60; while (over < 140) { const { car, st } = sliding(RIVER, over); if (crash(car, st, 4).maxRoll > Math.PI / 2) break; over += 10; }
 {
   const roll = (v) => { const { car, st } = sliding(RIVER, v); return crash(car, st, 4).maxRoll * 57.3; };
-  const slow = roll(25), fast = roll(60);
-  check('Sliding sideways into the low river barrier: slow lifts two wheels, fast rolls it over', slow > 5 && slow < 56 && fast > 90,
-    `25 km/h: rolls ${slow.toFixed(0)} deg and lands back; 60 km/h: rolls ${fast.toFixed(0)} deg (tipping point ${(Math.atan2(spec.track / 2, spec.cgHeight) * 57.3).toFixed(0)} deg)`);
+  const slow = roll(25), fast = roll(over);
+  check('Sliding sideways into the low river barrier: slow lifts two wheels, fast rolls it over', slow > 2.5 && slow < 56 && fast > 90 && over <= 130,
+    `25 km/h: rolls ${slow.toFixed(0)} deg and lands back; ${over} km/h: rolls ${fast.toFixed(0)} deg (tipping point ${(Math.atan2(spec.track / 2, spec.cgHeight) * 57.3).toFixed(0)} deg)`);
 }
 // 307. upside down: slides to a stop, the wheels do nothing
 {
-  const { car, st } = sliding(RIVER, 70);
+  const { car, st } = sliding(RIVER, over + 10);
   crash(car, st, 4);
   const onRoof = Math.abs(car.tip.phi) > 2.5, x0 = car.x, y0 = car.y;
   crash(car, st, 2, { throttle: 1, brake: 0, steer: 1, handbrake: false });

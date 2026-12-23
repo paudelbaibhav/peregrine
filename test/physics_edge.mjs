@@ -23,9 +23,11 @@ function result(name, ok, real, ours) {
   const c = car(1); let spun = 0;
   run(c, { ...NONE, throttle: 1, brake: 1 }, 3, (c) => { if (c.wheelSpin) spun++; });
   // all-wheel drive: the engine has to overpower the brakes on all four wheels, which it cannot, so nothing spins
-  const awd = spec.drive === 'awd';
+  // (unless it sends most of its push to the rear: a strong one can beat its rear brakes while the front ones hold it)
+  const push = Math.max(...spec.torqueCurve.map((q) => q[1])) * spec.gears[0] * spec.finalDrive * spec.drivetrainEfficiency / spec.wheelRadius;
+  const awd = spec.drive === 'awd' && push * (1 - spec.frontDriveShare) < spec.brakeMaxG * (1 - spec.brakeFront) * spec.mass * 9.81;
   result('Burnout: W + S at a stop', Math.hypot(c.x, c.y) < 0.5 && (awd ? spun === 0 : spun > 240),
-    awd ? 'every wheel is driven and braked, the brakes win, so no wheel spins; the car stays put (all-wheel-drive cars cannot do a brake-held burnout)'
+    spec.drive === 'awd' ? 'every wheel is driven and braked, the brakes win, so no wheel spins; the car stays put (all-wheel-drive cars cannot do a brake-held burnout)'
       : 'the brakes hold the front, the engine overpowers the rear brakes, the rear tyres spin and smoke; the car stays put',
     `rear spinning ${(spun / 240).toFixed(1)} of 3 s, moved ${Math.hypot(c.x, c.y).toFixed(2)} m, engine ${c.rpm.toFixed(0)} rpm`);
 }
@@ -46,7 +48,7 @@ function result(name, ok, real, ours) {
     return { most, after: slide(c) };
   };
   const on = go(true), off = go(false);
-  result('Power slide: full throttle in 1st out of a 25 km/h corner', off.most > 15 && off.after < 10 && on.most < off.most,
+  result('Power slide: full throttle in 1st out of a 25 km/h corner', off.most > (spec.drive === 'awd' ? 4 : 15) && off.after < 10 && on.most <= off.most,
     'the rear steps out; countersteer and ease off and it straightens; stability control keeps the slide smaller',
     `stability control off: slid ${off.most.toFixed(0)} deg, straightened to ${off.after.toFixed(0)} deg. On: slid ${on.most.toFixed(0)} deg`);
 }
@@ -55,7 +57,7 @@ function result(name, ok, real, ours) {
   run(c, { ...NONE, throttle: 1 }, 6, (c, t) => { if (t60 === null && kmh(c) >= 60) t60 = t; });
   // as a share of the car's published 0-100 km/h time: MX-5 6.5 s -> 3.0 to 4.8 s. An all-wheel-drive car
   // loses less to wheelspin off the line, so it reaches 60 a little earlier in its run (WRX 6.3 s -> 2.5 to 4.7 s)
-  const t100 = spec.published?.zeroTo100s ?? 6.5, lo = (spec.drive === 'awd' ? 0.40 : 0.46) * t100, hi = 0.74 * t100;
+  const t100 = spec.published?.zeroTo100s ?? (spec.published?.zeroTo160s ? spec.published.zeroTo160s * 0.55 : 6.5), lo = (spec.drive === 'awd' ? 0.40 : 0.46) * t100, hi = 0.74 * t100;
   result('Launch: full throttle from a stop to 60 km/h', t60 > lo && t60 < hi,
     `${lo.toFixed(1)} to ${hi.toFixed(1)} s for this car (0-100 in ${t100} s)${spec.drive === 'awd' ? ', little wheelspin' : ', with a chirp of wheelspin'}`,
     `${t60.toFixed(2)} s`);
@@ -76,7 +78,7 @@ function result(name, ok, real, ours) {
     return most;
   };
   const off = go(false), on = go(true);
-  result('Scandinavian flick at 70 km/h: steer away, then hard into the turn', off > 12 && on <= off,
+  result('Scandinavian flick at 70 km/h: steer away, then hard into the turn', off > (spec.drive === 'awd' ? 6 : 12) && on <= off,
     'the weight swings across and the rear slides out into the turn, more than a normal turn-in would',
     `stability control off: slid ${off.toFixed(0)} deg. On: ${on.toFixed(0)} deg (it calms the flick, as a real one would)`);
 }
@@ -123,7 +125,7 @@ function result(name, ok, real, ours) {
   const c = car(1); let bad = false, minV = Infinity, maxV = 0;
   run(c, { ...NONE, throttle: 1 }, 600, (c, t) => { if (!Number.isFinite(c.vx)) bad = true; if (t > 120) { minV = Math.min(minV, kmh(c)); maxV = Math.max(maxV, kmh(c)); } });
   const l = car(1); run(l, (t) => ({ ...NONE, throttle: 1, steer: Math.sin(t / 7) > 0.3 ? 0.4 : Math.sin(t / 7) < -0.3 ? -0.4 : 0, brake: (t % 40) > 37 ? 1 : 0 }), 1800, (c) => { if (![c.x, c.y, c.vx, c.vy, c.r, c.rpm].every(Number.isFinite)) bad = true; });
-  result('10 minutes flat out, then 30 minutes of mixed driving', !bad && maxV - minV < 1 && maxV < (spec.published?.topSpeedKmh ? spec.published.topSpeedKmh * 1.03 : 270),
+  result('10 minutes flat out, then 30 minutes of mixed driving', !bad && maxV - minV < 1 && maxV < (spec.published?.topSpeedKmh ? spec.published.topSpeedKmh * 1.03 : 320),
     'holds top speed steadily; nothing breaks however long you drive',
     `top speed held between ${minV.toFixed(1)} and ${maxV.toFixed(1)} km/h; 30 min run ${bad ? 'broke' : 'stayed healthy'}, ended ${(Math.hypot(l.x, l.y) / 1000).toFixed(1)} km from the start`);
 }

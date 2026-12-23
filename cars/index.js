@@ -2,10 +2,32 @@
 // The first is the one the game starts with. hidden: true keeps it out of the player's sight (it opens with its name in the address);
 // side: its outline for its card in the menu and the garage, made from its model by tools/ui/side_shape.py (without one the card shows only its name).
 // trial: true: not a finished car, only there to try something with, so the tests of a finished car's looks leave it out.
+// numbersOnly: true: a car that has its driving numbers and no body yet; only the physics tests can drive it.
 export const CARS = [
   { id: 'sabre', file: 'sabre_wrs.js', title: 'Sabre WRS', line: 'All-wheel-drive saloon, 271 hp, six gears by hand',
     side: {body: 'M30 119L32 116L36 114L38 112L39 75L39 70L41 69L61 69L73 67L148 42L150 40L151 37L153 36L170 36L188 34L206 33L245 34L268 36L286 40L293 42L319 55L364 77L370 78L378 82L382 82L405 84L442 88L445 89L450 94L466 97L482 103L489 108L491 109L493 114L496 117L496 153L497 155L497 157L496 158L495 160L490 162L442 162L439 161L438 158L431 156L407 148L402 148L372 158L369 159L368 162L366 164L360 164L355 166L184 166L178 164L172 164L170 162L170 158L162 155L150 152L105 152L101 154L101 157L98 159L78 154L38 154L36 152L34 150L31 143L30 138L30 120Z', glass: 'M146 66L147 64L150 62L164 55L166 56L170 58L171 55L172 52L182 49L198 46L210 44L225 44L228 45L229 47L234 74L234 76L233 78L230 78L185 75L178 74L173 70L170 72L166 73L150 69L146 68L146 66ZM244 46L245 45L248 44L262 45L274 47L288 50L303 56L308 59L316 63L322 68L327 69L340 75L350 81L352 84L352 85L351 86L347 86L326 85L323 84L320 82L319 82L316 84L311 84L253 80L250 78L249 76L244 49Z', wheels: [[136, 147, 33], [404, 147, 33]], box: [540, 180]} },
   { id: 'roadster', file: 'mx5_nd2.js', title: 'Roadster', line: 'Rear-wheel-drive two-seater, 181 hp', hidden: true, trial: true },
+  // The twenty racing cars (docs/CARS.md). Each has its driving numbers; one is taken out of hiding when its body, cabin, sound and damage are complete.
+  { id: 'talwar', file: 'talwar_v10.js', title: 'Talwar V10', line: 'All-wheel-drive V10 supercar, 600 hp, 7 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'falcata', file: 'falcata_v8.js', title: 'Falcata V8', line: 'Rear-drive turbo V8 supercar, 660 hp, 7 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'degen', file: 'degen_6r.js', title: 'Degen 6R', line: 'Rear-engined flat six, revs to 9,000, 505 hp, 7 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'nodachi', file: 'nodachi_t6.js', title: 'Nodachi T6', line: 'Big all-wheel-drive turbo coupe, 560 hp, 6 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'tanto', file: 'tanto_s6.js', title: 'Tanto S6', line: '1990s turbo straight six, 325 hp, 6 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'bowie', file: 'bowie_v8.js', title: 'Bowie V8', line: 'American V8 coupe, 525 hp, 6 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'claymore', file: 'claymore_v12.js', title: 'Claymore V12', line: '1990s V12, you sit in the middle, 620 hp, 6 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'flamberge', file: 'flamberge_16.js', title: 'Flamberge 16', line: 'Sixteen cylinders, four turbos, 420 km/h, 1480 hp, 7 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'khukuri', file: 'khukuri_rally.js', title: 'Khukuri 4x4', line: 'Little rally car, 205 hp, 5 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'kunai', file: 'kunai_s4.js', title: 'Kunai S4', line: 'Light turbo coupe that loves to slide, 245 hp, 6 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'glaive', file: 'glaive_v8.js', title: 'Glaive V8', line: '1960s endurance racer, 485 hp, 4 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'kaiken', file: 'kaiken_s3.js', title: 'Kaiken S3', line: 'Short modern turbo coupe, 335 hp, 8 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'zweihander', file: 'zweihander_v12.js', title: 'Zweihander V12', line: 'Big all-wheel-drive V12, 690 hp, 7 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'spadone', file: 'spadone_v12.js', title: 'Spadone V12', line: 'Front-engined V12 grand tourer, 790 hp, 7 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'naginata', file: 'naginata_v10.js', title: 'Naginata V10', line: 'Front-engined V10 that screams, 550 hp, 6 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'halberd', file: 'halberd_v6.js', title: 'Halberd V6', line: 'Turbo V6 racer for the road, 650 hp, 7 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'dirk', file: 'dirk_v8.js', title: 'Dirk V8', line: 'Light carbon turbo V8, 710 hp, 7 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'kodachi', file: 'kodachi_r6.js', title: 'Kodachi R6', line: '1990s all-wheel-drive turbo six, 325 hp, 6 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'bodkin', file: 'bodkin_s.js', title: 'Bodkin S', line: 'Tiny, very light track car, 255 hp, 6 gears', hidden: true, trial: true, numbersOnly: true },
+  { id: 'broadsword', file: 'broadsword_v8.js', title: 'Broadsword V8', line: 'Front-engined turbo V8, 505 hp, 8 gears', hidden: true, trial: true, numbersOnly: true },
 ];
 // id 'stock' is every car as its own file has it, and needs no file
 export const SETUPS = [

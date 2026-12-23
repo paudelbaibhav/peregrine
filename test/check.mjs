@@ -16,18 +16,20 @@ function report(name, value, unit, lo, hi, note = '') {
 // 1. Full throttle from a standstill, automatic: 0-100 km/h and top speed.
 {
   const car = createCar(spec);
-  let t = 0, t100 = null;
+  let t = 0, t100 = null, t160 = null;
   while (t < 150) {
     step(car, { ...idle, throttle: 1 }, DT);
     t += DT;
     if (t100 === null && kmh(car) >= 100) t100 = t;
+    if (t160 === null && kmh(car) >= 160.9) t160 = t;
   }
   // within about 10% of the car's published 0-100, and 3% of its published top speed (when one is published;
   // otherwise a sane road-car range)
-  const p100 = spec.published.zeroTo100s, pTop = spec.published.topSpeedKmh;
-  report('0-100 km/h', t100, 's', +(p100 * 0.9).toFixed(1), +(p100 * 1.1).toFixed(1), `(published ${p100} s)`);
+  const p100 = spec.published.zeroTo100s, p160 = spec.published.zeroTo160s, pTop = spec.published.topSpeedKmh;   // (some old cars only have a 0-100 mph)
+  if (p100) report('0-100 km/h', t100, 's', +(p100 * 0.9).toFixed(2), +(p100 * 1.1).toFixed(2), `(published ${p100} s)`);
+  else report('0-100 mph', t160, 's', +(p160 * 0.9).toFixed(2), +(p160 * 1.1).toFixed(2), `(published ${p160} s; 0-100 km/h ${t100.toFixed(2)} s)`);
   if (pTop) report('Top speed', kmh(car), 'km/h', Math.round(pTop * 0.97), Math.round(pTop * 1.03), `(published ${pTop} km/h, in gear ${car.gear} at ${car.rpm.toFixed(0)} rpm)`);
-  else report('Top speed', kmh(car), 'km/h', 190, 270, `(none published; in gear ${car.gear} at ${car.rpm.toFixed(0)} rpm)`);
+  else report('Top speed', kmh(car), 'km/h', 190, 320, `(none published; in gear ${car.gear} at ${car.rpm.toFixed(0)} rpm)`);
 }
 
 // 2. Full braking from 100 km/h.
@@ -38,7 +40,7 @@ function report(name, value, unit, lo, hi, note = '') {
   while (car.vx > 0.01) { const x0 = car.x; step(car, { ...idle, brake: 1 }, DT); d += Math.abs(car.x - x0); }
   const pb = spec.published.brake100m;   // a measured figure for this car, if there is one: within 5% of it
   if (pb) report('Braking 100-0', d, 'm', +(pb * 0.95).toFixed(1), +(pb * 1.05).toFixed(1), `(measured on the real car: ${pb} m)`);
-  else report('Braking 100-0', d, 'm', 33, 42, '(typical modern road car on summer tyres)');
+  else { const g = 100 / 3.6 / 9.81 * (100 / 3.6) / 2 / spec.gripStatic; report('Braking 100-0', d, 'm', +(g * 0.8).toFixed(1), +(g * 1.05).toFixed(1), `(none measured: what ${spec.gripStatic} g of tyre allows)`); }
 }
 
 // 3. Steady circle at about 50 m radius: most sideways g before the car slides wide.
@@ -54,7 +56,7 @@ function report(name, value, unit, lo, hi, note = '') {
   }
   const sk = spec.published.skidpadG;   // measured skidpad figures for this car, if any: within 0.03 g of them
   if (sk) report('Most cornering grip', best, 'g', +(sk[0] - 0.03).toFixed(2), +(sk[1] + 0.03).toFixed(2), `(measured on the real car: ${sk.join(' and ')} g)`);
-  else report('Most cornering grip', best, 'g', 0.8, 1.0, '(road car on summer tyres)');
+  else report('Most cornering grip', best, 'g', 0.8, 1.15, '(none measured: from old road tyres to a track car\'s)');
 }
 
 // 4. Handbrake turn at 60 km/h: the rear should slide out.

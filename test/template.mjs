@@ -12,7 +12,7 @@ const root = new URL('../', import.meta.url), load = async (p) => (await import(
   const bad = []; for (const w of WORLDS) for (const b of checkWorld((await load(`worlds/${w.id}/world.js`)).default)) bad.push(`${w.id}: ${b}`);
   check('every world in the list says all it must', !bad.length, bad.join('; ') || WORLDS.map((w) => w.id).join(', '));
   const cars = {}; bad.length = 0;
-  for (const c of CARS) { const m = await load(`cars/${c.file}`); cars[c.id] = m; for (const b of [...checkSpec(specOf(m)), ...checkLook(specOf(m), m.LOOK)]) bad.push(`${c.id}: ${b}`); if (m.LOOK && !fs.existsSync(new URL(m.LOOK.model, root))) bad.push(`${c.id}: no model at ${m.LOOK.model}`); }
+  for (const c of CARS) { const m = await load(`cars/${c.file}`); cars[c.id] = m; for (const b of [...checkSpec(specOf(m)), ...(c.numbersOnly && c.hidden ? [] : checkLook(specOf(m), m.LOOK))]) bad.push(`${c.id}: ${b}`); if (m.LOOK && !fs.existsSync(new URL(m.LOOK.model, root))) bad.push(`${c.id}: no model at ${m.LOOK.model}`); }
   check('every car in the list has its physics, its measures and its model', !bad.length, bad.join('; ') || CARS.map((c) => c.id).join(', '));
   bad.length = 0; const told = [];
   for (const s of SETUPS) {
