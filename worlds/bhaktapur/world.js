@@ -10,7 +10,7 @@ export default {
   time: { year: 2026, month: 11, day: 20, hour: 14.25 },
   base: 1300,                                      // m above the sea that is 0 in the scene (the city's height)
   // the baked files. plan: what stands at each metre of the edge (tools/edges/make_edge_plan.mjs writes it)
-  files: { land: './terrain/', far: './far/', river: './water/river.bin', plan: './edges/plan.js' },
+  files: { land: './terrain/', far: './far/', river: './water/river.bin', plan: './edges/plan.js', map: './worlds/bhaktapur/map' },      // map: the big map's picture (tools/worlds/make_map.mjs)
   plan: EDGE_PLAN,
   // the parts of the lap, by the kind of land they are: 'city', 'river' (valley, farms, forest) or 'mountain'. Everything looks at these.
   sections: [
@@ -126,6 +126,9 @@ export default {
   // where the car stands for the garage: metres round the lap, and which way the camera looks at it first (degrees from east, 90 = north).
   // The summit, with the Himalaya behind it
   garage: [2620, 78],
+
+  // the names on the big map: [words, metres round the lap, metres to the left of the road there (- : to the right)]
+  names: [['Old city', 4060, 118], ['Market', 690, -92], ['Jungle', 960, 165], ['River crossing', 1300, -128], ['Switchbacks', 2230, -78], ['Summit', 2690, -88], ['The Drop', 3110, 120]],
 
   // names for the benchmark lap's places (the last one that starts at or before the car)
   spots: [[0, 'city'], [601, 'gate and market'], [850, 'jungle'], [1130, 'river crossing'], [1450, 'climb'], [2364, 'summit'],

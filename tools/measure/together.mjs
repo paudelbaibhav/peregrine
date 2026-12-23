@@ -25,12 +25,12 @@ const SPEC = (await import('../../cars/sabre_wrs.js')).SABRE_WRS, off = () => { 
 const drive = (hard, most, each) => { step = 1000 / 30; run(most * 30, () => { robot(hard); if (each) each(); return g.laps.mode; }); step = 1000 / 60; };      // (30 pictures a second here: half the wait)
 
 // ---------- an old best lap
-run(12); tap('Enter', 'Enter'); const front = el('menu').innerHTML; go('Time lap', 'ArrowRight'); const cards = el('menu').innerHTML;
-check('a best lap from an older version is still there, on the cards and in the store', /3:23\.250/.test(front) && /3:23\.250/.test(cards) && JSON.parse(kept[OLD]).best === 203.25 && !g.book.ghost('lap'));
+run(12); tap('KeyM'); const list = el('menu').innerHTML;
+check('a best lap from an older version is still there, on the map and in the store', /3:23\.250/.test(list) && JSON.parse(kept[OLD]).best === 203.25 && !g.book.ghost('lap'));
 // ---------- the river, driven for real, twice
-go('River', 'ArrowRight'); tap('Enter'); const from = g.run.from; run(3); check('River from the start screens: on its line, held', g.menu.driving && g.run.id === 'river' && home(from) && still() && g.laps.countdown > 2);
+go('River', 'ArrowDown'); const from = g.run.from; run(3); check('River from the map: on its line, held', g.menu.driving && g.run.id === 'river' && home(from) && still() && g.laps.countdown > 2);
 drive(0.45, 90); const t1 = g.laps.best, own = kept[OLD + '.run.river']; check('the robot drives it to its finish: a time and a ghost of its own', t1 > 35 && t1 < 60 && !!g.book.ghost('river') && !!own, `${t1 && t1.toFixed(1)} s, ${T.events('crash').length} crashes`);
-run(60); off(); tap('Escape'); const first = at(), list = rows(); check('after it: Start again stands first, and the replay is offered', first === 'Start again' && list.includes('Watch the replay'), list.join(', '));
+run(60); off(); tap('Escape'); const first = at(), offer = rows(); check('after it: Start again stands first, and the replay is offered', first === 'Start again' && offer.includes('Watch the replay'), offer.join(', '));
 go('Watch the replay'); const offers = rows().filter((x) => /The/.test(x)); check('the replay names the run', offers[0] === 'The River run', offers.join(', '));
 { const was = state(), store0 = best(), laps0 = text(g.laps); go('The River run'); let ghost = 0, n = 0, end = 0; for (let k = 0; k < 90 * 60 && S.playing; k++) { if (k === 480) S.skip(t1 - 14); run(1); n++; if (g.ghostCar.seen || g.ghostCar.root.visible) ghost++; end = g.trackState.loc.s; } const past = ((end - from) % L + L) % L;
   check('the replay of a run: from its line to its finish, no ghost in the film', n > 600 && n < 1500 && ghost === 0 && past > g.run.len - 5 && past < g.run.len + 90, `the first 8 s and the end, ends ${past.toFixed(0)} m on`);
@@ -45,6 +45,6 @@ go('Start again', 'ArrowUp'); run(2); check('Start again right after a replay: o
 off(); if (!g.menu.paused) tap('Escape'); go('Start again', 'ArrowUp'); run(200); const N = T.n; key('keydown', 'KeyW'); run(240); key('keydown', 'KeyA'); run(200); key('keyup', 'KeyA'); key('keyup', 'KeyW'); run(60); const hits = g.damage ? g.damage.view.D.hits.length : 0, crash = T.events('crash', N).length;
 tap('Escape'); go('Watch the replay'); const saw = go('The crash'); run(240); const bends = S.on; tap('Escape', 'Escape'); const again = go('Start again', 'ArrowUp'); run(2); check('a crash in a run, its replay, then Start again: the car is whole and on the line', crash > 0 && hits > 0 && saw && bends && again && g.menu.driving && whole() && home(from) && g.laps.countdown > 2.5 && !g.crashWatch.crashed, `${hits} hits`);
 run(200); drive(0.45, 6); const good = g.laps.running && car.vx > 3 && g.ghostCar.seen; off(); if (!g.menu.paused) tap('Escape'); go('Watch the replay'); const now = rows().filter((x) => /The/.test(x)); tap('Escape'); check('and the run after it is clean, with its ghost; the crash can still be watched', good && whole() && now.includes('The crash') && now.includes('The River run'), now.join(', '));
-go('Change mode', 'ArrowDown'); go('Free drive', 'ArrowRight'); run(5); tap('Escape'); check('Free drive: no Start again, the replay stays', g.menu.paused && !rows().includes('Start again') && rows().includes('Watch the replay') && !g.ghostCar.seen);
+go('Stop the time lap', 'ArrowDown'); run(5); tap('Escape'); check('driving freely: no Start again, the replay stays', g.menu.paused && !rows().includes('Start again') && rows().includes('Watch the replay') && !g.ghostCar.seen);
 check('the old best lap is untouched by all of it', JSON.parse(kept[OLD]).best === 203.25);
 check('no fault in all of it', !errors.length, errors.length ? String((errors[0] && errors[0].stack) || errors[0]).slice(0, 700) : ''); process.exit(fails ? 1 : 0);
