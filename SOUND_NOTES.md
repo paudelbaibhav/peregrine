@@ -25,6 +25,7 @@ tyres, air and world together while it pulls, 6 at idle and off the gas. World s
 | `mixer.js` | outside and inside, echo and street, limiter, `MIX` (how loud each part is) |
 | `signals.js` | the car and the place turned into the numbers above. Tyres from `vfxsignals.js`, wind from `wind.js`. Never writes back |
 | `tape.js`, `files/` | the crash's recordings (section 3b), and others when there are any (section 6) |
+| `codriver.js`, `files/codriver/` | the co-driver's voice (3c); which words and when is `../codriver.js` |
 | `worklet.js`, `sound.js` | the browser side |
 
 `main.js` only makes it, calls `sound.step` after each physics step and `sound.frame` once a picture.
@@ -108,6 +109,19 @@ Every splinter, crumb and bit has its own pitch. How long and how much: from the
 - `LEVEL` in `crash.js` is the mix of the crash's own parts, set by trying some 400 mixes on the classifier, for "smash, breaking, crushing" and against "drum, gunshot, explosion, music". After: "shatter, breaking, glass,
   crushing"; the hardest head-on ones still score as "gunshot" too. It is no person: **only a drive with the sound on tells whether it is right.**
 - Costs the audio thread what it did before (`cost.mjs`).
+
+## 3c. The co-driver (Dec 23, picked from what Simulation still missed)
+A voice that says "hairpin right" before you see it: Settings, Sound, Co-driver. On from the start; quiet in the menu, in a replay, on the test lap, standing, and going the wrong way.
+- **The words** come from the track itself (`makeCalls` in `codriver.js`): hairpin, sharp, medium or easy by the tightest radius, with "long", "tightens", "over crest", "onto gravel", "into ..." for two corners in one breath, and the
+  river. Plain words, not a rally's numbers: nobody has to learn that 3 means medium. A new world gets its calls by itself.
+- **The moment** is worked out backwards from the corner: last word, 1.2 s to think, then an ordinary driver's braking distance from the speed you are doing. So a hairpin is called 58 m before at 72 km/h and 189 m before at 144.
+  Late calls are what players complain about most in rally games, so check 563 drives three laps and wants every call over before a hard driver has to brake.
+- **The loudness** follows the engine (`VOICE` in `sound/codriver.js`): always under it, so the car leads, and quiet at idle. The recordings are cut to an intercom's narrow sound, brighter where the engine is weak (2 to 5 kHz), which is how
+  the words stay clear without being loud. Saying nothing, it changes not one sample of the rest (568).
+- **Another voice, or your own, in any language:** record the 25 names in `files/codriver/voice.json` (a phone is fine), one wav or mp3 for each, in place of the files there, or change the file names in `voice.json`; two files for a name take
+  turns. Nothing in the code knows the words, their lengths are read from the files, and all are made equally loud. Write in `SOURCES.md` whose voice it is.
+- **The voice now** is made by an open model with a free licence (`files/codriver/SOURCES.md`), by `tools/sound/make_codriver.py`. `node tools/sound/codriver_clip.mjs out.wav [seat]` writes a lap with it and says where each call came.
+- Checks: 560 to 571 (`test/codriver.mjs`). Whether the voice *sounds* right only ears can say.
 
 ## 4. Checking without ears
 `node test/sound.mjs` (377 to 400, 406 to 413, 488) and `node test/soundmix.mjs` (489 to 493 and 530 to 538: what leads, at the game's own mix, and the crashes). `node --expose-gc tools/sound/game_crash.mjs out [seat]` crashes the whole real game nine ways and writes what the player hears; `tools/sound/ear.py` says what it sounds like to a trained classifier. `node tools/sound/world.mjs out.wav [city market jungle river mill plane summit goats farm temple]` drives

@@ -582,11 +582,43 @@ model that is really in the game, triangle by triangle, for every car in the lis
 552. **Free drive starts behind the line, Time lap on it with 3, 2, 1**; Free drive ends a lap where the car stands, the main menu ends the drive
 553. **A setup picked in the garage loads the game once** and comes back to the garage, with the same mode ready
 
+## The co-driver (test/codriver.mjs), Dec 23 2026 (picked from what Simulation still missed)
+560. **Every corner has its call**, the same way round as the sign beside the road, hairpin for hairpin
+561. **Every word any track can need is recorded**, short, with its licence written down
+562. **Every corner is called on every lap**, by a slow, a middling and a fast driver
+563. **No call is late**: the words are over before a hard driver has to brake, half a second to spare
+564. **The faster the car, the earlier the call**
+565. **After R the corner ahead is called again**; without it each is said once
+566. **Standing still or the wrong way round it keeps quiet**
+567. **The next lap has all its calls again**
+568. **While it says nothing the game sounds the same**, to the last bit
+569. **The car leads**: pulling, the voice is quieter than the car; at idle it does not shout
+570. **Off is off at once**, a word nobody recorded is left out, two recordings of one word take turns
+571. **In the page** it loads at the first key, speaks in a drive, not in a replay, and remembers that it was switched off
+
+## The replay (test/replay.mjs, test/replayfilm.mjs), Dec 23 2026 (REPLAY_NOTES.md)
+572. **The same drive again, to the last bit**: countdown, gears, handbrake, a wall, a tree, broken pots, R
+573. **The driver's inputs alone are enough**: between two jumps nothing has to be put right
+574. **Any moment can be jumped to**, forwards or back
+575. **It offers the last lap, the last crash with what led to it**, and the whole drive
+576. **The tape is small** and recording costs next to nothing
+577. **The shots follow each other without a hole**
+578. **Most of the film is from the roadside**
+579. **No camera stands in the car's way, and each sees it**
+580. **A crash is not cut in two**
+581. **The same drive gives the same film**, wherever you jump first
+582. **The car stays in the picture**
+583. **While driving the sound is what it was**, to the last bit
+584. **From the roadside the car is loud as it passes**, higher coming than going
+585. **Another camera makes no click**
+
 ## The ghost and the timed runs (Dec 23, test/runs.mjs)
-560. **Four runs, one clock** (runs.js, laps.js): the whole lap, City, River and Mountain, which together are the lap
-561. **A short run is timed from its start to its finish and ends there**; backing up first costs time, cutting across is no run, another run in the middle of one ends its clock
-562. **Medals:** three times a run, bronze the longest; a mistake in them is said when the world loads
-563. **The ghost drives where the car drove**: at most 2 cm beside it, one jump at an R, under 45 KB a lap; a damaged recording is no ghost and no fault
-564. **A best lap from before stays where it was**; each run, car and setup has its own, and a browser that keeps nothing still plays
-565. **The ghost's light car** is the car's own size and under 6,000 triangles, and **nothing in the physics knows it**
-566. **The words of a run**, and no key of its own
+586. **Four runs, one clock** (runs.js, laps.js): the whole lap, City, River and Mountain, which together are the lap
+587. **A short run is timed from its start to its finish and ends there**; backing up first costs time, cutting across is no run, another run in the middle of one ends its clock
+588. **Medals:** three times a run, bronze the longest; a mistake in them is said when the world loads
+589. **The ghost drives where the car drove**: at most 2 cm beside it, one jump at an R, under 45 KB a lap; a damaged recording is no ghost and no fault
+590. **A best lap from before stays where it was**; each run, car and setup has its own, and a browser that keeps nothing still plays
+591. **The ghost's light car** is the car's own size and under 6,000 triangles, and **nothing in the physics knows it**
+592. **The words of a run**, and no key of its own
+593. **On a short run the co-driver calls every corner**, in time, from its standing start
+594. **The additions meet** (`tools/measure/together.mjs`): the replay of a run has no ghost in it and changes nothing; Start again after a run, a crash or a replay is a whole car on the line; a best lap from version 1 stays

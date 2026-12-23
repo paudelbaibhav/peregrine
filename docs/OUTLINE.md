@@ -57,6 +57,10 @@ everything up to the combined crash and effects build).
 - Since Dec 22 a round meter in the corner (none in first person, where the car's own are), the mini map, curve signs; the frame rate and what the car is doing in words only when switched on in the menu.
 - Since Dec 23 only driving has keys; every setting is in Esc, Settings, in six sections.
 - Start screens (Dec 23): Play, a card for each game (Simulation; Race shown as not ready), Free drive or Time lap, the garage, then the drive; Quick start to the last choice; pause and settings on Esc, everything remembered, a controller with shaking, the arrows as well as W A S D (`ui/`).
+### Co-driver and replay (Dec 23)
+- A voice that calls every corner before you see it, earlier the faster you go; Settings, Sound, Co-driver. [SOUND_NOTES.md](../SOUND_NOTES.md) 3c
+- Watch the replay, in the pause menu: the last lap, a crash or the whole drive from roadside cameras, with pause, slow motion, jumps and a photo. [REPLAY_NOTES.md](../REPLAY_NOTES.md)
+
 ### Timed lap
 - Time lap, on the start screens or in the Esc menu, then the whole lap, City, River or Mountain: 3-2-1 countdown, the gap to the best time while driving, a time for each third of the lap, a result for 5 seconds, then only the best time, a wrong-way sign.
 - The best time drives along as a see-through ghost; bronze, silver and gold for each run; 'Start again' in the pause menu ([RUNS_NOTES](../RUNS_NOTES.md)).

@@ -9,3 +9,11 @@ export function readWav(b) {
 let kept = null;
 export const takes = () => (kept ||= JSON.parse(fs.readFileSync(new URL('list.json', at))).filter((t) => t.slot === 'crash').map((t) => ({ type: 'tape', slot: t.slot, as: t.as, gain: 1, ...readWav(fs.readFileSync(new URL(t.file, at))) })));
 export const withTakes = (core) => { for (const e of takes()) core.event(e); return core; };
+// the co-driver's recordings the same way, and how long each is (s)
+let mate = null;
+export function calls() {
+  if (mate) return mate; const V = JSON.parse(fs.readFileSync(new URL('codriver/voice.json', at))), seconds = {}, events = [];
+  for (const [as, files] of Object.entries(V.clips)) for (const f of files) { const w = readWav(fs.readFileSync(new URL('codriver/' + f, at))); events.push({ type: 'tape', slot: 'codriver', as, ...w }); seconds[as] = Math.max(seconds[as] || 0, w.data[0].length / w.rate); }
+  return (mate = { events, seconds });
+}
+export const withCalls = (core) => { for (const e of calls().events) core.event(e); return core; };

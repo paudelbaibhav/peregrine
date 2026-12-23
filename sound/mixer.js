@@ -9,6 +9,7 @@ import { Nature } from './nature.js';
 import { Life } from './life.js';
 import { Controls } from './controls.js';
 import { Tape } from './tape.js';
+import { CoDriver } from './codriver.js';
 
 const BLOCK = 32;
 const LIFT = 2.6, PRESENCE = 1.4, CAP = 0.62, HITCAP = 0.95;      // the engine's own bus (render)
@@ -43,7 +44,7 @@ export class SoundCore {
     // across a valley the far side answers, late and dull
     this.val = new Delay(sr * 1.3); this.vg = new Glide(0, 0.6); this.vlp = [new Pole(sr, 750), new Pole(sr, 620)]; this.vhp = [new Pole(sr, 130), new Pole(sr, 130)];
     this.hitF = [0, 1].map(() => ({ lp: new Pole(sr, 1700), boom: new Svf(sr, 135, 1.1) }));
-    this.tapes = [];
+    this.tapes = []; this.voice = new CoDriver(sr); this.road = null;
     this.lim = 1; this.k = BLOCK; this.quiet = { engine: 1, road: 1 };      // (quiet: only for listening to the world by itself, tools/sound)
   }
   // a crash from the seat: it comes through the car you sit in, so deep and close, the cabin booming with it; only the small bits outside go dull
@@ -61,7 +62,10 @@ export class SoundCore {
     else if (e.type === 'hit') { this.hits.add(e.kind, e.power, e.pan, e); }
     else if (e.type === 'broke') this.hits.broke(e.what, e);
     else if (e.type === 'tape' && e.slot === 'crash') this.hits.takes.load(e.as, e.data[0], e.data[1], e.rate);
+    else if (e.type === 'tape' && e.slot === 'codriver') this.voice.load(e.as, e.data[0], e.rate);
     else if (e.type === 'tape') this.tapes.push(new Tape(this.sr, e));
+    else if (e.type === 'say') this.voice.say(e.words);
+    else if (e.type === 'hush') this.voice.hush();
     else if (e.type === 'splash') this.ground.splash(e.power);
     else if (e.type === 'thump') this.ground.kick(e.power);
     else if (e.type === 'bird') { if (this.turns.ask(e.who)) this.nature.bird(e.who, e.far, e.pan); }
@@ -77,7 +81,7 @@ export class SoundCore {
     this.turns.block(n / sr, s.world.speed || 0); this.engine.block(n, s); this.ground.block(n, s.ground); this.nature.block(n, s.world); this.life.block(n, s.life); this.cab.block(n, s.controls);
     this.inside.to = s.inside * (1 - 0.42 * (s.controls.open || 0));       // (a window down lets the world, the tyres and the exhaust in)
     this.inside.block(n, sr); this.vol.to = s.volume * s.on; this.vol.block(n, sr);
-    const i = this.inside.v;
+    const i = this.inside.v; this.voice.block(n, i); if (s.away || this.road) this.roadBlock(n, s.away);
     for (const k in this.M) this.D[k] = mix(MIX.out[k], MIX.in[k], i);
     for (let c = 0; c < 2; c++) {
       const hard = c ? s.echo.right : s.echo.left, d = c ? s.echo.wallR : s.echo.wallL;
@@ -93,6 +97,14 @@ export class SoundCore {
     this.vg.to = s.echo.valley * (1 - 0.8 * i); this.vg.block(n, sr);
     this.duck.to = 1 / (1 + ((s.world.speed || 0) / 15) ** 1.6); this.duck.block(n, sr);      // the faster the car, the less of the world is left
     this.rg.to = s.echo.room * (1 - 0.7 * i); this.rg.block(n, sr);
+  }
+  // the replay, heard from the roadside (away: { d: m from the camera to the car, soft, pan }): the car's own sound comes late by its way through the air, so it is
+  // higher coming and lower going all by itself; weaker and duller far off. While driving there is none of this (road: null) and not one sample is different
+  roadBlock(n, away) {
+    const sr = this.sr; if (!away) { this.road = null; return; } const F = (this.road ||= { D: new Delay(sr * 0.4), late: new Glide(away.d / 343 * sr, 0.05), g: new Glide(0, 0.05), pan: new Glide(away.pan || 0, 0.05), lp: new Pole(sr, 9000), cut: 0 });
+    const far = clamp(away.d, 1, 130); if (Math.abs(far / 343 * sr - F.late.to) > sr * 0.02) F.cut = 1;      // (another camera: silent for a blink, not a howl)
+    F.late.to = far / 343 * sr; if (F.cut && F.g.v < 0.02) { F.late.v = F.late.to; F.cut = 0; } F.g.tau = F.cut ? 0.004 : 0.02; F.g.to = F.cut ? 0 : Math.min(1.1, Math.pow(7 / Math.max(far, 5), 0.75)) * (away.soft ?? 1);
+    F.pan.to = clamp(away.pan || 0, -0.8, 0.8); F.lp.set(16000 / (1 + far / 22)); F.late.block(n, sr); F.g.block(n, sr); F.pan.block(n, sr);
   }
   render(L, R, n = L.length) {
     const E = this.engine, G = this.ground, H = this.hits, N = this.nature, F = this.life, C = this.cab, D = this.D, Q = this.quiet;
@@ -143,6 +155,11 @@ export class SoundCore {
       const vol = this.vol.next(), wd = D.world * this.duck.next(), air = this.airLp.lp(G.wind) * D.wind * Q.road;
       let l = car + air * (1 + 0.12 * N.gust) + e0 + rl + v0 + v1 * 0.4 + C.left * seat + near + hitL + wl * wd + gl * D.tyres;
       let r = car + air * (1 - 0.12 * N.gust) + e1 + rr + v1 + v0 * 0.4 + C.right * seat + near + hitR + wr * wd + gr * D.tyres;
+      if (this.road) {
+        const F = this.road, wl2 = near + wl * wd, wr2 = near + wr * wd; F.D.push((l + r) * 0.5 - (wl2 + wr2) * 0.5 - air); const y = F.lp.lp(F.D.read(F.late.next())) * F.g.next(), q = F.pan.next();
+        l = wl2 + y * (1 - Math.max(0, q)); r = wr2 + y * (1 + Math.min(0, q));
+      }
+      const cd = this.voice.sample(eng, hush); if (cd) { l += cd; r += cd; }      // (the co-driver, in the middle; the car leads: codriver.js)
       l *= vol; r *= vol;
       // the limiter: anything too loud is turned down at once and let back up over a quarter of a second
       const top = Math.max(Math.abs(l), Math.abs(r)) * this.lim, over = top > 0.89 ? 0.89 / top : 1;

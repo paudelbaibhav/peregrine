@@ -1,0 +1,124 @@
+{
+ "voice": "Kokoro-82M af_heart",
+ "gain": 1,
+ "clips": {
+  "easy-left": [
+   "easy-left.wav",
+   "easy-left2.wav"
+  ],
+  "easy-right": [
+   "easy-right.wav",
+   "easy-right2.wav"
+  ],
+  "gravel": [
+   "gravel.wav"
+  ],
+  "hairpin-left": [
+   "hairpin-left.wav",
+   "hairpin-left2.wav"
+  ],
+  "hairpin-right": [
+   "hairpin-right.wav",
+   "hairpin-right2.wav"
+  ],
+  "into-easy-left": [
+   "into-easy-left.wav"
+  ],
+  "into-easy-right": [
+   "into-easy-right.wav"
+  ],
+  "into-hairpin-left": [
+   "into-hairpin-left.wav"
+  ],
+  "into-hairpin-right": [
+   "into-hairpin-right.wav"
+  ],
+  "into-medium-left": [
+   "into-medium-left.wav"
+  ],
+  "into-medium-right": [
+   "into-medium-right.wav"
+  ],
+  "into-sharp-left": [
+   "into-sharp-left.wav"
+  ],
+  "into-sharp-right": [
+   "into-sharp-right.wav"
+  ],
+  "long-easy-left": [
+   "long-easy-left.wav"
+  ],
+  "long-easy-right": [
+   "long-easy-right.wav"
+  ],
+  "long-medium-left": [
+   "long-medium-left.wav"
+  ],
+  "long-medium-right": [
+   "long-medium-right.wav"
+  ],
+  "medium-left": [
+   "medium-left.wav",
+   "medium-left2.wav"
+  ],
+  "medium-right": [
+   "medium-right.wav",
+   "medium-right2.wav"
+  ],
+  "onto-gravel": [
+   "onto-gravel.wav"
+  ],
+  "over-crest": [
+   "over-crest.wav"
+  ],
+  "sharp-left": [
+   "sharp-left.wav",
+   "sharp-left2.wav"
+  ],
+  "sharp-right": [
+   "sharp-right.wav",
+   "sharp-right2.wav"
+  ],
+  "tightens": [
+   "tightens.wav"
+  ],
+  "water": [
+   "water.wav"
+  ]
+ },
+ "seconds": {
+  "easy-left.wav": 0.72,
+  "easy-left2.wav": 0.74,
+  "easy-right.wav": 0.53,
+  "easy-right2.wav": 0.68,
+  "gravel.wav": 0.72,
+  "hairpin-left.wav": 0.78,
+  "hairpin-left2.wav": 0.72,
+  "hairpin-right.wav": 0.68,
+  "hairpin-right2.wav": 0.62,
+  "into-easy-left.wav": 0.99,
+  "into-easy-right.wav": 0.95,
+  "into-hairpin-left.wav": 1.05,
+  "into-hairpin-right.wav": 0.97,
+  "into-medium-left.wav": 0.99,
+  "into-medium-right.wav": 0.92,
+  "into-sharp-left.wav": 0.96,
+  "into-sharp-right.wav": 0.91,
+  "long-easy-left.wav": 1.05,
+  "long-easy-right.wav": 0.91,
+  "long-medium-left.wav": 1.02,
+  "long-medium-right.wav": 0.84,
+  "medium-left.wav": 0.64,
+  "medium-left2.wav": 0.73,
+  "medium-right.wav": 0.6,
+  "medium-right2.wav": 0.61,
+  "onto-gravel.wav": 0.72,
+  "over-crest.wav": 0.7,
+  "sharp-left.wav": 0.82,
+  "sharp-left2.wav": 0.74,
+  "sharp-right.wav": 0.56,
+  "sharp-right2.wav": 0.69,
+  "tightens.wav": 0.59,
+  "water.wav": 0.72
+ }
+}
