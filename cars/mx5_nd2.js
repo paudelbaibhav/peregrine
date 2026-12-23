@@ -20,6 +20,7 @@ export const MX5_ND2 = {
   cgHeight: 0.46,          // m, centre of gravity height [estimate]
   yawInertiaFactor: 1.0,   // yaw inertia = mass * a * b * this [estimate, usual rule of thumb]
   height: 1.235,           // m, for rolling over (crash.js) [estimate: published ND height about 1,235 mm, not checked]
+  bodyHalf: { length: 1.95, width: 0.87 },   // m, half the body, what hits walls and trees: what the physics took for a car without one. The model shown is longer
   track: 1.50,             // m, distance between left and right tyres (1,495 front, 1,505 rear) [auto-data]
 
   // ---- suspension (rides over the road's fine shape: ride.js) ----
@@ -86,4 +87,13 @@ export const MX5_ND2 = {
 
   // Published results to check the simulation against (test/check.mjs)
   published: { topSpeedKmh: 219, zeroTo100s: 6.5 }, // [auto-data]
+};
+
+// Shown with the game's first model, which has no cabin of its own to speak of: good for trying the physics and for proof that a car's crash damage needs only its
+// own list (mx5_damage.js). Hidden from the player (cars/index.js); its name in the address opens it: ?car=roadster
+export { DAMAGE } from './mx5_damage.js';
+export const LOOK = {
+  model: './car_v3.glb',
+  wheel: { x: 1.28, z: 0.79, r: 0.33 }, patch: { x: 4.8, z: 2.3 }, rear: [1.45, 2.30],
+  screen: { length: 0.62, slope: 32, base: [0.86, 0.82, 0], top: [0.30, 1.17, 0], halfBase: 0.60, halfTop: 0.50 },
 };

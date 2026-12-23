@@ -86,8 +86,8 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 | Draws a frame | 1,300 | 860 to 1,180, and **1,298** at the lap's busiest place (metre 1,600); from the driver's seat with the mirrors 1,280 at most (metre 4,400) |
 | Pictures one material reads | **16, on every quality level** | 15 |
 | Texture memory, High / Low | 1,300 / 700 MB | 1,168 / 618; 6 more for the mirrors once the driver's seat is used |
-| Download | 350 MB | 332 MB |
-| Shaders, all built before the start | 100 | 97, one more in the driver's seat |
+| Download | 350 MB | 334 MB |
+| Shaders, all built before the start | 100 | 98, one more in the driver's seat |
 | Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.6, climb 2.9, jungle 4.1 |
 
 `node --expose-gc tools/measure/measure.mjs high` counts all of it in 15 seconds (`lap` in place of the places: the whole lap, every 80 m).
@@ -140,6 +140,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | The person at the wheel, hands and all | `driver.js` (what they do), `driverseat.js` (in the car), `driver/` | [driver](../driver/README.md) |
 | Cameras: the six views on V, looking about, how they shake | `cameras.js` (numbers in `VIEWS`, ask `cams.inside`), `camera.js`, `camfeel.js`, `cockpit.js` | [CAMERA](../CAMERA_NOTES.md) |
 | Driving, road feel, crashes | `physics.js`, `ride.js`, `crash.js`, `cars/` | [PHYSICS](../PHYSICS_NOTES.md), [SURFACE](../SURFACE_NOTES.md), [CRASH](../CRASH_NOTES.md) |
+| Crash damage: any car bends, breaks and loses parts from its own list | `damage.js`, `damageview.js`, `cardamage.js`, `cars/<car>_damage.js`; look with `tools/headless/crash_look.mjs`, count with `tools/measure/crash.mjs` | [DAMAGE](../DAMAGE_NOTES.md) |
 | Speed | `draworder.js`, `cull.js`, `carjoin.js`, `quality.js`, `bench.js` | [stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start) |
 
 **Hooks that bite when forgotten**
@@ -212,6 +213,9 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 23, crash damage** (`DAMAGE_NOTES.md`). Reuse: a finer copy of a mesh behind its own points, shown by changing the draw range, costs nothing until it is needed; a rehearsal while loading,
+  because a function's first run is ten times slower. Lesson: count the draws of the broken thing too: loose parts in their own materials cost 230 draws, in two goes none.
+  Cost: whole car nothing, a wreck 0.6 M triangles, one shader, 1.5 MB. Not driven by Susheel yet.
 - **Dec 23, the sound after Susheel's first drive.** Reuse: `tools/sound/layers.mjs`, `crash.mjs`, `Turns`. Lesson: every sound had been checked by itself and none against the
   car, and the clips had the engine turned low, so nobody saw that tyre roar and air were louder than the engine. Judge the whole mix as the player gets it, through
   laptop speakers. A limiter that works hard makes every crash equally loud. Cost: none. Susheel hasn't heard this version yet.

@@ -1,0 +1,48 @@
+// Crash damage in the game: carries what the physics touched (track.js writes it down, state.hits) to the car's bent body (damageview.js),
+// throws the glass, the splinters and the steam, and makes the car whole again. DAMAGE_NOTES.md. The physics never reads any of it.
+import * as THREE from 'three';
+import { createDamageView } from './damageview.js';
+import { contactOf } from './damage.js';
+import { locate, groundAt } from './track.js';
+import { lampUniforms } from './carlamps.js';
+
+export const FXD = { glass: 26, lamp: 12, bits: 34, steamFrom: 0.28, steamFor: 40, steam: 16, soft: 1.0 };     // pieces a pane, a lamp and a metre of crush throw; steam: the crush (m) that opens the radiator, seconds, puffs a second
+
+export function createCarDamage({ car, spec, list, model, inner, scene, track, state, base, spawn = () => {}, edge }) {
+  const g3 = [0, 0, 0]; let hint = -1;
+  const height = (x, z) => { const l = locate(track, x, -z, hint < 0 ? state.hint ?? -1 : hint); hint = l.i; return groundAt(track, l).height - base; };
+  const view = createDamageView({ spec, list, model, scene, inner, edge, ground: (x, z) => { const h = height(x, z); g3[0] = h; g3[1] = (height(x + 0.5, z) - h) * 2; g3[2] = (height(x, z + 0.5) - h) * 2; return g3; } });
+  const body = model.getObjectByName('Car_Body') || model, p = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Quaternion(), was = [0, 0], a = [0, 0, 0], g = [0, -9.81, 0], v3 = [0, 0, 0], rand = Math.random; let steam = 0, puff = 0, fresh = true, waiting = [], hitNow = false;
+
+  // ---------------- in the physics loop, after every step: a hit now, a scrape when the frame is drawn
+  let slid = null, slidFor = 0;
+  function step(dt) {
+    const H = state.hits; if (H && H.length) for (const r of H) { const c = contactOf(car, r); if (c.energy > 0) waiting.push(c); if (c.slide) { slid = c; slidFor += dt; } }
+    if (car.tip && car.tip.onBody && Math.hypot(car.vx, car.vy) > 1) { slid = contactOf(car, { kind: 'ground', vn: 0, energy: 0 }); slidFor += dt; }
+  }
+  // ---------------- once a frame, with the car standing where it is drawn
+  function frame(dt, eye) {
+    // hits of one frame that push the same way are one hit
+    if (waiting.length) { waiting.sort((x, y) => y.energy - x.energy); const one = waiting.shift(); waiting = waiting.filter((w) => { if (w.kind === one.kind && w.n[0] * one.n[0] + w.n[1] * one.n[1] + w.n[2] * one.n[2] > 0.85) { one.energy += w.energy; return false; } return true; }); view.hit(one); hitNow = true; }
+    if (slid) { view.scrape(slid, slidFor); slid = null; slidFor = 0; }
+    const c = Math.cos(car.yaw), s = Math.sin(car.yaw), vx = car.vx * c - car.vy * s, vy = car.vx * s + car.vy * c, lim = (x) => Math.max(-45, Math.min(45, x)), k = 1 / Math.max(dt, 1e-3), ax = fresh ? 0 : lim((vx - was[0]) * k), ay = fresh ? 0 : lim((vy - was[1]) * k), v = Math.hypot(vx, vy); was[0] = vx; was[1] = vy; fresh = false;
+    a[0] = ax * c + ay * s; a[1] = (rand() - 0.5) * Math.min(v, 35) * 1.6; a[2] = ax * s - ay * c;      // (forward, up with the road's shaking, right)
+    body.getWorldQuaternion(q).invert(); p.set(0, -9.81, 0).applyQuaternion(q); g[0] = p.x; g[1] = p.y; g[2] = p.z; v3[0] = vx; v3[1] = 0; v3[2] = -vy;
+    const E = view.update({ dt, a, g, v: v3, eye, budget: hitNow ? 0.5 : undefined }); hitNow = false;      // (working out the hit is this frame's share)
+    if (E) { body.updateWorldMatrix(true, false); for (const e of E) throwBits(e, vx, vy); }
+    { const w = view.whole; lampUniforms.clWhole.value.set(w.headL, w.headR, w.tailL, w.tailR); }
+    if (steam > 0) { steam -= dt; puff += dt * FXD.steam * Math.min(1, steam / 12); body.updateWorldMatrix(true, false); while (puff > 1) { puff--; at([1.35 + rand() * 0.45, 0.72 + rand() * 0.2, (rand() - 0.5) * 0.9]); spawn({ layer: 0, tex: 0, x: p.x, y: -p.z, z: p.y + base, vx: vx * 0.5 + (rand() - 0.5) * 0.5, vy: vy * 0.5 + (rand() - 0.5) * 0.5, vz: 0.9 + rand() * 0.8, size: 0.16 + rand() * 0.14, grow: 0.75, life: 1.6 + rand() * 1.6, col: [0.93, 0.94, 0.96], alpha: 0.22, drag: 1.1, buoy: 0.5, wind: 1 }); } }
+  }
+  const at = (l) => p.set(l[0], l[1], l[2]).applyMatrix4(body.matrixWorld), out = (n) => d.set(n[0], n[1], n[2]).transformDirection(body.matrixWorld);
+  function throwBits(e, vx, vy) {
+    if (e.type === 'crush') { if (-e.n[0] * e.depth > FXD.steamFrom) steam = Math.max(steam, FXD.steamFor * Math.min(1, e.depth)); return; }
+    if (!e.at || e.type === 'hang' || e.type === 'rest') return; const glass = e.type === 'glass' || e.type === 'lamp' || e.type === 'screen', n = Math.round(e.type === 'glass' ? FXD.glass * Math.min(1.6, e.size) : e.type === 'lamp' ? FXD.lamp : 6), wide = (e.size || 0.3) * 0.7;
+    out(e.n); const dx = d.x, dy = -d.z; for (let k = 0; k < n; k++) {
+      const o = e.type === 'glass' ? [(rand() - 0.5) * wide, (rand() - 0.5) * 0.35, 0] : [(rand() - 0.5) * 0.25, (rand() - 0.5) * 0.2, (rand() - 0.5) * 0.25]; at([e.at[0] + o[0], e.at[1] + o[1], e.at[2] + o[2]]); const t = 0.06 + rand() * 0.1;
+      spawn({ layer: 2, x: p.x, y: -p.z, z: p.y + base, vx: vx * 0.8 + dx * rand() * 1.5 + (rand() - 0.5) * 2.4, vy: vy * 0.8 + dy * rand() * 1.5 + (rand() - 0.5) * 2.4, vz: rand() * 2, size: glass ? 0.010 + rand() * 0.018 : 0.025 + rand() * 0.05, life: 12 + rand() * 10, col: glass ? [0.72, 0.82, 0.84] : [t, t, t], gravity: 1, bounce: 0.2, glass, floor: state.z != null ? state.z + 0.01 : undefined });
+    }
+  }
+  function repair() { waiting.length = 0; slid = null; slidFor = 0; steam = 0; fresh = true; return view.repair(); }
+  const plain = [...Object.values(view.loose).map((L) => L.group), ...Object.values(view.behind).flat(), ...(view.back ? [view.back.mesh] : [])];
+  return { view, step, frame, repair, plain, get steaming() { return steam > 0; } };
+}

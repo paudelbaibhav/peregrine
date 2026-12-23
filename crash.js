@@ -114,8 +114,10 @@ export function stepTip(car, dt) {
   let { k } = lowest(pts, tip.phi + Math.sign(tip.w || tip.phi) * 1e-4);
   if (tip.piv >= 0 && k !== tip.piv) {
     // landing on a new corner: keep the angular momentum about it, lose the rest (Housner 1963)
-    const a = pts[tip.piv], b = pts[k];
+    const a = pts[tip.piv], b = pts[k], was = tip.w;
     tip.w *= (Ic + m * (a[0] * b[0] + a[1] * b[1])) / (Ic + m * (b[0] * b[0] + b[1] * b[1]));
+    // what the landing did to the body, for its looks (damage.js): how fast the corner came down, and the energy that went into it
+    if (k > 1) tip.land = { phi: tip.phi, vn: Math.abs(was) * Math.hypot(b[0] - a[0], b[1] - a[1]), energy: Math.max(0, 0.5 * ((Ic + m * (a[0] * a[0] + a[1] * a[1])) * was * was - (Ic + m * (b[0] * b[0] + b[1] * b[1])) * tip.w * tip.w)) };
   }
   tip.piv = k;
   const p = pts[k], Ip = Ic + m * (p[0] * p[0] + p[1] * p[1]);
@@ -178,7 +180,7 @@ export function contact(car, ax, ay, nx, ny, e, mu) {
   const jx = jn * nx - jt * tx, jy = jn * ny - jt * ty;
   vx += jx / m; vy += jy / m; w += (ax * jy - ay * jx) / Iz;
   car.vx = vx * c + vy * s; car.vy = -vx * s + vy * c; car.r = w;
-  return { vn: -vn, jx, jy };
+  return { vn: -vn, jx, jy, vt: jt ? [tx * tl, ty * tl] : null };      // (vt: how it slides along the thing, world)
 }
 // the sideways part (car frame, + left) of a world impulse
 export const sideways = (car, jx, jy) => -jx * Math.sin(car.yaw) + jy * Math.cos(car.yaw);

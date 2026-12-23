@@ -15,12 +15,13 @@ const U = {
   clInv: { value: new THREE.Matrix4() }, clCar: { value: new THREE.Matrix4() },          // world to car, car to world
   clHead: { value: new THREE.Vector3() },                   // low, high, fog
   clRear: { value: new THREE.Vector3() }, clTurn: { value: new THREE.Vector2() },          // tail + brake (red), reverse, dome; turn left, right
+  clWhole: { value: new THREE.Vector4(1, 1, 1, 1) },       // front left, front right, rear left, rear right: 0 where a crash broke it (cardamage.js)
 };
 Object.assign(hazeUniforms, U);
 const v3 = (a) => `vec3( ${a.map((x) => x.toFixed(4)).join(', ')} )`, f = (x) => x.toFixed(4);
 
 THREE.ShaderChunk.lights_pars_begin += `
-uniform vec3 clOn; uniform mat4 clInv; uniform mat4 clCar; uniform vec3 clHead; uniform vec3 clRear; uniform vec2 clTurn;
+uniform vec3 clOn; uniform mat4 clInv; uniform mat4 clCar; uniform vec3 clHead; uniform vec3 clRear; uniform vec2 clTurn; uniform vec4 clWhole;
 // what a headlight sends towards d (metres from the lamp, car frame): a wide low beam under a sharp edge with its bright spot just
 // below it, a narrow high beam above, a broad flat fog beam close to the ground
 vec3 clBeam( vec3 d ) {
@@ -41,7 +42,7 @@ THREE.ShaderChunk.lights_fragment_begin += `
     if ( clOn.x > 0.0 && clP.x > ${f(LAMPS.head.at[0] - 0.1)} && clP.x < ${f(LAMPS.head.reach)} ) {
       for ( int i = 0; i < 2; i ++ ) {
         vec3 d = clP - vec3( ${f(LAMPS.head.at[0])}, ${f(LAMPS.head.at[1])}, i == 0 ? - ${f(LAMPS.head.at[2])} : ${f(LAMPS.head.at[2])} ); float r2 = dot( d, d );
-        float e = dot( clBeam( d ), clHead ) / ( r2 + 1.0 ) * ( 1.0 - smoothstep( ${f(LAMPS.head.reach * 0.6)}, ${f(LAMPS.head.reach)}, clP.x ) );
+        float e = ( i == 0 ? clWhole.x : clWhole.y ) * dot( clBeam( d ), clHead ) / ( r2 + 1.0 ) * ( 1.0 - smoothstep( ${f(LAMPS.head.reach * 0.6)}, ${f(LAMPS.head.reach)}, clP.x ) );
         if ( e > 1e-4 ) { clL.color = ${v3(LAMPS.white)} * e; clL.direction = normalize( ( viewMatrix * ( clCar * vec4( - d, 0.0 ) ) ).xyz ); RE_Direct( clL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
       }
     }
@@ -49,8 +50,8 @@ THREE.ShaderChunk.lights_fragment_begin += `
       for ( int i = 0; i < 2; i ++ ) {
         float s = i == 0 ? - 1.0 : 1.0, turn = i == 0 ? clTurn.x : clTurn.y;
         vec3 d = clP - vec3( ${f(LAMPS.rear.at[0])}, ${f(LAMPS.rear.at[1])}, s * ${f(LAMPS.rear.at[2])} ); float r2 = dot( d, d ), out_ = max( - d.x, 0.0 ) / sqrt( r2 + 1e-4 );
-        vec3 c = ( ${v3(LAMPS.red)} * clRear.x + ${v3(LAMPS.white)} * clRear.y + ${v3(LAMPS.amber)} * turn ) * out_ / ( r2 + 0.12 ) * step( clP.x, - 2.36 );
-        if ( turn > 0.0 && clP.x > - 1.0 ) { d = clP - vec3( ${f(LAMPS.front.at[0])}, ${f(LAMPS.front.at[1])}, s * ${f(LAMPS.front.at[2])} ); r2 = dot( d, d ); c = ${v3(LAMPS.amber)} * turn * max( ( d.x * 0.6 + s * d.z * 0.8 ) / sqrt( r2 + 1e-4 ), 0.0 ) / ( r2 + 0.12 ) * step( 0.93, abs( clP.z ) + step( 2.3, clP.x ) ); }
+        vec3 c = ( ${v3(LAMPS.red)} * clRear.x + ${v3(LAMPS.white)} * clRear.y + ${v3(LAMPS.amber)} * turn ) * out_ / ( r2 + 0.12 ) * step( clP.x, - 2.36 ) * ( i == 0 ? clWhole.z : clWhole.w );
+        if ( turn > 0.0 && clP.x > - 1.0 ) { d = clP - vec3( ${f(LAMPS.front.at[0])}, ${f(LAMPS.front.at[1])}, s * ${f(LAMPS.front.at[2])} ); r2 = dot( d, d ); c = ( i == 0 ? clWhole.x : clWhole.y ) * ${v3(LAMPS.amber)} * turn * max( ( d.x * 0.6 + s * d.z * 0.8 ) / sqrt( r2 + 1e-4 ), 0.0 ) / ( r2 + 0.12 ) * step( 0.93, abs( clP.z ) + step( 2.3, clP.x ) ); }
         if ( max( c.r, c.g ) > 1e-4 ) { clL.color = c; clL.direction = normalize( ( viewMatrix * ( clCar * vec4( - d, 0.0 ) ) ).xyz ); RE_Direct( clL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
       }
     }

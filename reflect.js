@@ -140,5 +140,5 @@ export function createReflections({ renderer, scene, light }) {
     if (before) before(waterAt);
     captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => { waterCam.update(renderer, scene); blurred(waterRT); });
   }
-  return { attachCar, updateCar, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT };
+  return { attachCar, updateCar, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, addSkip(list) { skip = [...skip, ...list]; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT };
 }

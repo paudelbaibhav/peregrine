@@ -74,6 +74,8 @@ export const edgeOf = (q, side) => (side > 0 ? q.edgeL ?? q.edge : q.edgeR ?? q.
 // what a boundary is to the crash code (crash.js hitZ: where on the body it meets the car)
 const HIT_KIND = { city: 'wall', rock: 'wall', retain: 'wall', forest: 'trunk', rail: 'rail', parapet: 'barrier', gabion: 'barrier',
   terrace: 'barrier', outcrop: 'barrier', riverbank: 'barrier', boulders: 'barrier', pen: 'barrier', fence: 'barrier' };
+// how high up each kind of thing meets the car's body (m), for what it does to it: a rail's beam, a low parapet, the whole height of a wall
+const HIT_REACH = { wall: [0, 9], trunk: [0, 9], rail: [0.45, 0.80], barrier: [0, 0.70] };
 function cityYards(P, L) {
   const n = P.length, out = { 1: new Array(n).fill(0), [-1]: new Array(n).fill(0) };
   const sec = SECTIONS.find((x) => x.name === 'city'), m = (v) => ((v % L) + L) % L;
@@ -461,8 +463,10 @@ export function trackStep(track, car, input, dt, state) {
   if (car.tip && car.tip.phi !== 0 && onWheels(car)) env.grip *= Math.max(0.8, 1 - (car.spec.loadSensitivity ?? 0.1));
   if (onWheels(car)) step(car, input, dt, env);
   else slideBody(car, env, dt);                         // on its side or roof: the body slides (crash.js)
+  // what the body touched in this step, as it was: only written down, for the car's looks (damage.js). The physics never reads it
+  if (state.hits && state.hits.length) state.hits.length = 0; else state.hits ??= [];
   // the roll: tipping onto two wheels, over onto the side or roof, rolling on (crash.js)
-  const shift = stepTip(car, dt);
+  const shift = stepTip(car, dt); if (car.tip.land) { state.hits.push({ kind: 'ground', ...car.tip.land }); car.tip.land = null; }
   if (shift) { car.x -= Math.sin(car.yaw) * shift; car.y += Math.cos(car.yaw) * shift; }
   if (car.ghost) stepGhost(car, track.cars || []);
   // walls and rails: each corner of the body box that is past the wall line is pushed back, and the corner's
@@ -474,7 +478,7 @@ export function trackStep(track, car, input, dt, state) {
   const over = wallContacts(track, car, loc2, g, ahead, H, state);
   if (over) { loc2 = locate(track, car.x + Math.cos(car.yaw) * ahead, car.y + Math.sin(car.yaw) * ahead, loc2.i); g = groundAt(track, loc2); }
   // tree trunks and big stones (track.solids, set by the game once the trees are loaded; see solids.js)
-  state.hitSolid = track.solids ? hitSolids(car, track.solids) : 0;
+  state.hitSolid = track.solids ? hitSolids(car, track.solids, state.hits) : 0;
   // pots, baskets, crates, firewood and fences in the city's front yards: they break, and take a little speed (props.js)
   state.hitProp = track.props ? track.props.hit(car, carHalf(car), carBoxAhead(car)) : null;
   const moved = true;   // (a push off a trunk moves the car too; the walls were found from the box's centre)
@@ -527,6 +531,7 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
       if (r.vn > 0) {
         rollKick(car, sideways(car, r.jx, r.jy), hitHeight(car.spec, kindOf(side)));
         state.hitWall = Math.max(state.hitWall, r.vn);
+        if (state.hits) { const [low, high] = HIT_REACH[kindOf(side)]; state.hits.push({ kind: 'wall', ax, ay, nx, ny, vn: r.vn, jx: r.jx, jy: r.jy, vt: r.vt, e: restitution(r.vn), low, high }); }
       }
     }
   }
@@ -562,7 +567,7 @@ export function rideOn(track, car, loc, env, dt) {
 // the touching corner into the obstacle is stopped by an impulse on the car as a rigid body: a hit square on stops
 // the car (a tree doesn't give), a hit on one corner also turns it, and scraping past costs speed (friction).
 export const SOLID_HIT = { bounce: 0.1, friction: 0.5 };
-export function hitSolids(car, solids) {
+export function hitSolids(car, solids, hits = null) {
   const L = carHalf(car).length, W = carHalf(car).width, m = car.spec.mass, Iz = car.Iz, ahead = carBoxAhead(car);
   let worst = 0;
   for (const o of solids(car.x, car.y, L + Math.abs(ahead) + 1.5)) {
@@ -587,6 +592,7 @@ export function hitSolids(car, solids) {
     rollKick(car, sideways(car, hit.jx, hit.jy), o.top != null ? Math.min(hitHeight(car.spec, 'trunk'), 0.7 * o.top) : hitHeight(car.spec, 'trunk'));
     const vn = -hit.vn;
     worst = Math.max(worst, -vn);
+    if (hits) hits.push({ kind: 'post', ax, ay, nx: wx, ny: wy, vn: hit.vn, jx: hit.jx, jy: hit.jy, vt: hit.vt, e: SOLID_HIT.bounce, r: o.r, low: 0, high: o.top ?? 9 });
   }
   return worst;
 }

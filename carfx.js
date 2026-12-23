@@ -346,7 +346,7 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
         const glass = rand() < 0.35, g = glass ? 0.75 : 0.08 + rand() * 0.1;
         fx.spawn({ layer: 2, x: ctx.scrape.x, y: ctx.scrape.y, z: ctx.scrape.z + 0.4 + rand() * 0.4,
           vx: (ctx.scrape.vx ?? 0) * 0.5 + (rand() - 0.5) * 6, vy: (ctx.scrape.vy ?? 0) * 0.5 + (rand() - 0.5) * 6, vz: 1 + rand() * 3,
-          size: glass ? 0.02 + rand() * 0.03 : 0.04 + rand() * 0.06, life: 10 + rand() * 8, col: glass ? [0.7, 0.8, 0.85] : [g, g, g], gravity: 1, bounce: 0.2, glass });
+          size: glass ? 0.012 + rand() * 0.02 : 0.02 + rand() * 0.035, life: 10 + rand() * 8, col: glass ? [0.7, 0.8, 0.85] : [g, g, g], gravity: 1, bounce: 0.2, glass });
         st.counts.bits++;
       }
     }
