@@ -1,13 +1,15 @@
 // The garage: which car, how it is set up, and where to drive. The lists are cars/index.js and worlds/index.js, so whatever is added there (and not
-// hidden) is here by itself. The figures beside the car come from the game's own physics, driven here for a moment, not from a brochure.
-// Plain logic; the car itself stands in the world, in its light, with the camera going round it (main.js). test/controls.mjs
+// hidden) is here by itself: with a second car its row to turn through them comes, and its card. The figures come from the game's own physics, driven here
+// for a moment, not from a brochure. Plain logic and its page; the car itself stands in a room of its own (ui/showroom.js, main.js). test/controls.mjs
 import { CARS, SETUPS } from '../cars/index.js';
 import { WORLDS } from '../worlds/index.js';
 import { createCar, step, FLAT } from '../physics.js';
+import { esc, rowsHtml } from './menu.js';
+import { carArt } from './art.js';
 
 // what this car does, driven: full throttle from a standstill, then full brakes from 100 km/h. About 20 ms.
 export function figures(spec) {
-  const DT = 1 / 240, c = createCar(spec), hp = Math.max(...spec.torqueCurve.map(([r, t]) => t * r * 2 * Math.PI / 60)) / 735.5; let t = 0, to100 = null, was = 0;
+  const DT = 1 / 240, c = createCar(spec), hp = Math.max(...spec.torqueCurve.map(([r, t]) => t * r * 2 * Math.PI / 60)) / 745.7; let t = 0, to100 = null, was = 0;
   for (; t < 60; t += DT) { step(c, { throttle: 1, brake: 0, steer: 0 }, DT, FLAT); if (to100 === null && c.vx >= 100 / 3.6) to100 = t; if (t % 4 < DT) { if (t > 20 && c.vx - was < 0.15) break; was = c.vx; } }
   const top = c.vx * 3.6, b = createCar(spec); b.vx = 100 / 3.6; b.gear = Math.min(3, spec.gears.length); let far = 0; for (let k = 0; k < 2400 && b.vx > 0.05; k++) { step(b, { throttle: 0, brake: 1, steer: 0 }, DT, FLAT); far += b.vx * DT; }
   return { power: Math.round(hp), weight: Math.round(spec.mass - 75), to100, top: Math.round(top), stop: far };
@@ -19,20 +21,35 @@ export function figureLines(now, stock = null) {
     ['Top speed', `${now.top} km/h${stock ? d(now.top, stock.top, 0) : ''}`], ['100 to 0 km/h', `${now.stop.toFixed(0)} m${stock ? d(now.stop, stock.stop, 0) : ''}`]];
 }
 
+// the same as bars, 0 to 1, longer is better: [name, words, how long, how long in stock trim or null]
+export function figureBars(now, stock = null) {
+  const c = (x) => Math.max(0.04, Math.min(1, x)), F = { power: (f) => f.power / 400, to100: (f) => (f.to100 === null ? 0 : (13 - f.to100) / 10), top: (f) => f.top / 300, stop: (f) => (62 - f.stop) / 34 }, w = Object.fromEntries(figureLines(now)), names = { power: 'Power', to100: '0 to 100 km/h', top: 'Top speed', stop: '100 to 0 km/h' };
+  return Object.keys(F).map((k) => [names[k], w[names[k]], c(F[k](now)), stock ? c(F[k](stock)) : null]);
+}
+
 export const seen = (list, keep) => list.filter((x) => !x.hidden || x.id === keep);
 // pick: { car, setup, world } as it will be; now: as the game runs. setups: car id -> [{ id, title, line }] with their files read
+// rows(drive, words): only what there is a choice in, and the button that drives, last, with the cursor on it
 export function createGarage(now, setups) {
   const pick = { ...now }, cars = seen(CARS, now.car), worlds = seen(WORLDS, now.world), tunes = () => [{ id: 'stock', title: 'Stock', line: 'As it left the factory' }, ...(setups[pick.car] || [])];
   const turn = (list, id, by) => list[(Math.max(0, list.findIndex((x) => x.id === id)) + by + list.length) % list.length].id, of = (list, id) => list.find((x) => x.id === id) || list[0];
   return {
-    pick, get changed() { return ['car', 'setup', 'world'].some((k) => pick[k] !== now[k]); }, reset() { Object.assign(pick, now); },
-    rows(drive) {
-      const car = of(cars, pick.car), tune = of(tunes(), pick.setup), world = of(worlds, pick.world), row = (label, list, x, by) => ({ label, value: () => x.title, change: list.length > 1 ? by : null, note: x.line });
-      return [{ label: this.changed ? 'Drive it' : 'Drive on', go: drive, note: this.changed ? 'The game loads again with your choice' : '' },
-        row('Car', cars, car, (by) => { pick.car = turn(cars, pick.car, by); if (!tunes().some((t) => t.id === pick.setup)) pick.setup = 'stock'; }),
-        row('Setup', tunes(), tune, (by) => { pick.setup = turn(tunes(), pick.setup, by); }), row('World', worlds, world, (by) => { pick.world = turn(worlds, pick.world, by); })];
+    pick, cars, get car() { return of(cars, pick.car); }, get setup() { return of(tunes(), pick.setup); }, get world() { return of(worlds, pick.world); },
+    get changed() { return ['car', 'setup', 'world'].some((k) => pick[k] !== now[k]); }, reset() { Object.assign(pick, now); },
+    rows(drive, { label = 'Drive', note = '' } = {}) {
+      const row = (label, list, x, by) => (list.length > 1 ? [{ label, value: () => x.title, change: by, note: x.line }] : []);
+      return [...row('Car', cars, this.car, (by) => { pick.car = turn(cars, pick.car, by); if (!tunes().some((t) => t.id === pick.setup)) pick.setup = 'stock'; }),
+        ...row('Setup', tunes(), this.setup, (by) => { pick.setup = turn(tunes(), pick.setup, by); }), ...row('World', worlds, this.world, (by) => { pick.world = turn(worlds, pick.world, by); }),
+        { label: this.changed ? 'Load it' : label, go: drive, now: true, big: true, note: this.changed ? 'The game loads again with your choice, then you are back here' : note }];
     },
   };
+}
+// the page over the room. bars: figureBars, or null while another car than the one that is loaded is picked; mode: what the drive will be
+export function garageHtml(garage, rows, at, { bars = null, weight = '', mode = '', foot = '' } = {}) {
+  const car = garage.car, r = rows[at], pct = (x) => `${Math.round(x * 100)}%`;
+  return `<div class="spec"><h2>${esc(car.title)}</h2><p class="line">${esc(car.line)}${weight ? `, ${esc(weight)}` : ''}</p>${bars ? `<div class="bars">${bars.map(([n, w, x, was]) => `<div><span>${esc(n)}</span><b>${esc(w)}</b><i><u style="width:${pct(x)}"></u>${was === null || Math.abs(was - x) < 0.004 ? '' : `<s style="left:${pct(was)}"></s>`}</i></div>`).join('')}</div>${bars.some((b) => b[3] !== null && Math.abs(b[3] - b[2]) >= 0.004) ? '<p class="stock">The white mark is the stock car</p>' : ''}` : ''}
+${rowsHtml(rows, at)}<p class="note">${r && r.note ? esc(r.note) : ''}</p>${foot}</div>
+<div class="bay">${garage.cars.map((c) => `<div class="slot${c.id === car.id ? ' at' : ''}">${carArt(c.side)}<b>${esc(c.title)}</b></div>`).join('')}</div>${mode ? `<p class="plan">${esc(mode)}</p>` : ''}`;
 }
 export const loadSetups = async () => { const out = {}; for (const s of SETUPS) { const m = (await import(`../cars/setups/${s.file}`)).default; (out[s.car] ||= []).push({ id: s.id, hidden: s.hidden, title: m.title, line: m.line, setup: m }); } return out; };
 export const SETUP_LIST = SETUPS;

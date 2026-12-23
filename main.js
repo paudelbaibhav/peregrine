@@ -84,7 +84,10 @@ import { createMenu } from './ui/menu.js';
 import { createOrbit, turnOrbit, orbitView, ORBIT } from './ui/orbit.js';
 import { createDash } from './ui/dash.js';
 import { createLapHud, lapWords, RESULT_FOR } from './ui/racehud.js';
-import { createGarage, loadSetups, figures, figureLines } from './ui/garage.js';
+import { createGarage, loadSetups, figures, figureBars, garageHtml } from './ui/garage.js';
+import { createShowroom, ROOM } from './ui/showroom.js';
+import { GAMES, SIM, modeOf } from './ui/modes.js';
+import { roadArt, carArt, flagArt } from './ui/art.js';
 import { applySetup } from './setup.js';
 import { keepPick } from './pick.js';
 
@@ -358,13 +361,12 @@ let bench = null;     // made below, before the first frame (bench.js)
 let sound = null;     // made below, once the car stands on the track (sound/sound.js)
 let menu = null;      // made below (ui/menu.js): the start screen and the pause menu
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
-let woke = false;     // this key only started the drive ('Press any key to drive'): it does nothing else
 let washFor = 0;      // seconds the washer still sprays (the menu's row)
-const pressedOnce = { up: false, down: false, lapMode: false, reset: false };
+const pressedOnce = { up: false, down: false, reset: false };
 const typed = (e) => !e.ctrlKey && !e.metaKey && !e.altKey && !!e.key && e.key.length === 1;      // (a stray letter must not open the browser's own search either)
 addEventListener('keydown', (e) => {
   if (GAME_KEYS.includes(e.code) || typed(e) || (gameMode && (e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
-  if (e.repeat || woke) return;
+  if (e.repeat) { if (menu && menu.driving && e.code !== 'Space' && DRIVE_KEYS.includes(e.code)) held.add(e.code); return; }      // (a pedal already down when the drive starts counts; Space may just have picked the row)
   held.add(e.code);
   if (SWITCH_KEYS[e.code] && menu && menu.driving) carSwitch(SWITCH_KEYS[e.code]);
   if (e.code === 'KeyR') pressedOnce.reset = true;   // R: back on the road behind, as a ghost for 2 s (crash.js)
@@ -382,7 +384,7 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 // Full screen (Settings, Camera and screen), and in Chrome and Edge the Keyboard Lock API, which lets the page catch
 // keys the browser normally keeps for itself (Ctrl+W, Alt+Tab is still the computer's).
 // Other browsers can't block those. Leaving: the same row, hold Esc (Chrome/Edge with the lock) or press Esc.
-// A browser only lets a key or a click do this, so the next visit goes back to it with the key that starts the drive.
+// A browser only lets a key or a click do this, so the next visit goes back to it with the press that starts the drive.
 let gameMode = false, fullNo = false;
 async function setFull(on) {
   try {
@@ -400,7 +402,6 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 function readInput() {
-  if (menu.state === 'start' && DRIVE_KEYS.some((k) => held.has(k))) menu.drive();
   const input = { ...(menu.driving ? together(fromKeys(held), padNow) : IDLE),      // (ui/controls.js: the keys and the controller)
     shiftUp: pressedOnce.up, shiftDown: pressedOnce.down };
   pressedOnce.up = pressedOnce.down = false; // one press = one shift
@@ -419,7 +420,7 @@ if (VIEW && params.get('look')) { const [lx, ly] = params.get('look').split(',')
 // 20 m behind the start/finish line (or, for a snapshot, at the view's spot on the lap)
 const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FINISH_AT - VIEW.carS) : placeOnGrid(track, car, 20);
 capture(car, pose); capture(car, poseA);
-// ---------- time lap mode (laps.js): 'Timed lap' in the pause menu takes the car to the start line and starts the clock; the same row ends it
+// ---------- time lap mode (laps.js): Time lap in the menu takes the car to the start line and starts the clock; Free drive ends it
 const laps = createLaps(track.length, START_FINISH_AT);
 const BEST_KEY = `peregrine.bestLap.${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}`;
 try { unpackBest(laps, localStorage.getItem(BEST_KEY)); } catch (e) { /* storage blocked */ }
@@ -486,6 +487,7 @@ new GLTFLoader().load(CAR_MODEL, async (gltf) => {
   if (FX) carLook.attach(model);      // the patch under the car, flat tyre bottoms, dirt, wet, brake glow
   if (['ground', 'road', 'houses'].includes(params.get('pass'))) model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
   body = model.getObjectByName('Car_Body');
+  if (room) model.traverse((o) => { if (o.isMesh && /_Paint$/.test(o.material.name)) room.uniforms.uPaint.value.copy(o.material.color); });
   for (const tag of ['FL', 'FR', 'RL', 'RR']) {
     wheels[tag] = { steer: model.getObjectByName(`Wheel_${tag}_Steer`), spin: model.getObjectByName(`Wheel_${tag}_Spin`) };
   }
@@ -501,7 +503,7 @@ new GLTFLoader().load(CAR_MODEL, async (gltf) => {
 // The model faces +X. Physics' ground (x, y-left) maps to Three's (x, -z).
 // On the track the car sits on the road surface and tilts with it (hills, banking).
 const upN = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), basis = new THREE.Matrix4(), tilt = new THREE.Quaternion();
-let leanZ = 0, leanX = 0, bodyY0 = null;
+let leanZ = 0, leanX = 0, bodyY0 = null, roadState = null;      // (roadState: while the car stands in the garage, showCar: where it was on the road)
 // the ghost after R (crash.js): the whole car see-through, pulsing 4 times a second between a quarter and half
 // seen, then back to solid. A see-through material needs shaders of its own (three.js draws its back, then its front):
 // they are built with the car's others before it shows (below), so the first reset has nothing to build.
@@ -536,7 +538,7 @@ function placeModel(dt) {
   // corner sits on the ground (the physics keeps the cg's place on the ground and its height from the car's outline)
   const rolled = Math.abs(pose.roll || 0) > 1e-4;
   if (rolled) { tilt0.copy(tilt); tilt.multiply(rollQ.setFromAxisAngle(xAxis, pose.roll)); }
-  model.quaternion.slerp(tilt, rolled ? 1 : Math.min(1, dt * 12));
+  model.quaternion.slerp(tilt, rolled || roadState ? 1 : Math.min(1, dt * 12));
   // The suspension riding the road's fine shape (ride.js, in the physics): the body heaves, pitches and rolls on
   // its springs and each wheel follows the road under it. No made-up shake: this is the physics' own motion.
   const ride = pose.ride;
@@ -554,7 +556,7 @@ function placeModel(dt) {
   const under = carLook.patchMesh(); if (under && (rolled || under.userData.rolled)) {
     under.userData.rolled = rolled; if (rolled) { under.quaternion.copy(rollQ).invert(); under.position.set(0, 0.012 - cgHeightAt(SPEC, pose.roll), 0).applyQuaternion(under.quaternion); under.position.y += SPEC.cgHeight; } else { under.quaternion.identity(); under.position.set(0, 0.012, 0); }
   }
-  ghostLook(isGhost(car));
+  ghostLook(isGhost(car) && !roadState);
 
   // the body dips under braking and leans out in corners (weight transfer you can see), plus the ride's motion
   leanZ += (pose.ax * 0.004 - leanZ) * Math.min(1, dt * 8);
@@ -562,9 +564,9 @@ function placeModel(dt) {
   body.rotation.z = leanZ + (ride ? ride.th : 0);
   body.rotation.x = leanX + (ride ? ride.ph : 0);
   body.position.y = bodyY0 + (ride ? ride.z : 0);
-  const roll = car.vx / SPEC.wheelRadius;                       // free-rolling wheel speed, rad/s
+  const roll = roadState ? 0 : car.vx / SPEC.wheelRadius;       // free-rolling wheel speed, rad/s (none in the garage, where the car that is driven waits outside)
   const ratio = (car.gear === -1 ? -SPEC.reverse : SPEC.gears[Math.max(0, car.gear - 1)]) * SPEC.finalDrive;
-  const spinning = car.rpm * 2 * Math.PI / 60 / ratio;
+  const spinning = roadState ? 0 : car.rpm * 2 * Math.PI / 60 / ratio;
   const rear = car.rearLocked ? 0 : car.wheelSpin ? spinning : roll;
   const front = SPEC.drive === 'awd' && (car.frontSpin || car.innerSpin) ? spinning : roll;
   ['FL', 'FR', 'RL', 'RR'].forEach((tag, i) => {
@@ -687,9 +689,9 @@ function drawFrame() {
   // from the driver's seat two frames in three draw a mirror and the third may photograph a piece of the street for the car's
   // reflection, never both in one frame; the reflection itself is painted anew in every frame
   const seat = !orbit && (cams.inside || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
-  if (reflections) { if ((orbit || seat || cams.carSeen || third) && (warming || drawn % SCENE.car.paint === 0)) reflections.updateCar(!seat || third, warming); reflections.updateWater(camera); }
+  if (reflections && !roadState) { if ((orbit || seat || cams.carSeen || third) && (warming || drawn % SCENE.car.paint === 0)) reflections.updateCar(!seat || third, warming); reflections.updateWater(camera); }
   carView.drawMirrors(camera, seat, !third);
-  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving) menu.start(); 
+  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving) menu.start(comeBack());
     if (!SHOT) guard.driving();
     if (!SHOT && (recorder.before || START.fell)) showReport('Last time the game stopped by itself', `${!START.fell ? '' : START.fell.from === START.fell.to ? 'It was on its lightest setting already: close other programs and browser tabs before you drive. ' : `So it starts on ${levelName(START.fell.to)} now, which asks much less of this computer. `}Copy the report and send it: it says where and what was going on.`, recorder.before ? reportText(recorder.before) : `stopped while loading on ${START.fell.from}, ${CHIP}`,
       START.fell && START.fell.from !== START.fell.to ? [[`Go back to ${levelName(START.fell.from)}`, () => { guard.choose(START.pick === 'auto' ? START.fell.from : START.pick, START.chip); startAgain(); }]] : []); }
@@ -710,18 +712,17 @@ function resetHere() {
   crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false; if (damage) damage.repair();      // (and it is whole again)
 }
 
-// ---------- time lap mode: on = the car to the start line, stopped, facing along the track, clock running ----------
-function toggleLapMode() {
-  if (bench && bench.on) bench.toggle(); lapResult = null; if (laps.mode) { cancelLaps(laps); postNote.text = 'Timed lap ended'; postNote.t = 2; return; }
+// ---------- a drive's start: a fresh car, stopped, facing along the track, so far behind the start line ----------
+function freshCar(behind) {
+  if (bench && bench.on) bench.toggle(); lapResult = null; cancelLaps(laps);
   const keep = { mode: car.mode, dscOff: car.dscOff };
   Object.assign(car, createCar(SPEC), keep);
-  Object.assign(trackState, placeOnGrid(track, car, 0));        // on the line itself
+  Object.assign(trackState, placeOnGrid(track, car, behind));
   capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
   cams.snap(pose);                                               // camera straight behind, no blur across the jump
   crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false; if (damage) damage.repair();
-  startLaps(laps); lapGo = 0;
 }
-function lapDone() {           // the run ends; the menu starts another
+function lapDone() {           // the run ends, the car drives on; the pause menu starts another
   lapResult = laps.result; lapResult.show = RESULT_FOR;
   if (laps.newBest) try { localStorage.setItem(BEST_KEY, packBest(laps)); } catch (e) { /* storage blocked */ }
 }
@@ -801,25 +802,55 @@ let still = 0, wantQ = PICKED;                       // still: pictures left to 
 const cycle = (list, v, by) => list[(list.indexOf(v) + by + list.length) % list.length], onOff = (v) => (v ? 'On' : 'Off');
 const WIPERS = ['Off', 'Now and then', 'Slow', 'Fast'], flip = (name) => () => { pressSwitch(carView.cabin, name); };
 // the garage (ui/garage.js): car, setup and world; what is picked is kept, and the game loads again with it
+const toCamera = Math.atan2(-light.state.dir[2], light.state.dir[0]) + 50 * Math.PI / 180, room = SHOT ? null : createShowroom({ car: { long: SPEC.bodyHalf.length, wide: SPEC.bodyHalf.width, high: SPEC.height || 1.4 } });
+if (room) { const g = createCar(SPEC); placeOnGrid(track, g, START_FINISH_AT - (WORLD.garage ? WORLD.garage[0] : 0)); room.place(g.x, g.z - BASE, -g.y, toCamera); scene.add(room.mesh); }
 const setups = SHOT ? {} : await loadSetups(), garage = createGarage({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }, setups), known = {};
+// what is played (ui/modes.js). startMode: what an entry does when its drive starts, under its id there; pauseRows: rows of its own in the pause menu, after 'Drive on'.
+// free: from the start screens the car stands ready behind the line; from the pause it simply drives on, with no clock
+let mode = modeOf(kept.mode).id;
+const startMode = {
+  free() { cancelLaps(laps); lapResult = null; },
+  lap() { freshCar(0); startLaps(laps); lapGo = 0; },             // on the line itself: 3, 2, 1
+};
+const pauseRows = {
+  free: () => [],
+  lap: () => [{ label: 'Start the lap again', go: () => begin('lap'), note: laps.best != null ? `From the start line. Your best is ${fmtLap(laps.best)}` : 'From the start line' }],
+};
+function begin(id = mode) { mode = id; settings.set('mode', id); menu.drive(); startMode[id](); }
+const chooseMode = (id) => { if (!menu.fronts) return begin(id); mode = id; menu.to('garage'); };
+function toTitle() { freshCar(20); menu.start(); }
+// after the garage loaded the game anew it opens there again (kept for this tab only)
+const BACK_KEY = 'peregrine.back';
+function comeBack() { try { const m = sessionStorage.getItem(BACK_KEY); sessionStorage.removeItem(BACK_KEY); if (SIM.some((x) => x.id === m)) { mode = m; return ['play', 'sim', 'garage']; } } catch (e) { /* storage blocked: the title, then */ } return []; }
+const ART = {}, artOf = (k) => (ART[k] ??= k === 'car' ? carArt(garage.car.side) : k === 'flag' ? flagArt() : k === 'road' || k === 'lap' ? roadArt(track.points, START_FINISH_AT, { lap: k === 'lap' }) : ''), card = (m, more = {}) => ({ label: m.title, line: m.line, art: artOf(m.art), off: m.off, tag: m.tag, ...more });
 const figuresOf = (id) => { const s = (setups[CAR.id] || []).find((x) => x.id === id); return (known[id] ??= figures(s ? applySetup(CAR.stock, s.setup) : CAR.stock)); };
 function leaveGarage() {
-  if (!garage.changed) return menu.drive();
+  if (!garage.changed) return menu.fronts ? begin() : menu.drive();
+  try { sessionStorage.setItem(BACK_KEY, mode); } catch (e) { /* storage blocked */ }
   const q = new URLSearchParams(location.search); for (const k of ['car', 'setup', 'world']) q.delete(k); if (!keepPick(garage.pick)) for (const k of ['car', 'setup', 'world']) q.set(k, garage.pick[k]);
   const to = q.toString() ? '?' + q : ''; if (to === location.search) location.reload(); else location.search = to;
 }
-menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, best: () => (laps.best != null ? fmtLap(laps.best) : ''), credits: $('credits').innerHTML,
-  titles: { pause: 'Paused', settings: 'Settings', garage: 'Garage', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
-  facts: { garage: () => (garage.pick.car === CAR.id ? figureLines(figuresOf(garage.pick.setup), garage.pick.setup === 'stock' ? null : figuresOf('stock')) : null) },
+menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, best: () => (laps.best != null ? fmtLap(laps.best) : ''), credits: $('credits').innerHTML, cards: ['play', 'sim'],
+  titles: { pause: 'Paused', play: 'Play', sim: 'Simulation', settings: 'Settings', garage: 'Garage', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
+  looks: { garage: (rows, at, foot) => { const here = garage.pick.car === CAR.id, f = here ? figuresOf(garage.pick.setup) : null;
+    return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg` : '', mode: modeOf(mode).title, foot: foot() }); } },
   pages: {
+    title: () => [
+      { label: 'Play', page: 'play', big: true, now: true },
+      ...(settings.get('mode') ? [{ label: 'Quick start', value: () => `${modeOf(mode).title}, ${CAR.title}`, go: () => begin() }] : []),
+      { label: 'Settings', page: 'settings' }, { label: 'Keys and controller', page: 'keys' }, { label: 'Credits', page: 'credits' }],
+    play: () => GAMES.map((g) => card(g, { page: g.page })),
+    sim: () => SIM.map((m) => card(m, { now: m.id === mode, go: () => chooseMode(m.id), extra: m.id === 'lap' && laps.best != null ? `Your best ${fmtLap(laps.best)}` : '' })),
     pause: () => [
-      { label: 'Drive on', go: () => menu.drive() },
-      { label: laps.mode ? 'End the timed lap' : 'Timed lap', go: () => { menu.drive(); pressedOnce.lapMode = true; }, note: laps.best != null ? `From the start line. Your best is ${fmtLap(laps.best)}` : 'From the start line, once round' },
-      { label: 'Back on the road', go: () => { menu.drive(); pressedOnce.reset = true; } },
-      { label: 'Garage', page: 'garage', note: 'The car, its setup and the world' },
+      { label: 'Drive on', go: () => menu.drive(), now: true },
+      ...pauseRows[mode](),
+      { label: 'Back on the road', go: () => { menu.drive(); pressedOnce.reset = true; }, note: 'A few metres back, on its wheels and whole' },
+      { label: 'Change mode', page: 'sim', note: `Now: ${modeOf(mode).title}` },
+      { label: 'Garage', page: 'garage', note: 'The car and its setup' },
       { label: 'Photo', page: 'photo', note: 'Look round the car and save a picture' },
-      { label: 'Settings', page: 'settings', note: 'Driving, camera, picture, sound and the car' }, { label: 'Keys and controller', page: 'keys' }, { label: 'Credits', page: 'credits' }],
-    garage: () => garage.rows(leaveGarage),
+      { label: 'Settings', page: 'settings', note: 'Driving, camera, picture, sound and the car' }, { label: 'Keys and controller', page: 'keys' },
+      { label: 'Main menu', go: toTitle, note: 'Ends this drive' }],
+    garage: () => garage.rows(leaveGarage, menu && menu.fronts ? { label: 'Drive' } : { label: 'Drive on' }),
     // one section for each kind of setting: what has no key any more is here (ui/keys.js)
     settings: () => [
       { label: 'Driving', page: 'driving', note: 'Gears, stability control, controller shaking' },
@@ -851,25 +882,29 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
       { label: 'Co-driver', value: () => onOff(sound && sound.coDriver), change: () => { if (sound) sound.coDriver = !sound.coDriver; }, note: 'Calls every corner before you get there' }],
     car: () => [
       { label: 'Wipers', value: () => WIPERS[carView.cabin.wiper], change: (by) => { carView.cabin.wiper = (carView.cabin.wiper + by + 4) % 4; } },
-      { label: 'Wash the windscreen', go: () => { menu.drive(); carSwitch('washer'); washFor = 0.8; }, note: 'Drives on, sprays and wipes' },
+      ...(menu.fronts ? [] : [{ label: 'Wash the windscreen', go: () => { menu.drive(); carSwitch('washer'); washFor = 0.8; }, note: 'Drives on, sprays and wipes' }]),
       { label: 'Fog lamps', value: () => onOff(carView.cabin.fog), change: flip('fog') },
       { label: 'Cabin light', value: () => onOff(carView.cabin.dome), change: flip('dome') },
       { label: 'Windows', value: () => (carView.cabin.down ? 'Down' : 'Up'), change: flip('window') }],
     checks: () => [
       { label: 'Frame rate and details', value: () => onOff(details), change: () => { details = !details; } },
-      { label: 'Test lap', go: () => { if (!bench) return; menu.drive(); cancelLaps(laps); lapResult = null; bench.toggle(); }, note: 'The car drives round once by itself and measures the game. Esc stops it' },
+      ...(menu.fronts ? [] : [{ label: 'Test lap', go: () => { if (!bench) return; menu.drive(); cancelLaps(laps); lapResult = null; bench.toggle(); }, note: 'The car drives round once by itself and measures the game. Esc stops it' }]),
       { label: 'Copy the drive report', value: () => `${recorder.record.count} ${recorder.record.count === 1 ? 'freeze' : 'freezes'}`, go: () => showReport('The drive so far', 'Copy it and send it: every freeze with its place and cause.', recorder.text()), note: `Drawn by ${CHIP || 'a graphics chip the browser does not name'}${slowChip(CHIP) ? '. That is the slower chip of a laptop: in Windows, Settings, Display, Graphics, set this browser to High performance' : ''}` }],
   },
   on: {
     pause() { if (bench && bench.on) bench.toggle(); releaseAll(); still = 14; if (sound && sound.ctx) sound.ctx.suspend(); hud(true); lapHud(0, true); rumble(padNow.pad, IDLE_SHAKE, 1, false); },
     change() { still = 14; keepSettings(); },
-    page(p) { showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: WORLD.garage ? WORLD.garage[1] + 180 - pose.yaw * 180 / Math.PI : 42, aside: 0.3, auto: ORBIT.turn, fit: { long: 2 * SPEC.bodyHalf.length + 0.2, wide: 2 * SPEC.bodyHalf.width, share: 0.46 } }) : p === 'photo' ? createOrbit() : null; orbitKeys.clear(); still = 14; if (post) post.cut(); },
+    page(p) {
+      if (p === 'title' && wantQ !== PICKED) { guard.choose(wantQ, START.chip); return startAgain(); }      // (from the pause it waits for the drive: on.drive)
+      showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: ORBIT.first, pitch: 7, aside: 0.3, auto: ORBIT.turn, fit: { long: 2 * SPEC.bodyHalf.length + 0.2, wide: 2 * SPEC.bodyHalf.width, share: 0.46, turns: true } }) : p === 'photo' ? createOrbit() : null;
+      orbitKeys.clear(); still = 14; if (post) post.cut(); if (menu.fronts && !orbit && sound && sound.ctx && !document.hidden) sound.ctx.resume();
+    },
     free(code) { if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
     drive(was) { if (was === 'start' && settings.get('full') && !gameMode) setFull(true); orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== PICKED) { guard.choose(wantQ, START.chip); startAgain(); } },
   } });
 addEventListener('keydown', (e) => {                // before every other listener of the page: a key the menu took goes no further
-  woke = menu.state === 'start' && !DRIVE_KEYS.includes(e.code);
-  if (menu.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  if (!menu.driving && !gameMode && (e.ctrlKey || e.metaKey || e.altKey)) return e.stopImmediatePropagation();      // (Ctrl+R in a menu is the browser's)
+  if (menu.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); if (sound && !sound.ctx) sound.wake(); }      // (the first key may start the sound: browsers allow none before it)
 }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden && menu.driving && !(bench && bench.on)) menu.open(); });
 addEventListener('resize', () => { still = 14; });
@@ -878,7 +913,7 @@ function pausedFrame(dt) {                          // time stands still: the la
   acc = 0; if (orbit) return orbitFrame(dt);
   if (still > 0) { still--; moveCamera(dt, true); drawFrame(); }
 }
-// round the standing car (ui/orbit.js): the garage, where the world lives on behind it, and the photo stop, where it stands still
+// round the standing car (ui/orbit.js): the garage, and the photo stop, where the world stands still
 let orbit = null, savePhoto = false; const orbitKeys = new Set(), orbitFrom = { x: 0, y: 0, z: 0, yaw: 0 };
 addEventListener('keyup', (e) => orbitKeys.delete(e.code));
 { const el = $('menu'); let drag = null;
@@ -886,25 +921,35 @@ addEventListener('keyup', (e) => orbitKeys.delete(e.code));
   addEventListener('pointermove', (e) => { if (!drag || !orbit) return; orbit.auto = 0; turnOrbit(orbit, { x: (e.clientX - drag[0]) * ORBIT.drag, y: (e.clientY - drag[1]) * ORBIT.drag }); drag = [e.clientX, e.clientY]; });
   addEventListener('pointerup', () => { drag = null; });
   el.addEventListener('wheel', (e) => { if (orbit) { turnOrbit(orbit, { zoom: e.deltaY * 0.001 }); e.preventDefault(); } }, { passive: false }); }
-// for the garage the car is only shown at the world's best spot (WORLD.garage): the one that is being driven stays where it is
-let roadState = null;
+// The garage: a room of its own (ui/showroom.js), at the world's sunny spot (WORLD.garage). The car that is being driven stays where it is: this only shows it here,
+// level and standing, and nothing else of the world is drawn meanwhile. The camera stands with the sun behind its left shoulder, and the car turns
+let sunWas = 0, headWas = 0, outside = [];
 function showCar(on) {
-  if (on === !!roadState || (on && !WORLD.garage)) return;
-  if (on) { roadState = { ...trackState }; const show = createCar(SPEC); Object.assign(trackState, placeOnGrid(track, show, START_FINISH_AT - WORLD.garage[0])); capture(show, pose); }
-  else { for (const k of Object.keys(trackState)) delete trackState[k]; Object.assign(trackState, roadState); roadState = null; capture(car, pose); }
-  placeModel(1); if (veg) veg.update(pose.x, pose.y, true); if (post) post.cut();
+  if (on === !!roadState || !room || !model) return;
+  if (on) {
+    roadState = { ...trackState }; const show = createCar(SPEC); Object.assign(trackState, placeOnGrid(track, show, START_FINISH_AT - (WORLD.garage ? WORLD.garage[0] : 0))); trackState.ground = { ...trackState.ground, slopeAlong: 0, slopeSide: 0 }; capture(show, pose); pose.steer = ROOM.steer;
+    outside = scene.children.filter((o) => o.visible && o !== light.sun && o !== model && o !== room.mesh); for (const o of outside) o.visible = false; if (parts) parts.scene.visible = false;
+    room.mesh.visible = true; sunWas = light.sun.intensity; light.sun.intensity = sunWas * (reflections ? ROOM.sun : ROOM.sunLite); headWas = carView.cabin.lamps.head; leanZ = leanX = 0; placeModel(1); if (reflections) { scene.updateMatrixWorld(); reflections.studio(model.position); }
+  } else {
+    for (const k of Object.keys(trackState)) delete trackState[k]; Object.assign(trackState, roadState); roadState = null; capture(car, pose);
+    for (const o of outside) o.visible = true; outside = []; if (parts) parts.scene.visible = true; room.mesh.visible = false; light.sun.intensity = sunWas; carView.cabin.lamps.head = headWas; placeModel(1); if (veg) veg.update(pose.x, pose.y, true);
+  }
+  if (post) post.cut();
 }
 function orbitFrame(dt) {
   const h = (...k) => (k.some((c) => orbitKeys.has(c)) ? 1 : 0), live = menu.page === 'garage', L = padNow.look, z = padNow.throttle - padNow.brake;
   if (L.x || L.y) orbit.auto = 0;
   turnOrbit(orbit, { x: (h('ArrowLeft', 'KeyA') - h('ArrowRight', 'KeyD') - L.x) * ORBIT.key * dt, y: (h('ArrowUp', 'KeyW') - h('ArrowDown', 'KeyS') - L.y) * ORBIT.key * dt, zoom: -z * dt, lens: (h('KeyE') - h('KeyQ')) * dt * 0.9 });
   if (orbit.moved) { orbit.moved = false; still = 14; } if (live) still = 1; if (still <= 0 && !savePhoto) return; still--;
+  if (roadState) {      // the car turns under the lamps, the camera keeps its side
+    orbit.pitch = Math.max(ROOM.pitch[0], Math.min(ROOM.pitch[1], orbit.pitch)); if (!orbit.fit) orbit.dist = Math.max(ROOM.dist[0], Math.min(ROOM.dist[1], orbit.dist)); if (orbit.auto) orbit.yaw = (orbit.yaw + orbit.auto * dt) % 360;
+    pose.yaw = toCamera - orbit.yaw * Math.PI / 180; pose.steer = ROOM.steer; placeModel(dt); room.turn(pose.yaw, toCamera); const l = carView.cabin.lamps; l.head = Math.min(ROOM.head, l.head + dt * 1.5);
+  }
   Object.assign(orbitFrom, { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw });
-  const v = orbitView(orbit, orbitFrom, dt, (a, b) => clearShare(track, heightAt, a, b, trackState.hint), camera.aspect);
-  cams.clear(v.pos, pose, trackState.hint); camera.near = 0.1; camera.position.set(v.pos.x, v.pos.z - BASE, -v.pos.y); camera.up.set(0, 1, 0); camera.lookAt(v.look.x, v.look.z - BASE, -v.look.y); camera.fov = v.fov; camera.updateProjectionMatrix();
+  const v = orbitView(orbit, orbitFrom, roadState ? 0 : dt, roadState ? () => 1 : (a, b) => clearShare(track, heightAt, a, b, trackState.hint), camera.aspect);
+  if (!roadState) cams.clear(v.pos, pose, trackState.hint); camera.near = 0.1; camera.position.set(v.pos.x, v.pos.z - BASE, -v.pos.y); camera.up.set(0, 1, 0); camera.lookAt(v.look.x, v.look.z - BASE, -v.look.y); camera.fov = v.fov; camera.updateProjectionMatrix();
   carView.update(0, { input: {}, steer: pose.steer, crashed: false, inside: false });
-  const t = performance.now() / 1000; if (live) { TREE_WIND.pgWindT.value = t; if (water) water.update(t, camera.position); if (clouds) clouds.update(camera, t); }
-  if (veg) veg.update(camera.position.x, -camera.position.z, false, camera); if (houses) houses.update(camera); if (edgeKit) edgeKit.update(camera.position.x, camera.position.z); if (plants) plants.update(camera.position.x, camera.position.z); if (props) props.update(0, null, camera);
+  if (!roadState) { if (veg) veg.update(camera.position.x, -camera.position.z, false, camera); if (houses) houses.update(camera); if (edgeKit) edgeKit.update(camera.position.x, camera.position.z); if (plants) plants.update(camera.position.x, camera.position.z); if (props) props.update(0, null, camera); }
   light.update(camera); drawFrame();
   if (savePhoto) { savePhoto = false; renderer.domElement.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `peregrine-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png'); }
 }
@@ -977,14 +1022,13 @@ function oneFrame(now) {
   }
   padNow = pad.read();
   const wasDriving = menu.driving; menu.usePad(padNow.on); menu.padStep(padNow, dt);
-  if (menu.paused) { pausedFrame(dt); requestAnimationFrame(frame); return; }
+  if (menu.paused || (orbit && !menu.driving)) { pausedFrame(dt); requestAnimationFrame(frame); return; }
   if (padNow.lost && menu.driving) menu.open();                                          // the controller went away: wait for the player
   if (wasDriving && menu.driving) for (const b of padNow.pressed) { if (PAD_KEYS[b]) press(PAD_KEYS[b]); else if (PAD_SWITCHES[b]) carSwitch(PAD_SWITCHES[b]); }  // a button does what its key does, or works a switch of the car
   if (washFor > 0 && (washFor -= dt) <= 0) carSwitch('washer', false);
   for (const [b, code] of Object.entries(PAD_HELD)) { const on = menu.driving && padNow.on && padNow.down[b]; if (on !== !!padHeld[b]) { padHeld[b] = on; key(on ? 'keydown' : 'keyup', code); } }
   keepSettings();
   acc += dt;
-  if (pressedOnce.lapMode) { pressedOnce.lapMode = false; toggleLapMode(); }
   if (pressedOnce.reset) { pressedOnce.reset = false; if (!holding(laps)) resetHere(); }
   let input = readInput();
   fxInput = input;

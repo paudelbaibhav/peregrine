@@ -109,6 +109,13 @@ export function createReflections({ renderer, scene, light, track, base }) {
     blurred(carRT);
   }
 
+  // the garage (ui/showroom.js): the paint mirrors the room it stands in. A still picture, painted once when the car comes in; everything but the room is hidden then
+  function studio(at) {
+    if (!car) return; if (carCam.coordinateSystem !== renderer.coordinateSystem) { carCam.coordinateSystem = renderer.coordinateSystem; carCam.updateCoordinateSystem(); }
+    carCam.position.set(at.x, at.y + REFLECT.carLift, at.z); carCam.updateMatrixWorld(true); const prev = renderer.getRenderTarget(), was = car.visible, sh = renderer.shadowMap.autoUpdate; car.visible = false; renderer.shadowMap.autoUpdate = false;
+    carCam.children.forEach((cam, k) => { renderer.setRenderTarget(carRT, k); renderer.clear(); renderer.render(scene, cam); }); renderer.setRenderTarget(prev); car.visible = was; renderer.shadowMap.autoUpdate = sh; blurred(carRT);
+  }
+
   // ---------- the car's mirrors (carview.js): the road behind, the car in it, trees as flat cards as in the paint
   function behind(cam, target) {
     for (const o of cheap.show) o.visible = true;
@@ -152,5 +159,5 @@ export function createReflections({ renderer, scene, light, track, base }) {
     if (before) before(waterAt);
     captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => { waterCam.update(renderer, scene); blurred(waterRT); });
   }
-  return { attachCar, updateCar, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setPieces(list) { pieces = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
+  return { attachCar, updateCar, studio, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setPieces(list) { pieces = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
 }
