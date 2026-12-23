@@ -42,7 +42,7 @@ git pull
 python -m http.server 8000
 ```
 That is version 1. For the newest, Simulation with everything, write `git switch claude/ghost-and-runs-3z7r3s` in the second line.
-Open http://localhost:8000 and press Ctrl+F5 once. Any key drives in version 1; in the newest, Enter four times (Play, Simulation, Free drive, the garage's Drive; Time lap asks first which run). Esc is the menu: every key, every setting, and under Settings, Checks a test lap that measures the game and gives a text to paste.
+Open http://localhost:8000 and press Ctrl+F5 once. From `claude/game-mode-kwcfje` on, `python serve.py` (port 8123) is the better server ([README](../README.md)); on Susheel's computer other programs sit on 8000 and 8080. Any key drives in version 1; in the newest, Enter four times (Play, Simulation, Free drive, the garage's Drive; Time lap asks first which run). Esc is the menu: every key, every setting, and under Settings, Checks a test lap that measures the game and gives a text to paste.
 
 ## 3. An empty machine
 

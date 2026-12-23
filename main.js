@@ -512,8 +512,7 @@ new GLTFLoader().load(CAR_MODEL, async (gltf) => {
   const build = async () => { await compileFor(model); ghostLook(true); const p = compileFor(model); ghostLook(false); await p; };   // (solid, then as a ghost)
   if (renderer.compileAsync) build().then(show, show); else show();
 }, undefined, (err) => {
-  document.getElementById('loading').textContent = `Could not load ${CAR_MODEL}. Open this page through a local web server (see README.md).`;
-  console.error(err);
+  console.error(err); Promise.reject(new Error(`Failed to fetch ${CAR_MODEL}`));      // (index.html tries again, and says so if it stays away)
 });
 
 // The model faces +X. Physics' ground (x, y-left) maps to Three's (x, -z).
@@ -714,7 +713,7 @@ function drawFrame() {
   const seat = !orbit && (cams.inside || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
   if (reflections && !roadState) { if ((orbit || seat || cams.carSeen || third) && (warming || drawn % SCENE.car.paint === 0)) reflections.updateCar(!seat || third, warming); reflections.updateWater(camera); }
   carView.drawMirrors(camera, seat, !third);
-  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving) menu.start(comeBack());
+  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); try { sessionStorage.removeItem('peregrine.load'); } catch (e) { /* storage blocked */ } if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving) menu.start(comeBack());
     if (!SHOT) guard.driving();
     if (!SHOT && (recorder.before || START.fell)) showReport('Last time the game stopped by itself', `${!START.fell ? '' : START.fell.from === START.fell.to ? 'It was on its lightest setting already: close other programs and browser tabs before you drive. ' : `So it starts on ${levelName(START.fell.to)} now, which asks much less of this computer. `}Copy the report and send it: it says where and what was going on.`, recorder.before ? reportText(recorder.before) : `stopped while loading on ${START.fell.from}, ${CHIP}`,
       START.fell && START.fell.from !== START.fell.to ? [[`Go back to ${levelName(START.fell.from)}`, () => { guard.choose(START.pick === 'auto' ? START.fell.from : START.pick, START.chip); startAgain(); }]] : []); }
@@ -1028,7 +1027,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
 const sent = SHOT ? () => 0 : watchSending(renderer.getContext());
 // ---------- the drive's recorder (recorder.js): every freeze with its cause, and what stopped the game if it stops
 const recorder = createRecorder({ store: SHOT ? null : (() => { try { return localStorage; } catch (e) { return null; } })(),
-  where: () => ({ at: Math.round(trackState.loc ? trackState.loc.s : 0), place: placeAt(trackState.loc ? trackState.loc.s : 0, track.length), kmh: Math.round(Math.hypot(car.vx, car.vy) * 3.6), view: bench && bench.on ? 'benchmark lap' : cams.id }),
+  where: () => ({ at: Math.round(trackState.loc ? trackState.loc.s : 0), place: placeAt(trackState.loc ? trackState.loc.s : 0, track.length), kmh: Math.round(Math.hypot(car.vx, car.vy) * 3.6), view: bench && bench.on ? 'benchmark lap' : `${cams.id}${car.race ? ', racing helper on' : racing ? ', racing helper off' : ''}` }),
   info: () => ({ chip: CHIP, quality: QNAME, drawn: `${Math.round(innerWidth * screenRatio * (POST_ON ? POST.res : 1))} x ${Math.round(innerHeight * screenRatio * (POST_ON ? POST.res : 1))}`, browser: navigator.userAgent.replace(/^Mozilla\/5.0 /, ''), threads: navigator.hardwareConcurrency, memory: navigator.deviceMemory }),
   made: () => ({ shaders: renderer.info.programs.length, pictures: renderer.info.memory.textures, shapes: renderer.info.memory.geometries, size: POST.res, sent: sent() }) });
 window.__recorder = recorder;

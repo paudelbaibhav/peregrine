@@ -19,11 +19,12 @@ light, camera effects, tyre and weather effects, and speed.
 ## Play it on your laptop
 
 The page loads a 3D model file, which browsers only allow from a web server (not by double-clicking
-`index.html`). Any small server works. From this folder:
+`index.html`). From this folder:
 
-    python -m http.server 8000
+    python serve.py
 
-then open http://localhost:8000 in Chrome or Edge. No install or internet needed: Three.js is in `vendor/`.
+then open http://localhost:8123 in Chrome or Edge. No install or internet needed: Three.js is in `vendor/`.
+Another port: `python serve.py 8200`. Any other small server works too (`python -m http.server 8123`); this one keeps its connections open, so none of the 150 small files is dropped on the way. If one is, the page loads again by itself, three times at most.
 
 ## Keys and controller
 

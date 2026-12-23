@@ -625,10 +625,14 @@ model that is really in the game, triangle by triangle, for every car in the lis
 
 ## Race: the racing helper (Dec 23, race.js, test/race.mjs)
 595. **It reads the car's own file and never changes it**; off, the real car is back; a car that grips already gets no more, a heavy one turns in slower
-596. **A beginner gets round without a hard hit**, with keys and with a controller, and not without the helper; one who never brakes too
-597. **It doesn't drive by itself**: with only the throttle the car misses the next corner, a key held against the bend is followed, its brake comes softly
-598. **Tighter, sooner, shorter**: corners, steering on the brakes, a drift on the handbrake that holds and ends, thrown sideways and back
+596. **It is easier than the real car for four beginners** (careful, usual, hasty, with a controller): quicker, and at most 0.7 of the crashes. It is not perfect: the player drives
+597. **It doesn't drive**: with no steering key it turns nothing at 144 places and speeds, with the throttle down it never lifts or brakes and nothing holds the car back, a key let go ends the turn
+598. **Tighter, sooner, shorter; a drift started three ways**, held by taps of both keys at 50, 80 and 120 km/h, over cleanly; thrown sideways and back
 599. **A hit is as hard as the real one** for the damage and the sound, then the car drives on and never rolls over; R keeps the helper
 600. **The replay drives a race again to the last bit**, the helper's switch in it too
 601. **Simulation is the same car, bit for bit** (`tools/race/same_drive.mjs`, against another version's folder)
 602. **Race, Career, Free play in the whole game** (`tools/measure/play.mjs`): on there and nowhere else, kept best laps untouched
+
+## Loading (Dec 23, index.html, serve.py, test/loading.mjs)
+603. **A file that doesn't arrive**: the page loads again by itself, three times at most, then says what to do; an error in the game is said at once; no endless loop, also with the page's storage blocked or the server gone
+604. **Another project's service worker on the same address** is taken off once, before `main.js` is asked for; nothing else of it is touched

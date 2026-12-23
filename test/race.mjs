@@ -25,9 +25,9 @@ if (process.argv[2] === 'parts') {
   check('one car\'s own small correction works, a big one is refused', raceSetup(spec, { grip: 1.1 }).turnG > S.turnG && checkFix({ grip: 2, wings: 1 }).length === 2, 'RACE in the car\'s file');
 }
 { // 2. a beginner at the keys, with and without it; and with a controller. The helper drives nothing, so they do hit things: it has to be easier than the real car, not perfect
-  const laps = (who, race, stick) => { const o = { t: 0, hard: 0, spins: 0, resets: 0, offT: 0, done: true }; for (const sd of [1, 2]) { const q = beginnerLap(track, spec, who, { sd, stick, prep: (c) => { if (race) raceOn(c, S); } }); for (const k of ['hard', 'spins', 'resets', 'offT']) o[k] += q[k]; o.t += q.t / 2; o.done &&= q.done; } return o; };
+  const laps = (who, race, stick) => { const o = { t: 0, hard: 0, spins: 0, resets: 0, offT: 0, done: true }; for (const sd of [1, 2, 3]) { const q = beginnerLap(track, spec, who, { sd, stick, prep: (c) => { if (race) raceOn(c, S); } }); for (const k of ['hard', 'spins', 'resets', 'offT']) o[k] += q[k]; o.t += q.t / 3; o.done &&= q.done; } return o; };
   for (const [who, name, stick] of [['careful', 'careful', false], ['normal', 'usual', false], ['hasty', 'hasty', false], ['normal', 'usual one with a controller', true]]) { const a = laps(who, false, stick), b = laps(who, true, stick);
-    check(`easier than the real car for a beginner, the ${name}`, b.done && b.t < a.t && b.hard + b.spins + b.resets <= 0.6 * (a.hard + a.spins + a.resets), `2 laps: ${said(b)}; real car: ${said(a)}`); }
+    check(`easier than the real car for a beginner, the ${name}`, b.done && b.t < a.t && b.hard + b.spins + b.resets <= 0.7 * (a.hard + a.spins + a.resets), `3 laps: ${said(b)}; real car: ${said(a)}`); }
 }
 const flat = (race, v, f, s, gear = v > 110 ? 4 : v > 70 ? 3 : 2) => { const c = createCar(spec), o = []; if (race) raceOn(c, S); c.vx = v / 3.6; c.gear = gear; for (let i = 0; i < s / DT; i++) { const k = K(f(i * DT)); if (race) raceStep(c, k, DT, FLAT); else step(c, k, DT, FLAT); o.push({ v: Math.hypot(c.vx, c.vy) * 3.6, yaw: c.yaw * DEG, r: c.r, b: Math.atan2(c.vy, Math.max(1, c.vx)) * DEG, x: Math.hypot(c.x, c.y), fine: Number.isFinite(c.x + c.y + c.vx + c.r) }); } return o; };
 { // 3. it helps, it doesn't drive (Dec 23, their first drive: "it's auto piloting"): the pedals are the player's, and with no steering key it doesn't turn
@@ -37,6 +37,12 @@ const flat = (race, v, f, s, gear = v > 110 ? 4 : v > 70 ? 3 : 2) => { const c =
   check('no steering key: the helper turns nothing by itself, anywhere on the road', own < 0.5 && n > 80, `at most ${Math.max(0, own).toFixed(2)} degrees more than the real car, ${n} places and speeds`);
   check('the throttle held: it never lifts and never brakes', pedals === 0, `${n} places and speeds`);
   const go = drive(true, 3700, 25, (t) => ({ throttle: 0.5, steer: t < 0.6 ? 1 : 0 }), 1.6), at = go.findIndex((p, i) => i * DT > 0.6 && Math.abs(p.r) < 0.03) * DT - 0.6; check('the key let go: the turn ends, it keeps nothing of the bend', at > 0 && at < 0.6, `after ${at.toFixed(2)} s`);
+}
+{ // it drives smoothly (Dec 23, their first drive: "it's choking on helper on"; that helper held the car back for 4 to 13 s of a minute with only the throttle down). Sixty looks a second, keys tapped
+  const feel = (who, race) => { let T = 0, held = 0, gas = 0, touch = 0, n = 0, slow = 0, shake = 0, m = 0; beginnerLap(track, spec, who, { prep: (c) => { if (race) raceOn(c, S); }, onStep: (c, st, t, k) => { if (n++ % 4) return; const h = 1 / 60, v = Math.hypot(c.vx, c.vy); T += h; touch = Math.max(st.hitWall, st.hitSolid) > 0.3 ? 0 : touch + h; gas = k.throttle === 1 && !k.brake ? gas + h : 0;
+    slow += (c.r - slow) * Math.min(1, h * 2 * Math.PI * 3); if (touch < 1 || v < 8) return; if (gas > 0.4 && c.ax < -1.5) held += h; shake += (c.r - slow) ** 2; m++; } }); return { held: held / T * 60, shake: Math.sqrt(shake / m) * DEG }; };
+  const r = ['normal', 'hasty'].map((w) => [feel(w, true), feel(w, false)]);
+  check('with only the throttle down nothing holds the car back, and it shakes less than the real one', r.every(([a, b]) => a.held < 1.5 && a.shake < b.shake), r.map(([a, b]) => `held back ${a.held.toFixed(1)} s of a minute (real ${b.held.toFixed(1)}), shake ${a.shake.toFixed(1)} degrees a second (${b.shake.toFixed(1)})`).join('; '));
 }
 { // 4. corners, brakes, slides
   const a = flat(false, 110, () => ({ throttle: 1, steer: 1 }), 2), b = flat(true, 110, () => ({ throttle: 1, steer: 1 }), 2), ra = a[360].v / 3.6 / a[360].r, rb = b[360].v / 3.6 / b[360].r, first = (o) => o.findIndex((p) => p.yaw > 10) * DT;

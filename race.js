@@ -55,7 +55,7 @@ export function raceSetup(spec, fix = {}, without = []) {
 // what the helper keeps between steps is plain numbers in car.race (the replay copies them); the car keeps its real file, and its racing numbers are looked up by it
 const SETUPS = new WeakMap();
 export const setupOf = (car) => SETUPS.get(car.spec);
-export function raceOn(car, setup) { if (setup) SETUPS.set(car.spec, setup); car.race = { u: 0, drift: 0, ang: 0, kick: 0, off: 0, hand: 0, lift: 0, held: 0, stab: 0, round: 0, to: 0, shown: null }; return car; }
+export function raceOn(car, setup) { if (setup) SETUPS.set(car.spec, setup); car.race = { u: 0, drift: 0, ang: 0, kick: 0, off: 0, hand: 0, lift: 0, held: 0, stab: 0, tc: 0, round: 0, to: 0, shown: null }; return car; }
 export function raceOff(car) { car.race = null; return car; }
 
 const looser = (S, g) => (S.on.grip ? 1 - (1 - g) * RACE.loose : g);
@@ -105,6 +105,7 @@ export function raceStep(car, input, dt, env = FLAT) {
   if (R.drift) { const a = beta + turn * spec.wheelbase / Math.max(v, 4) * 0.5; steer = clamp(a / Math.min(full, lockNow + Math.abs(beta)), -1, 1); }
   else if (on.steer) { const a = Math.atan(turn * spec.wheelbase / Math.max(v, 2.5)) + turn * v / (mu * G) * spec.peakSlipDeg * RAD * 0.55; steer = v < 4 ? R.u : clamp(a / lockNow, -1, 1); }
   inp.steer = steer; const vx0 = car.vx, vy0 = car.vy, r0 = car.r, offKey = car.dscOff, real = car.spec; car.dscOff = false; car.spec = spec; step(car, inp, dt, e); car.spec = real; car.dscOff = offKey;
+  if (car.tcsActive) R.tc = 0.25; else if (R.tc > 0) { R.tc = Math.max(0, R.tc - dt); car.tcsActive = R.tc > 0; }      // (its light and its sound stay on for a moment: at the limit it works in bursts, many a second)
   R.shown = { ...inp, steer: key, handbrake: !!input.handbrake }; if (R.round > 0) car.r += (R.to - car.r) * Math.min(1, 12 * dt);      // (just hit something: round to where the road goes)
   if (car.gear === -1 || v < 3) return;
 
