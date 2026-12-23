@@ -3,7 +3,7 @@
 //   off: a card that is shown but can't be picked; tag: a word in its corner
 export const GAMES = [
   { id: 'sim', title: 'Simulation', line: 'Real physics. The car grips, slides and breaks like a real one.', art: 'car', page: 'sim' },
-  { id: 'race', title: 'Race', line: 'Racing physics. The same car on race parts, made to drift.', art: 'flag', page: 'race' },
+  { id: 'race', title: 'Race', line: 'Like a driving game. It holds the road, and drifts when you ask.', art: 'flag', page: 'race' },
 ];
 // Simulation: the first is the one a new player starts on
 export const SIM = [
@@ -11,7 +11,7 @@ export const SIM = [
   { id: 'lap', title: 'Time lap', line: 'The whole lap or a short run, against your best and three medals.', art: 'lap' },
 ];
 // Race: Career, and in it Free play for now (Dec 23: "this one for just checking the car mechanism"). name: what it is called outside its own cards;
-// race: driven with Race's physics (race.js; `racing` in main.js)
+// race: driven the way race.js does it (`racing` in main.js)
 export const RACES = [{ id: 'career', title: 'Career', line: 'Free play for now. The rest comes later.', art: 'flag', page: 'career' }];
 export const CAREER = [{ id: 'play', title: 'Free play', name: 'Race, free play', line: 'The whole road, no clock. Try how the car drives.', art: 'road', race: true }];
 export const MODES = [...SIM, ...CAREER];

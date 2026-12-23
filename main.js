@@ -94,7 +94,7 @@ import { createLapHud, lapWords, RESULT_FOR } from './ui/racehud.js';
 import { createGarage, loadSetups, figures, figureBars, garageHtml } from './ui/garage.js';
 import { createShowroom, ROOM } from './ui/showroom.js';
 import { GAMES, SIM, RACES, CAREER, modeOf, pathOf } from './ui/modes.js';
-import { raceSpec } from './race.js';      // Race's physics: the same car on race parts
+import { raceSpec } from './race.js';      // Race's own driving
 import { roadArt, carArt, flagArt } from './ui/art.js';
 import { applySetup } from './setup.js';
 import { keepPick } from './pick.js';
@@ -433,14 +433,22 @@ capture(car, pose); capture(car, poseA);
 // ---------- time lap mode (laps.js): Time lap in the menu takes the car to the start line and starts the clock; Free drive ends it
 const laps = createLaps(track.length, START_FINISH_AT);
 // what can be timed (runs.js): the whole lap, City, River, Mountain; the best time and the ghost of each, kept for this car with this setup (runbook.js)
-const book = createRunBook({ runs, key: `${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}` });
+// Laps with easy driving are kept in a book of their own: they are quicker, and must not take the place of the real ones
+const BOOK_KEY = `${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}`, books = [createRunBook({ runs, key: BOOK_KEY }), createRunBook({ runs, key: BOOK_KEY + '.easy' })]; let book = books[kept.easy === true ? 1 : 0];
 let run = runs.find((r) => r.id === kept.run) || runs[0], justDone = 0; setRun(laps, run, book.kept(run.id));       // justDone: s left of the half minute after a run in which the menu offers it again first
 const runTape = createRunTape(); if (ghostCar) ghostCar.on = kept.ghost !== false;
 let lapGo = 0, lapResult = null; const wrongWay = createWrongWay();
 if (kept.gearbox) car.mode = kept.gearbox;
 car.dscOff = kept.stability === false || !!(SPEC.setup && SPEC.setup.stability === false);
-// ---------- the two physics: Simulation is the car's own file, Race the same car on race parts (race.js). The card that is entered picks which
-const RACE_SPEC = raceSpec(SPEC); let racing = false;
+// ---------- two ways to drive: the real physics, or easy, like a driving game (race.js). One setting for the whole game (Settings, Gameplay, Easy driving).
+// Until the player picks, it is on in Race and off in Simulation, as each card says
+const RACE_SPEC = raceSpec(SPEC); let racing = false, easy = kept.easy ?? null;
+const easyNow = () => easy ?? !!modeOf(mode).race, specNow = () => (easyNow() ? RACE_SPEC : SPEC);
+// the car drives on where it stands, the other way. A timed run ends: half of it easy is no run
+function setEasy(on) {
+  easy = on; settings.set('easy', on); if (book !== books[on ? 1 : 0]) { cancelLaps(laps); lapResult = null; justDone = 0; book = books[on ? 1 : 0]; setRun(laps, run, book.kept(run.id)); }
+  if (car.spec !== specNow()) { car.spec = specNow(); delete car.race; if (tape) tape.cut(); }
+}
 // extra snapshot passes for the light eye (tools/light_eye.py): distance to every pixel, and the same view without sun
 const depthMat = new THREE.ShaderMaterial({ // distance from the camera in metres, log scale, packed into 24 bits
   vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -634,7 +642,7 @@ const say = (id, text, was) => { if (text !== was) { $(id).textContent = text; $
 function hud(quiet) {        // quiet: nothing on the picture (the start screen, the photo stop)
   const inside = cams.inside, W = carView.cabin.warn;
   if (dash) dash.draw({ rpm: car.rpm, redline: SPEC.redline, gear: gearLabel(car), kmh: Math.round(Math.abs(car.vx) * 3.6), shift: car.mode !== 'auto' && car.gear > 0 && car.gear < SPEC.gears.length && car.rpm > SPEC.redline - 500,
-    lamps: { handbrake: W.handbrake, off: car.dscOff && !racing, stability: car.dscActive, traction: car.tcsActive, left: W.left ?? W.turn, right: W.right ?? W.turn, beam: W.beam } }, !quiet && !inside);
+    lamps: { handbrake: W.handbrake, off: car.dscOff && !car.spec.race, stability: car.dscActive, traction: car.tcsActive, left: W.left ?? W.turn, right: W.right ?? W.turn, beam: W.beam } }, !quiet && !inside);
   if (miniMap) miniMap.canvas.style.visibility = quiet ? 'hidden' : '';
   // one short line, only when there is something to say
   toast = say('toast', quiet ? '' : postNote.t > 0 ? postNote.text : crashWatch.crashed && !isGhost(car) ? (padNow.on ? 'Y: back on the road' : 'R: back on the road') : car.stalled ? (padNow.on ? 'Stalled: hold the left bumper' : 'Stalled: hold Shift to start it again') : car.noteTimer > 0 ? car.note : '', toast);
@@ -651,7 +659,7 @@ function hud(quiet) {        // quiet: nothing on the picture (the start screen,
   if (trackState.hitWall > 1) flags.push('wall');
   if (isGhost(car)) flags.push('ghost');
   if (trackState.ground && trackState.ground.water > 0.001) flags.push(`in water, ${(trackState.ground.water * 1000).toFixed(0)} mm`);
-  words = say('details', [fpsText, `${modeLabel(car).toLowerCase()}${racing ? ', race physics' : car.dscOff ? ', stability control off' : ''}, ${Math.round(car.rpm / 50) * 50} rpm`, `${SECTION_NAMES[trackState.section] || ''}, ${SURFACE_NAMES[trackState.surface] || ''}`, flags.join(', ')].join('\n'), words);
+  words = say('details', [fpsText, `${modeLabel(car).toLowerCase()}${car.spec.race ? ', easy driving' : car.dscOff ? ', stability control off' : ''}, ${Math.round(car.rpm / 50) * 50} rpm`, `${SECTION_NAMES[trackState.section] || ''}, ${SURFACE_NAMES[trackState.surface] || ''}`, flags.join(', ')].join('\n'), words);
 }
 
 // ---------- mini map (minimap.js): round, top right, turns with the car; the menu shows or hides it ----------
@@ -740,7 +748,7 @@ function resetHere() {
 function freshCar(behind) {
   if (bench && bench.on) bench.toggle(); lapResult = null; cancelLaps(laps);
   const keep = { mode: car.mode, dscOff: car.dscOff };
-  Object.assign(car, createCar(racing ? RACE_SPEC : SPEC), keep);
+  Object.assign(car, createCar(specNow()), keep);
   Object.assign(trackState, placeOnGrid(track, car, behind));
   capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
   cams.snap(pose);                                               // camera straight behind, no blur across the jump
@@ -857,7 +865,7 @@ const pauseRows = {
   lap: () => [{ label: 'Start again', go: () => begin('lap'), now: justDone > 0, note: `${run.id === 'lap' ? 'The lap' : run.title} from its start line, at once${laps.best != null ? `. Your best is ${fmtLap(laps.best)}` : ''}` },
     { label: 'Another run', page: 'runs', note: 'The whole lap, City, River or Mountain' }],
 };
-function begin(id = mode) { mode = id; settings.set('mode', id); menu.drive(); startMode[id](); }
+function begin(id = mode) { mode = id; settings.set('mode', id); menu.drive(); startMode[id](); if (car.spec !== specNow()) freshCar(20); }
 const chooseMode = (id) => { if (id === 'lap') { if (menu.fronts) mode = id; return menu.to('runs'); } if (!menu.fronts) return begin(id); mode = id; menu.to('garage'); };      // (Time lap asks which run first)
 function toTitle() { racing = false; freshCar(20); menu.start(); }
 // after the garage loaded the game anew it opens there again (kept for this tab only)
@@ -876,7 +884,7 @@ const bestLap = () => (run.id === 'lap' ? laps.best : book.best('lap'));
 const runCard = (r) => { const best = r.id === run.id ? laps.best : book.best(r.id), k = medalOf(r, best); return { label: r.title, line: `${r.line}${r.medals ? `. Bronze ${fmtTarget(r.medals[0])}, silver ${fmtTarget(r.medals[1])}, gold ${fmtTarget(r.medals[2])}.` : '.'}`,
   art: ART[r.id + ' run'] ??= roadArt(track.points, Math.round(r.from), { lap: true, part: r.len < track.length - 1e-6 ? r.len : 0 }), tag: k < 0 ? '' : MEDALS[k][0].toUpperCase() + MEDALS[k].slice(1), extra: best == null ? '' : `Your best ${fmtLap(best)}`, now: r.id === run.id, go: () => { pickRun(r.id); if (menu.fronts) menu.to('garage'); else begin('lap'); } }; };
 menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, best: () => (bestLap() != null ? fmtLap(bestLap()) : ''), credits: $('credits').innerHTML, cards: ['play', 'sim', 'runs', 'race', 'career'],
-  titles: { pause: 'Paused', replays: 'Replay', play: 'Play', sim: 'Simulation', runs: 'Time lap', race: 'Race', career: 'Career', settings: 'Settings', garage: 'Garage', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
+  titles: { pause: 'Paused', replays: 'Replay', play: 'Play', sim: 'Simulation', runs: 'Time lap', race: 'Race', career: 'Career', settings: 'Settings', gameplay: 'Gameplay', garage: 'Garage', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
   looks: { garage: (rows, at, foot) => { const here = garage.pick.car === CAR.id, f = here ? figuresOf(garage.pick.setup) : null;
     return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg` : '', mode: mode === 'lap' ? (run.id === 'lap' ? 'Time lap' : `Time lap, ${run.title}`) : modeOf(mode).title, foot: foot() }); } },
   pages: {
@@ -903,15 +911,19 @@ menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or
     garage: () => garage.rows(leaveGarage, menu && menu.fronts ? { label: 'Drive' } : { label: 'Drive on' }),
     // one section for each kind of setting: what has no key any more is here (ui/keys.js)
     settings: () => [
+      { label: 'Gameplay', page: 'gameplay', note: 'Easy driving or the real physics' },
       { label: 'Driving', page: 'driving', note: 'Gears, stability control, controller shaking' },
       { label: 'Camera and screen', page: 'camera', note: 'Camera, lens, ghost car, mini map, full screen' },
       { label: 'Picture', page: 'picture', note: 'Colours, motion blur, smoothing, light shafts, quality' },
       { label: 'Sound', page: 'sound', note: 'On or off, and how loud' },
       { label: 'The car', page: 'car', note: 'Wipers, fog lamps, cabin light, windows' },
       { label: 'Checks', page: 'checks', note: 'Frame rate, the test lap, the drive report' }],
+    gameplay: () => [
+      { label: 'Easy driving', value: () => onOff(easyNow()), change: () => setEasy(!easyNow()),
+        note: `${easyNow() ? 'Grips, turns and drifts like a driving game. Off: the real physics' : 'The real physics. On: like a driving game'}. For every mode, each with its own best laps` }],
     driving: () => [
       { label: 'Gears', value: () => ({ auto: 'Automatic', manual: 'Manual', clutch: 'Manual and clutch' }[car.mode]), change: (by) => { car.mode = cycle(['auto', 'manual', 'clutch'], car.mode, by); car.stalled = false; } },
-      { label: 'Stability control', value: () => onOff(!car.dscOff), change: () => { car.dscOff = !car.dscOff; }, note: racing ? 'For Simulation. In Race the tyres do it all' : 'Off lets the car slide: for drifting' },
+      { label: 'Stability control', value: () => onOff(!car.dscOff), change: () => { car.dscOff = !car.dscOff; }, note: easyNow() ? 'For the real physics. Easy driving does not use it' : 'Off lets the car slide: for drifting' },
       { label: 'Controller shaking', value: () => onOff(shaking), change: () => { shaking = !shaking; } }],
     camera: () => [
       { label: 'Camera', value: () => { const n = cams.views[cams.id].note.replace('camera: ', ''); return n[0].toUpperCase() + n.slice(1); }, change: (by) => { cams.next(by); } },
@@ -1026,7 +1038,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
 const sent = SHOT ? () => 0 : watchSending(renderer.getContext());
 // ---------- the drive's recorder (recorder.js): every freeze with its cause, and what stopped the game if it stops
 const recorder = createRecorder({ store: SHOT ? null : (() => { try { return localStorage; } catch (e) { return null; } })(),
-  where: () => ({ at: Math.round(trackState.loc ? trackState.loc.s : 0), place: placeAt(trackState.loc ? trackState.loc.s : 0, track.length), kmh: Math.round(Math.hypot(car.vx, car.vy) * 3.6), view: bench && bench.on ? 'benchmark lap' : `${cams.id}${racing ? ', Race' : ''}` }),
+  where: () => ({ at: Math.round(trackState.loc ? trackState.loc.s : 0), place: placeAt(trackState.loc ? trackState.loc.s : 0, track.length), kmh: Math.round(Math.hypot(car.vx, car.vy) * 3.6), view: bench && bench.on ? 'benchmark lap' : `${cams.id}${racing ? ', Race' : ''}${car.spec.race ? ', easy' : ''}` }),
   info: () => ({ chip: CHIP, quality: QNAME, drawn: `${Math.round(innerWidth * screenRatio * (POST_ON ? POST.res : 1))} x ${Math.round(innerHeight * screenRatio * (POST_ON ? POST.res : 1))}`, browser: navigator.userAgent.replace(/^Mozilla\/5.0 /, ''), threads: navigator.hardwareConcurrency, memory: navigator.deviceMemory }),
   made: () => ({ shaders: renderer.info.programs.length, pictures: renderer.info.memory.textures, shapes: renderer.info.memory.geometries, size: POST.res, sent: sent() }) });
 window.__recorder = recorder;

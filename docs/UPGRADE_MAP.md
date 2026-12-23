@@ -219,8 +219,8 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
-- **Dec 23, Race's physics** (`race.js`, [RACE_NOTES](../RACE_NOTES.md)). Reuse: `test/beginner.mjs`, a made-up beginner at the keys, laps anything and counts what goes wrong; `tools/race/same_drive.mjs` proves that a version drives
-  the same as another, bit for bit. Lesson: nothing written over the car's motion feels right; change the parts and let the physics drive. A wide tyre best, drive to the back and a key that countersteers three quarters hold a drift. Cost: nothing drawn, no picture, no shader. Not driven by Susheel yet.
+- **Dec 23 and 24, Race's driving** (`race.js`, [RACE_NOTES](../RACE_NOTES.md)). Reuse: `test/beginner.mjs`, a made-up beginner at the keys, laps anything and counts what goes wrong; `tools/race/same_drive.mjs` proves that a version drives
+  the same as another, bit for bit. Lesson: race parts on the real physics left the strong cars wild; working out the turn and the slide by themselves, with the engine, brakes and hills still real, made every car drive alike. Cost: nothing drawn, no picture, no shader. Not driven by Susheel yet.
 - **Dec 23, the ghost and the short runs** (`runs.js`, `ghost.js`, `ghostcar.js`, [RUNS_NOTES](../RUNS_NOTES.md)). Reuse: a run is a start and a length, so any stretch can be timed; `tools/ghost/make_ghost.mjs` folds a car of
   340,000 triangles into 5,600; the recording format for anything that has to drive a path again. Lesson: one light shader for everything that isn't really in the world. Not driven yet.
 - **Dec 23, Simulation wrapped up** (`claude/simulation-mode-1ib82v`). Play, a card for each game and mode, a garage before the drive, a pause menu that leads everywhere. Reuse: `ui/modes.js` (a new mode is a line there, its start in

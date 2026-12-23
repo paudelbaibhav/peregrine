@@ -11,7 +11,7 @@
 export const TAPE = { every: 480, keep: 480 * 240, path: 24, hard: 5, apart: 720 };      // steps between two whole states, kept at most (8 minutes), between two points of the way; m/s that count as a crash; steps before the next one counts as another
 const BITS = [['handbrake', 1], ['clutch', 2], ['shiftUp', 4], ['shiftDown', 8], ['toggleMode', 16], ['toggleDsc', 32]], HELD = 64;
 
-// a copy of plain data. The car's `spec` is its description and never changes: left out
+// a copy of plain data. The car's `spec` is its description and never changes: kept as it is, not copied (which one it drives by, real or race.js's, can change)
 export function copy(v, skip = null) {
   if (v === null || typeof v !== 'object') return v;
   if (Array.isArray(v)) { const o = new Array(v.length); for (let i = 0; i < v.length; i++) o[i] = copy(v[i]); return o; }
@@ -24,8 +24,8 @@ export function putBack(to, from, skip = null) { for (const k of Object.keys(to)
 // car, state (track.js), watch (crash.js createWatch), props (track.props, or null): what the physics changes
 export function createTape({ car, state, watch, props = null }, T = TAPE) {
   const t = { n: 0, segs: [], old: [], on: true }, last = new Float64Array(4); let seg = null, want = true, crash = null;
-  const save = () => ({ car: copy(car, 'spec'), state: copy(state), watch: { ...watch }, pots: props && props.save ? props.save() : null });
-  t.load = (s) => { putBack(car, s.car, 'spec'); putBack(state, s.state); putBack(watch, s.watch); if (s.pots) props.load(s.pots); };
+  const save = () => ({ car: copy(car, 'spec'), spec: car.spec, state: copy(state), watch: { ...watch }, pots: props && props.save ? props.save() : null });
+  t.load = (s) => { putBack(car, s.car, 'spec'); car.spec = s.spec; putBack(state, s.state); putBack(watch, s.watch); if (s.pots) props.load(s.pots); };
   t.save = save;
   // the first step after this begins with a whole state of its own: something other than the driver changed the car
   t.cut = () => { want = true; };

@@ -7,7 +7,7 @@
 // heading 0 = +x, turning left is positive. Height is metres above sea level.
 import { contact, restitution, rollKick, sideways, stepTip, slideBody, onWheels, stepGhost, createTip, ghostSteps, hitHeight, CRASH } from './crash.js';
 import { step, FLAT, createCar } from './physics.js';
-import { raceKeys } from './race.js';
+import { raceStep } from './race.js';
 import { makeProfile, tyreBump, createRide, rideStep } from './ride.js';
 import { unpackPlan } from './edges.js';
 import { WORLD } from './world.js';
@@ -462,8 +462,7 @@ export function trackStep(track, car, input, dt, state) {
   // tipped up on one side's tyres: those two carry the whole car, twice their usual load, so by the tyres' own load
   // sensitivity they grip less (the same rule the tyre model uses, physics.js grip())
   if (car.tip && car.tip.phi !== 0 && onWheels(car)) env.grip *= Math.max(0.8, 1 - (car.spec.loadSensitivity ?? 0.1));
-  if (car.spec.race) input = { ...input, steer: raceKeys(car, input.steer, input.brake ? 0 : input.throttle) };      // (Race: how far a key turns the wheels, race.js)
-  if (onWheels(car)) step(car, input, dt, env);
+  if (onWheels(car)) (car.spec.race ? raceStep : step)(car, input, dt, env);      // (Race's own driving: race.js)
   else slideBody(car, env, dt);                         // on its side or roof: the body slides (crash.js)
   // what the body touched in this step, as it was: only written down, for the car's looks (damage.js). The physics never reads it
   if (state.hits && state.hits.length) state.hits.length = 0; else state.hits ??= [];

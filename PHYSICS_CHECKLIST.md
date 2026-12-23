@@ -623,15 +623,15 @@ model that is really in the game, triangle by triangle, for every car in the lis
 593. **On a short run the co-driver calls every corner**, in time, from its standing start
 594. **The additions meet** (`tools/measure/together.mjs`): the replay of a run has no ghost in it and changes nothing; Start again after a run, a crash or a replay is a whole car on the line; a best lap from version 1 stays
 
-## Race: the second physics (Dec 23, race.js, test/race.mjs)
-595. **The car's own file is only read**, gives the same race car each time, and cars keep their order in grip and power
-596. **Nothing helps and nothing drives**: `race.js` changes nothing on the car; with no key the wheels are straight
-597. **Bends**: tighter than in Simulation, no slide in a plain bend, the wheel answers at once and the turn ends with the key; it stops shorter
-598. **A drift by the handbrake or the brake**, held by taps of the keys alone, straight again within 1.5 s, never right round
-599. **Laps by four beginners**: quicker than in Simulation, fewer hard hits, hardly a spin by itself
-600. **A hit is as hard as in Simulation**; R brings the race car back; the replay drives a race again to the last bit
+## Race: driven like a driving game (Dec 24, race.js, test/race.mjs)
+595. **The car's own file is only read**; cars keep their order, a strong one keeps all its power
+596. **The player drives**: with no key it goes straight on at 144 places and speeds, with W down nothing holds it back
+597. **Bends**: tighter than in Simulation at every speed, no slide; flat out from side to side, braking or lifting in a bend it never spins and never drifts by itself
+598. **A drift** by Space or by S tapped with W down, from 40 to 180 km/h: holds on W alone, the key into the bend opens it and turns tighter, the key against it or W let go ends it, no swing to the other side, the front wheels move with the keys
+599. **Laps by four beginners**: quicker than in Simulation, less than half the hard hits, no drift they didn't ask for; `node test/race.mjs all` does it for every car there is
+600. **A hit is as hard as in Simulation**, knocked round it comes back into line; any keys for minutes, all three gearboxes; the replay drives it again to the last bit, also when Gameplay changed in the middle
 601. **Simulation is the same car, bit for bit** (`tools/race/same_drive.mjs`, against another version's folder)
-602. **Race, Career, Free play in the whole game** (`tools/measure/play.mjs`): on there and nowhere else, no helper anywhere, kept best laps untouched
+602. **Race, Career, Free play in the whole game** (`tools/measure/play.mjs`): on there; its row in Settings, Gameplay turns it off and on where the car stands, in Simulation too, with best laps of its own and the real ones untouched
 
 ## Loading (Dec 23, index.html, serve.py, test/loading.mjs)
 603. **A file that doesn't arrive**: the page loads again by itself, three times at most, then says what to do; an error in the game is said at once; no endless loop, also with the page's storage blocked or the server gone
