@@ -103,7 +103,7 @@ export function createBench({ renderer, scene, post, ssao, reflections, clouds, 
       // (a drawing inside a drawing: the car reflection's blur, some 40 small passes made when the car is drawn: timed as one)
       if (depth) { if (open && open.pass !== 'reflection blur') { back = open.pass; mark('reflection blur'); } }
       else {
-        const rt = renderer.getRenderTarget(), p = sc !== scene ? null : ssao && rt === ssao.depthRT ? 'depth for AO' : post && rt === post.hdr ? 'main picture' : reflections && rt === reflections.carRT ? 'car reflection' : 'car mask';
+        const rt = renderer.getRenderTarget(), p = sc !== scene ? null : ssao && rt === ssao.depthRT ? 'depth for AO' : post && rt === post.hdr ? 'main picture' : reflections && reflections.ofCar(rt) ? 'car reflection' : 'car mask';
         if (p) mark(p); else if (open && open.pass !== 'effects and smoothing' && open.pass !== 'clouds' && open.pass !== 'AO') mark(open.pass === 'depth for AO' ? 'AO' : 'effects and smoothing');
       }
       depth++; const r = was.call(this, sc, cam); depth--; return r;

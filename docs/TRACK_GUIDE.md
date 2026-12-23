@@ -183,7 +183,7 @@ drawing things nobody could see, five times a frame (depth for the shade, the pi
 3. **Shadows from lighter models**: a tree's leaves throw their shadow from the level below, plants from their far version; trunks and stones
    near by throw their own (a coarser one's corners would poke through and darken them). The far map takes the lightest, and the car isn't in it.
    Tree shadows stop at 70 m: 150 m was tried and turned the hillsides dark, which he has turned down before.
-4. **The car's reflection** is 128 pixels a side: flat trees, no undergrowth, mountains only in the side that looks at them (reflect.js setCheap).
+4. **The car's reflection** photographs the street once for each 32 m and is painted from those photos every frame (carworld.js): flat trees, no undergrowth (reflect.js setCheap).
 5. **Join pieces** (carjoin.js): one mesh for each material that moves together. The car went from 220 pieces to 71.
 6. **No repeated work**: still things have `matrixAutoUpdate = false`, matrices are worked out once a frame, see-through sheets are drawn once,
    and the sun is on every layer a camera uses (a light missing on one made three.js look up 78 shaders a frame).

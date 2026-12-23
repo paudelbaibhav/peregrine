@@ -80,7 +80,7 @@ The main ones. Which file to reuse for what: section 3 of `docs/UPGRADE_MAP.md`.
 | `sun.js` | Where the sun is for a real place, date and time (checked by `test/sun.mjs`). |
 | `light.js`, `sky.js`, `clouds.js` | Sunlight, sky, haze and clouds. The numbers are in `LOOK`, `AIR` and `CLOUDS`. |
 | `post.js` | The camera's side: smoothing, bloom, glare, motion blur, colour. Its numbers are in `POST`. |
-| `worldmap.js`, `worldlight.js`, `ssao.js`, `reflect.js` | Polish lighting: the world height map, then shadows, bounce light, AO and reflections (`LIGHTING_NOTES.md`). |
+| `worldmap.js`, `worldlight.js`, `ssao.js`, `reflect.js`, `carworld.js` | Polish lighting: the world height map, then shadows, bounce light, AO and reflections (`LIGHTING_NOTES.md`). |
 | `cameras.js` | The camera's six views on V, looking about, and keeping out of things (`CAMERA_NOTES.md`). |
 | `views.js` | Fixed spots along the loop for snapshots (`index.html?view=06_the_drop`). |
 | `tools/shoot.mjs`, `tools/light_eye.py` | Real-browser snapshots on a machine with no graphics card, and the light eye that scores them. |

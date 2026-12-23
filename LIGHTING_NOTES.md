@@ -31,7 +31,8 @@ sunlit wall above the street's shade), and the per-point bounce is raised by a g
 ## Numbers
 - `worldlight.js` `WL`: sun width 1 degree, blocker reach 25 m, least softening 1.2 texels, full bounce within 220-320 m.
 - `ssao.js` `AO`: radius 1.1 m, intensity 0.9, bias 0.02 per metre, power 1.25, fades out 50-100 m.
-- `reflect.js` `REFLECT`: car cube 128 px, river cube 256 px.
+- `reflect.js` `REFLECT`: car cube 128 px, river cube 256 px. `carworld.js` `CARWORLD`: what the car cube is painted from
+  (a photo to the left, the right and down for each 32 m of road, and a far cube every 30 m).
 - `worldmap.js` `MAP` and `ALBEDO`: cells, eaves, roof height, average colours (from the textures, linear).
 
 ## Checking it
@@ -39,14 +40,14 @@ sunlit wall above the street's shade), and the per-point bounce is raised by a g
 - `?ldebug=1` AO only, `2` the light from around (sky + bounce, x0.25), `3` the bounce-source map (x8), `4` the sun /
   sky maps (r sun, g far sky, b near sky).
 - `?light=base`: the light layer alone, for side-by-side pictures.
-- `?carfaces=6`: redraw all six sides of the car's reflection every frame (default one a frame), to test whether the
-  reflection catching up causes the back-and-forth feel he saw while driving.
+- `node test/carworld.mjs`: the street's photos arrive one at a time and in time; `reflections.truth(camera, target)` draws the
+  real surroundings, to compare with what the car mirrors.
 
 ## Known, for the optimization step (his call, Dec 20: fps work comes later)
 - He saw about 60 fps in places, 80-90 on the mountain, 70 driving fast, up to 190 elsewhere.
 - A back-and-forth feel while driving. Likely the physics' fixed 240 steps a second drawn without interpolation at a
   frame rate that now varies more (3 or 4 steps a frame), or the car's reflection catching up one side a frame
-  (`?carfaces=6` tells which).
+  (gone since Dec 23: it is new in every frame).
 
 ## Cost (estimate; the cloud machine has no graphics card to time it)
 Per pixel near the camera: about 60 texture reads for bounce + reflections, 28 for soft shadows, 4 for AO. Per frame:

@@ -82,12 +82,12 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 | | Limit | Dec 22, with the new trees, the driver, the hills, the new Sabre and the city's windows |
 |---|---|---|
 | Frame rate on Susheel's laptop | 60 a second on High | not measured yet: their benchmark lap, key L |
-| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.2, market 6.2, ford 5.8, summit 6.6; climb (now forest) 7.2, jungle 11.1 (up to 1.5 more in the frame that draws a big side of the car's reflection); from the driver's seat city 5.7, market 7.8, ford 6.6, climb 8.2, summit 7.7, jungle **12.0** |
+| Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.0, market 5.9, ford 4.8, summit 5.4; climb (now forest) 6.0, jungle 9.5 (up to 1.8 more in the one frame in four that photographs a piece of the street for the car's reflection); from the driver's seat city 5.7, market 7.8, ford 6.6, climb 8.2, summit 7.7, jungle **12.0** |
 | Draws a frame | 1,300 | 860 to 1,180, and **1,298** at the lap's busiest place (metre 1,600); from the driver's seat with the mirrors 1,280 at most (metre 4,400) |
 | Pictures one material reads | **16, on every quality level** | 15 |
 | Texture memory, High / Low | 1,300 / 700 MB | 1,168 / 618; 6 more for the mirrors once the driver's seat is used |
 | Download | 350 MB | 332 MB |
-| Shaders, all built before the start | 100 | 97, one more in the driver's seat |
+| Shaders, all built before the start | 100 | 100: full, so the next look must share one |
 | Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.6, climb 2.9, jungle 4.1 |
 
 `node --expose-gc tools/measure/measure.mjs high` counts all of it in 15 seconds (`lap` in place of the places: the whole lap, every 80 m).
@@ -121,7 +121,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | For | Use | Notes |
 |---|---|---|
 | Sun, sky, haze, shade, bounce light | `light.js`, `sky.js`, `sun.js`, `worldlight.js`, `ssao.js` | [LIGHT](../LIGHT_NOTES.md), [LIGHTING](../LIGHTING_NOTES.md) |
-| Reflections on car and water | `reflect.js` (128 pixels, one side a frame) | same |
+| Reflections on car and water | `reflect.js`; the car's from `carworld.js` (photos of the street laid along the road, painted anew every frame) | same |
 | Colour, bloom, motion blur, smoothing, shafts | `post.js`, `specaa.js` | [POST](../POST_NOTES.md) |
 | Clouds, Himalaya, far hills | `clouds.js`, `himalaya.js`, `farworld.js` | [FAR](../FAR_NOTES.md) |
 | Photo textures, packed | `texarray.js`, `tools/texpack.py`, the `pack_*.py` tools; unused 4K sets are listed in [OUTLINE](OUTLINE.md) section 5 (open the zip first: some hold only a preview) | [ROAD](../ROAD_NOTES.md), [TERRAIN](../TERRAIN_NOTES.md) |
@@ -240,11 +240,17 @@ change the rule instead of adding to it, so this page stays short enough to read
   `cams.inside`, never which view it is. Lesson: the checks that only know walls can't see a signboard, so a small cube of pictures
   round the lens (near 2 cm, far 36 cm), all along the lap, finds whatever is really drawn there. A wide lens costs triangles in the jungle (13.9 million at 62
   degrees, 12.0 at 56). Cost: no texture, no shader. Not driven by Susheel yet.
+- **Dec 23, the reflection that moves** (`carworld.js`). Susheel saw the paint's reflection run at a low frame rate, and it did: one of its six sides was
+  drawn a frame. Now the street is photographed once for each 32 m, and a small shader looks into those photos from where the car is, every frame. Reuse: it
+  only needs the lap's centre line, so every world and car has it; `reflections.truth()` draws the real surroundings to hold it against. Lesson: what moves
+  must be new in every frame, even if it is less exact; look at frames one after another, since a still picture hid this. Cost, driving at 200 km/h
+  (`tools/measure/reflect_cost.mjs`): 0.14 M triangles and 20 draws a frame where it was 0.9 M and 120; one shader more. The flat trees' places go to the graphics card in every frame (`handOver`), or a photo in the jungle
+  brings 6 MB at once (`stalls.mjs` found it).
 - **Dec 22, the new Sabre** (`tools/car_sabre2`, `carlive.js`, `carview.js`). Reuse: the whole car as one formula, cut into panels (its README has the
   steps for the next car); `reflections.behind()` for any small extra view. Lesson: a perfect skin beats detail, because the eye reads the
   reflections; and look at it in the game early, since the studio drew both sides of each triangle and hid parts that were inside out.
   Cost: 335,000 triangles (208,000 before), 109 pieces, about 17 of them never drawn from outside, about 10 MB of textures. From the seat,
-  two frames in three draw a mirror and the third a side of the car's reflection, never both.
+  two frames in three draw a mirror and the third may photograph a piece of street for the car's reflection, never both.
   Second round, same day: measured against the real outline through the photos' own cameras (its README, "How close it is"), and every switch works. Reuse:
   `carlamps.js` lights the whole world from a car's lamps with no shader, no picture and no draw; `press()` in `carlive.js` is one function for each switch.
   Lesson: a hollow car needs all of its cabin in the sun's shadow map and both sides of its panels, or light falls through it onto the road.

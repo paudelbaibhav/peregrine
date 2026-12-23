@@ -293,8 +293,7 @@ if (POLISH) {
   ssao.setSkip(scene.children.filter((o) => o === light.sky || o.name === 'far-world' || /^tree-.*(leaves|far|card|trunk-low)|^tree-grass|^water-|^fx-|^envfx-|^fill-windows/.test(o.name)));
   ssao.setLight(scene.children.filter((o) => o.userData.corner));
   if (!QP.ssao || ['depth', 'ground', 'road', 'houses'].includes(params.get('pass'))) ssao.state.on = false;
-  if (params.get('carfaces')) REFLECT.carFaces = Math.max(1, Math.min(6, +params.get('carfaces')));
-  reflections = createReflections({ renderer, scene, light });
+  reflections = createReflections({ renderer, scene, light, track, base: BASE });
   reflections.setSkip(scene.children.filter((o) => /^tree-grass|^water-spray|^fx-|^envfx-/.test(o.name)));
   // the car's reflection: trees as flat cards, no undergrowth, the far land only where it shows (reflect.js)
   const named = (re) => scene.children.filter((o) => re.test(o.name)), fl = farWorld ? farWorld.group.children : [], range = fl.find((o) => o.name === 'himalaya');
@@ -631,12 +630,12 @@ function countFrame(now, dtMs) {
 // ---------- one frame's drawing: AO first (it needs this frame's depth), then the picture, then the car's reflection
 let lastDraw = performance.now(), drawn = 0, shadeNow = 0, warming = false;
 // behind the loading text: everything there is, drawn once in every kind of picture the game makes (warmup.js), in two frames: from the
-// driver's seat, with its screens and mirrors and the car as the ghost it is after R; then as usual, with every side of the car's reflection. Then three plain frames
+// driver's seat, with its screens and mirrors and the car as the ghost it is after R; then as usual, both with one photo of every kind for the car's reflection. Then three plain frames, the first of which takes them all
 function warmFrame() {
   const seat = coverFor === 5; warming = true;
   try {
     if (seat) { steadyShadows(scene); carView.update(0.1, { input: {}, steer: 0, crashed: false, inside: true }); ghostLook(true); }
-    everythingOnce([scene, ...(parts ? [parts.scene] : [])], () => { drawFrame(); if (seat) carView.drawMirrors(camera, true, true, true); else if (reflections) for (let i = 0; i < 6; i++) reflections.updateCar(); });
+    everythingOnce([scene, ...(parts ? [parts.scene] : [])], () => { drawFrame(); if (seat) carView.drawMirrors(camera, true, true, true); });
     if (seat) { ghostLook(false); carView.update(0.1, { input: {}, steer: 0, crashed: false, inside: cams.inside }); }
   } catch (e) { console.warn('warming up:', e); }
   warming = false;
@@ -655,10 +654,10 @@ function drawFrame() {
   if (!post) {
     if (parts) { parts.setTarget({ depth: null, width: 1, height: 1, softOn: false }); renderer.autoClear = false; renderer.render(parts.scene, camera); renderer.autoClear = true; }
   }
-  // from the driver's seat two frames in three draw a mirror and the third a side of the car's reflection, never both in one
-  // frame: from inside, the reflection is only the cabin's light
+  // from the driver's seat two frames in three draw a mirror and the third may photograph a piece of the street for the car's
+  // reflection, never both in one frame; the reflection itself is painted anew in every frame
   const seat = !orbit && (cams.inside || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
-  if (reflections) { if (!(seat || (!orbit && !cams.carSeen)) || third) reflections.updateCar(); reflections.updateWater(camera); }
+  if (reflections) { if (orbit || seat || cams.carSeen || third) reflections.updateCar(!seat || third, warming); reflections.updateWater(camera); }
   carView.drawMirrors(camera, seat, !third);
   if (coverFor > 0 && --coverFor === 0) { loadStep('done'); document.getElementById('loading').remove(); if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving) menu.start(); 
     if (!SHOT && recorder.before) showReport('Last time the game stopped by itself', 'Copy the report and send it: it says where and what was going on.', reportText(recorder.before)); }
