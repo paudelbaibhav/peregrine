@@ -56,7 +56,8 @@ export function createReflections({ renderer, scene, light, track, base }) {
   // The blur for rough paint is made here, once the picture is taken. Left to three.js it is made in the middle of drawing the first car part, and its count
   // of pictures in use then starts from whatever was drawn before: past the 16 a Windows graphics card allows, though no material asks for more than 15.
   const rough = new THREE.PMREMGenerator(renderer), blurred = (rt) => { rt.soft = rough.fromCubemap(rt.texture, rt.soft || null); return rt.soft.texture; };
-  let skip = [], cheap = { hide: [], show: [], far: [], range: null, ahead: null };
+  // pieces: what a crash may have knocked off the car (cardamage.js): it lies on the road, but the paint shows the street without it
+  let skip = [], pieces = [], cheap = { hide: [], show: [], far: [], range: null, ahead: null };
   // ---------- the car
   const carRT = new THREE.WebGLCubeRenderTarget(REFLECT.carSize, { type: THREE.HalfFloatType, generateMipmaps: false });
   // What the car's picture leaves out or draws simpler (Dec 22, the optimization round). It is 128 pixels a side, but it used
@@ -81,7 +82,7 @@ export function createReflections({ renderer, scene, light, track, base }) {
   const middle = new THREE.Vector3(), farther = () => (cheap.range ? [...cheap.far, cheap.range] : cheap.far);
   function see(cam, target, side, near) {
     for (const o of cheap.show) o.visible = true;
-    captureWith(renderer, scene, light.LOOK.skyLight, [car, ...skip, ...cheap.hide], () => {
+    captureWith(renderer, scene, light.LOOK.skyLight, [car, ...pieces, ...skip, ...cheap.hide], () => {
       const off = (near ? farther() : leftOut(cam)).filter((o) => o.visible), prev = renderer.getRenderTarget(); for (const o of off) o.visible = false;
       renderer.setRenderTarget(target, side); renderer.render(scene, cam); renderer.setRenderTarget(prev);
       for (const o of off) o.visible = true;
@@ -151,5 +152,5 @@ export function createReflections({ renderer, scene, light, track, base }) {
     if (before) before(waterAt);
     captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => { waterCam.update(renderer, scene); blurred(waterRT); });
   }
-  return { attachCar, updateCar, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
+  return { attachCar, updateCar, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setPieces(list) { pieces = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
 }

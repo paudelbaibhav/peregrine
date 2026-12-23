@@ -45,6 +45,7 @@ import { createMarks } from './marks.js';
 import { createCarFx, stepCarFx } from './carfx.js';
 import { makeSignals, readSignals } from './vfxsignals.js';
 import { createCarLook } from './carlook.js';
+import { createCarDamage } from './cardamage.js';
 import { locate, groundAt } from './track.js';
 import { buildWorldMap, blocksFromHouses, crownsFromTrees, shadeAt } from './worldmap.js';
 import { createWorldLight, wlUniforms, WL } from './worldlight.js';
@@ -454,14 +455,17 @@ const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 
 const driverComes = loadDriver({ dir: CAR.look.driver, renderer, params });         // the person at the wheel (driverseat.js), or null
 loadStep('car');
+// what a crash bends and breaks (cardamage.js), and what is behind the skin then; ?damage=off: the car stays whole
+const hurts = !!CAR.damage && !VIEW && params.get('damage') !== 'off', innerComes = hurts && CAR.damage.inner ? new GLTFLoader().loadAsync(CAR.damage.inner).then((g) => g.scene, (e) => { console.warn('no inner parts', e); return null; }) : null; let damage = null;
 new GLTFLoader().load(CAR_MODEL, async (gltf) => {
-  const seat = await driverComes;
+  const seat = await driverComes, inner = await innerComes;
   model = gltf.scene;
   // drawn solid without blending: the same shader then serves the ghost after R as well (half the car's shaders were copies for it)
   model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.transparent) m.blending = THREE.NoBlending; });
   // the body throws its shadow with both its sides: with the far ones alone (three.js' way) light leaked onto the bumper's slats and edges from within
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (/Paint|BlackPlastic|GlossBlack|Carpet/.test(o.material.name)) o.material.shadowSide = THREE.DoubleSide; } });
   joinCar(model);                    // 222 pieces -> about 60 (carjoin.js)
+  if (hurts) damage = createCarDamage({ car, spec: SPEC, list: CAR.damage, model, inner, scene, track, state: trackState, base: BASE, edge: QP.dents, spawn: (p) => { if (FX) parts.spawn(p); } });
   if (seat) { seat.material.blending = seat.shade.material.blending = THREE.NoBlending; model.getObjectByName('Car_Body').add(seat.root); Object.assign(carView.hands, { move: seat.move, mirror: seat.mirror }); }
   oneGo(model); model.traverse((o) => { if (o.isMesh) nearShadow(o); });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
@@ -469,6 +473,7 @@ new GLTFLoader().load(CAR_MODEL, async (gltf) => {
   if (post) post.attachCar(model);   // the car mask: motion blur keeps the car sharp
   if (seat) { seat.shade.layers.disable(5); if (ssao) ssao.addSkip([seat.shade]); }   // (it only throws a shadow)
   if (ssao) { const glass = []; model.traverse((o) => { if (seeThrough(o)) glass.push(o); }); ssao.addSkip(glass); }   // (the corner shading looks through it too)
+  if (damage) { if (ssao) ssao.addSkip(damage.plain); if (reflections) reflections.setPieces(damage.plain); }      // (nor does it need the wreck's loose parts and insides; and the car's paint shows the world, not its own pieces on the road)
   if (FX) carLook.attach(model);      // the patch under the car, flat tyre bottoms, dirt, wet, brake glow
   if (['ground', 'road', 'houses'].includes(params.get('pass'))) model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
   body = model.getObjectByName('Car_Body');
@@ -675,7 +680,7 @@ function resetHere() {
   resetCar(track, car, trackState, PHYSICS_DT, sTarget);
   capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
   cams.snap(pose);                                               // camera straight behind, no blur across the jump
-  crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false;
+  crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false; if (damage) damage.repair();      // (and it is whole again)
 }
 
 // ---------- time lap mode: on = the car to the start line, stopped, facing along the track, clock running ----------
@@ -686,7 +691,7 @@ function toggleLapMode() {
   Object.assign(trackState, placeOnGrid(track, car, 0));        // on the line itself
   capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
   cams.snap(pose);                                               // camera straight behind, no blur across the jump
-  crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false;
+  crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false; if (damage) damage.repair();
   startLaps(laps); lapGo = 0;
 }
 function lapDone() {           // the run ends; the menu starts another
@@ -940,7 +945,7 @@ function oneFrame(now) {
       acc -= PHYSICS_DT; continue;
     }
     trackStep(track, car, input, PHYSICS_DT, trackState);
-    stepWatch(crashWatch, car, trackState, PHYSICS_DT);
+    stepWatch(crashWatch, car, trackState, PHYSICS_DT); if (damage) damage.step(PHYSICS_DT);
     if (sound) sound.step(PHYSICS_DT);
     frameHit = Math.max(frameHit, trackState.hitWall || 0, trackState.hitSolid || 0);
     shakeHit = Math.max(shakeHit, trackState.hitWall || 0, trackState.hitSolid || 0);
@@ -950,7 +955,7 @@ function oneFrame(now) {
     acc -= PHYSICS_DT;
   }
   blend(poseA, capture(car, poseB), acc / PHYSICS_DT, pose);   // the car at this frame's exact moment
-  placeModel(dt);
+  placeModel(dt); if (damage) damage.frame(dt, camera.position);
   moveCamera(dt);
   carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: cams.inside, shade: shadeNow, screen: carFx.screen });
   if (veg) { track.solids.ahead(pose.x, pose.y); veg.update(camera.position.x, -camera.position.z, false, camera); }

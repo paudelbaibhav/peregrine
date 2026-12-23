@@ -538,3 +538,14 @@ model that is really in the game, triangle by triangle, for every car in the lis
 503. **No two walls alike**, and hardly ever the same top twice in a row
 504. **The car stops at the wall**, at a slant and nearly square on, and never gets into the bricks
 505. **They are cheap**: no draw call or picture of their own
+
+## Crash damage (test/damage.mjs, tools/measure/crash.mjs), Dec 23 2026 (Susheel: "to much crash should look like they are crashed and damage actually")
+
+510. **A real crash test comes out right**: 1,850 kg at 56 km/h into a wall ends about 44 cm shorter
+511. **The harder the hit, the deeper**, a bump bends nothing, and it never goes into the cabin
+512. **Hits add up**: a second one goes on from the first and is met by harder metal; mended, the car is as new
+513. **Damage is where the hit was**: the nose moves most, the wing less, the doors and the tail stay; a tree goes in deep and narrow, a rail at its own height
+514. **Lamps break first, then a part hangs, then it is gone**, each by its own numbers
+515. **What the physics writes down reaches the right side of the car**: front, side, behind, lying on its side, on its roof
+516. **Every car's list fits its own model**, and what hangs has something to hang from
+517. **A crash builds no shader, holds no frame up and leaves nothing in memory**, and R makes the car whole (tools/measure/crash.mjs)

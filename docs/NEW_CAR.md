@@ -37,7 +37,10 @@ block in the car's file: `views: { cockpit: { eye: [forward, up, right] } }`. Al
 The person in the seat is made for one cabin: `driver: './driver/'` in `LOOK` names their folder, and [driver/README.md](../driver/README.md) says how to make them fit
 another. Until then leave the line out, and the seat is empty.
 
-## 5. Finished
+## 5. What a crash does to it
+Its own list of parts, `cars/<car>_damage.js`, and what is behind its skin, from `tools/car_inner/build.py`: [DAMAGE_NOTES.md](../DAMAGE_NOTES.md), "A new car". Without a list it stays whole.
+
+## 6. Finished
 - The bar, every line, and the budgets: about 335,000 triangles, 95 pieces from outside, 10 MB of pictures.
 - Both suites: `node test/all.mjs cars/<file>.js` and `node test/template.mjs`.
 - Crash it, roll it, drown it, reset it, drive it in every camera, at every quality.

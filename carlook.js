@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { glowOf } from './carfx.js';
 import { SCREEN, dropShape, DROPS } from './waterdrops.js';
 import { CAR } from './car.js';
+import { damageU, DAMAGE_VERT, DAMAGE_PARS, DAMAGE_COLOUR, DAMAGE_ROUGH, DAMAGE_METAL, DAMAGE_COAT, CRACK_PARS, CRACK_COLOUR, CRACK_ROUGH, CRACK_NORMAL } from './damagelook.js';     // scraped, folded and cracked (damageview.js)
 
 const W = CAR.look.wheel, REAR = CAR.look.rear, PATCH = CAR.look.patch, gl = (x) => (Number.isInteger(x) ? x + '.0' : String(x));     // the car's own measures (its file in cars/)
 
@@ -87,10 +88,11 @@ export function createCarLook() {
             transformed = ( inverse( modelMatrix ) * wp ).xyz;
           }
         }`;
+      if (kind === 'body') sh.vertexShader = DAMAGE_VERT.pars + sh.vertexShader;
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + flat)
-        .replace('#include <project_vertex>', '#include <project_vertex>\n vCarP = ( ' + (kind === 'body' ? 'uBodyInv' : 'uCarInv') + ' * modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-      sh.fragmentShader = 'uniform vec4 uDirt; uniform float uOutside; uniform vec3 uDirtCol; uniform vec2 uDrops, uDropShift;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + NOISE + '\n' + sh.fragmentShader;
-      const dirt = kind === 'disc' ? '' : `
+        .replace('#include <project_vertex>', '#include <project_vertex>' + (kind === 'body' ? DAMAGE_VERT.main : '') + '\n vCarP = ( ' + (kind === 'body' ? 'uBodyInv' : 'uCarInv') + ' * modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+      sh.fragmentShader = 'uniform vec4 uDirt; uniform float uOutside; uniform vec3 uDirtCol; uniform vec2 uDrops, uDropShift;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + (kind === 'body' ? DAMAGE_PARS : '') + NOISE + '\n' + sh.fragmentShader;
+      const dirt = kind === 'disc' ? '' : (kind === 'body' ? DAMAGE_COLOUR : '') + `
         ${kind === 'body' ? `diffuseColor.rgb *= mix( ${LOOK.lowAO.toFixed(2)}, 1.0, smoothstep( 0.14, 0.5, vCarP.y ) );   // less sky reaches the low panels (the baked grey gradient car artists add)` : ''}
         if ( uOutside > 0.5 ) {
           float low = 1.0 - smoothstep( 0.22, ${kind === 'tyre' ? '0.9' : '0.78'}, vCarP.y );
@@ -124,7 +126,8 @@ export function createCarLook() {
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'float vDirtD = 0.0, vWetW = 0.0, vDropD = 0.0;\nvoid main() {')
         .replace('#include <map_fragment>', '#include <map_fragment>' + dirt);
       if (kind !== 'disc') sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>',
-        `#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, 0.95, vDirtD ); roughnessFactor *= 1.0 - ${LOOK.wetGloss.toFixed(2)} * vWetW; roughnessFactor = mix( roughnessFactor, 0.03, step( 0.01, vDropD ) );`);
+        `#include <roughnessmap_fragment>${kind === 'body' ? DAMAGE_ROUGH : ''}\n roughnessFactor = mix( roughnessFactor, 0.95, vDirtD ); roughnessFactor *= 1.0 - ${LOOK.wetGloss.toFixed(2)} * vWetW; roughnessFactor = mix( roughnessFactor, 0.03, step( 0.01, vDropD ) );`);
+      if (kind === 'body') sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + DAMAGE_METAL).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + DAMAGE_COAT);
       if (kind === 'disc') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>\n totalEmissiveRadiance += mix( vec3( 1.0, 0.05, 0.0 ), vec3( 1.0, 0.32, 0.04 ), uGlow ) * uGlow * uGlow * ${LOOK.glow.toFixed(1)};`);
       // metallic paint: tiny flakes under the clear coat, each tilted its own way, so close up the colour sparkles and far off it is
@@ -139,6 +142,17 @@ export function createCarLook() {
     };
     m.customProgramCacheKey = () => 'carlook-' + look;
     m.needsUpdate = true;
+  }
+  const plain = (m) => m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && !m.map && !m.normalMap && !m.roughnessMap && !m.metalnessMap && !m.emissiveMap && !m.aoMap && !m.alphaMap && !(m.alphaTest > 0);
+  // the car's glass: as it is, with a web of cracks in the windscreen when something hit it (damagelook.js)
+  function patchGlass(m) {
+    const before = m.onBeforeCompile, own = { uCracked: { value: m.userData.cracks ? 1 : 0 } };
+    m.onBeforeCompile = (sh, r) => {
+      (before && before !== THREE.Material.prototype.onBeforeCompile ? before : THREE.Material.prototype.onBeforeCompile).call(m, sh, r); Object.assign(sh.uniforms, damageU, own, { uBodyInv: U.uBodyInv });
+      sh.vertexShader = 'uniform mat4 uBodyInv; varying vec3 vCarP; attribute vec4 aDamage; varying float vGlassIn;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vGlassIn = aDamage.z; vCarP = ( uBodyInv * modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+      sh.fragmentShader = CRACK_PARS + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>' + CRACK_COLOUR).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + CRACK_ROUGH).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + CRACK_NORMAL);
+    };
+    m.customProgramCacheKey = () => 'carlook-glass'; m.needsUpdate = true;
   }
   // ---- drops on the windscreen (waterdrops.js moves them; here they are drawn). The drop physics works on the glass
   // as a flat strip (s up the glass from its base, u across); the real glass is curved, so a grid of points on it is
@@ -252,6 +266,7 @@ export function createCarLook() {
         o.material = m; discs[wheel] = g;
       } else if (OUTSIDE.test(name) || INSIDE.test(name)) {
         if (!done.has(o.material)) { patchMaterial(o.material, /Paint/.test(name) ? 'paint' : 'body', INSIDE.test(name) ? { uOutside: { value: 0 } } : {}); done.set(o.material, true); }
+      } else if (/_Glass$/.test(name) || plain(o.material)) { if (!done.has(o.material)) { patchGlass(o.material); done.set(o.material, true); }      // (the lamps' lenses, mirrors and small bits share the glass' shader, as they always did: one for all)
       }
     });
     // the patch under the car, lying on the road with the car (it tilts with the ground like the model's root)

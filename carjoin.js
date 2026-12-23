@@ -8,6 +8,9 @@ import * as THREE from 'three';
 const MOVES = /^(Car_Body|Wheel_(FL|FR|RL|RR)(_(Spin|Steer))?|Steer_Wheel|Gear_(Lever|Boot)|Handbrake|Pedal_(Clutch|Brake|Throttle)|Needle_(Rpm|Speed|Temp|Fuel)|Horn_Pad|Stalk_[LR]|Button_(Hazard|Dome|Window)|Sabre_Wiper_[LR])$/;
 const NAMED = /Exhaust|Windscreen/;                                    // main.js (smoke), carlook.js (drops on the glass)
 
+// the names from the part a mesh moves with down to the mesh itself: 'Sabre_Bumper_Front/Sabre_Grille/Sabre_Grille_1'
+export const pathOf = (o, home) => { const n = []; for (let q = o; q && q !== home; q = q.parent) n.unshift(q.name); return n.join('/'); };
+
 export function joinCar(model) {
   model.updateMatrixWorld(true);
   const groups = new Map();
@@ -22,7 +25,7 @@ export function joinCar(model) {
     const useUv = Object.values(material).some((v) => v && v.isTexture);                    // (no texture: the picture coordinates aren't needed)
     let nv = 0, ni = 0; for (const o of list) { nv += o.geometry.attributes.position.count; ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; }
     const P = new Float32Array(3 * nv), N = new Float32Array(3 * nv), T = useUv ? new Float32Array(2 * nv) : null, I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
-    const inv = home.matrixWorld.clone().invert(), M = new THREE.Matrix4(), NM = new THREE.Matrix3(), v = new THREE.Vector3(); let a = 0, b = 0;
+    const inv = home.matrixWorld.clone().invert(), M = new THREE.Matrix4(), NM = new THREE.Matrix3(), v = new THREE.Vector3(), pieces = []; let a = 0, b = 0;
     for (const o of list) {
       M.multiplyMatrices(inv, o.matrixWorld); NM.getNormalMatrix(M); const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, flip = M.determinant() < 0;
       for (let i = 0; i < p.count; i++) {
@@ -31,11 +34,12 @@ export function joinCar(model) {
         if (T && uv) { T[2 * (a + i)] = uv.getX(i); T[2 * (a + i) + 1] = uv.getY(i); }
       }
       const c = g.index ? g.index.count : p.count, at = (i) => (g.index ? g.index.getX(i) : i);
+      pieces.push({ path: pathOf(o, home), v0: a, vn: p.count, i0: b, in: c });
       for (let i = 0; i < c; i += 3) { I[b++] = a + at(i); I[b++] = a + at(i + (flip ? 2 : 1)); I[b++] = a + at(i + (flip ? 1 : 2)); }
       a += p.count;
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (T) geo.setAttribute('uv', new THREE.BufferAttribute(T, 2)); geo.setIndex(new THREE.BufferAttribute(I, 1));
-    const m = new THREE.Mesh(geo, material); m.name = 'car-' + (material.name || 'part'); m.castShadow = list.some((o) => o.castShadow); m.receiveShadow = list.some((o) => o.receiveShadow);
+    const m = new THREE.Mesh(geo, material); m.name = 'car-' + (material.name || 'part'); m.castShadow = list.some((o) => o.castShadow); m.receiveShadow = list.some((o) => o.receiveShadow); m.userData.pieces = pieces;      // (which points and triangles were which part: damageview.js bends and loses them one by one)
     for (const o of list) { o.removeFromParent(); o.geometry.dispose(); }
     home.add(m);
   }

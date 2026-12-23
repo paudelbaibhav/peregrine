@@ -35,7 +35,7 @@ async function load() {
   const mine = picked.car === id && SETUPS.some((s) => s.car === id && s.id === picked.setup) ? picked.setup : null, want = ask('setup', 'SETUP') || mine, tune = want && want !== 'stock' ? SETUPS.find((s) => s.car === id && s.id === want) : null;
   if (want && want !== 'stock' && !tune) throw new Error(`The car "${id}" has no setup "${want}". It has: ${['stock', ...SETUPS.filter((s) => s.car === id).map((s) => s.id)].join(', ')} (cars/index.js)`);
   const setup = tune ? (await import(`./cars/setups/${tune.file}`)).default : null;
-  return Object.freeze({ id, title: entry.title, line: entry.line, look: mod.LOOK, setupId: tune ? tune.id : 'stock', stock: spec, spec: applySetup(spec, setup) });
+  return Object.freeze({ id, title: entry.title, line: entry.line, look: mod.LOOK, damage: mod.DAMAGE || null, setupId: tune ? tune.id : 'stock', stock: spec, spec: applySetup(spec, setup) });
 }
 export const CAR = await load();
 export const SPEC = CAR.spec;

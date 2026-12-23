@@ -53,7 +53,7 @@ function pictureOf(car, v, aspect = W / HT, skip = null) {
 }
 
 // ---------------------------------------------------------------- the cars: every one in the list, and the MX-5 with the model it had
-const cars = []; for (const c of CARS) { const m = await import('../cars/' + c.file); if (m.LOOK) cars.push({ name: c.title, spec: specOf(m), look: m.LOOK, model: carTriangles(m.LOOK.model.replace('./', '')) }); }
+const cars = []; for (const c of CARS) { const m = await import('../cars/' + c.file); if (m.LOOK && !c.trial) cars.push({ name: c.title, spec: specOf(m), look: m.LOOK, model: carTriangles(m.LOOK.model.replace('./', '')) }); }
 cars.push({ name: 'MX-5', spec: MX5_ND2, look: null, model: carTriangles('car_v3.glb') });
 const track = makeTrack(), KEYS = { ahead: {}, left: { left: true }, right: { right: true }, behind: { left: true, right: true } }, pct = (x) => (x * 100).toFixed(1) + ' %';
 
