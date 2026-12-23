@@ -32,7 +32,7 @@ export function createTape({ car, state, watch, props = null }, T = TAPE) {
   function begin() {
     const p = seg && seg.path.length ? seg.path : null, jump = !seg || !p || Math.hypot(p[p.length - 7] - car.x, p[p.length - 6] - car.y) > 3 + Math.abs(car.vx) * T.path / 240 * 1.5;
     seg = { from: t.n, snap: save(), jump: want && jump, R: [], E: [], path: [] }; t.segs.push(seg); want = false;
-    while (t.segs.length > 2 && t.n - t.segs[1].from >= T.keep) for (const e of t.segs.shift().E) if (e.kind === 'repair') t.old.length = 0; else if (e.kind === 'hit') t.old.push(e);      // (the car stays as bent as it was)
+    while (t.segs.length > 2 && t.n - t.segs[1].from >= T.keep) for (const e of t.segs.shift().E) if (e.kind === 'repair') t.old.length = 0; else if (e.kind === 'hit' || e.kind === 'rub') t.old.push(e);      // (the car stays as bent as it was)
   }
   // before every physics step: what the driver holds. held: the countdown, when only the engine runs
   t.step = (input, held = false) => {
@@ -53,8 +53,8 @@ export function createTape({ car, state, watch, props = null }, T = TAPE) {
   t.first = () => (t.segs.length ? t.segs[0].from : t.n);
   t.at = (n) => { const S = t.segs; let a = 0, b = S.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (S[m].from <= n) a = m; else b = m - 1; } return S[a]; };
   t.events = (kind, a = -Infinity, b = Infinity) => { const out = []; for (const s of t.segs) for (const e of s.E) if (e.n >= a && e.n <= b && (!kind || e.kind === kind)) out.push(e); return out; };
-  // the hits the car's body has taken up to n since it was last whole
-  t.hits = (n) => { let H = t.old.slice(); for (const s of t.segs) for (const e of s.E) if (e.n <= n) { if (e.kind === 'repair') H = []; else if (e.kind === 'hit') H.push(e); } return H; };
+  // the hits and scrapes the car's body has taken up to n since it was last whole
+  t.hits = (n) => { let H = t.old.slice(); for (const s of t.segs) for (const e of s.E) if (e.n <= n) { if (e.kind === 'repair') H = []; else if (e.kind === 'hit' || e.kind === 'rub') H.push(e); } return H; };
   // the way it went from a to b: [{ n, x, y, z, yaw, s, v, down, jump }], ten points a second
   t.way = (a, b) => { const out = []; for (const s of t.segs) for (let i = 0, k = s.from; i < s.path.length; i += 7, k += T.path) if (k >= a - T.path && k <= b) { const p = s.path; out.push({ n: k, x: p[i], y: p[i + 1], z: p[i + 2], yaw: p[i + 3], s: p[i + 4], v: p[i + 5], down: p[i + 6], jump: i === 0 && s.jump }); } return out; };
   // what there is to watch: [{ id, from, to, ... }], the best first

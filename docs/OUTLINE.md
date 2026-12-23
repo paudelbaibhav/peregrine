@@ -57,6 +57,10 @@ everything up to the combined crash and effects build).
 - Since Dec 22 a round meter in the corner (none in first person, where the car's own are), the mini map, curve signs; the frame rate and what the car is doing in words only when switched on in the menu.
 - Since Dec 23 only driving has keys; every setting is in Esc, Settings, in six sections.
 - Start screen (any key drives), pause and settings on Esc, everything remembered, a controller with shaking, the arrows as well as W A S D (`ui/`).
+### Co-driver and replay (Dec 23)
+- A voice that calls every corner before you see it, earlier the faster you go; Settings, Sound, Co-driver. [SOUND_NOTES.md](../SOUND_NOTES.md) 3c
+- Watch the replay, in the pause menu: the last lap, a crash or the whole drive from roadside cameras, with pause, slow motion, jumps and a photo. [REPLAY_NOTES.md](../REPLAY_NOTES.md)
+
 ### Timed lap
 - 'Timed lap' in the Esc menu starts it, 3-2-1 countdown, the gap to the best lap while driving, a time for each third, a result for 5 seconds, then only the best lap, a wrong-way sign.
 

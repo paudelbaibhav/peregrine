@@ -176,7 +176,9 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
   let queue = [], hits = D.hits, job = null; const events = [], whole = { headL: 1, headR: 1, tailL: 1, tailR: 1 }, open = { front: false, rear: false, side: false };
   function show(E) { if (!E.on) { E.on = true; E.geo.setDrawRange(E.from, E.count); } }
   // q: as takeHit wants it (contactOf in damage.js)
-  function hit(q) {
+  // from: { m, v }: where the body stood and how fast it went when this hit was taken (the replay puts old hits back, cardamage.js); left out: now
+  let from = null; function hit(q, was = null) { from = was; const h = hit1(q); from = null; return h; }
+  function hit1(q) {
     if (stale.length) freshen(Infinity); const h = takeHit(D, q); if (!h) return null; if (hits.length >= 64) return h; hits.push(h);
     for (const p of Object.values(D.parts)) if (p.ends) for (const e of p.ends) bend(h, e, [0, 0, 0]);
     for (const c of hurtParts(D, h, q.vn > 5 ? (q.vn - 5) * 0.02 : 0)) change(c.part, c.from, c.to, h, q);
@@ -264,8 +266,8 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
   }
   function letGo(L, h) {
     place(L); body.updateWorldMatrix(true, false); { L.lo.fill(9); L.hi.fill(-9); for (const q of L.part.points) for (let k = 0; k < 3; k++) { L.lo[k] = Math.min(L.lo[k], q[k]); L.hi[k] = Math.max(L.hi[k], q[k]); } L.mid = L.lo.map((x, k) => (x + L.hi[k]) / 2); }      // (as it is now, bent)
-    const M = new THREE.Matrix4().multiplyMatrices(body.matrixWorld, L.group.matrix), c = new THREE.Vector3(...L.mid), at = c.clone().applyMatrix4(M), q = new THREE.Quaternion().setFromRotationMatrix(M), n = new THREE.Vector3(...h.n).transformDirection(body.matrixWorld), r = Math.random;
-    L.fly = { at, q, c, v: v3().copy(vel).multiplyScalar(0.75).addScaledVector(n, 1.2 + 1.5 * r()).add(v3().set((r() - 0.5) * 2, 1.4 + 1.6 * r(), (r() - 0.5) * 2)), w: v3().set((r() - 0.5) * 7, (r() - 0.5) * 5, (r() - 0.5) * 7), rest: 0, half: [0, 1, 2].map((k) => (L.hi[k] - L.lo[k]) / 2), feet: L.part.points.filter((_, i, all) => i % Math.ceil(all.length / 16) === 0).map((o) => o.map((x, k) => x - L.mid[k])) };
+    const here = from ? new THREE.Matrix4().fromArray(from.m) : body.matrixWorld, M = new THREE.Matrix4().multiplyMatrices(here, L.group.matrix), c = new THREE.Vector3(...L.mid), at = c.clone().applyMatrix4(M), q = new THREE.Quaternion().setFromRotationMatrix(M), n = new THREE.Vector3(...h.n).transformDirection(here), r = dice(L.part.name, D.count);      // (the same throw every time this crash is seen)
+    L.fly = { at, q, c, v: v3().copy(from ? pv.set(...from.v) : vel).multiplyScalar(0.75).addScaledVector(n, 1.2 + 1.5 * r()).add(v3().set((r() - 0.5) * 2, 1.4 + 1.6 * r(), (r() - 0.5) * 2)), w: v3().set((r() - 0.5) * 7, (r() - 0.5) * 5, (r() - 0.5) * 7), rest: 0, half: [0, 1, 2].map((k) => (L.hi[k] - L.lo[k]) / 2), feet: L.part.points.filter((_, i, all) => i % Math.ceil(all.length / 16) === 0).map((o) => o.map((x, k) => x - L.mid[k])) };
     scene.add(L.group); L.group.traverse((o) => { if (o.isMesh) o.layers.disable(5); }); flyTo(L);
   }
   function flyTo(L) { const F = L.fly; L.group.matrix.makeRotationFromQuaternion(F.q).setPosition(t1.copy(F.c).applyQuaternion(F.q).negate().add(F.at)); L.group.matrixWorldNeedsUpdate = true; }
@@ -282,11 +284,12 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
 
   // ------------------------------------------------------------------ scraped paint
   // the car's side sliding along something: from: the skin that touches (a wall's face through the car's outermost points), v: m/s
-  let rub = null; function scrape(q, dt) { const v = q.slide ? Math.hypot(...q.slide) : 0; if (v < 1) return; if (!rub) rub = { q, sum: 0, t: 0 }; rub.q = q; rub.sum += v * dt; }
+  const dice = (name, n) => { let s = n * 7919 + 17; for (const c of name) s = (s * 31 + c.charCodeAt(0)) >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
+  let onRub = null, rub = null; function scrape(q, dt) { const v = q.slide ? Math.hypot(...q.slide) : 0; if (v < 1) return; if (!rub) rub = { q, sum: 0, t: 0 }; rub.q = q; rub.sum += v * dt; }
   let rubbing = null;      // { q, s0, add, left: the pieces still to do }: a few a frame as well
   function paintRub() {
     const { q, sum } = rub; rub = null; const n = q.n, S = D.skin; let s0 = Infinity; const l = Math.hypot(...n); for (let i = 0; i < S.area.length; i++) { const y = S.P[3 * i + 1]; if (y > (q.high ?? 9) + 0.03 || y < (q.low ?? -9) - 0.03) continue; if (q.kind === 'post' && Math.hypot(S.P[3 * i] - q.at[0], S.P[3 * i + 2] - q.at[2]) > (q.r || 0.2) + 0.45) continue; const s = (S.P[3 * i] * n[0] + y * n[1] + S.P[3 * i + 2] * n[2]) / l; if (s < s0) s0 = s; }
-    if (!Number.isFinite(s0)) return; rubbing = { q, s0, add: Math.min(150, 18 + sum * 17), left: chunks.filter((c) => { if (c.inner || c.clear || c.gone && !loose[c.part]) return false; let s = 0; for (let k = 0; k < 3; k++) s += n[k] > 0 ? n[k] * c.lo[k] : n[k] * c.hi[k]; return !(s > s0 + 0.05 || c.lo[1] > (q.high ?? 9) || c.hi[1] < (q.low ?? -9)); }) };
+    if (!Number.isFinite(s0)) return; if (onRub) onRub(q, sum); rubbing = { q, s0, add: Math.min(150, 18 + sum * 17), left: chunks.filter((c) => { if (c.inner || c.clear || c.gone && !loose[c.part]) return false; let s = 0; for (let k = 0; k < 3; k++) s += n[k] > 0 ? n[k] * c.lo[k] : n[k] * c.hi[k]; return !(s > s0 + 0.05 || c.lo[1] > (q.high ?? 9) || c.hi[1] < (q.low ?? -9)); }) };
   }
   function rubPiece(c) {
     { const { q, s0, add } = rubbing, n = q.n; show(c.E); if (!c.dirty) { c.now.set(c.rest); c.e.fill(0); c.done = (job && job.c === c) || queue.includes(c) ? 0 : hits.length; c.dirty = true; }
@@ -305,6 +308,10 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
     for (const n in loose) { const L = loose[n]; if (!L.group.visible) continue; if (!L.fly) swing(L, dt, S.a || ZERO3, S.g || DOWN); else { fall(L, dt); if (S.eye && L.fly.at.distanceToSquared(S.eye) > 220 * 220) L.group.visible = false; } }
     return events.length ? events.splice(0) : null;
   }
+  // a scrape as it was noted (onRub), put on again. at once: every piece now, not a few a frame
+  function rubAgain(q, sum, once) { if (rubbing) { while (rubbing.left.length) rubPiece(rubbing.left.pop()); rubbing = null; } if (stale.length) freshen(Infinity); rub = { q, sum, t: 0 }; const f = onRub; onRub = null; paintRub(); onRub = f; if (once && rubbing) { while (rubbing.left.length) rubPiece(rubbing.left.pop()); rubbing = null; } }
+  // what came off or hangs, as it is `t` seconds after it was let go
+  function settle(L, t) { for (let k = Math.min(400, Math.ceil(t * 60)); k > 0 && (!L.fly || L.fly.rest <= 0.5); k--) if (L.fly) fall(L, 1 / 60); else swing(L, 1 / 60, ZERO3, DOWN); }
   const busy = () => !!job || queue.length > 0;
   // as new: every mesh draws its own first list again. The bent points stay on the card, unseen, and start from new at the next hit
   function repair() {
@@ -324,6 +331,6 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
   { for (let i = 0; i < 16; i++) takeHit(D, { kind: i % 3 ? 'wall' : 'post', n: i % 2 ? [-1, 0, 0] : [0.3, 0, 1], at: [2, 0.5, 0], r: 0.25, vn: 12, energy: 5e4 }); mend(D);
     for (const [n, kind, energy] of [[[-1, 0, 0], 'wall', 6e4], [[0, 0, 1], 'post', 6e4], [[0.9, 0, -0.4], 'wall', 6e4], [[-1, 0, 0.05], 'post', 1.9e5], [[0.1, 0, -1], 'post', 9e4]]) { hit({ kind, n, at: kind === 'post' && n[0] < -0.5 ? [2.2, 0.5, 0.3] : [0, 0.5, n[2] < -0.5 ? 0.9 : -0.9], r: 0.3, vn: 12, energy }); for (let i = 0; i < 40 && busy(); i++) update({ dt: 0.02, budget: 60 }); scrape({ n, slide: [9, 0, 0], at: [0, 0.5, 0] }, 0.1); update({ dt: 0.12, budget: 60 }); } repair(); freshen(Infinity);
     for (const E of [...meshes, ...chunks.map((c) => c.E), ...(back ? [back] : [])]) for (const a of [...Object.values(E.at), ...(E.geo ? [E.geo.index] : [])]) a.clearUpdateRanges(); }
-  const all = { D, hit, scrape, update, repair, busy, chunks, meshes, loose, behind, back, inside, whole, events, wheels, open, get sent() { return sent; }, readyIn, count: { points: chunks.reduce((s, c) => s + c.vn, 0), chunks: chunks.length } };
+  const all = { D, hit, rubAgain, settle, set onRub(f) { onRub = f; }, scrape, update, repair, busy, chunks, meshes, loose, behind, back, inside, whole, events, wheels, open, get sent() { return sent; }, readyIn, count: { points: chunks.reduce((s, c) => s + c.vn, 0), chunks: chunks.length } };
   return all;
 }

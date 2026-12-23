@@ -15,7 +15,7 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
   let volume = 0.9, muted = false, talk = true, mate = null;             // (talk: the co-driver speaks; mate: which words, and when, codriver.js)
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { volume = Math.max(0, Math.min(1, +s.volume)); muted = !!s.muted; talk = s.coDriver !== false; } } catch (e) { /* storage blocked */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ volume, muted, coDriver: talk })); } catch (e) { /* storage blocked */ } };
-  let ctx = null, node = null, tried = false;
+  let ctx = null, node = null, tried = false, far = false, seen = false;
 
   async function begin() {
     if (tried) { if (ctx && ctx.state === 'suspended' && !document.hidden) ctx.resume(); return; }
@@ -61,7 +61,7 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
     step(dt) { hearStep(ears, car, state, dt); },                       // after each physics step
     frame(input, dt) {                                                  // once a picture
       const env = world(), p = hear(ears, car, state, input || {}, { track, places, around, ...env }, Math.max(1e-3, dt));
-      if (!node) return;
+      if (!node) return; if (env.away || far) p.away = env.away || null; far = !!env.away; if (env.watching && !seen) (p.events ||= []).push({ type: 'hush' }); seen = !!env.watching;      // (a replay: from the roadside, and nobody reads the road out)
       // the co-driver: only in a drive of your own, not on the lap that measures the game nor while you watch one again
       if (mate && talk && !env.onRails && !env.watching && state.loc) {
         const c = Math.cos(car.yaw), s = Math.sin(car.yaw), words = mate.step(state.loc.s, (car.vx * c - car.vy * s) * state.loc.tx + (car.vx * s + car.vy * c) * state.loc.ty, dt);

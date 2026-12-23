@@ -140,6 +140,8 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | The car's surface: paint, dirt, wet, brake glow | `carlook.js`, by material name | [car README](../tools/car_sabre2/README.md) |
 | What moves and glows in the car: wheel, lever, pedals, meters, lamps, mirrors | `carlive.js` (what it does), `carview.js` (draws it) | same |
 | Sound | `sound/`: `hear()` in `signals.js` takes what happens, `event()` in `mixer.js` plays it (`hit`, `bird`, `flap`, `splash`); what stands along the lap: `around.js`; the car's switches: `controls.js` | [SOUND](../SOUND_NOTES.md) |
+| The co-driver: which words, when, how loud, another voice | `codriver.js`, `sound/codriver.js`, `sound/files/codriver/` | [SOUND](../SOUND_NOTES.md) 3c |
+| The replay: tape, roadside cameras, its bar | `replay.js`, `replaycam.js`, `replayshow.js` | [REPLAY](../REPLAY_NOTES.md) |
 | The person at the wheel, hands and all | `driver.js` (what they do), `driverseat.js` (in the car), `driver/` | [driver](../driver/README.md) |
 | Cameras: the six views on V, looking about, how they shake | `cameras.js` (numbers in `VIEWS`, ask `cams.inside`), `camera.js`, `camfeel.js`, `cockpit.js` | [CAMERA](../CAMERA_NOTES.md) |
 | Driving, road feel, crashes | `physics.js`, `ride.js`, `crash.js`, `cars/` | [PHYSICS](../PHYSICS_NOTES.md), [SURFACE](../SURFACE_NOTES.md), [CRASH](../CRASH_NOTES.md) |
@@ -147,6 +149,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Speed | `draworder.js`, `cull.js`, `carjoin.js`, `quality.js`, `bench.js` | [stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start) |
 
 **Hooks that bite when forgotten**
+- **Anything new that moves or changes the car outside the physics** (a restart, a ghost, a new mode): call `tape.cut()` after it, and `tape.note('repair')` where the car is mended, or the replay goes another way. `node tools/measure/replay.mjs lite` shows it.
 - **New mesh:** give it a name and a line in `draworder.js`. If it never moves, its name must match `STILL` in main.js or it is worked out every frame.
 - **New camera:** tell `carView.update` whether the eye is in the driver's head (`inside`). In every other view the driver has their helmet on by itself.
 - **New moving part on the car:** add its node to `MOVES` in `carjoin.js`, or it is melted into the body and stops moving.

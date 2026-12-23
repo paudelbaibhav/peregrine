@@ -585,3 +585,19 @@ model that is really in the game, triangle by triangle, for every car in the lis
 569. **The car leads**: pulling, the voice is quieter than the car; at idle it does not shout
 570. **Off is off at once**, a word nobody recorded is left out, two recordings of one word take turns
 571. **In the page** it loads at the first key, speaks in a drive, not in a replay, and remembers that it was switched off
+
+## The replay (test/replay.mjs, test/replayfilm.mjs), Dec 23 2026 (REPLAY_NOTES.md)
+572. **The same drive again, to the last bit**: countdown, gears, handbrake, a wall, a tree, broken pots, R
+573. **The driver's inputs alone are enough**: between two jumps nothing has to be put right
+574. **Any moment can be jumped to**, forwards or back
+575. **It offers the last crash with what led to it**, and the whole drive
+576. **The tape is small** and recording costs next to nothing
+577. **The shots follow each other without a hole**
+578. **Most of the film is from the roadside**
+579. **No camera stands in the car's way, and each sees it**
+580. **A crash is not cut in two**
+581. **The same drive gives the same film**, wherever you jump first
+582. **The car stays in the picture**
+583. **While driving the sound is what it was**, to the last bit
+584. **From the roadside the car is loud as it passes**, higher coming than going
+585. **Another camera makes no click**

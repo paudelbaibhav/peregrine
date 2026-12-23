@@ -9,6 +9,7 @@ import { solidAt } from './camera.js';
 
 export const FILM = {
   long: [2.4, 6.5],         // s a roadside shot lasts, at the least and at the most
+  piece: 20,                // s of the film that are planned in one go
   ride: 3.4, rides: ['side', 'far', 'hood', 'bumper'],      // s along with the car, and which views (cameras.js), in turn
   come: [1.7, 2.7, 3.9], still: [7, 12, -8], stand: 3,      // s until the car passes a new camera; m along the road from a car that stands (slower than `stand` m/s)
   up: [0.6, 1.6, 3.4],      // m above the ground: in the grass, at the shoulder, on a step ladder
@@ -82,16 +83,25 @@ export function createCrew({ track, heightAt = null }) {
     }
     if (out.length) out[out.length - 1].b = end; return out;
   }
-  // the whole film from a to b, a little at a time: film.shots grows; film.work(ms) goes on with it; film.at(n) gives the shot for a moment (and works up to it if it has to)
+  // the whole film from a to b, worked out in pieces of FILM.piece seconds, each by itself: film.at(n) gives the shot for a moment, or null while the crew is
+  // still on its way there (film.work(ms) goes on with it, the piece that is wanted first)
   function film(tape, a, b) {
-    const way = tape.way(a, b), crashes = tape.events('crash', a, b), parts = []; let cur = []; for (const w of way) { if (w.jump && cur.length) { parts.push(cur); cur = []; } cur.push(w); } if (cur.length) parts.push(cur);
-    const shots = []; let i = 0, gen = null; const now = () => performance.now();
-    function next() {
-      if (!gen) { if (i >= parts.length) return false; const W = parts[i], end = i + 1 < parts.length ? parts[i + 1][0].n : b; gen = stretch(W, crashes.filter((c) => c.n >= W[0].n && c.n < end), end); }
-      const r = gen.next(); if (r.done) { if (r.value.length) r.value[0].a = i ? parts[i][0].n : a; else r.value.push({ a: parts[i][0].n, b: i + 1 < parts.length ? parts[i + 1][0].n : b, kind: 'far' }); shots.push(...r.value); gen = null; i++; } return true;
+    const way = tape.way(a, b), crashes = tape.events('crash', a, b), parts = []; let cur = [];
+    const add = (W, end) => {      // (never cut in two while a crash's own camera stands)
+      const free = (k) => crashes.every((c) => W[k].n < c.n - (FILM.crash[0] + 1) * S || W[k].n > c.last + (FILM.crash[1] + 1) * S), L = FILM.piece * 10; let from = 0;
+      for (let k = L; k < W.length - L / 2; k++) if (k - from >= L && free(k)) { parts.push({ W: W.slice(from, k + 1), end: W[k].n }); from = k; }
+      parts.push({ W: W.slice(from), end });
+    };
+    for (const w of way) { if (w.jump && cur.length) { add(cur, w.n); cur = []; } cur.push(w); } if (cur.length) add(cur, b);
+    let want = 0; const now = () => performance.now();
+    function next(p) {
+      if (!p.gen) p.gen = stretch(p.W, crashes.filter((c) => c.n >= p.W[0].n && c.n < p.end), p.end);
+      const r = p.gen.next(); if (!r.done) return; const from = p === parts[0] ? a : p.W[0].n; p.shots = r.value.length ? r.value : [{ kind: 'far', b: p.end }]; p.shots[0].a = from;
     }
-    const F = { shots, get ready() { return i >= parts.length; }, get until() { return i >= parts.length ? Infinity : parts[i][0].n; }, work(ms) { const t = now(); while (now() - t < ms) if (!next()) return true; return false; },
-      at(n) { while (F.until <= n && next()); let s = shots[0]; for (const q of shots) if (q.a <= n) s = q; else break; return s || { a, b, kind: 'far' }; } };
+    const of = (n) => { let i = 0; while (i + 1 < parts.length && parts[i + 1].W[0].n <= n) i++; return i; };
+    const F = { parts, get ready() { return parts.every((p) => p.shots); }, get shots() { return parts.flatMap((p) => p.shots || []); },
+      work(ms) { const t = now(); while (now() - t < ms) { let p = null; for (let k = 0; k < parts.length && !p; k++) { const q = parts[(want + k) % parts.length]; if (!q.shots) p = q; } if (!p) return true; next(p); } return false; },
+      at(n, wait = false) { if (!parts.length) return null; want = of(n); const p = parts[want]; if (!p.shots) { if (!wait) return null; while (!p.shots) next(p); } let s = p.shots[0]; for (const q of p.shots) if (q.a <= n) s = q; else break; return s; } };
     return F;
   }
 
