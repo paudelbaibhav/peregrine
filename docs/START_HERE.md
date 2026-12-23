@@ -10,7 +10,7 @@ Written December 23, 2026. **Not tried yet:** nobody has built a world from this
 > First do section 7, "What is open". Tell me what you find in a few plain sentences, and what I have to do myself, if anything. After that I give you short wishes, and you
 > build each one complete, as section 4 says. I drive it and tell you the bugs.
 
-The new account needs its own access to the repository (GitHub, read and write). Without it nothing here can be fetched or pushed.
+The repository is public, so anyone can read it; to push, the new account needs its own write access on GitHub.
 
 ## 2. What it is, and which branch is which
 
@@ -146,4 +146,4 @@ first climb, crash hard once, press R, and then press L and paste the text.
 | Makers | `tools/edges`, `water`, `far`, `fill`, `houses`, `road`, `vegetation`, `car_sabre2`, `driver`, `sound`, `worlds` |
 | What exists, what could come | `docs/OUTLINE.md`, `docs/ROADMAP.md` |
 
-**Rules for working here:** a branch that starts with `claude/`, never `main`; one owner for each file when several work at once; fetch and rebase before a push; nothing half finished on a branch that is being played; no passwords, private details or real makers' names in the repository.
+**Rules for working here:** a branch that starts with `claude/`, never `main`; one owner for each file when several work at once; fetch and rebase before a push; nothing half finished on a branch that is being played; no passwords, private details or real makers' names in the repository, which is public.
