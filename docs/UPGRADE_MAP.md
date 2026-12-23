@@ -104,6 +104,9 @@ only close up, one picture set for several parts, and lighter versions elsewhere
 - [ ] `node test/all.mjs cars/sabre_wrs.js` and `node test/all.mjs` pass. `test/crash.mjs` times itself: run it alone before believing a failure.
 - [ ] It has a check of its own that fails without it, listed in [PHYSICS_CHECKLIST.md](../PHYSICS_CHECKLIST.md).
 - [ ] `node tools/measure/play.mjs` (a minute: someone plays the game, every key, view, menu row and controller button). The awkward moments: R, a timed lap from the menu, V, a roll, a hard crash, driving off, a second lap, a change of quality. The tests miss most of these.
+- [ ] `node --expose-gc tools/measure/firstlap.mjs low` and `high` (two minutes each): two laps in order from the start line. No shader built, nothing over
+  8 MB sent and no memory gained while the player drives. Every other test jumps to its places, so on Dec 22 all passed while the game froze at the city
+  gate and died at the first climb. What it can't see: how long the laptop's own graphics card and driver take, and when they run out of memory.
 - [ ] A file that doesn't load says so, and the game still starts where it can.
 
 **Tools for the bar.** Pictures without a graphics card: `tools/headless/serve.mjs` (needs `gl@9.0.0-rc.10` and `@napi-rs/canvas` in a folder
