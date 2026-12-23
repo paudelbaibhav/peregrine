@@ -20,7 +20,8 @@
 // moved by its time of flight.
 // Ripple maps: three.js' example water normals (MIT licence), water/normal_a.webp and normal_b.webp.
 import * as THREE from 'three';
-import { S as SCENE } from './scenery.js';
+import { S as SCENE, DIRECT } from './scenery.js';
+import { SOLID_FIRST } from './direct.js';
 import { buildRiver, buildFalls, wayOf } from './water.js';
 import { RIVER_FILE, readRiver } from './riverflow.js';
 import { createRiverFoam, FOAM, FOAM_GLSL } from './riverfoam.js';
@@ -193,11 +194,12 @@ float wCaustic(vec2 p, float t) {
       // the haze over a see-through surface: only the water's own share gets the air's light
       .replace('#include <tonemapping_fragment>', `#ifdef USE_FOG
   gl_FragColor.rgb = applyHaze(gl_FragColor.rgb) - (1.0 - gl_FragColor.a) * applyHaze(vec3(0.0));
-#endif
+#endif${SOLID_FIRST}
 #if defined( TONE_MAPPING )
   gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
 #endif`);
   };
+  if (DIRECT) m.defines.PG_SEE_THROUGH = '';
   m.customProgramCacheKey = () => 'peregrine-water-5' + (river ? 'r' : '');
   m.userData.uniforms = uniforms;
   return m;
@@ -276,11 +278,12 @@ ${FALL_NOISE}`)
   gl_FragColor = vec4((fCol + totalSpecular * 0.5) * fAlpha, fAlpha);`)
       .replace('#include <tonemapping_fragment>', `#ifdef USE_FOG
   gl_FragColor.rgb = applyHaze(gl_FragColor.rgb) - (1.0 - gl_FragColor.a) * applyHaze(vec3(0.0));
-#endif
+#endif${SOLID_FIRST}
 #if defined( TONE_MAPPING )
   gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
 #endif`);
   };
+  if (DIRECT) m.defines.PG_SEE_THROUGH = '';
   m.customProgramCacheKey = () => 'peregrine-fall-2-' + (kind === 2 ? 2 : 0);
   m.userData.uniforms = uniforms;
   return m;

@@ -3,7 +3,12 @@
 // do already (three.js), and the colours the player picked (post.js GRADES, from a few numbers) are added here, right after them.
 import * as THREE from 'three';
 import { hazeUniforms } from './light.js';
+import { DIRECT } from './scenery.js';
 
+
+// The water, its spray and the smoke hand their colour over already thinned by how see-through they are, which is right while light is still light. On the screen's own scale it
+// is not (half the light is three quarters of the brightness): they would glow. So they are brought to full strength first, given the film look, and thinned after it.
+export const SOLID_FIRST = DIRECT ? '\n#ifdef TONE_MAPPING\n  gl_FragColor.rgb /= max( gl_FragColor.a, 0.004 );\n#endif\n' : '';      // (goes in right before the tone mapping, with the define PG_SEE_THROUGH)
 const U = { pgGradeA: { value: new THREE.Vector4(0, 0.5, 1, 0) }, pgGradeB: { value: new THREE.Vector4(0, 0, 1, 0) } };      // contrast (0: none of it), pivot, colour, lift; warm, cool, gain
 export function installDirect() {
   Object.assign(hazeUniforms, U);                        // (light.js hands these to every material; one that never gets them has 0 for its contrast, and stays as it is)
@@ -19,6 +24,9 @@ vec3 pgGrade( vec3 c ) {      // post.js gradeColour
   THREE.ShaderChunk.colorspace_fragment += `
 #ifdef TONE_MAPPING
   if ( pgGradeA.x > 0.0 ) gl_FragColor.rgb = pgGrade( clamp( gl_FragColor.rgb, 0.0, 1.0 ) );
+  #ifdef PG_SEE_THROUGH
+    gl_FragColor.rgb *= clamp( gl_FragColor.a, 0.0, 1.0 );
+  #endif
 #endif`;
 }
 export function directGrade(g) { U.pgGradeA.value.set(g.contrast, g.pivot ?? 0.5, g.sat, g.lift); U.pgGradeB.value.set(g.warm, g.cool, g.gain, 0); }

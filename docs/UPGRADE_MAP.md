@@ -87,7 +87,7 @@ It is ready when **every** line is true. A line you can't check is told to Sushe
 | Triangles a frame | 7 million in the open, 12 million in dense forest | city 4.0, market 5.9, ford 4.8, summit 5.4; climb (now forest) 6.0, jungle 9.5 (up to 1.8 more in the one frame in four that photographs a piece of the street for the car's reflection); from the driver's seat city 5.7, market 7.8, ford 6.6, climb 8.2, summit 7.7, jungle **12.0** |
 | Draws a frame | 1,300 | 860 to 1,180, and **1,298** at the lap's busiest place (metre 1,600); from the driver's seat with the mirrors 1,280 at most (metre 4,400) |
 | Pictures one material reads | **16, on every quality level** | 15 |
-| Texture memory, High / Low | 1,300 / 700 MB | 1,168 / 618; 6 more for the mirrors once the driver's seat is used |
+| Texture memory, High / Low / Lite | 1,300 / 550 / 230 MB | 1,168 / 480 / 210; 6 more for the mirrors once the driver's seat is used |
 | Download | 350 MB | 335 MB |
 | Shaders, all built before the start | 100 | 100: full, so the next look must share one |
 | Fully lit pixels for each screen pixel | 3, forest 5 | city 2.1, ford 2.6, climb 2.9, jungle 4.1 |
@@ -102,7 +102,8 @@ only close up, one picture set for several parts, and lighter versions elsewhere
 - [ ] Nothing freezes the first time it happens: `node --expose-gc tools/measure/stalls.mjs high` and `low` pass (four minutes each: a whole drive from the
   start line, slides, quick looks round, every view). Building the shaders is not enough: `warmup.js` draws everything once behind the loading text, so a new
   thing must be in the scene by then, hidden or empty if need be, not made later.
-- [ ] Right on all four quality levels. A level changes resolution, shadows, texture size and effects, never what stands in the world.
+- [ ] Right on all five quality levels. Medium, High and Ultra change resolution, shadows, texture size and effects, never what stands in the world. Low and Lite may show less of what the car can't touch, in one place only,
+  `scenery.js`; never less of what it drives on or hits. A new thing needs its light version from the start: Lite's budget is in [LOW_END](LOW_END.md), `measure.mjs lite lap` and `solid.mjs lite` hold it.
 
 **Works**
 - [ ] `node test/all.mjs cars/sabre_wrs.js` and `node test/all.mjs` pass. `test/crash.mjs` times itself: run it alone before believing a failure.
@@ -215,6 +216,10 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 23, weak laptops** (`claude/low-end-7al8kl`, [LOW_END](LOW_END.md)). Lite, a check of the computer before anything loads, a frame limit, a lighter start after a crash. Reuse: `scenery.js` for whatever a level leaves out,
+  `small()` for a small copy of a picture, `slim.js` to give memory back, `shaders.mjs` (a real compiler, no graphics card needed). Lesson: Low was measured against High, never against a weak laptop, and still held 890 MB; a level needs
+  a budget of its own. Triangles were half of it, the 130 pictures looked up for every point the other half. And test at a network address: half of what the browser tells on localhost is missing there.
+  Costs High nothing: `fingerprint.mjs` is the same to the bit. Not driven yet.
 - **Dec 23, version 1 locked.** Crash damage, the new crash sound and the driver's hands joined on `claude/project-thread-mqncxt`, every check of the bar and of START_HERE section 6
   run again on the joined game. From here a change to what plays is a new version on a new branch; Game mode, planned and on hold, would leave Real mode as it is.
 - **Dec 23, the driver's hands at full lock** (`driver.js` `grip()`, `8e5e3d1`). Reuse: `test/driver.mjs` measures the real mesh (wrist bend, arm length, shoulder pull, cloth stretch) at slow,

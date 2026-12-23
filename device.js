@@ -56,6 +56,7 @@ export function chipOf(name) {
 
 // about how much memory the computer has, in GB, or null; and how we know
 export function memoryOf({ deviceMemory, heapLimit }) {
+  if (deviceMemory === 8 && heapLimit > 3.2e9) return { gb: 16, from: 'script' };      // (browsers before 2026 say 8 for 8 and everything above; the page's own limit tells them apart)
   if (deviceMemory > 0) return { gb: deviceMemory, from: 'browser' };
   if (heapLimit > 0) return { gb: heapLimit > 3.2e9 ? 16 : heapLimit > 1.6e9 ? 8 : 4, from: 'script' };
   return { gb: null, from: null };
@@ -72,11 +73,11 @@ export function judge(f) {
     why.push(chip.name ? `${chip.name}, not known here` : 'the browser hides the graphics chip'); why.push(p > 0 ? 'a short test' : 'no test possible, so the safe side');
   }
   let most = 'ultra'; const cap = (to, reason) => { most = lower(most, to); if (lower(to, level) !== level) { level = to; why.push(reason); } };
-  if (f.squeezed === false) cap('lite', 'no squeezed pictures on this graphics chip');
+  if (!f.squeezed) cap('lite', 'no squeezed pictures on this graphics chip');
   if (gb != null && gb <= 4) cap('lite', `about ${gb} GB of memory`);
   else if (gb != null && gb <= 8) cap(chip.shared ? 'lite' : 'medium', `about ${gb} GB of memory`);                                  // (shared: pictures and shapes take their room out of the same 8 GB as Windows and the browser)
   else if (gb == null && chip.shared) cap('low', 'memory not told');
-  else if (gb == null) cap('high', 'memory not told');
+  else if (gb == null) cap('medium', 'memory not told');
   if (f.threads > 0 && f.threads <= 2) cap('lite', `${f.threads} processor threads`);
   else if (f.threads > 0 && f.threads <= 4) cap(chip.shared ? 'lite' : 'medium', `${f.threads} processor threads`);
   else if (!(f.threads > 0)) cap(chip.shared ? 'low' : 'medium', 'processor not told');
