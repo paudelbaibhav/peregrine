@@ -1,0 +1,24 @@
+// Lite draws straight to the screen (quality.js `direct`): no half-float picture, no bloom, blur, smoothing or final pass, which together are five or six more
+// looks at every pixel and 40 to 100 MB of pictures the size of the screen. The film look then has to come out of the materials themselves: exposure and AgX
+// do already (three.js), and the colours the player picked (post.js GRADES, from a few numbers) are added here, right after them.
+import * as THREE from 'three';
+import { hazeUniforms } from './light.js';
+
+const U = { pgGradeA: { value: new THREE.Vector4(0, 0.5, 1, 0) }, pgGradeB: { value: new THREE.Vector4(0, 0, 1, 0) } };      // contrast (0: none of it), pivot, colour, lift; warm, cool, gain
+export function installDirect() {
+  Object.assign(hazeUniforms, U);                        // (light.js hands these to every material; one that never gets them has 0 for its contrast, and stays as it is)
+  THREE.ShaderChunk.colorspace_pars_fragment += `
+#ifdef TONE_MAPPING
+uniform vec4 pgGradeA, pgGradeB;
+vec3 pgGrade( vec3 c ) {      // post.js gradeColour
+  c = ( c - pgGradeA.y ) * pgGradeA.x + pgGradeA.y; float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), hi = smoothstep( 0.45, 0.95, y ), lo = 1.0 - smoothstep( 0.05, 0.45, y );
+  c = y + ( c - y ) * pgGradeA.z; c += vec3( pgGradeB.x * hi - pgGradeB.y * lo * 0.5, pgGradeB.x * hi * 0.45, pgGradeB.y * lo - pgGradeB.x * hi * 0.6 );
+  return clamp( pgGradeA.w + c * ( pgGradeB.z - pgGradeA.w ), 0.0, 1.0 );
+}
+#endif`;
+  THREE.ShaderChunk.colorspace_fragment += `
+#ifdef TONE_MAPPING
+  if ( pgGradeA.x > 0.0 ) gl_FragColor.rgb = pgGrade( clamp( gl_FragColor.rgb, 0.0, 1.0 ) );
+#endif`;
+}
+export function directGrade(g) { U.pgGradeA.value.set(g.contrast, g.pivot ?? 0.5, g.sat, g.lift); U.pgGradeB.value.set(g.warm, g.cool, g.gain, 0); }

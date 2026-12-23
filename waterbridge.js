@@ -10,6 +10,7 @@
 // height + AO). Wet where the river reaches it: darker and glossier, green slime along the waterline.
 import * as THREE from 'three';
 import { BASE } from './trackmesh.js';
+import { S as SCENE } from './scenery.js';
 import { buildBridge, BRIDGE_LOOK } from './water.js';
 
 export async function loadBridge({ scene, track, dir = './houses/tex/' }) {
@@ -21,7 +22,7 @@ export async function loadBridge({ scene, track, dir = './houses/tex/' }) {
   geo.setIndex(g.idx); geo.computeBoundingSphere();
   const loader = new THREE.TextureLoader();
   const [alb, nrm] = await Promise.all([loader.loadAsync(dir + 'planks_albedo.webp'), loader.loadAsync(dir + 'planks_normal.webp')]);
-  for (const t of [alb, nrm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; t.colorSpace = THREE.NoColorSpace; }
+  for (const t of [alb, nrm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = SCENE.pictures.sharp; t.colorSpace = THREE.NoColorSpace; }
   const level = (track.river.level ?? track.points[track.river.i].h) - BASE;
   const mesh = new THREE.Mesh(geo, bridgeMaterial(alb, nrm, level));
   mesh.name = 'bridge-deck'; mesh.castShadow = true; mesh.receiveShadow = true;

@@ -3,6 +3,7 @@
 // Jugal ranges (tools/far/place.json), with villages on the gentler ground, and the high Himalaya stands close to the north. The heights and the pictures are baked from the Copernicus GLO-30 files (himalaya.js, tools/far/).
 //   ?far=old  keeps the old sawtooth ridge and no hills
 import * as THREE from 'three';
+import { S as SCENE } from './scenery.js';
 
 export const FAR = {
   rimOut: 30000,          // the hills reach 30 km out (the range starts at 27)
@@ -33,10 +34,12 @@ function buildRim(meta, heightAt, BASE, hills) {
   const n = (NA + 1) * NR, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), up = new Int8Array(n * 3), idx = [];
   // where the range's own mesh stands (himalaya.js) the ring stops just past the place it starts
   const gone = (a, k) => { if (!hills.cut) return false; const [r, b0, b1] = hills.cut, v = (a % NA) * NR + k, b = Math.atan2(XY[v * 2] - cx, XY[v * 2 + 1] - cy) * 180 / Math.PI; return R0[a % NA] + S[v] > r && b > b0 && b < b1; };
+  const by = SCENE.far.rim;                                  // (Low and Lite: every second or third point of the ring; the same points otherwise)
   for (let a = 0; a <= NA; a++) for (let k = 0; k < NR; k++) {
     const v = (a % NA) * NR + k, w = a * NR + k;
     pos[w * 3] = XY[v * 2]; pos[w * 3 + 1] = H[v]; pos[w * 3 + 2] = -XY[v * 2 + 1]; uv[w * 2] = a / NA; uv[w * 2 + 1] = k / (NR - 1); up[w * 3 + 1] = 127;
-    if (a < NA && k < NR - 1 && !(gone(a, k) && gone(a + 1, k))) idx.push(w, w + 1, w + NR, w + NR, w + 1, w + NR + 1);
+    if (by === 1) { if (a < NA && k < NR - 1 && !(gone(a, k) && gone(a + 1, k))) idx.push(w, w + 1, w + NR, w + NR, w + 1, w + NR + 1); }
+    else if (a % by === 0 && k % by === 0 && a < NA && k < NR - 1) { const a2 = Math.min(NA, a + by), k2 = Math.min(NR - 1, k + by), x = a2 * NR; if (!(gone(a, k) && gone(a2, k))) idx.push(w, a * NR + k2, x + k, x + k, a * NR + k2, x + k2); }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(up, 3, true));

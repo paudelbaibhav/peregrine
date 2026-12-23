@@ -17,16 +17,18 @@ import { dress, setTrades } from './windows.js';
 import { cityWalls, wallMesh } from './citywalls.js';
 import { roadPlan } from './road.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
+import { S as SCENE, PAINT_LITE } from './scenery.js';
+import { houseLite } from './litepaint.js';
 
-const FAR_LOD = 170;      // m: past this a block draws its far version
-const BLOCK = 60;         // m of street per block
+const FAR_LOD = SCENE.houses.far;      // m: past this a block draws its far version
+const BLOCK = SCENE.houses.block;         // m of street per block
 
 // The three texture arrays the house material reads:
 //   alb  colour + roughness  (2048, BC3 compressed)
 //   nrm  normal x, y         (2048, BC5 compressed)
 //   hao  height (lattice: cut-out), AO  (1024, BC5 compressed)
 // (texarray.js packs them and keeps them between starts.) ?housetex=1024: half the size.
-const houseTextures = (dir, L, size, renderer) => packedArrays(L.map((n) => `${dir}tex/${n}_albedo.webp`), L.map((n) => `${dir}tex/${n}_normal.webp`), size || 1024, renderer, 'houses', new URLSearchParams(location.search).get('housetex') === '1024');
+const houseTextures = (dir, L, size, renderer) => packedArrays(L.map((n) => `${dir}tex/${n}_albedo.webp`), L.map((n) => `${dir}tex/${n}_normal.webp`), size || 1024, renderer, 'houses', new URLSearchParams(location.search).get('housetex') === '1024', { skip: PAINT_LITE ? [L.indexOf('rooms')] : [] });
 
 // slot -> texture layer (W and R come from the house; P, D ... are the same on every house)
 function slotLayer(slot, L) {
@@ -197,8 +199,9 @@ attribute vec2 hsUv; attribute vec4 hsLook;
 varying vec2 vHsUv; varying vec4 vHsLook; varying vec3 vHsPos; varying vec3 vHsN;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vHsUv = hsUv; vHsLook = hsLook; vHsPos = position; vHsN = normal;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
+    const lite = PAINT_LITE && houseLite(L, nTex, PAINT, W);
+    shader.fragmentShader = (lite ? shader.fragmentShader.replace('#include <common>', '#include <common>' + lite.common).replace('#include <map_fragment>', lite.map + '\n  diffuseColor.rgb = clamp(col, 0.0, 4.0);') : shader.fragmentShader)
+      .replace('#include <common>', lite ? '#include <common>' : `#include <common>
 varying vec2 vHsUv; varying vec4 vHsLook; varying vec3 vHsPos; varying vec3 vHsN;
 uniform highp sampler2DArray hsAlb, hsNrm, hsHao;
 uniform float hsTile[${nL}], hsDepth[${nL}];
@@ -211,7 +214,7 @@ float hsNoise(vec3 x) {          // value noise, 0..1
   return mix(mix(mix(hsHash(i), hsHash(i + vec3(1, 0, 0)), f.x), mix(hsHash(i + vec3(0, 1, 0)), hsHash(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(hsHash(i + vec3(0, 0, 1)), hsHash(i + vec3(1, 0, 1)), f.x), mix(hsHash(i + vec3(0, 1, 1)), hsHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }`)
-      .replace('void main() {', OPENING_GLSL(f, rooms, fronts) + 'void main() {')
+      .replace('void main() {', (lite ? '' : OPENING_GLSL(f, rooms, fronts)) + 'void main() {')
       .replace('#include <map_fragment>', `
   // hsLook: x texture layer (+ 16 x room), y this house's own shade (0..1), z 1 on the main wall, w 1 on the roof, -(1 + paint) on painted wood;
   // both below zero on an opening (windows.js)

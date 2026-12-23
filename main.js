@@ -1,6 +1,9 @@
 // The browser side: draws the track and the car, reads the keys, runs physics.js on track.js, moves the camera.
 // No physics lives here, and nothing that belongs to one world or one car: those are picked by world.js (worlds/) and car.js (cars/).
 import * as THREE from 'three';
+import { START, LEVEL, guard } from './level.js';      // which picture quality this computer gets: settled first, everything after it reads it
+import { S as SCENE } from './scenery.js';
+import { pack, letGo } from './slim.js';
 import './specaa.js';            // specular anti-aliasing on every standard material (Dec 21: the shimmer fix)
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CAR, SPEC } from './car.js';     // which car and setup this is (cars/): ?car= ?setup=
@@ -59,7 +62,11 @@ import { planFill, loadFill, fruitTables } from './fillmesh.js';
 import { loadPlants } from './plantkit.js';
 import { riverPath } from './trackmesh.js';
 import { createClouds, CLOUDS } from './clouds.js';
-import { QUALITY, ORDER, pickQuality, nextQuality, chooseQuality, makeAdapter } from './quality.js';
+import { QUALITY, ORDER, makeAdapter, createPacer } from './quality.js';
+import { installDirect, directGrade } from './direct.js';
+import { createWatch as watchFrames, name as levelName } from './guard.js';
+import { step as levelStep } from './device.js';
+import { notice } from './ui/notice.js';
 import { createBench, placeAt } from './bench.js';
 import { createRecorder, watchSending, showReport, reportText, cleanChip, slowChip } from './recorder.js';
 import { everythingOnce, steadyShadows } from './warmup.js';
@@ -88,16 +95,17 @@ const params = new URLSearchParams(location.search);
 const CAR_MODEL = CAR.look.model;
 const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
 // step 13: the quality setting (quality.js): what is fixed at load comes from it; while driving only the resolution moves
-const QNAME = pickQuality(params), QP = QUALITY[QNAME];
+const QNAME = LEVEL, QP = QUALITY[QNAME];
+if (!SHOT) { guard.start(QNAME); setInterval(() => guard.beat(), 2000); }      // (the mark that a start leaves, and clears when the page is left: guard.js)
 LOOK.shadow.mapSize = QP.shadow; REFLECT.carSize = QP.carRef; POST.msaa = QP.msaa; if (params.get('taa') === 'off') POST.taa.on = false; CLOUDS.size = [QP.clouds, QP.clouds / 4]; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
-const adapter = makeAdapter(QP, { dpr: devicePixelRatio, on: !SHOT && params.get('adapt') !== 'off' });
+const adapter = makeAdapter(QP, { dpr: devicePixelRatio, w: innerWidth, h: innerHeight, on: !SHOT && params.get('adapt') !== 'off' });
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
-const POST_ON = params.get('post') !== 'off' && !params.get('pass');
+const POST_ON = params.get('post') !== 'off' && !params.get('pass') && !QP.direct; if (QP.direct) installDirect();      // (Lite: straight to the screen, direct.js)
 const renderer = new THREE.WebGLRenderer({ antialias: !POST_ON, preserveDrawingBuffer: !!SHOT, powerPreference: 'high-performance' });      // (a laptop with two graphics chips: the stronger one, where the browser lets a page ask)
 // the graphics chip the browser really uses, by name
 const CHIP = (() => { const gl = renderer.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'); return cleanChip(gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); })();
 // the screen's picture is always whole; the scene inside it is drawn at the adaptive share of it (post.js res)
-const screenRatio = SHOT ? 1 : adapter.base * QP.scale[1], setShare = (share) => { if (POST_ON) POST.res = Math.min(1, share / QP.scale[1]); else renderer.setPixelRatio(adapter.base * share); };
+let screenRatio = SHOT ? 1 : adapter.base * QP.scale[1]; const setShare = (share) => { if (POST_ON) POST.res = Math.min(1, share / QP.scale[1]); else if (Math.abs(renderer.getPixelRatio() - adapter.base * share) > 1e-6) renderer.setPixelRatio(adapter.base * share); };
 renderer.setPixelRatio(screenRatio);
 renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
@@ -106,6 +114,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 80000); // far enough for the Himalayas
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  if (QP.pixels && !SHOT) { adapter.fit(innerWidth, innerHeight); screenRatio = adapter.base * QP.scale[1]; renderer.setPixelRatio(POST_ON ? screenRatio : adapter.base * adapter.st.scale); }      // (a bigger window, no more pixels than the setting allows)
   renderer.setSize(innerWidth, innerHeight);
 });
 const light = createLight(renderer, scene, params.get('hour') ? { time: { ...TIME, hour: +params.get('hour') } } : {});
@@ -223,7 +232,7 @@ const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind
     life: o.life || 4, col: o.color || [0.6, 0.54, 0.46], alpha: o.opacity ?? 0.5, drag: 0.6, wind: 1 }) : null }) : null;
 window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
 // ambient life (ambient.js, Dec 21): a small plane now and then, dust devils, butterflies, sun glare; ?ambient=off hides it
-const ambient = params.get('ambient') !== 'off' ? createAmbient({ scene, camera, track, heightAt, BASE, wind,
+const ambient = SCENE.ambient && params.get('ambient') !== 'off' ? createAmbient({ scene, camera, track, heightAt, BASE, wind,
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 1, grow: 0.9,
     life: o.life || 3, col: [0.62, 0.55, 0.45], alpha: o.opacity ?? 0.35, drag: 0.4, buoy: 0.1, wind: 1 }) : null,
   sunDir: () => light.state?.dir || [0.3, 0.8, 0.3], sun: light.sun }) : null;
@@ -259,8 +268,10 @@ const POLISH = baked && params.get('light') !== 'base';
 // big still things in tiles, so each view skips what it can't see (cull.js); ?cull=off draws them whole
 watchShadows(renderer);
 if (params.get('cull') !== 'off') {
-  const TILE = { terrain: 140, 'terrain-far': 600, 'road-layer5': 150, 'wall-layer5': 150, rockwall: 150, rim: 9000 };
+  const TILE = { terrain: SCENE.land.tile, 'terrain-far': SCENE.land.farTile, 'road-layer5': SCENE.land.roadTile, 'wall-layer5': SCENE.land.roadTile, rockwall: SCENE.land.roadTile, rim: 9000 };
+  if (SCENE.light.kind !== 'full') pack(scene);
   for (const o of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (TILE[o.name] && o.isMesh) for (const t of splitMesh(o, TILE[o.name])) t.frustumCulled = true;
+  if (SCENE.houses.tile) for (const o of scene.children.filter((o) => /^fill-(?!windows)/.test(o.name) && o.isMesh)) splitMesh(o, SCENE.houses.tile);
   const posts = scene.children.find((o) => o.name === 'wall-posts'); if (posts) meshCopies(posts, { scene, camera });
 }
 // See-through sheets seen from both sides (glass, water): three.js draws the back, then the front, and looks its shader up again
@@ -290,10 +301,14 @@ if (POLISH) {
   const t2 = performance.now();
   worldLight = createWorldLight({ renderer, light, map });
   if (ambient) ambient.over = (x, y, z) => shadeAt(map, x, y, z - BASE);          // (no sun flare through houses and trees)
+  if (QP.ssao || SCENE.light.kind === 'full') {
   ssao = createSSAO(renderer);
   ssao.setSkip(scene.children.filter((o) => o === light.sky || o.name === 'far-world' || /^tree-.*(leaves|far|card|trunk-low)|^tree-grass|^water-|^fx-|^envfx-|^fill-windows/.test(o.name)));
   ssao.setLight(scene.children.filter((o) => o.userData.corner));
   if (!QP.ssao || ['depth', 'ground', 'road', 'houses'].includes(params.get('pass'))) ssao.state.on = false;
+  }
+  if (water && !QP.carRef) water.material.defines.WL_GLOSS = '';          // (Lite: the river and the car mirror the sky alone, litelight.js)
+  if (QP.carRef) {
   reflections = createReflections({ renderer, scene, light, track, base: BASE });
   reflections.setSkip(scene.children.filter((o) => /^tree-grass|^water-spray|^fx-|^envfx-/.test(o.name)));
   // the car's reflection: trees as flat cards, no undergrowth, the far land only where it shows (reflect.js)
@@ -303,6 +318,7 @@ if (POLISH) {
     const ford = track.points.filter((p) => p.ford), mid = ford[Math.floor(ford.length / 2)] || track.points[0];
     if (veg) veg.update(mid.x, mid.y, true);
     reflections.attachWater(water.material, new THREE.Vector3(mid.x, mid.h - BASE + 1.2, -mid.y));
+  }
   }
   console.log(`polish lighting: world map ${map.nx} x ${map.ny}, ${trees.length} trees, ready in ${Math.round(performance.now() - t0)} ms (trees ${Math.round(t1 - t0)}, maps ${Math.round(t2 - t1)})`);
 }
@@ -318,6 +334,7 @@ if (params.get('shake') != null) FEEL.shake = Math.max(0, +params.get('shake'));
 // what the player chose last time (ui/settings.js); an address option still wins
 const settings = createSettings(), kept = SHOT ? {} : settings.kept;
 if (kept.grade != null && kept.grade < GRADES.length && params.get('grade') == null) POST.grade = kept.grade;
+if (QP.direct) directGrade(GRADES[POST.grade]);
 if (kept.blur && params.get('blur') == null) setBlurMode(kept.blur);
 if (kept.shafts != null && QP.shafts) POST.shafts.on = kept.shafts;
 if (kept.smooth != null && params.get('taa') == null) POST.taa.on = kept.smooth;
@@ -352,7 +369,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') pressedOnce.mode = true;
   if (e.code === 'KeyT') pressedOnce.dsc = true;
   if (e.code === 'KeyF') toggleGameMode();
-  if (e.code === 'KeyO') { const n = nextQuality(QNAME); postNote.text = `quality: ${n} (reloading)`; postNote.t = 3; setTimeout(() => location.reload(), 700); }
+  if (e.code === 'KeyO') { const n = ORDER[(ORDER.indexOf(QNAME) + 1) % ORDER.length]; guard.choose(n, START.chip); postNote.text = `quality: ${n} (reloading)`; postNote.t = 3; setTimeout(startAgain, 700); }
   if (e.code === 'KeyL' && bench) { cancelLaps(laps); lapResult = null; bench.toggle(); }     // the benchmark lap (bench.js)
   if (e.code === 'KeyN' && miniMap) miniMap.toggle();
   if (e.code === 'KeyV') { postNote.text = cams.next(); postNote.t = 2; }          // the next camera view (cameras.js)
@@ -469,6 +486,8 @@ new GLTFLoader().load(CAR_MODEL, async (gltf) => {
   if (seat) { seat.material.blending = seat.shade.material.blending = THREE.NoBlending; model.getObjectByName('Car_Body').add(seat.root); Object.assign(carView.hands, { move: seat.move, mirror: seat.mirror }); }
   oneGo(model); model.traverse((o) => { if (o.isMesh) nearShadow(o); });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
+  if (!reflections) model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) m.defines.WL_GLOSS = ''; });
+  if (SCENE.car.shadow === 'body') model.traverse((o) => { if (!o.isMesh || !o.castShadow) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 0.2) o.castShadow = false; });      // (Lite: what is smaller than a hand's span throws no shadow of its own)
   carView.attach(model);             // what moves and glows in it: wheel, lever, pedals, meters, lamps, mirrors (carview.js)
   if (post) post.attachCar(model);   // the car mask: motion blur keeps the car sharp
   if (seat) { seat.shade.layers.disable(5); if (ssao) ssao.addSkip([seat.shade]); }   // (it only throws a shadow)
@@ -626,14 +645,25 @@ function hud(quiet) {        // quiet: nothing on the picture (the start screen,
 miniMap = SHOT || params.get('map') === 'off' ? null : createMiniMap(track, START_FINISH_AT);
 
 // ---------- frame-rate counter (0 shows it): frames drawn per second, and the slowest frame in that second ----------
+// the frame limit (quality.js createPacer), and what the frames teach about this computer (guard.js)
+const limitOf = (v) => (v === 'auto' ? QP.fps || 0 : v === 'off' ? 0 : +v), pacer = createPacer(SHOT ? 0 : params.get('fps') != null ? +params.get('fps') : limitOf(kept.limit || 'auto')), lesson = watchFrames(); let limit = kept.limit || 'auto';
+function startAgain() { const q = new URLSearchParams(location.search); if (!q.has('q')) return location.reload(); q.delete('q'); location.search = q.toString(); }      // (without the level in the address, or it would win again)
+function teach(ms) {
+  if (coverFor > 0 || !menu || !menu.driving || document.hidden) return lesson.rest();
+  const told = lesson.tick(ms, adapter.share, pacer.target); if (!told) return;
+  if (told === 'well') return guard.ran(START.chip, QNAME, 30); if (told === 'room') return guard.room(START.chip, QNAME);
+  if (QNAME === ORDER[0]) return; const to = levelStep(QNAME, -1), byHand = START.by === 'hand' || START.by === 'address', go = () => { if (byHand) guard.choose(to, START.chip); else guard.slow(START.chip, QNAME); startAgain(); };
+  if (!byHand) guard.slow(START.chip, QNAME);      // (Auto starts lower next time, whatever is pressed now)
+  notice(`${levelName(QNAME)} is too much for this computer`, `The game runs slowly although it already draws as small as it can. ${levelName(to)} shows less beside the road and runs easier; the road, the car and the driving are the same.`, [[`Load it again on ${levelName(to)}`, go], ['Keep driving', null]], told === 'crawl' && !byHand ? { seconds: 12, go } : {});
+}
 let fpsText = '-- fps';
 const fpsMeter = { frames: 0, since: performance.now(), worst: 0 };
 function countFrame(now, dtMs) {
-  if (!SHOT && !(bench && bench.on)) { setShare(adapter.tick(dtMs)); }
+  if (!SHOT && !(bench && bench.on)) { pacer.seen(dtMs, adapter.share); adapter.aim(pacer.target); setShare(adapter.tick(dtMs)); teach(dtMs); }
   fpsMeter.frames++; fpsMeter.worst = Math.max(fpsMeter.worst, dtMs);
   const span = now - fpsMeter.since;
   if (span < 500) return;
-  fpsText = `${Math.round(fpsMeter.frames * 1000 / span)} fps · slowest ${Math.round(fpsMeter.worst)} ms · ${QNAME} · ${Math.round(adapter.st.scale * 100)}% res · ${CHIP}`;
+  fpsText = `${Math.round(fpsMeter.frames * 1000 / span)} fps${pacer.st.fps ? ` (at most ${pacer.st.fps})` : ''} · slowest ${Math.round(fpsMeter.worst)} ms · ${QNAME}${START.by === 'auto' ? ' (auto)' : ''} · ${Math.round(adapter.st.scale * 100)}% res · ${CHIP}`;
   fpsMeter.frames = 0; fpsMeter.since = now; fpsMeter.worst = 0;
 }
 
@@ -642,13 +672,13 @@ let lastDraw = performance.now(), drawn = 0, shadeNow = 0, warming = false;
 // behind the loading text: everything there is, drawn once in every kind of picture the game makes (warmup.js), in two frames: from the
 // driver's seat, with its screens and mirrors and the car as the ghost it is after R; then as usual, both with one photo of every kind for the car's reflection. Then three plain frames, the first of which takes them all
 function warmFrame() {
-  const seat = coverFor === 5; warming = true;
+  const seat = coverFor === 5, was = renderer.getPixelRatio(); warming = true; if (QP.direct) renderer.setPixelRatio(0.12);      // (Lite: everything there is, on a picture the size of a stamp: the shaders and shapes are what counts)
   try {
     if (seat) { steadyShadows(scene); carView.update(0.1, { input: {}, steer: 0, crashed: false, inside: true }); ghostLook(true); }
     everythingOnce([scene, ...(parts ? [parts.scene] : [])], () => { drawFrame(); if (seat) carView.drawMirrors(camera, true, true, true); });
     if (seat) { ghostLook(false); carView.update(0.1, { input: {}, steer: 0, crashed: false, inside: cams.inside }); }
   } catch (e) { console.warn('warming up:', e); }
-  warming = false;
+  warming = false; if (QP.direct) renderer.setPixelRatio(was);
 }
 function drawFrame() {
   if (coverFor > 3 && !warming) return warmFrame();
@@ -667,10 +697,12 @@ function drawFrame() {
   // from the driver's seat two frames in three draw a mirror and the third may photograph a piece of the street for the car's
   // reflection, never both in one frame; the reflection itself is painted anew in every frame
   const seat = !orbit && (cams.inside || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
-  if (reflections) { if (orbit || seat || cams.carSeen || third) reflections.updateCar(!seat || third, warming); reflections.updateWater(camera); }
+  if (reflections) { if ((orbit || seat || cams.carSeen || third) && (warming || drawn % SCENE.car.paint === 0)) reflections.updateCar(!seat || third, warming); reflections.updateWater(camera); }
   carView.drawMirrors(camera, seat, !third);
-  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); document.getElementById('loading').remove(); if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving) menu.start(); 
-    if (!SHOT && recorder.before) showReport('Last time the game stopped by itself', 'Copy the report and send it: it says where and what was going on.', reportText(recorder.before)); }
+  if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving) menu.start(); 
+    if (!SHOT) guard.driving();
+    if (!SHOT && (recorder.before || START.fell)) showReport('Last time the game stopped by itself', `${!START.fell ? '' : START.fell.from === START.fell.to ? 'It was on its lightest setting already: close other programs and browser tabs before you drive. ' : `So it starts on ${levelName(START.fell.to)} now, which asks much less of this computer. `}Copy the report and send it: it says where and what was going on.`, recorder.before ? reportText(recorder.before) : `stopped while loading on ${START.fell.from}, ${CHIP}`,
+      START.fell && START.fell.from !== START.fell.to ? [[`Go back to ${levelName(START.fell.from)}`, () => { guard.choose(START.pick === 'auto' ? START.fell.from : START.pick, START.chip); startAgain(); }]] : []); }
 }
 
 // ---------- R (crash.js, track.js resetCar): back on the road 10 m behind, standing, upright, a ghost for 2 s.
@@ -770,10 +802,11 @@ window.__sound = sound;
 
 // ---------- the start screen, the pause menu (Esc) and what is kept (ui/) ----------
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })), press = (code) => { key('keydown', code); key('keyup', code); }, padHeld = {};
-const now = () => ({ view: cams.id, lens: cams.lens, blur: POST.blur.mode, grade: POST.grade, shafts: POST.shafts.on, smooth: POST.taa.on, gearbox: car.mode, stability: !car.dscOff, details, shaking });
+const now = () => ({ view: cams.id, lens: cams.lens, blur: POST.blur.mode, grade: POST.grade, shafts: QP.shafts ? POST.shafts.on : kept.shafts ?? true, smooth: POST.taa.on, limit, gearbox: car.mode, stability: !car.dscOff, details, shaking });
 function keepSettings() { settings.watch(now()); }
 keepSettings();
-let still = 0, wantQ = QNAME;                       // still: pictures left to draw while time stands (the smoothing needs a few)
+const PICKED = START.by === 'address' ? QNAME : START.pick;
+let still = 0, wantQ = PICKED;                       // still: pictures left to draw while time stands (the smoothing needs a few)
 const cycle = (list, v, by) => list[(list.indexOf(v) + by + list.length) % list.length], onOff = (v) => (v ? 'On' : 'Off');
 const volume = () => { try { const v = JSON.parse(localStorage.getItem('peregrine.sound')); return v ? (v.muted ? 'Off' : `${Math.round(v.volume * 100)}%`) : '90%'; } catch (e) { return ''; } };
 // the garage (ui/garage.js): car, setup and world; what is picked is kept, and the game loads again with it
@@ -801,10 +834,12 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
       { label: 'Stability control', value: () => onOff(!car.dscOff), change: () => { car.dscOff = !car.dscOff; }, note: 'Off lets the car slide: for drifting' },
       { label: 'Camera', value: () => { const n = cams.views[cams.id].note.replace('camera: ', ''); return n[0].toUpperCase() + n.slice(1); }, change: (by) => { cams.next(by); } },
       { label: 'Camera lens', value: () => (cams.lens === 'long' ? 'Long' : 'Classic'), change: () => { cams.lens = cams.lens === 'long' ? 'classic' : 'long'; } },
-      { label: 'Colours', value: () => GRADES[POST.grade].name.replace(/ \(.*/, ''), change: (by) => { POST.grade = (POST.grade + by + GRADES.length) % GRADES.length; } },
-      { label: 'Motion blur', value: () => ({ short: 'Short', long: 'Long', off: 'Off' }[POST.blur.mode]), change: (by) => setBlurMode(cycle(['off', 'short', 'long'], POST.blur.mode, by)) },
-      { label: 'Light shafts', value: () => onOff(POST.shafts.on), change: () => { POST.shafts.on = !POST.shafts.on; } },
-      { label: 'Picture quality', value: () => wantQ[0].toUpperCase() + wantQ.slice(1), change: (by) => { wantQ = cycle(ORDER, wantQ, by); }, note: wantQ === QNAME ? 'Lower it if the game does not run smoothly' : 'The game loads again when you leave this menu' },
+      { label: 'Colours', value: () => GRADES[POST.grade].name.replace(/ \(.*/, ''), change: (by) => { POST.grade = (POST.grade + by + GRADES.length) % GRADES.length; if (QP.direct) directGrade(GRADES[POST.grade]); } },
+      ...(QP.direct ? [] : [{ label: 'Motion blur', value: () => ({ short: 'Short', long: 'Long', off: 'Off' }[POST.blur.mode]), change: (by) => setBlurMode(cycle(['off', 'short', 'long'], POST.blur.mode, by)) },
+      { label: 'Light shafts', value: () => onOff(POST.shafts.on), change: () => { POST.shafts.on = !POST.shafts.on; } }]),        // (Lite has neither: no picture to blur, quality.js `direct`)
+      { label: 'Picture quality', value: () => (wantQ === 'auto' ? (PICKED === 'auto' ? `Auto (${levelName(QNAME)})` : 'Auto') : levelName(wantQ)), change: (by) => { wantQ = cycle(['auto', ...ORDER], wantQ, by); }, note: wantQ !== PICKED ? 'The game loads again when you leave this menu' : wantQ === 'auto' || START.by === 'crash' ? `Chosen for this computer: ${START.why.join(', ')}` : 'Lower it if the game does not run smoothly. Auto lets the game choose' },
+      ...(START.pick === 'auto' && (START.by === 'crash' || /too slow|room to spare/.test(START.why.join())) ? [{ label: 'Check this computer again', go: () => { guard.choose('auto', START.chip); startAgain(); }, note: 'Forgets what earlier drives taught and looks at the computer afresh' }] : []),
+      { label: 'Frame limit', value: () => (limit === 'auto' ? `Auto (${pacer.st.fps || 'none'})` : limit === 'off' ? 'Off' : limit), change: (by) => { limit = cycle(['auto', '30', '60', 'off'], limit, by); pacer.set(limitOf(limit)); }, note: '30 leaves a small computer time for everything else' },
       { label: 'Sound', value: volume, change: (by) => { if (sound) sound.louder(by * 0.1); } },
       { label: 'Mini map', value: () => onOff(miniMap && miniMap.on), change: () => { if (miniMap) miniMap.toggle(); } },
       { label: 'Controller shaking', value: () => onOff(shaking), change: () => { shaking = !shaking; } },
@@ -816,7 +851,7 @@ menu = createMenu({ el: $('menu'), free: { photo: 'Drag or arrows: look round   
     change() { still = 14; keepSettings(); },
     page(p) { showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: WORLD.garage ? WORLD.garage[1] + 180 - pose.yaw * 180 / Math.PI : 42, aside: 0.3, auto: ORBIT.turn, fit: { long: 2 * SPEC.bodyHalf.length + 0.2, wide: 2 * SPEC.bodyHalf.width, share: 0.46 } }) : p === 'photo' ? createOrbit() : null; orbitKeys.clear(); still = 14; if (post) post.cut(); },
     free(code) { if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
-    drive(was) { orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== QNAME) { chooseQuality(wantQ); location.reload(); } },
+    drive(was) { orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post && was === 'menu') post.cut(); if (wantQ !== PICKED) { guard.choose(wantQ, START.chip); startAgain(); } },
   } });
 addEventListener('keydown', (e) => {                // before every other listener of the page: a key the menu took goes no further
   if (menu.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -871,9 +906,9 @@ function shake(dt) {
 // (Dec 23: it loaded again by itself at once, so nobody could tell what had happened: now it says so, with a report to copy)
 let gone = false;
 renderer.domElement.addEventListener('webglcontextlost', (e) => {
-  e.preventDefault(); gone = true; recorder.stop('the graphics card gave up (WebGL context lost)'); if (sound && sound.ctx) sound.ctx.suspend();
+  e.preventDefault(); gone = true; guard.lost(); recorder.stop('the graphics card gave up (WebGL context lost)'); if (sound && sound.ctx) sound.ctx.suspend();
   showReport('The graphics card stopped the game', 'Copy the report and send it: it says where and what was going on. Then load the game again.', recorder.text(),
-    [['Load again', () => location.reload()], ...(QNAME === 'low' ? [] : [['Load again on Low', () => { chooseQuality('low'); const q = new URLSearchParams(location.search); if (!q.has('q')) return location.reload(); q.delete('q'); location.search = q.toString(); }]])]);
+    [['Load again', () => location.reload()], ...(QNAME === ORDER[0] ? [] : [[`Load again on ${levelName(levelStep(QNAME, -1))}`, () => { guard.choose(levelStep(QNAME, -1), START.chip); guard.forget(); startAgain(); }]])]);
 });
 const sent = SHOT ? () => 0 : watchSending(renderer.getContext());
 // ---------- the drive's recorder (recorder.js): every freeze with its cause, and what stopped the game if it stops
@@ -882,8 +917,9 @@ const recorder = createRecorder({ store: SHOT ? null : (() => { try { return loc
   info: () => ({ chip: CHIP, quality: QNAME, drawn: `${Math.round(innerWidth * screenRatio * (POST_ON ? POST.res : 1))} x ${Math.round(innerHeight * screenRatio * (POST_ON ? POST.res : 1))}`, browser: navigator.userAgent.replace(/^Mozilla\/5.0 /, ''), threads: navigator.hardwareConcurrency, memory: navigator.deviceMemory }),
   made: () => ({ shaders: renderer.info.programs.length, pictures: renderer.info.memory.textures, shapes: renderer.info.memory.geometries, size: POST.res, sent: sent() }) });
 window.__recorder = recorder;
-addEventListener('pagehide', () => recorder.close());
-addEventListener('pageshow', () => recorder.open());
+addEventListener('pagehide', () => { recorder.close(); guard.close(); });
+addEventListener('pageshow', () => { recorder.open(); guard.open(); });
+document.addEventListener('visibilitychange', () => guard.hidden(document.hidden));
 // a fault in the game's own code: written down, and the next frame is drawn all the same (one fault used to end the game for good, picture and all)
 let faults = 0, workWas = 0;
 function fault(err) {
@@ -893,7 +929,7 @@ function fault(err) {
 
 // ---------- main loop ----------
 function frame(now) {
-  if (gone) return;
+  if (gone) return; if (!pacer.due(now)) { requestAnimationFrame(frame); return; }      // (a frame limit: not yet)
   const t = performance.now(); if (coverFor > 0 || menu.paused || document.hidden) recorder.rest(); if (!SHOT) recorder.frame(now - last, workWas);
   try { oneFrame(now); } catch (err) { fault(err); requestAnimationFrame(frame); }
   workWas = performance.now() - t;
@@ -998,7 +1034,7 @@ bench = SHOT || !post ? null : createBench({ renderer, scene, post, ssao, reflec
 if (bench && params.get('bench') === '1') { const go = () => (model ? setTimeout(() => bench.toggle(), 2500) : setTimeout(go, 200)); go(); }
 // build every shader (trees, cards, stones, grass) before the first frame, so the first wood the car meets doesn't freeze it
 setDrawOrder(scene);                   // near and solid things first, what they hide after them (draworder.js)
-if (post) useAlphaToCoverage(scene);   // leaves, grass, signs: cut-out edges smoothed by the picture's MSAA
+if (post || QP.direct) useAlphaToCoverage(scene);   // leaves, grass, signs: cut-out edges smoothed by the picture's MSAA
 // for the picture post.js draws into: a shader made for the bare screen has the tone mapping built in, and was never used
 async function compileFor(what) { const was = renderer.getRenderTarget(); if (post) renderer.setRenderTarget(post.hdr); const p = renderer.compileAsync(what, camera, scene); renderer.setRenderTarget(was); await p.catch(() => {}); }
 if (renderer.compileAsync) await compileFor(scene);

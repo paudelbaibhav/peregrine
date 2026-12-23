@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { createSky, sunThrough, HAZE_GLSL } from './sky.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { PLACE, TIME, sunDirection } from './sun.js';
+import { S as SCENE } from './scenery.js';
 
 // Every number of the look in one place (the "plan file" of this layer).
 export const LOOK = {
@@ -28,7 +29,7 @@ export const LOOK = {
     dust: 1.0,             // the valley's dust, as a share of sky.js AIR.mie (0: perfectly clean air)
     sunGlow: 0.35,         // (the strength hazeSunColor carries for the leaves' glow, vegetation.js)
   },
-  shadow: { range: 380, mapSize: 2048, radius: 1.5, bias: -0.0004, normalBias: 0.12 },
+  shadow: { range: SCENE.light.range, mapSize: 2048, radius: 1.5, bias: -0.0004, normalBias: 0.12 },
   groundAlbedo: 0.18,      // what the world below the horizon looks like to the sky light (dull ground)
   skyShare: 0.25,          // sky light on open flat ground, as a share of the sun's (the 4:1 above)
 };
@@ -80,7 +81,7 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = LOOK.exposure;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.BasicShadowMap;   // plain depths: worldlight.js reads them for contact-hardening soft shadows
+  renderer.shadowMap.type = SCENE.light.kind === 'lite' ? THREE.PCFShadowMap : THREE.BasicShadowMap;   // plain depths: worldlight.js reads them for contact-hardening soft shadows (Lite: litelight.js, softened by the card itself)
 
   // the sky dome, always centred on the camera, and a copy of it with no sun disc and no clouds: the source of the sky light
   const air = createSky(renderer), sky = air.dome, plainSky = air.plain;

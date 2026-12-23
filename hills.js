@@ -49,14 +49,15 @@ export function hillGround(c, up, north = 0) {
 // The land near the track as one mesh: the 4 m grid where nothing was carved, 2 m or 1 m where it was, and no crack between
 // them (a coarse cell beside a finer one is drawn as a fan through every point on its rim). Returns { pos, idx, hill }:
 // hill = 4 bytes a point: rock, gully, scree, 255 where the ground was carved.
-export function hillMesh(N, near, H) {
+// coarse: metres between the points at the least (scenery.js: Low 2, Lite 4), 0 as carved. Where the car can come nothing was carved, so nothing changes there
+export function hillMesh(N, near, H, coarse = 0) {
   const { nx, ny, K, cx, cy, fine } = H, id = new Int32Array(nx * ny).fill(-1), pos = [], hill = [], idx = [];
   const base = (i, j) => { const a = Math.min(N.nx - 2, Math.floor(i / K)), b = Math.min(N.ny - 2, Math.floor(j / K)), u = i / K - a, v = j / K - b, k = b * N.nx + a, p = near[k], q = near[k + 1], r = near[k + N.nx], s = near[k + N.nx + 1];
     return u + v <= 1 ? p + u * (q - p) + v * (r - p) : s + (1 - u) * (r - s) + (1 - v) * (q - s); };
   const P = (i, j) => { const k = j * nx + i; if (id[k] >= 0) return id[k]; pos.push(N.minX + i, base(i, j) + H.m[k], -(N.minY + j));
     let on = 0; for (const a of [Math.floor((i - 1) / K), Math.floor(i / K)]) for (const b of [Math.floor((j - 1) / K), Math.floor(j / K)]) on += a >= 0 && b >= 0 && a < cx && b < cy && fine[b * cx + a] ? 1 : 0;
     hill.push(H.rock[k], H.gully[k], H.scree[k], on === 4 || (on && H.m[k]) ? 255 : 0); return (id[k] = pos.length / 3 - 1); };
-  const F = (a, b) => (a < 0 || b < 0 || a >= cx || b >= cy ? 0 : fine[b * cx + a]) || K;            // metres between the points of a cell
+  const F = (a, b) => (a < 0 || b < 0 || a >= cx || b >= cy ? 0 : fine[b * cx + a] && Math.min(K, Math.max(coarse, fine[b * cx + a]))) || K;            // metres between the points of a cell
   for (let b = 0; b < cy; b++) for (let a = 0; a < cx; a++) {
     const s = F(a, b), i0 = a * K, j0 = b * K;
     for (let q = 0; q < K; q += s) for (let p = 0; p < K; p += s) {

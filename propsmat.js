@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { nearShadow } from './cull.js';
 import { PROPS } from './props.js';
+import { S as SCENE } from './scenery.js';
 
 const G = 9.81, POLE_H = 7.5;   // the pole model's height (each pole scaled to its own)
 // debris: pieces each kind breaks into, and their look (layer from the houses' texture array)
@@ -96,7 +97,7 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
   const place = (it, scale) => { Q.setFromAxisAngle(Y, it.yaw); V.set(it.x, it.z - BASE, -it.y); S.setScalar(scale * it.s); M.compose(V, Q, S); return M; };
   // in cells of CELL m, each its own instanced meshes, drawn only within NEAR m of the camera (a pot is a few pixels
   // past that, and the whole city's pots would be ~100k triangles drawn twice with the shadows)
-  const CELL = 60, NEAR = 170, cells = new Map();
+  const CELL = 60, NEAR = 170 * SCENE.props.near, cells = new Map();
   for (const it of items) { const key = Math.floor(it.x / CELL) + ',' + Math.floor(it.y / CELL); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(it); }
   const blocks = [];
   for (const [key, list] of cells) {
@@ -106,7 +107,7 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
       if (!mine.length) continue;
       const im = new THREE.InstancedMesh(geo[k], mat, mine.length);
       mine.forEach((it, i) => { im.setMatrixAt(i, place(it, 1)); slot[it.id] = { im, i }; });
-      im.castShadow = true; im.receiveShadow = true; im.name = 'props-' + k; im.userData.solid = true;
+      im.castShadow = SCENE.props.shadow || /^(stall|bench|fence)/.test(k); im.receiveShadow = true; im.name = 'props-' + k; im.userData.solid = true;
       if (/^(pot|potS|wood|doko|crate)$/.test(k)) nearShadow(im);        // (knee-high: past 88 m their shadow is finer than the second shadow map can show)
       im.computeBoundingSphere(); g.add(im);
     }
@@ -280,6 +281,6 @@ function paintAtlas() {
     if (shape === 'long') { g.fillStyle = '#f3d04a'; g.fillRect(x + 14, y + 220, 228, 18); }   // a sari's border
   });
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; t.flipY = true;
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = SCENE.pictures.sharp; t.flipY = true;
   return t;
 }

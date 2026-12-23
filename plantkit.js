@@ -7,6 +7,8 @@
 //   ?plants=off   none
 import { BASE } from './trackmesh.js';
 import { inVista, vistas } from './vegplace.js';
+import { S as SCENE } from './scenery.js';
+import { small } from './smallfiles.js';
 
 export const PLANT_RULES = {
   // per boundary kind: [plant, every m along the line, nearest and farthest m past it, scale range]
@@ -18,7 +20,7 @@ export const PLANT_RULES = {
     terrace: [['shrub', 11, 1.2, 3, [0.6, 1.0]]], pen: [['shrub', 10, 1.5, 4, [0.6, 1.0]]],
   },
   shadedFern: 0.35,     // on a cut's top facing north (the slope's down side to the north), ferns this much as thick again
-  near: 70, far: 260, every: 6,     // m: near version within, far version within, rebuild every
+  near: SCENE.plants.near, far: SCENE.plants.far, every: 6,     // m: near version within, far version within, rebuild every
 };
 
 const hash = (a, b) => { let h = Math.imul(a * 2654435761 + b * 40503 + 7, 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; h = Math.imul(h, 3266489917) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -76,7 +78,7 @@ export async function loadPlants({ scene, camera, track, avoid = null, riverPts 
   const items = placePlants(track, height, avoid, riverPts).filter((p) => kit[p.plant]);
   const loader = new GLTFLoader(), models = {};
   for (const name of Object.keys(kit)) {
-    const g = await loader.loadAsync(`${dir}${name}.glb`);
+    const g = await loader.loadAsync(small(`${dir}${name}.glb`));
     models[name] = {};
     g.scene.traverse((o) => {
       if (!o.isMesh) return;

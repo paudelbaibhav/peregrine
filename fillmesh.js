@@ -12,6 +12,8 @@ import { makeFillPlan, fillLookup } from './fill.js';
 import { riverPath, BASE } from './trackmesh.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { dressVillage, VILLAGE } from './villagewindows.js';
+import { PAINT_LITE } from './scenery.js';
+import { farmLite } from './litepaint.js';
 
 // the array: [file, tile m]
 export const FILL_TEX = [
@@ -454,12 +456,12 @@ vec3 fkCloth( vec3 p, inout vec3 n ) {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvFkW = (modelMatrix * vec4(position, 1.0)).xyz; vFkN = normalize(mat3(modelMatrix) * objectNormal); vFkL = aLayer; vFkT = aTint;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform highp sampler2DArray fkAlb, fkNrm, fkHao;
+uniform highp sampler2DArray fkAlb, fkNrm${PAINT_LITE ? '' : ', fkHao'};${PAINT_LITE ? farmLite.common : ''}
 uniform float fkTile[${FILL_TEX.length}];
 varying vec3 vFkW; varying vec3 vFkN; flat varying float vFkL; varying vec3 vFkT;
 float fkRough; vec3 fkWorldN;
 vec3 fkLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }`)
-      .replace('#include <map_fragment>', `
+      .replace('#include <map_fragment>', PAINT_LITE ? farmLite.map : `
   vec3 N = normalize(vFkN), P = vFkW; float layer = vFkL, t = fkTile[int(layer + 0.5)];
   vec3 w = pow(abs(N), vec3(4.0)); w /= max(w.x + w.y + w.z, 1e-4);
   vec2 ux = P.zy / t, uy = P.xz / t, uz = P.xy / t;
@@ -475,7 +477,7 @@ vec3 fkLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize((viewMatrix * vec4(fkWorldN, 0.0)).xyz);`);
   };
-  m.customProgramCacheKey = () => 'peregrine-fill';
+  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-fill-lite' : 'peregrine-fill');
   return m;
 }
 
@@ -518,7 +520,7 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
       flush();
     }
   }
-  const tex = await packedArrays(FILL_TEX.map((f) => `./${f[0]}_albedo.webp`), FILL_TEX.map((f) => `./${f[0]}_normal.webp`), 2048, renderer, 'farms and set pieces', true);   // (Dec 22: at 1024: never nearer than the fence they stand behind, where that is still finer than the screen; 150 MB less on the card)
+  const tex = await packedArrays(FILL_TEX.map((f) => `./${f[0]}_albedo.webp`), FILL_TEX.map((f) => `./${f[0]}_normal.webp`), 2048, renderer, 'farms and set pieces', true, { hao: !PAINT_LITE });   // (Dec 22: at 1024: never nearer than the fence they stand behind, where that is still finer than the screen; 150 MB less on the card)
   const mat = fillMaterial(tex), blocks = new Map(), meshes = [], windows = [];
   for (const p of plan.pieces) { const k = `${Math.floor(p.x / 250)},${Math.floor(p.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(p); }
   fences.forEach((run, fi) => { const p0 = run[Math.floor(run.length / 2)], k = `${Math.floor(p0.x / 250)},${Math.floor(p0.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push({ kind: 'fencerun', run, seed: fi + 1 }); });
