@@ -3,17 +3,16 @@
 // so no shader, no picture and no draw is added. Stripes, trims, wheels, lamps, glass and cabin have materials of their own and keep them.
 //   a paint, as it is kept: null (the first colour), the id of a ready colour, or 'own:<tone 0-355>,<strength 0-100>,<brightness 0-100>'
 // Each car keeps its own, for the next visit too. ?paint=<one of these> wins for the car the page opens with. The page: ui/paintshop.js. test/paint.mjs
-import * as THREE from 'three';
-
+// hex is a shade darker than the colour looks: the game's film look lifts every colour in the sun, and a bright red or yellow would go pale (looked at on the road, Dec 24).
 // metal: how much of it is metal flake (0: a plain solid paint); rough: how soft the light on it is under the clear coat
 export const COLOURS = [
-  { id: 'snow', title: 'Snow white', hex: '#eceeec', metal: 0, rough: 0.24 }, { id: 'silver', title: 'Silver', hex: '#b9bdc2', metal: 0.7, rough: 0.28 }, { id: 'stone', title: 'Stone grey', hex: '#83898c', metal: 0, rough: 0.24 },
+  { id: 'snow', title: 'Snow white', hex: '#eceeec', metal: 0, rough: 0.24 }, { id: 'silver', title: 'Silver', hex: '#b9bdc2', metal: 0.7, rough: 0.28 }, { id: 'stone', title: 'Stone grey', hex: '#5c6164', metal: 0, rough: 0.24 },
   { id: 'charcoal', title: 'Charcoal', hex: '#3a3e44', metal: 0.6, rough: 0.26 }, { id: 'night', title: 'Night black', hex: '#0a0b0d', metal: 0.1, rough: 0.2 },
-  { id: 'gurans', title: 'Gurans red', hex: '#c40c1c', metal: 0.15, rough: 0.22 }, { id: 'wine', title: 'Wine red', hex: '#640d1c', metal: 0.5, rough: 0.22 }, { id: 'lotus', title: 'Lotus pink', hex: '#e2628f', metal: 0, rough: 0.24 },
-  { id: 'plum', title: 'Plum', hex: '#54207a', metal: 0.5, rough: 0.22 }, { id: 'midnight', title: 'Midnight', hex: '#0d1c4c', metal: 0.5, rough: 0.22 },
-  { id: 'phewa', title: 'Phewa blue', hex: '#0d62c0', metal: 0.35, rough: 0.22 }, { id: 'air', title: 'Mountain sky', hex: '#8fc4e2', metal: 0, rough: 0.24 }, { id: 'tilicho', title: 'Tilicho turquoise', hex: '#10a8a8', metal: 0.25, rough: 0.24 },
-  { id: 'danphe', title: 'Danphe green', hex: '#04705a', metal: 0.5, rough: 0.22 }, { id: 'tea', title: 'Tea garden', hex: '#1d4526', metal: 0.4, rough: 0.22 }, { id: 'rice', title: 'Young rice', hex: '#7fbe1c', metal: 0.2, rough: 0.22 },
-  { id: 'mustard', title: 'Mustard field', hex: '#f4bc06', metal: 0, rough: 0.24 }, { id: 'marigold', title: 'Marigold', hex: '#ee6f04', metal: 0.2, rough: 0.24 }, { id: 'bronze', title: 'Bronze', hex: '#8f6440', metal: 0.7, rough: 0.26 }, { id: 'sand', title: 'Sand', hex: '#cdb993', metal: 0, rough: 0.26 }];
+  { id: 'gurans', title: 'Gurans red', hex: '#8c030d', metal: 0.3, rough: 0.22 }, { id: 'wine', title: 'Wine red', hex: '#560a18', metal: 0.5, rough: 0.22 }, { id: 'lotus', title: 'Lotus pink', hex: '#bd2f66', metal: 0.1, rough: 0.24 },
+  { id: 'plum', title: 'Plum', hex: '#4a1870', metal: 0.5, rough: 0.22 }, { id: 'midnight', title: 'Midnight', hex: '#0d1c4c', metal: 0.5, rough: 0.22 },
+  { id: 'phewa', title: 'Phewa blue', hex: '#0850b0', metal: 0.4, rough: 0.22 }, { id: 'air', title: 'Mountain sky', hex: '#66a6d0', metal: 0, rough: 0.24 }, { id: 'tilicho', title: 'Tilicho turquoise', hex: '#088f94', metal: 0.3, rough: 0.24 },
+  { id: 'danphe', title: 'Danphe green', hex: '#03614e', metal: 0.5, rough: 0.22 }, { id: 'tea', title: 'Tea garden', hex: '#1d4526', metal: 0.4, rough: 0.22 }, { id: 'rice', title: 'Young rice', hex: '#5f9e08', metal: 0.25, rough: 0.22 },
+  { id: 'mustard', title: 'Mustard field', hex: '#d99a00', metal: 0, rough: 0.24 }, { id: 'marigold', title: 'Marigold', hex: '#bd4700', metal: 0.25, rough: 0.24 }, { id: 'bronze', title: 'Bronze', hex: '#8f6440', metal: 0.7, rough: 0.26 }, { id: 'sand', title: 'Sand', hex: '#ab9566', metal: 0, rough: 0.26 }];
 
 // the cars' first colours, for their cards in the garage before their models are there (test/paint.mjs holds them against the models)
 export const FIRST = { sabre: '#740b17', roadster: '#0c2c66', talwar: '#a83c00', falcata: '#f0c800', degen: '#7fb3a2', nodachi: '#5a5e66', tanto: '#15161f', bowie: '#45260f', claymore: '#a9adb4', flamberge: '#0e7a80', khukuri: '#e4e4de',
@@ -50,7 +49,7 @@ export const cardColour = (car, p = paintOf(car)) => { const l = paintLook(p); r
 // How the colour deepens where a panel turns away from the eye (carlook.js): facing it, and edge on. The first colours keep the pair they were made with; every other
 // one gets its own, or a white car would turn pink at its edges.
 const FACING = [0.98, 0.80, 0.80], EDGE = [0.50, 0.36, 0.40], tones = new WeakMap(), firsts = new WeakMap();
-export function tonesOf(m) { let t = tones.get(m); if (!t) tones.set(m, (t = { uFacing: { value: new THREE.Vector3(...FACING) }, uEdge: { value: new THREE.Vector3(...EDGE) } })); return t; }
+export function tonesOf(m) { let t = tones.get(m); if (!t) tones.set(m, (t = { uFacing: { value: FACING.slice() }, uEdge: { value: EDGE.slice() } })); return t; }
 export function deepening(rgb, metal) { const c = rgb.map(linear), most = Math.max(...c, 1e-4), k = 0.85 - 0.35 * c01(metal / 0.45), way = (a, by) => c.map((x) => a * (1 - by + by * x / most)); return [way(0.98, 0.2), way(k, 0.28)]; }
 const BODY = /_Paint(_Small|_Jamb)?$/;      // (_Jamb: the old roadster's door frames, half as bright)
 // root: a car's model; p: a paint. At once, as often as you like
@@ -59,8 +58,8 @@ export function paintCar(root, p) {
   root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) {
     if (done.has(m) || !BODY.test(m.name)) continue; done.add(m); let f = firsts.get(m); if (!f) firsts.set(m, (f = { color: m.color.clone(), metalness: m.metalness, roughness: m.roughness, clearcoat: m.clearcoat, coatRough: m.clearcoatRoughness }));
     const t = tonesOf(m), coat = f.clearcoat > 0;      // (a paint with a clear coat keeps one and one without gets none: that would be another shader)
-    if (!l) { m.color.copy(f.color); m.metalness = f.metalness; m.roughness = f.roughness; if (coat) { m.clearcoat = f.clearcoat; m.clearcoatRoughness = f.coatRough; } t.uFacing.value.set(...FACING); t.uEdge.value.set(...EDGE); continue; }
-    const rgb = rgbOf(l.hex), [a, b] = deepening(rgb, l.metal), jamb = /_Jamb$/.test(m.name) ? 0.5 : 1; m.color.setRGB(...rgb.map((x) => linear(x) * jamb)); m.metalness = l.metal; m.roughness = l.rough; if (coat) { m.clearcoat = 1; m.clearcoatRoughness = 0.02; } t.uFacing.value.set(...a); t.uEdge.value.set(...b);
+    if (!l) { m.color.copy(f.color); m.metalness = f.metalness; m.roughness = f.roughness; if (coat) { m.clearcoat = f.clearcoat; m.clearcoatRoughness = f.coatRough; } t.uFacing.value = FACING.slice(); t.uEdge.value = EDGE.slice(); continue; }
+    const rgb = rgbOf(l.hex), [a, b] = deepening(rgb, l.metal), jamb = /_Jamb$/.test(m.name) ? 0.5 : 1; m.color.setRGB(...rgb.map((x) => linear(x) * jamb)); m.metalness = l.metal; m.roughness = l.rough; if (coat) { m.clearcoat = 1; m.clearcoatRoughness = 0.02; } t.uFacing.value = a; t.uEdge.value = b;
   } });
   return done.size;
 }
