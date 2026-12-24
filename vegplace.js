@@ -83,6 +83,9 @@ export function rng(seed) {             // mulberry32
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
+// What came through at every place is worked out once, ahead of time (tools/bake/bake.mjs, engine/known.js): one bit for each place a thing could stand. The dice are
+// thrown as ever, so nothing else changes; the places known to stay empty are passed over without asking the land, the road and the houses. No list: all are asked.
+const asks = (world, what, ci, cj) => { const K = world.known; if (!K) return null; if (K.keep) return K.keep(what, ci, cj); return K.of(what, ci, cj); };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // value noise, 0..1, cells of `size` metres
 export function noise(x, y, size, s) {
@@ -202,7 +205,7 @@ function landmarkTrees(world) {
   if (markCache.has(world.track)) return markCache.get(world.track);
   const by = new Map();
   try {
-    for (const p of makeFillPlan(world.track, world.heightAt, riverPath(world.track))) if (p.tree) {
+    for (const p of world.pieces || makeFillPlan(world.track, world.heightAt, riverPath(world.track))) if (p.tree) {      // (world.pieces: the same plan, where it has been made already)
       const key = Math.floor(p.x / CELL) + ',' + Math.floor(p.y / CELL);
       (by.get(key) || by.set(key, []).get(key)).push(p);
     }
@@ -221,10 +224,10 @@ export function cellTrees(world, ci, cj, seed = 1) {
     const young = t.s < JUNGLE.full + 60 ? JUNGLE.young + (1 - JUNGLE.young) * smooth(JUNGLE.from, JUNGLE.full + 60, t.s) : 1;
     out.push({ x: t.x, y: t.y, z: world.heightAt(t.x, t.y), yaw: t.h2 * 6.283, scale: (0.8 + 0.45 * t.h2) * young, kind, v: Math.floor(t.h1 * 9973) % list.length, row: true });
   }
-  const n = CELL / SPACING;
+  const n = CELL / SPACING, K = asks(world, 'trees', ci, cj);
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const x = ci * CELL + (a + 0.15 + 0.7 * R()) * SPACING, y = cj * CELL + (b + 0.15 + 0.7 * R()) * SPACING;
-    const roll = R(), pick = R(), yaw = R() * Math.PI * 2, sc = 0.7 + 0.6 * R(), vr = R();
+    const roll = R(), pick = R(), yaw = R() * Math.PI * 2, sc = 0.7 + 0.6 * R(), vr = R(); if (K && K.no()) continue;
     if (world.inHouse && world.inHouse(x, y)) continue;      // never inside a house (layer 6)
     const road = world.road(x, y);
     if (!road.section) continue;
@@ -263,7 +266,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
     const list = world.variants[kind];
     // past the gate the trees are young (smaller), growing to full size as the jungle closes in
     const young = road.section === 'river' && road.p && road.p.s < JUNGLE.full + 60 ? JUNGLE.young + (1 - JUNGLE.young) * smooth(JUNGLE.from, JUNGLE.full + 60, road.p.s) : 1;
-    out.push({ x, y, z: h(x, y), yaw, scale: (kind === 'bush' ? 0.7 + 0.5 * (sc - 0.7) / 0.6 : sc) * young, kind, v: Math.floor(vr * list.length), ...speciesForm(kind, x, y, road.section, jg) });
+    out.push({ x, y, z: h(x, y), yaw, scale: (kind === 'bush' ? 0.7 + 0.5 * (sc - 0.7) / 0.6 : sc) * young, kind, v: Math.floor(vr * list.length), ...speciesForm(kind, x, y, road.section, jg) }); if (K) K.yes();
   }
   // Dec 21 (his drive: "many trees, not a jungle; make it hard to see through"): in the jungle a second, crowded
   // storey under and between the trees: bushes and young trees on a grid twice as fine, of mixed sizes, packed
@@ -275,7 +278,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
       const R2 = rng(hash2(ci, cj, seed + 101)), m = CELL / UNDER.spacing;
       for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) {
         const x = ci * CELL + (a + 0.1 + 0.8 * R2()) * UNDER.spacing, y = cj * CELL + (b + 0.1 + 0.8 * R2()) * UNDER.spacing;
-        const roll = R2(), pick = R2(), sc = R2(), vr = R2(), yaw = R2() * 6.283;
+        const roll = R2(), pick = R2(), sc = R2(), vr = R2(), yaw = R2() * 6.283; if (K && K.no()) continue;
         if (world.inHouse && world.inHouse(x, y)) continue;
         const road = world.road(x, y); if (road.section !== 'river' || !road.p) continue;
         const jg = jungleAt(road.p.s); if (jg < 0.1) continue;
@@ -286,22 +289,22 @@ export function cellTrees(world, ci, cj, seed = 1) {
         const kind = pick < 0.72 ? 'bush' : 'broad', list = world.variants[kind]; if (!list || !list.length) continue;
         if (road.edge < clearFor(road, kind)) continue;
         const scale = kind === 'bush' ? 0.75 + 0.9 * sc : 0.35 + 0.35 * sc;   // shrubs of every size, saplings under the canopy
-        out.push({ x, y, z: world.heightAt(x, y), yaw, scale, kind, v: Math.floor(vr * list.length), under: true, ...speciesForm(kind, x, y, 'river', jg) });
+        out.push({ x, y, z: world.heightAt(x, y), yaw, scale, kind, v: Math.floor(vr * list.length), under: true, ...speciesForm(kind, x, y, 'river', jg) }); if (K) K.yes();
       }
     }
   }
-  hillShrubs(world, ci, cj, seed, out);
+  hillShrubs(world, ci, cj, seed, out, K);
   return out;
 }
 // Dec 22, the bare hills: the scrub of a mid-hill slope. Barberry, wormwood and thorn stand knee to chest high wherever
 // the grass is not mown: thick in the gullies and at the foot of the ledges, thinning out over the open spurs, in every
 // colour from November's rust to dull green. Low enough to stand in the views that are kept open, a little off the road.
 export const SCRUB = { spacing: 3.2, density: 0.62, from: 5, to: 135, view: 14, steep: 57 };
-function hillShrubs(world, ci, cj, seed, out) {
+function hillShrubs(world, ci, cj, seed, out, K = null) {
   const list = world.variants.bush; if (!list || !list.length) return;
   const R = rng(hash2(ci, cj, seed + 303)), m = Math.floor(CELL / SCRUB.spacing), step = CELL / m;
   for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) {
-    const x = ci * CELL + (a + 0.05 + 0.9 * R()) * step, y = cj * CELL + (b + 0.05 + 0.9 * R()) * step, roll = R(), sc = R(), vr = R(), yaw = R() * 6.283, hue = R();
+    const x = ci * CELL + (a + 0.05 + 0.9 * R()) * step, y = cj * CELL + (b + 0.05 + 0.9 * R()) * step, roll = R(), sc = R(), vr = R(), yaw = R() * 6.283, hue = R(); if (K && K.no()) continue;
     const g = world.ground(x, y); if (!g || !g.hill || g.crag > 0.4 || g.field > 0.3 || g.city > 0.2) continue;
     const road = world.road(x, y); if (!road.section || road.section === 'city' || road.edge > SCRUB.to || pastWall(road) < 1.5 || road.edge < SCRUB.from) continue;
     if (road.p && road.section === 'river' && jungleAt(road.p.s) > 0.3) continue;                        // (the jungle has its own undergrowth)
@@ -313,7 +316,7 @@ function hillShrubs(world, ci, cj, seed, out) {
     if (roll >= p) continue;
     const scale = (0.42 + 0.75 * sc * sc + 0.3 * (g.gully || 0)) * (open ? 0.65 : 1);
     const tint = hue < 0.16 ? [1.5, 0.82, 0.62] : hue < 0.5 ? [1.28, 1.05, 0.72] : hue < 0.75 ? [0.95, 1.0, 0.85] : [0.8, 0.95, 0.74];
-    out.push({ x, y, z: world.heightAt(x, y), yaw, scale, kind: 'bush', v: Math.floor(vr * list.length), hill: true, sy: 0.8 + 0.5 * vr, sxz: 1.05, tint, species: 'scrub' });
+    out.push({ x, y, z: world.heightAt(x, y), yaw, scale, kind: 'bush', v: Math.floor(vr * list.length), hill: true, sy: 0.8 + 0.5 * vr, sxz: 1.05, tint, species: 'scrub' }); if (K) K.yes();
   }
 }
 
@@ -356,10 +359,10 @@ function slopeAt(h, x, y) {
 // One cell's boulders and stones: [{x, y, z, yaw, tilt, scale, v}] (scale 1 = the baked rock's own size, about 2 m).
 export function cellRocks(world, ci, cj, seed = 1) {
   const out = [], R = rng(hash2(ci, cj, seed + 101)), n = Math.round(CELL / ROCK_SPACING);
-  const nv = (world.rocks || []).length; if (!nv) return out;
+  const nv = (world.rocks || []).length; if (!nv) return out; const K = asks(world, 'rocks', ci, cj);
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const x = ci * CELL + (a + 0.1 + 0.8 * R()) * ROCK_SPACING, y = cj * CELL + (b + 0.1 + 0.8 * R()) * ROCK_SPACING;
-    const roll = R(), size = R(), yaw = R() * Math.PI * 2, tilt = (R() - 0.5) * 0.5, vr = R();
+    const roll = R(), size = R(), yaw = R() * Math.PI * 2, tilt = (R() - 0.5) * 0.5, vr = R(); if (K && K.no()) continue;
     if (world.inHouse && world.inHouse(x, y)) continue;      // never inside a house (layer 6)
     const road = world.road(x, y);
     if (!road.section || road.edge < ROCK_CLEAR || pastWall(road) < 1.5) continue;
@@ -376,7 +379,7 @@ export function cellRocks(world, ci, cj, seed = 1) {
     // on a slope the downhill edge would hang in the air: sit the stone at the lowest ground under its footprint
     const r = 0.8 * scale, h = world.heightAt;
     const z = Math.max(h(x, y) - 0.5 * scale, Math.min(h(x, y), h(x + r, y), h(x - r, y), h(x, y + r), h(x, y - r)));   // (at most a third of it buried)
-    out.push({ x, y, z, yaw, tilt, scale, v: Math.floor(vr * nv) });
+    out.push({ x, y, z, yaw, tilt, scale, v: Math.floor(vr * nv) }); if (K) K.yes();
   }
   return out;
 }
@@ -384,10 +387,10 @@ export function cellRocks(world, ci, cj, seed = 1) {
 // One cell's pebbles (small stones, 6-24 cm): the caller keeps only those near the camera.
 export function cellPebbles(world, ci, cj, seed = 1) {
   const out = [], R = rng(hash2(ci, cj, seed + 202)), n = Math.round(CELL / PEBBLE_SPACING);
-  const nv = (world.rocks || []).length; if (!nv) return out;
+  const nv = (world.rocks || []).length; if (!nv) return out; const K = asks(world, 'pebbles', ci, cj);
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const x = ci * CELL + (a + R()) * PEBBLE_SPACING, y = cj * CELL + (b + R()) * PEBBLE_SPACING;
-    const roll = R(), size = R(), yaw = R() * Math.PI * 2, vr = R();
+    const roll = R(), size = R(), yaw = R() * Math.PI * 2, vr = R(); if (K && K.no()) continue;
     const g = world.ground(x, y); if (!g || g.city > 0.3 || g.wet > 0.7) continue;
     const w = 0.9 * g.gravel + 0.45 * g.soil + 0.6 * g.rock + 0.05 * g.grass;
     const p = 0.5 * w * (0.4 + 0.6 * noise(x, y, 9, seed + 31));
@@ -395,7 +398,7 @@ export function cellPebbles(world, ci, cj, seed = 1) {
     if (world.inHouse && world.inHouse(x, y)) continue;      // never inside a house (layer 6)
     const road = world.road(x, y);
     if (!road.section || road.edge < PEBBLE_CLEAR || pastWall(road) < 0.3) continue;
-    out.push({ x, y, z: world.heightAt(x, y), yaw, tilt: (R() - 0.5) * 1.2, scale: 0.03 + 0.09 * size, v: Math.floor(vr * nv) });
+    out.push({ x, y, z: world.heightAt(x, y), yaw, tilt: (R() - 0.5) * 1.2, scale: 0.03 + 0.09 * size, v: Math.floor(vr * nv) }); if (K) K.yes();
   }
   return out;
 }

@@ -42,9 +42,31 @@ async function fromUrl({ url, size, format, half, key, cut = null }) {
   return { ...out, from: 'new' };
 }
 
+// ---- for the picture shelf (engine/library.js), which holds every picture at 1024 and only the few that are close to the eye at 2048
+// 'first': the picture at 1024, as soon as it can be had: the exact half of the full one if it was worked out in an earlier start, else the ready made small copy
+// 'whole': the full one with all its sizes; its half is kept for the next start's 'first'. half of a normal picture: height and shade, always at 1024
+const inner = (rgba, size) => { const o = new Uint8Array(size * size * 4); for (let i = 0; i < o.length; i += 4) { o[i] = rgba[i + 2]; o[i + 1] = rgba[i + 3]; } return o; };
+async function first({ url, small, size, format, half, key, smallKey }) {
+  let store = null; try { store = key || smallKey ? await open(STORE) : null; for (const [k, exact] of [[key, true], [smallKey, false]]) { const hit = store && k && await store.get(k); if (hit) return { ...splitMips(hit), exact, from: 'store' }; } } catch { store = null; }
+  const r = await fetch(small); if (!r.ok) throw new Error(`${small}: ${r.status}`); const rgba = await pixels(await r.blob(), size);
+  const out = { half: half ? pack(inner(rgba, size), size, encodeBC5) : null, mips: pack(rgba, size, format === 'bc3' ? encodeBC3 : encodeBC5) };
+  if (store && smallKey) try { await store.put(smallKey, joinMips(out)); } catch { /* full: worked out again next time */ }
+  return { ...out, exact: false, from: 'new' };
+}
+async function whole(job) {
+  const out = await fromUrl(job);
+  if (job.halfKey) try { const store = await open(STORE); if (store && !(await store.get(job.halfKey))) await store.put(job.halfKey, joinMips({ mips: out.mips.slice(1), half: out.half })); } catch { /* full */ }
+  return out;
+}
+// plain: for a graphics card that takes no squeezed pictures: the sizes as they are, four bytes a point
+async function plain({ small, size, half }) {
+  const r = await fetch(small); if (!r.ok) throw new Error(`${small}: ${r.status}`); const rgba = await pixels(await r.blob(), size), all = (p) => { const L = []; let m = { data: p, width: size, height: size }; for (;;) { L.push(new Uint8Array(m.data)); if (m.width === 1) return L; m = halve(m.data, m.width, m.height); } };
+  return { mips: all(rgba), half: half ? all(inner(rgba, size)) : null, exact: true, from: 'new' };
+}
+
 if (typeof self !== 'undefined' && typeof postMessage === 'function') self.onmessage = async (e) => {
   const d = e.data;
   if (d.rgba) { const mips = pack(d.rgba, d.size, d.format === 'bc3' ? encodeBC3 : encodeBC5); self.postMessage({ id: d.id, mips }, mips.map((x) => x.buffer)); return; }
-  try { const r = await fromUrl(d), bufs = [...new Set([...r.mips, ...(r.half || [])].map((x) => x.buffer))]; self.postMessage({ id: d.id, ...r }, bufs); }
+  try { const r = await (d.what === 'first' ? first(d) : d.what === 'whole' ? whole(d) : d.what === 'plain' ? plain(d) : fromUrl(d)), bufs = [...new Set([...r.mips, ...(r.half || [])].map((x) => x.buffer))]; self.postMessage({ id: d.id, ...r }, bufs); }
   catch (err) { self.postMessage({ id: d.id, error: String(err) }); }
 };

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { packedArrays } from './texarray.js';
+import { made } from './engine/made.js';
 import { placeKit } from './edgekit.js';
 import { BASE } from './trackmesh.js';
 import { meshCopies } from './cull.js';
@@ -119,7 +120,7 @@ export async function loadEdgeKit({ scene, camera, track, renderer, dir = './edg
   const tex = await loadEdgeTextures(renderer);
   if (!tex) return null;
   // extra(rocks, height): more pieces from elsewhere (the stones round the water, waterway.js)
-  const pieces = [...placeKit(track, rocks, height, water), ...(extra ? extra(rocks, height) : [])];
+  const pieces = made('edges.pieces', () => [...placeKit(track, rocks, height, water), ...(extra ? extra(rocks, height) : [])]);
   const loader = new GLTFLoader(), mat = kitMaterial(tex, wet);
   const models = {}, nearGeo = {};
   for (const name of Object.keys(rocks)) {

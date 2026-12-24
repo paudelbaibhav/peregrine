@@ -17,6 +17,7 @@ import { keepLeaves } from './leafcut.js';
 import { BASE } from './trackmesh.js';
 import { coverAt } from './hills.js';
 import { S as SCENE } from './scenery.js';
+import { made } from './engine/made.js';
 
 export const ROAD_CLEAR = 1.2, ROAD_FADE = 1.8, FAR = SCENE.grass[SCENE.grass.length - 1].to;   // (Dec 21, his drive: "need more grass": right up to the shoulder, and further out)
 // Infinigen's tufts come out 0.2 m (small tufts) and 1.4-1.6 m (tussocks); dry mid-hill grass in November is mostly
@@ -45,11 +46,12 @@ function clumpGeometry() {
 // metres from the road edge on the terrain's fine grid, 2 m cells, 0.1 m units (0..25.5 m)
 function roadTexture(meta, road) {
   const N = meta.near, step = 2, nx = Math.ceil((N.nx - 1) * N.step / step) + 1, ny = Math.ceil((N.ny - 1) * N.step / step) + 1;
-  const d = new Uint8Array(nx * ny);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const r = road(N.minX + i * step, N.minY + j * step);
-    d[j * nx + i] = Math.max(0, Math.min(255, Math.round(r.edge * 10)));
-  }
+  const d = made('grass.road', () => { const d = new Uint8Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const r = road(N.minX + i * step, N.minY + j * step);
+      d[j * nx + i] = Math.max(0, Math.min(255, Math.round(r.edge * 10)));
+    }
+    return d; });
   const t = new THREE.DataTexture(d, nx, ny, THREE.RedFormat, THREE.UnsignedByteType);
   t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;   // rows of 905 bytes: no 4-byte padding
   return { tex: t, rect: new THREE.Vector4(N.minX, N.minY, (nx - 1) * step, (ny - 1) * step) };
@@ -63,11 +65,12 @@ export async function makeGrass({ scene, camera = null, heightAt = null, meta, n
   const N = meta.near, S = meta.splat;
   // the land's height, and how much grass grows there where the hills were carved (-1: ask the ground maps). (Dec 22: a point
   // every 2 m with the carved hills in it; the 4 m grid alone left the tufts hanging over the gullies)
-  const fine = ground && ground.hills, hs = fine ? 2 : N.step, hx = fine ? (N.nx - 1) * (N.step / 2) + 1 : N.nx, hy = fine ? (N.ny - 1) * (N.step / 2) + 1 : N.ny, hd = new Float32Array(hx * hy * 2);
+  const fine = ground && ground.hills, hs = fine ? 2 : N.step, hx = fine ? (N.nx - 1) * (N.step / 2) + 1 : N.nx, hy = fine ? (N.ny - 1) * (N.step / 2) + 1 : N.ny;
+  const hd = made('grass.height', () => { const hd = new Float32Array(hx * hy * 2); hd.step = 2;
   for (let j = 0, k = 0; j < hy; j++) for (let i = 0; i < hx; i++, k++) {
     if (!fine) { hd[2 * k] = near[k]; hd[2 * k + 1] = -1; continue; }
     const x = N.minX + i * hs, y = N.minY + j * hs; hd[2 * k] = ground.height(x, y) - BASE; const g = coverAt(fine, x, y) ? cover(x, y) : null; hd[2 * k + 1] = g ? Math.max(0, g.grass * 1.15 - g.crag) : -1;
-  }
+  } return hd; });
   const hTex = new THREE.DataTexture(hd, hx, hy, THREE.RGFormat, THREE.FloatType);
   hTex.minFilter = hTex.magFilter = THREE.NearestFilter; hTex.needsUpdate = true;
   // the ground's own two maps where they are loaded (the same pixels; a second copy took 17 MB), else made here

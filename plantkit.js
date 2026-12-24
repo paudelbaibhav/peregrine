@@ -9,6 +9,7 @@ import { BASE } from './trackmesh.js';
 import { inVista, vistas } from './vegplace.js';
 import { S as SCENE } from './scenery.js';
 import { small } from './smallfiles.js';
+import { made } from './engine/made.js';
 
 export const PLANT_RULES = {
   // per boundary kind: [plant, every m along the line, nearest and farthest m past it, scale range]
@@ -75,7 +76,7 @@ export async function loadPlants({ scene, camera, track, avoid = null, riverPts 
   try { kit = (await (await fetch(dir + 'plants.json')).json()).plants; } catch { return null; }
   const height = track.ground && track.ground.height;
   if (!height) return null;
-  const items = placePlants(track, height, avoid, riverPts).filter((p) => kit[p.plant]);
+  const items = made('plants.items', () => placePlants(track, height, avoid, riverPts).filter((p) => kit[p.plant]));
   const loader = new GLTFLoader(), models = {};
   for (const name of Object.keys(kit)) {
     const g = await loader.loadAsync(small(`${dir}${name}.glb`));

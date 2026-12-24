@@ -10,6 +10,7 @@
 // No new collision: road.js puts every edge face exactly on the wall line track.js already drives on.
 import * as THREE from 'three';
 import { packedArrays } from './texarray.js';
+import { made } from './engine/made.js';
 import { WORLD } from './world.js';
 import { loadEdgeTextures, EK_GLSL } from './edgekitmat.js';
 import { S as SCENE, PAINT_LITE } from './scenery.js';
@@ -338,8 +339,9 @@ function bannerText() {
 }
 
 // ---------------------------------------------------------------- build and add to the scene
-export async function loadRoad({ scene, track, heightAt, houses = null, dir = './road/', renderer = null }) {
-  const plan = roadPlan(track, heightAt, houses);
+// still: the world's squares (engine/squares.js), which hold the road's and the walls' shapes; without them they are built here
+export async function loadRoad({ scene, track, heightAt, houses = null, dir = './road/', renderer = null, still = null }) {
+  const plan = still ? null : roadPlan(track, heightAt, houses);
   // the 13 road layers at 2048 (his 4K sets, step 5 of the whole-map plan), compressed on the card like the houses
   const [rt, ea, en] = await Promise.all([
     packedArrays(ROAD_TEX.map((t) => `${dir}${t}_albedo.${TEX_EXT(t)}`), ROAD_TEX.map((t) => `${dir}${t}_normal.${TEX_EXT(t)}`), 2048, renderer, 'road', false, { hao: !PAINT_LITE, skip: PAINT_LITE ? [3, 5, 6, 8, 9, 12] : [] }),
@@ -348,6 +350,10 @@ export async function loadRoad({ scene, track, heightAt, houses = null, dir = '.
   ]);
   const debug = +(new URLSearchParams(globalThis.location?.search || '').get('roaddebug') || 0);
 
+  const surface = roadMaterial(rt, new THREE.Vector4(1.3, 1.0, 1.0, debug));
+  if (track.river) surface.userData.uniforms.rdOpen.value.set(track.points[track.river.i].s, FORD_OPEN.half, FORD_OPEN.rag);
+  const wall = edgeMaterial({ alb: ea, nrm: en, text: bannerText(), kit: await loadEdgeTextures(renderer) });
+  if (still) { const road = still.use('road-layer5', { material: surface }), edges = still.use('wall-layer5', { material: wall }); scene.add(road, edges); return { plan, road, edges, posts: railPosts(scene, made('road.posts')) }; }
   const S = buildRoadSurface(track, plan, heightAt);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(S.pos, 3));
@@ -356,8 +362,7 @@ export async function loadRoad({ scene, track, heightAt, houses = null, dir = '.
   g.setAttribute('rdSurf', new THREE.Float32BufferAttribute(S.surf, 4));
   g.setAttribute('rdTan', new THREE.Float32BufferAttribute(S.tan, 3));
   g.setIndex(S.idx); g.computeVertexNormals();
-  const road = new THREE.Mesh(g, roadMaterial(rt, new THREE.Vector4(1.3, 1.0, 1.0, debug)));
-  if (track.river) road.material.userData.uniforms.rdOpen.value.set(track.points[track.river.i].s, FORD_OPEN.half, FORD_OPEN.rag);
+  const road = new THREE.Mesh(g, surface);
   road.name = 'road-layer5'; road.receiveShadow = true;
   scene.add(road);
 
@@ -368,10 +373,13 @@ export async function loadRoad({ scene, track, heightAt, houses = null, dir = '.
   ge.setAttribute('edUv', new THREE.Float32BufferAttribute(Ed.uv, 2));
   ge.setAttribute('edKind', new THREE.Float32BufferAttribute(Ed.kind, 1));
   ge.setIndex(Ed.idx);
-  const edges = new THREE.Mesh(ge, edgeMaterial({ alb: ea, nrm: en, text: bannerText(), kit: await loadEdgeTextures(renderer) }));
+  const edges = new THREE.Mesh(ge, wall);
   edges.name = 'wall-layer5'; edges.castShadow = true; edges.receiveShadow = true;
   scene.add(edges);
 
+  return { plan, road, edges, posts: railPosts(scene, made('road.posts', () => Ed.posts)) };
+}
+function railPosts(scene, list) {
   // rail posts: white concrete, one black band near the top (M1, M2), one instanced mesh
   const box = new THREE.BoxGeometry(POST.size, POST.height + 0.3, POST.size, 1, 25, 1);   // 5 cm rows, so the band has crisp edges
   const col = [], p = box.attributes.position;
@@ -382,13 +390,13 @@ export async function loadRoad({ scene, track, heightAt, houses = null, dir = '.
   }
   box.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   box.translate(0, (POST.height + 0.3) / 2, 0);
-  const posts = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), Ed.posts.length);
+  const posts = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list.length);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-  Ed.posts.forEach((t, i) => {
+  list.forEach((t, i) => {
     Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.yaw);
     M.compose(V.set(t.x, t.y, t.z), Q, one); posts.setMatrixAt(i, M);
   });
   posts.name = 'wall-posts'; posts.castShadow = true; posts.receiveShadow = true;
   scene.add(posts);
-  return { plan, road, edges, posts };
+  return posts;
 }

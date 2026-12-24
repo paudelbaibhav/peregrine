@@ -85,6 +85,8 @@ function cityYards(P, L) {
     if (!YARDS.keepOff.includes(P[i].turn) && P[i].surface !== 'slabs') continue;
     for (let k = -YARDS.pad; k <= YARDS.pad; k++) off[(i + k + n) % n] = 1;
   }
+  // the points by squares of 32 m: only those of the squares round a spot can be within 30 m of it (the whole lap was searched for each: 0.5 s at every start)
+  const near = new Map(), sq = (v) => Math.floor(v / 32); for (let j = 0; j < n; j++) { const k = sq(P[j].x) * 65536 + sq(P[j].y); if (!near.has(k)) near.set(k, []); near.get(k).push(j); }
   const hash = (k, side) => { let h = Math.imul(k * 374761393 + (side > 0 ? 668265263 : 1274126177), 2246822519) >>> 0; h = (h ^ (h >>> 15)) >>> 0; h = Math.imul(h, 3266489917) >>> 0; h = (h ^ (h >>> 16)) >>> 0; return h / 4294967296; };
   for (const side of [1, -1]) {
     const raw = P.map((p, i) => {
@@ -101,11 +103,11 @@ function cityYards(P, L) {
       for (let y = raw[i]; y > 0; y -= 0.25) {
         const d = side * (q.wall + y + YARDS.clear), x = q.x - Math.sin(q.heading) * d, yy = q.y + Math.cos(q.heading) * d;
         let ok = true;
-        for (let j = 0; j < n && ok; j++) {
+        for (let a = sq(x) - 1; a <= sq(x) + 1 && ok; a++) for (let b = sq(yy) - 1; b <= sq(yy) + 1 && ok; b++) for (const j of near.get(a * 65536 + b) || []) {
           const ds = Math.abs(P[j].s - q.s), along = Math.min(ds, L - ds);
           if (along < 40) continue;
           if (Math.abs(P[j].x - x) > 30 || Math.abs(P[j].y - yy) > 30) continue;
-          if (Math.hypot(P[j].x - x, P[j].y - yy) < P[j].wall) ok = false;
+          if (Math.hypot(P[j].x - x, P[j].y - yy) < P[j].wall) { ok = false; break; }
         }
         raw[i] = ok ? y : Math.max(0, y - 0.25);
         if (ok) break;

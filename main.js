@@ -7,6 +7,8 @@ import { pack, letGo } from './slim.js';
 import './specaa.js';            // specular anti-aliasing on every standard material (Dec 21: the shimmer fix)
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CAR, SPEC } from './car.js';     // which car and setup this is (cars/): ?car= ?setup=
+import { openMade, made, knownPlaces } from './engine/made.js';      // what is worked out ahead of time (tools/bake)
+import { createSquares } from './engine/squares.js';               // ... and the world in squares
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { WORLD } from './world.js';      // which world this is (worlds/): ?world=
 import { makeTrack, trackStep, placeOnGrid, resetCar, START_FINISH_AT } from './track.js';
@@ -130,6 +132,7 @@ addEventListener('resize', () => {
 });
 const light = createLight(renderer, scene, params.get('hour') ? { time: { ...TIME, hour: +params.get('hour') } } : {});
 // fair-weather cumulus and high cirrus, traced into a map of the sky (clouds.js); ?clouds=off
+const ahead = await openMade({ world: WORLD.id, level: QNAME, params }), squares = ahead ? createSquares({ index: ahead }) : null;
 const clouds = createClouds({ renderer, light, params });
 if (clouds && SHOT) clouds.still(true);     // snapshots: the clouds stand still, so two shots of a spot match
 
@@ -137,8 +140,8 @@ loadStep('land');
 // ---------- track v1 in grey (track.js = the shape and the physics of the ground, trackmesh.js = its grey geometry) ----------
 const track = makeTrack();
 // layer 3: the land made in Blender (terrain/, from the Peregrine Terrain add-on); ?terrain=grey shows the old grey hills
-const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain(WORLD.files.land, { renderer });
-const world = buildTrackMesh(track, { land: !baked });          // (the grey hills only where they show)
+const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain(WORLD.files.land, { renderer, still: squares });
+const world = squares ? { parts: [] } : buildTrackMesh(track, { land: !baked });          // (the grey hills only where they show)
 if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 // step 3 of the whole-map plan: past the verge the car drives on the baked land itself (ground.js), not the road's lean
@@ -154,19 +157,20 @@ if (farWorld) scene.add(farWorld.group);
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
 // layer 6: the city's Newari houses (houses/, made in Blender), standing on the city's wall line; ?houses=off shows the old walls
 loadStep('houses');
-const houses = baked && params.get('road') !== 'grey' && params.get('houses') !== 'off' ? await loadHouses({ scene, track, heightAt: baked.heightAt, renderer }) : null;
+const houses = baked && params.get('road') !== 'grey' && params.get('houses') !== 'off' ? await loadHouses({ scene, track, heightAt: baked.heightAt, renderer, still: squares }) : null;
 if (houses) addCameraBlocker(houses.solid);       // the chase camera stops short of a house (camera.js)
 window.__houses = houses;
 // the water at the crossing (waterway.js): no tree or stone in the water, and the meadow round the pond kept open
 const way = wayOf(track);
 loadStep('trees');
-const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, camera, renderer, track, baked, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null;
+const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, camera, renderer, track, baked, known: knownPlaces(), pieces: fillPlan && fillPlan.pieces, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null;
   return (x, y) => (h && h(x, y)) || (f && f(x, y)) || way.wet(x, y, 2) || way.meadow(x, y); })() }) : null;
 window.__veg = veg;
 // tree trunks and big stones are solid for the car (solids.js: the same placement the trees and stones are drawn from)
 if (veg) { track.solids = makeSolids(veg.world, veg.seed); const p = track.points[0]; track.solids.ahead(p.x, p.y, 25); }
 const greyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
 const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
+if (squares) scene.add(squares.use('start-line', { material: greyMat }));
 // layer 5: the road's surfaces, lines, shoulders and edges (road.js, roadmat.js); ?road=grey shows the grey road and walls
 const ROAD5 = baked && params.get('road') !== 'grey';
 for (const p of world.parts) {
@@ -191,7 +195,7 @@ for (const p of world.parts) {
   scene.add(mesh);
 }
 loadStep('road');
-const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? houses.plan.cover : null, renderer }) : null;
+const road5 = ROAD5 ? await loadRoad({ scene, track, heightAt, houses: houses ? houses.plan.cover : null, renderer, still: squares }) : null;
 // step 6 of the whole-map plan: boulder lines from his scanned boulders where the boundary plan puts boulders, the forest
 // edge and the river's bank (edgekit.js, edgekitmat.js); ?kit=off leaves them out
 loadStep('edges');
@@ -200,7 +204,7 @@ const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKi
   water: params.get('water') !== 'grey' ? way.waterOver : null,
   extra: (rocks, height) => [...(params.get('water') !== 'grey' ? waterRocks(track, rocks, height, way) : []), ...mountainRocks(track, rocks, height)] }) : null;
 // Dec 21: the mountain road's rock walls (rockwall.js), and the landslide's rolling stones
-const rockWalls = ROAD5 && baked ? await loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, renderer }) : null;
+const rockWalls = ROAD5 && baked ? await loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, renderer, still: squares }) : null;
 window.__rockWalls = rockWalls;
 // on the climb after the river (mountain.js)
 // (Dec 21, his call: no rolling boulders; ?rollers=on brings them back)
@@ -208,14 +212,14 @@ const rollers = edgeKit && track.ground && params.get('rollers') === 'on' ? crea
 if (rollers) scene.add(rollers.mesh);
 window.__road = road5;
 loadStep('farms');
-const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan, track, roadPlan: road5 ? road5.plan : null, houses }) : null;
+const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan, track, roadPlan: road5 ? road5.plan : null, houses, still: squares }) : null;
 window.__fill = fill;
 // step 10: shrubs, ferns and dry branches behind the natural edges (plantkit.js); ?plants=off
 const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ scene, camera, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
 // layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js); the spray from the
 // tyres is now an effect (carfx.js, particles.js); ?water=grey shows the old grey ribbon
 loadStep('river');
-const water = ROAD5 && track.river && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt, renderer }) : null;
+const water = ROAD5 && track.river && params.get('water') !== 'grey' ? await loadWater({ scene, track, heightAt, renderer, still: squares }) : null;
 window.__water = water;
 // the old wooden bridge at the crossing, half drowned (waterbridge.js): only looks, the car drives on the road as before
 const bridge = water && params.get('bridge') === 'on' ? await loadBridge({ scene, track }) : null;   // (Dec 21: gone, his call; ?bridge=on shows it)
@@ -255,7 +259,7 @@ const rollerPuff = parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y,
   grow: 1.1, life: 2.6, col: [0.58, 0.52, 0.44], alpha: 0.45, drag: 1.2, buoy: 0.05, wind: 1 }) : null;
 // the street props (steps 4-5 of the city plan): pots, baskets, crates, firewood and fences in the front yards break
 // when the car hits them (props.js, in the physics step); poles, cables, shop signs and washing (propsmat.js)
-const propPlan = houses && params.get('props') !== 'off' ? placeProps(track, houses.plan, houses.kit) : null;
+const propPlan = houses && params.get('props') !== 'off' ? made('props.plan', () => placeProps(track, houses.plan, houses.kit)) : null;
 if (propPlan) { track.props = makePropHits(propPlan.items); track.posts = propPlan.poles.map((p) => ({ x: p.x, y: p.y, r: 0.12 })); }   // (posts: the poles, for the camera)
 const props = propPlan ? createProps({ scene, houses, placed: propPlan, hits: track.props, BASE,
   spawnDust: parts ? (it, ev) => { for (let k = 0; k < 3; k++) parts.spawn({ layer: 0, tex: 1, x: it.x, y: it.y, z: it.z + 0.3, vx: ev.vx * 0.3, vy: ev.vy * 0.3, vz: 0.6,
@@ -279,6 +283,8 @@ const waterFx = water && FX ? createWaterFx(track, water.falls, way, water.data)
 loadStep('light');
 const POLISH = baked && params.get('light') !== 'base';
 // big still things in tiles, so each view skips what it can't see (cull.js); ?cull=off draws them whole
+// the world's squares round the car: everything within reach stands before the first picture
+if (squares) { const at = track.points[0]; await squares.first(at.x, at.y); squares.put(Infinity); }
 watchShadows(renderer);
 if (params.get('cull') !== 'off') {
   const TILE = { terrain: SCENE.land.tile, 'terrain-far': SCENE.land.farTile, 'road-layer5': SCENE.land.roadTile, 'wall-layer5': SCENE.land.roadTile, rockwall: SCENE.land.roadTile, rim: 9000 };
@@ -298,7 +304,9 @@ for (const top of [...scene.children, ...(farWorld ? farWorld.group.children : [
 let worldLight = null, ssao = null, reflections = null;
 if (POLISH) {
   const t0 = performance.now();
-  const B = baked.meta.bounds, trees = [];
+  const B = baked.meta.bounds;
+  const map = made('light.map', () => {
+  const trees = [];
   // every tree of the map (the same cell-by-cell placement the trees are drawn from), only in cells near the track:
   // nothing grows further than vegplace.js' FAR_LIMIT from the road
   const near = new Set(), R = Math.ceil((FAR_LIMIT + CELL) / CELL);
@@ -307,11 +315,9 @@ if (POLISH) {
     for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) if ((i - ci) ** 2 + (j - cj) ** 2 <= R * R) near.add(i * 4096 + j);
   }
   if (veg) for (const key of near) { const i = Math.round(key / 4096), j = key - i * 4096; trees.push(...cellTrees(veg.world, i, j, veg.seed)); }
-  const t1 = performance.now();
-  const map = buildWorldMap({ bounds: B, BASE, heightAt: baked.heightAt, road: track.points,
+  return buildWorldMap({ bounds: B, BASE, heightAt: baked.heightAt, road: track.points,
     blocks: houses ? blocksFromHouses(houses.plan, houses.kit, BASE) : [],
-    crowns: veg ? crownsFromTrees(trees, veg.world.variants) : [], ground: veg ? veg.world.ground : null });
-  const t2 = performance.now();
+    crowns: veg ? crownsFromTrees(trees, veg.world.variants) : [], ground: veg ? veg.world.ground : null }); });
   worldLight = createWorldLight({ renderer, light, map });
   if (ambient) ambient.over = (x, y, z) => shadeAt(map, x, y, z - BASE);          // (no sun flare through houses and trees)
   if (QP.ssao || SCENE.light.kind === 'full') {
@@ -333,7 +339,7 @@ if (POLISH) {
     reflections.attachWater(water.material, new THREE.Vector3(mid.x, mid.h - BASE + 1.2, -mid.y));
   }
   }
-  console.log(`polish lighting: world map ${map.nx} x ${map.ny}, ${trees.length} trees, ready in ${Math.round(performance.now() - t0)} ms (trees ${Math.round(t1 - t0)}, maps ${Math.round(t2 - t1)})`);
+  console.log(`polish lighting: world map ${map.nx} x ${map.ny}, ready in ${Math.round(performance.now() - t0)} ms`);
 }
 if (params.get('ldebug')) hazeUniformsDebug(+params.get('ldebug'));
 window.__worldLight = worldLight; window.__ssao = ssao; window.__reflections = reflections;

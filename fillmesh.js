@@ -8,6 +8,7 @@
 // from the three sides in world space, so no part needs UVs; each part carries a layer and a tint.
 import * as THREE from 'three';
 import { packedArrays } from './texarray.js';
+import { made } from './engine/made.js';
 import { makeFillPlan, fillLookup } from './fill.js';
 import { riverPath, BASE } from './trackmesh.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
@@ -412,16 +413,24 @@ function openingGeometry(list, L, far) {
 // house in it for the reflections (reflect.js shows it there and hides the other two). The corner shading leaves them all out (main.js).
 function villageWindows(scene, blocks, houses) {
   const make = (g, name, shadow) => { const m = new THREE.Mesh(g, houses.mat); m.name = name; m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; };
-  const list = blocks.map(([k, open]) => ({ near: make(openingGeometry(open, houses.L, false), `fill-windows-${k}`, true), homes: open.map(([, p]) => new THREE.Vector3(p.x, p.top - BASE + 2.5, -p.y)) }));
-  const all = openingGeometry(blocks.flatMap(([, open]) => open), houses.L, true), full = all.index.array, some = new THREE.BufferGeometry(), index = new THREE.BufferAttribute(new Uint16Array(full.length), 1);
+  const near = blocks.map(([k, open], i) => { const m = make(openingGeometry(open, houses.L, false), `fill-windows-${k}`, true); m.userData.block = i; return m; }), all = openingGeometry(blocks.flatMap(([, open]) => open), houses.L, true), parts = [];
+  let at = 0; for (const [, open] of blocks) { const n = open.reduce((a, [, p, o]) => a + dressVillage(p, o, houses.L, true).idx.length, 0); parts.push([at, at += n]); }
+  const w = made('fill.windows', () => ({ homes: blocks.map(([, open]) => open.map(([, p]) => [p.x, p.top - BASE + 2.5, -p.y])), parts, all: { a: Object.fromEntries(Object.entries(all.attributes).map(([k, a]) => [k, [a.array, a.itemSize]])), i: Uint16Array.from(all.index.array) } }));
+  return showWindows(scene, w, houses, null, near);
+}
+function showWindows(scene, w, houses, still, near = []) {
+  const make = (g, name, shadow) => { const m = new THREE.Mesh(g, houses.mat); m.name = name; m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; };
+  const list = w.homes.map((homes, i) => ({ near: near[i] || null, homes: homes.map((p) => new THREE.Vector3(...p)), part: w.parts[i] }));
+  if (still) scene.add(still.use('fill-windows-near', { material: houses.mat, each(m) { m.visible = false; list[m.userData.block].near = m; }, gone(m) { list[m.userData.block].near = null; } }));
+  const all = new THREE.BufferGeometry(); for (const [k, [d, n]] of Object.entries(w.all.a)) all.setAttribute(k, new THREE.BufferAttribute(d, n)); all.setIndex(new THREE.BufferAttribute(w.all.i, 1)); all.computeBoundingSphere();
+  const full = all.index.array, some = new THREE.BufferGeometry(), index = new THREE.BufferAttribute(new Uint16Array(full.length), 1);
   for (const n of Object.keys(all.attributes)) some.setAttribute(n, all.attributes[n]); some.setIndex(index); some.boundingSphere = all.boundingSphere;
-  let at = 0; for (const [i, [, open]] of blocks.entries()) { const n = open.reduce((a, [, p, o]) => a + dressVillage(p, o, houses.L, true).idx.length, 0); list[i].part = [at, at += n]; }
   const far = make(some, 'fill-windows-far', false), mirror = make(all, 'fill-windows-mirror', false); mirror.visible = false;
   let was = null;
   const update = (camera) => {
-    let now = 0; list.forEach((b, i) => { b.near.visible = b.homes.some((h) => h.distanceToSquared(camera.position) < VILLAGE.near * VILLAGE.near); if (b.near.visible) now |= 1 << i; });
+    let now = 0; list.forEach((b, i) => { if (!b.near) return; b.near.visible = b.homes.some((h) => h.distanceToSquared(camera.position) < VILLAGE.near * VILLAGE.near); if (b.near.visible) now |= 1 << i; });
     if (now === was) return; was = now;
-    let n = 0; for (const b of list) if (!b.near.visible) { index.array.set(full.subarray(...b.part), n); n += b.part[1] - b.part[0]; }
+    let n = 0; for (const b of list) if (!b.near || !b.near.visible) { index.array.set(full.subarray(...b.part), n); n += b.part[1] - b.part[0]; }
     index.needsUpdate = true; some.setDrawRange(0, n);
   };
   return { list, far, mirror, update };
@@ -493,17 +502,17 @@ export function fruitTables(pieces) {
 // the plan only (for the trees, which load before the textures): call early
 export function planFill(track) {
   if (!track.ground) return null;
-  const pieces = makeFillPlan(track, track.ground.height, riverPath(track));
+  const pieces = made('fill.pieces', () => makeFillPlan(track, track.ground.height, riverPath(track)));
   return { pieces, lookup: fillLookup(pieces) };
 }
 
 // builds the pieces into the scene in blocks of ~250 m, each its own mesh (culled by view as usual)
-export async function loadFill({ scene, renderer, plan, track = null, roadPlan = null, houses = null }) {
+export async function loadFill({ scene, renderer, plan, track = null, roadPlan = null, houses = null, still = null }) {
   if (!plan) return null;
   // the wooden fences (Dec 21): every stretch the road plan marks 'fence' (the city's ends where the houses thin out,
   // and the set pieces past the gates), standing 12 cm behind the wall line the car meets
   const fences = [];
-  if (track && roadPlan) {
+  if (track && roadPlan && !still) {
     const P = track.points, n = P.length, land = track.ground ? track.ground.height : null;
     for (const [kinds, sgn] of [[roadPlan.left, 1], [roadPlan.right, -1]]) {
       let run = [];
@@ -522,6 +531,10 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
   }
   const tex = await packedArrays(FILL_TEX.map((f) => `./${f[0]}_albedo.webp`), FILL_TEX.map((f) => `./${f[0]}_normal.webp`), 2048, renderer, 'farms and set pieces', true, { hao: !PAINT_LITE });   // (Dec 22: at 1024: never nearer than the fence they stand behind, where that is still finer than the screen; 150 MB less on the card)
   const mat = fillMaterial(tex), blocks = new Map(), meshes = [], windows = [];
+  if (still) {      // (built ahead, in the world's squares: engine/squares.js)
+    scene.add(still.use('fill', { material: mat })); const w = made('fill.windows'), village = w && houses ? showWindows(scene, w, houses, still) : null;
+    return { meshes, village, update: village ? village.update : () => {}, pieces: plan.pieces };
+  }
   for (const p of plan.pieces) { const k = `${Math.floor(p.x / 250)},${Math.floor(p.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(p); }
   fences.forEach((run, fi) => { const p0 = run[Math.floor(run.length / 2)], k = `${Math.floor(p0.x / 250)},${Math.floor(p0.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push({ kind: 'fencerun', run, seed: fi + 1 }); });
   for (const [k, list] of blocks) {

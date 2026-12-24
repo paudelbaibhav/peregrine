@@ -230,7 +230,8 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
 }
 
 // ---------------------------------------------------------------- load
-export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, renderer = null } = {}) {
+// still: the world's squares (engine/squares.js), which hold the land's shape cut and ready; without them it is built here
+export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, renderer = null, still = null } = {}) {
   let meta;
   try { const r = await fetch(dir + 'terrain.json'); if (!r.ok) return null; meta = await r.json(); } catch { return null; }
   const bin = async (f) => new Float32Array(await (await fetch(dir + f)).arrayBuffer());
@@ -246,6 +247,7 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   const material = groundMaterial(meta, { splatA, splatB, ...tex });
   const N = meta.near;
   const inside = (x, y) => x > N.minX + 20 && x < N.minX + (N.nx - 1) * N.step - 20 && y > N.minY + 20 && y < N.minY + (N.ny - 1) * N.step - 20;
+  if (still) { const ground = makeGround(meta, near, far, hills); return { meta, meshes: [still.use('terrain', { material }), still.use('terrain-far', { material })], material, heightAt: ground.height, ground, hills }; }
   const meshes = [new THREE.Mesh(hills ? hillsMesh(meta.near, near, hills) : gridMesh(meta.near, near), material), new THREE.Mesh(gridMesh(meta.far, far, inside), material)];
   meshes[0].name = 'terrain'; meshes[1].name = 'terrain-far';
   for (const m of meshes) { m.receiveShadow = true; m.castShadow = SCENE.light.landShadow; }      // (Lite: the far sun map has the hills' shade; worldlight.js)

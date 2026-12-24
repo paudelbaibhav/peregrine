@@ -141,7 +141,7 @@ export function createReflections({ renderer, scene, light, track, base }) {
     if (!waterCam) return;
     const d = camera.position.distanceTo(waterAt); if (d > REFLECT.waterFrom * 1.4) ready = true; else if (ready && d < REFLECT.waterFrom) { ready = false; side = 0; }
     if (side > 5) return;
-    const water = scene.children.filter((o) => o.material === waterMat);
+    const water = scene.children.filter(isWater);
     for (const o of cheap.show) o.visible = true;
     captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip, ...cheap.hide], () => {
       const off = leftOut(waterCam.children[side]).filter((o) => o.visible), prev = renderer.getRenderTarget(); for (const o of off) o.visible = false;
@@ -151,10 +151,11 @@ export function createReflections({ renderer, scene, light, track, base }) {
     for (const o of cheap.show) o.visible = false;
     if (++side === 6) blurred(waterRT);
   }
+  function isWater(o) { return o.material === waterMat || o.userData.paint === waterMat; }      // (a mesh, or the group that the world's squares put its pieces in: engine/squares.js)
   function captureWater(before = null) {
     if (!waterCam) return;
     scene.updateMatrixWorld();                 // (main.js works these out once a frame, and this runs before the first)
-    const water = waterMat ? scene.children.filter((o) => o.material === waterMat) : [];
+    const water = waterMat ? scene.children.filter(isWater) : [];
     if (light.sky) light.sky.position.copy(waterAt), light.sky.updateMatrixWorld();
     if (before) before(waterAt);
     captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => { waterCam.update(renderer, scene); blurred(waterRT); });

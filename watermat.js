@@ -300,7 +300,7 @@ function sheetGeometry(s) {
 }
 
 // Adds the river, the pond and the falls to the scene. heightAt: the land (m above sea level) for the water's depth.
-export async function loadWater({ scene, track, heightAt, renderer = null }) {
+export async function loadWater({ scene, track, heightAt, renderer = null, still = null }) {
   const loader = new THREE.TextureLoader();
   const tex = await Promise.all(['./water/normal_a.webp', './water/normal_b.webp', './water/foam.webp'].map((u) => loader.loadAsync(u)));
   for (const t of tex) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = SCENE.pictures.sharp; }
@@ -313,7 +313,8 @@ export async function loadWater({ scene, track, heightAt, renderer = null }) {
   const mat = waterMaterial(tex, foam);
   // (Dec 21, his call: no road or bridge at the crossing; the car drives through the river itself, so there is no
   // separate sheet of water on the road any more, only the river, one body from the falls to the pond)
-  const meshes = [buildRiver(track, heightAt, data)].map((p) => {
+  if (still) scene.add(still.use('water-river', { material: mat }));      // (built ahead: engine/squares.js)
+  const meshes = (still ? [] : [buildRiver(track, heightAt, data)]).map((p) => {
     const mesh = new THREE.Mesh(geometryOf(p), mat);
     mesh.name = p.name; mesh.renderOrder = 2; mesh.receiveShadow = true;
     scene.add(mesh);

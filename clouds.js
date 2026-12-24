@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { HAZE_GLSL } from './sky.js';
 import { hazeUniforms } from './light.js';
 import { S as SCENE } from './scenery.js';
+import { made } from './engine/made.js';
 
 export const CLOUDS = {
   base: 1700, top: 3300,     // the layer above BASE (m): bases about 3000 m above the sea (November over the mid-hills)
@@ -314,7 +315,7 @@ export function createClouds({ renderer, light, params }) {
   };
   const before = renderer.getRenderTarget();
   const nShape = noise(128, SHAPE_FRAG), nDetail = noise(32, DETAIL_FRAG);
-  const wx = new THREE.DataTexture(weatherMap(), 512, 512, THREE.RGBAFormat); wx.wrapS = wx.wrapT = THREE.RepeatWrapping;
+  const wx = new THREE.DataTexture(made('clouds.weather', () => weatherMap()), 512, 512, THREE.RGBAFormat); wx.wrapS = wx.wrapT = THREE.RepeatWrapping;
   wx.magFilter = wx.minFilter = THREE.LinearFilter; wx.needsUpdate = true;
 
   // three maps in turn: two shown, one being made; the same for the shadows

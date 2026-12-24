@@ -51,7 +51,7 @@ function halfRGBA(rgba, size) {
 }
 // ---- the workers: one pool for the whole page (each set of textures used to start six of its own)
 const POOL = { jobs: [], workers: [], idle: [], wait: new Map(), id: 0 };
-function work(job, transfer = []) {
+export function work(job, transfer = []) {
   return new Promise((resolve, reject) => {
     job.id = POOL.id++; POOL.wait.set(job.id, { resolve, reject }); POOL.jobs.push([job, transfer]);
     const most = Math.max(1, Math.min(SCENE.pictures.workers, (navigator.hardwareConcurrency || 4) - SCENE.pictures.spare));      // (some threads stay free: the page itself, Windows and the player's other programs want one too)
@@ -85,11 +85,11 @@ function canStore() {
     } catch { return false; }
   })();
 }
-async function keyOf(url, what) {
+export async function keyOf(url, what) {
   if (!(await canStore())) return null;
   try { const r = await fetch(url, { method: 'HEAD' }), tag = r.headers.get('etag') || r.headers.get('last-modified'); return r.ok && tag ? `${new URL(url, location.href).href.split('?')[0]}?${what}&${encodeURIComponent(tag)}&${r.headers.get('content-length')}` : null; } catch { return null; }
 }
-const inWorkers = () => typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function';
+export const inWorkers = () => typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function';
 async function layersFrom(urls, size, format, half) {
   return Promise.all(urls.map(async (u) => work({ url: new URL(u, location.href).href, size, format, half, key: await keyOf(u, `${format}-${size}${half ? '-h' : ''}`) })));
 }

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BASE } from './trackmesh.js';
 import { packedArrays } from './texarray.js';
+import { made } from './engine/made.js';
 import { housePlan, footprint, houseSolid } from './houses.js';
 import { dress, setTrades } from './windows.js';
 import { cityWalls, wallMesh } from './citywalls.js';
@@ -389,10 +390,11 @@ function variantArrays(root, name) {
   return { pos, nrm, uv, slot, idx };
 }
 
-export async function loadHouses({ scene, track, heightAt = null, dir = './houses/', renderer = null }) {
+export async function loadHouses({ scene, track, heightAt = null, dir = './houses/', renderer = null, still = null }) {
   const [info, lay] = await Promise.all([fetch(dir + 'houses.json').then((r) => r.json()), fetch(dir + 'tex/layers.json').then((r) => r.json())]);
   const L = [...lay.layers, ...PLAIN];
-  const [gltf, tex] = await Promise.all([new GLTFLoader().loadAsync(dir + 'houses.glb'), houseTextures(dir, lay.layers, lay.size, renderer)]);
+  const [gltf, tex] = await Promise.all([still ? null : new GLTFLoader().loadAsync(dir + 'houses.glb'), houseTextures(dir, lay.layers, lay.size, renderer)]);
+  if (still) return fromSquares({ scene, still, info, tex, lay, L });
   const kitArr = {};
   for (const v of [...info.variants, ...(info.temples || [])]) kitArr[v.id] = { near: variantArrays(gltf.scene, v.id), far: variantArrays(gltf.scene, v.id + '_far') };
   const plan = housePlan(track, info), kitOf = Object.fromEntries([...info.variants, ...(info.temples || [])].map((v) => [v.id, v]));
@@ -414,7 +416,7 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
   const wallsOf = new Map();
   for (const w of walls) { const [x, y] = w.line[w.line.length >> 1]; let best = null, bd = Infinity; for (const [, hs] of blocks) for (const h of hs) { const d = (h.x - x) ** 2 + (h.y - y) ** 2; if (d < bd) { bd = d; best = hs; } } if (best) wallsOf.set(best, [...(wallsOf.get(best) || []), w]); }
   const group = new THREE.Group(); group.name = 'houses-layer6';
-  const meshes = [], boxes = [];
+  const meshes = [];
   let tris = 0, trisFar = 0;
   const wallLayer = (h) => L.indexOf(h.wall), roofLayer = (h) => L.indexOf(h.roof);
   for (const hs of blocks.values()) {
@@ -450,12 +452,29 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
       g.computeBoundingSphere(); g.computeBoundingBox();
       const mesh = new THREE.Mesh(g, mat);
       mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.solid = true; mesh.name = 'houses-' + lod;
-      mesh.visible = lod === 'near';
+      mesh.visible = lod === 'near'; mesh.userData.block = meshes.length;
       group.add(mesh); lods[lod] = mesh;
     }
     const sph = lods.near.geometry.boundingSphere;
     meshes.push({ ...lods, centre: sph.center.clone(), radius: sph.radius });
   }
+  const boxes = houseBoxes(plan, info);
+  scene.add(group);
+  const update = farAndNear(meshes);
+  const stats = { textures: tex.mode, houses: plan.houses.length, behind: plan.back.length, temples: plan.temples.length, blocks: meshes.length, tris, trisFar };
+  console.log('houses:', stats); made('houses.plan', () => plan);
+  return { update, plan, kit: info, boxes, group, stats, solid: houseSolid(plan, info), mat, tex, lay, L };   // (mat, L: the street props use the same material, propsmat.js)
+}
+// the same from the world's squares: the plan and the shapes were worked out ahead, only the paint is made here
+function fromSquares({ scene, still, info, tex, lay, L }) {
+  const plan = made('houses.plan'), mat = houseMaterial(tex, lay, L), group = new THREE.Group(), blocks = new Map(), meshes = []; group.name = 'houses-layer6';
+  const each = (m) => { const k = m.userData.block, far = /far$/.test(m.name); let b = blocks.get(k); if (!b) blocks.set(k, (b = {})); b[far ? 'far' : 'near'] = m; if (!b.near || !b.far) { m.visible = !far; return; } b.centre = b.near.geometry.boundingSphere.center; b.radius = b.near.geometry.boundingSphere.radius; meshes.push(b); };
+  const gone = (m) => { const b = blocks.get(m.userData.block); blocks.delete(m.userData.block); const i = meshes.indexOf(b); if (i >= 0) meshes.splice(i, 1); };
+  still.use('houses-near', { material: mat, into: group, each, gone }); still.use('houses-far', { material: mat, into: group, each, gone }); scene.add(group);
+  return { update: farAndNear(meshes), plan, kit: info, boxes: houseBoxes(plan, info), group, stats: { textures: tex.mode, houses: plan.houses.length }, solid: houseSolid(plan, info), mat, tex, lay, L };
+}
+function houseBoxes(plan, info) {
+  const boxes = [];
   for (const h of [...plan.houses, ...plan.back]) {
     const v = info.variants.find((q) => q.id === h.id);
     boxes.push({ x: h.x, z: -h.y, nx: h.nx, nz: -h.ny, width: h.width, depth: h.depth, bottom: h.base - BASE, top: h.base - BASE + v.height + 2.5 });
@@ -464,16 +483,15 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
     const v = info.temples.find((q) => q.id === t.id);
     boxes.push({ x: t.x - t.nx * t.half, z: -(t.y - t.ny * t.half), nx: t.nx, nz: -t.ny, width: 2 * t.half, depth: 2 * t.half, bottom: t.base - BASE, top: t.base - BASE + v.height });
   }
-  scene.add(group);
+  return boxes;
+}
+// each block of street shows its full or its simple version, by how far its nearest wall is
+function farAndNear(meshes) {
   const tmp = new THREE.Vector3();
-  function update(camera) {
+  return (camera) => {
     for (const b of meshes) {
-      const d = tmp.copy(b.centre).distanceTo(camera.position) - b.radius;
-      const far = d > FAR_LOD;
+      const far = tmp.copy(b.centre).distanceTo(camera.position) - b.radius > FAR_LOD;
       b.near.visible = !far; b.far.visible = far;
     }
-  }
-  const stats = { textures: tex.mode, houses: plan.houses.length, behind: plan.back.length, temples: plan.temples.length, blocks: meshes.length, tris, trisFar };
-  console.log('houses:', stats);
-  return { update, plan, kit: info, boxes, group, stats, solid: houseSolid(plan, info), mat, tex, lay, L };   // (mat, L: the street props use the same material, propsmat.js)
+  };
 }

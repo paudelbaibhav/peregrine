@@ -148,15 +148,17 @@ ${EK_GLSL}`)
   return m;
 }
 
-export async function loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, renderer }) {
+export async function loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, renderer, still = null }) {
   if (!track.ground) return null;
   const tex = await loadEdgeTextures(renderer);
   if (!tex) return null;
+  const mat = rockWallMaterial(THREE, tex, EK_GLSL, PAINT_LITE ? (await import('./litepaint.js')).rockWallLite : null);
+  if (still) { const mesh = still.use('rockwall', { material: mat }); scene.add(mesh); return { mesh }; }      // (built ahead: engine/squares.js)
   const G = buildRockWalls(track, track.ground.height);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
   g.setIndex(G.idx); g.computeVertexNormals(); g.computeBoundingSphere();
-  const mesh = new THREE.Mesh(g, rockWallMaterial(THREE, tex, EK_GLSL, PAINT_LITE ? (await import('./litepaint.js')).rockWallLite : null));
+  const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'rockwall'; mesh.castShadow = true; mesh.receiveShadow = true;
   scene.add(mesh);
   return { mesh, triangles: G.idx.length / 3 };
