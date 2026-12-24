@@ -2,6 +2,7 @@
 // and feet do is driver.js; what the cabin's parts do is carlive.js and carview.js. Here the two are tied: the driver reads the
 // wheel, the gears and the pedals from the cabin, and the lever, the handbrake and the clutch follow the hand and the foot.
 //   ?driver=off: an empty seat
+import { openModel } from './engine/shapes.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { packedArrays } from './texarray.js';
@@ -39,7 +40,7 @@ export async function loadDriver({ dir, renderer, params }) {
   if (!dir || params.get('driver') === 'off') return null;
   try {
     const at = (f) => dir + f, json = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
-    const [gltf, spec, tex] = await Promise.all([new GLTFLoader().loadAsync(at('driver.glb')), json(at('driver.json')), packedArrays([at('albedo.webp')], [at('normal.webp')], 2048, renderer, 'driver')]);
+    const [gltf, spec, tex] = await Promise.all([openModel(new GLTFLoader(), at('driver.glb')), json(at('driver.json')), packedArrays([at('albedo.webp')], [at('normal.webp')], 2048, renderer, 'driver')]);
     return seatDriver(gltf.scene, spec, driverMaterial(tex));
   } catch (e) { console.error('The driver did not load, so the seat stays empty:', e); return null; }
 }

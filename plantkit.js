@@ -5,6 +5,7 @@
 // of the farm pieces, the river and the Himalaya view. His Poly Haven scans (fill/plants, tools/fill/make_plant_kit.py),
 // their own textures and cut-out leaves, a near and a far version each, instanced round the camera.
 //   ?plants=off   none
+import { openModel } from './engine/shapes.js';
 import { BASE } from './trackmesh.js';
 import { inVista, vistas } from './vegplace.js';
 import { S as SCENE } from './scenery.js';
@@ -79,7 +80,7 @@ export async function loadPlants({ scene, camera, track, avoid = null, riverPts 
   const items = made('plants.items', () => placePlants(track, height, avoid, riverPts).filter((p) => kit[p.plant]));
   const loader = new GLTFLoader(), models = {};
   for (const name of Object.keys(kit)) {
-    const g = await loader.loadAsync(small(`${dir}${name}.glb`));
+    const g = await openModel(loader, small(`${dir}${name}.glb`));
     models[name] = {};
     g.scene.traverse((o) => {
       if (!o.isMesh) return;

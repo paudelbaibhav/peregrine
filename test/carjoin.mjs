@@ -31,7 +31,7 @@ for (const file of ['sabre_wrs_v2.glb', 'car_v3.glb']) {
   if (!fs.existsSync(new URL(file, root))) continue;
   const buf = bare(fs.readFileSync(new URL(file, root))), load = () => new Promise((ok, no) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', (g) => ok(g.scene), no));
   let one, two; try { one = await load(); two = await load(); } catch (e) { console.log(`${file} needs a browser to read (${e.message}): skipped`); continue; }
-  const r = joinCar(two), A = sums(one), B = sums(two); let n = 0; two.traverse((o) => { if (o.isMesh) n++; }); let n0 = 0; one.traverse((o) => { if (o.isMesh) n0++; });
+  const r = await joinCar(two), A = sums(one), B = sums(two); let n = 0; two.traverse((o) => { if (o.isMesh) n++; }); let n0 = 0; one.traverse((o) => { if (o.isMesh) n0++; });
   let off = ''; for (const [k, a] of A) { const b = B.get(k); if (!b || a.tris !== b.tris || !near(a.area, b.area, a.area) || a.m.some((v, i) => !near(v, b.m[i], a.area * 3)) || !near(a.shade, b.shade, a.area)) off += k + ' '; }
   check(`${file}: joined, every material keeps its triangles, places, directions and shading`, !off && A.size === B.size, off || `${n0} pieces became ${n}, ${[...A.values()].reduce((s, a) => s + a.tris, 0)} triangles`);
   check(`${file}: far fewer pieces to draw`, n <= Math.min(n0, 112), String(n));

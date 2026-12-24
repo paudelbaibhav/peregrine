@@ -39,13 +39,13 @@ export function createSquares({ index, open = openFile, reach = SQUARES.reach, c
   }
   function fetchOne(q) {
     q.state = 'coming'; st.busy++; st.loads++;
-    return open(q.file).then(({ value, bytes }) => { st.busy--; st.bytes += bytes; if (q.state !== 'coming') return; q.value = value; q.todo = value.meshes.slice(); q.state = 'here'; waiting.push(q); },
+    return open(q.file).then(({ value, bytes }) => { st.busy--; st.bytes += bytes; if (q.state !== 'coming') return; q.value = value; q.near = value.near || null; q.todo = value.meshes.slice(); q.state = 'here'; waiting.push(q); },
       (e) => { st.busy--; st.failed++; q.state = 'away'; q.after = now() + 3000; console.warn('a square of the world did not come, it is asked for again:', e); });
   }
   function letGo(q) {
     if (q.state === 'coming') { q.state = 'away'; return; }
     for (const m of q.live) { const K = kinds.get(m.userData.kind); if (K.gone) K.gone(m); K.group.remove(m); m.geometry.dispose(); }
-    if (q.state === 'shown') st.raw -= q.raw; q.live = []; q.value = q.todo = null; q.state = 'away'; st.drops++; const k = waiting.indexOf(q); if (k >= 0) waiting.splice(k, 1);
+    if (q.state === 'shown') st.raw -= q.raw; q.live = []; q.value = q.todo = q.near = null; q.state = 'away'; st.drops++; const k = waiting.indexOf(q); if (k >= 0) waiting.splice(k, 1);
   }
   // which squares belong round (x, y): the ones left behind go, the nearest missing ones are asked for
   let lastX = Infinity, lastY = Infinity;
@@ -73,7 +73,8 @@ export function createSquares({ index, open = openFile, reach = SQUARES.reach, c
     return n;
   }
   const insert = (g, m) => { const L = g.children; let k = L.length; while (k > 0 && L[k - 1].userData.seq > m.userData.seq) k--; if (k === L.length) g.add(m); else { g.add(m); L.pop(); L.splice(k, 0, m); } };      // (always in the same order, whichever came first)
-  return { use, plan, put, list, st, kinds, get here() { return here; }, set added(f) { added = f; },
+  const byKey = new Map(list.map((q) => [q.i * 65536 + q.j, q]));
+  return { use, plan, put, list, st, kinds, of: (i, j) => byKey.get(i * 65536 + j) || null, size: S, get here() { return here; }, set added(f) { added = f; },
     // every frame: the player at (x, y)
     step(x, y) { if (Math.hypot(x - lastX, y - lastY) > S / 8) { lastX = x; lastY = y; plan(x, y); } else if (st.busy < SQUARES.jobs) ask(); return put(); },
     // resolves when everything within r of (x, y) has come (not yet in the scene: put)

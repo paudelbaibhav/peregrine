@@ -8,6 +8,7 @@
 // after motion blur (post.js), so a puff never takes the road's blur. Textures are drawn here on a canvas at start
 // (no files, no licences).
 // Coordinates in: physics style (x east, y north, z up, absolute heights). Drawn: three.js (x, y up, z = -north), y - BASE.
+import { made } from './engine/made.js';
 import * as THREE from 'three';
 import { DIRECT } from './scenery.js';
 
@@ -174,7 +175,7 @@ ${DIRECT ? `  #ifdef TONE_MAPPING
 export function createParticles({ BASE }) {
   const core = createParticleCore();
   const scene = new THREE.Scene();          // drawn on its own (post.js), not with the world
-  const A = makeAtlasPixels(64);
+  const A = made('particles.atlas', () => makeAtlasPixels(64));
   const atlas = new THREE.DataTexture(A.px, A.W, A.H, THREE.RGBAFormat);
   atlas.flipY = false; atlas.needsUpdate = true; atlas.magFilter = THREE.LinearFilter; atlas.minFilter = THREE.LinearMipmapLinearFilter; atlas.generateMipmaps = true;
   const uniforms = {

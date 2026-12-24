@@ -8,10 +8,10 @@ import { lampUniforms } from './carlamps.js';
 
 export const FXD = { glass: 26, lamp: 12, bits: 34, steamFrom: 0.28, steamFor: 40, steam: 16, soft: 1.0 };     // pieces a pane, a lamp and a metre of crush throw; steam: the crush (m) that opens the radiator, seconds, puffs a second
 
-export function createCarDamage({ car, spec, list, model, inner, scene, track, state, base, spawn = () => {}, edge }) {
+export async function createCarDamage({ car, spec, list, model, inner, scene, track, state, base, spawn = () => {}, edge }) {
   const g3 = [0, 0, 0]; let hint = -1;
   const height = (x, z) => { const l = locate(track, x, -z, hint < 0 ? state.hint ?? -1 : hint); hint = l.i; return groundAt(track, l).height - base; };
-  const view = createDamageView({ spec, list, model, scene, inner, edge, ground: (x, z) => { const h = height(x, z); g3[0] = h; g3[1] = (height(x + 0.5, z) - h) * 2; g3[2] = (height(x, z + 0.5) - h) * 2; return g3; } });
+  const view = await createDamageView({ spec, list, model, scene, inner, edge, ground: (x, z) => { const h = height(x, z); g3[0] = h; g3[1] = (height(x + 0.5, z) - h) * 2; g3[2] = (height(x, z + 0.5) - h) * 2; return g3; } });
   const body = model.getObjectByName('Car_Body') || model, p = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Quaternion(), was = [0, 0], a = [0, 0, 0], g = [0, -9.81, 0], v3 = [0, 0, 0], rand = Math.random; let steam = 0, puff = 0, fresh = true, waiting = [], hitNow = 0; const heard = [];
 
   // ---------------- in the physics loop, after every step: a hit now, a scrape when the frame is drawn

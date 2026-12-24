@@ -5,6 +5,7 @@
 // A broken prop comes back after a while, once the car is far away.
 // Pots, baskets, crates, fences, poles and cables use the houses' own material and texture array (housemat.js), so
 // they pick up the same light, wear and haze; signs and washing are painted at start on one canvas (no image files).
+import { made } from './engine/made.js';
 import * as THREE from 'three';
 import { nearShadow } from './cull.js';
 import { PROPS } from './props.js';
@@ -25,7 +26,8 @@ const DEBRIS = { max: 700, bounce: 0.25, friction: 0.55, spin: 14, up: [1.2, 3.2
 
 // a geometry from parts: each part { geo (three BufferGeometry, non-indexed or indexed), layer } -> merged with
 // hsUv (metres) and hsLook (layer, tint, wall flag, roof flag), as housemat.js' material wants
-function kitGeometry(parts, L) {
+const kitGeometry = (parts, L) => kitShape(kitNumbers(parts, L));
+function kitNumbers(parts, L) {
   const pos = [], nrm = [], uv = [], look = [], idx = [];
   for (const { geo, layer, uvScale = 1 } of parts) {
     const g = geo.index ? geo : geo, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, base = pos.length / 3;
@@ -37,12 +39,11 @@ function kitGeometry(parts, L) {
     if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i));
     else for (let i = 0; i < P.count; i++) idx.push(base + i);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  g.setAttribute('hsUv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('hsLook', new THREE.Float32BufferAttribute(look, 4));
-  g.setIndex(idx);
+  const f = (a) => new Float32Array(a); return { pos: f(pos), nrm: f(nrm), uv: f(uv), look: f(look), idx: pos.length / 3 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx) };
+}
+function kitShape({ pos, nrm, uv, look, idx }) {
+  const g = new THREE.BufferGeometry(), set = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k));
+  set('position', pos, 3); set('normal', nrm, 3); set('hsUv', uv, 2); set('hsLook', look, 4); g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere();
   return g;
 }
@@ -122,11 +123,14 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
     im.castShadow = true; im.receiveShadow = true; im.name = 'props-poles'; group.add(im);
   }
   // cables: thin tubes along each wire's hanging curve (a parabola: close enough to a catenary at these sags)
-  const tubes = [];
-  const sagged = (a, b, sag, m = 12) => { const pts = []; for (let k = 0; k <= m; k++) { const t = k / m; pts.push(new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t - 4 * sag * t * (1 - t) - BASE, -(a[1] + (b[1] - a[1]) * t))); } return pts; };
-  for (const w of placed.wires) tubes.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sagged(w.a, w.b, w.sag)), 12, w.r, 4, false), layer: 'black' });
-  for (const wsh of placed.washing) tubes.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sagged(wsh.a, wsh.b, 0.12, 6)), 6, 0.006, 3, false), layer: 'black' });
-  if (tubes.length) { const wm = new THREE.Mesh(kitGeometry(tubes, L), mat); wm.name = 'props-wires'; wm.castShadow = false; wm.receiveShadow = false; group.add(wm); }
+  const wires = made('props.wires', () => {
+    const tubes = [];
+    const sagged = (a, b, sag, m = 12) => { const pts = []; for (let k = 0; k <= m; k++) { const t = k / m; pts.push(new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t - 4 * sag * t * (1 - t) - BASE, -(a[1] + (b[1] - a[1]) * t))); } return pts; };
+    for (const w of placed.wires) tubes.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sagged(w.a, w.b, w.sag)), 12, w.r, 4, false), layer: 'black' });
+    for (const wsh of placed.washing) tubes.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sagged(wsh.a, wsh.b, 0.12, 6)), 6, 0.006, 3, false), layer: 'black' });
+    return tubes.length ? kitNumbers(tubes, L) : null;
+  });
+  if (wires) { const wm = new THREE.Mesh(kitShape(wires), mat); wm.name = 'props-wires'; wm.castShadow = false; wm.receiveShadow = false; group.add(wm); }
   // signs and washing: one painted canvas
   const atlas = paintAtlas();
   const smat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.5 });

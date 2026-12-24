@@ -209,6 +209,7 @@ varying float vD; void main() { vec3 transformed = position;     // (the driver'
 vec4 v = modelViewMatrix * vec4( transformed, 1.0 ); vD = -v.z; gl_Position = projectionMatrix * v; }`;
 // the small things of the cabin and the lamps: whatever has a bigger part of the car close behind it (up to 0.6 m, isCar below) is "car" there already
 const ON_A_PANEL = /^(Needle|Lamp|Button|Meter|Screen|Horn_Pad|Pedal|Stalk)_|^car-\w*_(Stitch|DRL|Indicator|FogBeam|HeadBeam|Reflector)/;
+export const SHELL_MASK_FRAG = 'varying float vD, vWheel; void main() { gl_FragColor = vec4( 1.0, vD, floor( vWheel + 0.5 ), 1.0 ); }';      // (the car as one thing: engine/carshell.js)
 const MASK_FRAG = 'uniform float wheelId; varying float vD; void main() { gl_FragColor = vec4( 1.0, vD, wheelId, 1.0 ); }';
 
 const FINAL = `
@@ -472,7 +473,7 @@ export function createPost(renderer, { light } = {}) {
     }
     // 4. the car mask (half size)
     if (car && (POST.blur.on || taaOn())) {
-      maskCam.copy(camera); maskCam.layers.set(5);
+      maskCam.copy(camera); maskCam.layers.set(5); maskCam.layers.enable(9);
       const bg = scene.background, om = scene.overrideMaterial, sh = renderer.shadowMap.autoUpdate, fog = scene.fog;
       scene.background = null; scene.overrideMaterial = maskMat; scene.fog = null; renderer.shadowMap.autoUpdate = false;
       const ca = renderer.getClearAlpha(); renderer.getClearColor(clearCol);
@@ -560,7 +561,8 @@ export function createPost(renderer, { light } = {}) {
   function cutBlur() { havePrev = false; }
   // the effects' particles (particles.js): drawn by post into their own picture
   function setParticles(p) { parts = p; }
-  return { render, attachCar, attachGhost, setWheelSpin, cut, cutBlur, jitter, hdr, setParticles, gradeName: () => GRADES[POST.grade].name };
+  const wheelOf = (o) => { for (let p = o; p && p !== car; p = p.parent) { const i = wheelNodes.indexOf(p); if (i >= 0) return i + 1; } return 0; };
+  return { render, attachCar, wheelOf, attachGhost, setWheelSpin, cut, cutBlur, jitter, hdr, setParticles, gradeName: () => GRADES[POST.grade].name };
 }
 
 // leaves, grass and signs: smooth their cut-out edges with the picture's MSAA

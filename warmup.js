@@ -8,6 +8,7 @@
 // drive after this builds nothing more.
 import * as THREE from 'three';
 import { WARM } from './cull.js';
+import { breathe } from './engine/breath.js';
 
 // roots: the scenes; draw(): one whole frame of the game
 export function everythingOnce(roots, draw) {
@@ -21,6 +22,23 @@ export function everythingOnce(roots, draw) {
   });
   WARM.on = true;
   try { draw(); } finally { WARM.on = false; for (const f of undo.reverse()) f(); }
+}
+
+// The same, a little at a time, before the first frame (engine/breath.js): drawn all at once, everything's first picture was one long stop. extra: things that
+// are not in the scene yet. draw(): the scene as it is now, once. Things that are drawn alike go together, about `weight` corners to a picture.
+export async function bitByBit(scene, draw, { extra = [], weight = 60000, stop = () => false } = {}) {
+  const all = [], isDrawn = (o) => o.isMesh || o.isPoints || o.isLine || o.isSprite; for (const r of [scene, ...extra]) r.traverse((o) => { if (isDrawn(o) && !(o.parent && o.parent.isScene && o.name === 'sky')) all.push(o); });
+  const kind = (o) => [].concat(o.material).map((m) => m.id).join(); all.sort((a, b) => (kind(a) < kind(b) ? -1 : kind(a) > kind(b) ? 1 : 0));
+  for (let i = 0; i < all.length && !stop();) {
+    const part = new Set(); let n = 0; while (i < all.length && (n < weight || !part.size)) { const o = all[i++], g = o.geometry; part.add(o); n += 1500 + (g && !g.userData.sent ? (g.attributes.position ? g.attributes.position.count : 0) + (o.isInstancedMesh ? 16 * o.instanceMatrix.count / 8 : 0) : 0); if (g) g.userData.sent = true; }
+    const layers = new Map(), undo = []; for (const o of all) if (!part.has(o)) { layers.set(o, o.layers.mask); o.layers.mask = 0; }
+    const seen = new Set(); for (const o of part) for (let p = o; p && p !== scene; p = p.parent) { if (seen.has(p)) break; seen.add(p); if (!p.visible) { p.visible = true; undo.push(() => { p.visible = false; }); } }
+    for (const o of part) { if (o.frustumCulled && !o.isCopies) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); } if (o.isInstancedMesh && !o.count) { o.count = 1; undo.push(() => { o.count = 0; }); }
+      const g = o.geometry; if (g && g.isInstancedBufferGeometry && !g.instanceCount) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); } if (g && !g.drawRange.count) { g.drawRange.count = 3; undo.push(() => { g.drawRange.count = 0; }); } }
+    for (const r of extra) scene.add(r); WARM.on = true;
+    try { draw(); } catch (e) { console.warn('warming up:', e); } finally { WARM.on = false; for (const r of extra) scene.remove(r); for (const f of undo.reverse()) f(); for (const [o, m] of layers) o.layers.mask = m; }
+    await breathe();
+  }
 }
 
 // three.js draws every solid thing into the shadow maps with one material that it changes from thing to thing, and which shader that asks for then

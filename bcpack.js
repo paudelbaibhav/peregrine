@@ -139,6 +139,12 @@ export function encodeBC3(rgba, w, h, a = 3) {
   });
   return out;
 }
+// colour alone, half the size of BC3 -> BC1
+export function encodeBC1(rgba, w, h) {
+  const out = new Uint8Array(Math.max(1, Math.ceil(w / 4)) * Math.max(1, Math.ceil(h / 4)) * 8);
+  blocks(w, h, (bx, by, k) => { gather(rgba, w, h, bx, by, (i, p) => { px[i * 3] = rgba[p]; px[i * 3 + 1] = rgba[p + 1]; px[i * 3 + 2] = rgba[p + 2]; }); colourBlock(out, k * 8); });
+  return out;
+}
 // two channels (default red, green) -> BC5
 export function encodeBC5(rgba, w, h, c0 = 0, c1 = 1) {
   const out = new Uint8Array(Math.max(1, Math.ceil(w / 4)) * Math.max(1, Math.ceil(h / 4)) * 16);
@@ -157,6 +163,17 @@ export function halve(rgba, w, h) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const x0 = Math.min(w - 1, 2 * x), x1 = Math.min(w - 1, 2 * x + 1), y0 = Math.min(h - 1, 2 * y), y1 = Math.min(h - 1, 2 * y + 1);
     for (let c = 0; c < 4; c++) out[(y * W + x) * 4 + c] = (rgba[(y0 * w + x0) * 4 + c] + rgba[(y0 * w + x1) * 4 + c] + rgba[(y1 * w + x0) * 4 + c] + rgba[(y1 * w + x1) * 4 + c] + 2) >> 2;
+  }
+  return { data: out, width: W, height: H };
+}
+
+// the same for colours as a screen shows them (sRGB): averaged as light, the way a graphics card does it
+const LIN = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }), SRGB = new Uint8Array(4097).map((_, i) => { const c = i / 4096; return Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)); });
+export function halveLight(rgba, w, h) {
+  const W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), out = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const x0 = Math.min(w - 1, 2 * x), x1 = Math.min(w - 1, 2 * x + 1), y0 = Math.min(h - 1, 2 * y), y1 = Math.min(h - 1, 2 * y + 1), a = (y0 * w + x0) * 4, b = (y0 * w + x1) * 4, c = (y1 * w + x0) * 4, d = (y1 * w + x1) * 4, o = (y * W + x) * 4;
+    for (let k = 0; k < 3; k++) out[o + k] = SRGB[Math.round((LIN[rgba[a + k]] + LIN[rgba[b + k]] + LIN[rgba[c + k]] + LIN[rgba[d + k]]) * 1024)]; out[o + 3] = (rgba[a + 3] + rgba[b + 3] + rgba[c + 3] + rgba[d + 3] + 2) >> 2;
   }
   return { data: out, width: W, height: H };
 }

@@ -8,6 +8,7 @@
 // In both, the sky dome is dimmed to the sky light's strength, so a reflected sky is as bright as the sky light that
 // lights everything else (light.js LOOK.skyLight).
 // The rest of the world uses the height-map reflections in worldlight.js.
+import { breathe } from './engine/breath.js';
 import * as THREE from 'three';
 import { wlUniforms } from './worldlight.js';
 import { createCarWorld } from './carworld.js';
@@ -133,7 +134,6 @@ export function createReflections({ renderer, scene, light, track, base }) {
     waterCam = new THREE.CubeCamera(0.3, 5000, waterRT);
     waterCam.position.copy(at); scene.add(waterCam);
     ownEnv(material, blurred(waterRT), { WL_NO_SSAO: '' });
-    captureWater();
   }
   // coming back to the river: its picture taken anew from REFLECT.waterFrom m away, one side a frame, as light as the car's
   let ready = true, side = 6;
@@ -160,5 +160,13 @@ export function createReflections({ renderer, scene, light, track, base }) {
     if (before) before(waterAt);
     captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => { waterCam.update(renderer, scene); blurred(waterRT); });
   }
-  return { attachCar, updateCar, studio, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setPieces(list) { pieces = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
+  // the same at the start, one side at a time, so that the page goes on in between (engine/breath.js)
+  async function firstWater() {
+    if (!waterCam) return; scene.updateMatrixWorld(); if (light.sky) light.sky.position.copy(waterAt), light.sky.updateMatrixWorld();
+    if (waterCam.coordinateSystem !== renderer.coordinateSystem) { waterCam.coordinateSystem = renderer.coordinateSystem; waterCam.updateCoordinateSystem(); } waterCam.updateMatrixWorld();
+    const water = waterMat ? scene.children.filter(isWater) : [];
+    for (let k = 0; k < 6; k++) { captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(waterRT, k); renderer.render(scene, waterCam.children[k]); renderer.setRenderTarget(prev); }); await breathe(); }
+    blurred(waterRT);
+  }
+  return { attachCar, firstWater, updateCar, studio, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setPieces(list) { pieces = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
 }

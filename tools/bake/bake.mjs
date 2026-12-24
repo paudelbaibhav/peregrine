@@ -14,7 +14,7 @@ if (!set) {      // every set at the same time, each in a process of its own
 }
 const level = { full: 'medium', low: 'low', lite: 'lite' }[set], t0 = Date.now();
 const { setup } = await import('../measure/env.mjs'), { keepKnown } = await import('../../engine/known.js'), REC = (globalThis.PEREGRINE_BAKE = { core: {}, known: keepKnown() });
-setup({ query: `?adapt=off&fps=0&fx=off&sound=off&q=${level}&world=${world}`, w: 640, h: 360 }); const log = console.log; console.log = () => {};
+setup({ query: `?adapt=off&fps=0&sound=off&q=${level}&world=${world}`, w: 640, h: 360 }); const log = console.log; console.log = () => {};
 await import('../../main.js'); const g = globalThis.__g; for (let i = 0; i < 3000 && !g.model; i++) await new Promise((r) => setTimeout(r, 20)); console.log = log;
 const { SQUARES } = await import('../../engine/squares.js'), { orderOf } = await import('../../draworder.js'), S = SQUARES.size;
 
@@ -22,6 +22,8 @@ const { SQUARES } = await import('../../engine/squares.js'), { orderOf } = await
 const KIND = [[/^terrain$/, 'terrain'], [/^terrain-far$/, 'terrain-far'], [/^road-layer5$/, 'road-layer5'], [/^wall-layer5$/, 'wall-layer5'], [/^rockwall$/, 'rockwall'], [/^houses-near$/, 'houses-near'], [/^houses-far$/, 'houses-far'],
   [/^fill-windows-(far|mirror)$/, null], [/^fill-windows-/, 'fill-windows-near'], [/^fill-/, 'fill'], [/^start-line$/, 'start-line'], [/^water-river$/, 'water-river']];
 const kindOf = (n) => { for (const [re, k] of KIND) if (re.test(n)) return k; return null; };
+const { nearMaker } = await import('./near.mjs'), { FILL_TEX } = await import('../../fillmesh.js'), { EDGE_TEX } = await import('../../edgekitmat.js'), json = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f)));
+const near = set === 'full' ? nearMaker({ ROOT, S, meta: json('terrain/terrain.json'), HOUSE: json('houses/tex/layers.json').layers, FILL: FILL_TEX, EDGE: EDGE_TEX, pieces: REC.core['edges.pieces'] }) : null;      // (only the full pictures have a sharp set)
 const squares = new Map(); let seq = 0, pieces = 0;
 g.scene.updateMatrixWorld(true);
 for (const top of g.scene.children) top.traverse((m) => {
@@ -34,12 +36,12 @@ for (const top of g.scene.children) top.traverse((m) => {
   if (!G.boundingBox) G.computeBoundingBox(); if (!G.boundingSphere) G.computeBoundingSphere(); const B = G.boundingSphere, x = B.center.x, y = -B.center.z, b = G.boundingBox;
   let key = `${Math.floor(x / S)}_${Math.floor(y / S)}`; if (/^houses-far$/.test(m.name)) key = squares.lastHouse; if (/^houses-near$/.test(m.name)) squares.lastHouse = key;      // (a block's two versions come together)
   const data = {}; for (const k of ['solid', 'block']) if (m.userData[k] !== undefined) data[k] = m.userData[k];
-  if (!squares.has(key)) squares.set(key, []); pieces++;
+  if (near) near.add(kind, a, index); if (!squares.has(key)) squares.set(key, []); pieces++;
   squares.get(key).push({ kind, name: m.name, seq: seq++, a, i: index, ball: [B.center.x, B.center.y, B.center.z, B.radius], box: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], cast: m.castShadow, receive: m.receiveShadow, order: m.renderOrder || orderOf(m.name) || orderOf(top.name), visible: m.visible, culled: m.frustumCulled, data, bytes });
 });
 const dir = path.join(ROOT, 'baked', world), to = path.join(dir, set); fs.rmSync(to, { recursive: true, force: true }); fs.mkdirSync(to, { recursive: true });
 const list = []; let raw = 0, small = 0;
-for (const [key, meshes] of [...squares].sort()) { const [i, j] = key.split('_').map(Number), f = write({ meshes }, zip), r = meshes.reduce((n, m) => n + m.bytes, 0); fs.writeFileSync(path.join(to, key + '.bin'), f); list.push([i, j, f.length, r]); raw += r; small += f.length; }
+for (const [key, meshes] of [...squares].sort()) { const [i, j] = key.split('_').map(Number), f = write({ meshes, near: near ? near.of(key) : null }, zip), r = meshes.reduce((n, m) => n + m.bytes, 0); fs.writeFileSync(path.join(to, key + '.bin'), f); list.push([i, j, f.length, r]); raw += r; small += f.length; }
 fs.writeFileSync(path.join(to, 'index.json'), JSON.stringify({ made: fingerprint(ROOT, world), size: S, squares: list }) + '\n');
 
 // ---------------------------------------------------------------- what the whole world needs: the same for every set, so one of them writes it

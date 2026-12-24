@@ -51,7 +51,7 @@ function halfRGBA(rgba, size) {
 }
 // ---- the workers: one pool for the whole page (each set of textures used to start six of its own)
 const POOL = { jobs: [], workers: [], idle: [], wait: new Map(), id: 0 };
-export function work(job, transfer = []) {
+export function work(job, transfer = job.rgba ? [job.rgba.buffer] : []) {
   return new Promise((resolve, reject) => {
     job.id = POOL.id++; POOL.wait.set(job.id, { resolve, reject }); POOL.jobs.push([job, transfer]);
     const most = Math.max(1, Math.min(SCENE.pictures.workers, (navigator.hardwareConcurrency || 4) - SCENE.pictures.spare));      // (some threads stay free: the page itself, Windows and the player's other programs want one too)

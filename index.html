@@ -48,6 +48,7 @@
 </head>
 <body>
 <div id="loading"><div class="start"><h1>Peregrine</h1><p class="go" id="loadtext">Loading the game</p><div class="bar"><div id="loadbar"></div></div></div></div>
+<script>/* the start line as it looked last time (ui/startpic.js) */ try { const p = localStorage.getItem('peregrine.start'); if (p && p.startsWith('data:image/')) document.getElementById('loading').style.setProperty('--start', `url("${p}")`); } catch (e) { /* storage blocked */ }</script>
 <div id="replay"></div>
 <div id="hello"></div>
 <div id="menu"></div>

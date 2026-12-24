@@ -12,8 +12,9 @@
 import { makeGround } from './ground.js';
 import * as THREE from 'three';
 import { packedArrays } from './texarray.js';
-import { hillMesh, loadHills, HILLS_FILE } from './hills.js';
-import { inflateBrowser } from './pngread.js';
+import { library, LIB_GLSL } from './engine/library.js';
+import { hillMesh, HILLS_FILE } from './hills.js';
+import { openFile } from './engine/files.js';
 import { S as SCENE, PAINT_LITE } from './scenery.js';
 import { groundLite } from './litepaint.js';
 
@@ -66,7 +67,7 @@ export function groundMaterial(meta, tex) {
   const S = meta.splat;
   const uniforms = {
     pgSplatA: { value: tex.splatA }, pgSplatB: { value: tex.splatB },
-    pgAlb: { value: tex.alb }, pgNrm: { value: tex.nrm }, pgHao: { value: tex.hao },
+    ...(tex.at ? { ...tex.lib.uniforms, pgAt: { value: tex.at } } : { pgAlb: { value: tex.alb }, pgNrm: { value: tex.nrm } }),
     pgSplatRect: { value: new THREE.Vector4(S.minX - S.step / 2, S.minY - S.step / 2, S.nx * S.step, S.ny * S.step) },
     pgTile: { value: GROUNDS.map((g) => (OWN[g] || meta.grounds[g]).tile_m) },
     pgDebug: { value: +(new URLSearchParams(globalThis.location?.search || '').get('pgdebug') || 0) }, // 1: show which ground is where
@@ -85,7 +86,7 @@ export function groundMaterial(meta, tex) {
       .replace('#include <common>', lite ? '#include <common>' : `#include <common>
 varying vec3 vPgWorld; varying vec3 vPgUp; varying vec4 vPgHill;
 uniform sampler2D pgSplatA, pgSplatB;
-uniform highp sampler2DArray pgAlb, pgNrm, pgHao;
+${LIB_GLSL}uniform vec2 pgAt[${GROUNDS.length}];
 uniform vec4 pgSplatRect, pgLook;
 uniform vec2 pgAlt;
 uniform float pgDebug;
@@ -99,19 +100,20 @@ float pgNoise(vec2 p) {
 }
 // read a ground texture with no visible repeat: two copies at offsets chosen by a slow noise, blended. Further off, where
 // a tile is a few pixels and all its detail averages out to one flat colour, the same picture four times as large comes in
-vec4 pgRead(highp sampler2DArray t, vec2 uv, vec2 dx, vec2 dy, float layer, float k) {
+vec4 pgRead(int t, vec2 uv, vec2 dx, vec2 dy, float layer, float k) {
+  vec2 at = pgAt[int(layer + 0.5)];
   k = fract(k + pgNoise(uv * (layer == 7.0 ? 0.13 : 0.6) + layer * 17.0));   // changes every tile or two, so neighbours differ (rock's beds: far slower, or the change-overs draw rings)
   float l = k * 8.0, f = fract(l), ia = floor(l);
   vec2 oa = sin(vec2(3.0, 7.0) * ia), ob = sin(vec2(3.0, 7.0) * (ia + 1.0));
-  vec4 a = textureGrad(t, vec3(uv + oa, layer), dx, dy), b = textureGrad(t, vec3(uv + ob, layer), dx, dy), v = mix(a, b, smoothstep(0.2, 0.8, f));
-  return pgAway > 0.01 ? mix(v, textureGrad(t, vec3(uv * 0.23 + ob.yx, layer), dx * 0.23, dy * 0.23), pgAway * 0.6) : v;
+  vec4 a = lbGet(t, uv + oa, at, dx, dy), b = lbGet(t, uv + ob, at, dx, dy), v = mix(a, b, smoothstep(0.2, 0.8, f));
+  return pgAway > 0.01 ? mix(v, lbGet(t, uv * 0.23 + ob.yx, at, dx * 0.23, dy * 0.23), pgAway * 0.6) : v;
 }
 // one ground seen from one side: s, u = the two world directions its picture runs along. Adds colour, roughness, height, shade
 // and the way its bumps lean, in the world's own directions, by weight
 struct PgSum { vec4 a; vec2 h; vec3 n; };
 void pgSide(inout PgSum o, float layer, vec2 uv, vec3 s, vec3 u, float k, float w) {
-  vec2 dx = dFdx(uv), dy = dFdy(uv), n = pgRead(pgNrm, uv, dx, dy, layer, k).rg * 2.0 - 1.0;
-  o.a += w * pgRead(pgAlb, uv, dx, dy, layer, k); o.h += w * pgRead(pgHao, uv, dx, dy, layer, k).rg; o.n += w * (n.x * s + n.y * u);
+  vec2 dx = dFdx(uv), dy = dFdy(uv), n = pgRead(1, uv, dx, dy, layer, k).rg * 2.0 - 1.0;
+  o.a += w * pgRead(0, uv, dx, dy, layer, k); o.h += w * pgRead(2, uv, dx, dy, layer, k).rg; o.n += w * (n.x * s + n.y * u);
 }
 vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }`)
       .replace('#include <map_fragment>', `
@@ -224,7 +226,7 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize((viewMatrix * vec4(pgN, 0.0)).xyz);`);
   };
-  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-ground-lite' : 'peregrine-ground-6');
+  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-ground-lite' : 'peregrine-ground-7');
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -235,13 +237,14 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   let meta;
   try { const r = await fetch(dir + 'terrain.json'); if (!r.ok) return null; meta = await r.json(); } catch { return null; }
   const bin = async (f) => new Float32Array(await (await fetch(dir + f)).arrayBuffer());
-  const [near, far, hills] = await Promise.all([bin(meta.near.file), bin(meta.far.file), loadHills(dir + HILLS_FILE, meta.near, inflateBrowser).catch(() => null)]);
+  const [near, far, hills] = await Promise.all([bin(meta.near.file), bin(meta.far.file), openFile(dir + HILLS_FILE, 'hills', meta.near).then((q) => q.value, () => null)]);
   if (!hills) console.warn('terrain: no carved hills (terrain/hills.png)');
   const tl = new THREE.TextureLoader();
   const splat = (f) => tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = SCENE.pictures.sharp; return t; });
+  const shelf = async () => { const lib = library(renderer), at = lib.take(GROUNDS.map((g) => ['albedo', 'normal'].map((k) => (OWN[g] ? './terrain/' + OWN[g][k]  : dir + meta.grounds[g][k])).concat((OWN[g] || meta.grounds[g]).tile_m))); return { lib, at }; };
   // the five grounds at 2048, compressed on the graphics card (texarray.js), as the houses
   const [splatA, splatB, tex] = await Promise.all([splat(meta.splat.files[0]), splat(meta.splat.files[1]),
-    packedArrays(GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].albedo : dir + meta.grounds[g].albedo)), GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].normal : dir + meta.grounds[g].normal)), texSize, renderer, 'ground', false, { hao: !PAINT_LITE, skip: PAINT_LITE ? [6] : [] })]);
+    PAINT_LITE ? packedArrays(GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].albedo : dir + meta.grounds[g].albedo)), GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].normal : dir + meta.grounds[g].normal)), texSize, renderer, 'ground', false, { hao: !PAINT_LITE, skip: PAINT_LITE ? [6] : [] }) : shelf()]);
   { const hs = []; for (let k = 0; k < near.length; k += 97) if (Number.isFinite(near[k])) hs.push(near[k]); hs.sort((a, b) => a - b);
     meta.altLow = hs[Math.floor(hs.length * 0.08)]; meta.altHigh = hs[Math.floor(hs.length * 0.97)]; }
   const material = groundMaterial(meta, { splatA, splatB, ...tex });

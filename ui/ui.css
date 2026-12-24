@@ -9,7 +9,7 @@ canvas { display: block; }
 #details { display: none; position: fixed; left: 18px; bottom: 16px; font-size: 13px; line-height: 1.55; white-space: pre-line; color: var(--soft); text-shadow: 0 1px 3px #000a; font-variant-numeric: tabular-nums; pointer-events: none; }
 
 /* loading and start */
-#loading { position: fixed; inset: 0; z-index: 3; background: linear-gradient(180deg, #31475a 0%, #6f8794 52%, #c9a677 78%, #6b5238 100%); }
+#loading { position: fixed; inset: 0; z-index: 3; background: linear-gradient(180deg, rgba(12,16,22,.12) 40%, rgba(12,16,22,.72) 100%), var(--start, url('./start.webp')) center / cover no-repeat, #2a2f38; }
 #loading .failed { position: absolute; left: 7vw; bottom: 14vh; max-width: 620px; font-size: 18px; line-height: 1.6; }
 .start { position: absolute; left: 7vw; bottom: 11vh; text-shadow: 0 1px 14px rgba(0,0,0,.45); }
 .start h1 { margin: 0 0 10px -3px; font-size: 84px; line-height: 1; font-weight: 700; letter-spacing: -.035em; }

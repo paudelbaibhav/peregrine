@@ -23,6 +23,7 @@
 // and up to 7 MB for the graphics card in a single frame, and again on every frame that had worked out a new cell: 3 to 10 in a
 // row at each cell crossing, 20 to 60 ms each. Now a new split is made beside the one that shows, a slice a frame (SLICES), and
 // the two change places when it is whole; a new cell far off waits for the next split, since its trees are past their range still.
+import { breathe, due } from './engine/breath.js';
 import { CELL, cellTrees, cellRocks, cellPebbles } from './vegplace.js';
 import { S as SCENE } from './scenery.js';
 const T = SCENE.trees;            // (how far and how full, by quality level; the numbers below are Medium's and up)
@@ -240,5 +241,9 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
     return st;
   }
 
-  return { frame, stats: st, layers, cells: (name) => (layers[name] ? layers[name].cache : new Map()), get queue() { return queue; } };
+  // before the first frame: every cell round (x, y), nearest first, with a breath now and then so that the page never stands still (engine/breath.js)
+  async function first(x, y) {
+    plan(x, y); while (queue.length) { const q = queue.shift(), Ly = layers[q.name], k = q.i + ',' + q.j; if (!Ly.cache.has(k)) Ly.cache.set(k, Ly.make(q.i, q.j)); if (due()) { await breathe(); } }
+  }
+  return { frame, first, stats: st, layers, cells: (name) => (layers[name] ? layers[name].cache : new Map()), get queue() { return queue; } };
 }

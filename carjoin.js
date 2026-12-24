@@ -2,6 +2,7 @@
 // and door pull, and each was its own draw, up to five times a frame (1,119 of the frame's 1,500 draws were the car). Here,
 // once, as it loads: everything of one material that moves together (the body; each wheel; each brake) becomes one mesh.
 // Kept apart: see-through parts (three.js draws those far to near, piece by piece), and the parts others look for by name.
+import { breathe, due } from './engine/breath.js';
 import * as THREE from 'three';
 
 // main.js, post.js and carview.js move or read these nodes
@@ -11,7 +12,7 @@ const NAMED = /Exhaust|Windscreen/;                                    // main.j
 // the names from the part a mesh moves with down to the mesh itself: 'Sabre_Bumper_Front/Sabre_Grille/Sabre_Grille_1'
 export const pathOf = (o, home) => { const n = []; for (let q = o; q && q !== home; q = q.parent) n.unshift(q.name); return n.join('/'); };
 
-export function joinCar(model) {
+export async function joinCar(model) {
   model.updateMatrixWorld(true);
   const groups = new Map();
   model.traverse((o) => {
@@ -21,7 +22,7 @@ export function joinCar(model) {
   });
   let before = 0, after = 0;
   for (const { home, material, list } of groups.values()) {
-    before += list.length; after++; if (list.length < 2) continue;
+    before += list.length; after++; if (list.length < 2) continue; if (due()) await breathe();
     const useUv = Object.values(material).some((v) => v && v.isTexture);                    // (no texture: the picture coordinates aren't needed)
     let nv = 0, ni = 0; for (const o of list) { nv += o.geometry.attributes.position.count; ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; }
     const P = new Float32Array(3 * nv), N = new Float32Array(3 * nv), T = useUv ? new Float32Array(2 * nv) : null, I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);

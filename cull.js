@@ -50,6 +50,11 @@ export function watchShadows(renderer) {
     try { return was.apply(this, a); } finally { NOW.shadow = false; for (const o of OUT) o.visible = false; }
   };
 }
+// a set of copies with none in view was still set up like any other draw, 50 to 65 times a frame, and then drew nothing: left out before that
+export function skipEmpty(renderer) {
+  const draw = renderer.renderBufferDirect;
+  renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) { if (object.isInstancedMesh ? object.count === 0 : geometry.isInstancedBufferGeometry && geometry.instanceCount === 0) return; draw.call(this, camera, scene, geometry, material, object, group); };
+}
 // draws with `thing` left out of the picture, while it still throws its shadow (the car, seen from its own bumper)
 const OUT = new Set();
 export function without(thing, draw) { if (!thing || !thing.visible) return draw(); OUT.add(thing); thing.visible = false; try { return draw(); } finally { OUT.delete(thing); thing.visible = true; } }

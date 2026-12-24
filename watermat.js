@@ -19,6 +19,7 @@
 // The waterfall's sheet, its veil and the curtain off the bridge: a second material (fallMaterial below), white water
 // moved by its time of flight.
 // Ripple maps: three.js' example water normals (MIT licence), water/normal_a.webp and normal_b.webp.
+import { openBytes } from './engine/shapes.js';
 import * as THREE from 'three';
 import { S as SCENE, DIRECT } from './scenery.js';
 import { SOLID_FIRST } from './direct.js';
@@ -307,7 +308,7 @@ export async function loadWater({ scene, track, heightAt, renderer = null, still
   // the baked current between the falls and the pond (riverflow.js); without it, or without a graphics card that can
   // draw into such pictures, the river flows by waterway.js alone
   let data = null, foam = null;
-  if (renderer && renderer.extensions.has('EXT_color_buffer_float')) try { const r = await fetch(RIVER_FILE); if (r.ok) data = readRiver(await r.arrayBuffer()); } catch { data = null; }
+  if (renderer && renderer.extensions.has('EXT_color_buffer_float')) try { data = readRiver(await openBytes(RIVER_FILE)); } catch { data = null; }
   if (!data) console.warn('the river: no baked current (water/river.bin) or no float pictures; it flows by waterway.js alone');
   if (data && !SCENE.light.kind.startsWith('lite')) foam = createRiverFoam({ renderer, way: wayOf(track), data, pattern: tex[2] });
   const mat = waterMaterial(tex, foam);

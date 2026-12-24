@@ -4,7 +4,7 @@ const C = JSON.parse(fs.readFileSync(new URL('./gl_const.json', import.meta.url)
 const N = Object.fromEntries(Object.entries(C).map(([k, v]) => [v, k]));
 const BPP = (ifmt) => { const n = N[ifmt] || ''; return { RGBA8: 4, SRGB8_ALPHA8: 4, RGBA16F: 8, RGBA32F: 16, RG16F: 4, RG8: 2, R8: 1, R16F: 2, R32F: 4, RGB8: 3, SRGB8: 3, RGB16F: 6, R11F_G11F_B10F: 4, RGB10_A2: 4, RG32F: 8, RGBA32UI: 16, R32UI: 4,
   DEPTH_COMPONENT16: 2, DEPTH_COMPONENT24: 4, DEPTH_COMPONENT32F: 4, DEPTH24_STENCIL8: 4, DEPTH32F_STENCIL8: 8, RGBA: 4, RGB: 3 }[n] ?? 4; };
-const CBLOCK = { 0x83F1: 8, 0x83F0: 8, 0x83F3: 16, 0x83F2: 16, 0x8DBB: 8, 0x8DBD: 16, 0x8C4D: 8, 0x8C4F: 16, 0x8E8C: 16, 0x8E8D: 16 };
+const CBLOCK = { 0x83F1: 8, 0x83F0: 8, 0x83F3: 16, 0x83F2: 16, 0x8DBB: 8, 0x8DBD: 16, 0x8C4C: 8, 0x8C4D: 8, 0x8C4F: 16, 0x8E8C: 16, 0x8E8D: 16 };
 function preprocess(src) {
   src = src.replace(/\\\n/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   const def = new Map(), st = [], out = [];

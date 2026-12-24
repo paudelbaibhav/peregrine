@@ -8,7 +8,14 @@ import './specaa.js';            // specular anti-aliasing on every standard mat
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CAR, SPEC } from './car.js';     // which car and setup this is (cars/): ?car= ?setup=
 import { openMade, made, knownPlaces } from './engine/made.js';      // what is worked out ahead of time (tools/bake)
-import { createSquares } from './engine/squares.js';               // ... and the world in squares
+import { createNear } from './engine/near.js';                      // which pictures lie before the eye
+import { library } from './engine/library.js';                     // the picture shelf
+import { createCarShell } from './engine/carshell.js';            // the car's shape as one thing, for shadow, corner shade and mask
+import { steadyFarShadow } from './engine/shadows.js';            // the sun's far shadow map, every second frame
+import { breathe } from './engine/breath.js';                      // long work in pieces
+import { openModel } from './engine/shapes.js';                    // the big models, squeezed
+import { createSquares } from './engine/squares.js';
+import { keepStart, dropStart } from './ui/startpic.js';               // ... and the world in squares
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { WORLD } from './world.js';      // which world this is (worlds/): ?world=
 import { makeTrack, trackStep, placeOnGrid, resetCar, START_FINISH_AT } from './track.js';
@@ -16,7 +23,7 @@ import { cgHeightAt, isGhost, createWatch, stepWatch, CRASH } from './crash.js';
 import { clearShare, addCameraBlocker } from './camera.js';
 import { createCameras } from './cameras.js';
 import { makePose, capture, blend } from './drawpose.js';
-import { createPost, useAlphaToCoverage, seeThrough, POST, GRADES, setBlurMode } from './post.js';
+import { createPost, useAlphaToCoverage, seeThrough, SHELL_MASK_FRAG, POST, GRADES, setBlurMode } from './post.js';
 import { FEEL } from './camfeel.js';
 import { createLaps, setRun, stepLaps, startLaps, cancelLaps, holding, toFinish, revHeld, fmtLap, createWrongWay, stepWrongWay } from './laps.js';
 import { makeRuns, medalOf } from './runs.js';
@@ -41,7 +48,7 @@ import { wayOf } from './water.js';
 import { waterRocks } from './waterway.js';
 import { mountainRocks, createRollers } from './mountain.js';
 import { loadRockWalls } from './rockwall.js';
-import { loadEdgeTextures, EK_GLSL } from './edgekitmat.js';
+import { loadEdgeTextures, kitUniforms, EK_GLSL } from './edgekitmat.js';
 import { loadBridge } from './waterbridge.js';
 import { createWaterFx, stepWaterFx } from './waterfx.js';
 import { createWind, updateWind, windAt } from './wind.js';
@@ -78,13 +85,13 @@ import { step as levelStep } from './device.js';
 import { notice } from './ui/notice.js';
 import { createBench, placeAt } from './bench.js';
 import { createRecorder, watchSending, showReport, reportText, cleanChip, slowChip } from './recorder.js';
-import { everythingOnce, steadyShadows } from './warmup.js';
+import { everythingOnce, bitByBit, steadyShadows } from './warmup.js';
 import { setDrawOrder } from './draworder.js';
 import { joinCar } from './carjoin.js';
 import { loadDriver } from './driverseat.js';
 import { createCarView } from './carview.js';
 import { press as pressSwitch, HELD, SAYS } from './carlive.js';
-import { splitMesh, watchShadows, meshCopies, nearShadow, without } from './cull.js';
+import { splitMesh, watchShadows, skipEmpty, meshCopies, nearShadow, without } from './cull.js';
 import { createSound } from './sound/sound.js';
 import { loadStep } from './ui/loading.js';
 import { createSettings } from './ui/settings.js';
@@ -138,10 +145,10 @@ if (clouds && SHOT) clouds.still(true);     // snapshots: the clouds stand still
 
 loadStep('land');
 // ---------- track v1 in grey (track.js = the shape and the physics of the ground, trackmesh.js = its grey geometry) ----------
-const track = makeTrack();
+const track = makeTrack(); track.madeAhead = true;
 // layer 3: the land made in Blender (terrain/, from the Peregrine Terrain add-on); ?terrain=grey shows the old grey hills
 const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain(WORLD.files.land, { renderer, still: squares });
-const world = squares ? { parts: [] } : buildTrackMesh(track, { land: !baked });          // (the grey hills only where they show)
+await breathe(); const world = squares ? { parts: [] } : buildTrackMesh(track, { land: !baked });          // (the grey hills only where they show)
 if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 // step 3 of the whole-map plan: past the verge the car drives on the baked land itself (ground.js), not the road's lean
@@ -152,7 +159,7 @@ if (baked) track.ground = baked.ground;
 // past the edges (fill.js places them, fillmesh.js builds them); ?fill=off leaves them out. Planned now: no tree grows in them.
 const fillPlan = baked && params.get('fill') !== 'off' ? planFill(track) : null;
 if (baked) loadStep('hills');
-const farWorld = baked && WORLD.files.far && params.get('far') !== 'old' ? buildFarWorld({ meta: baked.meta, heightAt: baked.heightAt, BASE, ...await loadFarLand(WORLD.files.far, { renderer }) }) : null;
+await breathe(); const farWorld = baked && WORLD.files.far && params.get('far') !== 'old' ? buildFarWorld({ meta: baked.meta, heightAt: baked.heightAt, BASE, ...await loadFarLand(WORLD.files.far, { renderer }) }) : null;
 if (farWorld) scene.add(farWorld.group);
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
 // layer 6: the city's Newari houses (houses/, made in Blender), standing on the city's wall line; ?houses=off shows the old walls
@@ -161,13 +168,13 @@ const houses = baked && params.get('road') !== 'grey' && params.get('houses') !=
 if (houses) addCameraBlocker(houses.solid);       // the chase camera stops short of a house (camera.js)
 window.__houses = houses;
 // the water at the crossing (waterway.js): no tree or stone in the water, and the meadow round the pond kept open
-const way = wayOf(track);
+await breathe(); const way = wayOf(track);
 loadStep('trees');
 const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, camera, renderer, track, baked, known: knownPlaces(), pieces: fillPlan && fillPlan.pieces, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null;
   return (x, y) => (h && h(x, y)) || (f && f(x, y)) || way.wet(x, y, 2) || way.meadow(x, y); })() }) : null;
 window.__veg = veg;
 // tree trunks and big stones are solid for the car (solids.js: the same placement the trees and stones are drawn from)
-if (veg) { track.solids = makeSolids(veg.world, veg.seed); const p = track.points[0]; track.solids.ahead(p.x, p.y, 25); }
+await breathe(); if (veg) { track.solids = makeSolids(veg.world, veg.seed); const p = track.points[0]; track.solids.ahead(p.x, p.y, 25); }
 const greyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
 const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
 if (squares) scene.add(squares.use('start-line', { material: greyMat }));
@@ -204,7 +211,7 @@ const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKi
   water: params.get('water') !== 'grey' ? way.waterOver : null,
   extra: (rocks, height) => [...(params.get('water') !== 'grey' ? waterRocks(track, rocks, height, way) : []), ...mountainRocks(track, rocks, height)] }) : null;
 // Dec 21: the mountain road's rock walls (rockwall.js), and the landslide's rolling stones
-const rockWalls = ROAD5 && baked ? await loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, renderer, still: squares }) : null;
+const rockWalls = ROAD5 && baked ? await loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, kitUniforms, renderer, still: squares }) : null;
 window.__rockWalls = rockWalls;
 // on the climb after the river (mountain.js)
 // (Dec 21, his call: no rolling boulders; ?rollers=on brings them back)
@@ -225,7 +232,7 @@ window.__water = water;
 const bridge = water && params.get('bridge') === 'on' ? await loadBridge({ scene, track }) : null;   // (Dec 21: gone, his call; ?bridge=on shows it)
 window.__bridge = bridge;
 // curve signboards before the turns (signs.js), just outside the walls: nothing the car can hit; ?signs=off hides them
-const signs = computeSigns(track);
+await breathe(); const signs = computeSigns(track);
 if (params.get('signs') !== 'off') scene.add(buildSignMeshes(THREE, signs, BASE));
 // a wide plain floor under everything, out to the horizon
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(120000, 120000), new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 1 }));
@@ -238,18 +245,18 @@ floor.rotation.x = -Math.PI / 2; floor.position.y = -60; scene.add(floor); // (b
 // slides). Only looks: the physics never reads any of it. ?fx=off leaves it all out.
 const FX = params.get('fx') !== 'off' && !SHOT;
 const wind = createWind();
-const parts = FX ? createParticles({ BASE }) : null;
+await breathe(); const parts = FX ? createParticles({ BASE }) : null;
 if (parts) scene.add(parts.bits);
-const marks = FX ? createMarks({ scene, BASE }) : null;
+await breathe(); const marks = FX ? createMarks({ scene, BASE }) : null;
 // the ghost of the best lap and the light at a short run's finish (ghostcar.js); what can be timed: runs.js
 const runs = makeRuns(WORLD, track.length), ghostCar = SHOT ? null : createGhostCar({ scene, track, spec: SPEC, base: BASE, url: CAR.look.ghost || null }), finish = SHOT ? null : createFinish({ scene, track, base: BASE, runs });
 const carFx = createCarFx(7), fxSig = makeSignals(), carLook = createCarLook();
-const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind, seed: 1, tables: fillPlan ? fruitTables(fillPlan.pieces) : [],
+await breathe(); const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind, seed: 1, tables: fillPlan ? fruitTables(fillPlan.pieces) : [],
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 3, grow: o.grow || 0.8,
     life: o.life || 4, col: o.color || [0.6, 0.54, 0.46], alpha: o.opacity ?? 0.5, drag: 0.6, wind: 1 }) : null }) : null;
 window.__fx = { parts, marks, carFx, fxSig, envfx, wind };
 // ambient life (ambient.js, Dec 21): a small plane now and then, dust devils, butterflies, sun glare; ?ambient=off hides it
-const ambient = SCENE.ambient && params.get('ambient') !== 'off' ? createAmbient({ scene, camera, track, heightAt, BASE, wind,
+await breathe(); const ambient = SCENE.ambient && params.get('ambient') !== 'off' ? createAmbient({ scene, camera, track, heightAt, BASE, wind,
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 1, grow: 0.9,
     life: o.life || 3, col: [0.62, 0.55, 0.45], alpha: o.opacity ?? 0.35, drag: 0.4, buoy: 0.1, wind: 1 }) : null,
   sunDir: () => light.state?.dir || [0.3, 0.8, 0.3], sun: light.sun }) : null;
@@ -259,9 +266,9 @@ const rollerPuff = parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y,
   grow: 1.1, life: 2.6, col: [0.58, 0.52, 0.44], alpha: 0.45, drag: 1.2, buoy: 0.05, wind: 1 }) : null;
 // the street props (steps 4-5 of the city plan): pots, baskets, crates, firewood and fences in the front yards break
 // when the car hits them (props.js, in the physics step); poles, cables, shop signs and washing (propsmat.js)
-const propPlan = houses && params.get('props') !== 'off' ? made('props.plan', () => placeProps(track, houses.plan, houses.kit)) : null;
+await breathe(); const propPlan = houses && params.get('props') !== 'off' ? made('props.plan', () => placeProps(track, houses.plan, houses.kit)) : null;
 if (propPlan) { track.props = makePropHits(propPlan.items); track.posts = propPlan.poles.map((p) => ({ x: p.x, y: p.y, r: 0.12 })); }   // (posts: the poles, for the camera)
-const props = propPlan ? createProps({ scene, houses, placed: propPlan, hits: track.props, BASE,
+await breathe(); const props = propPlan ? createProps({ scene, houses, placed: propPlan, hits: track.props, BASE,
   spawnDust: parts ? (it, ev) => { for (let k = 0; k < 3; k++) parts.spawn({ layer: 0, tex: 1, x: it.x, y: it.y, z: it.z + 0.3, vx: ev.vx * 0.3, vy: ev.vy * 0.3, vz: 0.6,
     size: 1.0 + Math.random(), grow: 0.9, life: 2.5 + Math.random(), col: it.kind.startsWith('pot') ? [0.72, 0.52, 0.4] : [0.55, 0.5, 0.42], alpha: 0.45, drag: 0.8, wind: 1 }); } : null }) : null;
 // the road's surface height under a point (marks lie on it, stones bounce on it)
@@ -284,12 +291,22 @@ loadStep('light');
 const POLISH = baked && params.get('light') !== 'base';
 // big still things in tiles, so each view skips what it can't see (cull.js); ?cull=off draws them whole
 // the world's squares round the car: everything within reach stands before the first picture
-if (squares) { const at = track.points[0]; await squares.first(at.x, at.y); squares.put(Infinity); }
-watchShadows(renderer);
+if (squares) { const at = track.points[0]; await squares.first(at.x, at.y); while (squares.put(4e6)) await breathe(); squares.put(4e6); squares.added = steadyShadows; }
+const shelf = SCENE.paint === 'lite' ? null : library(renderer); if (shelf) { await shelf.ready(); while (shelf.flush(24e6)) await new Promise((r) => setTimeout(r)); }
+const near = shelf && squares ? createNear({ lib: shelf, squares, size: squares.size }) : null;
+// every frame: what the world needs where the camera is and will be (engine/)
+const eye = { x: NaN, y: 0, vx: 0, vy: 0 }, tall = new THREE.Vector2();
+function stream(dt) {
+  const x = camera.position.x, y = -camera.position.z; if (squares) squares.step(x, y); if (!shelf) return;
+  if (dt > 0 && dt < 0.2 && Math.abs(x - eye.x) < 120 * dt) { const k = Math.min(1, dt * 4); eye.vx += ((x - eye.x) / dt - eye.vx) * k; eye.vy += ((y - eye.y) / dt - eye.vy) * k; } else eye.vx = eye.vy = 0; eye.x = x; eye.y = y;
+  if (near) near.update(dt, x, y, eye.vx, eye.vy, renderer.getDrawingBufferSize(tall).y * (POST_ON ? POST.res : 1), Math.tan(camera.fov * Math.PI / 360)); shelf.flush();
+}
+watchShadows(renderer); skipEmpty(renderer);
+const farShade = SHOT || params.get('steady') === 'off' ? null : steadyFarShadow({ renderer, sun: light.sun, size: LOOK.shadow.mapSize, plain: SCENE.light.kind === 'lite' });
 if (params.get('cull') !== 'off') {
   const TILE = { terrain: SCENE.land.tile, 'terrain-far': SCENE.land.farTile, 'road-layer5': SCENE.land.roadTile, 'wall-layer5': SCENE.land.roadTile, rockwall: SCENE.land.roadTile, rim: 9000 };
   if (SCENE.light.kind !== 'full') pack(scene);
-  for (const o of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (TILE[o.name] && o.isMesh) for (const t of splitMesh(o, TILE[o.name])) t.frustumCulled = true;
+  for (const o of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (TILE[o.name] && o.isMesh && (await breathe(), true)) for (const t of splitMesh(o, TILE[o.name])) t.frustumCulled = true;
   if (SCENE.houses.tile) for (const o of scene.children.filter((o) => /^fill-(?!windows)/.test(o.name) && o.isMesh)) splitMesh(o, SCENE.houses.tile);
   const posts = scene.children.find((o) => o.name === 'wall-posts'); if (posts) meshCopies(posts, { scene, camera });
 }
@@ -318,7 +335,7 @@ if (POLISH) {
   return buildWorldMap({ bounds: B, BASE, heightAt: baked.heightAt, road: track.points,
     blocks: houses ? blocksFromHouses(houses.plan, houses.kit, BASE) : [],
     crowns: veg ? crownsFromTrees(trees, veg.world.variants) : [], ground: veg ? veg.world.ground : null }); });
-  worldLight = createWorldLight({ renderer, light, map });
+  await breathe(); worldLight = createWorldLight({ renderer, light, map }); await breathe();
   if (ambient) ambient.over = (x, y, z) => shadeAt(map, x, y, z - BASE);          // (no sun flare through houses and trees)
   if (QP.ssao || SCENE.light.kind === 'full') {
   ssao = createSSAO(renderer);
@@ -328,15 +345,14 @@ if (POLISH) {
   }
   if (water && !QP.carRef) water.material.defines.WL_GLOSS = '';          // (Lite: the river and the car mirror the sky alone, litelight.js)
   if (QP.carRef) {
-  reflections = createReflections({ renderer, scene, light, track, base: BASE });
+  await breathe(); reflections = createReflections({ renderer, scene, light, track, base: BASE });
   reflections.setSkip(scene.children.filter((o) => /^tree-grass|^water-spray|^fx-|^envfx-/.test(o.name)));
   // the car's reflection: trees as flat cards, no undergrowth, the far land only where it shows (reflect.js)
   const named = (re) => scene.children.filter((o) => re.test(o.name)), fl = farWorld ? farWorld.group.children : [], range = fl.find((o) => o.name === 'himalaya');
   reflections.setCheap({ hide: named(/^tree-(?!rock|grass).*-((trunk|leaves)(-mid|-low)?|card)$|^tree-rock.*pebbles$|^plants-|^fill-windows-(?!mirror)/), show: named(/^tree-.*-mirror$|^fill-windows-mirror$/), far: fl.filter((o) => o !== range), range, ahead: range ? range.userData.az : null });
-  if (water) {   // the river's reflection, captured at the middle of the crossing (trees there loaded first)
+  if (water) {   // the river's reflection, captured at the middle of the crossing; with its trees when the car comes near (reflect.js updateWater)
     const ford = track.points.filter((p) => p.ford), mid = ford[Math.floor(ford.length / 2)] || track.points[0];
-    if (veg) veg.update(mid.x, mid.y, true);
-    reflections.attachWater(water.material, new THREE.Vector3(mid.x, mid.h - BASE + 1.2, -mid.y));
+    await breathe(); reflections.attachWater(water.material, new THREE.Vector3(mid.x, mid.h - BASE + 1.2, -mid.y)); await reflections.firstWater();
   }
   }
   console.log(`polish lighting: world map ${map.nx} x ${map.ny}, ready in ${Math.round(performance.now() - t0)} ms`);
@@ -344,7 +360,7 @@ if (POLISH) {
 if (params.get('ldebug')) hazeUniformsDebug(+params.get('ldebug'));
 window.__worldLight = worldLight; window.__ssao = ssao; window.__reflections = reflections;
 // ---------- polish, post-processing (post.js): bloom, sun glare, motion blur, AgX, colour grade, vignette, grain ----------
-const post = POST_ON ? createPost(renderer, { light }) : null;
+await breathe(); const post = POST_ON ? createPost(renderer, { light }) : null; await breathe();
 if (post && parts) post.setParticles(parts);
 if (!QP.shafts) POST.shafts.on = false;
 if (params.get('grade') != null) POST.grade = Math.max(0, Math.min(GRADES.length - 1, +params.get('grade')));
@@ -376,6 +392,7 @@ let padNow = pad.read(), details = !!kept.details, shaking = kept.shaking !== fa
 let bench = null;     // made below, before the first frame (bench.js)
 let sound = null;     // made below, once the car stands on the track (sound/sound.js)
 let menu = null;      // made below (ui/menu.js): the pause menu and the map
+let startPic = 0;      // frames until the start is kept as the next start's loading picture (ui/startpic.js)
 let ready = false;    // the loading text is gone: from now on the car listens
 let miniMap = null;   // made below, once the track is drawn (minimap.js)
 let washFor = 0;      // seconds the washer still sprays (the menu's row)
@@ -488,7 +505,7 @@ function setPass(pass) {           // '' normal, 'nosun' the sun switched off, '
 }
 if (params.get('pass')) setPass(params.get('pass'));
 window.__setPass = setPass;
-let model = null, body = null, coverFor = 0;
+let model = null, body = null, coverFor = 0, shell = null, worldHere, allHere; const allThere = new Promise((yes) => { allHere = yes; }), worldThere = new Promise((yes) => { worldHere = yes; });
 const carView = createCarView({ car, spec: SPEC, track, light, reflections, params, camera });
 { const C = carView.cabin; C.wiper = kept.wiper || 0; C.fog = !!kept.fog; C.dome = !!kept.dome; C.down = !!kept.windows; C.wound = C.down ? 1 : 0; }      // the switches that are settings, as they were left
 const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
@@ -496,39 +513,43 @@ const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 const driverComes = loadDriver({ dir: CAR.look.driver, renderer, params });         // the person at the wheel (driverseat.js), or null
 loadStep('car');
 // what a crash bends and breaks (cardamage.js), and what is behind the skin then; ?damage=off: the car stays whole
-const hurts = !!CAR.damage && !VIEW && params.get('damage') !== 'off', innerComes = hurts && CAR.damage.inner ? new GLTFLoader().loadAsync(CAR.damage.inner).then((g) => g.scene, (e) => { console.warn('no inner parts', e); return null; }) : null; let damage = null;
-new GLTFLoader().load(CAR_MODEL, async (gltf) => {
-  const seat = await driverComes, inner = await innerComes, other = ghostCar && await ghostCar.ready; if (other && post) post.attachGhost(other);
-  model = gltf.scene;
+const hurts = !!CAR.damage && !VIEW && params.get('damage') !== 'off', innerComes = hurts && CAR.damage.inner ? openModel(new GLTFLoader(), CAR.damage.inner).then((g) => g.scene, (e) => { console.warn('no inner parts', e); return null; }) : null; let damage = null;
+const carComes = openModel(new GLTFLoader(), CAR_MODEL); carComes.then(async (gltf) => {
+  await allThere; const seat = await driverComes, inner = await innerComes, other = ghostCar && await ghostCar.ready; if (other && post) post.attachGhost(other);
+  const root = gltf.scene;      // (it becomes `model` when it is whole: the frames that run meanwhile know nothing of it)
   // drawn solid without blending: the same shader then serves the ghost after R as well (half the car's shaders were copies for it)
-  model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.transparent) m.blending = THREE.NoBlending; });
+  root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.transparent) m.blending = THREE.NoBlending; });
   // the body throws its shadow with both its sides: with the far ones alone (three.js' way) light leaked onto the bumper's slats and edges from within
-  model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (/Paint|BlackPlastic|GlossBlack|Carpet/.test(o.material.name)) o.material.shadowSide = THREE.DoubleSide; } });
-  joinCar(model);                    // 222 pieces -> about 60 (carjoin.js)
-  if (hurts) damage = createCarDamage({ car, spec: SPEC, list: CAR.damage, model, inner, scene, track, state: trackState, base: BASE, edge: QP.dents, spawn: (p) => { if (FX) parts.spawn(p); } });
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (/Paint|BlackPlastic|GlossBlack|Carpet/.test(o.material.name)) o.material.shadowSide = THREE.DoubleSide; } });
+  await joinCar(root); await breathe();                    // 222 pieces -> about 60 (carjoin.js)
+  if (hurts) damage = await createCarDamage({ car, spec: SPEC, list: CAR.damage, model: root, inner, scene, track, state: trackState, base: BASE, edge: QP.dents, spawn: (p) => { if (FX) parts.spawn(p); } });
   if (damage && tape) damage.noted = (kind, more) => tape.note(kind, more);
+  await breathe(); model = root;
+  for (const tag of ['FL', 'FR', 'RL', 'RR']) {
+    wheels[tag] = { steer: model.getObjectByName(`Wheel_${tag}_Steer`), spin: model.getObjectByName(`Wheel_${tag}_Spin`) };
+  }
+  body = model.getObjectByName('Car_Body');
   if (seat) { seat.material.blending = seat.shade.material.blending = THREE.NoBlending; model.getObjectByName('Car_Body').add(seat.root); Object.assign(carView.hands, { move: seat.move, mirror: seat.mirror }); }
   oneGo(model); model.traverse((o) => { if (o.isMesh) nearShadow(o); });
   if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
   if (!reflections) model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) m.defines.WL_GLOSS = ''; });
   if (SCENE.car.shadow === 'body') model.traverse((o) => { if (!o.isMesh || !o.castShadow) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 0.2) o.castShadow = false; });      // (Lite: what is smaller than a hand's span throws no shadow of its own)
-  carView.attach(model);             // what moves and glows in it: wheel, lever, pedals, meters, lamps, mirrors (carview.js)
+  await breathe(); carView.attach(model); await breathe();             // what moves and glows in it: wheel, lever, pedals, meters, lamps, mirrors (carview.js)
   if (post) post.attachCar(model);   // the car mask: motion blur keeps the car sharp
   if (seat) { seat.shade.layers.disable(5); if (ssao) ssao.addSkip([seat.shade]); }   // (it only throws a shadow)
   if (ssao) { const glass = []; model.traverse((o) => { if (seeThrough(o)) glass.push(o); }); ssao.addSkip(glass); }   // (the corner shading looks through it too)
   if (damage) { if (ssao) ssao.addSkip(damage.plain); if (reflections) reflections.setPieces(damage.plain); }      // (nor does it need the wreck's loose parts and insides; and the car's paint shows the world, not its own pieces on the road)
   if (FX) carLook.attach(model);      // the patch under the car, flat tyre bottoms, dirt, wet, brake glow
   if (['ground', 'road', 'houses'].includes(params.get('pass'))) model.traverse((o) => { if (o.isMesh) o.material = groundMask.off; });
-  body = model.getObjectByName('Car_Body');
+  await breathe();
+  if (params.get('shell') !== 'off' && !params.get('pass')) { shell = createCarShell({ renderer, model, skip: ssao ? ssao.skip : [], wheelOf: post ? post.wheelOf : undefined, maskFrag: SHELL_MASK_FRAG, shadow: light.sun.shadow }); if (shell && ssao) ssao.setShell(shell); }
+  await breathe();
   if (room) model.traverse((o) => { if (o.isMesh && /_Paint$/.test(o.material.name)) room.uniforms.uPaint.value.copy(o.material.color); });
-  for (const tag of ['FL', 'FR', 'RL', 'RR']) {
-    wheels[tag] = { steer: model.getObjectByName(`Wheel_${tag}_Steer`), spin: model.getObjectByName(`Wheel_${tag}_Spin`) };
-  }
   // its shaders are built before it shows, and the first frames (which build the rest) stay behind the loading text
   const show = () => { if (!VIEW || VIEW.carS != null) scene.add(model); coverFor = SHOT && !params.has('warm') ? 3 : 5; };
-  const build = async () => { await compileFor(model); ghostLook(true); const p = compileFor(model); ghostLook(false); await p; };   // (solid, then as a ghost)
+  const build = async () => { await compileFor(model); ghostLook(true); const p = compileFor(model); ghostLook(false); await p; await worldThere; await breathe(); await firstDraws([model]); };   // (solid, then as a ghost)
   if (renderer.compileAsync) build().then(show, show); else show();
-}, undefined, (err) => {
+}, (err) => {
   console.error(err); Promise.reject(new Error(`Failed to fetch ${CAR_MODEL}`));      // (index.html tries again, and says so if it stays away)
 });
 
@@ -712,10 +733,13 @@ function warmFrame() {
   warming = false; if (QP.direct) renderer.setPixelRatio(was);
 }
 function drawFrame() {
+  if (!coverFor && !ready && !VIEW && !SHOT) return;      // (nothing to see yet: the loading picture is over it)
   if (coverFor > 3 && !warming) return warmFrame();
   const t = performance.now(), dt = SHOT ? 10 : Math.min(0.25, (t - lastDraw) / 1000); lastDraw = t;
   if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) shadeNow = worldLight.adapt(camera, dt) / WL.adaptEV;      // (how shaded it is here, 0 to 1: the automatic lights go by it)
+  if (!warming && !roadState) stream(dt);
   scene.updateMatrixWorld();                  // once for all the frame's views (scene.matrixWorldAutoUpdate is off)
+  if (shell) shell.step();
   if (post) post.jitter(camera);              // the temporal smoothing's sub-pixel shift, for the AO pass and the picture alike
   without(!orbit && !VIEW && !cams.carSeen ? model : null, () => {      // (from the bumper the car itself is not in the picture)
     if (ssao) { const om = scene.overrideMaterial; ssao.render(scene, camera); scene.overrideMaterial = om; }
@@ -730,8 +754,9 @@ function drawFrame() {
   const seat = !orbit && (cams.inside || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
   if (reflections && !roadState) { if ((orbit || seat || cams.carSeen || third) && (warming || drawn % SCENE.car.paint === 0)) reflections.updateCar(!seat || third, warming); reflections.updateWater(camera); }
   carView.drawMirrors(camera, seat, !third);
+  if (startPic > 0 && !--startPic) keepStart(renderer.domElement);
   if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); try { sessionStorage.removeItem('peregrine.load'); } catch (e) { /* storage blocked */ } if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving && backAt == null) hello.show();      // (not after another car or picture quality: you were driving already)
-    ready = true;
+    ready = true; if (backAt == null && !SHOT) startPic = 4; if (shelf) shelf.refining = true;      // (the rest of the pictures in full, now that the drive goes on)
     if (!SHOT) guard.driving();
     if (!SHOT && (recorder.before || START.fell)) showReport('Last time the game stopped by itself', `${!START.fell ? '' : START.fell.from === START.fell.to ? 'It was on its lightest setting already: close other programs and browser tabs before you drive. ' : `So it starts on ${levelName(START.fell.to)} now, which asks much less of this computer. `}Copy the report and send it: it says where and what was going on.`, recorder.before ? reportText(recorder.before) : `stopped while loading on ${START.fell.from}, ${CHIP}`,
       START.fell && START.fell.from !== START.fell.to ? [[`Go back to ${levelName(START.fell.from)}`, () => { guard.choose(START.pick === 'auto' ? START.fell.from : START.pick, START.chip); startAgain(); }]] : []); }
@@ -838,7 +863,7 @@ window.__fxCost = () => fxCost;
 
 // ---------- sound (sound/, SOUND_NOTES.md): the engine, the tyres, hits and the world, made while you drive; ?sound=off ----------
 const earDir = new THREE.Vector3(), NOTHING = [];
-sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: SPEC, track, state: trackState, way: track.river ? way : null, params, land: { pieces: fillPlan && fillPlan.pieces, houses, washing: propPlan && propPlan.washing, poles: propPlan && propPlan.poles, river: water && water.data }, note: (t) => { postNote.text = t; postNote.t = 2; },
+await breathe(); sound = SHOT || params.get('sound') === 'off' ? null : createSound({ car, spec: SPEC, track, state: trackState, way: track.river ? way : null, params, land: { pieces: fillPlan && fillPlan.pieces, houses, washing: propPlan && propPlan.washing, poles: propPlan && propPlan.poles, river: water && water.data }, note: (t) => { postNote.text = t; postNote.t = 2; },
   world() {
     const p = camera.position, x = p.x, y = -p.z, z = p.y + BASE, w = windAt(wind, x, y, z), sim = envfx ? envfx.sim : {};
     camera.getWorldDirection(earDir);
@@ -859,7 +884,7 @@ let still = 0, wantQ = PICKED;                       // still: pictures left to 
 const cycle = (list, v, by) => list[(list.indexOf(v) + by + list.length) % list.length], onOff = (v) => (v ? 'On' : 'Off');
 const WIPERS = ['Off', 'Now and then', 'Slow', 'Fast'], flip = (name) => () => { pressSwitch(carView.cabin, name); };
 // Change car (ui/garage.js): car, setup and world; what is picked is kept, and the game loads again with it
-const toCamera = Math.atan2(-light.state.dir[2], light.state.dir[0]) + 50 * Math.PI / 180, room = SHOT ? null : createShowroom({ car: { long: SPEC.bodyHalf.length, wide: SPEC.bodyHalf.width, high: SPEC.height || 1.4 } });
+await breathe(); const toCamera = Math.atan2(-light.state.dir[2], light.state.dir[0]) + 50 * Math.PI / 180, room = SHOT ? null : createShowroom({ car: { long: SPEC.bodyHalf.length, wide: SPEC.bodyHalf.width, high: SPEC.height || 1.4 } });
 if (room) { const g = createCar(SPEC); placeOnGrid(track, g, START_FINISH_AT - (WORLD.garage ? WORLD.garage[0] : 0)); room.place(g.x, g.z - BASE, -g.y, toCamera); scene.add(room.mesh); }
 const setups = SHOT ? {} : await loadSetups(), garage = createGarage({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }, setups), known = {};
 // driving freely is the game; a time lap is picked on the map and ends in driving freely again (Dec 24: one open world, no choice before it)
@@ -868,14 +893,14 @@ function timeLap(id) { pickRun(id); menu.drive(); startRun(); }
 const figuresOf = (id) => { const s = (setups[CAR.id] || []).find((x) => x.id === id); return (known[id] ??= figures(s ? applySetup(CAR.stock, s.setup) : CAR.stock)); };
 function leaveGarage() {
   if (!garage.changed) return menu.drive();
-  if (garage.pick.world === WORLD.id) keepPlace();
+  dropStart(); if (garage.pick.world === WORLD.id) keepPlace();
   const q = new URLSearchParams(location.search); for (const k of ['car', 'setup', 'world']) q.delete(k); if (!keepPick(garage.pick)) for (const k of ['car', 'setup', 'world']) q.set(k, garage.pick[k]);
   const to = q.toString() ? '?' + q : ''; if (to === location.search) location.reload(); else location.search = to;
 }
 // the big map (ui/bigmap.js): a page of the menu with a picture of its own under it. One row for each time lap: its length, your best, its medals
 const bigMap = SHOT ? null : createBigMap({ points: track.points, names: WORLD.names, land: WORLD.files.map, places: runPlaces(runs, track.points, track.length) });
 const runRow = (r, i) => { const best = r.id === run.id ? laps.best : book.best(r.id); return { label: r.title, now: r.id === run.id, go: () => timeLap(r.id), place: { kind: 'lap', n: i + 1, km: r.line, best, won: medalOf(r, best), medals: r.medals } }; };
-menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, credits: $('credits').innerHTML, hot: bigMap ? { KeyM: 'map' } : {},
+await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, credits: $('credits').innerHTML, hot: bigMap ? { KeyM: 'map' } : {},
   titles: { pause: 'Paused', replays: 'Replay', settings: 'Settings', gameplay: 'Gameplay', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
   looks: { garage: (rows, at, foot) => { const here = garage.pick.car === CAR.id, f = here ? figuresOf(garage.pick.setup) : null;
     return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg` : '', foot: foot() }); },
@@ -1202,8 +1227,22 @@ if (bench && params.get('bench') === '1') { const go = () => (model ? setTimeout
 setDrawOrder(scene);                   // near and solid things first, what they hide after them (draworder.js)
 if (post || QP.direct) useAlphaToCoverage(scene);   // leaves, grass, signs: cut-out edges smoothed by the picture's MSAA
 // for the picture post.js draws into: a shader made for the bare screen has the tone mapping built in, and was never used
-async function compileFor(what) { const was = renderer.getRenderTarget(); if (post) renderer.setRenderTarget(post.hdr); const p = renderer.compileAsync(what, camera, scene); renderer.setRenderTarget(was); await p.catch(() => {}); }
+// (every thing's shapes and pictures go to the graphics card a few at a time, warmup.js)
+async function firstDraws(extra = []) {
+  if (SHOT && !params.has('warm')) return;
+  await bitByBit(scene, () => { scene.updateMatrixWorld(); const prev = renderer.getRenderTarget(); if (post) renderer.setRenderTarget(post.hdr); renderer.render(scene, camera); renderer.setRenderTarget(prev); }, { extra, stop: () => gone });
+}
+async function compileFor(what) {
+  const all = []; for (const o of what === scene ? scene.children.slice() : [what]) { const was = renderer.getRenderTarget(); if (post) renderer.setRenderTarget(post.hdr); all.push(renderer.compileAsync(o, camera, scene).catch(() => {})); renderer.setRenderTarget(was); await breathe(); }      // (one thing after another: the page goes on in between)
+  await Promise.all(all);
+}
+allHere(); if (veg) await veg.first(pose.x, pose.y);
 if (renderer.compileAsync) await compileFor(scene);
+if (near) {      // the pictures that lie round the start, in full (engine/near.js)
+  const spots = VIEW ? [[VIEW.cam.pos[0], -VIEW.cam.pos[2]]] : [0, 3, 6].map((d) => [pose.x - d * Math.cos(pose.yaw), pose.y - d * Math.sin(pose.yaw)]);
+  await shelf.open(...near.open(spots, renderer.getDrawingBufferSize(tall).y * (POST_ON ? POST.res : 1), Math.tan((VIEW ? VIEW.cam.fov : camera.fov) * Math.PI / 360)), async () => { await breathe(); await new Promise((r) => setTimeout(r, 4)); });
+}
+if (!VIEW) { steadyShadows(scene); await firstDraws(); } worldHere();
 requestAnimationFrame(frame);
 
 // for testing from the console / a headless browser

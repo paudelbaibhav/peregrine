@@ -22,10 +22,44 @@ const R = readKnown(K.packed()), again = full.map((_, c) => { const k = R.of('tr
 check('the places known ahead are the places found', JSON.stringify(again) === JSON.stringify(full)); check('a cell nobody looked at is worked out as ever', R.of('trees', 99, 99) === null && R.of('stones', 0, 0) === null);
 
 // ---- the files belong to this world as it is now
-for (const w of fs.existsSync('baked') ? fs.readdirSync('baked') : []) {
+for (const w of fs.existsSync('baked') ? fs.readdirSync('baked').filter((d) => d !== 'shapes') : []) {
   const now = fingerprint('.', w), sets = ['full', 'low', 'lite'], idx = sets.map((q) => JSON.parse(fs.readFileSync(`baked/${w}/${q}/index.json`)));
   check(`${w}: what is made ahead fits the game's files (else: node tools/bake/bake.mjs)`, idx.every((x) => x.made === now), idx.map((x) => x.made).join(', ') + ' against ' + now);
   check(`${w}: every square in the list is there, and no other`, idx.every((x, k) => { const have = fs.readdirSync(`baked/${w}/${sets[k]}`).filter((f) => f.endsWith('.bin')).sort().join(), want = x.squares.map(([i, j]) => `${i}_${j}.bin`).sort().join(); return have === want && x.squares.every(([i, j, n]) => fs.statSync(`baked/${w}/${sets[k]}/${i}_${j}.bin`).size === n); }));
+}
+
+// ---- the big models: the squeezed twins are the files as they are now, to the last bit
+if (fs.existsSync('baked/shapes')) {
+  const { whole } = await import('../engine/shapes.js'), H = JSON.parse(fs.readFileSync('baked/shapes/index.json')), bad = [];
+  for (const rel of Object.keys(H)) if (!Buffer.from(whole(read(await unzip(new Uint8Array(fs.readFileSync(`baked/shapes/${rel}.bin`)))))).equals(fs.readFileSync(rel))) bad.push(rel);
+  check('every squeezed model comes back as its file (else: node tools/bake/shapes.mjs)', !bad.length && Object.keys(H).length > 20, bad.join(' ') || `${Object.keys(H).length} files`);
+}
+
+// ---- the picture shelf: a fixed size, the few near ones sharp, the exact halves in the end
+globalThis.location ??= { search: '', href: 'http://localhost/' };
+{
+  const { createLibrary, SHELF } = await import('../engine/library.js'), { createNear, pack: marks, NEAR } = await import('../engine/near.js');
+  const sent = [], gl = new Proxy({}, { get: (_, k) => (k === 'compressedTexSubImage3D' ? (t, l, x, y, layer) => sent.push([l, layer]) : /^[A-Z_0-9]+$/.test(String(k)) ? 1 : () => ({})) }), props = new WeakMap();
+  const renderer = { getContext: () => gl, extensions: { has: () => true, get: () => ({}) }, capabilities: { getMaxAnisotropy: () => 16 }, initTexture() {}, properties: { get: (o) => props.get(o) || props.set(o, { __webglTexture: {} }).get(o) }, state: new Proxy({}, { get: () => () => {} }) };
+  const mips = (n) => { const L = []; for (let q = n; q >= 1; q >>= 1) L.push(new Uint8Array(Math.ceil(q / 4) ** 2 * 16)); return L; }, jobs = [];
+  const job = async (d) => { jobs.push(d); await new Promise((r) => setTimeout(r)); return d.what === 'whole' ? { mips: mips(2048), half: d.half ? mips(1024) : null } : { mips: mips(1024), half: d.half ? mips(1024) : null, exact: false, rough: !!d.tiny }; };
+  const G = globalThis, was = [G.OffscreenCanvas, G.createImageBitmap]; G.OffscreenCanvas = class {}; G.createImageBitmap = () => {};
+  const lib = createLibrary(renderer, { layers: 24, sharp: 5, job, key: async () => null }), at = lib.take(Array.from({ length: 20 }, (_, k) => [`./road/none${k}_albedo.webp`, `./road/none${k}_normal.webp`, 3])), rest = async () => { for (let i = 0; i < 400; i++) { lib.flush(Infinity); await new Promise((r) => setTimeout(r)); } };
+  await lib.ready(); while (lib.flush(Infinity)); check('the shelf starts with a small copy of every picture', lib.st.first === 20 && at.every((v, k) => v.x === k && v.y === -1) && !jobs.some((d) => d.what === 'whole'));
+  lib.want([3, 4, 5, 6, 7, 8, 9]); await rest(); const has = () => at.map((v, k) => [v.y, k]).filter(([y]) => y >= 0).map(([, k]) => k).join(); check('the nearest pictures get the sharp places, as many as there are', has() === '3,4,5,6,7', has());
+  lib.want([5, 6, 12, 13]); await rest(); const got = has().split(',').map(Number); check('new ones take the places of those no longer near', [5, 6, 12, 13].every((k) => got.includes(k)) && got.length === 5 && new Set(got.map((k) => at[k].y)).size === 5, has());
+  const n0 = jobs.length; await rest(); check('while the game loads nothing else is fetched', jobs.length === n0); lib.refining = true; await rest(); check('in the end every picture holds the exact half of its full one', lib.done && lib.pics.every((p) => p.exact));
+  let refused = 0; try { lib.take(Array.from({ length: 9 }, (_, k) => [`./road/more${k}_albedo.webp`, `./road/more${k}_normal.webp`, 3])); } catch { refused++; } check('a map with too many pictures is told so, not painted wrong', refused === 1);
+  // which ones are near: two squares, a picture lying only at x = 300
+  const names = ['road/none3_albedo.webp', 'road/none9_albedo.webp'], n = 256 / NEAR.cell, sq = (i) => ({ near: marks(names, 256, Array.from({ length: n * n }, (_, o) => (i === 1 && Math.floor(o / n) === 5 && o % n === 22 ? [0, 1] : i === 0 ? [1] : null))) }), m = createNear({ lib, squares: { of: (i, j) => (j === 0 && (i === 0 || i === 1) ? sq(i) : null) }, size: 256 }), at3 = (x, vx) => { m.st.wanted = 0; return m.update(1, x, 11, vx, 0, 1080, 0.5); };
+  check('a picture is wanted near where it lies, and sooner at speed', at3(301, 0).includes(3) && !at3(280, 0).includes(3) && at3(250, 50).includes(3) && at3(100, 0).join() === '9');
+  [G.OffscreenCanvas, G.createImageBitmap] = was;
+}
+
+// ---- even frames: a limit that fits the screen's own beat
+{
+  const { makePacer } = await import('../quality.js').then((m) => ({ makePacer: m.makePacer || m.createPacer }));
+  if (makePacer) for (const [hz, want] of [[60, 60], [75, 75], [120, 60], [144, 72], [165, 55], [240, 60]]) { const p = makePacer(60); let t = 0, last = 0; const gaps = []; for (let k = 0; k < hz * 8; k++) { t += 1000 / hz; if (p.due(t)) { if (k > hz * 4) gaps.push(t - last); if (p.seen) p.seen(t - last, 1); last = t; } } const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length, uneven = Math.max(...gaps) - Math.min(...gaps); check(`on a ${hz} Hz screen the frames come evenly`, Math.abs(1000 / mean - want) < 1.5 && uneven < 0.1, `${(1000 / mean).toFixed(1)} a second`); }
 }
 
 // ---- the squares: ten kilometres of them, driven past at 300 km/h

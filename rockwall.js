@@ -110,8 +110,8 @@ export function buildRockWalls(track, ground) {
 
 // The material: his cliff and rock scans painted from the three sides (edges/tex via EK_GLSL), the two alternating by
 // bed, darker in the hollows and cracks, moss on ledges and faces turned from the sun, dry grass on the rounded top.
-export function rockWallMaterial(THREE, tex, EK_GLSL, lite = null) {
-  const uniforms = { ekAlb: { value: tex.alb }, ekNrm: { value: tex.nrm }, ekHao: { value: tex.hao }, ekTile: { value: tex.tiles } };
+export function rockWallMaterial(THREE, tex, EK_GLSL, kitUniforms, lite = null) {
+  const uniforms = kitUniforms(tex);
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);
@@ -144,15 +144,15 @@ ${EK_GLSL}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize((viewMatrix * vec4(rwN, 0.0)).xyz);`);
   };
-  m.customProgramCacheKey = () => (lite ? 'peregrine-rockwall-lite' : 'peregrine-rockwall');
+  m.customProgramCacheKey = () => (lite ? 'peregrine-rockwall-lite' : 'peregrine-rockwall-2');
   return m;
 }
 
-export async function loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, renderer, still = null }) {
+export async function loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, kitUniforms, renderer, still = null }) {
   if (!track.ground) return null;
   const tex = await loadEdgeTextures(renderer);
   if (!tex) return null;
-  const mat = rockWallMaterial(THREE, tex, EK_GLSL, PAINT_LITE ? (await import('./litepaint.js')).rockWallLite : null);
+  const mat = rockWallMaterial(THREE, tex, EK_GLSL, kitUniforms, PAINT_LITE ? (await import('./litepaint.js')).rockWallLite : null);
   if (still) { const mesh = still.use('rockwall', { material: mat }); scene.add(mesh); return { mesh }; }      // (built ahead: engine/squares.js)
   const G = buildRockWalls(track, track.ground.height);
   const g = new THREE.BufferGeometry();

@@ -8,13 +8,15 @@
 //   0 .. NEAR m               full trees, instanced; those within SHADOW_R cast shadows; skipped out of view
 //   crossing NEAR             card and full tree dissolve into each other over a third of a second (a screen dither), so nothing pops
 //   NEAR .. FAR m             imposter cards, instanced, no shadows, thinning out over the last FAR_FADE metres
+import { openModel } from './engine/shapes.js';
+import { breathe } from './engine/breath.js';
 import * as THREE from 'three';
 import { WORLD } from './world.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { roadIndex, splatSampler, vistas } from './vegplace.js';
 import { createStream, NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R, SHADOW_R } from './vegstream.js';
 import { BASE } from './trackmesh.js';
-import { readPNG, inflateBrowser } from './pngread.js';
+import { openFile } from './engine/files.js';
 import { LOOK } from './light.js';
 import { makeGrass } from './grass.js';
 import { keepLeaves } from './leafcut.js';
@@ -85,8 +87,7 @@ function withFade(src, n, fade) {
 function used(attr, count) { attr.clearUpdateRanges(); attr.addUpdateRange(0, Math.max(1, count) * attr.itemSize); attr.needsUpdate = true; }
 
 async function pixelsOf(url) {
-  const r = await fetch(url);
-  return (await readPNG(new Uint8Array(await r.arrayBuffer()), inflateBrowser)).px;   // rows from the south
+  return (await openFile(url, 'png')).value.px;   // rows from the south
 }
 
 
@@ -218,13 +219,13 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
   const rocksOn = new URLSearchParams(globalThis.location?.search || '').get('rocks') !== 'off';   // ?rocks=off: no stones (the stone eye compares)
   const own = SCENE.pictures.trees, PIC = own ? Object.fromEntries(Object.entries(man.pictures).map(([n, p]) => [n, { ...p, size: own[n.split('_')[0]] }])) : man.pictures, pics = Object.keys(PIC);     // (all trees share four pairs of pictures: leaves, two barks, the far cards)
   const [treeFiles, tex, rman] = await Promise.all([
-    Promise.all(man.variants.map((v) => loader.loadAsync(dir + v.glb))),
+    Promise.all(man.variants.map((v) => openModel(loader, dir + v.glb))),
     packedPictures(pics.flatMap((n) => [{ url: `${dir}${n}_col.webp`, colour: true, ...PIC[n], cut: PIC[n].cut ? `${dir}${n}_cut.webp` : null }, { url: `${dir}${n}_nrm.webp`, ...PIC[n], cut: null }]), renderer, 'trees').then((L) => Object.fromEntries(pics.map((n, i) => [n, [L[2 * i], L[2 * i + 1]]]))),
     rocksOn ? fetch(dir + 'rocks.json').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null,
   ]);
-  const rockFiles = rman ? Promise.all(rman.variants.map((v) => loader.loadAsync(small(dir + v.glb)))) : null;   // the stones load while the trees are set up
+  const rockFiles = rman ? Promise.all(rman.variants.map((v) => openModel(loader, small(dir + v.glb)))) : null;   // the stones load while the trees are set up
   const kinds = [], bufs = [];
-  man.variants.forEach((v, g) => {
+  for (const [g, v] of man.variants.entries()) { await breathe();
     const gltf = treeFiles[g], tint = v.tint || [1, 1, 1];
     // three detail levels (tools/vegetation/trees2/grow.py), one material per part; the first two cast shadows (within vegstream.js SHADOW_R)
     const band = (n, shadow, label) => ({ n, shadow, label, mat: new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16),
@@ -278,7 +279,7 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
     bufs.push({ far: view(far, MAXN.far), card: view(dcard, MAXN.card), mirror: view(mirror, MAXN.card), far2: view(far2, MAXN.far), mirror2: view(mirror2, MAXN.card), full: bview(bands.full), half: bview(bands.half), low: bview(bands.low) });
     const k = { ...v, parts: bands.full.meshes, mid: bands.half.meshes, low: bands.low.meshes, far, cards: [far, far2, dcard], mirror };
     (world.variants[v.kind] ||= []).push(k); kinds.push(k);
-  });
+  }
 
   // layer 4c: stones (rocks.json, Infinigen boulders cut down by tools/vegetation/bake_rock.py). Each rock file
   // holds a ~500-triangle stone and a ~100-triangle one; the light one serves far stones and the pebbles.
@@ -375,5 +376,5 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
     }
   }
   const stats = { near: 0, far: 0 };
-  return { update, stats, world, kinds, grass, stream, seed: man.seed || 1 };
+  return { update, first: (x, y) => stream.first(x, y), stats, world, kinds, grass, stream, seed: man.seed || 1 };
 }

@@ -6,7 +6,7 @@
 //   cut: a second picture whose brightness is the first one's cut-out. In one file a canvas would turn the colour of every empty point
 //     black (it multiplies colour by alpha), and leaves seen from afar would get dark rims
 //   key: where the finished work is kept in the browser's own store (picstore.js), so the next start only reads it back
-import { encodeBC3, encodeBC5, halve, joinMips, splitMips } from './bcpack.js';
+import { encodeBC1, encodeBC3, encodeBC5, halve, halveLight, joinMips, splitMips } from './bcpack.js';
 import { open } from './picstore.js';
 
 export const STORE = 'peregrine-textures-1';     // (a new number when the packing changes; texarray.js deletes the older ones)
@@ -46,27 +46,41 @@ async function fromUrl({ url, size, format, half, key, cut = null }) {
 // 'first': the picture at 1024, as soon as it can be had: the exact half of the full one if it was worked out in an earlier start, else the ready made small copy
 // 'whole': the full one with all its sizes; its half is kept for the next start's 'first'. half of a normal picture: height and shade, always at 1024
 const inner = (rgba, size) => { const o = new Uint8Array(size * size * 4); for (let i = 0; i < o.length; i += 4) { o[i] = rgba[i + 2]; o[i + 1] = rgba[i + 3]; } return o; };
-async function first({ url, small, size, format, half, key, smallKey }) {
+async function first({ url, small, tiny = false, size, format, half, key, smallKey }) {
   let store = null; try { store = key || smallKey ? await open(STORE) : null; for (const [k, exact] of [[key, true], [smallKey, false]]) { const hit = store && k && await store.get(k); if (hit) return { ...splitMips(hit), exact, from: 'store' }; } } catch { store = null; }
   const r = await fetch(small); if (!r.ok) throw new Error(`${small}: ${r.status}`); const rgba = await pixels(await r.blob(), size);
   const out = { half: half ? pack(inner(rgba, size), size, encodeBC5) : null, mips: pack(rgba, size, format === 'bc3' ? encodeBC3 : encodeBC5) };
-  if (store && smallKey) try { await store.put(smallKey, joinMips(out)); } catch { /* full: worked out again next time */ }
-  return { ...out, exact: false, from: 'new' };
+  if (store && smallKey && !tiny) try { await store.put(smallKey, joinMips(out)); } catch { /* full: worked out again next time */ }
+  return { ...out, exact: false, rough: tiny, from: 'new' };
 }
 async function whole(job) {
   const out = await fromUrl(job);
   if (job.halfKey) try { const store = await open(STORE); if (store && !(await store.get(job.halfKey))) await store.put(job.halfKey, joinMips({ mips: out.mips.slice(1), half: out.half })); } catch { /* full */ }
   return out;
 }
+// sheets: big single pictures of any shape (the far land's), each in its own size: [{ url, format: 'bc1' | 'bc3' | 'bc5', from: [which channel of which address goes into channel 0, 1, 2, 3] }]
+//   e.g. two brightnesses from two pictures into one bc5; a smaller one is stretched to the first one's size as the graphics card would
+//   light: the picture is a colour (its smaller sizes are averaged as light)
+async function sheet({ urls, format, from = null, light = false, key }) {
+  let store = null; if (key) try { store = await open(STORE); const hit = store && await store.get(key); if (hit) { const d = new Uint32Array(hit.slice(0, 8).buffer); return { ...splitMips(hit.subarray(8)), w: d[0], h: d[1], from: 'store' }; } } catch { store = null; }
+  let w = 0, h = 0; const px = [];
+  for (const u of urls) { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); const bmp = await createImageBitmap(await r.blob()); if (!w) { w = bmp.width; h = bmp.height; } const c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, w, h); bmp.close();
+    const d = g.getImageData(0, 0, w, h).data, o = new Uint8Array(w * h * 4), row = w * 4; for (let y = 0; y < h; y++) o.set(d.subarray((h - 1 - y) * row, (h - y) * row), y * row); px.push(o); }
+  let m = { data: px[0], width: w, height: h }; if (from) { const o = new Uint8Array(w * h * 4); from.forEach(([p, c], k) => { const s = px[p]; for (let i = 0; i < o.length; i += 4) o[i + k] = s[i + c]; }); m.data = o; }
+  const enc = { bc1: encodeBC1, bc3: encodeBC3, bc5: encodeBC5 }[format], mips = []; for (;;) { mips.push(enc(m.data, m.width, m.height)); if (m.width === 1 && m.height === 1) break; m = (light ? halveLight : halve)(m.data, m.width, m.height); }
+  if (store) try { const j = joinMips({ mips }), o = new Uint8Array(j.length + 8); o.set(new Uint8Array(Uint32Array.of(w, h).buffer)); o.set(j, 8); await store.put(key, o); } catch { /* full */ }
+  return { mips, w, h, from: 'new' };
+}
 // plain: for a graphics card that takes no squeezed pictures: the sizes as they are, four bytes a point
-async function plain({ small, size, half }) {
+async function plain({ small, tiny = false, size, half, haoSize = size }) {
   const r = await fetch(small); if (!r.ok) throw new Error(`${small}: ${r.status}`); const rgba = await pixels(await r.blob(), size), all = (p) => { const L = []; let m = { data: p, width: size, height: size }; for (;;) { L.push(new Uint8Array(m.data)); if (m.width === 1) return L; m = halve(m.data, m.width, m.height); } };
-  return { mips: all(rgba), half: half ? all(inner(rgba, size)) : null, exact: true, from: 'new' };
+  const two = (L) => L.map((q) => { const o = new Uint8Array(q.length / 2); for (let i = 0, k = 0; i < q.length; i += 4) { o[k++] = q[i]; o[k++] = q[i + 1]; } return o; });
+  return { mips: half ? two(all(rgba)) : all(rgba), half: half ? two(all(inner(rgba, size))).slice(Math.log2(size / haoSize)) : null, exact: !tiny, rough: tiny, from: 'new' };
 }
 
 if (typeof self !== 'undefined' && typeof postMessage === 'function') self.onmessage = async (e) => {
   const d = e.data;
   if (d.rgba) { const mips = pack(d.rgba, d.size, d.format === 'bc3' ? encodeBC3 : encodeBC5); self.postMessage({ id: d.id, mips }, mips.map((x) => x.buffer)); return; }
-  try { const r = await (d.what === 'first' ? first(d) : d.what === 'whole' ? whole(d) : d.what === 'plain' ? plain(d) : fromUrl(d)), bufs = [...new Set([...r.mips, ...(r.half || [])].map((x) => x.buffer))]; self.postMessage({ id: d.id, ...r }, bufs); }
+  try { const r = await (d.what === 'first' ? first(d) : d.what === 'whole' ? whole(d) : d.what === 'plain' ? plain(d) : d.what === 'sheet' ? sheet(d) : fromUrl(d)), bufs = [...new Set([...r.mips, ...(r.half || [])].map((x) => x.buffer))]; self.postMessage({ id: d.id, ...r }, bufs); }
   catch (err) { self.postMessage({ id: d.id, error: String(err) }); }
 };

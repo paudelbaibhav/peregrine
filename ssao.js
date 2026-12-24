@@ -95,7 +95,8 @@ export function createSSAO(renderer) {
   const qScene = new THREE.Scene(); qScene.add(quad);
   const qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
-  let skip = [], light = []; const shortInv = new THREE.Matrix4();
+  let skip = [], light = [], shell = null;      // (shell: the car as one shape, engine/carshell.js)
+  const shortInv = new THREE.Matrix4();
   const state = { on: true };
 
   function resize() {
@@ -115,13 +116,14 @@ export function createSSAO(renderer) {
     const prev = renderer.getRenderTarget(), bg = scene.background, sh = renderer.shadowMap.autoUpdate, tm = renderer.toneMapping;
     const hidden = skip.filter((o) => o.visible); for (const o of hidden) o.visible = false;
     for (const o of light) { const g = o.geometry; o.geometry = o.userData.corner; o.userData.corner = g; }      // (a lighter model for this view, if it has one)
+    if (shell) { shell.hide(true); camera.layers.enable(8); }
     scene.overrideMaterial = depthOnly; scene.background = null; renderer.shadowMap.autoUpdate = false;
     // (Dec 22) the AO is gone at fadeTo, so this view ends there: what stands further off was drawn a second time for nothing
     // (only the two numbers that hold the far plane are changed, so the pixels stay where the main picture has them)
     const M = camera.projectionMatrix.elements, m10 = M[10], m14 = M[14], n = camera.near, f = AO.fadeTo + 4;
     M[10] = -(f + n) / (f - n); M[14] = -2 * f * n / (f - n); shortInv.copy(camera.projectionMatrix).invert();
     renderer.setRenderTarget(depthRT); renderer.clear(); renderer.render(scene, camera);
-    M[10] = m10; M[14] = m14;
+    M[10] = m10; M[14] = m14; if (shell) { shell.hide(false); camera.layers.disable(8); }
     scene.overrideMaterial = null; scene.background = bg; renderer.shadowMap.autoUpdate = sh;
     for (const o of light) { const g = o.geometry; o.geometry = o.userData.corner; o.userData.corner = g; }
     for (const o of hidden) o.visible = true;
@@ -140,5 +142,5 @@ export function createSSAO(renderer) {
     renderer.setRenderTarget(prev); renderer.toneMapping = tm;
     wlUniforms.wlAO.value = aoRT.texture; wlUniforms.wlAOOn.value = 1;
   }
-  return { render, state, setSkip(list) { skip = list; }, setLight(list) { light = list; }, addSkip(list) { skip = [...skip, ...list]; }, depthRT, aoRT };
+  return { render, state, setShell(s) { shell = s; }, get skip() { return skip; }, setSkip(list) { skip = list; }, setLight(list) { light = list; }, addSkip(list) { skip = [...skip, ...list]; }, depthRT, aoRT };
 }

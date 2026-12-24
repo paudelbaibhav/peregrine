@@ -15,7 +15,7 @@ from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'small')
-# what Lite never paints with (the `skip` lists in terrain.js, roadmat.js, edgekitmat.js, housemat.js)
+# what Lite never paints with (the `skip` lists in terrain.js, roadmat.js, edgekitmat.js, housemat.js); the picture shelf starts with them (engine/library.js)
 LITE_SKIPS = {'terrain/furrows', 'terrain/soil', 'road/gravel', 'road/asphalt_04', 'road/worn_asphalt', 'road/setts', 'road/slate', 'road/gravel_ground', 'edges/tex/mossy', 'houses/tex/rooms', 'edges/tex/retain'}
 ALWAYS_SKIP = {'terrain/soil', 'edges/tex/retain'}        # packed, but nothing loads them
 
@@ -87,7 +87,7 @@ def main():
             rel, base, q = f'{d}/{f}', f'{d}/{f}'.rsplit('_', 1)[0], 70 if f.endswith('_normal.webp') else 76
             if base in ALWAYS_SKIP: continue
             todo.append((1024, 'picture', rel, 1024, 1024, None, q))
-            if base not in LITE_SKIPS: todo.append((512, 'picture', rel, 512, 512, None, q + 6))
+            todo.append((512, 'picture', rel, 512, 512, None, q + 6))
     for size in (1024, 512):
         lite = size == 512
         for f in ('albedo', 'normal'): todo.append((size, 'picture', f'driver/{f}.webp', size, size, None, 80))

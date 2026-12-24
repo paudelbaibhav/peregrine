@@ -6,6 +6,7 @@
 // Coordinates as track.js: x east, y north, z up, heights in metres above sea level (absolute).
 // The wind comes in as wind.js' own windAt(w, x, y, z) and its state w, passed in by the caller (this file can't
 // import wind.js, which imports three.js).
+import { made } from './engine/made.js';
 
 // the wall line (house fronts) on one side of a track point, +1 left (track.js wallOf; plain track objects without
 // front yards fall back to the one wall line)
@@ -753,7 +754,7 @@ function stepRocks(S, dt, cam, inView) {
 export function createEnvSim({ track, heightAt, houses = null, treesNear = null, tables = [], wind = null, windAt = null, puff = null, seed = 1 }) {
   const R = rng(seed * 2654435761 % 4294967296 + 1);
   const ground = makeGround(track, heightAt);
-  const { strings, flags } = placeFlags(track, houses, seed);
+  const { strings, flags } = track.madeAhead ? made('env.flags', () => placeFlags(track, houses, seed)) : placeFlags(track, houses, seed);
   const pg = makePigeons(track, ground, rng(seed * 31 + 5));
   const S = { track, heightAt, ground, wind, windAt, puff, R, clock: 0, strings, flags,
     pigeons: pg.birds, pigeonCentre: pg.centre, birds: makeBirds(track, heightAt, rng(seed * 37 + 11)), birdR: rng(seed * 53 + 29),

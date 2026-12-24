@@ -66,7 +66,7 @@ export function read(all) {
   return back(v);
 }
 // every array's own bytes, so a worker can hand them over instead of copying them
-export function buffersOf(v, out = new Set()) { if (v && typeof v === 'object') { if (ArrayBuffer.isView(v)) out.add(v.buffer); else if (v instanceof Map) for (const [a, b] of v) { buffersOf(a, out); buffersOf(b, out); } else for (const k in v) buffersOf(v[k], out); } return out; }
+export function buffersOf(v, out = new Set()) { if (v instanceof ArrayBuffer) out.add(v); else if (v && typeof v === 'object') { if (ArrayBuffer.isView(v)) out.add(v.buffer); else if (v instanceof Map) for (const [a, b] of v) { buffersOf(a, out); buffersOf(b, out); } else for (const k in v) buffersOf(v[k], out); } return out; }
 export async function unzip(bytes) {
   const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')); return new Uint8Array(await new Response(s).arrayBuffer());
 }

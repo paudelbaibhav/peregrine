@@ -8,10 +8,12 @@
 // flat windows), swapped by distance. Only the blocks in view are drawn.
 // For the chase camera (a later fix): every house block mesh has userData.solid = true, and `boxes` lists each
 // house as a box (front on the wall line, depth, height) in three.js coordinates.
+import { openModel } from './engine/shapes.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BASE } from './trackmesh.js';
 import { packedArrays } from './texarray.js';
+import { library, LIB_GLSL } from './engine/library.js';
 import { made } from './engine/made.js';
 import { housePlan, footprint, houseSolid } from './houses.js';
 import { dress, setTrades } from './windows.js';
@@ -29,7 +31,7 @@ const BLOCK = SCENE.houses.block;         // m of street per block
 //   nrm  normal x, y         (2048, BC5 compressed)
 //   hao  height (lattice: cut-out), AO  (1024, BC5 compressed)
 // (texarray.js packs them and keeps them between starts.) ?housetex=1024: half the size.
-const houseTextures = (dir, L, size, renderer) => packedArrays(L.map((n) => `${dir}tex/${n}_albedo.webp`), L.map((n) => `${dir}tex/${n}_normal.webp`), size || 1024, renderer, 'houses', new URLSearchParams(location.search).get('housetex') === '1024', { skip: PAINT_LITE ? [L.indexOf('rooms')] : [] });
+const houseTextures = async (dir, L, size, renderer, tiles) => !PAINT_LITE ? (() => { const lib = library(renderer), at = lib.take(L.map((n, i) => [`${dir}tex/${n}_albedo.webp`, `${dir}tex/${n}_normal.webp`, n === 'rooms' || n === 'fronts' ? 8 : tiles[i]])); return { lib, at, mode: 'the shelf' }; })() : packedArrays(L.map((n) => `${dir}tex/${n}_albedo.webp`), L.map((n) => `${dir}tex/${n}_normal.webp`), size || 1024, renderer, 'houses', new URLSearchParams(location.search).get('housetex') === '1024', { skip: PAINT_LITE ? [L.indexOf('rooms')] : [] });
 
 // slot -> texture layer (W and R come from the house; P, D ... are the same on every house)
 function slotLayer(slot, L) {
@@ -106,7 +108,7 @@ void hsOpening(float room, vec2 uvm, vec4 lk, vec2 gx, vec2 gy, float dist, floa
   float slant = length(e.xy), walk = (1.0 - smoothstep(${f(O.near)}, ${f(O.far)}, dist)) * (1.0 - smoothstep(3.5, 7.0, slant));
   if (walk > 0.0) {       // into the picture's depth: the first spot where the ray meets what stands there. Where it dives behind an edge instead (the
     // depth jumps there) it passes behind and goes on: a picture has no backs, and without this, things seen at a slant smear into stripes
-    #define HS_IN(zz) ((zz) - textureLod(hsHao, vec3(HS_PIC(zz), ${rooms}), 0.0).r * R.z - 0.012)
+    #define HS_IN(zz) ((zz) - textureLod(lbHao, vec3(HS_PIC(zz), hsAt[int(${rooms})].x), 0.0).r * R.z - 0.012)
     float n0 = clamp(ceil(slant * t / 0.075), ${f(O.steps[0])}, ${f(O.steps[1])}), dz = t / n0, z0 = 0.0, was = -1.0;      // (a step is at most about 8 cm sideways)
     for (int i = 1; i <= ${O.steps[1]}; i++) {
       if (float(i) > n0) break;
@@ -120,9 +122,9 @@ void hsOpening(float room, vec2 uvm, vec4 lk, vec2 gx, vec2 gy, float dist, floa
   }
   vec2 q = HS_PIC(t); float fq = HS_FOOT(t);
   // looking past something onto a spot the picture never saw (it shows the thing in front there): a blurred guess, not a second copy of it
-  if (walk > 0.0) { float ghost = 1.0 + 6.0 * walk * smoothstep(0.12, 0.35, t - textureLod(hsHao, vec3(q, ${rooms}), 0.0).r * R.z); fq *= ghost; }
+  if (walk > 0.0) { float ghost = 1.0 + 6.0 * walk * smoothstep(0.12, 0.35, t - textureLod(lbHao, vec3(q, hsAt[int(${rooms})].x), 0.0).r * R.z); fq *= ghost; }
   vec2 dx = vec2(fq, 0.0), dy = vec2(0.0, fq);
-  vec3 pic = hsLinear(textureGrad(hsAlb, vec3(q, ${rooms}), dx, dy).rgb) * ${f(1 / O.stored)};
+  vec3 pic = hsLinear(lbGet(0, q, hsAt[int(${rooms})], dx, dy).rgb) * ${f(1 / O.stored)};
   // shelves along a side wall, seen at a slant: the picture was taken from straight ahead and hardly saw them, so they'd stretch. They hold the
   // same goods as the back wall, which it saw face on: show those there
   if (walk > 0.0 && abs(e.x) > 0.3 && (room < 0.5 || abs(room - 4.5) < 1.0 || (abs(room - 6.0) < 0.5 && e.x < 0.0))) {
@@ -130,7 +132,7 @@ void hsOpening(float room, vec2 uvm, vec4 lk, vec2 gx, vec2 gy, float dist, floa
     vec2 q2 = (cell + 0.012 + 0.976 * clamp((cam + (vec2(0.12 + (R.x - 0.24) * clamp(along, 0.0, 1.0), clamp(ys, 0.0, R.y)) - cam) * (${f(O.cam)} / (${f(O.cam)} + zb))) / R.xy, 0.0, 1.0)) * 0.25;
     float on = walk * smoothstep(0.3, 0.65, abs(e.x)) * smoothstep(-0.01, 0.02, along) * smoothstep(0.78, 0.92, ys) * step(zs - 0.25, t) * step(0.0, zs);
     vec2 d2 = vec2(foot * (1.0 + zs / pane) * (${f(O.cam)} / (${f(O.cam)} + zb)) * 0.35 / R.x, 0.0), e2 = d2.yx;
-    if (on > 0.0) pic = mix(pic, hsLinear(textureGrad(hsAlb, vec3(q2, ${rooms}), d2, e2).rgb) * ${f(1 / O.stored)} * (0.75 + 0.5 * (1.0 - along)), on);
+    if (on > 0.0) pic = mix(pic, hsLinear(lbGet(0, q2, hsAt[int(${rooms})], d2, e2).rgb) * ${f(1 / O.stored)} * (0.75 + 0.5 * (1.0 - along)), on);
   }
   pic *= 1.0 + 0.22 * (vec3(r1, r2, r3) - 0.5); pic *= mix(shop ? ${f(O.shopEye)} : ${f(O.eye)}, 0.75, smoothstep(0.05, 0.7, dot(pic, vec3(0.3, 0.55, 0.15))));
   // the sun through the opening: from this spot back toward the sun, does the line leave through the hole?
@@ -138,7 +140,7 @@ void hsOpening(float room, vec2 uvm, vec4 lk, vec2 gx, vec2 gy, float dist, floa
   if (S.z > 0.03) {
     vec2 o = h.xy + vec2(S.x * g.x, S.y) * (h.z / S.z); if (mirror) o.x = R.x - o.x; o -= off;
     float w = 0.02 + 0.01 * h.z; vec2 a = smoothstep(-w, w, o) * smoothstep(-w, w, vec2(W, H) - o); inSun = a.x * a.y;
-    vec2 nn = textureGrad(hsNrm, vec3(q, ${rooms}), dx, dy).rg * 2.0 - 1.0; vec3 N = vec3(nn, -sqrt(max(0.0, 1.0 - dot(nn, nn))));       // (N.z: toward the street is minus)
+    vec2 nn = lbGet(1, q, hsAt[int(${rooms})], dx, dy).rg * 2.0 - 1.0; vec3 N = vec3(nn, -sqrt(max(0.0, 1.0 - dot(nn, nn))));       // (N.z: toward the street is minus)
     inSun *= max(0.0, dot(N, vec3(S.x * g.x, S.y, -S.z))) / max(S.z, 0.12);
   }
   pic = mix(vec3(dot(pic, vec3(0.3, 0.55, 0.15))), pic, 0.86);      // (seen through the dust of a street)
@@ -163,7 +165,7 @@ void hsOpening(float room, vec2 uvm, vec4 lk, vec2 gx, vec2 gy, float dist, floa
     if (cover > 0.0) {
       float reps = max(1.0, floor(W + 0.5)), m = abs(fract(uu * reps * 0.5 + r2) * 2.0 - 1.0);
       vec2 cq = vec2((cloth + 0.03 + 0.94 * m) / 8.0, 0.993 - 0.236 * clamp((state > 4.5 && state < 5.5 ? 0.55 - v : 1.0 - v) * H / 1.6, 0.0, 1.0)), ga = vec2(gx.x * reps / W / 8.0, gx.y * 0.25 / 1.6), gb = vec2(gy.x * reps / W / 8.0, gy.y * 0.25 / 1.6);
-      vec3 cc = hsLinear(textureGrad(hsAlb, vec3(cq, ${fronts}), ga, gb).rgb); float fold = (textureGrad(hsNrm, vec3(cq, ${fronts}), ga, gb).r * 2.0 - 1.0) * (fract(uu * reps * 0.5 + r2) > 0.5 ? 1.0 : -1.0);
+      vec3 cc = hsLinear(lbGet(0, cq, hsAt[int(${fronts})], ga, gb).rgb); float fold = (lbGet(1, cq, hsAt[int(${fronts})], ga, gb).r * 2.0 - 1.0) * (fract(uu * reps * 0.5 + r2) > 0.5 ? 1.0 : -1.0);
       cc = mix(vec3(dot(cc, vec3(0.3, 0.55, 0.15))), cc, 0.78) * (0.7 + 0.35 * r3);   // (washed and faded)
       cc *= (1.0 + 0.55 * fold * (S.x > 0.0 ? 1.0 : -1.0)) * mix(0.62, 0.9, smoothstep(0.0, 0.25, 1.0 - v)); if (lattice) cc *= 0.6;
       col = mix(col, cc * 0.75, cover); sunCol = mix(sunCol, cc * 0.8, cover);
@@ -187,7 +189,7 @@ void hsOpening(float room, vec2 uvm, vec4 lk, vec2 gx, vec2 gy, float dist, floa
 
 function houseMaterial(tex, lay, L) {
   const nTex = lay.layers.length, tiles = [...lay.tile, 1, 1], depth = [...(lay.depth || lay.tile.map(() => 0)), 0, 0];
-  const uniforms = { hsAlb: { value: tex.alb }, hsNrm: { value: tex.nrm }, hsHao: { value: tex.hao }, hsTile: { value: tiles }, hsDepth: { value: depth } };
+  const uniforms = { ...(tex.at ? { ...tex.lib.uniforms, hsAt: { value: tex.at } } : { hsAlb: { value: tex.alb }, hsNrm: { value: tex.nrm }, hsHao: { value: tex.hao } }), hsTile: { value: tiles }, hsDepth: { value: depth } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   const nL = nTex + PLAIN.length, lat = L.indexOf('lattice').toFixed(1), rooms = L.indexOf('rooms').toFixed(1), fronts = L.indexOf('fronts').toFixed(1), plaster = L.indexOf('plaster').toFixed(1), plasterR = L.indexOf('plaster_rough').toFixed(1);
   const P = SURFACE.parallax, M = SURFACE.macro, W = SURFACE.wear, O = SURFACE.walls, f = (x) => x.toFixed(4), brick = L.indexOf('brick_old');
@@ -204,7 +206,7 @@ vHsUv = hsUv; vHsLook = hsLook; vHsPos = position; vHsN = normal;`);
     shader.fragmentShader = (lite ? shader.fragmentShader.replace('#include <common>', '#include <common>' + lite.common).replace('#include <map_fragment>', lite.map + '\n  diffuseColor.rgb = clamp(col, 0.0, 4.0);') : shader.fragmentShader)
       .replace('#include <common>', lite ? '#include <common>' : `#include <common>
 varying vec2 vHsUv; varying vec4 vHsLook; varying vec3 vHsPos; varying vec3 vHsN;
-uniform highp sampler2DArray hsAlb, hsNrm, hsHao;
+${LIB_GLSL}uniform vec2 hsAt[${nTex}];
 uniform float hsTile[${nL}], hsDepth[${nL}];
 float hsRough; vec3 hsN; float hsAo;
 const vec3 hsPaint[${PAINT.length}] = vec3[](${PAINT.map((c) => `vec3(${c.map(f).join(', ')})`).join(', ')});
@@ -250,12 +252,12 @@ float hsNoise(vec3 x) {          // value noise, 0..1
       float steps = mix(${f(P.steps[1])}, ${f(P.steps[0])}, tv.z), dz = 1.0 / steps;
       vec2 dUv = -(tv.xy / tv.z) * (relief / tile) * dz;           // uv step per layer of depth
       float z = 0.0, hPrev = 1.0, zPrev = 0.0; vec2 p = uv, pPrev = uv;
-      float h = textureGrad(hsHao, vec3(p, layer), gx, gy).r;
+      float h = lbGet(2, p, hsAt[int(layer)], gx, gy).r;
       for (int i = 0; i < 16; i++) {
         if (z >= 1.0 - h || float(i) >= steps) break;
         pPrev = p; zPrev = z; hPrev = h;
         p += dUv; z += dz;
-        h = textureGrad(hsHao, vec3(p, layer), gx, gy).r;
+        h = lbGet(2, p, hsAt[int(layer)], gx, gy).r;
       }
       float a = (1.0 - h) - z, b = (1.0 - hPrev) - zPrev;           // depth below the surface minus ray depth
       float w = a / (a - b + 1e-5);
@@ -263,7 +265,7 @@ float hsNoise(vec3 x) {          // value noise, 0..1
       if (any(isnan(uv)) || any(isinf(uv))) uv = uvm / tile;      // never sample at a bad spot
     }
   }
-  vec4 A = textureGrad(hsAlb, vec3(uv, layer), gx, gy), N = textureGrad(hsNrm, vec3(uv, layer), gx, gy), Hh = textureGrad(hsHao, vec3(uv, layer), gx, gy);
+  vec4 A = lbGet(0, uv, hsAt[int(layer)], gx, gy), N = lbGet(1, uv, hsAt[int(layer)], gx, gy), Hh = lbGet(2, uv, hsAt[int(layer)], gx, gy);
   if (abs(layer - ${lat}) < 0.5 && Hh.r < 0.5) discard;           // the lattice's holes
   if (abs(layer - ${fronts}) < 0.5 && Hh.r < 0.5) discard;         // round a bunch of maize, a string of flowers
   col = hsLinear(A.rgb);
@@ -294,7 +296,7 @@ float hsNoise(vec3 x) {          // value noise, 0..1
       float field = 0.55 * hsNoise(p * 0.9 + 60.0 + t * 17.0) + 0.3 * hsNoise(p * 2.6 + 9.0) + 0.15 * n3 + 0.1 * (Hh.r - 0.5) - 0.16 * smoothstep(0.7, 0.1, y), edge = 0.74 - 0.42 * lime;
       on = smoothstep(edge, edge + 0.018, field);
       if (field > edge - 0.05) {
-        float bt = hsTile[${plasterR.replace('.0', '')}]; vec4 Pl = textureGrad(hsAlb, vec3(uvm / bt, ${plasterR}), gx * tile / bt, gy * tile / bt); vec2 Pn = textureGrad(hsNrm, vec3(uvm / bt, ${plasterR}), gx * tile / bt, gy * tile / bt).rg;
+        float bt = hsTile[${plasterR.replace('.0', '')}]; vec4 Pl = lbGet(0, uvm / bt, hsAt[int(${plasterR})], gx * tile / bt, gy * tile / bt); vec2 Pn = lbGet(1, uvm / bt, hsAt[int(${plasterR})], gx * tile / bt, gy * tile / bt).rg;
         vec3 pc = hsLinear(Pl.rgb) * mix(vec3(1.12, 1.06, 0.95), vec3(1.0, 0.86, 0.66), step(0.5, fract(t * 5.3))) * (0.75 + 0.4 * n1);
         col *= 1.0 - 0.45 * smoothstep(edge - 0.05, edge, field) * (1.0 - on);      // its shadow on the bricks under the broken edge
         col = mix(col, pc, on); A.a = mix(A.a, Pl.a, on); N.rg = mix(N.rg, Pn, on); Hh.g = mix(Hh.g, 1.0, on);
@@ -323,7 +325,7 @@ float hsNoise(vec3 x) {          // value noise, 0..1
       float peel = smoothstep(${f(W.peel)}, ${f(W.peel + 0.03)}, pn + 0.12 * low);
       if (peel > 0.0) {
         float bt = hsTile[${brick}];
-        vec4 Bk = textureGrad(hsAlb, vec3(uvm / bt, ${brick}.0), gx * tile / bt, gy * tile / bt);
+        vec4 Bk = lbGet(0, uvm / bt, hsAt[${brick}], gx * tile / bt, gy * tile / bt);
         col = mix(col, hsLinear(Bk.rgb) * 0.8, peel); A.a = mix(A.a, Bk.a, peel);
       }
     } else col *= 0.86 + 0.28 * t;                                 // brick: a little lighter or darker per house
@@ -393,7 +395,7 @@ function variantArrays(root, name) {
 export async function loadHouses({ scene, track, heightAt = null, dir = './houses/', renderer = null, still = null }) {
   const [info, lay] = await Promise.all([fetch(dir + 'houses.json').then((r) => r.json()), fetch(dir + 'tex/layers.json').then((r) => r.json())]);
   const L = [...lay.layers, ...PLAIN];
-  const [gltf, tex] = await Promise.all([still ? null : new GLTFLoader().loadAsync(dir + 'houses.glb'), houseTextures(dir, lay.layers, lay.size, renderer)]);
+  const [gltf, tex] = await Promise.all([still ? null : openModel(new GLTFLoader(), dir + 'houses.glb'), houseTextures(dir, lay.layers, lay.size, renderer, lay.tile)]);
   if (still) return fromSquares({ scene, still, info, tex, lay, L });
   const kitArr = {};
   for (const v of [...info.variants, ...(info.temples || [])]) kitArr[v.id] = { near: variantArrays(gltf.scene, v.id), far: variantArrays(gltf.scene, v.id + '_far') };

@@ -5,7 +5,6 @@
 // Plain maths, no three.js: the game, the tests and the tools all read the same hills.
 //   terrain/hills.png   one pixel a metre over the near grid, rows from the north:  r, g = 32768 + centimetres (high, low byte)
 //                       b = bare rock (0..248; its low 3 bits: how fine the cell is drawn)   a = 255 - (gully * 15 << 4 | loose stones * 15)  (so an untouched pixel is plain)
-import { readPNG } from './pngread.js';
 export const HILLS_FILE = 'hills.png';
 
 // N: the near grid (meta.near). Returns { nx, ny, m: metres of relief, rock, gully, scree (0..1 as bytes), touched (a cell of 4 m) }
@@ -17,10 +16,6 @@ export function unpackHills(img, N) {
   const cx = N.nx - 1, cy = N.ny - 1, fine = new Uint8Array(cx * cy);
   for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) fine[j * cx + i] = px[4 * (j * K * nx + i * K) + 2] & 7;
   return { nx, ny, step: 1, minX: N.minX, minY: N.minY, m, rock, gully, scree, fine, cx, cy, K };
-}
-export async function loadHills(url, N, inflate) {
-  const r = await fetch(url); if (!r.ok) return null;
-  return unpackHills(await readPNG(new Uint8Array(await r.arrayBuffer()), inflate), N);
 }
 
 // the relief at a spot, and its slope, on the same triangles as it is drawn with (metres; r.h, r.gx, r.gy are added to)

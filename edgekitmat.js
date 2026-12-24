@@ -3,9 +3,11 @@
 // a far version of each scanned boulder. Rocks are painted from the three sides in world space (no stretched texture
 // on any face, and no two stones alike); mossier on shaded, north-facing and low faces. The road's edge material
 // (roadmat.js) uses the same textures and painter for the rock faces, outcrops, terrace walls and goat pens.
+import { openModel } from './engine/shapes.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { packedArrays } from './texarray.js';
+import { library, LIB_GLSL } from './engine/library.js';
 import { made } from './engine/made.js';
 import { placeKit } from './edgekit.js';
 import { BASE } from './trackmesh.js';
@@ -23,16 +25,19 @@ export function loadEdgeTextures(renderer, dir = './edges/tex/') {
     let meta = null;
     try { meta = await (await fetch(dir + 'layers.json')).json(); } catch { return null; }
     const tiles = EDGE_TEX.map((n) => meta.layers.find((l) => l.name === n)?.tile_m ?? 3);
+    if (!PAINT_LITE) { const lib = library(renderer), at = lib.take(EDGE_TEX.map((n, i) => [`${dir}${n}_albedo.webp`, `${dir}${n}_normal.webp`, tiles[i]])); return { lib, at, tiles }; }
     const t = await packedArrays(EDGE_TEX.map((n) => `${dir}${n}_albedo.webp`), EDGE_TEX.map((n) => `${dir}${n}_normal.webp`), 2048, renderer, 'rock and wall kit', false, { hao: !PAINT_LITE, skip: PAINT_LITE ? [3] : [] });
     return { ...t, tiles };
   })();
   return texPromise;
 }
 
+export const kitUniforms = (t) => ({ ...(t.at ? { ...t.lib.uniforms, ekAt: { value: t.at } } : { ekAlb: { value: t.alb }, ekNrm: { value: t.nrm } }), ekTile: { value: t.tiles } });
+
 // GLSL shared by the kit and the road's edges: read a layer from the three sides in world space
 //   ekTri(layer, world position, world normal, k) -> colour (linear) and roughness, world normal, AO and height
 export const EK_GLSL = PAINT_LITE ? kitLite(EDGE_TEX.length) : `
-uniform highp sampler2DArray ekAlb, ekNrm, ekHao;
+${LIB_GLSL}uniform vec2 ekAt[${EDGE_TEX.length}];
 uniform float ekTile[${EDGE_TEX.length}];
 float ekHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float ekNoise(vec3 p) {
@@ -43,12 +48,12 @@ float ekNoise(vec3 p) {
 vec3 ekLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 struct EkOut { vec3 alb; float rough; vec3 n; float ao; float h; };
 EkOut ekTri(float layer, vec3 P, vec3 N, float k) {
-  float t = ekTile[int(layer + 0.5)];
+  float t = ekTile[int(layer + 0.5)]; vec2 at = ekAt[int(layer + 0.5)];
   vec3 w = pow(abs(N), vec3(4.0)); w /= max(w.x + w.y + w.z, 1e-4);
   vec2 ux = P.zy / t + k, uy = P.xz / t + k * 1.7, uz = P.xy / t + k * 2.3;
-  vec4 ax = texture(ekAlb, vec3(ux, layer)), ay = texture(ekAlb, vec3(uy, layer)), az = texture(ekAlb, vec3(uz, layer));
-  vec2 nx = texture(ekNrm, vec3(ux, layer)).rg * 2.0 - 1.0, ny = texture(ekNrm, vec3(uy, layer)).rg * 2.0 - 1.0, nz = texture(ekNrm, vec3(uz, layer)).rg * 2.0 - 1.0;
-  vec2 hx = texture(ekHao, vec3(ux, layer)).rg, hy = texture(ekHao, vec3(uy, layer)).rg, hz = texture(ekHao, vec3(uz, layer)).rg;
+  vec4 ax = lbRead(0, ux, at), ay = lbRead(0, uy, at), az = lbRead(0, uz, at);
+  vec2 nx = lbRead(1, ux, at).rg * 2.0 - 1.0, ny = lbRead(1, uy, at).rg * 2.0 - 1.0, nz = lbRead(1, uz, at).rg * 2.0 - 1.0;
+  vec2 hx = lbRead(2, ux, at).rg, hy = lbRead(2, uy, at).rg, hz = lbRead(2, uz, at).rg;
   EkOut o;
   vec4 a = ax * w.x + ay * w.y + az * w.z;
   o.alb = ekLinear(a.rgb); o.rough = a.a;
@@ -62,7 +67,7 @@ EkOut ekTri(float layer, vec3 P, vec3 N, float k) {
 // The kit's own material for the instanced stones: standard lighting (sun, shadows, world light, haze all as usual),
 // colour, roughness and normal from ekTri.
 function kitMaterial(tex, wet = null) {
-  const uniforms = { ekAlb: { value: tex.alb }, ekNrm: { value: tex.nrm }, ekHao: { value: tex.hao }, ekTile: { value: tex.tiles },
+  const uniforms = { ...kitUniforms(tex),
     ekWetA: { value: new THREE.Vector4(...(wet ? wet.a : [0, 0, -1, -1e4])) }, ekWetB: { value: new THREE.Vector4(...(wet ? wet.b : [0, 0, -1, -1e4])) } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
@@ -107,7 +112,7 @@ ${EK_GLSL}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize((viewMatrix * vec4(ekWorldN, 0.0)).xyz);`);
   };
-  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-edgekit-lite' : 'peregrine-edgekit-3');
+  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-edgekit-lite' : 'peregrine-edgekit-4');
   return m;
 }
 
@@ -124,7 +129,7 @@ export async function loadEdgeKit({ scene, camera, track, renderer, dir = './edg
   const loader = new GLTFLoader(), mat = kitMaterial(tex, wet);
   const models = {}, nearGeo = {};
   for (const name of Object.keys(rocks)) {
-    const g = await loader.loadAsync(`${dir}rocks/${name}.glb`);
+    const g = await openModel(loader, `${dir}rocks/${name}.glb`);
     const geo = {};
     g.scene.traverse((o) => { if (o.isMesh) geo[o.name.endsWith('far') ? 'far' : 'near'] = o.geometry; });
     const count = pieces.filter((p) => p.model === name).length;

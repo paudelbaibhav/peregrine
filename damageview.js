@@ -6,6 +6,7 @@
 //   A little each frame.     Points are bent for at most BUDGET ms a frame, nearest to the hit first, as a real crash runs through a car
 //                            (it takes 0.1 s there too), and only what moved is sent to the card.
 //   One mesh for all views.  The mirrors, the reflections, the shadows and the corner shade see the same bent points, for nothing.
+import { breathe, due } from './engine/breath.js';
 import * as THREE from 'three';
 import { createDamage, mend, takeHit, bend, reaches, fold, foldNoise, tent, hurtParts } from './damage.js';
 import { pathOf } from './carjoin.js';
@@ -48,7 +49,7 @@ function finer(P, N, U, tris, most) {
 
 const v3 = () => new THREE.Vector3();
 // ground(x, z): [height, slope along x, slope along z] of the ground there, three's axes. edge: the longest side a painted triangle may have (m)
-export function createDamageView({ spec, list, model, scene, inner = null, ground = null, edge = VIEW.edge }) {
+export async function createDamageView({ spec, list, model, scene, inner = null, ground = null, edge = VIEW.edge }) {
   const body = model.getObjectByName('Car_Body') || model, t0 = performance.now(); model.updateMatrixWorld(true);
   const inv = body.matrixWorld.clone().invert(), names = Object.keys(list.parts), chunks = [], meshes = [], moved = [], M4 = new THREE.Matrix4();
   const partOf = (path, x, y, z) => { for (const n of names) { const p = list.parts[n], own = p.nodes.test(path); if (!own && !(p.with && p.with.test(path))) continue; const b = p.box; if (b && !(own && p.with) && ((b.x && (x < b.x[0] || x >= b.x[1])) || (b.y && (y < b.y[0] || y >= b.y[1])) || (b.z && (z < b.z[0] || z >= b.z[1])))) continue; return n; } return 'body'; };
@@ -57,7 +58,7 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
   const todo = []; body.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && !/^(fx-|Driver)/.test(o.name)) todo.push(o); });
   let kit = null; for (const o of todo) { const m = o.material; if (!kit && m.isMeshStandardMaterial && m.map && m.roughnessMap && m.metalnessMap && !m.normalMap && !m.transparent) kit = m; }
   const inside = finishMaterial(kit);
-  for (const mesh of todo) {
+  for (const mesh of todo) { await breathe();
     const g = mesh.geometry, P0 = g.attributes.position, N0 = g.attributes.normal, U0 = g.attributes.uv, I0 = g.index, home = pathOf(mesh, body);
     const pieces = mesh.userData.pieces || [{ path: home, v0: 0, vn: P0.count, i0: 0, in: I0 ? I0.count : P0.count }];
     M4.multiplyMatrices(inv, mesh.matrixWorld); const still = M4.elements.every((x, i) => Math.abs(x - (i % 5 === 0 ? 1 : 0)) < 1e-6);
@@ -73,7 +74,7 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
       }
     }
     const mat = mesh.material.name || '', paint = list.paint.test(mat), clear = mesh.material.transparent; const made = []; let nv = P0.count, ni = (I0 ? I0.count : P0.count) + same.length; const coarse = I0 ? I0.count : P0.count;
-    for (const G of [...groups.values()].sort((a, b) => (a.part < b.part ? -1 : 1))) {
+    for (const G of [...groups.values()].sort((a, b) => (a.part < b.part ? -1 : 1))) { if (due()) await breathe();
       const map = new Map(), P = [], N = [], U = U0 ? [] : null; let T = new Array(G.tris.length);
       G.tris.forEach((v, i) => { let m = map.get(v); if (m === undefined) { m = P.length / 3; map.set(v, m); P.push(P0.getX(v), P0.getY(v), P0.getZ(v)); N.push(N0.getX(v), N0.getY(v), N0.getZ(v)); if (U) U.push(U0.getX(v), U0.getY(v)); } T[i] = m; });
       const p = list.parts[G.part], glass = p && p.glass; if (paint || glass === 'tempered' || !(clear || glass || list.light.test(mat))) T = finer(P, N, U, T, glass ? 0.035 : paint ? edge : edge * (p && p.with ? 1.3 : 1.7));
@@ -94,7 +95,7 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
   }
   // what the car has behind its skin (tools/car_inner): In_Front, In_Rear, In_Side are shown where the skin is open, In_Part_<part> goes with that
   // part. An engine or a lamp's back is hard and moves whole; what the builder marked as soft (the spot's right half) bends and folds
-  const behind = {}; if (inner) for (const o of inner.children) if (o.isMesh) {
+  const behind = {}; if (inner) for (const o of inner.children) if (o.isMesh) { await breathe();
     const g = o.geometry, n = g.attributes.position.count, P0 = g.attributes.position.array, N0 = g.attributes.normal.array, U0 = g.attributes.uv.array, T0 = g.index.array, nm = /^In_(Part_)?(\w+)$/.exec(o.name), part = nm[1] ? nm[2] : null, up = Int32Array.from({ length: n }, (_, i) => i), find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, key = new Map();
     for (let i = 0; i < n; i++) { const k = `${Math.round(P0[3 * i] * 2e3)},${Math.round(P0[3 * i + 1] * 2e3)},${Math.round(P0[3 * i + 2] * 2e3)}`, j = key.get(k); if (j === undefined) key.set(k, i); else up[find(i)] = find(j); }
     for (let i = 0; i < T0.length; i += 3) { up[find(T0[i])] = find(T0[i + 1]); up[find(T0[i + 1])] = find(T0[i + 2]); }
@@ -110,7 +111,7 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
     if (!part) { body.add(mesh); (behind[nm[2]] ??= []).push(mesh); }
   }
   // what every point needs to be bent and lit again: where it was, how it folds, which points are one, and how the sheet faced there
-  for (const c of chunks) {
+  for (const c of chunks) { if (due()) await breathe();
     const n = c.vn, R = c.rest, key = new Map(); c.now = R.slice(); c.e = new Float32Array(3 * n); c.w = new Float32Array(2 * n); c.weld = new Uint32Array(n); const seed = c.part === 'body' ? 0 : 1 + names.indexOf(c.part) * 3.7; c.lo = [9, 9, 9]; c.hi = [-9, -9, -9]; let k = 0;
     for (let i = 0; i < n; i++) {
       const x = R[3 * i], y = R[3 * i + 1], z = R[3 * i + 2], h = (c.glass === 'laminated' && i >= n / 2 ? 0.5 : 0) + Math.round(x * 4e3) * 4e8 + Math.round(y * 4e3) * 2e4 + Math.round(z * 4e3); let q = key.get(h); if (q === undefined) key.set(h, (q = k++)); c.weld[i] = q; const [a, b] = foldNoise(x + seed, y, z); c.w[2 * i] = a; c.w[2 * i + 1] = b;
@@ -131,7 +132,7 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
 
   // ------------------------------------------------------------------ the skin that meets a wall (a mirror or a lamp stops nothing), and a few points of every part
   const skinP = [], skinN = [], skinA = []; { const cell = new Map(), G = 0.11;
-    for (const c of chunks) { const p = list.parts[c.part]; if (c.inner || c.clear || (p && p.breaks != null) || !(c.paint || (p && /bumper|Bumper/.test(c.part)) || c.part === 'body')) continue; if (!c.paint && !/Plastic|Trim|Body/.test(c.mat)) continue; const R = c.rest, T = c.T;
+    for (const c of chunks) { if (due()) await breathe(); const p = list.parts[c.part]; if (c.inner || c.clear || (p && p.breaks != null) || !(c.paint || (p && /bumper|Bumper/.test(c.part)) || c.part === 'body')) continue; if (!c.paint && !/Plastic|Trim|Body/.test(c.mat)) continue; const R = c.rest, T = c.T;
       for (let i = 0; i < T.length; i += 3) { const a = 3 * T[i], b = 3 * T[i + 1], d = 3 * T[i + 2], u = [0, 1, 2].map((k) => R[b + k] - R[a + k]), v = [0, 1, 2].map((k) => R[d + k] - R[a + k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); if (l < 1e-9) continue;
         const m = [0, 1, 2].map((k) => (R[a + k] + R[b + k] + R[d + k]) / 3), ax = n.map(Math.abs), major = ax[0] > ax[1] ? (ax[0] > ax[2] ? 0 : 2) : ax[1] > ax[2] ? 1 : 2, k = m.map((x) => Math.floor(x / G)).join() + (n[major] > 0 ? '+' : '-') + major; let q = cell.get(k); if (!q) cell.set(k, (q = { p: [0, 0, 0], n: [0, 0, 0], a: 0 })); q.a += l / 2; for (let j = 0; j < 3; j++) { q.p[j] += m[j] * l / 2; q.n[j] += n[j] / 2; } } }
     for (const q of cell.values()) { const l = Math.hypot(...q.n); if (l < 1e-7) continue; skinP.push(...q.p.map((x) => x / q.a)); skinN.push(...q.n.map((x) => x / l)); skinA.push(l); } }
@@ -155,7 +156,7 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
     const m = new THREE.Mesh(g, inside); m.name = 'car-damage-back'; m.castShadow = false; m.receiveShadow = true; m.visible = false; body.add(m); return { mesh: m, at, I };
   })();
   function copy(c) { const P = c.E.at.position.array, N = c.E.at.normal.array; for (const { v0, side } of c.copies) { const p = back.at.position.array, n = back.at.normal.array, d = side > 0 ? 0 : SHEET, v = 3 * v0, s = 3 * c.v0; for (let i = 0; i < 3 * c.vn; i++) { p[v + i] = P[s + i] - N[s + i] * d; n[v + i] = N[s + i] * side; } } }
-  for (const c of chunks) copy(c);
+  for (const c of chunks) { copy(c); if (due()) await breathe(); }
   // ------------------------------------------------------------------ loose parts: the same points, a list of their own, a place of their own
   const loose = {}; for (const n of names) {
     const p = D.parts[n]; if (p.glass || p.stays || (p.loose == null && p.off == null)) continue; const g = new THREE.Group(); g.name = 'car-loose-' + n; g.matrixAutoUpdate = false; g.visible = false;
@@ -329,7 +330,7 @@ export function createDamageView({ spec, list, model, scene, inner = null, groun
   D.touched = () => chunks.some((c) => c.dirty || c.gone);
   // a rehearsal while loading: a function's first runs are ten times slower than its later ones, and the first hit should not pay for that
   { for (let i = 0; i < 16; i++) takeHit(D, { kind: i % 3 ? 'wall' : 'post', n: i % 2 ? [-1, 0, 0] : [0.3, 0, 1], at: [2, 0.5, 0], r: 0.25, vn: 12, energy: 5e4 }); mend(D);
-    for (const [n, kind, energy] of [[[-1, 0, 0], 'wall', 6e4], [[0, 0, 1], 'post', 6e4], [[0.9, 0, -0.4], 'wall', 6e4], [[-1, 0, 0.05], 'post', 1.9e5], [[0.1, 0, -1], 'post', 9e4]]) { hit({ kind, n, at: kind === 'post' && n[0] < -0.5 ? [2.2, 0.5, 0.3] : [0, 0.5, n[2] < -0.5 ? 0.9 : -0.9], r: 0.3, vn: 12, energy }); for (let i = 0; i < 40 && busy(); i++) update({ dt: 0.02, budget: 60 }); scrape({ n, slide: [9, 0, 0], at: [0, 0.5, 0] }, 0.1); update({ dt: 0.12, budget: 60 }); } repair(); freshen(Infinity);
+    for (const [n, kind, energy] of [[[-1, 0, 0], 'wall', 6e4], [[0, 0, 1], 'post', 6e4], [[0.9, 0, -0.4], 'wall', 6e4], [[-1, 0, 0.05], 'post', 1.9e5], [[0.1, 0, -1], 'post', 9e4]]) { hit({ kind, n, at: kind === 'post' && n[0] < -0.5 ? [2.2, 0.5, 0.3] : [0, 0.5, n[2] < -0.5 ? 0.9 : -0.9], r: 0.3, vn: 12, energy }); for (let i = 0; i < 200 && busy(); i++) { update({ dt: 0.02, budget: 12 }); if (due()) await breathe(); } scrape({ n, slide: [9, 0, 0], at: [0, 0.5, 0] }, 0.1); update({ dt: 0.12, budget: 60 }); } repair(); freshen(Infinity);
     for (const E of [...meshes, ...chunks.map((c) => c.E), ...(back ? [back] : [])]) for (const a of [...Object.values(E.at), ...(E.geo ? [E.geo.index] : [])]) a.clearUpdateRanges(); }
   const all = { D, hit, rubAgain, settle, set onRub(f) { onRub = f; }, scrape, update, repair, busy, chunks, meshes, loose, behind, back, inside, whole, events, wheels, open, get sent() { return sent; }, readyIn, count: { points: chunks.reduce((s, c) => s + c.vn, 0), chunks: chunks.length } };
   return all;

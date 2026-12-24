@@ -10,9 +10,10 @@
 // No new collision: road.js puts every edge face exactly on the wall line track.js already drives on.
 import * as THREE from 'three';
 import { packedArrays } from './texarray.js';
+import { library, LIB_GLSL } from './engine/library.js';
 import { made } from './engine/made.js';
 import { WORLD } from './world.js';
-import { loadEdgeTextures, EK_GLSL } from './edgekitmat.js';
+import { loadEdgeTextures, kitUniforms, EK_GLSL } from './edgekitmat.js';
 import { S as SCENE, PAINT_LITE } from './scenery.js';
 import { roadLite, NOISE } from './litepaint.js';
 import { ROAD_TEX, VARIANT_OF, TEX_EXT, TILE, EDGE_KINDS, POST, BANNER, FORD_OPEN, roadPlan, buildRoadSurface, buildEdges } from './road.js';
@@ -44,6 +45,7 @@ async function arrayTexture(urls, size) {
 }
 
 const COMMON = PAINT_LITE ? `${NOISE}
+vec4 pgReadOf(highp sampler2DArray t, vec2 uv, float layer, float pic, float k) { return texture(t, vec3(uv, pic)); }
 vec4 pgRead(highp sampler2DArray t, vec2 uv, float layer, float k) { return texture(t, vec3(uv, layer)); }
 float pgBand(float x, float c, float w) { float d = abs(x - c) - w * 0.5, fw = max(fwidth(x), 1e-4); return 1.0 - smoothstep(-fw, fw, d); }
 ` : `
@@ -52,23 +54,34 @@ float pgNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(pgHash(i), pgHash(i + vec2(1, 0)), f.x), mix(pgHash(i + vec2(0, 1)), pgHash(i + vec2(1, 1)), f.x), f.y);
 }
-vec4 pgRead(highp sampler2DArray t, vec2 uv, float layer, float k) {    // no visible repeat (terrain.js, IQ method 3)
+vec4 pgReadOf(highp sampler2DArray t, vec2 uv, float layer, float pic, float k) {    // no visible repeat (terrain.js, IQ method 3); pic: which picture, shifted as layer's is
   k = fract(k + pgNoise(uv * 0.6 + layer * 17.0));
   float l = k * 8.0, f = fract(l), ia = floor(l);
   vec2 oa = sin(vec2(3.0, 7.0) * ia), ob = sin(vec2(3.0, 7.0) * (ia + 1.0));
   vec2 dx = dFdx(uv), dy = dFdy(uv);
-  vec4 a = textureGrad(t, vec3(uv + oa, layer), dx, dy), b = textureGrad(t, vec3(uv + ob, layer), dx, dy);
+  vec4 a = textureGrad(t, vec3(uv + oa, pic), dx, dy), b = textureGrad(t, vec3(uv + ob, pic), dx, dy);
   return mix(a, b, smoothstep(0.2, 0.8, f));
 }
+vec4 pgRead(highp sampler2DArray t, vec2 uv, float layer, float k) { return pgReadOf(t, uv, layer, layer, k); }
 vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 // a band |x - c| < w/2, softened over one pixel so thin lines don't sparkle at distance
 float pgBand(float x, float c, float w) { float d = abs(x - c) - w * 0.5, fw = max(fwidth(x), 1e-4); return 1.0 - smoothstep(-fw, fw, d); }
 `;
 
+// the same, from the picture shelf
+const SHELF_READ = `
+vec4 pgShelf(int t, vec2 uv, vec2 at, float layer, float k) {
+  k = fract(k + pgNoise(uv * 0.6 + layer * 17.0));
+  float l = k * 8.0, f = fract(l), ia = floor(l);
+  vec2 oa = sin(vec2(3.0, 7.0) * ia), ob = sin(vec2(3.0, 7.0) * (ia + 1.0)), dx = dFdx(uv), dy = dFdy(uv);
+  return mix(lbGet(t, uv + oa, at, dx, dy), lbGet(t, uv + ob, at, dx, dy), smoothstep(0.2, 0.8, f));
+}
+`;
+
 // ---------------------------------------------------------------- the road and its shoulders
 function roadMaterial(tex, look) {
   const uniforms = {
-    rdAlb: { value: tex.alb }, rdNrm: { value: tex.nrm }, rdHao: { value: tex.hao },
+    ...(tex.at ? { ...tex.lib.uniforms, rdAt: { value: tex.at } } : { rdAlb: { value: tex.alb }, rdNrm: { value: tex.nrm } }),
     rdTile: { value: ROAD_TEX.map((t) => TILE[t]) },
     rdLook: { value: look },     // x bump, y paint brightness, z wear, w debug
     rdPud: { value: new THREE.Vector4(...(WORLD.puddles.length ? WORLD.puddles : [1e6, 1e6, 1e6, 1e6])) },   // m round the lap: the puddles before and after the crossing
@@ -88,12 +101,12 @@ vRdUv = rdUv; vRdRoad = rdRoad; vRdSurf = rdSurf; vRdTan = rdTan;`);
     shader.fragmentShader = (lite ? shader.fragmentShader.replace('#include <common>', '#include <common>' + lite.common).replace('#include <map_fragment>', lite.map) : shader.fragmentShader)
       .replace('#include <common>', lite ? '#include <common>' : `#include <common>
 varying vec2 vRdUv; varying vec4 vRdRoad; varying vec4 vRdSurf; varying vec3 vRdTan;
-uniform highp sampler2DArray rdAlb, rdNrm, rdHao;
+${LIB_GLSL}uniform vec2 rdAt[13];
 uniform float rdTile[13];
 const int rdVar[13] = int[13](0, 1, 2, 3, 0, 0, 0, 1, 1, 2, 3, 3, 3);
 uniform vec4 rdLook, rdPud; uniform vec3 rdOpen;
 float rdRough; vec3 rdN;
-${COMMON}`)
+${COMMON}${SHELF_READ}`)
       .replace('#include <map_fragment>', `
   float d = vRdUv.x, s = vRdUv.y, hw = vRdRoad.x, ad = abs(d);
   // Dec 21 (his call): no road at the river crossing, the car drives through the river over its bed; the gravel ends
@@ -143,7 +156,7 @@ ${COMMON}`)
     float wi = w[sf] * pw[i] / max(pSum[sf], 1e-6);
     if (wi < 0.01) continue;
     vec2 uv = vec2(d, s) / rdTile[i];
-    vec4 A = pgRead(rdAlb, uv, float(i), k), N = pgRead(rdNrm, uv, float(i), k), HA = pgRead(rdHao, uv, float(i), k);
+    vec4 A = pgShelf(0, uv, rdAt[i], float(i), k), N = pgShelf(1, uv, rdAt[i], float(i), k), HA = pgShelf(2, uv, rdAt[i], float(i), k);
     alb += pgLinear(A.rgb) * wi; rough += A.a * wi; ao += HA.g * wi; nt += vec3(N.rg * 2.0 - 1.0, 0.0) * wi; ws += wi;
   }
   alb /= ws; rough /= ws; ao /= ws; nt /= ws;
@@ -208,7 +221,7 @@ ${COMMON}`)
     normal = normalize(T * rdN.x + B * rdN.y + normal * rdN.z);
   }`);
   };
-  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-road-lite' : 'peregrine-road-3');
+  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-road-lite' : 'peregrine-road-4');
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -216,9 +229,9 @@ ${COMMON}`)
 // ---------------------------------------------------------------- the edges
 // kinds (road.js EDGE_KINDS): 0 rail, 1 retain, 2 parapet, 3 drystone, 4 gabion, 5 brickwall
 function edgeMaterial(tex) {
-  const uniforms = { edAlb: { value: tex.alb }, edNrm: { value: tex.nrm }, edTile: { value: TILE.stones }, edText: { value: tex.text } };
+  const uniforms = { edPic: { value: tex.alb }, edTile: { value: TILE.stones }, edText: { value: tex.text } };
   const K = tex.kit;     // the rock and wall kit's textures (edgekitmat.js) for the boundary plan's shapes, kinds 10 and up
-  if (K) Object.assign(uniforms, { ekAlb: { value: K.alb }, ekNrm: { value: K.nrm }, ekHao: { value: K.hao }, ekTile: { value: K.tiles } });
+  if (K) Object.assign(uniforms, kitUniforms(K));
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);
@@ -231,7 +244,7 @@ vEdUv = edUv; vEdKind = edKind; vEdObjN = normal; vEdW = (modelMatrix * vec4(tra
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec2 vEdUv; varying float vEdKind; varying vec3 vEdObjN; varying vec3 vEdW;
-uniform highp sampler2DArray edAlb, edNrm;
+uniform highp sampler2DArray edPic;      // (0: the river stones' colour, 1: the way they face)
 ${K ? EK_GLSL : ''}
 vec3 edWorldN; float edUseW;
 uniform float edTile;
@@ -244,7 +257,7 @@ ${COMMON}`)
   float s = vEdUv.x, v = vEdUv.y, top = step(4.5, v); if (top > 0.5) v -= 5.0;
   vec2 uv = vec2(s, v);
   float k = pgNoise(uv * 0.13);
-  vec4 St = pgRead(edAlb, uv / edTile, 0.0, k), StN = pgRead(edNrm, uv / edTile, 0.0, k);
+  vec4 St = pgRead(edPic, uv / edTile, 0.0, k), StN = pgReadOf(edPic, uv / edTile, 0.0, 1.0, k);
   vec3 stone = pgLinear(St.rgb); vec3 alb; float rough = St.a; vec2 nt = StN.rg * 2.0 - 1.0; float metal = 0.0;
   vec3 concrete = vec3(0.30, 0.29, 0.27) * (0.85 + 0.3 * pgNoise(uv * 3.0));
   if (kind == 0) {            // rail: galvanised steel, black-and-white panels along it (M2)
@@ -257,11 +270,11 @@ ${COMMON}`)
     alb = mix(concrete, stone * 0.9, inStone); nt *= inStone; rough = mix(0.9, rough, inStone);
     if (top > 0.5) { alb = concrete * 1.15; nt = vec2(0.0); rough = 0.85; }
   } else if (kind == 2) {     // hairpin parapet: rubble stone in dark mortar, lime-washed stone cap
-    vec4 B = pgRead(edAlb, uv / (edTile * 2.2), 0.0, k + 0.37);
+    vec4 B = pgRead(edPic, uv / (edTile * 2.2), 0.0, k + 0.37);
     alb = pgLinear(B.rgb) * 0.8; nt *= 1.4;
     if (top > 0.5 || v > 0.80) { alb = vec3(0.55, 0.54, 0.50) * (0.85 + 0.2 * pgNoise(uv * 4.0)); nt = vec2(0.0); rough = 0.8; }
   } else if (kind == 3) {     // dry-stone wall: bigger stones, no mortar, pale and dusty (R2)
-    vec4 B = pgRead(edAlb, uv / (edTile * 2.8), 0.0, k + 0.61);
+    vec4 B = pgRead(edPic, uv / (edTile * 2.8), 0.0, k + 0.61);
     alb = mix(pgLinear(B.rgb), vec3(0.40, 0.37, 0.33), 0.25); nt *= 1.6;
   } else if (kind == 4) {     // gabion: river stones behind a 10 cm wire grid
     float wire = max(pgBand(fract(s * 10.0), 0.5, 0.08), pgBand(fract(v * 10.0), 0.5, 0.08));
@@ -283,7 +296,7 @@ ${COMMON}`)
     if (kind == 7 || top > 0.5) alb = vec3(0.05, 0.05, 0.055);   // plain back and top
     rough = 0.55; nt = vec2(0.0); metal = 0.0;
   } else if (kind == 9) {     // the top of the temple square's platform (layer 6): worn stone flags (its brick face: citywalls.js)
-    vec4 B = pgRead(edAlb, uv / (edTile * 3.0), 0.0, k + 0.2); alb = mix(pgLinear(B.rgb), vec3(0.30, 0.27, 0.24), 0.55); nt *= 0.6; rough = 0.85;
+    vec4 B = pgRead(edPic, uv / (edTile * 3.0), 0.0, k + 0.2); alb = mix(pgLinear(B.rgb), vec3(0.30, 0.27, 0.24), 0.55); nt *= 0.6; rough = 0.85;
   } else if (kind >= 10) {    // the boundary plan's shapes (steps 2 and 6)
     ${K ? `// the rock and wall kit (step 6): rock faces, outcrops and river banks in scanned rock, terrace walls in dry stone,
     // goat pens in old rubble, read from the three sides in world space (no stretched face); moss and damp on shaded,
@@ -317,7 +330,7 @@ ${COMMON}`)
     if (edUseW > 0.5) normal = normalize((viewMatrix * vec4(edWorldN, 0.0)).xyz);
   }`);
   };
-  m.customProgramCacheKey = () => 'peregrine-edges';
+  m.customProgramCacheKey = () => 'peregrine-edges-2';
   return m;
 }
 
@@ -343,16 +356,16 @@ function bannerText() {
 export async function loadRoad({ scene, track, heightAt, houses = null, dir = './road/', renderer = null, still = null }) {
   const plan = still ? null : roadPlan(track, heightAt, houses);
   // the 13 road layers at 2048 (his 4K sets, step 5 of the whole-map plan), compressed on the card like the houses
-  const [rt, ea, en] = await Promise.all([
-    packedArrays(ROAD_TEX.map((t) => `${dir}${t}_albedo.${TEX_EXT(t)}`), ROAD_TEX.map((t) => `${dir}${t}_normal.${TEX_EXT(t)}`), 2048, renderer, 'road', false, { hao: !PAINT_LITE, skip: PAINT_LITE ? [3, 5, 6, 8, 9, 12] : [] }),
-    arrayTexture(['stones'].map((t) => `${dir}${t}_albedo.png`), 512),
-    arrayTexture(['stones'].map((t) => `${dir}${t}_normal.png`), 512),
+  const pairs = ROAD_TEX.map((t) => ['albedo', 'normal'].map((k) => `${dir}${t}_${k}.${TEX_EXT(t)}`).concat(TILE[t])), shelf = async () => { const lib = library(renderer), at = lib.take(pairs); return { lib, at }; };
+  const [rt, ea] = await Promise.all([
+    !PAINT_LITE ? shelf() : packedArrays(ROAD_TEX.map((t) => `${dir}${t}_albedo.${TEX_EXT(t)}`), ROAD_TEX.map((t) => `${dir}${t}_normal.${TEX_EXT(t)}`), 2048, renderer, 'road', false, { hao: !PAINT_LITE, skip: PAINT_LITE ? [3, 5, 6, 8, 9, 12] : [] }),
+    arrayTexture(['albedo', 'normal'].map((k) => `${dir}stones_${k}.png`), 512),
   ]);
   const debug = +(new URLSearchParams(globalThis.location?.search || '').get('roaddebug') || 0);
 
   const surface = roadMaterial(rt, new THREE.Vector4(1.3, 1.0, 1.0, debug));
   if (track.river) surface.userData.uniforms.rdOpen.value.set(track.points[track.river.i].s, FORD_OPEN.half, FORD_OPEN.rag);
-  const wall = edgeMaterial({ alb: ea, nrm: en, text: bannerText(), kit: await loadEdgeTextures(renderer) });
+  const wall = edgeMaterial({ alb: ea, text: bannerText(), kit: await loadEdgeTextures(renderer) });
   if (still) { const road = still.use('road-layer5', { material: surface }), edges = still.use('wall-layer5', { material: wall }); scene.add(road, edges); return { plan, road, edges, posts: railPosts(scene, made('road.posts')) }; }
   const S = buildRoadSurface(track, plan, heightAt);
   const g = new THREE.BufferGeometry();
