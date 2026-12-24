@@ -4,7 +4,7 @@
 import { setup } from './env.mjs';
 const Q = process.argv[2] || 'lite', G = globalThis; let vt = 1000, fails = 0; const say = console.log.bind(console), check = (n, ok, d = '') => { if (!ok) fails++; say(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? ': ' + d : ''}`); }; console.log = () => {};
 const errors = []; process.on('unhandledRejection', (e) => errors.push(e)); process.on('uncaughtException', (e) => errors.push(e)); const ce = console.error; console.error = (...a) => { errors.push(a.join(' ')); if (errors.length < 3) ce(...a); };
-setup({ query: `?adapt=off&fps=0&q=${Q}`, w: 1366, h: 768 }); const on = { capture: {}, bubble: {} }, kept = {}; let pads = [];
+setup({ query: `?adapt=off&fps=0&q=${Q}`, w: 1366, h: 768 }); const on = { capture: {}, bubble: {} }, kept = { 'peregrine.settings': JSON.stringify({ easy: false }) }      /* (the real physics) */; let pads = [];
 G.addEventListener = (t, f, o) => ((o === true || (o && o.capture) ? on.capture : on.bubble)[t] ||= []).push(f); G.KeyboardEvent = class { constructor(type, o) { Object.assign(this, { type }, o); } };
 G.dispatchEvent = (e) => { let stop = false; e.preventDefault ||= () => {}; e.stopImmediatePropagation = () => { stop = true; }; for (const f of [...(on.capture[e.type] || []), ...(on.bubble[e.type] || [])]) { f(e); if (stop) break; } return e; };
 const store = (o) => ({ configurable: true, value: { getItem: (k) => o[k] ?? null, setItem: (k, v) => { o[k] = String(v); }, removeItem: (k) => { delete o[k]; } } }); Object.defineProperty(G, 'localStorage', store(kept)); Object.defineProperty(G, 'sessionStorage', store({}));
@@ -17,7 +17,7 @@ const at = () => (/class="[^"]*\bat\b[^"]*"[^>]*>[^]*?<(?:b|span)>([^<]+)</.exec
 const { copy } = await import('../../replay.js'), T = G.__tape, S = G.__show, car = g.car, D = () => g.damage && g.damage.view, text = (o) => JSON.stringify(o, (k, v) => (ArrayBuffer.isView(v) ? [...v].join() : v)), state = () => text(T.save()), median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 // how the body is bent: every hit, every part's state, and where all the bent sheet is (once the bending is done)
 const bent = () => { g.damage.finish(); const v = D(); let s = 0; for (const E of v.meshes) if (E.on) { const P = E.at.position.array; for (let i = 0; i < P.length; i += 7) s += P[i] * ((i % 13) + 1); } return text([v.D.hits.map((h) => [h.kind, h.depth.toFixed(6), h.n.map((x) => x.toFixed(6))]), Object.values(v.D.parts).map((p) => p.state), v.whole, s.toFixed(3)]); };
-run(12); tap('Enter', 'Enter', 'Enter', 'Enter');
+run(12);
 
 // the drive: off, into the wall, on along it, back and away, R, and on
 const seen = new Map(), drive = (sec, codes) => { for (const c of codes) key('keydown', c); run(Math.round(sec * 60), () => { if (T.n % 4 === 0 || true) seen.set(T.n, [car.x, car.y, car.yaw]); }); for (const c of codes) key('keyup', c); };

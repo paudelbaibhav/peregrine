@@ -18,15 +18,16 @@ export const LIST = [
   ]],
   ['The car', [
     ['Turn signals, left and right', ', and .', 'left and right on the cross'],
-    ['Hazard lights', '/', 'view button'],
+    ['Hazard lights', '/', 'in Settings'],
     ['Lights: auto, low, side, off', 'I', 'up on the cross'],
     ['High beam', 'Y', 'right stick, pressed'],
     ['Horn', 'J', 'left stick, pressed'],
     ['Wipers', 'in Settings', 'down on the cross'],
   ]],
   ['The game', [
-    ['Pause, settings, garage, main menu', 'Esc', 'menu button'],
-    ['Start a timed run again', 'Esc, then Start again', 'menu button, then the row'],
+    ['Map, and the time laps on it', 'M', 'view button'],
+    ['Pause, settings, change car', 'Esc', 'menu button'],
+    ['Start a time lap again', 'Esc, then Start again', 'menu button, then the row'],
     ['In a menu: choose, go back', 'Enter, Esc', 'A, B'],
   ]],
 ];

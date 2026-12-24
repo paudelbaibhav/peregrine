@@ -28,8 +28,8 @@ Another port: `python serve.py 8200`. Any other small server works too (`python 
 
 ## Keys and controller
 
-Press **Enter** four times: **Play**, **Simulation**, **Free drive** or **Time lap**, the **garage** with the car and its setup, and you drive. **Time lap** first asks which run: the whole lap, City, River or Mountain, each with its best time, its ghost and a bronze, silver and gold time. **Quick start** on the first screen goes straight to your last choice.
-**Esc** stops the game: drive on, start the lap again, change the mode, the garage, a **photo stop** (look round the car, Enter saves the picture), settings, all keys, the main menu. Esc always goes one step back. Everything you change is remembered.
+The game opens on the road, in the car: just drive. **M** opens the big **map**: the whole world from above, where you are, and the **time laps** on it (the whole lap, City, River and Mountain, each with its best time, its ghost and a bronze, silver and gold time). Pick one and press Enter: the car goes to its start line, 3, 2, 1. After the finish you drive on freely.
+**Esc** stops the game: drive on, the map, back on the road, the replay, **change car** (and its setup), a **photo stop** (look round the car, Enter saves the picture), settings, all keys; in a time lap also start again and stop it. Esc always goes one step back. Everything you change is remembered.
 
 | | Keys | Controller (Xbox names) |
 |---|---|---|
@@ -41,10 +41,11 @@ Press **Enter** four times: **Play**, **Simulation**, **Free drive** or **Time l
 | Next camera view | V | right bumper |
 | Look left, right; behind | hold Z, X; both | right stick |
 | Look round the car, closer, further | drag the mouse, wheel | |
-| Start a timed run again | Esc, then Start again | menu button, then the row |
-| Another mode, the garage, the main menu | Esc | menu button |
+| The map, and the time laps on it | M | view button |
+| Start a time lap again | Esc, then Start again | menu button, then the row |
+| Pause, settings, change car | Esc | menu button |
 | In a menu: choose, go back | Enter, Esc | A, B |
-| Signals, hazards | , . / | left, right on the cross; view |
+| Signals, hazards | , . / | left, right on the cross; in Settings |
 | Lights; high beam; horn | I; Y; J | up on the cross; right stick; left stick (pressed) |
 | Wipers | in Settings, The car | down on the cross |
 | Pause and settings | Esc | menu button |
@@ -80,7 +81,7 @@ The main ones. Which file to reuse for what: section 3 of `docs/UPGRADE_MAP.md`.
 | `cars/sabre_wrs.js` | The game's car: the Sabre WRS's numbers, each with its source. |
 | `cars/mx5_nd2.js` | The first car's numbers (Mazda MX-5 ND2). Kept in the physics tests, not loaded in the game. |
 | `main.js` | Puts everything together: the scene, the camera, the loop. |
-| `ui/` | What is round the picture: `controls.js` (keys, controller, shaking), `menu.js` (start screens, pause), `modes.js` (what can be played: one line is one card), `art.js` (the cards' pictures), `garage.js`, `room.js` and `showroom.js` (the garage: its page, its measures and light, how it is drawn), `keys.js` (the list of keys: a new key goes there too, a setting gets a menu row and no key), `settings.js` (what is remembered), `dash.js` (the meter), `racehud.js` (the timed lap), `loading.js`, `ui.css`. |
+| `ui/` | What is round the picture: `controls.js` (keys, controller, shaking), `menu.js` (the pause menu and every page), `bigmap.js` (the big map), `hello.js` (the name over the road when it opens), `art.js` (the cars' outlines), `garage.js`, `room.js` and `showroom.js` (the garage: its page, its measures and light, how it is drawn), `keys.js` (the list of keys: a new key goes there too, a setting gets a menu row and no key), `settings.js` (what is remembered), `dash.js` (the meter), `racehud.js` (the timed lap), `loading.js`, `ui.css`. |
 | `track.js` | The track: its shape, heights, banking, surfaces, walls, and what the ground does to the car (shared by the page and the tests). |
 | `trackmesh.js` | The track's plain grey shapes, as arrays: the base the later layers replaced or stand on. |
 | `sun.js` | Where the sun is for a real place, date and time (checked by `test/sun.mjs`). |

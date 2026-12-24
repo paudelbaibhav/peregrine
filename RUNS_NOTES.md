@@ -1,10 +1,10 @@
 # The timed runs: ghost, start again, City, River and Mountain
 
-December 23, 2026. Susheel's pick from a list of what Simulation still missed: "All five". These are the first three; the co-driver and the replay are built elsewhere.
+December 23, 2026. Susheel's pick from a list of what the game still missed: "All five". These are the first three; the co-driver and the replay are built elsewhere.
 
 ## What the player gets
 
-- **Time lap** asks which run first: the whole lap, City, River or Mountain. Each has its own card with its length, its three medal times, the best time and the medal won.
+- **The big map (M)** has them all: the whole lap, City, River and Mountain, each with a pin on its start line, its length, its three medal times, the best time and the medal won ([MAP_NOTES](MAP_NOTES.md)).
 - **The ghost** drives the best time of that run, see-through and pale blue, and is a pale dot on the mini map. It can't be hit. It fades out when it is closer than 7 m, so it never fills the picture.
   Settings, Camera and screen, Ghost car switches it off.
 - **Start again** is a row in the pause menu, second while a run is on (Esc, down, Enter) and under the cursor for half a minute after one (Esc, Enter). A click on the result does the same. No key of its own.

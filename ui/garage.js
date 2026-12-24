@@ -1,4 +1,4 @@
-// The garage: which car, how it is set up, and where to drive. The lists are cars/index.js and worlds/index.js, so whatever is added there (and not
+// Change car, in the pause menu: which car, how it is set up, and where to drive (a home with a garage of its own comes later). The lists are cars/index.js and worlds/index.js, so whatever is added there (and not
 // hidden) is here by itself: with a second car its row to turn through them comes, and its card. The figures come from the game's own physics, driven here
 // for a moment, not from a brochure. Plain logic and its page; the car itself stands in a room of its own (ui/showroom.js, main.js). test/controls.mjs
 import { CARS, SETUPS } from '../cars/index.js';
@@ -39,20 +39,20 @@ export function createGarage(now, setups) {
   return {
     pick, cars, get car() { return of(cars, pick.car); }, get setup() { return of(tunes(), pick.setup); }, get world() { return of(worlds, pick.world); },
     get changed() { return ['car', 'setup', 'world'].some((k) => pick[k] !== now[k]); }, reset() { Object.assign(pick, now); },
-    rows(drive, { label = 'Drive', note = '' } = {}) {
+    rows(drive, { label = 'Drive on', note = '' } = {}) {
       const row = (label, list, x, by) => (list.length > 1 ? [{ label, value: () => x.title, change: by, note: x.line }] : []);
       return [...row('Car', cars, this.car, (by) => { pick.car = turn(cars, pick.car, by); if (!tunes().some((t) => t.id === pick.setup)) pick.setup = 'stock'; }),
         ...row('Setup', tunes(), this.setup, (by) => { pick.setup = turn(tunes(), pick.setup, by); }), ...row('World', worlds, this.world, (by) => { pick.world = turn(worlds, pick.world, by); }),
-        { label: this.changed ? 'Load it' : label, go: drive, now: true, big: true, note: this.changed ? 'The game loads again with your choice, then you are back here' : note }];
+        { label: this.changed ? 'Load it' : label, go: drive, now: true, big: true, note: this.changed ? 'The game loads again with your choice, and you drive on from here' : note }];
     },
   };
 }
-// the page over the room. bars: figureBars, or null while another car than the one that is loaded is picked; mode: what the drive will be
-export function garageHtml(garage, rows, at, { bars = null, weight = '', mode = '', foot = '' } = {}) {
+// the page over the room. bars: figureBars, or null while another car than the one that is loaded is picked
+export function garageHtml(garage, rows, at, { bars = null, weight = '', foot = '' } = {}) {
   const car = garage.car, r = rows[at], pct = (x) => `${Math.round(x * 100)}%`;
   return `<div class="spec"><h2>${esc(car.title)}</h2><p class="line">${esc(car.line)}${weight ? `, ${esc(weight)}` : ''}</p>${bars ? `<div class="bars">${bars.map(([n, w, x, was]) => `<div><span>${esc(n)}</span><b>${esc(w)}</b><i><u style="width:${pct(x)}"></u>${was === null || Math.abs(was - x) < 0.004 ? '' : `<s style="left:${pct(was)}"></s>`}</i></div>`).join('')}</div>${bars.some((b) => b[3] !== null && Math.abs(b[3] - b[2]) >= 0.004) ? '<p class="stock">The white mark is the stock car</p>' : ''}` : ''}
 ${rowsHtml(rows, at)}<p class="note">${r && r.note ? esc(r.note) : ''}</p>${foot}</div>
-<div class="bay">${shelf(garage.cars, car.id).map((c) => `<div class="slot${c.id === car.id ? ' at' : ''}">${carArt(c.side)}<b>${esc(c.title)}</b></div>`).join('')}${garage.cars.length > SHELF + 1 ? `<small>${garage.cars.indexOf(car) + 1} of ${garage.cars.length}</small>` : ''}</div>${mode ? `<p class="plan">${esc(mode)}</p>` : ''}`;
+<div class="bay">${shelf(garage.cars, car.id).map((c) => `<div class="slot${c.id === car.id ? ' at' : ''}">${carArt(c.side)}<b>${esc(c.title)}</b></div>`).join('')}${garage.cars.length > SHELF + 1 ? `<small>${garage.cars.indexOf(car) + 1} of ${garage.cars.length}</small>` : ''}</div>`;
 }
 export const loadSetups = async () => { const out = {}; for (const s of SETUPS) { const m = (await import(`../cars/setups/${s.file}`)).default; (out[s.car] ||= []).push({ id: s.id, hidden: s.hidden, title: m.title, line: m.line, setup: m }); } return out; };
 export const SETUP_LIST = SETUPS;

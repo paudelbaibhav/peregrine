@@ -90,7 +90,7 @@ What was done:
 ### 3. Tracks
 - The template to add new worlds, cars and setups fast is there (Dec 22): [NEW_WORLD.md](NEW_WORLD.md), [NEW_CAR.md](NEW_CAR.md), [NEW_SETUP.md](NEW_SETUP.md). A small second world
   (`?world=meadow`) and two setups (`?setup=mountain`, `?setup=slide`) prove it; the world is hidden from players, the setups are in the garage.
-- The garage picks car, setup and world (Dec 22), since Dec 23 before every drive from the start screens and in a room of its own; also Esc, then Garage. Whatever joins the lists in `cars/index.js` and `worlds/index.js` is in it by itself.
+- The garage picks car, setup and world (Dec 22), in a room of its own: Esc, then Change car (since Dec 24 no longer before a drive; a home with a garage in the world comes later). Whatever joins the lists in `cars/index.js` and `worlds/index.js` is in it by itself.
 - New tracks on the same map must not disturb each other in the world.
 
 ### 4. Game modes (the final plan)
