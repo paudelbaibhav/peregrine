@@ -11,9 +11,9 @@ import { open } from './picstore.js';
 
 export const STORE = 'peregrine-textures-1';     // (a new number when the packing changes; texarray.js deletes the older ones)
 
-function pack(rgba, size, enc) {
+function pack(rgba, size, enc, less = halve) {
   const mips = []; let m = { data: rgba, width: size, height: size };
-  for (;;) { mips.push(enc(m.data, m.width, m.height)); if (m.width === 1 && m.height === 1) return mips; m = halve(m.data, m.width, m.height); }
+  for (;;) { mips.push(enc(m.data, m.width, m.height)); if (m.width === 1 && m.height === 1) return mips; m = less(m.data, m.width, m.height); }
 }
 // the picture's pixels, rows bottom-up, through a canvas like the main thread's loadPixels
 async function pixels(blob, size) {
@@ -80,7 +80,7 @@ async function plain({ small, tiny = false, size, half, haoSize = size }) {
 
 if (typeof self !== 'undefined' && typeof postMessage === 'function') self.onmessage = async (e) => {
   const d = e.data;
-  if (d.rgba) { const mips = pack(d.rgba, d.size, d.format === 'bc3' ? encodeBC3 : encodeBC5); self.postMessage({ id: d.id, mips }, mips.map((x) => x.buffer)); return; }
+  if (d.rgba) { const mips = pack(d.rgba, d.size, { bc1: encodeBC1, bc3: encodeBC3 }[d.format] || encodeBC5, d.light ? halveLight : halve); self.postMessage({ id: d.id, mips }, mips.map((x) => x.buffer)); return; }
   try { const r = await (d.what === 'first' ? first(d) : d.what === 'whole' ? whole(d) : d.what === 'plain' ? plain(d) : d.what === 'sheet' ? sheet(d) : fromUrl(d)), bufs = [...new Set([...r.mips, ...(r.half || [])].map((x) => x.buffer))]; self.postMessage({ id: d.id, ...r }, bufs); }
   catch (err) { self.postMessage({ id: d.id, error: String(err) }); }
 };

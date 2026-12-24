@@ -5,6 +5,7 @@
 // A broken prop comes back after a while, once the car is far away.
 // Pots, baskets, crates, fences, poles and cables use the houses' own material and texture array (housemat.js), so
 // they pick up the same light, wear and haze; signs and washing are painted at start on one canvas (no image files).
+import { createSpots } from './engine/spots.js';
 import { made } from './engine/made.js';
 import * as THREE from 'three';
 import { nearShadow } from './cull.js';
@@ -116,6 +117,7 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
     blocks.push({ g, centre: new THREE.Vector3(cx, cz, -cy) });
     group.add(g);
   }
+  const cellSpots = createSpots(blocks, (b) => [b.centre.x, -b.centre.z], 60), shown = blocks.slice();
   // poles
   if (placed.poles.length) {
     const im = new THREE.InstancedMesh(geo.pole, mat, placed.poles.length);
@@ -210,7 +212,7 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
   const dq = new THREE.Quaternion();
   function update(dt, carPos, camera) {
     for (const ev of hits.events.splice(0)) breakProp(ev);
-    if (camera) for (const b of blocks) b.g.visible = b.centre.distanceTo(camera.position) < NEAR;
+    if (camera) { for (const b of shown) b.g.visible = false; shown.length = 0; for (const k of cellSpots.near(camera.position.x, -camera.position.z, NEAR)) { const b = blocks[k]; if ((b.g.visible = b.centre.distanceTo(camera.position) < NEAR)) shown.push(b); } }
     // debris: fly, bounce, slide, lie still
     for (const p of pieces) {
       if (p.rest) continue;

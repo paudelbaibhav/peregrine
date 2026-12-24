@@ -3,6 +3,7 @@
 // a far version of each scanned boulder. Rocks are painted from the three sides in world space (no stretched texture
 // on any face, and no two stones alike); mossier on shaded, north-facing and low faces. The road's edge material
 // (roadmat.js) uses the same textures and painter for the rock faces, outcrops, terrace walls and goat pens.
+import { createSpots } from './engine/spots.js';
 import { openModel } from './engine/shapes.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -126,13 +127,13 @@ export async function loadEdgeKit({ scene, camera, track, renderer, dir = './edg
   if (!tex) return null;
   // extra(rocks, height): more pieces from elsewhere (the stones round the water, waterway.js)
   const pieces = made('edges.pieces', () => [...placeKit(track, rocks, height, water), ...(extra ? extra(rocks, height) : [])]);
-  const loader = new GLTFLoader(), mat = kitMaterial(tex, wet);
+  const loader = new GLTFLoader(), mat = kitMaterial(tex, wet), spots = createSpots(pieces, (p) => [p.x, p.y]);
   const models = {}, nearGeo = {};
   for (const name of Object.keys(rocks)) {
     const g = await openModel(loader, `${dir}rocks/${name}.glb`);
     const geo = {};
     g.scene.traverse((o) => { if (o.isMesh) geo[o.name.endsWith('far') ? 'far' : 'near'] = o.geometry; });
-    const count = pieces.filter((p) => p.model === name).length;
+    const count = spots.most(KIT_LOD.far, (p) => p.model === name);
     nearGeo[name] = geo.near || geo.far;
     models[name] = {};
     for (const lod of ['near', 'far']) {
@@ -153,8 +154,8 @@ export async function loadEdgeKit({ scene, camera, track, renderer, dir = './edg
     if (Math.hypot(cx - lastX, cz - lastZ) < KIT_LOD.every) return;
     lastX = cx; lastZ = cz;
     for (const name in models) for (const lod in models[name]) models[name][lod].count = 0;
-    pieces.forEach((p, k) => {
-      const d = Math.hypot(p.x - cx, -p.y - cz), lod = d < KIT_LOD.near ? 'near' : d < KIT_LOD.far ? 'far' : null;
+    spots.near(cx, -cz, KIT_LOD.far).forEach((k) => {
+      const p = pieces[k], d = Math.hypot(p.x - cx, -p.y - cz), lod = d < KIT_LOD.near ? 'near' : d < KIT_LOD.far ? 'far' : null;
       const im = lod && models[p.model][lod];
       if (!im) return;
       im.add(mats[k]);

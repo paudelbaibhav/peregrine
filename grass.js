@@ -12,6 +12,7 @@
 // ground texture already shows grass.
 // Each clump is three crossed cards (not single blades: a lone blade is thinner than a pixel at a few metres and
 // millions of blades choke a laptop; three.js forum, "Optimizing 3M instanced grass").
+import { squeezePicture } from './engine/modelpics.js';
 import * as THREE from 'three';
 import { keepLeaves } from './leafcut.js';
 import { BASE } from './trackmesh.js';
@@ -57,11 +58,11 @@ function roadTexture(meta, road) {
   return { tex: t, rect: new THREE.Vector4(N.minX, N.minY, (nx - 1) * step, (ny - 1) * step) };
 }
 
-export async function makeGrass({ scene, camera = null, heightAt = null, meta, near, splatA, splatB, maps = null, road, ground = null, cover = null, dir = './vegetation/' }) {
+export async function makeGrass({ renderer = null, scene, camera = null, heightAt = null, meta, near, splatA, splatB, maps = null, road, ground = null, cover = null, dir = './vegetation/' }) {
   let info;
   try { const r = await fetch(dir + 'grass.json'); if (!r.ok) return null; info = await r.json(); } catch { return null; }
-  const cards = await new THREE.TextureLoader().loadAsync(dir + 'grass_cards.png');
-  cards.colorSpace = THREE.SRGBColorSpace; cards.anisotropy = 4;
+  let cards = await new THREE.TextureLoader().loadAsync(dir + 'grass_cards.png');
+  cards.colorSpace = THREE.SRGBColorSpace; cards.anisotropy = 4; if (renderer) cards = await squeezePicture(renderer, cards);
   const N = meta.near, S = meta.splat;
   // the land's height, and how much grass grows there where the hills were carved (-1: ask the ground maps). (Dec 22: a point
   // every 2 m with the carved hills in it; the 4 m grid alone left the tufts hanging over the gullies)

@@ -9,6 +9,7 @@
 //                 own, one for each map, so they can use a lighter version of the model
 import * as THREE from 'three';
 import { S as SCENE } from './scenery.js';
+import { createSpots } from './engine/spots.js';
 // what stands nearer to the eye than this can't throw its shadow into the second shadow map: that one begins about 88 m out with shadows to 380 m, sooner where they end sooner (scenery.js)
 export const SECOND = SCENE.light.range < 380 ? 0.1 * SCENE.light.range : 45;
 
@@ -126,6 +127,14 @@ export function meshCopies(mesh, { scene = null, camera = null, shadow = null, s
   if (mesh.castShadow && scene) shadowCopies(c, [[(soft && shadow) || g, mesh.material]], { far: [[shadow || g, mesh.material]], scene, camera, name: mesh.name + '-shadow' });
   mesh.castShadow = false; c.changed(mesh.count); showCopies(c, [mesh]); return c;
 }
+// the same for things that stand all along the road (its posts): only those within reach are kept ready. -> update(x, y) with the camera's place
+export function alongCopies(mesh, reach, room) {
+  const all = mesh.instanceMatrix.array.slice(), n = mesh.count, spots = createSpots(Array.from({ length: n }, (_, k) => k), (k) => [all[16 * k + 12], -all[16 * k + 14]], 128), most = spots.most(reach + ALONG);
+  if (most < n) { mesh.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(16 * most), 16); mesh.count = 0; }
+  const c = meshCopies(mesh, room); let lx = Infinity, ly = Infinity;
+  return (x, y) => { if (most >= n || Math.hypot(x - lx, y - ly) < ALONG) return; lx = x; ly = y; let k = 0; for (const q of spots.near(x, y, reach + ALONG)) { if (k >= most) break; c.mat.set(all.subarray(16 * q, 16 * q + 16), 16 * k++); } c.changed(k); };
+}
+const ALONG = 64;      // m between two looks
 // what is always near the camera (the car) is left out of the second shadow map, which begins 88 m away
 export function nearShadow(mesh) { const was = mesh.intersectsFrustum; mesh.intersectsFrustum = function (f) { return NOW.shadow && mapOf(keyOf(f)) > 0 && !WARM.on ? false : was.call(this, f); }; }
 // The same copies in the sun's shadow maps, as `parts` ([geometry, material]: a lighter version of the model will do); far: the parts for the

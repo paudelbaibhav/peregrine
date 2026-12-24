@@ -5,6 +5,7 @@
 // of the farm pieces, the river and the Himalaya view. His Poly Haven scans (fill/plants, tools/fill/make_plant_kit.py),
 // their own textures and cut-out leaves, a near and a far version each, instanced round the camera.
 //   ?plants=off   none
+import { createSpots } from './engine/spots.js';
 import { openModel } from './engine/shapes.js';
 import { BASE } from './trackmesh.js';
 import { inVista, vistas } from './vegplace.js';
@@ -69,22 +70,22 @@ export function placePlants(track, height, avoid = null, riverPts = []) {
 }
 
 // browser: load the plants and draw them instanced, near and far versions round the camera
-export async function loadPlants({ scene, camera, track, avoid = null, riverPts = [], dir = './fill/plants/' }) {
+export async function loadPlants({ renderer = null, scene, camera, track, avoid = null, riverPts = [], dir = './fill/plants/' }) {
   const THREE = await import('three');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const { leafMaterial } = await import('./leafcut.js'), { meshCopies } = await import('./cull.js');
+  const { squeezePictures } = await import('./engine/modelpics.js'), { leafMaterial } = await import('./leafcut.js'), { meshCopies } = await import('./cull.js');
   let kit;
   try { kit = (await (await fetch(dir + 'plants.json')).json()).plants; } catch { return null; }
   const height = track.ground && track.ground.height;
   if (!height) return null;
   const items = made('plants.items', () => placePlants(track, height, avoid, riverPts).filter((p) => kit[p.plant]));
-  const loader = new GLTFLoader(), models = {};
+  const loader = new GLTFLoader(), models = {}, spots = createSpots(items, (p) => [p.x, p.y]);
   for (const name of Object.keys(kit)) {
-    const g = await openModel(loader, small(`${dir}${name}.glb`));
+    const g = await openModel(loader, small(`${dir}${name}.glb`)); if (renderer) { const L = []; g.scene.traverse((o) => { if (o.isMesh) L.push(o.material); }); await squeezePictures(renderer, L); }
     models[name] = {};
     g.scene.traverse((o) => {
       if (!o.isMesh) return;
-      const lod = o.name.endsWith('far') ? 'far' : 'near', count = items.filter((p) => p.plant === name).length;
+      const lod = o.name.endsWith('far') ? 'far' : 'near', count = spots.most(PLANT_RULES.far, (p) => p.plant === name);
       const m = o.material; m.side = THREE.DoubleSide; if (m.transparent || m.alphaTest > 0 || m.map) { m.alphaTest = Math.max(m.alphaTest, 0.45); m.transparent = false; m.depthWrite = true; if (m.map) leafMaterial(m); }
       const im = new THREE.InstancedMesh(o.geometry, m, Math.max(1, count));
       im.count = 0; im.castShadow = lod === 'near'; im.receiveShadow = true; im.name = `plants-${name}-${lod}`;
@@ -102,8 +103,8 @@ export async function loadPlants({ scene, camera, track, avoid = null, riverPts 
     if (Math.hypot(cx - lx, cz - lz) < PLANT_RULES.every) return;
     lx = cx; lz = cz;
     for (const n in models) for (const l in models[n]) models[n][l].count = 0;
-    items.forEach((p, k) => {
-      const d = Math.hypot(p.x - cx, -p.y - cz), lod = d < PLANT_RULES.near ? 'near' : d < PLANT_RULES.far ? 'far' : null;
+    spots.near(cx, -cz, PLANT_RULES.far).forEach((k) => {
+      const p = items[k], d = Math.hypot(p.x - cx, -p.y - cz), lod = d < PLANT_RULES.near ? 'near' : d < PLANT_RULES.far ? 'far' : null;
       const im = lod && models[p.plant][lod]; if (!im) return;
       im.add(mats[k]);
     });

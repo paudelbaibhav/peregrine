@@ -8,6 +8,7 @@
 //   0 .. NEAR m               full trees, instanced; those within SHADOW_R cast shadows; skipped out of view
 //   crossing NEAR             card and full tree dissolve into each other over a third of a second (a screen dither), so nothing pops
 //   NEAR .. FAR m             imposter cards, instanced, no shadows, thinning out over the last FAR_FADE metres
+import { squeezePictures } from './engine/modelpics.js';
 import { openModel } from './engine/shapes.js';
 import { breathe } from './engine/breath.js';
 import * as THREE from 'three';
@@ -212,7 +213,7 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
   let grass = null;
   if (new URLSearchParams(globalThis.location?.search || '').get('grass') !== 'off') {
     const near = new Float32Array(await (await fetch(WORLD.files.land + baked.meta.near.file)).arrayBuffer());
-    grass = await makeGrass({ scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, splatA: pa, splatB: pb, maps: baked.material && baked.material.userData.uniforms, road: world.road, ground: baked.ground, cover: world.ground, dir });
+    grass = await makeGrass({ renderer, scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, splatA: pa, splatB: pb, maps: baked.material && baked.material.userData.uniforms, road: world.road, ground: baked.ground, cover: world.ground, dir });
   }
   const loader = new GLTFLoader();
   // every tree file at once (they used to load one after another), kept in the list's order
@@ -285,6 +286,7 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
   // holds a ~500-triangle stone and a ~100-triangle one; the light one serves far stones and the pebbles.
   const rockKinds = [];
   const rockGltfs = rockFiles ? await rockFiles : [];
+  if (renderer) { const L = []; for (const g of rockGltfs) g.scene.traverse((o) => { if (o.isMesh) L.push(o.material); }); await squeezePictures(renderer, L); }
   for (const [ri, v] of (rman ? rman.variants : []).entries()) {
     const gltf = rockGltfs[ri];
     const meshes = {};

@@ -14,7 +14,7 @@ import { createCarShell } from './engine/carshell.js';            // the car's s
 import { steadyFarShadow } from './engine/shadows.js';            // the sun's far shadow map, every second frame
 import { breathe } from './engine/breath.js';                      // long work in pieces
 import { openModel } from './engine/shapes.js';                    // the big models, squeezed
-import { createSquares } from './engine/squares.js';
+import { createSquares, SQUARES } from './engine/squares.js';
 import { keepStart, dropStart } from './ui/startpic.js';               // ... and the world in squares
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { WORLD } from './world.js';      // which world this is (worlds/): ?world=
@@ -91,7 +91,7 @@ import { joinCar } from './carjoin.js';
 import { loadDriver } from './driverseat.js';
 import { createCarView } from './carview.js';
 import { press as pressSwitch, HELD, SAYS } from './carlive.js';
-import { splitMesh, watchShadows, skipEmpty, meshCopies, nearShadow, without } from './cull.js';
+import { splitMesh, watchShadows, skipEmpty, alongCopies, nearShadow, without } from './cull.js';
 import { createSound } from './sound/sound.js';
 import { loadStep } from './ui/loading.js';
 import { createSettings } from './ui/settings.js';
@@ -222,7 +222,7 @@ loadStep('farms');
 const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan, track, roadPlan: road5 ? road5.plan : null, houses, still: squares }) : null;
 window.__fill = fill;
 // step 10: shrubs, ferns and dry branches behind the natural edges (plantkit.js); ?plants=off
-const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ scene, camera, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
+const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ renderer, scene, camera, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
 // layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js); the spray from the
 // tyres is now an effect (carfx.js, particles.js); ?water=grey shows the old grey ribbon
 loadStep('river');
@@ -295,9 +295,9 @@ if (squares) { const at = track.points[0]; await squares.first(at.x, at.y); whil
 const shelf = SCENE.paint === 'lite' ? null : library(renderer); if (shelf) { await shelf.ready(); while (shelf.flush(24e6)) await new Promise((r) => setTimeout(r)); }
 const near = shelf && squares ? createNear({ lib: shelf, squares, size: squares.size }) : null;
 // every frame: what the world needs where the camera is and will be (engine/)
-const eye = { x: NaN, y: 0, vx: 0, vy: 0 }, tall = new THREE.Vector2();
+const alongs = []; const eye = { x: NaN, y: 0, vx: 0, vy: 0 }, tall = new THREE.Vector2();
 function stream(dt) {
-  const x = camera.position.x, y = -camera.position.z; if (squares) squares.step(x, y); if (!shelf) return;
+  const x = camera.position.x, y = -camera.position.z; if (squares) squares.step(x, y); for (const f of alongs) f(x, y); if (!shelf) return;
   if (dt > 0 && dt < 0.2 && Math.abs(x - eye.x) < 120 * dt) { const k = Math.min(1, dt * 4); eye.vx += ((x - eye.x) / dt - eye.vx) * k; eye.vy += ((y - eye.y) / dt - eye.vy) * k; } else eye.vx = eye.vy = 0; eye.x = x; eye.y = y;
   if (near) near.update(dt, x, y, eye.vx, eye.vy, renderer.getDrawingBufferSize(tall).y * (POST_ON ? POST.res : 1), Math.tan(camera.fov * Math.PI / 360)); shelf.flush();
 }
@@ -308,7 +308,7 @@ if (params.get('cull') !== 'off') {
   if (SCENE.light.kind !== 'full') pack(scene);
   for (const o of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (TILE[o.name] && o.isMesh && (await breathe(), true)) for (const t of splitMesh(o, TILE[o.name])) t.frustumCulled = true;
   if (SCENE.houses.tile) for (const o of scene.children.filter((o) => /^fill-(?!windows)/.test(o.name) && o.isMesh)) splitMesh(o, SCENE.houses.tile);
-  const posts = scene.children.find((o) => o.name === 'wall-posts'); if (posts) meshCopies(posts, { scene, camera });
+  const posts = scene.children.find((o) => o.name === 'wall-posts'); if (posts) alongs.push(alongCopies(posts, SQUARES.reach, { scene, camera }));
 }
 // See-through sheets seen from both sides (glass, water): three.js draws the back, then the front, and looks its shader up again
 // each time. A sheet has only one of the two at any pixel, so once is enough.

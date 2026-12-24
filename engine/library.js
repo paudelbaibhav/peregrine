@@ -15,7 +15,7 @@ import { work, keyOf, inWorkers, loadPixels } from '../texarray.js';
 
 export const SHELF = {
   layers: 48,          // pictures the library has room for
-  sharp: 12,           // ... and the sharp set
+  sharp: [[900, 10], [1300, 12], [1e9, 16]],      // ... and the sharp set: how many, in a picture up to so many points high (what lies near enough shows more on a finer screen)
   bytes: 1.6e6,        // sent to the card in a frame at the most, while driving
   margin: 1.5,         // (how much sooner than needed the shader turns to the sharp set: cards differ a little in how they choose a size)
   whole: 2,            // full pictures being unpacked at a time while you drive
@@ -45,7 +45,7 @@ vec4 lbRead(int what, vec2 uv, vec2 at) {                        // (the card wo
 
 let one = null;
 export function library(renderer) { return (one ??= createLibrary(renderer)); }
-export function createLibrary(renderer, { layers = SHELF.layers, sharp = SHARP ? SHELF.sharp : 0, job = work, key = keyOf } = {}) {
+export function createLibrary(renderer, { layers = SHELF.layers, sharp = SHARP ? SHELF.sharp.find(([tall]) => renderer.domElement.height <= tall)[1] : 0, job = work, key = keyOf } = {}) {
   const gl = renderer.getContext(), can = renderer.extensions.has('WEBGL_compressed_texture_s3tc') && renderer.extensions.has('EXT_texture_compression_rgtc');
   const F = can ? { alb: THREE.RGBA_S3TC_DXT5_Format, nrm: THREE.RED_GREEN_RGTC2_Format } : { alb: THREE.RGBAFormat, nrm: THREE.RGFormat }, GLF = can ? { alb: 0x83F3, nrm: 0x8DBD } : { alb: 0x1908, nrm: 0x8227 }, bytesOf = { alb: 4, nrm: 2 }, HAO = SHARP ? 1024 : 512;
   const st = { mode: can ? 'squeezed' : 'plain', bytes: 0, sent: 0, first: 0, whole: 0, queue: 0 };
