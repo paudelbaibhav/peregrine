@@ -1,0 +1,42 @@
+// The missions in words: what stands at the top of the screen while one runs and when it is over, and the page that opens when the car stops in a gold box. All numbers come from
+// missions.js; this only sets them out. The places' own words (what to do, what is said at the end) stand with them in missions/<world>.js.
+import { esc, rowsHtml } from './menu.js';
+import { fmtLap } from '../laps.js';
+import { fmtTarget, MEDALS } from '../runs.js';
+import { CLASSES, rupees, timesOf, payOf, metresLeft, held, onMission, endOf } from '../missions.js';
+
+export const RESULT_FOR = 9, NEAR = 70;      // s the result stays up; m from a gold box at which its name shows
+const dot = (k, more = '') => `<i class="medal ${MEDALS[2 - k]}${more}"></i>`;      // (gold for the best pay)
+export const far = (m) => (m >= 995 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
+const name = (m, cls) => `${esc(m.title)}, class ${cls}`;
+
+// P: the missions; s: metres round the lap; go: s since GO still to show; result: P.result while it stands; money: what is in the wallet
+export function missionWords(P, { s = 0, me = null, go = 0, result = null, was = null, money = 0, again = '' } = {}) {
+  if (held(P)) return `<div class="count">${Math.ceil(P.countdown)}</div><div class="what">${name(P.now, P.cls)}<div class="aim">${esc(P.now.said || P.now.line)}</div></div>`;
+  if (onMission(P)) {
+    const k = P.times.findIndex((x) => P.t <= x), left = P.times[2] - P.t, end = endOf(P), close = end && Math.hypot(end.x - me.x, end.y - me.y) < 40;
+    return (go > 0 ? '<div class="count">Go</div>' : '') + `<div class="clock"><div class="cur">${fmtLap(P.t)}</div>`
+      + `<div class="row">${k < 0 ? '' : `${dot(k)}${rupees(payOf(P.now, P.cls, k, P.carClass))}${left < 10 ? `<b class="behind">${Math.ceil(left)} s left</b>` : `<b>until ${fmtTarget(P.times[k])}</b>`}`}</div>`
+      + `<div class="aim">${close ? (P.there ? 'Stand still' : esc(P.now.near)) : `${esc(P.now.where)}<b>${far(metresLeft(P, s))}</b>`}</div></div>`;
+  }
+  if (result) {
+    const r = result, m = r.mission, next = r.k > 0 ? r.k - 1 : r.k < 0 ? 2 : -1, less = CLASSES.indexOf(r.carClass) > CLASSES.indexOf(r.cls);
+    return `<div class="result"><div class="head">${r.pay ? `${esc(m.done)}, class ${r.cls}` : 'Out of time'}</div><div class="cur">${r.pay ? `+ ${rupees(r.pay)}` : 'No pay'}</div>`
+      + (r.pay ? `<div class="part"><span>Time</span><b>${fmtLap(r.time)}</b><span>${was && r.time < was.t ? '<span class="ahead">best</span>' : ''}</span></div>` : '')
+      + (next >= 0 ? `<div class="part"><span>For ${rupees(payOf(m, r.cls, next, r.carClass))}</span><b>${fmtTarget(r.times[next])}</b><span></span></div>` : '')
+      + `<div class="part"><span>Your money</span><b class="sum">${rupees(money)}</b></div>${less && r.pay ? `<div class="aim">A class ${r.carClass} car earns a tenth in class ${r.cls}</div>` : ''}${again ? `<button class="again">${again}: start again</button>` : ''}</div>`;
+  }
+  if (P.near) return P.armed ? `<div class="best">${name(P.near, P.cls)}<b>Stop in the box</b></div>` : '';      // (after 'Not now': quiet until the car has been out of it)
+  const close = (m) => Math.hypot(m.box.x - me.x, m.box.y - me.y) < NEAR, by = me && (P.goal ? close(P.goal) && P.goal : P.list.find(close)); if (by) return `<div class="best">${name(by, P.cls)}<b>Stop in the gold box</b></div>`;
+  return P.goal ? `<div class="best">${name(P.goal, P.cls)}<b>${far(metresLeft(P, s))}</b></div>` : '';
+}
+
+// the three times of a mission and what each pays, as lines. best: { t, rs } or null
+export const payHtml = (m, cls, { easy = true, carClass = 'A', best = null } = {}) => timesOf(m, cls, easy).map((t, k) => `<p class="pay">${dot(k, best && best.t <= t ? '' : ' open')}<span>${k ? 'up to' : 'within'} ${fmtTarget(t)}</span><b>${rupees(payOf(m, cls, k, carClass))}</b></p>`).join('');
+export const against = (cls, carClass) => { const d = CLASSES.indexOf(carClass) - CLASSES.indexOf(cls); return d > 0 ? 'That earns a tenth here.' : d < 0 ? `These times are made for class ${cls} cars.` : ''; };
+// the page over the road, when the car has stopped in a start box
+export function missionHtml(m, cls, rows, at, { easy = true, car = '', carClass = 'A', best = null, money = 0, foot = '' } = {}) {
+  const r = rows[at];
+  return `<div class="side"><h2>${esc(m.title)}</h2><p class="where">${esc(m.line)}</p><h3>Class ${cls}</h3><div class="pays">${payHtml(m, cls, { easy, carClass, best })}</div>
+<div class="about"><p>${best ? `Your best is ${fmtLap(best.t)}. ` : ''}You drive the ${esc(car)}, class ${carClass}. ${against(cls, carClass)}</p></div>${rowsHtml(rows, at)}<p class="note">${r && r.note ? esc(r.note) : ''}</p><p class="purse">Your money <b>${rupees(money)}</b></p>${foot}</div>`;
+}

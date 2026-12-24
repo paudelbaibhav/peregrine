@@ -2,12 +2,13 @@
 // with a picture of its own under it, drawn on a plain 2D canvas and only when something on it moved: time stands still and nothing of the 3D world is drawn meanwhile.
 // The land is a picture made beforehand from the game's own data (tools/worlds/make_map.mjs) and asked for when the map is first opened; a world without one shows its road alone.
 //   places: [{ id, kind, title, x, y (metres), line?: [{ x, y }] the way it leads, end?: true (a finish of its own) }]: one pin each, numbered as in the list beside it.
-//   KINDS: what sort of thing a place is. There is one so far; with a second kind its places need a line here, and mapHtml is where a filter for them goes.
+//   KINDS: what sort of thing a place is. The map shows one list at a time, so that it never gets crowded: a class of missions, or the time laps (TABS; left and right, or a click).
 // Plain maths first (test/bigmap.mjs), then the canvas.
 import { esc, rowsHtml } from './menu.js';
 import { MEDALS, fmtTarget } from '../runs.js';
 import { fmtLap } from '../laps.js';
-export const KINDS = [{ id: 'lap', title: 'Time laps' }];
+export const KINDS = [{ id: 'mission', title: 'Missions' }, { id: 'lap', title: 'Time laps' }];
+export const TABS = [{ id: 'A', title: 'A', kind: 'mission' }, { id: 'B', title: 'B', kind: 'mission' }, { id: 'C', title: 'C', kind: 'mission' }, { id: 'laps', title: 'Time laps', kind: 'lap' }];
 export const VIEW = { panel: 440, edge: 70, closest: 2.4, furthest: 0.7, wheel: 0.0014, pin: 15, reach: 22, page: '#1b2326', ease: 9 };      // closest: px a metre; furthest: of the zoom that shows everything; reach: px round a pin that still count as on it
 
 // the room beside the list, and the view that shows all of the box in it: { x, y (the metres in the middle of the room), k (px a metre) }
@@ -26,20 +27,29 @@ export function scaleBar(k) { const m = 120 / k, p = 10 ** Math.floor(Math.log10
 // what can be timed (runs.js) as places: the pin on its start line, the road to its finish
 export function runPlaces(runs, points, L) { const n = points.length, at = (s) => points[((Math.round(s * n / L) % n) + n) % n]; return runs.map((r) => { const whole = r.len >= L - 1e-6, line = []; for (let m = 0; m < r.len; m += 6) line.push(at(r.from + m)); line.push(at(r.from + r.len)); const p = at(r.from); return { id: r.id, kind: 'lap', title: r.title, x: p.x, y: p.y, line, end: !whole }; }); }
 
-// ---------- the list beside it. rows: as every page's; a row of a place has `place` { n, km, best (s or null), won (its medal, -1 none), medals ([s, s, s] or null) }
-export function mapHtml(rows, at, { where = '', foot = '' } = {}) {
-  const r = rows[at], p = r && r.place, dot = (k, more = '') => `<i class="medal ${MEDALS[k]}${more}"></i>`, item = (x, i) => `<button role="menuitem" data-i="${i}"${i === at ? ' aria-current="true"' : ''} class="place${i === at ? ' at' : ''}"><i class="n">${x.place.n}</i><span>${esc(x.label)}<small>${esc(x.place.km)}</small></span><span class="v">${x.place.won >= 0 ? dot(x.place.won) : ''}<em>${x.place.best == null ? '' : fmtLap(x.place.best)}</em></span></button>`;
+// the missions (missions.js) of a class as places: the pin on the box where one starts, the road to where it ends, the shorter way
+export function missionPlaces(list, cls, points, L) {
+  const n = points.length, at = (s) => points[((Math.round(s * n / L) % n) + n) % n];
+  return list.map((m) => {
+    const end = m.to && m.to[cls], ahead = end ? (((end.s - m.box.s) % L) + L) % L : L, back = end && ahead > L / 2, far = back ? L - ahead : ahead, line = [m.to ? { x: m.box.x, y: m.box.y } : at(m.start.s)]; for (let q = 6; q < far; q += 6) line.push(at((m.to ? m.box.s : m.start.s) + (back ? -q : q)));
+    line.push(end ? { x: end.x, y: end.y } : at(m.start.s)); return { id: `${m.id}.${cls}`, kind: 'mission', title: m.title, x: m.box.x, y: m.box.y, line, end: !!end };
+  });
+}
+
+// ---------- the list beside it. rows: as every page's; a row of a place has `place` { n, km, best (s or null), won (its medal, -1 none), medals ([s, s, s] or null) }; a mission's `place`: { kind, n, best ('Rs 7,000' or null), won, about (html) }. tab: the list that shows (TABS)
+export function mapHtml(rows, at, { where = '', foot = '', tab = '' } = {}) {
+  const r = rows[at], p = r && r.place, dot = (k, more = '') => `<i class="medal ${MEDALS[k]}${more}"></i>`, item = (x, i) => `<button role="menuitem" data-i="${i}"${i === at ? ' aria-current="true"' : ''} class="place${i === at ? ' at' : ''}"><i class="n">${x.place.n}</i><span>${esc(x.label)}${x.place.km ? `<small>${esc(x.place.km)}</small>` : ''}</span><span class="v">${x.place.won >= 0 ? dot(x.place.won) : ''}<em>${x.place.best == null ? '' : typeof x.place.best === 'string' ? esc(x.place.best) : fmtLap(x.place.best)}</em></span></button>`;
   const others = rows.map((x, i) => [x, i]).filter(([x]) => !x.place);
-  return `<div class="side"><h2>Map</h2><p class="where">${esc(where)}</p>${KINDS.map((k) => { const mine = rows.map((x, i) => [x, i]).filter(([x]) => x.place && x.place.kind === k.id); return mine.length ? `<h3>${esc(k.title)}</h3><div class="rows" role="menu">${mine.map(([x, i]) => item(x, i)).join('')}</div>` : ''; }).join('')}
-<div class="about">${p ? `${p.medals ? `<p class="aims">${p.medals.map((t, k) => `<span>${dot(k, k <= p.won ? '' : ' open')}${fmtTarget(t)}</span>`).join('')}</p>` : ''}<p>The car goes to the start line, then 3, 2, 1. After the finish you drive on freely.</p>` : `<p>${esc((r && r.note) || '')}</p>`}</div>
+  return `<div class="side"><h2>Map</h2><p class="where">${esc(where)}</p>${tab ? `<div class="tabs"><span>Missions</span>${TABS.map((x) => `<button data-tab="${x.id}"${x.id === tab ? ' class="on" aria-current="true"' : ''}>${esc(x.title)}</button>`).join('')}</div>` : ''}${KINDS.map((k) => { const mine = rows.map((x, i) => [x, i]).filter(([x]) => x.place && x.place.kind === k.id); return mine.length ? `${tab ? '' : `<h3>${esc(k.title)}</h3>`}<div class="rows" role="menu">${mine.map(([x, i]) => item(x, i)).join('')}</div>` : ''; }).join('')}
+<div class="about">${p && p.about ? p.about : p ? `${p.medals ? `<p class="aims">${p.medals.map((t, k) => `<span>${dot(k, k <= p.won ? '' : ' open')}${fmtTarget(t)}</span>`).join('')}</p>` : ''}<p>The car goes to the start line, then 3, 2, 1. After the finish you drive on freely.</p>` : `<p>${esc((r && r.note) || '')}</p>`}</div>
 ${others.length ? rowsHtml(others.map(([x]) => x), others.findIndex(([, i]) => i === at)).replace(/data-i="(\d+)"/g, (_, i) => `data-i="${others[+i][1]}"`) : ''}${foot}</div>`;
 }
 
 // ---------- the picture. points: the road; names: [[words, metres round the lap, metres to the left of the road]]; land: the address of map.webp and map.json without its ending, or null
 export function createBigMap({ points, start = 0, places = [], names = [], land = null }) {
   const canvas = document.createElement('canvas'); canvas.id = 'bigmap'; canvas.style.display = 'none'; document.body.appendChild(canvas); const ctx = canvas.getContext('2d');
-  const box = boxOf(points), n = points.length, road = new Path2D(); for (let i = 0; i < n; i += 3) (i ? road.lineTo(points[i].x, points[i].y) : road.moveTo(points[i].x, points[i].y)); road.closePath();
-  const ways = places.map((p) => { if (!p.line) return null; const w = new Path2D(); p.line.forEach((q, i) => (i ? w.lineTo(q.x, q.y) : w.moveTo(q.x, q.y))); return w; });
+  let ways = []; const box = boxOf(points), n = points.length, road = new Path2D(); for (let i = 0; i < n; i += 3) (i ? road.lineTo(points[i].x, points[i].y) : road.moveTo(points[i].x, points[i].y)); road.closePath();
+  const wayOf = (p) => { if (!p.line) return null; const w = new Path2D(); p.line.forEach((q, i) => (i ? w.lineTo(q.x, q.y) : w.moveTo(q.x, q.y))); return w; }; ways = places.map(wayOf);
   const labels = names.map(([text, s, left]) => { const p = points[Math.round(s) % n]; return { text, x: p.x - Math.sin(p.heading) * left, y: p.y + Math.cos(p.heading) * left }; }), wide = points.reduce((t, p) => t + p.width, 0) / n;
   let W = 0, H = 0, dpr = 1, on = false, moved = true, view = null, want = null, least = 1, car = { x: 0, y: 0, yaw: 0 }, pick = 0, picture = null, meta = null;
   async function fetchLand() { if (!land || picture || meta) return; meta = {}; try { meta = await (await fetch(land + '.json')).json(); const im = new Image(); im.onload = () => { picture = im; moved = true; }; im.src = land + '.webp'; } catch (e) { console.warn('no picture of the land', e); } }
@@ -75,10 +85,12 @@ export function createBigMap({ points, start = 0, places = [], names = [], land 
     const nx = W - 42, ny = 44; ctx.beginPath(); ctx.arc(nx, ny, 20, 0, Math.PI * 2); ctx.fillStyle = 'rgba(16,20,22,.62)'; ctx.fill(); ctx.beginPath(); ctx.moveTo(nx, ny - 15); ctx.lineTo(nx + 5, ny - 4); ctx.lineTo(nx - 5, ny - 4); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.font = '700 14px system-ui, sans-serif'; ctx.fillText('N', nx, ny + 6);
   }
   const M = {
-    canvas, places, get on() { return on; }, get view() { return view; }, get drawn() { return M.count; }, count: 0,
+    canvas, get places() { return places; }, get on() { return on; }, get view() { return view; }, get drawn() { return M.count; }, count: 0,
     // c: the car { x, y, yaw }
     open(c) { on = true; car = { x: c.x, y: c.y, yaw: c.yaw }; canvas.style.display = 'block'; view = want = size(); fetchLand(); },
     close() { if (!on) return; on = false; canvas.style.display = 'none'; canvas.width = canvas.height = 1; },      // (and its memory goes back)
+    // another list of places
+    show(list) { if (list === places) return; places = list; ways = list.map(wayOf); pick = Math.min(pick, Math.max(0, list.length - 1)); moved = true; },
     pick(i) { if (i !== pick) { pick = i; moved = true; } }, resize() { if (on) view = want = size(); },
     zoom(px, py, by) { want = keepIn(zoomAt(want, W, H, px, py, by, least), box); }, pan(dx, dy) { want = keepIn({ ...want, x: want.x - dx / want.k, y: want.y + dy / want.k }, box); view = { ...view, x: view.x - dx / view.k, y: view.y + dy / view.k }; view = keepIn(view, box); moved = true; },
     pinAt: (px, py) => (on ? pinAt(places, view, W, H, px, py) : -1),

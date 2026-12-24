@@ -21,7 +21,7 @@ export const textHtml = (title, html, foot = '') => `<div class="panel wide"><h2
 export const freeHtml = (help) => `<p class="help">${esc(help)}</p>`;
 
 export function createMenu({ el, free = {}, pages, titles, credits = '', looks = {}, hot = {}, on = {}, stickPress = 0.55 }) {
-  let state = 'drive', page = null, at = 0, trail = [], pad = false, held = 0, wait = 0, shown = null;
+  let state = 'drive', page = null, at = 0, trail = [], pad = false, held = 0, wait = 0, shown = null, deaf = false, busy = false, until = 0;      // (deaf, busy, until: a page that opened by itself while the player still held a key, the stick or a button)
   const rows = () => (typeof pages[page] === 'function' ? pages[page]() : []);
   const first = () => Math.max(0, rows().findIndex((x) => x.now));      // where the cursor stands when a page opens
   function show() {
@@ -34,7 +34,8 @@ export function createMenu({ el, free = {}, pages, titles, credits = '', looks =
   const M = {
     get state() { return state; }, get page() { return page; }, get at() { return at; }, get paused() { return state === 'menu'; }, get driving() { return state === 'drive'; },
     drive() { if (state === 'drive') return; const was = state; state = 'drive'; page = null; trail = []; show(); if (on.drive) on.drive(was); },
-    open(p = 'pause') { if (state === 'menu') return; state = 'menu'; page = p; trail = []; at = first(); show(); if (on.pause) on.pause(); if (p !== 'pause' && on.page) on.page(p, null); },
+    // by: 'itself' when no key asked for it: what is still held down from driving does nothing until it is let go and pressed again
+    open(p = 'pause', by = '') { if (state === 'menu') return; deaf = busy = by === 'itself'; until = deaf ? performance.now() + 400 : 0; state = 'menu'; page = p; trail = []; at = first(); show(); if (on.pause) on.pause(); if (p !== 'pause' && on.page) on.page(p, null); },
     to(p) { trail.push([page, at]); turn(p, page); at = first(); show(); },
     back() { if (!trail.length) { M.drive(); return; } const was = page; let p; [p, at] = trail.pop(); turn(p, was); show(); },
     show, usePad(v) { if (pad !== v) { pad = v; if (state !== 'drive') show(); } },
@@ -47,6 +48,7 @@ export function createMenu({ el, free = {}, pages, titles, credits = '', looks =
     key(code, repeat = false) {
       if (state === 'drive') { if (repeat) return false; if (code === 'Escape') { M.open(); return true; } if (hot[code]) { M.open(hot[code]); return true; } return false; }
       if (/^F\d/.test(code)) return false;                      // (F5, F11: the browser's own)
+      if ((repeat && deaf) || performance.now() < until) return true; deaf = false;
       if (free[page]) { if (code === 'Escape' || code === 'Backspace') M.back(); else if (on.free) on.free(code, repeat); return true; }
       if (hot[code]) { if (!repeat) { if (page === hot[code]) M.drive(); else if (page === 'pause') M.to(hot[code]); } return true; }
       if (code === 'ArrowUp' || code === 'KeyW') M.move(-1); else if (code === 'ArrowDown' || code === 'KeyS') M.move(1);
@@ -57,6 +59,7 @@ export function createMenu({ el, free = {}, pages, titles, credits = '', looks =
     // the controller while a screen shows: p from controls.js' read(). Its menu button drives on from anywhere; the view button is the map's (hot)
     padStep(p, dt) {
       if (state === 'drive') return; const go = () => M.drive();
+      if (busy) { const n = p.nav || { x: 0, y: 0 }; if (Math.abs(n.x) > stickPress || Math.abs(n.y) > stickPress) return; busy = false; }
       if (free[page]) { for (const b of p.pressed) { if (b === 1) return M.back(); if (b === 9) return go(); if (b === 0 && on.free) on.free('Enter', false); } return; }
       for (const b of p.pressed) { if (b === 12) M.move(-1); else if (b === 13) M.move(1); else if (b === 14) M.change(-1); else if (b === 15) M.change(1); else if (b === 0) M.pick(); else if (b === 1) M.back(); else if (b === 9) go(); else if (b === 8 && hot.KeyM) M.key('KeyM'); if (state === 'drive') return; }
       const n = p.nav || { x: 0, y: 0 }, dir = Math.abs(n.y) > stickPress ? (n.y > 0 ? 1 : -1) : Math.abs(n.x) > stickPress ? (n.x > 0 ? 2 : -2) : 0; wait -= dt;

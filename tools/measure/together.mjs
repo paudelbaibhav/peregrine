@@ -4,7 +4,7 @@ import { setup } from './env.mjs';
 const Q = process.argv[2] || 'lite', G = globalThis; let vt = 1000, fails = 0; const T0 = Date.now(), say = console.log.bind(console), check = (n, ok, d = '') => { if (!ok) fails++; say(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? ': ' + d : ''}${process.env.TIMES ? ` [${((Date.now() - T0) / 1000).toFixed(0)} s]` : ''}`); }; console.log = () => {};
 const errors = [], stop = (e) => { say('FAIL  it stopped: ' + ((e && e.stack) || e)); process.exit(1); }; process.on('unhandledRejection', stop); process.on('uncaughtException', stop); const ce = console.error; console.error = (...a) => { errors.push(a.join(' ')); if (errors.length < 3) ce(...a); };
 // what version 1 left in the browser: a best lap without a recording
-const OLD = 'peregrine.bestLap.track1.Sabre WRS', kept = { 'peregrine.settings': JSON.stringify({ easy: false }), [OLD]: JSON.stringify({ best: 203.25, trace: null }) }, on = { capture: {}, bubble: {} }; let pads = [];
+const OLD = 'peregrine.bestLap.track1.Sabre WRS', kept = { 'peregrine.settings': JSON.stringify({ easy: false, maplist: 'laps' }), [OLD]: JSON.stringify({ best: 203.25, trace: null }) }, on = { capture: {}, bubble: {} }; let pads = [];
 setup({ query: `?adapt=off&fps=0&q=${Q}`, w: 1366, h: 768 });
 G.addEventListener = (t, f, o) => ((o === true || (o && o.capture) ? on.capture : on.bubble)[t] ||= []).push(f); G.KeyboardEvent = class { constructor(type, o) { Object.assign(this, { type }, o); } };
 G.dispatchEvent = (e) => { let stop = false; e.preventDefault ||= () => {}; e.stopImmediatePropagation = () => { stop = true; }; for (const f of [...(on.capture[e.type] || []), ...(on.bubble[e.type] || [])]) { f(e); if (stop) break; } return e; };

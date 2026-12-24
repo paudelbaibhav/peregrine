@@ -15,7 +15,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 export const shows = (toCar, toEye) => smooth(SEEN.near, SEEN.clear, toCar) * smooth(1, 4, toEye) * (1 - smooth(SEEN.far - SEEN.fade, SEEN.far, toEye));
 
 const END = '\n  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n}';      // (Lite draws straight to the screen: the film look comes from here, direct.js)
-// One shader for both, so the ghost and the finish add a single one to the game (a point that belongs to the finish has wheel 9)
+// One shader for all of them, so the ghost, the finish and the missions' boxes add a single one to the game (a point that belongs to the finish has wheel 9)
 const VERT = `
 attribute float wheel; attribute vec2 up; uniform vec3 mids[ 4 ]; uniform vec2 turn; varying vec3 vN, vV; varying vec3 vUp;
 void main() {
@@ -29,13 +29,13 @@ void main() {
   vec4 v = modelViewMatrix * vec4( p, 1.0 ); vV = - v.xyz; vN = normalMatrix * n; vUp = w == 9 ? vec3( up, 1.0 ) : vec3( n.y, 0.0, 0.0 ); gl_Position = projectionMatrix * v;
 }`;
 const FRAG = `
-uniform float show, gain; varying vec3 vN, vV; varying vec3 vUp;      // vUp, the car: how far a face looks up; the finish: x 0 on the road, 1 at the curtain's top, below 0 the band on the road, y -1 to 1 across; z 1: the finish
+uniform float show, gain; uniform vec4 tint; varying vec3 vN, vV; varying vec3 vUp;      // vUp, the car: how far a face looks up; the finish: x 0 on the road, 1 at the curtain's top, below 0 the band on the road, y -1 to 1 across; z 1: the finish
 void main() {
   float rim = 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ), a = 0.36 + 0.58 * pow( rim, 1.6 ) + 0.08 * max( vUp.x, 0.0 ); vec3 c = vec3( 0.15, 0.53, 1.0 ) * ( 0.8 + 0.9 * rim );
-  if ( vUp.z > 0.5 ) { a = ( vUp.x < 0.0 ? 0.9 : 0.72 * ( 1.0 - vUp.x ) * ( 1.0 - 0.5 * vUp.x ) ) * ( 1.0 - smoothstep( 0.8, 1.0, abs( vUp.y ) ) ); c = vUp.x < 0.0 ? vec3( 0.75, 0.92, 1.2 ) : vec3( 0.12, 0.50, 1.1 ); }
+  if ( vUp.z > 0.5 ) { a = ( vUp.x < 0.0 ? 0.9 : 0.72 * ( 1.0 - vUp.x ) * ( 1.0 - 0.5 * vUp.x ) ) * ( 1.0 - smoothstep( 0.8, 1.0, abs( vUp.y ) ) ); c = mix( vUp.x < 0.0 ? vec3( 0.75, 0.92, 1.2 ) : vec3( 0.12, 0.50, 1.1 ), tint.rgb * ( vUp.x < 0.0 ? 1.5 : 1.0 ), tint.a ); }      // tint: another colour for it (the missions' boxes, missionboxes.js)
   gl_FragColor = vec4( c * gain, a * show );` + END;
-const uniforms = () => ({ show: { value: 1 }, gain: { value: 1 }, turn: { value: new THREE.Vector2() }, mids: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } });
-const light = (U, o) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: false, side: THREE.FrontSide, ...o });
+export const uniforms = () => ({ show: { value: 1 }, gain: { value: 1 }, tint: { value: new THREE.Vector4() }, turn: { value: new THREE.Vector2() }, mids: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } });
+export const light = (U, o) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: false, side: THREE.FrontSide, ...o });
 
 // the file of make_ghost.mjs -> a geometry in metres and the wheels' middles
 export function readGhost(buf) {

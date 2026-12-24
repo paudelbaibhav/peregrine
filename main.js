@@ -106,7 +106,12 @@ import { createGarage, loadSetups, figures, figureBars, garageHtml } from './ui/
 import { createShowroom, ROOM } from './ui/showroom.js';
 import { createGuest } from './ui/guest.js';                       // the car that is looked at in the garage
 import { createBigMap, mapHtml, runPlaces, roomFor, VIEW as VIEW_OF_MAP } from './ui/bigmap.js';
+import { missionPlaces, TABS } from './ui/bigmap.js';
 import { createHello } from './ui/hello.js';
+import { makeMissions, createMissions, stepMissions, startMission, stopMission, onMission, held as countsDown, classOf, createWallet, rupees } from './missions.js';      // missions and money
+import { missionsOf } from './missions/index.js';
+import { createMissionBoxes } from './missionboxes.js';
+import { missionWords, missionHtml, payHtml, RESULT_FOR as PAID_FOR } from './ui/missionhud.js';
 import { raceSpec } from './race.js';      // easy driving
 import { applySetup } from './setup.js';
 import { keepPick } from './pick.js';
@@ -257,6 +262,7 @@ if (parts) scene.add(parts.bits);
 await breathe(); const marks = FX ? createMarks({ scene, BASE }) : null;
 // the ghost of the best lap and the light at a short run's finish (ghostcar.js); what can be timed: runs.js
 const runs = makeRuns(WORLD, track.length), finish = SHOT ? null : createFinish({ scene, track, base: BASE, runs });
+const missionList = SHOT ? [] : makeMissions(await missionsOf(WORLD.id), track), missionBoxes = SHOT ? null : createMissionBoxes({ scene, track, base: BASE, list: missionList });
 let ghostCar = ghostOf(), carLook = createCarLook(); const carFx = createCarFx(7), fxSig = makeSignals();
 await breathe(); const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind, seed: 1, tables: fillPlan ? fruitTables(fillPlan.pieces) : [],
   puff: parts ? (x, y, z, o) => parts.spawn({ layer: 0, tex: 1, x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.3, size: o.size || 3, grow: o.grow || 0.8,
@@ -468,6 +474,10 @@ const laps = createLaps(track.length, START_FINISH_AT);
 // Laps with easy driving are kept in a book of their own: they are quicker, and must not take the place of the real ones
 const booksOf = () => { const key = `${WORLD.id === 'bhaktapur' ? 'track1' : WORLD.id}.${SPEC.name || 'car'}${CAR.setupId === 'stock' ? '' : '.' + CAR.setupId}`; return [createRunBook({ runs, key }), createRunBook({ runs, key: key + '.easy' })]; }; let books = booksOf(), book = books[kept.easy === false ? 0 : 1];
 let run = runs.find((r) => r.id === kept.run) || runs[0], justDone = 0; setRun(laps, run, book.kept(run.id));       // justDone: s left of the half minute after a run in which the menu offers it again first
+// the missions (missions.js): gold boxes on the road, and the wallet. Whatever puts the car somewhere else or makes it another one ends the mission that runs
+const missions = createMissions({ list: missionList, L: track.length, start: START_FINISH_AT }), wallet = createWallet(); missions.cls = settings.get('klass', 'A');
+let paid = null, offered = false, lastDone = 'run', carFor = null;      // paid: the result that shows { result, was, show: s }; offered: a mission's page opens after this frame; lastDone: what 'Start again' means; carFor: the mission another car is picked for
+const missionMe = { x: 0, y: 0, yaw: 0, speed: 0, s: 0, half: null }, classNow = () => classOf(CAR.stock || SPEC), heldNow = () => holding(laps) || countsDown(missions);
 const runTape = createRunTape(); if (ghostCar) ghostCar.on = kept.ghost !== false;
 let lapGo = 0, lapResult = null; const wrongWay = createWrongWay();
 if (kept.gearbox) car.mode = kept.gearbox;
@@ -478,6 +488,7 @@ let RACE_SPEC = raceSpec(SPEC), easy = kept.easy !== false;
 const specNow = () => (easy ? RACE_SPEC : SPEC); car.spec = specNow();
 // the car drives on where it stands, the other way. A timed run ends: half of it easy is no run
 function setEasy(on) {
+  if (on !== easy) { stopMission(missions); paid = null; }
   easy = on; settings.set('easy', on); if (book !== books[on ? 1 : 0]) { cancelLaps(laps); lapResult = null; justDone = 0; book = books[on ? 1 : 0]; setRun(laps, run, book.kept(run.id)); }
   if (car.spec !== specNow()) { car.spec = specNow(); delete car.race; if (tape) tape.cut(); }
 }
@@ -579,7 +590,7 @@ async function takeCar(pick, bytes = null) {
   // from here on everybody reads the new car's numbers (car.js)
   setCar(next); RACE_SPEC = raceSpec(SPEC); refill(car, createCar(SPEC)); car.mode = set.gearbox; car.dscOff = !set.stability || !!(SPEC.setup && SPEC.setup.stability === false); car.spec = specNow();
   refill(trackState, putBack(track, car, at, START_FINISH_AT, true)); capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0; refill(crashWatch, createWatch()); refill(carFx, createCarFx(7)); refill(fxSig, makeSignals());
-  cancelLaps(laps); lapResult = null; justDone = lapGo = 0; books = booksOf(); book = books[easy ? 1 : 0]; setRun(laps, run, book.kept(run.id)); clearTape(runTape); if (tape) tape.clear();
+  stopMission(missions); paid = null; cancelLaps(laps); lapResult = null; justDone = lapGo = 0; books = booksOf(); book = books[easy ? 1 : 0]; setRun(laps, run, book.kept(run.id)); clearTape(runTape); if (tape) tape.clear();
   ghostMats.length = 0; ghostShown = false; bodyY0 = null; leanX = leanZ = zuWas = 0; fxInput = null; frameHit = shakeHit = fxHit = fxSolid = 0; if (marks) for (let k = 0; k < 4; k++) marks.break(k);
   if (old.ghostCar) old.ghostCar.dispose(); ghostCar = ghostOf(); if (ghostCar) ghostCar.on = set.ghost; carLook = createCarLook(); carView = createCarView({ car, spec: SPEC, track, light, reflections, params, camera }); asLeft(set); cams = camsOf(set.view); cams.lens = set.lens; window.__cams = cams;
   if (sound) sound.change(SPEC); if (room) room.fit(sizeOf()); garage = createGarage({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }, setups);
@@ -893,6 +904,7 @@ function freshCar(put) {
 // ---------- a timed run (runs.js): the car on its start line, 3, 2, 1 and the clock. From anywhere, also in the middle of another one: this is 'Start again' too ----------
 function pickRun(id) { if (id === run.id) return; run = runs.find((r) => r.id === id) || runs[0]; settings.set('run', run.id); setRun(laps, run, book.kept(run.id)); }
 function startRun() {
+  stopMission(missions); paid = null; lastDone = 'run';
   freshCar((c) => placeOnGrid(track, c, START_FINISH_AT - Math.round(run.from))); justDone = 0;
   startLaps(laps); lapGo = 0; clearTape(runTape); book.ghost(run.id);      // (its ghost is read from the store now, not in the middle of the drive)
 }
@@ -901,19 +913,43 @@ function lapDone() {           // the run ends, the car drives on; the pause men
   if (tape) tape.note('lap', { time: laps.result.time, best: laps.newBest, name: run.id === 'lap' ? '' : run.title });
   lapResult = laps.result; lapResult.show = RESULT_FOR; justDone = AGAIN_FOR; book.done(laps, runTape);
 }
+// ---------- a mission: the car in its box (a lap: on the start line), 3, 2, 1 and the clock. From anywhere: this is 'Start again' too
+function startOn(m, cls = missions.cls) {
+  cancelLaps(laps); lapResult = null; justDone = lapGo = 0; paid = null; offered = false; lastDone = 'mission'; lastMission = m; settings.set('klass', cls); const at = m.start || m.box;
+  freshCar((c) => placeOnGrid(track, c, START_FINISH_AT - at.s, at.d)); startMission(missions, m, { cls, easy, carClass: classNow() }); if (sound && !m.start) sound.chime('aboard');
+}
+let lastMission = null;
+// one step of it, after the car's own (missions.js)
+function missionStep() {
+  if (laps.mode || (bench && bench.on)) return null; Object.assign(missionMe, { x: car.x, y: car.y, yaw: car.yaw, speed: Math.hypot(car.vx, car.vy), s: trackState.loc.s, half: SPEC.bodyHalf }); const e = stepMissions(missions, missionMe, PHYSICS_DT);
+  if (e === 'offer') offered = true; else if (e === 'done' || e === 'late') {
+    const r = missions.result; paid = { result: r, was: wallet.add(r), show: PAID_FOR }; justDone = AGAIN_FOR; if (sound) sound.chime(r.pay ? 'paid' : 'late'); if (tape && r.pay) tape.note('lap', { time: r.time, best: false, name: r.mission.title });
+  }
+  return e;
+}
+// 'Start again', under a result
+const againNow = () => (lastDone === 'mission' && lastMission ? startOn(lastMission) : timeLap(run.id));
 // the ghost of the best time and the light at a short run's finish, at the moment that is drawn (between the last two physics steps)
 function drawGhost(dt, quiet) {
   if (!ghostCar) return; const on = laps.running && !quiet && !(bench && bench.on), left = on ? toFinish(laps) : null;
   if (on) ghostCar.update(book.ghost(run.id), Math.max(0, laps.t - PHYSICS_DT + acc), pose, camera.position, renderer.toneMappingExposure, dt); else if (ghostCar.seen) ghostCar.hide();
-  finish.update(on ? run.id : null, left, renderer.toneMappingExposure);
+  finish.update(on ? run.id : null, left, renderer.toneMappingExposure); missionBoxes.update(missions, pose, renderer.toneMappingExposure, quiet || laps.mode || !!(bench && bench.on));
 }
 let lapSeen = 0;
+// the gold boxes on the small map: all of them while you drive freely, the one you are led to at its rim; in a mission only the end of it
+const missionSpots = missionList.map((m) => ({ m, x: m.box.x, y: m.box.y, goal: false })), endSpot = [{ x: 0, y: 0, goal: true }];
+function spotsNow() {
+  if (laps.mode || (bench && bench.on)) return null; if (!onMission(missions)) { for (const q of missionSpots) q.goal = q.m === missions.goal; return missionSpots; }
+  const e = missions.now.to && missions.now.to[missions.cls]; if (!e) return null; endSpot[0].x = e.x; endSpot[0].y = e.y; return endSpot;
+}
 function lapHud(dt, quiet) {
   const t = performance.now(), real = quiet ? 0 : Math.min(1, (t - lapSeen) / 1000); lapSeen = t;      // (the player's own seconds: a frame counts for 0.1 s at most, so on a slow computer the result stood far too long)
   justDone = Math.max(0, justDone - real); lapGo -= dt; if (lapResult && (lapResult.show -= real) < 0) lapResult = null;
   if (laps.running) laps.top = Math.max(laps.top, Math.abs(car.vx));
-  const wrong = laps.running && stepWrongWay(wrongWay, trackState.loc, car, dt);
-  lapPaint(quiet || (bench && bench.on) || !(laps.mode || lapResult || justDone > 0) ? '' : lapWords(laps, { go: lapGo, wrong, result: lapResult, run, again: padNow.on ? 'Menu, then A' : 'Esc, then Enter' }));
+  if (paid && (paid.show -= real) < 0) paid = null;
+  const wrong = laps.running && stepWrongWay(wrongWay, trackState.loc, car, dt), again = padNow.on ? 'Menu, then A' : 'Esc, then Enter';
+  const words = quiet || (bench && bench.on) || laps.mode || lapResult || (justDone > 0 && lastDone === 'run') ? '' : missionWords(missions, { s: trackState.loc.s, me: car, go: lapGo, result: paid && paid.result, was: paid && paid.was, money: wallet.rs, again });
+  lapPaint(words || (quiet || (bench && bench.on) || !(laps.mode || lapResult || (justDone > 0 && lastDone === 'run'))) ? words : lapWords(laps, { go: lapGo, wrong, result: lapResult, run, again }));
 }
 
 // ---------- visual effects, once a frame (from the drawn car, so they sit where the car is drawn) ----------
@@ -987,38 +1023,55 @@ await breathe(); const toCamera = Math.atan2(-light.state.dir[2], light.state.di
 if (room) { const g = createCar(SPEC); placeOnGrid(track, g, START_FINISH_AT - (WORLD.garage ? WORLD.garage[0] : 0)); room.place(g.x, g.z - BASE, -g.y, toCamera); scene.add(room.mesh); }
 const setups = SHOT ? {} : await loadSetups(), known = {}; let garage = createGarage({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }, setups);
 // driving freely is the game; a time lap is picked on the map and ends in driving freely again (Dec 24: one open world, no choice before it)
-function driveFreely() { cancelLaps(laps); lapResult = null; justDone = 0; menu.drive(); }
-function backToBase() { menu.drive(); freshCar((c) => atHome(track, c)); justDone = 0; }      // (from anywhere, also out of a time lap: that one ends)
+function driveFreely() { stopMission(missions); paid = null; cancelLaps(laps); lapResult = null; justDone = 0; menu.drive(); }
+function backToBase() { menu.drive(); stopMission(missions); paid = null; freshCar((c) => atHome(track, c)); justDone = 0; }      // (from anywhere, also out of a time lap: that one ends)
 function timeLap(id) { pickRun(id); menu.drive(); startRun(); }
 const figuresOf = (id) => { const c = cars.get(garage.pick.car); if (!c) return null; const s = (setups[c.id] || []).find((x) => x.id === id); return (known[`${c.id}.${id}`] ??= figures(s ? applySetup(c.stock, s.setup) : c.stock)); };      // (null: another car whose numbers are not here yet)
 function leaveGarage() {
-  if (!garage.changed) return menu.drive();
+  const m = carFor; carFor = null; if (!garage.changed) { menu.drive(); if (m) offerMission(m); return; }
   dropStart(); const here = garage.pick.world === WORLD.id, pick = { ...garage.pick, title: garage.car.title }, seen = guest.car && guest.car.id === garage.pick.car ? guest.car.bytes : null; if (here) keepPlace();
   const q = new URLSearchParams(location.search); for (const k of ['car', 'setup', 'world']) q.delete(k); if (!keepPick(garage.pick)) for (const k of ['car', 'setup', 'world']) q.set(k, garage.pick[k]);
   const to = q.toString() ? '?' + q : '', again = () => { if (to === location.search) location.reload(); else location.search = to; }; if (!here) return again();
-  takeCar(pick, seen).then(() => { try { sessionStorage.removeItem(BACK_KEY); if (to !== location.search) history.replaceState(null, '', location.pathname + to); } catch (e) { /* not allowed: only the address stays as it was */ } }, (e) => { console.error('the car could not be changed in place, the game loads again with it:', e); again(); });
+  takeCar(pick, seen).then(() => { if (m) offerMission(m); try { sessionStorage.removeItem(BACK_KEY); if (to !== location.search) history.replaceState(null, '', location.pathname + to); } catch (e) { /* not allowed: only the address stays as it was */ } }, (e) => { console.error('the car could not be changed in place, the game loads again with it:', e); again(); });
 }
 // the big map (ui/bigmap.js): a page of the menu with a picture of its own under it. One row for each time lap: its length, your best, its medals
-const bigMap = SHOT ? null : createBigMap({ points: track.points, names: WORLD.names, land: WORLD.files.map, places: runPlaces(runs, track.points, track.length) });
-const runRow = (r, i) => { const best = r.id === run.id ? laps.best : book.best(r.id); return { label: r.title, now: r.id === run.id, go: () => timeLap(r.id), place: { kind: 'lap', n: i + 1, km: r.line, best, won: medalOf(r, best), medals: r.medals } }; };
+// It shows one list at a time (TABS): the missions of a class, or the time laps
+const mapLists = Object.fromEntries(TABS.map((t) => [t.id, t.kind === 'lap' ? runPlaces(runs, track.points, track.length) : missionPlaces(missionList, t.id, track.points, track.length)])), tabNow = () => (settings.get('maplist') === 'laps' || !missionList.length ? 'laps' : missions.cls);
+const bigMap = SHOT ? null : createBigMap({ points: track.points, names: WORLD.names, land: WORLD.files.map, places: mapLists[tabNow()] });
+function setTab(id) { if (id !== 'laps' && onMission(missions) && id !== missions.cls) stopMission(missions); if (id === 'laps') settings.set('maplist', 'laps'); else { settings.set('maplist', 'missions'); settings.set('klass', id); missions.cls = id; } bigMap.show(mapLists[tabNow()]); }
+const turnTab = (by) => setTab(TABS[(TABS.findIndex((t) => t.id === tabNow()) + by + TABS.length) % TABS.length].id);
+// a mission on the map: picked, the small map leads you to its gold box, and there you stop in it
+const missionRow = (m, i) => { const best = wallet.best(m.id, missions.cls, easy); return { label: m.title, now: missions.goal === m, change: turnTab, go: () => { driveFreely(); missions.goal = m; missions.armed = true; }, place: { kind: 'mission', n: i + 1, best: best ? rupees(best.rs) : null, won: -1, about: `${payHtml(m, missions.cls, { easy, carClass: classNow(), best })}<p>${m.line}.</p>` } }; };
+// the page that opens when the car stops in a gold box
+let offer = null;
+function offerMission(m) { offer = m; menu.open('mission', 'itself'); }
+const runRow = (r, i) => { const best = r.id === run.id ? laps.best : book.best(r.id); return { label: r.title, now: r.id === run.id, ...(missionList.length ? { change: turnTab } : {}), go: () => timeLap(r.id), place: { kind: 'lap', n: i + 1, km: r.line, best, won: medalOf(r, best), medals: r.medals } }; };
 await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, credits: $('credits').innerHTML, hot: bigMap ? { KeyM: 'map' } : {},
   titles: { pause: 'Paused', replays: 'Replay', settings: 'Settings', gameplay: 'Gameplay', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
-  looks: { garage: (rows, at, foot, pad) => { const f = figuresOf(garage.pick.setup);
-    return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg` : '', foot: foot(garage.cars.length > 1 ? { more: `<b>${pad ? 'D-pad' : '← →'}</b> next car` } : {}), ring: guest.failed ? 'This car could not be shown' : guest.coming ? 'On its way' : '' }); },
-    map: (rows, at, foot, pad) => { bigMap.pick(at); return mapHtml(rows, at, { where: WORLD.place.name, foot: foot({ back: true, pick: rows[at] && rows[at].place ? 'start' : 'choose', more: pad ? '<b>Right stick, triggers</b> look round, zoom' : '<b>Wheel, drag</b> zoom, look round' }) }); } },
+  looks: { mission: (rows, at, foot, pad) => missionHtml(offer, missions.cls, rows, at, { easy, car: CAR.title, carClass: classNow(), best: wallet.best(offer.id, missions.cls, easy), money: wallet.rs, foot: foot() }),
+    garage: (rows, at, foot, pad) => { const f = figuresOf(garage.pick.setup);
+    return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg${missionList.length ? `, class ${classOf(cars.get(garage.pick.car).stock)}` : ''}` : '', foot: foot(garage.cars.length > 1 ? { more: `<b>${pad ? 'D-pad' : '← →'}</b> next car` } : {}), ring: guest.failed ? 'This car could not be shown' : guest.coming ? 'On its way' : '' }); },
+    map: (rows, at, foot, pad) => { bigMap.pick(at); return mapHtml(rows, at, { where: `${WORLD.place.name}${missionList.length ? `. You have ${rupees(wallet.rs)}` : ''}`, tab: missionList.length ? tabNow() : '', foot: foot({ back: true, pick: rows[at] && rows[at].place ? (rows[at].place.kind === 'mission' ? 'show me the way' : 'start') : 'choose', more: `${missionList.length ? `<b>${pad ? 'D-pad' : '← →'}</b> other list` : ''}${pad ? '<b>Right stick, triggers</b> look round, zoom' : '<b>Wheel, drag</b> zoom, look round'}` }) }); } },
   pages: {
     pause: () => [
       { label: 'Drive on', go: () => menu.drive(), now: !justDone },
-      ...(laps.mode || justDone > 0 ? [{ label: 'Start again', go: () => timeLap(run.id), now: justDone > 0, note: `${run.id === 'lap' ? 'The lap' : run.title} from its start line, at once${laps.best != null ? `. Your best is ${fmtLap(laps.best)}` : ''}` }] : []),
+      ...(onMission(missions) || (justDone > 0 && lastDone === 'mission' && lastMission) ? [{ label: 'Start again', go: () => { menu.drive(); startOn(lastMission); }, now: justDone > 0, note: `${lastMission.title}, class ${missions.cls}, from its start, at once` }] : []),
+      ...(onMission(missions) ? [{ label: 'Stop the mission', go: driveFreely, note: 'You drive on freely from here' }] : []),
+      ...(laps.mode || (justDone > 0 && lastDone === 'run') ? [{ label: 'Start again', go: () => timeLap(run.id), now: justDone > 0, note: `${run.id === 'lap' ? 'The lap' : run.title} from its start line, at once${laps.best != null ? `. Your best is ${fmtLap(laps.best)}` : ''}` }] : []),
       ...(laps.mode ? [{ label: 'Stop the time lap', go: driveFreely, note: 'You drive on freely from here' }] : []),
-      ...(bigMap ? [{ label: 'Map', page: 'map', note: 'Where you are, and the time laps' }] : []),
+      ...(bigMap ? [{ label: 'Map', page: 'map', note: missionList.length ? `Where you are, the missions and the time laps. You have ${rupees(wallet.rs)}` : 'Where you are, and the time laps' }] : []),
       { label: 'Back on the road', go: () => { menu.drive(); pressedOnce.reset = true; }, note: 'A few metres back, on its wheels and whole' },
-      { label: 'Back to base', go: backToBase, note: `${baseWords(track)}${laps.mode ? '. The time lap ends' : ''}` },
+      { label: 'Back to base', go: backToBase, note: `${baseWords(track)}${laps.mode ? '. The time lap ends' : onMission(missions) ? '. The mission ends' : ''}` },
       ...(show && tape.offers().length ? [{ label: 'Watch the replay', page: 'replays', note: 'Your last lap, a crash or the whole drive, filmed from the roadside' }] : []),
       { label: 'Change car', page: 'garage', note: `${CAR.title}. Another car, or another setup` },
       { label: 'Photo', page: 'photo', note: 'Look round the car and save a picture' },
       { label: 'Settings', page: 'settings', note: 'Driving, camera, picture, sound and the car' }, { label: 'Keys and controller', page: 'keys' }, { label: 'Credits', page: 'credits' }],
-    map: () => [...runs.map(runRow), ...(laps.mode ? [{ label: 'Stop the time lap', go: driveFreely, note: 'You drive on freely from where you are.' }] : [])],
+    mission: () => [
+      { label: 'Start', go: () => { menu.drive(); startOn(offer); }, now: true, big: true, note: '3, 2, 1, and the clock runs. Crashes cost nothing' },
+      { label: 'Class', value: () => missions.cls, change: (by) => setTab(['A', 'B', 'C'][('ABC'.indexOf(missions.cls) + by + 3) % 3]), note: 'The same work with less time, and more pay' },
+      { label: 'Change car', go: () => { carFor = offer; menu.to('garage'); }, note: `You drive the ${CAR.title}, class ${classNow()}` },
+      { label: 'Not now', go: () => menu.drive(), note: 'You drive on freely' }],
+    map: () => [...(tabNow() === 'laps' ? runs.map(runRow) : missionList.map(missionRow)), ...(onMission(missions) ? [{ label: 'Stop the mission', go: driveFreely, note: 'You drive on freely from where you are.' }] : missions.goal ? [{ label: 'No more way to it', go: () => { missions.goal = null; menu.show(); bigMap.pick(menu.at); }, note: 'The small map stops leading you' }] : []), ...(laps.mode ? [{ label: 'Stop the time lap', go: driveFreely, note: 'You drive on freely from where you are.' }] : [])],
     replays: () => tape.offers().map((o) => offerWords(o, fmtLap)).map((w, i) => ({ label: w.label, value: () => w.value, note: w.note, go: () => { if (show.open(tape.offers()[i].id)) menu.to('replay'); } })),
     garage: () => garage.rows(leaveGarage),
     // one section for each kind of setting: what has no key any more is here (ui/keys.js)
@@ -1072,14 +1125,14 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
     change() { still = 14; keepSettings(); if (menu.page === 'garage') lookAt(); },
     page(p) {
       if (show && show.on) { if (p !== 'replay' && p !== 'photo') show.close(); else show.show(p === 'replay'); }
-      if (p === 'map') bigMap.open(pose); else if (bigMap) bigMap.close();
+      if (p === 'mission') carFor = null; if (p === 'map') bigMap.open(pose); else if (bigMap) bigMap.close();
       if (p === 'garage') garage.reset(); showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: ORBIT.first, pitch: 7, aside: 0.3, auto: ORBIT.turn, fit: { long: 2 * SPEC.bodyHalf.length + 0.2, wide: 2 * SPEC.bodyHalf.width, share: 0.46, turns: true } }) : p === 'photo' ? createOrbit() : null;
       orbitKeys.clear(); still = 14; if (post) post.cut();
     },
     free(code, repeat) { if (menu.page === 'replay') return show.key(code, repeat); if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
     drive() { if (show && show.on) show.close(); if (bigMap) bigMap.close(); if (tape) tape.cut(); orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post) post.cut(); if (wantQ !== PICKED) { guard.choose(wantQ, START.chip); startAgain(); } },
   } });
-$('menu').addEventListener('click', (e) => { const c = menu.page === 'garage' && e.target.closest && e.target.closest('[data-car]'); if (c) menu.keep(() => garage.choose(c.dataset.car)); });      // (a card along the foot of the garage: that car)
+$('menu').addEventListener('click', (e) => { const c = menu.page === 'garage' && e.target.closest && e.target.closest('[data-car]'); if (c) menu.keep(() => garage.choose(c.dataset.car)); const t = menu.page === 'map' && e.target.closest && e.target.closest('[data-tab]'); if (t) menu.keep(() => setTab(t.dataset.tab)); });      // (a card along the foot of the garage: that car)
 let fullAsked = false;
 addEventListener('keydown', (e) => {                // before every other listener of the page: a key the menu took goes no further
   if (!ready) return; if (!fullAsked && e.code !== 'Escape') { fullAsked = true; if (settings.get('full') && !gameMode) setFull(true); }      // (full screen as it was left: a browser allows it only with a key or a click)
@@ -1088,7 +1141,7 @@ addEventListener('keydown', (e) => {                // before every other listen
 }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden && ready && menu.driving && !(bench && bench.on)) menu.open(); if (document.hidden && show && show.playing) show.play(false); });
 addEventListener('resize', () => { still = 14; if (bigMap) bigMap.resize(); });
-$('laps').addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.again') && menu.driving) { e.target.blur(); timeLap(run.id); } });      // ('start again' under a result, for the mouse)
+$('laps').addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.again') && menu.driving) { e.target.blur(); againNow(); } });      // ('start again' under a result, for the mouse)
 function pausedFrame(dt) {                          // time stands still: the last picture stays, drawn again only when something on it changed
   if (sound && sound.ctx && sound.ctx.state === 'running') sound.ctx.suspend();
   acc = 0; if (menu.page === 'map') return mapFrame(dt); if (orbit) return orbitFrame(dt);
@@ -1235,31 +1288,32 @@ function oneFrame(now) {
   for (const [b, code] of Object.entries(PAD_HELD)) { const on = menu.driving && padNow.on && padNow.down[b]; if (on !== !!padHeld[b]) { padHeld[b] = on; key(on ? 'keydown' : 'keyup', code); } }
   keepSettings();
   acc += dt;
-  if (pressedOnce.reset) { pressedOnce.reset = false; if (!holding(laps)) resetHere(); }
+  if (pressedOnce.reset) { pressedOnce.reset = false; if (!heldNow()) resetHere(); }
   let input = readInput();
   fxInput = input;
   if (bench && bench.drive(dt)) acc = 0;        // the benchmark lap: the car on rails, no physics
   while (acc >= PHYSICS_DT) {
     capture(car, poseA);                        // the step before the newest one
-    if (tape) tape.step(input, holding(laps));
-    if (holding(laps)) {                        // 3, 2, 1: the car stays on the line (no physics step)
+    if (tape) tape.step(input, heldNow());
+    if (heldNow()) {                        // 3, 2, 1: the car stays on the line (no physics step)
       // held at the line the engine revs freely with the throttle, as in neutral (physics.js' own free-rev), and bounces
       // off the limiter at the redline (RESEARCH-donuts-and-launch.md: the WRX "slams into the 6100-rpm limiter")
       const hot = revHeld(car, SPEC, input.throttle, PHYSICS_DT);
-      if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'go') {
+      if (countsDown(missions) ? missionStep() === 'go' : stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'go') {
         if (tape) tape.note('go');
-        lapGo = 1; record(runTape, car);
+        lapGo = 1; if (laps.mode) record(runTape, car);
         if (hot) fxLaunch = true;               // a high-rev launch: the tyres chirp and puff (carfx.js)
       }
       acc -= PHYSICS_DT; continue;
     }
     driveStep(input); if (tape) tape.after();
     if (laps.running) record(runTape, car);
-    if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'lap') lapDone();
+    if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'lap') lapDone(); missionStep();
     input = { ...input, shiftUp: false, shiftDown: false }; // presses count once
     acc -= PHYSICS_DT;
   }
-  if (atDoor(car) && menu.driving && !laps.mode && !(bench && bench.on)) { menu.open('garage'); requestAnimationFrame(frame); return; }      // (no drive picture after it: that puts the car and the world back into the room)
+  if (atDoor(car) && menu.driving && !laps.mode && !onMission(missions) && !(bench && bench.on)) { menu.open('garage'); requestAnimationFrame(frame); return; }      // (no drive picture after it: that puts the car and the world back into the room)
+  if (offered) { offered = false; if (missions.near && menu.driving) offerMission(missions.near); }
   drivePicture(dt, now, acc / PHYSICS_DT);
   if (bench) bench.frameEnd();
   requestAnimationFrame(frame);
@@ -1288,7 +1342,7 @@ function drivePicture(dt, now, part) {
   postNote.t -= dt; if (hello) hello.step(dt, quiet ? 0 : Math.abs(car.vx), padNow.on);
   hud(quiet);
   lapHud(dt, quiet);
-  if (miniMap && !quiet) miniMap.draw(car, trackState.loc.s, dt, { ghost: ghostCar && ghostCar.seen ? ghostCar.at : null, finish: laps.mode && !laps.loop ? (run.from + run.len) % track.length : null });
+  if (miniMap && !quiet) miniMap.draw(car, trackState.loc.s, dt, { ghost: ghostCar && ghostCar.seen ? ghostCar.at : null, finish: laps.mode && !laps.loop ? (run.from + run.len) % track.length : null, spots: spotsNow() });
   drawFrame();
 }
 // ---------- the replay (replay.js the tape, replaycam.js the cameras, replayshow.js the film and its bar): a page of the pause menu, in every mode ----------
