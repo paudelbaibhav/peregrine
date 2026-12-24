@@ -159,7 +159,7 @@ def dashboard(book, C, blk):
     yw_ = C.apron - .02; g_ = np.linspace(.30, 1.25, 191); ws = np.flatnonzero(B.windscreen(np.nan_to_num(O.hits(np.c_[g_, 0 * g_ + yw_, 0 * g_ + 2.0], (0, 0, -1.0), 1.8, 160)[0])) < 0); xw_ = max(min(xo_, B.ARCHES[0][0] - B.ARCHES[0][2] - .020) if hasattr(B, 'ARCHES') else xo_, g_[ws.max()] + .012 if len(ws) else 0); q = []          # (ahead of the glass's foot: under the glass itself it would stand up into the view)
     for u in np.linspace(0, 1, 9):
         for v in np.linspace(0, 1, 8):
-            z = .56 + v * (O.on_top(xw_, yw_)[0][2] - .010 - .56); y_ = np.linspace(yw_, 1.02, 200); in_ = (B.skin(np.c_[0 * y_ + xw_, y_, 0 * y_ + z]) < -.010) & arch_free(np.c_[0 * y_ + xw_, y_, 0 * y_ + z]); w_ = y_[in_].max() if in_.any() else yw_; y = yw_ + u * (w_ - yw_); q.append((xw_, y, min(z, O.on_top(xw_, y)[0][2] - .010)))
+            z = .56 + v * (O.on_top(xw_, yw_)[0][2] - .010 - .56); y_ = np.linspace(yw_, 1.02, 200); in_ = (B.skin(np.c_[0 * y_ + xw_, y_, 0 * y_ + z]) < -.010) & arch_free(np.c_[0 * y_ + xw_, y_, 0 * y_ + z]); w_ = y_[in_].max() if in_.any() else w_ if v else yw_; y = yw_ + u * (w_ - yw_); q.append((xw_, y, min(z, O.on_top(xw_, y)[0][2] - .010)))
     book.more('Cabin_DashApron', both(facing(snug(shade(V(q), V([t for i in range(8) for j in range(7) for t in ((i * 8 + j, i * 8 + j + 1, (i + 1) * 8 + j + 1), (i * 8 + j, (i + 1) * 8 + j + 1, (i + 1) * 8 + j))]), 60), under), (-1.0, 0, 0))), 'Sabre_Void')
     # and the strip's hem runs on over this wall, out under the lower corner of the glass to the pillar
     yo = np.linspace(yw_ - .004, yw_ + .130, 20); xf = []
@@ -281,7 +281,12 @@ def snug(m, by=lambda P: np.where(P[:, 0] < -.60, .025, .014)):
         f = B.skin(P) + by(P); i = np.flatnonzero(f > 0)
         if not len(i): break
         P[i] -= normals(B.skin, P[i]) * (f[i] + .0005)[:, None]
-    q = P[T]; T = T[np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) > 1e-9]; m = thin(shade(P, T, 60), .0005); q = m.P[m.T]; w = V([(1, 1, 1), (3, 0, 0), (0, 3, 0), (0, 0, 3), (1.5, 1.5, 0), (0, 1.5, 1.5), (1.5, 0, 1.5)]) / 3; return m.pick((B.skin(np.einsum('wk,tkc->twc', w, q).reshape(-1, 3)).reshape(-1, 7) < -.002).all(1))
+    q = P[T]; T = T[np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) > 1e-9]; w = V([(1, 1, 1), (3, 0, 0), (0, 3, 0), (0, 0, 3), (1.5, 1.5, 0), (0, 1.5, 1.5), (1.5, 0, 1.5)]) / 3; inside_ = lambda m: (B.skin(np.einsum('wk,tkc->twc', w, m.P[m.T]).reshape(-1, 3)).reshape(-1, 7) < -.002).all(1)
+    m = shade(P, T, 60); m = m.pick(inside_(m))
+    for e in (.0005, .0002, .00005):          # thinned only as far as no wide triangle reaches out through the skin again: dropping such a one left a slit
+        t = thin(m.copy(), e)
+        if inside_(t).all(): return t
+    return m
 
 
 def facing(m, d):
@@ -304,25 +309,28 @@ def linings(book, C):
     belt = lambda P: P[:, 2] - (B.belt(P[:, 0]) - .026); wall = lambda P: xb - C.wall_lean * np.maximum(P[:, 2] - C.floor, 0) - .015 - P[:, 0]; cut(m, belt, F, 0, where=lambda q: (np.abs(belt(q)) < .2) & (q[:, 1] > .4)); cut(m, wall, F, 0, where=lambda q: np.abs(wall(q)) < .1); fore = lambda P: np.maximum(C.dash[0][0] - .44 - P[:, 0], np.maximum(P[:, 2] - C.dash_z[1] + .10, .64 - P[:, 2])); cut(m, fore, F, 0, where=lambda q: np.abs(fore(q)) < .1)          # (over the dash's end the dash itself reaches the skin)
     leaf = lambda P: np.maximum(np.maximum(C.door_x[0] + .012 - P[:, 0], P[:, 0] - C.door_x[1] + .012), P[:, 2] - B.belt(P[:, 0]) + .050); m.fix[:] = False; cut(m, leaf, F, 0, where=lambda q: (np.abs(leaf(q)) < .06) & (q[:, 1] > .3)); hid = (leaf(m.P[m.T].mean(1)) < 0) & (m.P[m.T].mean(1)[:, 1] > .3) & (m.tag != 9); m.tag[hid] = 9          # behind the door's own card there is none: two skins so close show through one another
     m.N = -normals(F, m.P); m.T = m.T[:, ::-1]; c = m.P[m.T].mean(1); g_ = m.tag != 9; m.tag[g_] = 10 + 1 * ((wall(c) < 0) | (c[:, 2] > C.shelf_z(c[:, 0])))[g_] + 2 * (belt(c) > 0)[g_] + 4 * (fore(c) > 0)[g_]; m = thin(m, .0012); c = m.P[m.T].mean(1); bit = lambda b_: ((m.tag - 10) & b_) > 0          # (thinned within its borders: a wide flat triangle has its middle anywhere)
-    real = (B.skin(out(c)) > -.017) | (c[:, 0] < .10)          # (a wing that meets the glasshouse in a hollow leaves a second sheet deep in the cabin, where two solids join: that is no lining)
+    real = (B.skin(out(c)) > -.017) | (c[:, 0] < .10) | (c[:, 2] > B.belt(c[:, 0]) + .03)          # (a wing that meets the glasshouse in a hollow leaves a second sheet deep in the cabin, where two solids join: that is no lining)
     keep = real & bit(1) & (c[:, 0] < .98) & (c[:, 2] > C.floor + .01) & ~((c[:, 0] > C.dash[0][0] - .46) & (c[:, 2] > C.dash_z[1] - .06) & bit(2) & (c[:, 1] < .4)) & ~((c[:, 0] > .90) & (c[:, 2] < .75))
     if (~real & bit(4) & (c[:, 2] < B.belt(c[:, 0])) & (c[:, 2] > B.belt(c[:, 0]) - .12)).any(): keep &= bit(2) | (c[:, 0] < .10) | (c[:, 2] < B.belt(c[:, 0]) - .050)          # such a sheet frays the lining's lower strip along the door: the dark band behind it does its work
     m = m.pick(keep & bit(4) & (m.tag != 9)); up = bit(2)
     # the front pillars' trims: from the edge of the windscreen to the edge of the side window, all the way down to the dash
-    rows = []
+    rows, cross = [], []
     for x in np.linspace(*C.pillar, 26):
         z0 = min(.80, O.on_top(x, 0)[0][2] - .10); a = np.radians(np.linspace(4, 104, 201)); p, n = on(lambda P: -B.skin(P), np.tile([x, 0, z0], (len(a), 1)), np.stack([0 * a, np.sin(a), np.cos(a)], 1), 1.2, 160); s = np.flatnonzero(B.windscreen(p) <= 0)
         if len(p) < 195 or not len(s): continue
-        lo = s.max(); arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; w_ = np.flatnonzero((B.panes(p) < .002) & (np.arange(len(p)) >= lo)); w_ = w_[0] if len(w_) else len(p) - 1          # where the side window's glass begins: the trim never stands out over it, and in a slim pillar it leans on the windscreen's black edge
-        hi = min(lo + int(np.searchsorted(arc[lo:] - arc[lo], C.pillar_w)), len(p) - 1, w_); lo = min(lo, int(np.searchsorted(arc, arc[hi] - .040)))
+        lo = s.max(); arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; w_ = np.flatnonzero((B.panes(p) < .002) & (np.arange(len(p)) >= lo)); cross.append((x, p, n, lo, arc, int(w_[0]) if len(w_) else None))          # where the side window's glass begins: the trim never stands out over it, and in a slim pillar it leans on the windscreen's black edge
+    wide = [arc[w_] - arc[lo] for x, p, n, lo, arc, w_ in cross if w_ is not None]; whole = bool(wide) and np.median(wide) < .100; x_w = max([q[0] for q in cross if q[5] is not None] + [-9]); last = [arc[w_] - arc[lo] for x, p, n, lo, arc, w_ in cross if x == x_w]          # the trim covers the whole pillar, from glass to glass; only a very broad one keeps the lining beside it
+    for x, p, n, lo, arc, w_ in cross:
+        w = C.pillar_w if not whole else 9 if w_ is not None else last[0] + (C.pillar_w - last[0]) * S((x - x_w) / .12); hi = min(lo + int(np.searchsorted(arc[lo:] - arc[lo], w)), len(p) - 1, len(p) - 1 if w_ is None else w_); lo = min(lo, int(np.searchsorted(arc, arc[hi] - .040)))
         if hi - lo < 2: continue
         A_, Z, d = p[lo], p[hi], n[(lo + hi) // 2]; d = d if d[1] < 0 else -d; ridge = p[(lo + hi) // 2]; rows.append([A_ + d * .003, A_ * .75 + ridge * .25 + d * .020, ridge + d * .030, Z * .75 + ridge * .25 + d * .020, Z + d * .003])
     from scipy.interpolate import UnivariateSpline
     R = V(rows); R = R[np.argsort(R[:, 2, 0])]; R = R[np.r_[True, np.diff(R[:, 2, 0]) > 1e-4]]; sm = lambda v: UnivariateSpline(R[:, 2, 0], v, k=3, s=len(R) * .0060 ** 2); xs = np.linspace(R[:, 2, 0].max(), R[:, 2, 0].min(), 26); R = np.stack([np.stack([sm(R[:, j, k])(xs) for k in range(3)], 1) for j in range(R.shape[1])], 1); q = R.shape[1]; T = [t for i in range(len(R) - 1) for j in range(q - 1) for t in ((i * q + j, i * q + j + 1, (i + 1) * q + j + 1), (i * q + j, (i + 1) * q + j + 1, (i + 1) * q + j))]; pil = flip_to(shade(R.reshape(-1, 3), V(T), 75), V([-.2, -1.0, -.3])); pil = snug(pil, lambda P: np.where(cowl_(P) < .020, .026, .006)); book.add('Cabin_RoofLining', both(pil), 'Sabre_Headliner')
     # behind a pillar's cover the lining stops: in a slim pillar its edge stood out past the cover as a black spike with light beside it
-    u_ = m.pick(up); d_ = m.pick(~up); under_ = lambda P: np.maximum(xs.min() + .004 - .062 * S(1 - B.panes(out(P)) / .045) - P[:, 0], B.windscreen(out(P)) - C.pillar_w + .040); u_.fix = np.zeros(len(u_.P), bool); cut(u_, under_, F, 0, snap=.05, where=lambda q: np.abs(under_(q)) < .1); u_ = u_.pick(under_(u_.P[u_.T].mean(1)) > 0)
+    reach_ = float(np.median(wide)) + .025 if whole else 0; u_ = m.pick(up); d_ = m.pick(~up); under_ = lambda P: np.maximum(xs.min() + .004 - .062 * S(1 - B.panes(out(P)) / .045) - P[:, 0], np.maximum(P[:, 0] - x_w, B.panes(out(P)) - reach_)); u_.fix = np.zeros(len(u_.P), bool)
+    if whole: cut(u_, under_, F, 0, snap=.05, where=lambda q: np.abs(under_(q)) < .1); u_ = u_.pick(under_(u_.P[u_.T].mean(1)) > 0)
     m = join([u_, d_]); book.more('Cabin_RoofLining', both(u_), 'Sabre_Headliner'); book.add('Cabin_DoorCards', both(d_), 'Sabre_CabinPlastic')
-    e = hem(m.pick(np.ones(len(m.T), bool)), [(0, -.010, .5), (0, -(C.inner - .005), 1)], lambda p: ((B.panes(out(p)) < .02) | (B.windscreen(out(p)) < .02) | (B.backglass(out(p)) < .02)) & ~((p[:, 0] > .55) & (p[:, 2] < .95)) & (p[:, 1] > 2e-3)); tuck(e); book.more('Cabin_RoofLining', both(e), 'Sabre_Void')          # (a rubber lip: sun along so narrow an edge falls in crumbs on the shadow map, so the edge is black, like the seal of a real one)
+    e = hem(m.pick(np.ones(len(m.T), bool)), [(0, .010, .5), (0, C.inner - .0035, 1)], lambda p: ((B.panes(out(p)) < .02) | (B.windscreen(out(p)) < .02) | (B.backglass(out(p)) < .02)) & ~((p[:, 0] > .55) & (p[:, 2] < .95)) & (p[:, 1] > 2e-3)); tuck(e); book.more('Cabin_RoofLining', both(e), 'Sabre_Void')          # (from the lining's edge out to the glass; a rubber lip: sun along so narrow an edge falls in crumbs on the shadow map, so the edge is black, like the seal of a real one)
     # the wall behind the seats and the shelf under the back window
     wells_ = [(B.on_side(d_['at'], d_.get('r', .006)), d_.get('deep', .09) + .008) for d_ in getattr(B, 'D', {}).get('intakes', ())]          # and never into the duct of an opening in the side
     ry_ = np.linspace(.05, .97, 186)
