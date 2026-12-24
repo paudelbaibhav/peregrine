@@ -82,6 +82,28 @@ export const BOWIE_V8 = {
     uneven: 0.13, jitter: 0.07, pipe: 3.6, tail: [0.26, 0.36, 0.5, 0.66], muffle: 0.34, cutoff: 3000, turbo: null, pops: 0.6, airbox: [[85, 1.8, 1.1], [190, 1.8, 0.9], [420, 1.6, 0.8], [820, 1.5, 0.5]],
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.33, 1.112, -0.35], pitch: 2 }, bumper: { eye: [2.074, 0.956, 0.0] }, tail: { eye: [-2.173, 1.472, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-60 mph 4.2 s = about 4.5 to 100; 70-0 mph in 153 ft = 36.7 m from 100; 1.02 g [cd].
   published: { zeroTo100s: 4.5, brake100m: 36.7, skidpadG: [1.02, 1.02] },
+};
+
+// How the car is shown (its design: tools/cars/designs/bowie.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './bowie_damage.js';
+export const LOOK = {
+  model: './bowie_v8.glb',
+  ghost: './cars/bowie_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 6, at: [-0.035, -0.075, 0.02] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.360, z: 0.804, r: 0.345 },
+  patch: { x: 5.14, z: 2.36, inner: [1.92, 0.665] },
+  rear: [1.5, 2.423],
+  screen: { length: 0.667, slope: 24.4, base: [0.801, 1.029, 0.0], top: [0.193, 1.305, 0.0], halfBase: 0.71, halfTop: 0.61 },
+  cabin: { wheelAxis: [-0.95106, 0.30902, 0.0], dialAxis: [-0.96322, 0.26873, 0.0], dials: { rpm: 9000, speed: 320, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 61 },
+  back: { eye: [-2.373, 0.84], half: 0.99 },
+  badge: ["BOWIE", "V 8"],
+  lamps: { head: { at: [2.215, 0.708, 0.666] }, rear: { at: [-2.295, 0.882, 0.602], behind: -2.413 }, front: { at: [2.0, 0.723, 0.824], wide: 0.95, ahead: 2.414 }, dome: { at: [-0.157, 1.31, 0.0], box: [0.56, 0.312, 1.392, -0.955, 1.004] } },
 };

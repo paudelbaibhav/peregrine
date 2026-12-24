@@ -83,6 +83,28 @@ export const NAGINATA_V10 = {
     uneven: 0.03, jitter: 0.03, pipe: 2.6, tail: [0.15, 0.21, 0.28, 0.36], muffle: 0.3, cutoff: 4900, turbo: null, pops: 0.3, airbox: [[160, 2, 0.9], [370, 2, 1.2], [780, 1.8, 1.2], [1500, 1.6, 0.8]],
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.523, 0.968, -0.345], pitch: 2 }, bumper: { eye: [1.94, 0.775, 0.0] }, tail: { eye: [-2.027, 1.315, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-100 3.7 s, 325 km/h [lex]; 0-60 mph 3.9 s, 60-0 mph in 106 ft = 34.7 m from 100, 1.02 g [ed].
   published: { zeroTo100s: 3.9, brake100m: 34.7, skidpadG: [1.02, 1.02], topSpeedKmh: 325 },
+};
+
+// How the car is shown (its design: tools/cars/designs/naginata.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './naginata_damage.js';
+export const LOOK = {
+  model: './naginata_v10.glb',
+  ghost: './cars/naginata_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 12, at: [-0.165, -0.205, 0.025] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.302, z: 0.790, r: 0.347 },
+  patch: { x: 4.85, z: 2.33, inner: [1.775, 0.65] },
+  rear: [1.442, 2.277],
+  screen: { length: 0.647, slope: 22.4, base: [0.689, 0.912, 0.0], top: [0.091, 1.158, 0.0], halfBase: 0.67, halfTop: 0.60 },
+  cabin: { paddles: true, wheelAxis: [-0.97815, 0.20791, 0.0], dialAxis: [-0.98603, 0.16657, 0.0], dials: { rpm: 10000, speed: 360, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 96, R: 84 }, window: { drop: 0.3 }, tank: 73 },
+  back: { eye: [-2.227, 0.79], half: 0.98 },
+  badge: ["NAGINATA", "V 10"],
+  lamps: { head: { at: [1.888, 0.617, 0.71] }, rear: { at: [-2.173, 0.804, 0.624], behind: -2.267 }, front: { at: [1.792, 0.678, 0.785], wide: 0.94, ahead: 2.280 }, dome: { at: [-0.286, 1.164, 0.0], box: [0.45, 0.182, 1.235, -0.9, 0.988] } },
 };

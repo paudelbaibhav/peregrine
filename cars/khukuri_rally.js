@@ -90,6 +90,28 @@ export const KHUKURI_RALLY = {
     uneven: 0.12, jitter: 0.09, pipe: 2.9, tail: [0.22, 0.3, 0.41, 0.52], muffle: 0.36, cutoff: 2700, turbo: { shaft: 150000, whistle: 0.8, up: 0.65, down: 0.9, from: 2000, full: 3500, vent: 0.9, flutter: 0.45 }, pops: 0.65,
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.352, 1.12, -0.335], pitch: 2 }, bumper: { eye: [1.629, 0.884, 0.0] }, tail: { eye: [-1.725, 1.46, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-100 5.7 s, 220 km/h [rc].
   published: { zeroTo100s: 5.7, topSpeedKmh: 220 },
+};
+
+// How the car is shown (its design: tools/cars/designs/khukuri.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './khukuri_damage.js';
+export const LOOK = {
+  model: './khukuri_rally.glb',
+  ghost: './cars/khukuri_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 3, at: [-0.09, -0.072, 0.035] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.240, z: 0.758, r: 0.293 },
+  patch: { x: 4.24, z: 2.2, inner: [1.47, 0.585] },
+  rear: [1.38, 1.975],
+  screen: { length: 0.686, slope: 33.3, base: [0.818, 0.923, 0.0], top: [0.245, 1.3, 0.0], halfBase: 0.61, halfTop: 0.55 },
+  cabin: { wheelAxis: [-0.93358, 0.35837, 0.0], dialAxis: [-0.94783, 0.31877, 0.0], dials: { rpm: 8000, speed: 240, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 57 },
+  back: { eye: [-1.925, 0.89], half: 0.92 },
+  badge: ["KHUKURI", "4 x 4"],
+  lamps: { head: { at: [1.823, 0.641, 0.521] }, rear: { at: [-1.875, 0.771, 0.652], behind: -1.965 }, front: { at: [1.702, 0.639, 0.707], wide: 0.88, ahead: 1.969 }, dome: { at: [-0.211, 1.311, 0.0], box: [0.545, 0.315, 1.38, -0.887, 0.925] } },
 };

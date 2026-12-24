@@ -90,6 +90,28 @@ export const ZWEIHANDER_V12 = {
     uneven: 0.07, jitter: 0.05, pipe: 2, tail: [0.16, 0.22, 0.29, 0.38], muffle: 0.24, cutoff: 4400, turbo: null, pops: 0.75, airbox: [[120, 1.8, 0.9], [270, 1.7, 1.1], [600, 1.5, 1], [1100, 1.4, 0.7]],
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.209, 0.905, -0.355], pitch: 2 }, bumper: { eye: [2.093, 0.6, 0.0] }, tail: { eye: [-2.158, 1.231, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-100 2.9 s, 350 km/h [lam]; 100-0 30 m [ult].
   published: { zeroTo100s: 2.9, brake100m: 30, topSpeedKmh: 350 },
+};
+
+// How the car is shown (its design: tools/cars/designs/zweihander.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './zweihander_damage.js';
+export const LOOK = {
+  model: './zweihander_v12.glb',
+  ghost: './cars/zweihander_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 14, at: [0.17, -0.262, 0.015] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.350, z: 0.860, r: 0.331 },
+  patch: { x: 5.12, z: 2.46, inner: [1.91, 0.715] },
+  rear: [1.49, 2.408],
+  screen: { length: 0.855, slope: 18.5, base: [1.121, 0.798, 0.0], top: [0.31, 1.07, 0.0], halfBase: 0.65, halfTop: 0.62 },
+  cabin: { paddles: true, wheelAxis: [-0.98481, 0.17365, 0.0], dialAxis: [-0.99124, 0.13206, 0.0], dials: { rpm: 10000, speed: 360, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 90 },
+  back: { eye: [-2.358, 0.642], half: 1.04 },
+  badge: ["ZWEIHANDER", "V 12"],
+  lamps: { head: { at: [1.955, 0.549, 0.668] }, rear: { at: [-2.307, 0.772, 0.664], behind: -2.398 }, front: { at: [1.812, 0.629, 0.788], wide: 1.00, ahead: 2.433 }, dome: { at: [0.048, 1.063, 0.0], box: [0.84, 0.16, 1.151, -0.6, 1.055] } },
 };

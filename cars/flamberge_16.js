@@ -94,7 +94,29 @@ export const FLAMBERGE_16 = {
     uneven: 0.07, jitter: 0.04, pipe: 3, tail: [0.23, 0.32, 0.42, 0.55], muffle: 0.4, cutoff: 2100, turbo: { shaft: 120000, whistle: 0.85, up: 0.5, down: 1.2, from: 1200, full: 2300, vent: 1, flutter: 0.2 }, pops: 0.2,
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.228, 0.963, -0.355], pitch: 2 }, bumper: { eye: [1.969, 0.705, 0.0] }, tail: { eye: [-2.054, 1.307, 0.0] } },
+
   // What the real one did, for test/check.mjs: under 2.5 s to 100, 100-0 31.3 m, 420 km/h (held there on the road) [bug]. The 1.5 g the maker names needs
   // its wing's downforce, which the physics does not have.
   published: { zeroTo100s: 2.5, brake100m: 31.3, topSpeedKmh: 420 },
+};
+
+// How the car is shown (its design: tools/cars/designs/flamberge.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './flamberge_damage.js';
+export const LOOK = {
+  model: './flamberge_16.glb',
+  ghost: './cars/flamberge_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 12, at: [0.13, -0.21, 0.015] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.355, z: 0.875, r: 0.340 },
+  patch: { x: 4.88, z: 2.47, inner: [1.79, 0.72] },
+  rear: [1.495, 2.304],
+  screen: { length: 0.851, slope: 21.3, base: [1.061, 0.837, 0.0], top: [0.268, 1.146, 0.0], halfBase: 0.62, halfTop: 0.68 },
+  cabin: { paddles: true, wheelAxis: [-0.97815, 0.20791, 0.0], dialAxis: [-0.98603, 0.16657, 0.0], dials: { rpm: 8000, speed: 480, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 100 },
+  back: { eye: [-2.254, 0.585], half: 1.05 },
+  badge: ["FLAMBERGE", "16"],
+  lamps: { head: { at: [1.904, 0.616, 0.7] }, rear: { at: [-2.236, 0.777, 0.348], behind: -2.294 }, front: { at: [1.82, 0.647, 0.804], wide: 1.01, ahead: 2.309 }, dome: { at: [0.008, 1.141, 0.0], box: [0.785, 0.177, 1.227, -0.64, 1.059] } },
 };

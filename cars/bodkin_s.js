@@ -82,6 +82,28 @@ export const BODKIN_S = {
     uneven: 0.07, jitter: 0.06, pipe: 1.6, tail: [0.16, 0.22, 0.3], muffle: 0.28, cutoff: 3900, turbo: { shaft: 62000, whistle: 0.8, up: 0.08, down: 0.1, from: 1000, full: 7000, vent: 0.15, flutter: 0 }, pops: 0.35, airbox: [[150, 1.9, 1], [340, 1.8, 1.2], [760, 1.6, 1.1], [1400, 1.5, 0.7]],
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.283, 0.932, -0.34], pitch: 2 }, bumper: { eye: [1.598, 0.6, 0.0] }, tail: { eye: [-1.703, 1.258, 0.0] }, hood: { pitch: 9.5 } },
+
   // What the real one did, for test/check.mjs: 0-60 mph 4.1 s = about 4.3 to 100; 245 km/h [ucp].
   published: { zeroTo100s: 4.3, topSpeedKmh: 245 },
+};
+
+// How the car is shown (its design: tools/cars/designs/bodkin.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './bodkin_damage.js';
+export const LOOK = {
+  model: './bodkin_s.glb',
+  ghost: './cars/bodkin_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 13, at: [0.085, -0.238, 0.03] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.150, z: 0.729, r: 0.301 },
+  patch: { x: 4.14, z: 2.16, inner: [1.42, 0.565] },
+  rear: [1.29, 1.953],
+  screen: { length: 0.850, slope: 23.7, base: [0.983, 0.776, 0.0], top: [0.205, 1.118, 0.0], halfBase: 0.60, halfTop: 0.53 },
+  cabin: { wheelAxis: [-0.98163, 0.19081, 0.0], dialAxis: [-0.98879, 0.14934, 0.0], dials: { rpm: 10000, speed: 300, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 40 },
+  back: { eye: [-1.903, 0.736], half: 0.89 },
+  badge: ["BODKIN", "S"],
+  lamps: { head: { at: [1.51, 0.585, 0.58] }, rear: { at: [-1.781, 0.66, 0.595], behind: -1.943 }, front: { at: [1.477, 0.595, 0.638], wide: 0.85, ahead: 1.938 }, dome: { at: [-0.037, 1.109, 0.0], box: [0.715, 0.16, 1.178, -0.61, 0.904] } },
 };

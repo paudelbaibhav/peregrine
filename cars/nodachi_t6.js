@@ -89,6 +89,28 @@ export const NODACHI_T6 = {
     uneven: 0.1, jitter: 0.06, pipe: 3.2, tail: [0.24, 0.33, 0.44, 0.57], muffle: 0.46, cutoff: 2300, turbo: { shaft: 140000, whistle: 0.6, up: 0.4, down: 0.9, from: 1600, full: 3300, vent: 0.7, flutter: 0.12 }, pops: 0.25,
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.325, 1.112, -0.345], pitch: 2 }, bumper: { eye: [2.047, 0.876, 0.0] }, tail: { eye: [-2.142, 1.465, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-100 3.4 s, 100-0 33 m, 1.01 g [fl]; 315 km/h [nis].
   published: { zeroTo100s: 3.4, brake100m: 33, skidpadG: [1.01, 1.01], topSpeedKmh: 315 },
+};
+
+// How the car is shown (its design: tools/cars/designs/nodachi.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './nodachi_damage.js';
+export const LOOK = {
+  model: './nodachi_t6.glb',
+  ghost: './cars/nodachi_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 6, at: [-0.03, -0.075, 0.025] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.390, z: 0.795, r: 0.356 },
+  patch: { x: 5.05, z: 2.33, inner: [1.875, 0.65] },
+  rear: [1.53, 2.392],
+  screen: { length: 0.734, slope: 24.6, base: [0.836, 0.995, 0.0], top: [0.169, 1.3, 0.0], halfBase: 0.70, halfTop: 0.60 },
+  cabin: { paddles: true, wheelAxis: [-0.95106, 0.30902, 0.0], dialAxis: [-0.96322, 0.26873, 0.0], dials: { rpm: 9000, speed: 340, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 74 },
+  back: { eye: [-2.342, 0.825], half: 0.98 },
+  badge: ["NODACHI", "T 6"],
+  lamps: { head: { at: [2.091, 0.644, 0.698] }, rear: { at: [-2.265, 0.88, 0.645], behind: -2.382 }, front: { at: [2.032, 0.674, 0.778], wide: 0.94, ahead: 2.387 }, dome: { at: [-0.152, 1.306, 0.0], box: [0.58, 0.312, 1.385, -0.979, 0.988] } },
 };

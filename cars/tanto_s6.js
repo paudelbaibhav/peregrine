@@ -84,7 +84,29 @@ export const TANTO_S6 = {
     uneven: 0.08, jitter: 0.06, pipe: 3.5, tail: [0.25, 0.35, 0.47, 0.6], muffle: 0.42, cutoff: 2400, turbo: { shaft: 130000, whistle: 0.75, up: 0.55, down: 1, from: 1700, full: 4000, vent: 0.9, flutter: 0.35 }, pops: 0.25,
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.401, 1.031, -0.345], pitch: 2 }, bumper: { eye: [1.945, 0.77, 0.0] }, tail: { eye: [-2.033, 1.375, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-60 mph 5.2 s [cd] = about 5.5 to 100; 70-0 mph in 160 ft = 38.4 m from 100, 0.95 g [cd]. The real one is
   // held at 250 km/h by its computer; this one is not.
   published: { zeroTo100s: 5.5, brake100m: 38.4, skidpadG: [0.95, 0.95] },
+};
+
+// How the car is shown (its design: tools/cars/designs/tanto.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './tanto_damage.js';
+export const LOOK = {
+  model: './tanto_s6.glb',
+  ghost: './cars/tanto_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 9, at: [-0.075, -0.15, 0.025] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.275, z: 0.765, r: 0.322 },
+  patch: { x: 4.85, z: 2.24, inner: [1.775, 0.605] },
+  rear: [1.415, 2.283],
+  screen: { length: 0.707, slope: 24.1, base: [0.779, 0.923, 0.0], top: [0.134, 1.212, 0.0], halfBase: 0.66, halfTop: 0.57 },
+  cabin: { wheelAxis: [-0.96593, 0.25882, 0.0], dialAxis: [-0.97596, 0.21795, 0.0], dials: { rpm: 8000, speed: 300, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 96, R: 84 }, window: { drop: 0.3 }, tank: 70 },
+  back: { eye: [-2.233, 0.73], half: 0.94 },
+  badge: ["TANTO", "S 6"],
+  lamps: { head: { at: [1.864, 0.612, 0.593] }, rear: { at: [-2.167, 0.754, 0.56], behind: -2.273 }, front: { at: [1.809, 0.651, 0.654], wide: 0.90, ahead: 2.285 }, dome: { at: [-0.197, 1.218, 0.0], box: [0.53, 0.237, 1.295, -0.9, 0.945] } },
 };

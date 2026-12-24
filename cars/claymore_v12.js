@@ -83,6 +83,28 @@ export const CLAYMORE_V12 = {
     uneven: 0.05, jitter: 0.04, pipe: 2.2, tail: [0.18, 0.25, 0.33, 0.43], muffle: 0.28, cutoff: 3900, turbo: null, pops: 0.3, airbox: [[110, 2, 1.2], [240, 1.9, 1.2], [520, 1.6, 1], [980, 1.5, 0.7]],
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.209, 0.905, 0.0], pitch: 2 }, bumper: { eye: [1.842, 0.619, 0.0] }, tail: { eye: [-1.919, 1.235, 0.0] }, hood: { pitch: 7.5 } },
+
   // What the real one did, for test/check.mjs: 0-100 mph 6.3 s [ac]; 372 km/h on its limiter, 386 with the limiter raised for the record [wiki].
   published: { zeroTo160s: 6.3, topSpeedKmh: 372 },
+};
+
+// How the car is shown (its design: tools/cars/designs/claymore.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './claymore_damage.js';
+export const LOOK = {
+  model: './claymore_v12.glb',
+  ghost: './cars/claymore_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 14, at: [0.17, -0.262, 0.37] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.359, z: 0.784, r: 0.322 },
+  patch: { x: 4.63, z: 2.25, inner: [1.665, 0.61] },
+  rear: [1.499, 2.169],
+  screen: { length: 0.740, slope: 22.8, base: [1.02, 0.804, 0.0], top: [0.338, 1.091, 0.0], halfBase: 0.67, halfTop: 0.59 },
+  cabin: { wheelAxis: [-0.98481, 0.17365, 0.0], dialAxis: [-0.99124, 0.13206, 0.0], dials: { rpm: 9000, speed: 400, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 90 },
+  back: { eye: [-2.119, 0.7], half: 0.94 },
+  badge: ["CLAYMORE", "V 12"],
+  lamps: { head: { at: [1.793, 0.51, 0.596] }, rear: { at: [-2.053, 0.621, 0.548], behind: -2.159 }, front: { at: [1.702, 0.562, 0.694], wide: 0.90, ahead: 2.182 }, dome: { at: [0.049, 1.081, 0.0], box: [0.865, 0.16, 1.155, -0.94, 0.95] } },
 };

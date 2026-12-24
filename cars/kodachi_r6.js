@@ -88,7 +88,29 @@ export const KODACHI_R6 = {
     uneven: 0.07, jitter: 0.06, pipe: 3, tail: [0.21, 0.29, 0.39, 0.5], muffle: 0.36, cutoff: 3000, turbo: { shaft: 150000, whistle: 0.7, up: 0.5, down: 0.9, from: 2200, full: 4000, vent: 0.9, flutter: 0.5 }, pops: 0.35,
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.354, 1.104, -0.34], pitch: 2 }, bumper: { eye: [1.98, 0.865, 0.0] }, tail: { eye: [-2.079, 1.455, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-60 mph 4.6 s (Autocar) [az] = about 4.9 to 100; 60-0 mph in 120 ft = 39.3 m from 100 [jb]. Held at 250
   // km/h by its computer, here it is not.
   published: { zeroTo100s: 4.9, brake100m: 39.3 },
+};
+
+// How the car is shown (its design: tools/cars/designs/kodachi.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './kodachi_damage.js';
+export const LOOK = {
+  model: './kodachi_r6.glb',
+  ghost: './cars/kodachi_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 5, at: [-0.07, -0.085, 0.03] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.333, z: 0.740, r: 0.327 },
+  patch: { x: 4.94, z: 2.22, inner: [1.82, 0.595] },
+  rear: [1.473, 2.329],
+  screen: { length: 0.698, slope: 27.2, base: [0.779, 0.97, 0.0], top: [0.158, 1.289, 0.0], halfBase: 0.65, halfTop: 0.56 },
+  cabin: { wheelAxis: [-0.94552, 0.32557, 0.0], dialAxis: [-0.95838, 0.2855, 0.0], dials: { rpm: 10000, speed: 300, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 94, R: 84 }, window: { drop: 0.3 }, tank: 65 },
+  back: { eye: [-2.279, 0.8], half: 0.92 },
+  badge: ["KODACHI", "R 6"],
+  lamps: { head: { at: [2.102, 0.664, 0.548] }, rear: { at: [-2.222, 0.797, 0.535], behind: -2.319 }, front: { at: [2.008, 0.673, 0.71], wide: 0.88, ahead: 2.320 }, dome: { at: [-0.192, 1.296, 0.0], box: [0.53, 0.302, 1.375, -0.949, 0.933] } },
 };

@@ -84,6 +84,28 @@ export const DIRK_V8 = {
     uneven: 0.08, jitter: 0.05, pipe: 2, tail: [0.18, 0.25, 0.33, 0.42], muffle: 0.38, cutoff: 2700, turbo: { shaft: 160000, whistle: 0.7, up: 0.42, down: 0.8, from: 2000, full: 3800, vent: 0.8, flutter: 0.2 }, pops: 0.4,
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.223, 0.951, -0.35], pitch: 2 }, bumper: { eye: [1.975, 0.607, 0.0] }, tail: { eye: [-2.042, 1.291, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-100 2.9 s, 0-200 7.8 s, 100-0 29 m [ency]; 341 km/h (maker).
   published: { zeroTo100s: 2.9, brake100m: 29, topSpeedKmh: 341 },
+};
+
+// How the car is shown (its design: tools/cars/designs/dirk.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './dirk_damage.js';
+export const LOOK = {
+  model: './dirk_v8.glb',
+  ghost: './cars/dirk_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 12, at: [0.135, -0.222, 0.02] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.335, z: 0.837, r: 0.327 },
+  patch: { x: 4.88, z: 2.36, inner: [1.79, 0.665] },
+  rear: [1.475, 2.292],
+  screen: { length: 0.892, slope: 21.9, base: [1.016, 0.807, 0.0], top: [0.188, 1.14, 0.0], halfBase: 0.63, halfTop: 0.63 },
+  cabin: { paddles: true, wheelAxis: [-0.97815, 0.20791, 0.0], dialAxis: [-0.98603, 0.16657, 0.0], dials: { rpm: 9000, speed: 360, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 72 },
+  back: { eye: [-2.242, 0.662], half: 0.99 },
+  badge: ["DIRK", "V 8"],
+  lamps: { head: { at: [1.8, 0.585, 0.673] }, rear: { at: [-2.194, 0.801, 0.514], behind: -2.282 }, front: { at: [1.707, 0.646, 0.768], wide: 0.95, ahead: 2.315 }, dome: { at: [0.012, 1.122, 0.0], box: [0.775, 0.165, 1.211, -0.635, 1.005] } },
 };

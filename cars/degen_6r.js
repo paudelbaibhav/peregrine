@@ -83,6 +83,28 @@ export const DEGEN_6R = {
     uneven: 0.09, jitter: 0.05, pipe: 2, tail: [0.18, 0.25, 0.34, 0.44], muffle: 0.32, cutoff: 3900, turbo: null, pops: 0.35, airbox: [[125, 1.8, 0.8], [290, 1.7, 1], [640, 1.5, 0.9], [1150, 1.4, 0.6]],
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.316, 1.031, -0.345], pitch: 2 }, bumper: { eye: [1.951, 0.781, 0.0] }, tail: { eye: [-2.067, 1.374, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-100 3.4 s, 318 km/h [pag]; 70-0 mph in 133 ft = 31.9 m from 100, 1.11 g [cd].
   published: { zeroTo100s: 3.4, brake100m: 31.9, skidpadG: [1.11, 1.11], topSpeedKmh: 318 },
+};
+
+// How the car is shown (its design: tools/cars/designs/degen.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './degen_damage.js';
+export const LOOK = {
+  model: './degen_6r.glb',
+  ghost: './cars/degen_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 9, at: [0.01, -0.15, 0.025] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.228, z: 0.800, r: 0.343 },
+  patch: { x: 4.91, z: 2.28, inner: [1.805, 0.625] },
+  rear: [1.369, 2.317],
+  screen: { length: 0.662, slope: 24.4, base: [0.886, 0.938, 0.0], top: [0.283, 1.212, 0.0], halfBase: 0.64, halfTop: 0.59 },
+  cabin: { paddles: true, wheelAxis: [-0.96593, 0.25882, 0.0], dialAxis: [-0.97596, 0.21795, 0.0], dials: { rpm: 10000, speed: 340, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 64 },
+  back: { eye: [-2.267, 0.666], half: 0.96 },
+  badge: ["DEGEN", "6 R"],
+  lamps: { head: { at: [1.886, 0.633, 0.64] }, rear: { at: [-2.145, 0.758, 0.675], behind: -2.307 }, front: { at: [1.937, 0.59, 0.667], wide: 0.92, ahead: 2.291 }, dome: { at: [-0.111, 1.219, 0.0], box: [0.635, 0.237, 1.294, -0.91, 0.966] } },
 };

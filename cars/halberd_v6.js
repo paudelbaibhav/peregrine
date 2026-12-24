@@ -84,6 +84,28 @@ export const HALBERD_V6 = {
     uneven: 0.11, jitter: 0.06, pipe: 1.9, tail: [0.16, 0.22, 0.3, 0.38], muffle: 0.28, cutoff: 3100, turbo: { shaft: 160000, whistle: 0.75, up: 0.3, down: 0.7, from: 1800, full: 3500, vent: 0.9, flutter: 0.35 }, pops: 0.6,
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.209, 0.87, -0.325], pitch: 2 }, bumper: { eye: [2.092, 0.6, 0.0] }, tail: { eye: [-2.16, 1.204, 0.0] }, hood: { pitch: 4 } },
+
   // What the real one did, for test/check.mjs: 0-100 3.3 s, 70-0 mph in 44 m = 34.8 m from 100, 1.11 g [fl]; 347 km/h [ford].
   published: { zeroTo100s: 3.3, brake100m: 34.8, skidpadG: [1.11, 1.11], topSpeedKmh: 347 },
+};
+
+// How the car is shown (its design: tools/cars/designs/halberd.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './halberd_damage.js';
+export const LOOK = {
+  model: './halberd_v6.glb',
+  ghost: './cars/halberd_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 16, at: [0.19, -0.29, 0.045] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.355, z: 0.847, r: 0.340 },
+  patch: { x: 5.12, z: 2.43, inner: [1.91, 0.7] },
+  rear: [1.495, 2.41],
+  screen: { length: 0.860, slope: 19.6, base: [1.141, 0.763, 0.0], top: [0.33, 1.051, 0.0], halfBase: 0.57, halfTop: 0.58 },
+  cabin: { paddles: true, wheelAxis: [-0.99027, 0.13917, 0.0], dialAxis: [-0.99525, 0.09739, 0.0], dials: { rpm: 9000, speed: 360, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 58 },
+  back: { eye: [-2.36, 0.69], half: 1.03 },
+  badge: ["HALBERD", "V 6"],
+  lamps: { head: { at: [1.892, 0.59, 0.687] }, rear: { at: [-2.291, 0.705, 0.71], behind: -2.400 }, front: { at: [1.799, 0.668, 0.741], wide: 0.99, ahead: 2.432 }, dome: { at: [0.068, 1.049, 0.0], box: [0.87, 0.16, 1.124, -0.58, 1.042] } },
 };

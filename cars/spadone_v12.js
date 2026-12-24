@@ -84,6 +84,28 @@ export const SPADONE_V12 = {
     uneven: 0.04, jitter: 0.03, pipe: 3, tail: [0.19, 0.26, 0.36, 0.46], muffle: 0.34, cutoff: 4000, turbo: null, pops: 0.35, airbox: [[130, 1.9, 0.9], [300, 1.8, 1.1], [660, 1.6, 1], [1200, 1.5, 0.7]],
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.502, 1.019, -0.35], pitch: 2 }, bumper: { eye: [2.019, 0.788, 0.0] }, tail: { eye: [-2.118, 1.371, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-60 mph 2.8 s [mt] = 3.0 to 100; 340 km/h (maker).
   published: { zeroTo100s: 3, topSpeedKmh: 340 },
+};
+
+// How the car is shown (its design: tools/cars/designs/spadone.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './spadone_damage.js';
+export const LOOK = {
+  model: './spadone_v12.glb',
+  ghost: './cars/spadone_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 10, at: [-0.165, -0.16, 0.02] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.360, z: 0.836, r: 0.350 },
+  patch: { x: 5.0, z: 2.4, inner: [1.85, 0.685] },
+  rear: [1.5, 2.368],
+  screen: { length: 0.665, slope: 22.8, base: [0.641, 0.955, 0.0], top: [0.028, 1.212, 0.0], halfBase: 0.70, halfTop: 0.63 },
+  cabin: { paddles: true, wheelAxis: [-0.9703, 0.24192, 0.0], dialAxis: [-0.97962, 0.20088, 0.0], dials: { rpm: 10000, speed: 360, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 92 },
+  back: { eye: [-2.318, 0.8], half: 1.02 },
+  badge: ["SPADONE", "V 12"],
+  lamps: { head: { at: [1.95, 0.641, 0.731] }, rear: { at: [-2.242, 0.828, 0.617], behind: -2.358 }, front: { at: [1.865, 0.713, 0.798], wide: 0.98, ahead: 2.359 }, dome: { at: [-0.287, 1.21, 0.0], box: [0.395, 0.227, 1.291, -0.939, 1.026] } },
 };

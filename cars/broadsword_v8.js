@@ -82,6 +82,28 @@ export const BROADSWORD_V8 = {
     uneven: 0.11, jitter: 0.06, pipe: 3.1, tail: [0.24, 0.33, 0.45, 0.6], muffle: 0.38, cutoff: 2600, turbo: { shaft: 150000, whistle: 0.3, up: 0.28, down: 0.8, from: 1300, full: 2000, vent: 0.4, flutter: 0.1 }, pops: 0.75,
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.482, 1.021, -0.35], pitch: 2 }, bumper: { eye: [1.912, 0.831, 0.0] }, tail: { eye: [-2.039, 1.369, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-100 3.6 s, 314 km/h (195 mph) (maker).
   published: { zeroTo100s: 3.6, topSpeedKmh: 314 },
+};
+
+// How the car is shown (its design: tools/cars/designs/broadsword.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './broadsword_damage.js';
+export const LOOK = {
+  model: './broadsword_v8.glb',
+  ghost: './cars/broadsword_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 10, at: [-0.145, -0.158, 0.02] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.352, z: 0.820, r: 0.356 },
+  patch: { x: 4.81, z: 2.37, inner: [1.755, 0.67] },
+  rear: [1.492, 2.289],
+  screen: { length: 0.662, slope: 22.7, base: [0.679, 0.954, 0.0], top: [0.069, 1.21, 0.0], halfBase: 0.70, halfTop: 0.62 },
+  cabin: { paddles: true, wheelAxis: [-0.9703, 0.24192, 0.0], dialAxis: [-0.97962, 0.20088, 0.0], dials: { rpm: 8000, speed: 340, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 96, R: 84 }, window: { drop: 0.3 }, tank: 73 },
+  back: { eye: [-2.239, 0.79], half: 1.00 },
+  badge: ["BROADSWORD", "V 8"],
+  lamps: { head: { at: [1.897, 0.647, 0.69] }, rear: { at: [-2.192, 0.9, 0.336], behind: -2.279 }, front: { at: [1.83, 0.693, 0.759], wide: 0.96, ahead: 2.252 }, dome: { at: [-0.267, 1.212, 0.0], box: [0.455, 0.229, 1.289, -0.938, 1.011] } },
 };

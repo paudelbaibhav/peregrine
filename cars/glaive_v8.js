@@ -81,6 +81,28 @@ export const GLAIVE_V8 = {
     uneven: 0.12, jitter: 0.08, pipe: 1.7, tail: [0.12, 0.16], muffle: 0.1, cutoff: 3600, turbo: null, pops: 0.7, airbox: [[75, 1.8, 1.3], [160, 1.8, 1.1], [340, 1.6, 0.9], [650, 1.5, 0.6]],
   },
 
+  // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
+  views: { cockpit: { eye: [-0.26, 0.811, -0.325], pitch: 2 }, bumper: { eye: [1.763, 0.6, 0.0] }, tail: { eye: [-1.892, 1.124, 0.0] } },
+
   // What the real one did, for test/check.mjs: 0-100 mph 8.0 s [ucp]; 330 km/h [sc], up to 346 in [ucp].
   published: { zeroTo160s: 8, topSpeedKmh: 330 },
+};
+
+// How the car is shown (its design: tools/cars/designs/glaive.py; tools/cars/coach.py builds the model, tools/cars/finish.py measures it and writes from here to the end):
+// metres in the model's frame, x forward, y up, z to the right, 0 between the axles on the ground.
+export { DAMAGE } from './glaive_damage.js';
+export const LOOK = {
+  model: './glaive_v8.glb',
+  ghost: './cars/glaive_ghost.bin',
+  driver: './driver/',
+  seat: { tilt: 17, at: [0.15, -0.345, 0.045] },  // the one driver of every car, laid into this one (carlive.js seated)
+  wheel: { x: 1.206, z: 0.724, r: 0.319 },
+  patch: { x: 4.48, z: 2.21, inner: [1.59, 0.59] },
+  rear: [1.346, 2.142],
+  screen: { length: 0.656, slope: 21.6, base: [0.901, 0.734, 0.0], top: [0.291, 0.975, 0.0], halfBase: 0.62, halfTop: 0.57 },
+  cabin: { wheelAxis: [-0.99255, 0.12187, 0.0], dialAxis: [-0.99679, 0.08, 0.0], dials: { rpm: 8000, speed: 360, from: 225, sweep: 270 }, small: { from: 300, sweep: -150 },
+    wipers: { L: 98, R: 84 }, window: { drop: 0.3 }, tank: 140 },
+  back: { eye: [-2.092, 0.64], half: 0.92 },
+  badge: ["GLAIVE", "V 8"],
+  lamps: { head: { at: [1.677, 0.542, 0.569] }, rear: { at: [-1.998, 0.68, 0.556], behind: -2.132 }, front: { at: [1.581, 0.609, 0.637], wide: 0.88, ahead: 2.103 }, dome: { at: [0.028, 0.971, 0.0], box: [0.655, 0.16, 1.044, -0.7, 0.929] } },
 };

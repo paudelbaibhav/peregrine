@@ -86,7 +86,7 @@ export const FALCATA_V8 = {
   },
 
   // where the views stand (cameras.js): the driver's eye; the bumper view a hand over the nose; the last from the tail (tools/cars/finish.py)
-  views: { cockpit: { eye: [-0.248, 0.938, -0.35], pitch: 2 }, bumper: { eye: [1.986, 0.61, 0.0] }, tail: { eye: [-2.047, 1.308, 0.0] } },
+  views: { cockpit: { eye: [-0.238, 0.963, -0.35], pitch: 2 }, bumper: { eye: [1.986, 0.61, 0.0] }, tail: { eye: [-2.047, 1.308, 0.0] } },
 
   // What the real one did, for test/check.mjs: 0-100 3.0 s [us]; 100-0 30 m, 1.02 g [fl]; over 330 km/h (maker).
   published: { zeroTo100s: 3, brake100m: 30, skidpadG: [1.02, 1.02], topSpeedKmh: 330 },
