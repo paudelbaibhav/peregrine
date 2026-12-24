@@ -29,7 +29,8 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 | `claude/world-engine-zbo8w8` | **The engine (Dec 24)**, on top of the row below (`27e85c6`): the same game, loaded in pieces and drawn with less ([ENGINE](ENGINE.md)): joined into the row below. After a change to a world: `node tools/bake/bake.mjs` |
 | `claude/garage-preview-and-base-72cy5d` | **The garage shows every car before you pick it, and Back to base (Dec 24)**, on top of the row above (`305616a`). Joined into the row below |
 | `claude/first-house-m9didh` | **The first house (Dec 24)**, on top of the row above (`d761c5e`): on the summit, with a drive, a yard and a garage; the game opens there (section 7). Joined into the row below |
-| `claude/first-missions-7nncpn` | **The first missions and money (Dec 24)**, on top of the row above (`c987e45`): gold boxes on the road, a timed lap, a passenger and parking in classes A, B and C ([MISSIONS_NOTES](../MISSIONS_NOTES.md)). **The one branch with everything; build on this one** |
+| `claude/car-paint-45c7lo` | **Paint for every car, in the garage (Dec 24)**, on top of the row above (`c987e45`; section 7). Joined into the row below |
+| `claude/first-missions-7nncpn` | **The first missions and money (Dec 24)**, on top of the row above (`3634ef5`): gold boxes on the road, a timed lap, a passenger and parking in classes A, B and C ([MISSIONS_NOTES](../MISSIONS_NOTES.md)). **The one branch with everything; build on this one** |
 | `claude/eleven-cars-4xxg2m` | **Twenty new cars** ([CARS.md](CARS.md)), on top of the open world and easy driving: joined into the row above. All of them are finished and picked at Esc, Change car, beside the Sabre; only the chosen one is loaded. What every car must pass: [CAR_CHECKLIST.md](CAR_CHECKLIST.md), by machine `node test/cars.mjs` |
 | `claude/simulation-mode-1ib82v` | After version 1: the light level, only driving keys, the start screens and the garage. Joined into the row above |
 | `claude/codriver-and-replay-uavxdv` | From that: the co-driver's voice and the replay. Joined into the first of these |
@@ -191,6 +192,12 @@ Lite: at most 1.98 M triangles and 429 draws. High: 102 shaders, 15 pictures at 
 - Drive into its garage and stop: Change car opens. Esc: you drive on. Another car waits outside in the yard. Esc, Change car works from anywhere, as before.
 - `node test/home.mjs`: all cars drive down, up, into the garage and out and touch nothing; every wall stops a car; nothing floats.
 **Open:** not seen on a real graphics card.
+
+**The paint, on `claude/car-paint-45c7lo` (Dec 24).** "Start the paint": Esc, Change car, Paint. Twenty ready colours, one mixed with three bars, and the way back to the car's first colour, on all 21 cars.
+- It shows on the car at once and is kept for that car (`peregrine.paint` in the browser's store), also for one that is only looked at. No price yet: a shop would stand in front of `putPaint` in `main.js`, the one place all of it goes through.
+- `paint.js` has the colours and puts them on; `ui/paintshop.js` is the page. The car has one material for its body colour, so no draw, no picture and no shader came with it. Stripes, trims, wheels and lamps keep their own.
+- Each colour deepens at the panel's edge in its own tone (`deepening`); the first colours keep the pair the red Sabre was tuned with. On Lite the garage now takes little of the open sky (`skyLite`, `ui/room.js`): with all of it black looked blue there and red looked chalky.
+- `?paint=phewa` or `?paint=own:210,80,60` shows a colour without keeping it. Designs, stickers and patterns are not built.
 
 **Never settled:** the pond is hard to see from the climb; the car once went black at the city's end (a likely cause is guarded, never confirmed).
 

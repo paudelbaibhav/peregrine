@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { glowOf } from './carfx.js';
 import { SCREEN, dropShape, DROPS } from './waterdrops.js';
 import { CAR, onCar } from './car.js';
+import { tonesOf } from './paint.js';
 import { damageU, DAMAGE_VERT, DAMAGE_PARS, DAMAGE_COLOUR, DAMAGE_ROUGH, DAMAGE_METAL, DAMAGE_COAT, CRACK_PARS, CRACK_COLOUR, CRACK_ROUGH, CRACK_NORMAL } from './damagelook.js';     // scraped, folded and cracked (damageview.js)
 
 let W, REAR, PATCH; onCar(() => { W = CAR.look.wheel; REAR = CAR.look.rear; PATCH = CAR.look.patch; });     // the car's own measures (its file in cars/)
@@ -93,7 +94,7 @@ export function createCarLook({ parked = false } = {}) {
       if (kind === 'body') sh.vertexShader = DAMAGE_VERT.pars + sh.vertexShader;
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + flat)
         .replace('#include <project_vertex>', '#include <project_vertex>' + (kind === 'body' ? DAMAGE_VERT.main : '') + '\n vCarP = ( ' + (kind === 'body' ? 'uBodyInv' : 'uCarInv') + ' * modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-      sh.fragmentShader = 'uniform vec4 uDirt; uniform float uOutside; uniform vec3 uDirtCol; uniform vec2 uDrops, uDropShift; uniform vec3 uWheelAt; uniform vec2 uRearAt;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + (kind === 'body' ? DAMAGE_PARS : '') + NOISE + '\n' + sh.fragmentShader;
+      sh.fragmentShader = 'uniform vec4 uDirt; uniform float uOutside; uniform vec3 uDirtCol; uniform vec2 uDrops, uDropShift; uniform vec3 uWheelAt; uniform vec2 uRearAt;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + (kind === 'body' ? DAMAGE_PARS : '') + (look === 'paint' ? 'uniform vec3 uFacing, uEdge;\n' : '') + NOISE + '\n' + sh.fragmentShader;
       const dirt = kind === 'disc' ? '' : (kind === 'body' ? DAMAGE_COLOUR : '') + `
         ${kind === 'body' ? `diffuseColor.rgb *= mix( ${LOOK.lowAO.toFixed(2)}, 1.0, smoothstep( 0.14, 0.5, vCarP.y ) );   // less sky reaches the low panels (the baked grey gradient car artists add)` : ''}
         if ( uOutside > 0.5 ) {
@@ -133,13 +134,13 @@ export function createCarLook({ parked = false } = {}) {
       if (kind === 'disc') sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>\n totalEmissiveRadiance += mix( vec3( 1.0, 0.05, 0.0 ), vec3( 1.0, 0.32, 0.04 ), uGlow ) * uGlow * uGlow * ${LOOK.glow.toFixed(1)};`);
       // metallic paint: tiny flakes under the clear coat, each tilted its own way, so close up the colour sparkles and far off it is
-      // smooth; and the colour deepens where the panel turns away from the eye. The clear coat above keeps its own smooth shine.
+      // smooth; and the colour deepens where the panel turns away from the eye (by how much: paint.js tonesOf). The clear coat above keeps its own smooth shine.
       if (look === 'paint') sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           float seen = 1.0 - smoothstep( ${LOOK.flake[0]}, ${LOOK.flake[1]}, length( fwidth( vCarP ) ) );
           if ( seen > 0.0 ) { vec3 c = floor( vCarP * ${LOOK.flake[2].toFixed(1)} ); normal = normalize( normal + ( vec3( clHash( c ), clHash( c + 19.7 ), clHash( c + 47.1 ) ) - 0.5 ) * ${LOOK.flake[3].toFixed(2)} * seen * ( 1.0 - vDirtD ) ); }
           float turned = 1.0 - clamp( dot( nonPerturbedNormal, normalize( vViewPosition ) ), 0.0, 1.0 );
-          diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.98, 0.80, 0.80 ), vec3( 0.50, 0.36, 0.40 ), turned * turned ), 1.0 - vDirtD );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), mix( uFacing, uEdge, turned * turned ), 1.0 - vDirtD );
         }`);
     };
     m.customProgramCacheKey = () => 'carlook-' + look;
@@ -267,7 +268,7 @@ export function createCarLook({ parked = false } = {}) {
         patchMaterial(m, 'disc', { uGlow: g });
         o.material = m; discs[wheel] = g;
       } else if (OUTSIDE.test(name) || INSIDE.test(name)) {
-        if (!done.has(o.material)) { patchMaterial(o.material, /Paint/.test(name) ? 'paint' : 'body', INSIDE.test(name) ? { uOutside: { value: 0 } } : {}); done.set(o.material, true); }
+        if (!done.has(o.material)) { patchMaterial(o.material, /Paint/.test(name) ? 'paint' : 'body', INSIDE.test(name) ? { uOutside: { value: 0 } } : /Paint/.test(name) ? tonesOf(o.material) : {}); done.set(o.material, true); }
       } else if (/_Glass$/.test(name) || plain(o.material)) { if (!done.has(o.material)) { patchGlass(o.material); done.set(o.material, true); }      // (the lamps' lenses, mirrors and small bits share the glass' shader, as they always did: one for all)
       }
     });

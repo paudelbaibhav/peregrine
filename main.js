@@ -105,6 +105,8 @@ import { createLapHud, lapWords, RESULT_FOR } from './ui/racehud.js';
 import { createGarage, loadSetups, figures, figureBars, garageHtml } from './ui/garage.js';
 import { createShowroom, ROOM } from './ui/showroom.js';
 import { createGuest } from './ui/guest.js';                       // the car that is looked at in the garage
+import { paintCar, paintOf, keepPaint, lendPaint, firstOf } from './paint.js';      // each car's own colour
+import { paintRow, paintRows, paintHtml, mixTo, wirePaint } from './ui/paintshop.js';
 import { createBigMap, mapHtml, runPlaces, roomFor, VIEW as VIEW_OF_MAP } from './ui/bigmap.js';
 import { missionPlaces, TABS } from './ui/bigmap.js';
 import { createHello } from './ui/hello.js';
@@ -550,7 +552,7 @@ async function dress(files, driverComes) {
   const gltf = await files.gltf; await allThere; const hurts = hurtsOf(CAR), seat = await driverComes, inner = await files.inner, other = ghostCar && await ghostCar.ready; if (other && post) post.attachGhost(other);
   own = { seat, base: ssao ? ssao.skip.slice() : [] };
   const root = gltf.scene;      // (it becomes `model` when it is whole: the frames that run meanwhile know nothing of it)
-  rawCar(root); await joinCar(root); await breathe();                    // 222 pieces -> about 60 (carjoin.js)
+  rawCar(root); paintCar(root, paintOf(CAR.id)); await joinCar(root); await breathe();                    // 222 pieces -> about 60 (carjoin.js)
   damage = null; if (hurts) damage = await createCarDamage({ car, spec: SPEC, list: CAR.damage, model: root, inner, scene, track, state: trackState, base: BASE, edge: QP.dents, spawn: (p) => { if (FX) parts.spawn(p); } });
   if (damage && tape) damage.noted = (kind, more) => tape.note(kind, more);
   await breathe(); model = root;
@@ -577,6 +579,7 @@ async function wake() {
   if (!renderer.compileAsync) return; await compileFor(model); ghostLook(true); const p = compileFor(model); ghostLook(false); await p; await worldThere; await breathe(); steadyShadows(model); await firstDraws(model);
 }
 // (the first frames, which build the rest, stay behind the loading picture)
+lendPaint(CAR.id, params.get('paint'));      // (?paint=: for this car, as long as the page is open)
 dress(filesOf(CAR), loadDriver({ dir: CAR.look.driver, renderer, params })).then(async () => { await wake().catch((e) => console.warn(e)); if (!VIEW || VIEW.carS != null || VIEW.carAt) scene.add(model); coverFor = SHOT && !params.has('warm') ? 3 : 5; }).catch((err) => {
   console.error(err); Promise.reject(/fetch/i.test(String(err)) ? new Error(`Failed to fetch ${CAR.look.model}`) : err);      // (index.html tries again, and says so if it stays away)
 });
@@ -621,7 +624,7 @@ async function sendCar(root) {
   }
 }
 const guest = SHOT ? null : createGuest({
-  async open(id, signal) { const next = await carOf(id); if (menu.page === 'garage') menu.show(); return { next, bytes: await openBytes(next.look.model, signal) }; },
+  async open(id, signal) { const next = await carOf(id); if (inGarage()) menu.show(); return { next, bytes: await openBytes(next.look.model, signal) }; },
   async dress(id, { next, bytes }, wanted) {
     const root = (await openModel(new GLTFLoader(), next.look.model, bytes)).scene; if (!wanted()) return null;
     rawCar(root); await joinCar(root); if (!wanted()) return null; joinedCar(root, reflections && reflections.lend); await breathe();
@@ -647,9 +650,9 @@ function standGuest(g) {
   if (ssao) { ssao.setShell(g ? null : shell); ssao.setSkip(g ? [...own.base, ...g.glass] : ownSkip); } if (post) post.leadCar(g ? g.root : model);
 }
 function showGuest() {
-  if (!roadState) return; const g = guest.car, was = standing, wasOwn = model.visible; standGuest(g); model.visible = !guest.want;
+  if (!roadState) return; const g = guest.car, was = standing, wasOwn = model.visible; if (g) paintCar(g.root, paintOf(g.id)); standGuest(g); model.visible = !guest.want;
   const size = g ? g.size : sizeOf(); if (g || !guest.want) { room.fit(size); if (g ? g.paint : ownPaint()) room.uniforms.uPaint.value.copy(g ? g.paint : ownPaint()); if (orbit && orbit.fit) Object.assign(orbit.fit, { long: 2 * size.long + 0.2, wide: 2 * size.wide }); }
-  room.stands(!!g || !guest.want); if (post && (was !== standing || wasOwn !== model.visible)) post.cut(); if (menu.page === 'garage') menu.show(); still = 14;
+  room.stands(!!g || !guest.want); if (post && (was !== standing || wasOwn !== model.visible)) post.cut(); if (inGarage()) menu.show(); still = 14;
 }
 // The tyres and brake discs take the sky's light by where they stand (carlook.js gives each a paint of its own), so in the garage the open sky over the summit lit
 // them pale blue: in here they get as little of it as the room has. On the road nothing changes
@@ -657,6 +660,12 @@ function indoors(root, on) {
   if (!reflections || !root) return; root.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial && m.envMap && !(m.defines && 'WL_OWN_ENV' in m.defines)) { m.userData.sky ??= m.envMapIntensity; m.envMapIntensity = on ? m.userData.sky * ROOM.sky : m.userData.sky; } });
 }
 const lookAt = () => guest.look(garage.pick.car === CAR.id ? null : garage.pick.car);
+// its paint (paint.js, ui/paintshop.js): on the car that is looked at, at once, and kept for it, whether it is then driven or not
+const inGarage = (p = menu.page) => p === 'garage' || p === 'paint', looked = () => (garage.pick.car === CAR.id ? model : guest.car && guest.car.root), firstPaint = () => (looked() && firstOf(looked())) || '';
+function putPaint(p) {
+  const id = garage.pick.car, root = looked(); keepPaint(id, p); if (id === CAR.id) dropStart(); if (root) { paintCar(root, paintOf(id)); if (guest.car ? guest.car.paint : ownPaint()) room.uniforms.uPaint.value.copy(guest.car ? guest.car.paint : ownPaint()); }
+  still = 14; menu.show();
+}
 const ownPaint = () => { let c = null; model.traverse((o) => { if (o.isMesh && /_Paint$/.test(o.material.name)) c = o.material.color; }); return c; };
 const CLEAN = createCarFx(7);
 function placeGuest() {
@@ -1051,6 +1060,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
   looks: { mission: (rows, at, foot, pad) => missionHtml(offer, missions.cls, rows, at, { easy, car: CAR.title, carClass: classNow(), best: wallet.best(offer.id, missions.cls, easy), money: wallet.rs, foot: foot() }),
     garage: (rows, at, foot, pad) => { const f = figuresOf(garage.pick.setup);
     return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg${missionList.length ? `, class ${classOf(cars.get(garage.pick.car).stock)}` : ''}` : '', foot: foot(garage.cars.length > 1 ? { more: `<b>${pad ? 'D-pad' : '← →'}</b> next car` } : {}), ring: guest.failed ? 'This car could not be shown' : guest.coming ? 'On its way' : '' }); },
+    paint: (rows, at, foot, pad) => paintHtml(garage.pick.car, garage.car.title, rows, at, { first: firstPaint(), foot: foot({ more: `<b>${pad ? 'D-pad' : '← →'}</b> change` }), ring: guest.failed ? 'This car could not be shown' : guest.coming ? 'On its way' : '' }),
     map: (rows, at, foot, pad) => { bigMap.pick(at); return mapHtml(rows, at, { where: `${WORLD.place.name}${missionList.length ? `. You have ${rupees(wallet.rs)}` : ''}`, tab: missionList.length ? tabNow() : '', foot: foot({ back: true, pick: rows[at] && rows[at].place ? (rows[at].place.kind === 'mission' ? 'show me the way' : 'start') : 'choose', more: `${missionList.length ? `<b>${pad ? 'D-pad' : '← →'}</b> other list` : ''}${pad ? '<b>Right stick, triggers</b> look round, zoom' : '<b>Wheel, drag</b> zoom, look round'}` }) }); } },
   pages: {
     pause: () => [
@@ -1063,7 +1073,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
       { label: 'Back on the road', go: () => { menu.drive(); pressedOnce.reset = true; }, note: 'A few metres back, on its wheels and whole' },
       { label: 'Back to base', go: backToBase, note: `${baseWords(track)}${laps.mode ? '. The time lap ends' : onMission(missions) ? '. The mission ends' : ''}` },
       ...(show && tape.offers().length ? [{ label: 'Watch the replay', page: 'replays', note: 'Your last lap, a crash or the whole drive, filmed from the roadside' }] : []),
-      { label: 'Change car', page: 'garage', note: `${CAR.title}. Another car, or another setup` },
+      { label: 'Change car', page: 'garage', note: `${CAR.title}. Another car, another setup or another colour` },
       { label: 'Photo', page: 'photo', note: 'Look round the car and save a picture' },
       { label: 'Settings', page: 'settings', note: 'Driving, camera, picture, sound and the car' }, { label: 'Keys and controller', page: 'keys' }, { label: 'Credits', page: 'credits' }],
     mission: () => [
@@ -1073,7 +1083,8 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
       { label: 'Not now', go: () => menu.drive(), note: 'You drive on freely' }],
     map: () => [...(tabNow() === 'laps' ? runs.map(runRow) : missionList.map(missionRow)), ...(onMission(missions) ? [{ label: 'Stop the mission', go: driveFreely, note: 'You drive on freely from where you are.' }] : missions.goal ? [{ label: 'No more way to it', go: () => { missions.goal = null; menu.show(); bigMap.pick(menu.at); }, note: 'The small map stops leading you' }] : []), ...(laps.mode ? [{ label: 'Stop the time lap', go: driveFreely, note: 'You drive on freely from where you are.' }] : [])],
     replays: () => tape.offers().map((o) => offerWords(o, fmtLap)).map((w, i) => ({ label: w.label, value: () => w.value, note: w.note, go: () => { if (show.open(tape.offers()[i].id)) menu.to('replay'); } })),
-    garage: () => garage.rows(leaveGarage),
+    garage: () => { const l = garage.rows(leaveGarage); l.splice(l[0].label === 'Car' ? 1 : 0, 0, paintRow(garage.pick.car, putPaint)); return l; },
+    paint: () => paintRows(garage.pick.car, putPaint, () => menu.back(), firstPaint()),
     // one section for each kind of setting: what has no key any more is here (ui/keys.js)
     settings: () => [
       { label: 'Gameplay', page: 'gameplay', note: 'Easy driving or the real physics' },
@@ -1123,16 +1134,17 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
   on: {
     pause() { if (hello) hello.hide(); if (bench && bench.on) bench.toggle(); releaseAll(); still = 14; if (sound && sound.ctx) sound.ctx.suspend(); hud(true); lapHud(0, true); rumble(padNow.pad, IDLE_SHAKE, 1, false); },
     change() { still = 14; keepSettings(); if (menu.page === 'garage') lookAt(); },
-    page(p) {
+    page(p, was) {
       if (show && show.on) { if (p !== 'replay' && p !== 'photo') show.close(); else show.show(p === 'replay'); }
       if (p === 'mission') carFor = null; if (p === 'map') bigMap.open(pose); else if (bigMap) bigMap.close();
-      if (p === 'garage') garage.reset(); showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: ORBIT.first, pitch: 7, aside: 0.3, auto: ORBIT.turn, fit: { long: 2 * SPEC.bodyHalf.length + 0.2, wide: 2 * SPEC.bodyHalf.width, share: 0.46, turns: true } }) : p === 'photo' ? createOrbit() : null;
+      if (p === 'garage' && was !== 'paint') garage.reset(); showCar(inGarage(p)); if (!(inGarage(p) && inGarage(was) && orbit)) orbit = inGarage(p) ? createOrbit({ yaw: ORBIT.first, pitch: 7, aside: 0.3, auto: ORBIT.turn, fit: { long: 2 * SPEC.bodyHalf.length + 0.2, wide: 2 * SPEC.bodyHalf.width, share: 0.46, turns: true } }) : p === 'photo' ? createOrbit() : null;
       orbitKeys.clear(); still = 14; if (post) post.cut();
     },
     free(code, repeat) { if (menu.page === 'replay') return show.key(code, repeat); if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
     drive() { if (show && show.on) show.close(); if (bigMap) bigMap.close(); if (tape) tape.cut(); orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post) post.cut(); if (wantQ !== PICKED) { guard.choose(wantQ, START.chip); startAgain(); } },
   } });
 $('menu').addEventListener('click', (e) => { const c = menu.page === 'garage' && e.target.closest && e.target.closest('[data-car]'); if (c) menu.keep(() => garage.choose(c.dataset.car)); const t = menu.page === 'map' && e.target.closest && e.target.closest('[data-tab]'); if (t) menu.keep(() => setTab(t.dataset.tab)); });      // (a card along the foot of the garage: that car)
+wirePaint($('menu'), { on: () => menu.page === 'paint', put: putPaint, mix: (part, share) => putPaint(mixTo(garage.pick.car, part, share, firstPaint())) });
 let fullAsked = false;
 addEventListener('keydown', (e) => {                // before every other listener of the page: a key the menu took goes no further
   if (!ready) return; if (!fullAsked && e.code !== 'Escape') { fullAsked = true; if (settings.get('full') && !gameMode) setFull(true); }      // (full screen as it was left: a browser allows it only with a key or a click)
@@ -1173,16 +1185,16 @@ function showCar(on) {
   if (on) {
     roadState = { ...trackState }; const show = createCar(SPEC); Object.assign(trackState, placeOnGrid(track, show, START_FINISH_AT - (WORLD.garage ? WORLD.garage[0] : 0))); trackState.ground = { ...trackState.ground, slopeAlong: 0, slopeSide: 0 }; capture(show, pose); pose.steer = ROOM.steer;
     outside = scene.children.filter((o) => o.visible && o !== light.sun && o !== model && o !== room.mesh); for (const o of outside) o.visible = false; if (parts) parts.scene.visible = false;
-    indoors(model, true); room.mesh.visible = true; sunWas = light.sun.intensity; light.sun.intensity = sunWas * (reflections ? ROOM.sun : ROOM.sunLite); headWas = carView.cabin.lamps.head; leanZ = leanX = 0; placeModel(1); if (reflections) { scene.updateMatrixWorld(); reflections.studio(model.position); }
+    indoors(model, true); room.mesh.visible = true; sunWas = light.sun.intensity; light.sun.intensity = sunWas * (reflections ? ROOM.sun : ROOM.sunLite); if (!reflections) scene.environmentIntensity *= ROOM.skyLite; headWas = carView.cabin.lamps.head; leanZ = leanX = 0; placeModel(1); if (reflections) { scene.updateMatrixWorld(); reflections.studio(model.position); }
   } else {
     guest.clear(); room.stands(true); indoors(model, false);
     for (const k of Object.keys(trackState)) delete trackState[k]; Object.assign(trackState, roadState); roadState = null; capture(car, pose);
-    for (const o of outside) o.visible = true; outside = []; if (parts) parts.scene.visible = true; room.mesh.visible = false; light.sun.intensity = sunWas; carView.cabin.lamps.head = headWas; placeModel(1); if (veg) veg.update(pose.x, pose.y, true);
+    for (const o of outside) o.visible = true; outside = []; if (parts) parts.scene.visible = true; room.mesh.visible = false; light.sun.intensity = sunWas; if (!reflections) scene.environmentIntensity /= ROOM.skyLite; carView.cabin.lamps.head = headWas; placeModel(1); if (veg) veg.update(pose.x, pose.y, true);
   }
   if (post) post.cut();
 }
 function orbitFrame(dt) {
-  const h = (...k) => (k.some((c) => orbitKeys.has(c)) ? 1 : 0), live = menu.page === 'garage', L = padNow.look, z = padNow.throttle - padNow.brake;
+  const h = (...k) => (k.some((c) => orbitKeys.has(c)) ? 1 : 0), live = inGarage(), L = padNow.look, z = padNow.throttle - padNow.brake;
   if (L.x || L.y) orbit.auto = 0;
   turnOrbit(orbit, { x: (h('ArrowLeft', 'KeyA') - h('ArrowRight', 'KeyD') - L.x) * ORBIT.key * dt, y: (h('ArrowUp', 'KeyW') - h('ArrowDown', 'KeyS') - L.y) * ORBIT.key * dt, zoom: -z * dt, lens: (h('KeyE') - h('KeyQ')) * dt * 0.9 });
   if (orbit.moved) { orbit.moved = false; still = 14; } if (live) still = 1; if (still <= 0 && !savePhoto) return; still--;

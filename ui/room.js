@@ -4,7 +4,7 @@ export const ROOM = {
   ring: 2.95,                                    // m, the gold ring round the car
   pitch: [1.5, 26], dist: [5, 16],               // how far the camera may go: never over the lamps or through the floor
   sky: 0.12,                                     // the open sky's share on what takes its light from there (tyres, brake discs)
-  sun: 0.3, sunLite: 0.5,                        // the sun's share in here (Lite has no reflection of the room, so a little more)
+  sun: 0.3, sunLite: 0.75, skyLite: 0.25,        // the sun's share in here (Lite has no reflection of the room, so more), and there the sky's in the paint: with all of it black looked blue and red looked chalky
   steer: 0.3, head: 1,                           // the front wheels turned a little, the headlamps on
   // the light: [from, to, how wide, how strong]; all of it glows, lights the room and shows in the floor or the paint
   strips: [[[-11, 3.55, -7.28], [11, 3.55, -7.28], 0.07, 15], [[-11.8, 0.25, -7.2], [-11.8, 4.4, -7.2], 0.06, 10], [[10.2, 0.25, -7.25], [10.2, 4.4, -7.25], 0.06, 10]],

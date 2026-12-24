@@ -7,6 +7,7 @@ import { WORLDS } from '../worlds/index.js';
 import { createCar, step, FLAT } from '../physics.js';
 import { esc, rowsHtml } from './menu.js';
 import { carArt } from './art.js';
+import { cardColour } from '../paint.js';
 
 // what this car does, driven: full throttle from a standstill, then full brakes from 100 km/h. About 20 ms.
 export function figures(spec) {
@@ -55,7 +56,7 @@ export function garageHtml(garage, rows, at, { bars = null, weight = '', foot = 
   const car = garage.car, r = rows[at], pct = (x) => `${Math.round(x * 100)}%`;
   return `<div class="spec"><h2>${esc(car.title)}</h2><p class="line">${esc(car.line)}${weight ? `, ${esc(weight)}` : ''}</p>${bars ? `<div class="bars">${bars.map(([n, w, x, was]) => `<div><span>${esc(n)}</span><b>${esc(w)}</b><i><u style="width:${pct(x)}"></u>${was === null || Math.abs(was - x) < 0.004 ? '' : `<s style="left:${pct(was)}"></s>`}</i></div>`).join('')}</div>${bars.some((b) => b[3] !== null && Math.abs(b[3] - b[2]) >= 0.004) ? '<p class="stock">The white mark is the stock car</p>' : ''}` : ''}
 ${rowsHtml(rows, at)}<p class="note">${r && r.note ? esc(r.note) : ''}</p>${foot}</div>
-${ring ? `<p class="ring">${esc(ring)}</p>` : ''}<div class="bay${garage.cars.length > SHELF + 1 ? ' many' : ''}">${shelf(garage.cars, car.id).map((c) => `<div data-car="${esc(c.id)}" class="slot${c.id === car.id ? ' at' : ''}">${carArt(c.side)}<b>${esc(c.title)}</b></div>`).join('')}${garage.cars.length > SHELF + 1 ? `<small>${garage.cars.indexOf(car) + 1} of ${garage.cars.length}</small>` : ''}</div>`;
+${ring ? `<p class="ring">${esc(ring)}</p>` : ''}<div class="bay${garage.cars.length > SHELF + 1 ? ' many' : ''}">${shelf(garage.cars, car.id).map((c) => `<div data-car="${esc(c.id)}" class="slot${c.id === car.id ? ' at' : ''}">${carArt(c.side, cardColour(c.id))}<b>${esc(c.title)}</b></div>`).join('')}${garage.cars.length > SHELF + 1 ? `<small>${garage.cars.indexOf(car) + 1} of ${garage.cars.length}</small>` : ''}</div>`;
 }
 export const loadSetups = async () => { const out = {}; for (const s of SETUPS) { const m = (await import(`../cars/setups/${s.file}`)).default; (out[s.car] ||= []).push({ id: s.id, hidden: s.hidden, title: m.title, line: m.line, setup: m }); } return out; };
 export const SETUP_LIST = SETUPS;

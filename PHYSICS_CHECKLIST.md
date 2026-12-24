@@ -654,3 +654,10 @@ model that is really in the game, triangle by triangle, for every car in the lis
 616. **The wallet** adds up, keeps the best, is there for the next page; two pages open at once lose nothing; one that can't be read is empty, and a browser that keeps nothing still plays
 617. **The words and the map** say what the numbers say
 618. **On the whole game** (`tools/measure/missions.mjs`): the page, every kind driven to its pay, Start again, stopped, too late, the map's lists by key and click, another car for it, time laps untouched
+
+## The paint (Dec 24, test/paint.mjs)
+619. **The colour goes on the body and nothing else**, on every car: no stripe, trim, wheel, lamp or glass takes it, and no shader is added
+620. **Back to its first colour is exactly the car as it came**
+621. **Each car keeps its own**, also when only looked at; a colour that is gone, broken or can't be kept never stops the game
+622. **White and grey stay without a tint** at every angle; the first colours look as before
+623. **The page**: the arrows go through every colour once, the bars stop at their ends and begin with what is on the car, the mouse pulls and picks only there

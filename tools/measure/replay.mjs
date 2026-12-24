@@ -17,7 +17,7 @@ const at = () => (/class="[^"]*\bat\b[^"]*"[^>]*>[^]*?<(?:b|span)>([^<]+)</.exec
 const { copy } = await import('../../replay.js'), T = G.__tape, S = G.__show, car = g.car, D = () => g.damage && g.damage.view, text = (o) => JSON.stringify(o, (k, v) => (ArrayBuffer.isView(v) ? [...v].join() : v)), state = () => text(T.save()), median = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 // how the body is bent: every hit, every part's state, and where all the bent sheet is (once the bending is done)
 const bent = () => { g.damage.finish(); const v = D(); let s = 0; for (const E of v.meshes) if (E.on) { const P = E.at.position.array; for (let i = 0; i < P.length; i += 7) s += P[i] * ((i % 13) + 1); } return text([v.D.hits.map((h) => [h.kind, h.depth.toFixed(6), h.n.map((x) => x.toFixed(6))]), Object.values(v.D.parts).map((p) => p.state), v.whole, s.toFixed(3)]); };
-run(12); Object.assign(g.trackState, g.placeOnGrid(g.track, car, 20)); for (const p of [g.poseA, g.poseB, g.pose]) g.capture(car, p); T.clear(); run(12);      // (from the start line: the game opens in the yard of the house)
+run(12); Object.assign(g.trackState, g.placeOnGrid(g.track, car, 20)); for (const p of [g.poseA, g.poseB, g.pose]) g.capture(car, p); T.cut();      // (from the start line, not from the yard of the house)
 
 // the drive: off, into the wall, on along it, back and away, R, and on
 const seen = new Map(), drive = (sec, codes) => { for (const c of codes) key('keydown', c); run(Math.round(sec * 60), () => { if (T.n % 4 === 0 || true) seen.set(T.n, [car.x, car.y, car.yaw]); }); for (const c of codes) key('keyup', c); };
