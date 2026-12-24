@@ -24,7 +24,9 @@ a network address the browser hides its store for finished pictures, so all 116 
 | Points drawn at most | 0.8 million | 2.1 million | no limit | no limit |
 | Frames a second | 30, and 60 where there is room | 60 | no limit | no limit |
 
-**Medium, High and Ultra are version 1 to the last bit**: every call to the graphics card is the same (`tools/measure/fingerprint.mjs`, 12 places each, compared with `2121b6f`).
+Since the engine (Dec 24, [ENGINE](ENGINE.md)) every level takes less than this table says, and Medium, High and Ultra too keep to 60 frames a second unless the menu says otherwise.
+
+**Medium, High and Ultra were version 1 to the last bit then**: every call to the graphics card is the same (`tools/measure/fingerprint.mjs`, 12 places each, compared with `2121b6f`).
 Counted on a machine without a graphics card, chase view, every 80 m, no resolution steps. MB as the card stores them.
 
 **The budget Lite is held to is Peregrine's own choice**, from the makers' figures for an Intel UHD 620 with 8 GB, not from a drive on one: 2 million triangles, 450 draws, 400 MB on the

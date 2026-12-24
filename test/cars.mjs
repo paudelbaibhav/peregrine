@@ -1,7 +1,7 @@
 // The checklist every finished car must pass, made from everything that once went wrong on the Sabre (docs/CAR_CHECKLIST.md has each line, why it is there, and what
 // only eyes and ears can check). Everything is measured on the model that is really drawn, against the car's own file.
 //   node test/cars.mjs [id]        (every car in cars/index.js that has a body; part of node test/all.mjs)
-import fs from 'node:fs'; import { spawnSync } from 'node:child_process';
+import fs from 'node:fs'; import { spawn } from 'node:child_process';
 import { CARS } from '../cars/index.js'; import { specOf } from '../car.js'; import { viewsFor } from '../cameras.js';
 const root = new URL('../', import.meta.url); let bad = 0;
 const only = process.argv[2] && !/\.js$/.test(process.argv[2]) ? process.argv[2] : null, DEG = Math.PI / 180;
@@ -28,7 +28,10 @@ const turned = ([x, y, z], s) => { const a = ((s && s.tilt) || 0) * DEG; return 
 const MAKERS = /lambo|hurac|gallardo|ferrari|porsche|\baudi\b|mercedes|\bbmw\b|mclaren|bugatti|pagani|koenigsegg|toyota|supra|lexus|\bford\b|mustang|nissan|skyline|\bgt-?r\b|lotus|elise|exige|aston|martin|vantage|jaguar|subaru|\bwrx\b|mitsubishi|lancer|honda|\bnsx\b|chevrolet|corvette|camaro|dodge|viper|alpine|renault|peugeot|maserati|koenig|tesla|mazda|miata|pirelli|michelin|bridgestone|brembo|bbs\b|recaro/i;
 
 const list = CARS.filter((c) => !c.numbersOnly && !c.trial && (!only || c.id === only)), sounds = {};
-for (const entry of list) {
+// All cars: each in a run of its own, four at a time (about three minutes); all in one run took hours. This run then does what looks across cars.
+if (!only) { const queue = [...list], one = () => { const c = queue.shift(); return c && new Promise((done) => { let out = ''; const p = spawn(process.execPath, [new URL(import.meta.url).pathname, c.id], { env: { ...process.env, ONE_CAR: '1' } }); p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (code) => { if (code) bad++; process.stdout.write(out); done(); }); }).then(one); }; await Promise.all([1, 2, 3, 4].map(one));
+  for (const c of list) { const s = JSON.stringify(specOf(await import('../cars/' + c.file)).sound || null); if (sounds[s]) { bad++; console.log(`FAIL  ${c.title}: a sound of its own: the same as ${sounds[s]}`); } sounds[s] = c.title; } console.log(`${list.length} cars, ${Object.keys(sounds).length} sounds`); }
+for (const entry of only ? list : []) {
   const mod = await import('../cars/' + entry.file), spec = specOf(mod), L = mod.LOOK, D = mod.DAMAGE, G = readModel(L.model), N = G.nodes, names = Object.keys(N), all = names.map((k) => N[k]);
   const check = (n, ok, more) => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${entry.title}: ${n}: ${more}`); }, C = L.cabin, paddles = !!C.paddles;
   const mats = new Set(all.flatMap((q) => q.parts.map((p) => p.mat))), of = (re) => all.flatMap((q) => q.parts.filter((p) => re.test(p.mat))), H = spec.bodyHalf, mid = H.centre || 0;
@@ -144,7 +147,7 @@ for (const entry of list) {
     const s = JSON.stringify(spec.sound || null); check('a sound of its own', s !== 'null' && !sounds[s], sounds[s] ? `the same as ${sounds[s]}` : `${spec.sound && spec.sound.cylinders.length} cylinders`); sounds[s] = entry.title;
   }
 }
-{ // 13. only the chosen car is loaded: no page and no code names another car's files, and cars/index.js itself names no model
+if (!process.env.ONE_CAR) { // 13. only the chosen car is loaded: no page and no code names another car's files, and cars/index.js itself names no model
   const src = ['index.html', ...fs.readdirSync(root).filter((k) => /\.js$/.test(k)), ...fs.readdirSync(new URL('ui/', root)).filter((k) => /\.js$/.test(k)).map((k) => 'ui/' + k)], hit = []; for (const k of src) { const t = fs.readFileSync(new URL(k, root), 'utf8').replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, ''); for (const c of CARS) if (t.includes(c.file) || c.id !== 'sabre' && new RegExp(`${c.file.replace('.js', '')}\\w*\\.(glb|bin)`).test(t)) hit.push(`${k} names ${c.file}`); }
   const idx = fs.readFileSync(new URL('cars/index.js', root), 'utf8'); if (/\.glb|\.bin/.test(idx)) hit.push('cars/index.js names a model'); const ok = !hit.length; if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'}  only the chosen car is loaded: ${hit.join('; ') || `${src.length} files name no car's model`}`);
   // whole numbers from a car's file must keep their point in a shader (a dome box that ended in 1.0 once stopped the whole picture)

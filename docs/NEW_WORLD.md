@@ -58,6 +58,7 @@ land, life, sound. What is still shared by all worlds, and what to do when yours
 Whatever you loosen, loosen it for every world: a field in `world.js` with a value for "none" in `world.js`' `MAY` list, never an `if` on a world's name.
 
 ## 5. Finished
+- Worked out ahead of time: its name in the list in `tools/bake/bake.mjs`, then `node tools/bake/bake.mjs <name>` and commit `baked/<name>` ([ENGINE](ENGINE.md)). Without it the world drives too, but starts slowly.
 - The bar in UPGRADE_MAP.md, every line, and the budgets, measured in this world.
 - `node test/all.mjs` for both cars. `test/template.mjs` checks every world in the list, yours too.
 - The first world has not changed: `node tools/measure/fingerprint.mjs` gives the same lines before and after.
