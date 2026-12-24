@@ -20,6 +20,7 @@ really drawn against the car's own file. The rest needs eyes and ears, and is be
 | No daylight below the windows: a look from the driver's eyes, every five degrees round, always ends on the cabin | The skins are drawn from one side only. A floor that narrowed under the nose left a hole by the feet, in the Talwar as well |
 | A wing is closed, seen from both sides | Half of its blades were invisible from the right |
 | No crack of daylight: in a picture all round the driver, in quarter degrees, no hole lies in the middle of the cabin | Beside the dash and behind the shoulder the road showed through in nearly every new car, too narrow for the look every five degrees. (The Sabre still has two at the dash corners: known) |
+| No gap above the eye: up to 50 degrees up, every look ends on the lining, a pillar or the glass | The look for cracks stopped at 2 degrees up. Above it the Glaive had two holes at the top of its windscreen, and the Bodkin's roof scoop hung through the lining |
 | No dark sliver of the cabin in the paint: every point of its linings and dark sheets has paint or glass over it | A sheet drawn between two far points cut across the hollow of a door's shoulder and came out a few millimetres: a black splinter in the paint |
 | Three quarters of each dial can be read past the steering wheel | In the lowest cars the wheel's flat top hid half of them |
 | The drops and the wipers lie on this car's glass, through the whole sweep | Blades floated over the glass, or cut into it. The Talwar's first ones left it at the corner |
