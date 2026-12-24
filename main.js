@@ -617,7 +617,7 @@ const guest = SHOT ? null : createGuest({
       const c = createCar(SPEC); g.mid = (c.a - c.b) / 2; g.size = sizeOf(); g.look = createCarLook({ parked: true }); g.view = createCarView({ car: c, spec: SPEC, track, light, reflections: null, params, parked: true }); g.view.attach(root);
       g.view.cabin.lamps.head = ROOM.head; g.view.update(0, { input: {}, steer: ROOM.steer, crashed: false, inside: false }); g.lamps = lampUniforms.clAt.value.map((v) => v.clone());
     });
-    await breathe(); as(next, () => { g.look.attach(root); }); if (post) { post.attachCar(root); post.leadCar(model); }
+    await breathe(); as(next, () => { g.look.attach(root); }); indoors(root, true); if (post) { post.attachCar(root); post.leadCar(model); }
     root.traverse((o) => { if (seeThrough(o)) g.glass.push(o); if (o.isMesh && /_Paint$/.test(o.material.name)) g.paint = o.material.color; });
     for (const tag of ['FL', 'FR']) root.getObjectByName(`Wheel_${tag}_Steer`).rotation.y = ROOM.steer;
     steadyShadows(root); if (renderer.compileAsync) await compileFor(root); if (wanted()) await sendCar(root);
@@ -637,6 +637,11 @@ function showGuest() {
   if (!roadState) return; const g = guest.car, was = standing, wasOwn = model.visible; standGuest(g); model.visible = !guest.want;
   const size = g ? g.size : sizeOf(); if (g || !guest.want) { room.fit(size); if (g ? g.paint : ownPaint()) room.uniforms.uPaint.value.copy(g ? g.paint : ownPaint()); if (orbit && orbit.fit) Object.assign(orbit.fit, { long: 2 * size.long + 0.2, wide: 2 * size.wide }); }
   room.stands(!!g || !guest.want); if (post && (was !== standing || wasOwn !== model.visible)) post.cut(); if (menu.page === 'garage') menu.show(); still = 14;
+}
+// The tyres and brake discs take the sky's light by where they stand (carlook.js gives each a paint of its own), so in the garage the open sky over the summit lit
+// them pale blue: in here they get as little of it as the room has. On the road nothing changes
+function indoors(root, on) {
+  if (!reflections || !root) return; root.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial && m.envMap && !(m.defines && 'WL_OWN_ENV' in m.defines)) { m.userData.sky ??= m.envMapIntensity; m.envMapIntensity = on ? m.userData.sky * ROOM.sky : m.userData.sky; } });
 }
 const lookAt = () => guest.look(garage.pick.car === CAR.id ? null : garage.pick.car);
 const ownPaint = () => { let c = null; model.traverse((o) => { if (o.isMesh && /_Paint$/.test(o.material.name)) c = o.material.color; }); return c; };
@@ -1113,9 +1118,9 @@ function showCar(on) {
   if (on) {
     roadState = { ...trackState }; const show = createCar(SPEC); Object.assign(trackState, placeOnGrid(track, show, START_FINISH_AT - (WORLD.garage ? WORLD.garage[0] : 0))); trackState.ground = { ...trackState.ground, slopeAlong: 0, slopeSide: 0 }; capture(show, pose); pose.steer = ROOM.steer;
     outside = scene.children.filter((o) => o.visible && o !== light.sun && o !== model && o !== room.mesh); for (const o of outside) o.visible = false; if (parts) parts.scene.visible = false;
-    room.mesh.visible = true; sunWas = light.sun.intensity; light.sun.intensity = sunWas * (reflections ? ROOM.sun : ROOM.sunLite); headWas = carView.cabin.lamps.head; leanZ = leanX = 0; placeModel(1); if (reflections) { scene.updateMatrixWorld(); reflections.studio(model.position); }
+    indoors(model, true); room.mesh.visible = true; sunWas = light.sun.intensity; light.sun.intensity = sunWas * (reflections ? ROOM.sun : ROOM.sunLite); headWas = carView.cabin.lamps.head; leanZ = leanX = 0; placeModel(1); if (reflections) { scene.updateMatrixWorld(); reflections.studio(model.position); }
   } else {
-    guest.clear(); room.stands(true);
+    guest.clear(); room.stands(true); indoors(model, false);
     for (const k of Object.keys(trackState)) delete trackState[k]; Object.assign(trackState, roadState); roadState = null; capture(car, pose);
     for (const o of outside) o.visible = true; outside = []; if (parts) parts.scene.visible = true; room.mesh.visible = false; light.sun.intensity = sunWas; carView.cabin.lamps.head = headWas; placeModel(1); if (veg) veg.update(pose.x, pose.y, true);
   }

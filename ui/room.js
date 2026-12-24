@@ -3,6 +3,7 @@ export const ROOM = {
   wall: -7.5, side: 12, front: 18, high: 8,      // m: where its walls stand
   ring: 2.95,                                    // m, the gold ring round the car
   pitch: [1.5, 26], dist: [5, 16],               // how far the camera may go: never over the lamps or through the floor
+  sky: 0.12,                                     // the open sky's share on what takes its light from there (tyres, brake discs)
   sun: 0.3, sunLite: 0.5,                        // the sun's share in here (Lite has no reflection of the room, so a little more)
   steer: 0.3, head: 1,                           // the front wheels turned a little, the headlamps on
   // the light: [from, to, how wide, how strong]; all of it glows, lights the room and shows in the floor or the paint
