@@ -103,7 +103,7 @@ Use they. Every ask and what became of it: [recipe/REQUESTS](recipe/REQUESTS.md)
 - **Water:** splashes yes; pulling, slipping or black, straight-edged sheets no.
 - **Turned down, don't bring back:** racing banners as edges, rolling boulders and rock slides, the drowned bridge, stones in front of the jungle, dark slopes, loud wind and leaves everywhere, starting a lap with Enter, a lap result that stays, a paint reflection that moves in steps, made-up physics or hidden drift help.
 - **Planned, on hold until Susheel asks for it:** a Game mode beside the real driving, picked on the start screen: much more grip, it slows into corners and straightens itself, an easy handbrake drift, shorter stops, a bounce off crashes. Real mode would stay exactly as locked. Planned on Dec 23, then "don't build it right now"; not in version 1.
-- **Later, not asked for yet:** custom paint, repair, several players, buying cars, people, traffic, night, rain. Which second car or world: not picked.
+- **Later, not asked for yet:** repair, several players, buying cars, people, traffic, night, rain. Which second car or world: not picked.
 - **How they work:** short messages, voice walks along the lap, photos of the screen. Plain words back, no file names, one question at most. Complete commands to copy. They want to drive, not to check.
 
 ## 6. Checks before a build is handed over

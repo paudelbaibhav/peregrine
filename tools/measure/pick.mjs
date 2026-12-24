@@ -15,7 +15,7 @@ const M = g.menu, el = document.getElementById('menu'), buttons = () => el.inner
 run(12);
 if (fresh) {
   const from = g.CAR.id; tap('Escape'); ok(goTo('Change car'), 'no Change car in the menu'); tap('Enter'); ok(M.page === 'garage', `it opened ${M.page}`); while (at() !== 'Car') tap('ArrowUp'); let n = 0; const title = () => (/<h2>([^<]*)</.exec(el.innerHTML) || [])[1]; while (title() !== car.title && n++ < 40) tap('ArrowRight');
-  ok(title() === car.title, `not found in ${n} steps from ${from}`); const card = /class="slot at"><svg[^]*?<path class="body" d="M/.test(el.innerHTML); ok(card, 'its card has no outline');
+  ok(title() === car.title, `not found in ${n} steps from ${from}`); const card = /class="slot at"><svg[^]*?<path class="body"[^>]* d="M/.test(el.innerHTML); ok(card, 'its card has no outline');
   if (car.id !== from) { const until = async (f) => { for (let i = 0; i < 4000 && !f(); i++) { run(1); await new Promise((r) => later(r, 2)); } return !!f(); }; ok(await until(() => g.standing && g.standing.id === car.id), 'it never stood in the garage'); ok((el.innerHTML.match(/<u style/g) || []).length === 4, 'no figures beside it');
     goTo('Drive it'); tap('Enter'); ok(await until(() => g.CAR.id === car.id && g.ready), 'it did not come in where you stand'); ok(!reloads, 'the game loaded again'); }
   const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--one', one, '--again', JSON.stringify(kept)], { encoding: 'utf8' }); say(r.stdout.split('\n').filter((l) => /^(PASS|FAIL)/.test(l)).join('\n') || r.stderr); process.exit(r.status);
