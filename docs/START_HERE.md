@@ -27,7 +27,8 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 | `claude/game-mode-kwcfje` | The row above and **Race**: Career, Free play, driven like a driving game ([RACE_NOTES](../RACE_NOTES.md)). Simulation in it is the same to the last bit. Susheel drives it to judge how the car handles |
 | `claude/open-world-lo0t1q` | **The first open world (Dec 24)**, on top of the row above (`4bd01ac`): it opens on the road, no start screens, no choice between Simulation and Race; the big map (M) with the time laps on it ([MAP_NOTES](../MAP_NOTES.md)). Joined into the row below |
 | `claude/world-engine-zbo8w8` | **The engine (Dec 24)**, on top of the row below (`27e85c6`): the same game, loaded in pieces and drawn with less ([ENGINE](ENGINE.md)): joined into the row below. After a change to a world: `node tools/bake/bake.mjs` |
-| `claude/garage-preview-and-base-72cy5d` | **The garage shows every car before you pick it, and Back to base (Dec 24)**, on top of the row above (`305616a`): **the one branch with everything; build on this one** |
+| `claude/garage-preview-and-base-72cy5d` | **The garage shows every car before you pick it, and Back to base (Dec 24)**, on top of the row above (`305616a`). Joined into the row below |
+| `claude/first-house-m9didh` | **The first house (Dec 24)**, on top of the row above (`d761c5e`): on the summit, with a drive, a yard and a garage; the game opens there (section 7). **The one branch with everything; build on this one** |
 | `claude/eleven-cars-4xxg2m` | **Twenty new cars** ([CARS.md](CARS.md)), on top of the open world and easy driving: joined into the row above. All of them are finished and picked at Esc, Change car, beside the Sabre; only the chosen one is loaded. What every car must pass: [CAR_CHECKLIST.md](CAR_CHECKLIST.md), by machine `node test/cars.mjs` |
 | `claude/simulation-mode-1ib82v` | After version 1: the light level, only driving keys, the start screens and the garage. Joined into the row above |
 | `claude/codriver-and-replay-uavxdv` | From that: the co-driver's voice and the replay. Joined into the first of these |
@@ -178,8 +179,15 @@ Lite: at most 1.98 M triangles and 429 draws. High: 102 shaders, 15 pictures at 
 
 **The garage's preview and the base, on `claude/garage-preview-and-base-72cy5d` (Dec 24).** "When I try to change the car, it loaded the whole game and then I cannot even preview the car at the garage"; "I want to go back reset on a spawn point because if we make a house ... we need a respawn to my base".
 - Esc, Change car: the arrows, or a click on a card, bring that car onto the ring with its own model, paint, lamps and numbers. Your own car stays yours until Drive it. `ui/guest.js` says which car comes and goes (one beside yours, fetched only when you rest on it); `guest` in `main.js` puts it together with the game's own paints, without crash, driver or shell. `node tools/measure/garage.mjs lite all` holds it to that.
-- Esc, Back to base: from anywhere to where the game opens. **The place stands in `home.js` and nowhere else**: the house takes it over there.
+- Esc, Back to base: from anywhere to where the game opens. **The place stands in `home.js` and nowhere else**: since the first house stands, it is its yard.
 - In a small window the cards lay over the button that picks the car; they now keep to the right of it.
+
+**The first house, on `claude/first-house-m9didh` (Dec 24).** "After the car build, the first thing we will build a house ... we will make a first version of house for now, and then we will make it more beautiful"; on the hills, a spawn point, a garage to pick any car. Built to the plan the player said yes to: a place on the hills beside the road with a drive you can drive up; simple brick and carved wood with a Nepali feel, a yard and a garage; the game opens there, Back to base leads there, any car is picked in its garage; four empty places in the yard. **Decorations to buy, money and upgrades are not built**: they come later, into those four places.
+- Where: on the summit's right side at 2,683 m of the lap, the Himalaya behind it. `home: { at, side }` in the world's file; a world without it has no house and is as it was.
+- `homestead.js` is the one place for every measure of it (`PLAN`): the drive's bend and height, the walls the car hits, the garage, the four places, where the car waits. What you see (`homemesh.js`), what you drive on and hit (`track.js`), the land under it (`tools/edges/shape_home.mjs`, last step of `make_land.mjs`), the map and the tests all read it. How it looks: `LOOKS` in `homemesh.js`. [HOUSES_NOTES](../HOUSES_NOTES.md), "The first house".
+- Drive into its garage and stop: Change car opens. Esc: you drive on. Another car waits outside in the yard. Esc, Change car works from anywhere, as before.
+- `node test/home.mjs`: all cars drive down, up, into the garage and out and touch nothing; every wall stops a car; nothing floats.
+**Open:** not seen on a real graphics card.
 
 **Never settled:** the pond is hard to see from the climb; the car once went black at the city's end (a likely cause is guarded, never confirmed).
 

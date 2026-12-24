@@ -58,6 +58,7 @@ export function makeFillPlan(track, height, river) {
   // is a footprint (centre, radius) clear of every road part (and of the other pieces)? and how much does the land fall across it?
   function fits(x, y, r, spread, { riverMin = R.river, riverMax = Infinity, flood = 1.2, water = true, cityMin = R.city, ring = 0, level = 5, seen = 0 } = {}) {
     for (const k of near(x, y, r + 60)) { const q = P[k], w = Math.max(q.wallL ?? q.wall, q.wallR ?? q.wall); if (Math.hypot(q.x - x, q.y - y) - r < w + R.clear) return null; }
+    if (track.home && track.home.covers(x, y, r + 8)) return null;      // the first house and its yard (homestead.js)
     for (const q of city) if (Math.abs(q.x - x) < cityMin && Math.hypot(q.x - x, q.y - y) < cityMin) return null;
     const rd = riverD(x, y); if (rd - r < riverMin || rd > riverMax) return null;
     if (inVista(V, x, y)) return null;

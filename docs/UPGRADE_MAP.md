@@ -219,6 +219,9 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 24, the first house** (`claude/first-house-m9didh`; `homestead.js` its measures and ground, `homemesh.js` what is seen, `home.js` base and garage door). Reuse: `track.home` for ground off the road that cars drive on, `standAt()`, `edges/shape_home.mjs` to
+  shape the hill under something built. Lessons: play the real game in a real browser, not only `?view=`: that alone showed that the engine's squares painted every house wrong on Low and Lite (brick on the wood, grey on the brick; `attribute()` in
+  `engine/squares.js` now), and that a menu opened in the middle of a frame must end that frame. Cost on Medium: about 40,000 triangles near, 2,600 far, no picture, no shader, 10 MB more before you drive (the yard asks for sharp stone and plaster at once). Not driven yet.
 - **Dec 24, the engine** (`claude/world-engine-zbo8w8`, [ENGINE](ENGINE.md)). Squares, a picture shelf of a fixed size, a start in breaths, a car changed in place. Reuse: `made()` for anything that can be worked out ahead, `createSpots`, `breathe()`,
   `grow.mjs` (would a map ten times as big still fit?), `swap.mjs`. Lesson: comparing the whole scene corner by corner with the version before finds what pictures hide; look at it once the trees have settled. Numbers now, Medium: 538 draws a frame, 689 MB of pictures,
   112 shaders, about 125 MB before you drive. The table in section 2 is High before the engine. Not driven yet.

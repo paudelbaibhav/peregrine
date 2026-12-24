@@ -52,6 +52,12 @@ export function blocksFromHouses(plan, kit, BASE) {
   return out;
 }
 
+// ... and the first house with its garage (homestead.js), the same way
+export function blocksFromHome(home, BASE) {
+  if (!home) return []; const { vx, vy } = home.axes, up = home.z0 - BASE + home.plan.yard.up, one = ({ u0, u1, v0, v1 }, top, pad) => { const [x, y] = home.toWorld((u0 + u1) / 2, v0); return { x, y, nx: vx, ny: vy, width: u1 - u0, depth: v1 - v0, pad, top: up + top, albedo: ALBEDO.wall.brick }; };
+  return [one(home.plan.house, 8.6, 0.8), one(home.plan.garage, 4.2, 0.3)];
+}
+
 // Tree crowns as { x, y, r, top (m above the ground) }, from vegplace.js' trees and the tree kinds (trees.json fields).
 export function crownsFromTrees(trees, variants) {
   const out = [];

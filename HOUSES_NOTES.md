@@ -116,6 +116,23 @@ shops had never been open (the wall ran across in front of their dark room, so y
 - Traps: a ray must be allowed to pass *behind* things (`thick`), or shelves seen at a slant smear into stripes; white surfaces near the opening burn out in
   the sun unless the brightening fades for light colours; coplanar boxes in a baked door leave black squares.
 
+## The first house (Dec 24, 2026)
+
+The player's own house, on the summit: `homestead.js` says where everything of it stands, `homemesh.js` builds what is seen, as one more block of houses in the same material and
+the same pictures (no shader, no picture and no kind of draw more; its near version about 40,000 triangles, its far one 2,600).
+- **Built like an old valley house**: brick with corner pillars, three floors, dark beams and carved bands between them, lattice windows in heavy frames with ears and carved heads, the
+  bay window (sanjhyal) in the middle under its own small roof, struts and rafters under wide eaves, gilded ridge points. The parts are those of the city's kit
+  (`tools/houses/make_house_kit.py`), written again in JavaScript so that no model file is loaded; what is in the windows and the door comes from `windows.js`.
+- **The carved band** is in the *stone* picture (0.84 to 1.20 m up its 2 m): slot F reads only that, and plain stone (slot S) is kept off it. The first try read it from the wood: no carving showed.
+- **The grain runs along a beam**: a long lintel with the grain across it looks like a paper strip.
+- **Walls built this year**: the city's small walls are black under the top and green at the foot from years of rain. On the yard's walls that made every low wall look burnt, so there the
+  faces are read as lying deeper under the top.
+- **The yard's paving is in the road's own mesh** (`road.js`, `homePaving`): the city's herringbone brick, stone slabs along the walls and in front of the house.
+- **The land**: `tools/edges/shape_home.mjs` lays a bed 20 cm under the paving and a grassy bank round it. The 4 m grid right beside the paving is always lower than it, or a coarse triangle comes
+  up through the bricks; the bank's own shape is in the 1 m relief.
+- **No tree** in front of it and none close behind (`home.open`): seen from the road, and the mountains from its yard. No grass on the paving (`grass.js`).
+- **To look at it**: `?view=30_home` to `42_home_place` (`views.js`), with `&baked=off` before the world is baked again.
+
 ## Tools
 - `tools/houses/make_rooms.py OUT`, `make_fronts.py OUT`, then `pack_rooms.py ROOMS FRONTS` (about 12 minutes on 4 cores; bpy 5.3.1, opencv-python-headless)
 - `tools/houses/make_house_kit.py` (bpy 5.3.1): lattice bake + houses + temples -> `houses/houses.glb`, `houses/houses.json`

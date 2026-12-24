@@ -20,7 +20,7 @@ The aim: one car and one loop today, a much bigger land tomorrow, for the same m
 | | Before | Now | Aim |
 |---|---|---|---|
 | Longest freeze at the start | 3.8 s | about 0.15 s | 0.1 s, **missed** |
-| Download before you drive | 334 MB | about 125 MB | 100 MB, **missed** |
+| Download before you drive | 334 MB | about 125 MB (135 since the game opens at the house) | 100 MB, **missed** |
 | Pictures on the graphics card | 1,136 MB | 689 MB | 700 MB |
 | Draws a frame, average of the lap | 884 | 538 | about 550 |
 | Another car | the whole game again | the car alone, about 3 s | the car alone |

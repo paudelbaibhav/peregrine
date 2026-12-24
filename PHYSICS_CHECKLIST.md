@@ -633,6 +633,14 @@ model that is really in the game, triangle by triangle, for every car in the lis
 601. **Simulation is the same car, bit for bit** (`tools/race/same_drive.mjs`, against another version's folder)
 602. **Race, Career, Free play in the whole game** (`tools/measure/play.mjs`): on there; its row in Settings, Gameplay turns it off and on where the car stands, in Simulation too, with best laps of its own and the real ones untouched
 
+## The first house (Dec 24, homestead.js, test/home.mjs)
+605. **Every car there is** drives from the yard down to the road, up again, into the garage and backwards out of it, and touches nothing; no step under the wheels where road, drive and yard meet
+606. **Every wall of it stops a car** at 45 km/h, from every side it can be reached; twelve wild drives of 20 s get out only by the gate
+607. **Nothing floats and nothing pokes through**: the land lies under the paving everywhere, every wall goes down into it
+608. **R** in the yard: back to where the car waits; on the drive: its middle; on the road as ever
+609. **Everywhere else the car is the same to the last bit** (`tools/race/same_drive.mjs`, against the version before)
+610. **Four empty places** in the yard, level with the paving, clear of every wall
+
 ## Loading (Dec 23, index.html, serve.py, test/loading.mjs)
 603. **A file that doesn't arrive**: the page loads again by itself, three times at most, then says what to do; an error in the game is said at once; no endless loop, also with the page's storage blocked or the server gone
 604. **Another project's service worker on the same address** is taken off once, before `main.js` is asked for; nothing else of it is touched

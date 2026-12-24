@@ -3,8 +3,10 @@
 import fs from 'node:fs'; import { register } from 'node:module'; import zlib from 'node:zlib';
 import { write, read, unzip, squeeze, unsqueeze } from '../engine/pack.js'; import { keepKnown, readKnown } from '../engine/known.js'; import { fingerprint } from '../tools/bake/sources.mjs';
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { if (s === 'three') return { url: ${JSON.stringify(new URL('../vendor/three/three.module.js', import.meta.url).href)}, shortCircuit: true }; return n(s, c); }`));
-const { createSquares, SQUARES } = await import('../engine/squares.js');
+const { createSquares, SQUARES, attribute } = await import('../engine/squares.js');
 let fails = 0; const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ': ' + detail : ''}`); }, zip = (b, level = 6) => zlib.deflateSync(b, { level });
+
+const half = (h) => { const e = (h >> 10) & 31, f = h & 1023, s = h >> 15 ? -1 : 1; return s * (e ? 2 ** (e - 15) * (1 + f / 1024) : 2 ** -14 * (f / 1024)); };
 
 // ---- the file: every bit comes back
 let s = 7; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -26,6 +28,14 @@ for (const w of fs.existsSync('baked') ? fs.readdirSync('baked').filter((d) => d
   const now = fingerprint('.', w), sets = ['full', 'low', 'lite'], idx = sets.map((q) => JSON.parse(fs.readFileSync(`baked/${w}/${q}/index.json`)));
   check(`${w}: what is made ahead fits the game's files (else: node tools/bake/bake.mjs)`, idx.every((x) => x.made === now), idx.map((x) => x.made).join(', ') + ' against ' + now);
   check(`${w}: every square in the list is there, and no other`, idx.every((x, k) => { const have = fs.readdirSync(`baked/${w}/${sets[k]}`).filter((f) => f.endsWith('.bin')).sort().join(), want = x.squares.map(([i, j]) => `${i}_${j}.bin`).sort().join(); return have === want && x.squares.every(([i, j, n]) => fs.statSync(`baked/${w}/${sets[k]}/${i}_${j}.bin`).size === n); }));
+}
+
+// ---- the walls' paint is in half-size numbers on Low and Lite, and three.js has to know (Dec 24: read as whole numbers, wood was painted as brick and brick as grey plaster)
+for (const w of fs.existsSync('baked') ? fs.readdirSync('baked').filter((d) => d !== 'shapes') : []) {
+  let seen = 0, wrong = 0; const names = new Set(), layers = JSON.parse(fs.readFileSync('houses/tex/layers.json')).layers.length + 2;
+  for (const q of ['low', 'lite']) for (const { squares } of [JSON.parse(fs.readFileSync(`baked/${w}/${q}/index.json`))]) for (const [i, j] of squares.filter((_, k) => k % 5 === 0)) for (const m of read(await unzip(new Uint8Array(fs.readFileSync(`baked/${w}/${q}/${i}_${j}.bin`)))).meshes)
+    for (const [n, a] of Object.entries(m.a)) if (a.d instanceof Uint16Array && !a.n) { names.add(n); const b = attribute(a); if (n !== 'hsLook') continue; for (let k = 0; k < b.count; k += 97) { seen++; const v = b.isFloat16BufferAttribute ? half(a.d[4 * k]) : a.d[4 * k]; if (v % 1 || v < 0 || v % 16 >= layers) wrong++; } }
+  check(`${w}: every wall on Low and Lite knows its own picture`, seen > 1000 && !wrong && [...names].every((n) => n === 'hsLook' || n === 'aTint'), `${seen} looked at, ${wrong} wrong, half-size: ${[...names].join(', ')}`);
 }
 
 // ---- the big models: the squeezed twins are the files as they are now, to the last bit

@@ -4,7 +4,7 @@
 //   node tools/worlds/make_map.mjs [out folder, else the world's own; another world: WORLD=<name> in front]      -> map.webp and map.json { minX, minY, w, h (metres), px }
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { spawnSync } from 'node:child_process';
 import { makeTrack } from '../../track.js'; import { loadGroundNode } from '../../ground.js'; import { loadWorld } from '../../test/world.mjs'; import { WORLD } from '../../world.js';
-import { housePlan, houseLookup, footprint } from '../../houses.js'; import { makeFillPlan, fillLookup } from '../../fill.js'; import { riverPath } from '../../trackmesh.js'; import { wayOf } from '../../water.js'; import { CELL, cellTrees, splatSampler } from '../../vegplace.js'; import { readPNG } from '../../pngread.js';
+import { housePlan, houseLookup, footprint } from '../../houses.js'; import { makeFillPlan, fillLookup } from '../../fill.js'; import { riverPath } from '../../trackmesh.js'; import { wayOf } from '../../water.js'; import { CELL, cellTrees, splatSampler } from '../../vegplace.js'; import { readPNG } from '../../pngread.js'; import { PLAN, driveMid, driveHalf } from '../../homestead.js';
 
 const root = path.resolve(import.meta.dirname, '../..'), OUT = path.resolve(process.argv[2] || path.join(root, 'worlds', WORLD.id)), M = 1, SMALL = 1.5;      // m to a pixel while painting, and in the file
 const track = makeTrack(), ground = await loadGroundNode(); track.ground = ground;
@@ -50,6 +50,9 @@ function house(f, top, c) { const [a, b, d, e] = f, s = top * 0.55, mid = (p, q)
 const height = Object.fromEntries([...kit.variants, ...(kit.temples || [])].map((v) => [v.id, v.height])), homes = [...town.houses, ...town.back].map((h) => ({ f: footprint(h), top: height[h.id] || 8, c: ROOF[Math.floor(hash(h.x, h.y) * ROOF.length)] }));
 const square = (x, y, r, a = 0) => [0, 1, 2, 3].map((n) => [x + r * Math.SQRT2 * Math.cos(a + (n + 0.5) * Math.PI / 2), y + r * Math.SQRT2 * Math.sin(a + (n + 0.5) * Math.PI / 2)]);
 for (const p of farms) if (/farmhouse|cottage|teashop|shed|mill/.test(p.kind)) homes.push({ f: ((q) => [q[0], q[1], q[2], q[3]])(square(p.x, p.y, Math.min(4.6, p.r * 0.62), p.yaw || 0)), top: 5, c: /shed/.test(p.kind) ? [150, 128, 96] : [176, 120, 88] });
+if (track.home) { const h = track.home, { yard: Y, side: S, house: A, garage: G } = PLAN, at = (u, v) => h.toWorld(u, v), box = (q, v1 = q.v1) => [at(q.u0, q.v0), at(q.u1, q.v0), at(q.u1, v1), at(q.u0, v1)], PAVE = [186, 140, 122];      // the first house (homestead.js): its drive, yard, garage and itself
+  const lane = [[], []]; for (let v = PLAN.road; v <= Y.v0 + 1; v += 2) for (const s of [0, 1]) lane[s].push(at(driveMid(v) + (s ? 1 : -1) * driveHalf(v), v)); poly([...lane[0], ...lane[1].reverse()], PAVE); poly(box(Y), PAVE); poly(box({ ...S, v0: Y.v1 }), PAVE);
+  homes.push({ f: box(A), top: 9, c: [184, 96, 70] }, { f: box(G), top: 4, c: [170, 92, 68] }); }
 for (const h of homes) { const s = h.top * 0.5; poly(h.f.map(([x, y]) => [x + s, y - s]), [30, 26, 28], 0.5); } for (const h of homes) house(h.f, h.top, h.c);
 for (const t of town.temples || []) { poly(square(t.x + 5, t.y - 5, t.half), [30, 26, 28], 0.5); const a = Math.atan2(t.ny, t.nx); for (const [f, c] of [[1, [150, 80, 58]], [0.68, [176, 98, 66]], [0.36, [214, 170, 92]]]) poly(square(t.x, t.y, t.half * f, a), c); }
 for (const p of farms) if (p.kind === 'stack') disc(p.x, p.y, 1.8, [206, 178, 108], 0.95); else if (/chorten|maniwall/.test(p.kind)) disc(p.x, p.y, 2.6, [232, 226, 212], 0.95);

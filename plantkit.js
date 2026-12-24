@@ -51,7 +51,7 @@ export function placePlants(track, height, avoid = null, riverPts = []) {
         carry[key] += every * (0.6 + 0.8 * hash(i * 3 + 1, side + 5));
         const d = wall + dmin + (dmax - dmin) * hash(i, 17 + side), along = (hash(i, 23) - 0.5) * 0.8;
         const x = q.x + nx * d + Math.cos(q.heading) * along, y = q.y + ny * d + Math.sin(q.heading) * along;
-        if ((avoid && avoid(x, y)) || inVista(V, x, y) || nearRiver(x, y)) continue;
+        if ((avoid && avoid(x, y)) || (track.home && track.home.covers(x, y, 1.2)) || inVista(V, x, y) || nearRiver(x, y)) continue;
         // never on the near side of another part of the road (a switchback's next leg): past its boundary too
         if (!pastAll(x, y)) continue;
         const s = s0 + (s1 - s0) * hash(i, 31 + side);

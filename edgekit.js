@@ -58,6 +58,8 @@ export function placeKit(track, rocks, height, water = null) {
       // away from the road: the line's normal on the side away from the centre line
       let ox = ty, oy = -tx; if ((ox * -Math.sin(q.heading) + oy * Math.cos(q.heading)) * side < 0) { ox = -ox; oy = -oy; }
       let at = left;
+      // (the home's gate stands in the line, with its own walls: no stones there, homestead.js)
+      if (track.home && side === track.home.side) { const [gu, gv] = track.home.toLocal(a[0], a[1]); if (Math.abs(gu) < 40 && Math.abs(gv) < 30 && track.home.opening(gu)) { left = 0; continue; } }
       while (at < seg) {
         k++;
         const r1 = hash(k, side > 0 ? 11 : 29), r2 = hash(k, side > 0 ? 13 : 31), r3 = hash(k, side > 0 ? 17 : 37), r4 = hash(k, 41 + side);

@@ -59,7 +59,7 @@ const at = (i, d) => { const q = P[(i + n) % n], x = q.x - Math.sin(q.heading) *
   check(426, 'in the deep water beside the ford the car wades, no deeper than its sills', wade > 0.05 && wade <= FORD.wade + 1e-6, `${(wade * 100).toFixed(0)} cm at most`);
   check(427, 'no kerb between road, gravel and river, only the slope of the bank', step < 0.13, `biggest step in 25 cm sideways: ${(step * 100).toFixed(1)} cm (${stepAt})`); }
 // 428: along the banks the drawn shoulder is what the wheels stand on
-{ const S = buildRoadSurface(track, roadPlan(track)), cols = S.pos.length / 3 / (n + 1); let gap = 0, k = 0;
+{ const S = buildRoadSurface(track, roadPlan(track)), cols = S.cols; let gap = 0, k = 0;
   for (let i = 0; i < n; i++) { if (!P[i].ford || fordRoad(track, P[i].s, 12, P[i].width / 2) < 1) continue; for (const c of [0, 1, 6, cols - 2, cols - 1]) { const o = 3 * (i * cols + c), [,, g] = at(i, S.uv[2 * (i * cols + c)]); gap = Math.max(gap, Math.abs(g.height - BASE - S.pos[o + 1])); k++; } }
   check(428, 'on the ford\'s approaches the shoulder runs out onto the land, drawn and driven the same', gap < 0.03 && k > 300, `${k} spots, widest ${(gap * 100).toFixed(1)} cm`); }
 console.log(fail ? `\nhills: ${fail} failed` : '\nhills: all passed'); process.exit(fail ? 1 : 0);

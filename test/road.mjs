@@ -54,6 +54,7 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
   const fronts = Object.entries(PROFILES).every(([k, prof]) => (prof[0][0][0] === 0 || k === 'platform') && prof.flat().every(([o, u]) => o >= 0 || u > 1.5));
   let worst = 0;
   for (let i = 0; i < n; i += 3) for (const sgn of [1, -1]) {
+    if (track.home && sgn === track.home.side && Math.abs(i - track.home.i) < 9) continue;      // (the home's gate stands open there: test/home.mjs)
     const f = wallFacePoint(track, i, sgn), loc = locate(track, f.x, f.y, i), g = groundAt(track, loc);
     worst = Math.max(worst, Math.abs(Math.abs(loc.d) - sideWall(g, sgn)));
   }

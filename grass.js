@@ -45,12 +45,12 @@ function clumpGeometry() {
 }
 
 // metres from the road edge on the terrain's fine grid, 2 m cells, 0.1 m units (0..25.5 m)
-function roadTexture(meta, road) {
+function roadTexture(meta, road, home) {
   const N = meta.near, step = 2, nx = Math.ceil((N.nx - 1) * N.step / step) + 1, ny = Math.ceil((N.ny - 1) * N.step / step) + 1;
   const d = made('grass.road', () => { const d = new Uint8Array(nx * ny);
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const r = road(N.minX + i * step, N.minY + j * step);
-      d[j * nx + i] = Math.max(0, Math.min(255, Math.round(r.edge * 10)));
+      const x = N.minX + i * step, y = N.minY + j * step, r = road(x, y);
+      d[j * nx + i] = home && home.covers(x, y, 2) ? 0 : Math.max(0, Math.min(255, Math.round(r.edge * 10)));      // (none on the home's paving, homestead.js)
     }
     return d; });
   const t = new THREE.DataTexture(d, nx, ny, THREE.RedFormat, THREE.UnsignedByteType);
@@ -58,7 +58,7 @@ function roadTexture(meta, road) {
   return { tex: t, rect: new THREE.Vector4(N.minX, N.minY, (nx - 1) * step, (ny - 1) * step) };
 }
 
-export async function makeGrass({ renderer = null, scene, camera = null, heightAt = null, meta, near, splatA, splatB, maps = null, road, ground = null, cover = null, dir = './vegetation/' }) {
+export async function makeGrass({ renderer = null, scene, camera = null, heightAt = null, meta, near, splatA, splatB, maps = null, road, home = null, ground = null, cover = null, dir = './vegetation/' }) {
   let info;
   try { const r = await fetch(dir + 'grass.json'); if (!r.ok) return null; info = await r.json(); } catch { return null; }
   let cards = await new THREE.TextureLoader().loadAsync(dir + 'grass_cards.png');
@@ -79,7 +79,7 @@ export async function makeGrass({ renderer = null, scene, camera = null, heightA
     const t = new THREE.DataTexture(px, S.nx, S.ny, THREE.RGBAFormat, THREE.UnsignedByteType);
     t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
   });
-  const R = roadTexture(meta, road);
+  const R = roadTexture(meta, road, home);
   const uniforms = {
     pgTime: { value: 0 },
     pgHeight: { value: hTex }, pgHRect: { value: new THREE.Vector4(N.minX, N.minY, hs, 0) },

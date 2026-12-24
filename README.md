@@ -28,7 +28,7 @@ Another port: `python serve.py 8200`. Any other small server works too (`python 
 
 ## Keys and controller
 
-The game opens on the road, in the car: just drive. **M** opens the big **map**: the whole world from above, where you are, and the **time laps** on it (the whole lap, City, River and Mountain, each with its best time, its ghost and a bronze, silver and gold time). Pick one and press Enter: the car goes to its start line, 3, 2, 1. After the finish you drive on freely.
+The game opens in the yard of your house on the hills, in the car: out through the gate and down the drive to the road, or into the garage to change cars (stop inside). Esc, Back to base brings you back here from anywhere. **M** opens the big **map**: the whole world from above, where you are, and the **time laps** on it (the whole lap, City, River and Mountain, each with its best time, its ghost and a bronze, silver and gold time). Pick one and press Enter: the car goes to its start line, 3, 2, 1. After the finish you drive on freely.
 **Esc** stops the game: drive on, the map, back on the road, the replay, **change car** (and its setup), a **photo stop** (look round the car, Enter saves the picture), settings, all keys; in a time lap also start again and stop it. Esc always goes one step back. Everything you change is remembered.
 
 | | Keys | Controller (Xbox names) |
