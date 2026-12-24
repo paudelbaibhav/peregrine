@@ -1,4 +1,4 @@
-// The cars you own, and what the others cost (Dec 24: "They start with a few basic cars. They buy the others with money from missions"; his yes to the plan: "Yes, build it").
+// The cars you own, and what the others cost (Dec 24: "They start with a few basic cars. They buy the others with money from missions"; the yes to the plan: "Yes, build it").
 // THE ONE PLACE for a price: CARS_AT. A new car in cars/index.js needs a line here (test/shop.mjs says so). The money itself is in the wallet (missions.js); the pages are ui/garage.js.
 // Plain logic (tested in Node). car.js asks it which car the game may open with, so it reads nothing of the game but this list.
 

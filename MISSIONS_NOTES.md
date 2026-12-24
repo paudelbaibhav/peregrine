@@ -33,7 +33,7 @@ The times come from `node tools/missions/times.mjs`: made-up beginners in every 
 - The physics never reads any of it.
 
 ## Buying cars (`shop.js`, Dec 24)
-The plan he said yes to ("Yes, build it"): a new player owns the Sabre, Khukuri and Kunai; the other 18 are for sale in the garage, about Rs 40,000 for the first ones and Rs 2,000,000 for the Flamberge; B and C missions open with a car of that class; one switch opens every car for trying. The starters and prices are ours: he may change them.
+The plan the player said yes to ("Yes, build it"): a new player owns the Sabre, Khukuri and Kunai; the other 18 are for sale in the garage, about Rs 40,000 for the first ones and Rs 2,000,000 for the Flamberge; B and C missions open with a car of that class; one switch opens every car for trying. The starters and prices were our picks and may change.
 
 - **Prices and starters: `CARS_AT` in `shop.js`, nowhere else** (0: yours from the start). The class stands there too, because a car's file is only fetched when it is looked at; `test/shop.mjs` holds it to `classOf`. A new car needs its line. How many missions each car takes: `node tools/missions/prices.mjs` (driven well: 6 for the first, 12 for the first B, 14 for the first C, 33 for the Flamberge).
 - **Kept** in `peregrine.cars` (`cars`: bought; `all`: the switch; `last`: your own car you drove last), apart from the wallet, so that an older version of the game, which rewrites the wallet, loses no car. Money goes only through `wallet.pay`; both are read again before a purchase, so two open pages or a double press never pay twice.
