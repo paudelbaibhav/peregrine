@@ -19,7 +19,7 @@ export const rupees = (n) => `Rs ${Math.round(n).toLocaleString('en-US')}`;
 
 // a box on the ground: { s (m round the lap), d (m left of the road's middle), long, wide, turn (degrees from the road's way, left +) } or { home: [u, v, turn], long, wide }, in the directions of the yard at the house (homestead.js) -> with its place in the world
 function boxAt(track, b) {
-  const P = track.points, n = P.length, p = P[((Math.round((b.s || 0) * n / track.length) % n) + n) % n];
+  const P = track.points, n = P.length, p = P[((Math.round(b.s || 0) % n) + n) % n];      // (as placeOnGrid counts)
   if (b.home) { const H = track.home, [x, y] = H.toWorld(b.home[0], b.home[1]); return { ...b, s: H.s, x, y, yaw: Math.atan2(H.axes.uy, H.axes.ux) + (b.home[2] || 0) * Math.PI / 180 }; }
   return { ...b, x: p.x - Math.sin(p.heading) * b.d, y: p.y + Math.cos(p.heading) * b.d, yaw: p.heading + (b.turn || 0) * Math.PI / 180 };
 }
