@@ -181,6 +181,12 @@ Lite: at most 1.98 M triangles and 429 draws. High: 102 shaders, 15 pictures at 
 - Esc, Back to base: from anywhere to where the game opens. **The place stands in `home.js` and nowhere else**: the house takes it over there.
 - In a small window the cards lay over the button that picks the car; they now keep to the right of it.
 
+**The paint, on `claude/car-paint-45c7lo` (Dec 24).** "Start the paint": Esc, Change car, Paint. Twenty ready colours, one mixed with three bars, and the way back to the car's first colour, on all 21 cars.
+- It shows on the car at once and is kept for that car (`peregrine.paint` in the browser's store), also for one that is only looked at. No price yet: a shop would stand in front of `putPaint` in `main.js`, the one place all of it goes through.
+- `paint.js` has the colours and puts them on; `ui/paintshop.js` is the page. The car has one material for its body colour, so no draw, no picture and no shader came with it. Stripes, trims, wheels and lamps keep their own.
+- Each colour deepens at the panel's edge in its own tone (`deepening`); the first colours keep the pair the red Sabre was tuned with. On Lite the garage now takes little of the open sky (`skyLite`, `ui/room.js`): with all of it black looked blue there and red looked chalky.
+- `?paint=phewa` or `?paint=own:210,80,60` shows a colour without keeping it. Designs, stickers and patterns are not built.
+
 **Never settled:** the pond is hard to see from the climb; the car once went black at the city's end (a likely cause is guarded, never confirmed).
 
 ## 8. What this can't promise

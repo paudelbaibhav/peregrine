@@ -20,7 +20,7 @@ const turn = (car, by) => { const l = paints(car), n = l.length; return l[(Math.
 export function paintRows(car, put, back, first = '') {
   const bar = (label, part, note) => ({ label, mix: part, change: (by) => put(mixBy(car, part, by, first)), go() {}, note });      // (Enter does nothing on a bar)
   return [{ label: 'Colour', value: () => paintName(car), change: (by) => put(turn(car, by)), note: 'Kept for this car' },
-    bar('Tone', 'tone', 'Your own colour: from red through yellow, green and blue'), bar('Strength', 'strength', 'Your own colour: from grey to full'), bar('Brightness', 'bright', 'Your own colour: from black to bright'),
+    bar('Tone', 'tone', 'Mix your own: red, yellow, green, blue'), bar('Strength', 'strength', 'Mix your own: from grey to full colour'), bar('Brightness', 'bright', 'Mix your own: from black to bright'),
     { label: 'Back to its first colour', go: () => put(null), note: 'As the car came' }, { label: 'Done', go: back, now: true, big: true }];
 }
 // along each bar: what the colour would be there

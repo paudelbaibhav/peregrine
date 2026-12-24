@@ -636,3 +636,10 @@ model that is really in the game, triangle by triangle, for every car in the lis
 ## Loading (Dec 23, index.html, serve.py, test/loading.mjs)
 603. **A file that doesn't arrive**: the page loads again by itself, three times at most, then says what to do; an error in the game is said at once; no endless loop, also with the page's storage blocked or the server gone
 604. **Another project's service worker on the same address** is taken off once, before `main.js` is asked for; nothing else of it is touched
+
+## The paint (Dec 24, test/paint.mjs)
+605. **The colour goes on the body and nothing else**, on every car: no stripe, trim, wheel, lamp or glass takes it, and no shader is added
+606. **Back to its first colour is exactly the car as it came**
+607. **Each car keeps its own**, also when only looked at; a colour that is gone, broken or can't be kept never stops the game
+608. **White and grey stay without a tint** at every angle; the first colours look as before
+609. **The page**: the arrows go through every colour once, the bars stop at their ends and begin with what is on the car, the mouse pulls and picks only there
