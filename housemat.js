@@ -18,6 +18,7 @@ import { made } from './engine/made.js';
 import { housePlan, footprint, houseSolid } from './houses.js';
 import { dress, setTrades } from './windows.js';
 import { cityWalls, wallMesh } from './citywalls.js';
+import { homeMesh } from './homemesh.js';
 import { roadPlan } from './road.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { S as SCENE, PAINT_LITE } from './scenery.js';
@@ -421,7 +422,8 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
   const meshes = [];
   let tris = 0, trisFar = 0;
   const wallLayer = (h) => L.indexOf(h.wall), roofLayer = (h) => L.indexOf(h.roof);
-  for (const hs of blocks.values()) {
+  if (track.home) blocks.set('home', []);      // the first house, its garage and walls: one more block (homemesh.js)
+  for (const [key, hs] of blocks) {
     const lods = {};
     for (const lod of ['near', 'far']) {
       const pos = [], nrm = [], uv = [], look = [], idx = [];
@@ -445,6 +447,7 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
         if (lod === 'near') tris += a.idx.length / 3; else trisFar += a.idx.length / 3;
       }
       for (const w of wallsOf.get(hs) || []) { const a = wallMesh(w, L, BASE, lod === 'far'), from = pos.length / 3; for (const [to, v] of [[pos, a.pos], [nrm, a.nrm], [uv, a.uv], [look, a.look]]) for (const e of v) to.push(e); for (const k of a.idx) idx.push(from + k); if (lod === 'near') tris += a.idx.length / 3; else trisFar += a.idx.length / 3; }
+      if (key === 'home') { const a = homeMesh(track.home, L, BASE, lod === 'far'); for (const [to, v] of [[pos, a.pos], [nrm, a.nrm], [uv, a.uv], [look, a.look], [idx, a.idx]]) for (const e of v) to.push(e); if (lod === 'near') tris += a.idx.length / 3; else trisFar += a.idx.length / 3; }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));

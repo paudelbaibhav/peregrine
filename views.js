@@ -96,7 +96,15 @@ export function makeViews(track, heightAt) {
       return { carS: null, cam: { pos: [p[0], g + 45, p[2]], target: [p[0] + 0.01, g, p[2] - 0.5], fov: 60 } }; })(),
     // new for steps 7-9 of the whole-map plan: a farm, the suspension bridge and the chorten, seen from the road
     '20_farm': fillView('farmhouse'), '21_bridge': fillView('bridge', 2.5), '22_chorten': fillView('chorten'), '23_tea_shop': fillView('teashop'),
+    ...homeViews(),
   };
+  // the first house (homestead.js), Dec 24: from where the car waits, from the road, up the drive, and round it. [eye u, v, height over the yard], [looked at], angle
+  function homeViews() {
+    const h = track.home; if (!h) return {}; const base = h.z0 - BASE + h.plan.yard.up, at3 = ([u, v, z]) => { const [x, y] = h.toWorld(u, v); return [x, base + z, -y]; };
+    const V = { '30_home': [[17.6, 48.6, 2.3], [2, 61, 1.9], 62], '31_home_gate': [[10, 1.5, -0.3], [1.5, 40, 1.4], 60], '32_home_front': [[4.5, 46.5, 2.2], [-3.5, 63, 3.9], 66], '33_home_garage': [[-3, 51, 1.7], [-17, 54, 1.5], 62], '34_home_above': [[34, 22, 26], [0, 54, 0], 55], '35_home_back': [[-24, 88, 6], [-3, 64, 2], 60], '36_home_east': [[20, 70, 3.4], [-2, 62, 3], 62], '37_home_door': [[-0.5, 57.6, 1.6], [-3.2, 62, 1.9], 60], '38_home_mountains': [[12, 47, 2.4], [9, 80, 3.2], 60], '39_home_far': [[95, -4, 1.5], [0, 50, 1], 40], '40_home_drive': [[0.6, 17, -0.2], [5, 46, 1.6], 62], '41_home_in_garage': [[-20, 51, 2.2], [-13, 54, 1.2], 70], '42_home_place': [[13, 57.5, 2.2], [18.6, 62.6, 0], 55] };
+    return Object.fromEntries(Object.entries(V).map(([k, [eye, look, fov]]) => [k, { carS: null, carAt: h.stand, cam: { pos: at3(eye), target: at3(look), fov } }]));
+  }
+
   // from the road's edge nearest a piece, eye height, looking at it (needs the baked land; else the start straight)
   function fillView(kind, up = 1.7) {
     const pc = track.ground ? (fillPlan ??= makeFillPlan(track, track.ground.height, riverPath(track))).find((p) => p.kind === kind) : null;

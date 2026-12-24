@@ -10,7 +10,7 @@ const here = new URL('../', import.meta.url).pathname;
 // (after a new bake, or a change to the lap or the edges: `node tools/edges/make_land.mjs plan` works out first what stands at each edge)
 const fresh = !JSON.parse(fs.readFileSync(here + '../' + WORLD.files.land + 'terrain.json')).near.base;
 const plan = fresh ? ['edges/shape_land.mjs', 'edges/make_edge_plan.mjs'] : process.argv[2] === 'plan' ? ['edges/make_edge_plan.mjs'] : [];
-for (const f of [...plan, 'edges/shape_land.mjs', 'water/paint_water_ground.mjs', 'fill/make_fields.mjs', 'edges/carve_hills.mjs']) {
+for (const f of [...plan, 'edges/shape_land.mjs', 'water/paint_water_ground.mjs', 'fill/make_fields.mjs', 'edges/carve_hills.mjs', 'edges/shape_home.mjs']) {
   console.log(`-- ${f}`);
   const r = spawnSync(process.execPath, [here + f], { stdio: 'inherit' }); if (r.status !== 0) process.exit(r.status || 1);
 }

@@ -11,7 +11,7 @@ const asked = (typeof location !== 'undefined' && location.search ? new URLSearc
 // what a world must say, and what it may leave out (null: it has none)
 const MUST = ['name', 'place', 'time', 'base', 'sections', 'layout', 'heights', 'files'];
 const MAY = { adjust: null, ford: null, start: 150, plan: null, alley: null, square: [], noYards: [], hairpins: [], setpieces: [], stretches: {}, mountain: null, puddles: [], river: null, roadWater: null,
-  medals: null, jungle: null, views: [], chautari: null, noFarms: [], spots: null, garage: null, names: [] };
+  medals: null, jungle: null, views: [], chautari: null, noFarms: [], spots: null, garage: null, names: [], home: null };
 export const LANDS = ['city', 'river', 'mountain'];      // the kinds of land a part of the lap can be
 const SURFACE = ['stone', 'asphalt', 'gravel'];
 
@@ -36,6 +36,7 @@ export function checkWorld(w) {
   for (const [k, m] of Object.entries(w.medals || {})) { if (k !== 'lap' && !w.sections.some((x) => x.name === k)) bad.push(`medals: "${k}" is neither "lap" nor a section`); if (!Array.isArray(m) || m.length !== 3 || !(m[0] > m[1] && m[1] > m[2] && m[2] > 0)) bad.push(`medals.${k} must be three times in seconds, [bronze, silver, gold], each shorter than the one before`); }
   const H = w.heights; if (H[0][0] !== 0) bad.push('heights must begin at 0 m'); H.forEach((h, i) => { if (i && h[0] <= H[i - 1][0]) bad.push(`heights: ${h[0]} m comes after ${H[i - 1][0]} m`); });
   if (H.length > 1 && H[0][1] !== H.at(-1)[1]) bad.push(`heights begin at ${H[0][1]} m and end at ${H.at(-1)[1]} m: a lap ends at the height it began`);
+  if (w.home && !(w.home.at >= 0 && Math.abs(w.home.side) === 1)) bad.push('home must be { at: metres round the lap, side: 1 (left of the road) or -1 (right) }');
   return bad;
 }
 export function fullWorld(id, w) {

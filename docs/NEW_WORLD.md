@@ -12,7 +12,7 @@ From Susheel: where it is, what the lap drives through, the mood, the season and
 
 ## 2. The lap drives (an hour, no pictures yet)
 1. Copy `worlds/meadow/world.js` to your folder and add one line to `worlds/index.js`, with `hidden: true` until it is finished.
-2. Set `place`, `time`, `base` (the height that is 0 in the scene), `layout`, `adjust`, `heights`, `sections`, `start`.
+2. Set `place`, `time`, `base` (the height that is 0 in the scene), `layout`, `adjust`, `heights`, `sections`, `start`. `home` (`{ at, side }`: where along the road the player's house stands) can be left out: then the base is the start line.
 3. Make its first land and check it:
 ```
 node tools/worlds/first_land.mjs <name>

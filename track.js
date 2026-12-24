@@ -11,6 +11,7 @@ import { raceStep } from './race.js';
 import { makeProfile, tyreBump, createRide, rideStep } from './ride.js';
 import { unpackPlan } from './edges.js';
 import { WORLD } from './world.js';
+import { makeHome, hitHome } from './homestead.js';
 const EDGE_PLAN = WORLD.plan;
 
 const G = 9.81;
@@ -312,7 +313,9 @@ export function makeTrack(opts = {}) {
 
   const turns = [];
   for (let i = 0; i < n; i++) if (P[i].turn && P[(i - 1 + n) % n].turn !== P[i].turn) turns.push({ name: P[i].turn, s: P[i].s, i });
-  return { points: P, length, segs, turns, edgePlan, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: M ? { s: M.s, i: P.indexOf(M), level: riverLevel, deckLow } : null };
+  const track = { points: P, length, segs, turns, edgePlan, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: M ? { s: M.s, i: P.indexOf(M), level: riverLevel, deckLow } : null };
+  track.home = WORLD.home && !opts.noHome ? makeHome(track, WORLD.home) : null;      // the first house, its drive and yard (homestead.js)
+  return track;
 }
 
 // ---------------------------------------------------------------- finding the car on the track
@@ -320,9 +323,11 @@ export function makeTrack(opts = {}) {
 export function locate(track, x, y, hint = -1) {
   const P = track.points, n = P.length;
   let best = -1, bestD = Infinity;
+  // up in the home's yard the road is further off than 30 m, but it is still the road at its gate
+  const atHome = track.home !== null && track.home !== undefined && track.home.holds(x, y); if (atHome && !(Math.abs(hint - track.home.i) < 80)) hint = track.home.i;
   const scan = (i) => { const p = P[(i + n) % n]; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bestD) { bestD = d; best = (i + n) % n; } };
   if (hint >= 0) for (let i = hint - 40; i <= hint + 40; i++) scan(i);
-  if (hint < 0 || bestD > 900) { bestD = Infinity; for (let i = 0; i < n; i++) scan(i); }
+  if (hint < 0 || (bestD > 900 && !atHome)) { bestD = Infinity; for (let i = 0; i < n; i++) scan(i); }
   // The exact spot between two centreline points: the place where the car lies on the line square to the
   // road, with the road's direction blended between the two points. (A plain projection onto one point's
   // direction jumps a little on the inside of tight turns, which made the car's height twitch.)
@@ -398,8 +403,20 @@ export function groundAt(track, loc) {
       g.vcurv *= 1 - t; g.joints *= ad > in0 ? 0 : 1 - bare; g.ruts *= 1 - t; g.rough = g.rough + (LAND.rough - g.rough) * (ad > in0 ? t : 0);
     }
   }
+  // the home's drive and yard (homestead.js): its own brick paving, and the road's edge line stands open there
+  if (track.home && loc.d * track.home.side > g.width / 2) {
+    const X = loc.x ?? p.x + (q.x - p.x) * f - Math.sin(p.heading) * loc.d, Y = loc.y ?? p.y + (q.y - p.y) * f + Math.cos(p.heading) * loc.d;
+    if (track.home.holds(X, Y)) {
+      const hx = Math.cos(p.heading) * (1 - f) + Math.cos(q.heading) * f, hy = Math.sin(p.heading) * (1 - f) + Math.sin(q.heading) * f, hl = Math.hypot(hx, hy), tx = hx / hl, ty = hy / hl;
+      const was = g.height, r = track.home.ground(X, Y, () => was), w = r.paved, b = SURFACES.brick;
+      g.height = r.h; g.slopeAlong = lerp(g.slopeAlong, r.gx * tx + r.gy * ty, w); g.slopeSide = lerp(g.slopeSide, -r.gx * ty + r.gy * tx, w);
+      g.home = w; g.land = 1; g.vcurv = 0; g.joints = 0; g.ruts = 0; g.water = 0; g.rough = lerp(g.rough, b.rough, w);
+      if (track.home.side > 0) g.wallL = OPEN; else g.wallR = OPEN;
+    }
+  }
   return g;
 }
+const OPEN = 1e4;      // m: no edge line there (what stands in the home is hit as itself, homestead.js hitHome)
 // the open land past the verge: as rough as a farm track or a grassy field (ISO 8608 class C to D)
 export const LAND = { rough: 400, shoulder: 2.6 };
 // where the drawn shoulder meets the land, metres from the centre line (road.js draws the same): the old verge's edge,
@@ -422,8 +439,9 @@ export function envFor(track, car, loc) {
   const g = groundAt(track, loc);
   // on the road, or on the loose verge past its edge (blended over half a metre)
   const off = Math.max(0, Math.min(1, (Math.abs(loc.d) - g.width / 2) / 0.5 + 0.5));
-  const grip = lerp(g.grip, VERGE.grip, off);
-  const slip = lerp(g.slip, VERGE.slip, off), slide = lerp(g.slide, VERGE.slide, off), roll = lerp(g.roll, VERGE.roll, off);
+  let grip = lerp(g.grip, VERGE.grip, off);
+  let slip = lerp(g.slip, VERGE.slip, off), slide = lerp(g.slide, VERGE.slide, off), roll = lerp(g.roll, VERGE.roll, off);
+  if (g.home) { const b = SURFACES.brick, w = g.home; grip = lerp(grip, b.grip, w); slip = lerp(slip, b.slip, w); slide = lerp(slide, b.slide, w); roll = lerp(roll, b.roll, w); }
   // gravity along the ground (world frame), from the slope under the car
   const gxw = -(g.slopeAlong * loc.tx - g.slopeSide * loc.ty), gyw = -(g.slopeAlong * loc.ty + g.slopeSide * loc.tx);
   const sl = Math.hypot(g.slopeAlong, g.slopeSide);
@@ -480,6 +498,8 @@ export function trackStep(track, car, input, dt, state) {
   let g = groundAt(track, loc2);
   const over = wallContacts(track, car, loc2, g, ahead, H, state);
   if (over) { loc2 = locate(track, car.x + Math.cos(car.yaw) * ahead, car.y + Math.sin(car.yaw) * ahead, loc2.i); g = groundAt(track, loc2); }
+  // the home's walls, gate, house and garage (homestead.js): only near them
+  if (track.home && loc2.d * track.home.side > g.width / 2 - 4 && Math.abs(loc2.a - track.home.i) < 60) state.hitWall = Math.max(state.hitWall, hitHome(car, track.home, H, ahead, state.hits));
   // tree trunks and big stones (track.solids, set by the game once the trees are loaded; see solids.js)
   state.hitSolid = track.solids ? hitSolids(car, track.solids, state.hits) : 0;
   // pots, baskets, crates, firewood and fences in the city's front yards: they break, and take a little speed (props.js)
@@ -488,7 +508,7 @@ export function trackStep(track, car, input, dt, state) {
   const loc3 = moved ? locate(track, car.x, car.y, loc2.i) : loc2;
   const g3 = moved ? groundAt(track, loc3) : g;
   state.hint = loc3.i; state.s = loc3.s; state.d = loc3.d;
-  state.z = g3.height; state.load = env.load; state.surface = Math.abs(loc3.d) > g3.width / 2 ? 'verge' : g3.surface;
+  state.z = g3.height; state.load = env.load; state.surface = Math.abs(loc3.d) > g3.width / 2 ? (g3.home > 0.5 ? 'brick' : 'verge') : g3.surface;
   state.section = g3.section; state.ground = g3; state.loc = loc3;
   car.z = g3.height;
   return state;
@@ -610,6 +630,14 @@ export function placeOnGrid(track, car, back = 20, side = 0) {
   return { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, loc, hitWall: 0, hitSolid: 0 };
 }
 
+export const PAST_GATE = 14;      // m off the road's middle: from here on R stays in the home
+// Stands a car still at a spot of its own { x, y, yaw } (the home's yard), as placeOnGrid does on the road.
+export function standAt(track, car, at) {
+  car.x = at.x; car.y = at.y; car.yaw = at.yaw;
+  const loc = locate(track, car.x, car.y, track.home ? track.home.i : -1), g = groundAt(track, loc);
+  car.z = g.height; car.ride = null; car.tip = createTip(); car.ghost = 0;
+  return { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.home ? 'brick' : g.surface, section: g.section, ground: g, loc, hitWall: 0, hitSolid: 0 };
+}
 // R: the car back on the road. CRASH.resetBack (10 m) behind where it is along the lap (or at sTarget if given:
 // the game keeps it from going back over the start line during a timed lap), in the middle of the road, facing
 // along it, upright, standing still, in 1st. Drive at once. For CRASH.ghostSeconds it is a ghost: other cars pass
@@ -621,9 +649,11 @@ export function resetCar(track, car, state, dt = 1 / 240, sTarget = null) {
   let i = Math.min(n - 1, Math.max(0, Math.round(s / L * n)));
   while (i > 0 && P[i].s > s) i--;
   while (i < n - 1 && P[i + 1].s <= s) i++;
-  const p = P[i], keep = { mode: car.mode, dscOff: car.dscOff };
+  const p = P[i], keep = { mode: car.mode, dscOff: car.dscOff }, home = sTarget == null && track.home && track.home.holds(car.x, car.y) && Math.abs(state.d ?? 0) > PAST_GATE ? track.home.reset(car.x, car.y, car.yaw) : null;
   Object.assign(car, createCar(car.spec), keep);
-  car.x = p.x; car.y = p.y; car.yaw = p.heading;
+  // (in the home's yard or on its drive: back on its feet there, not down on the road)
+  const at = home ?? { x: p.x, y: p.y, yaw: p.heading };
+  car.x = at.x; car.y = at.y; car.yaw = at.yaw;
   const loc = locate(track, car.x, car.y, i), g = groundAt(track, loc);
   car.z = g.height; car.ride = null; car.tip = createTip(); car.ghost = ghostSteps(dt);
   return Object.assign(state, { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, loc, hitWall: 0, hitSolid: 0 });

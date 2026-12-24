@@ -8,6 +8,7 @@ import { ALLEY, verge, BRIDGE, FORD } from './track.js';
 import { WORLD } from './world.js';
 import { BOUNDARY_H } from './edges.js';
 import { isRockWall } from './rockwall.js';
+import { homePaving } from './homestead.js';
 // the wall line on one side (+1 left): where the city's house fronts stand, past their front yards (track.js YARDS)
 const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
@@ -206,9 +207,16 @@ export function buildRoadSurface(track, plan, heightAt = null) {
   }
   for (let k = 0; k < n; k++) {
     const a = rows[k], b = rows[k + 1];
-    for (let c = 0; c < a.length - 1; c++) idx.push(a[c], a[c + 1], b[c], a[c + 1], b[c + 1], b[c]);   // facing up
+    // (no shoulder where the home's drive begins: its own paving lies there)
+    const u = track.home ? track.home.toLocal(P[k].x, P[k].y) : null, mouth = u && Math.abs(u[1]) < 1 && Math.abs(u[0]) < 4 ? track.home.side : 0;
+    for (let c = 0; c < a.length - 1; c++) if (!(mouth > 0 && c < 3) && !(mouth < 0 && c > 8)) idx.push(a[c], a[c + 1], b[c], a[c + 1], b[c + 1], b[c]);   // facing up
   }
-  return { pos, uv, road, surf, tan, idx };
+  // the home's drive and yard (homestead.js): brick, in this same mesh. road.x: no edge, no line and no kerb is near
+  if (track.home) { const h = track.home, along = [h.axes.ux * h.side, 0, -h.axes.uy * h.side], S = { brick: [0, 1, 0, 0], slab: [0, 0, 1, 0] };
+    for (const q of homePaving(h)) { const b0 = pos.length / 3;
+      for (const p of q.pts) { const [x, y] = h.toWorld(p.u, p.v), low = q.side ? h.heightAt(p.u, p.v) - p.h : 0; pos.push(x, p.h - BASE, -y); uv.push(h.side * (p.v + low), h.s + h.side * p.u); road.push(1000, 1e4, 0, 0); surf.push(...S[q.kind]); tan.push(...along); }
+      idx.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3); } }
+  return { pos, uv, road, surf, tan, idx, cols: rows[0].length };      // (cols: points across; the lap's rows come first, then the home's paving)
 }
 
 // ---------------------------------------------------------------- the edges

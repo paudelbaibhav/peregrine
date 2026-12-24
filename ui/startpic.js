@@ -1,6 +1,6 @@
 // The picture behind the loading text: the start line as it looked when the game last started here (this car, this picture quality). index.html shows it
 // at once, so the wait is the same picture that you then drive off in. The very first time: ui/start.webp.
-export const START_KEY = 'peregrine.start';
+export const START_KEY = 'peregrine.start2';
 // right after a frame was drawn, in the same turn (the browser clears the picture afterwards)
 export function keepStart(canvas) {
   try {

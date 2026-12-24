@@ -212,6 +212,8 @@ function landmarkTrees(world) {
   } catch { /* no fill plan here (a test world without the land): no landmark trees */ }
   markCache.set(world.track, by); return by;
 }
+// is this spot taken: inside a house (or what else the caller keeps free, world.inHouse), or in the home's yard and its walls (homestead.js), m metres round them? (a tree, m > 3: nor where it would hide the house from the road)
+const taken = (world, x, y, m = 0.4) => (world.inHouse && world.inHouse(x, y)) || (world.track && world.track.home && (m > 3 ? world.track.home.open(x, y) : world.track.home.covers(x, y, m))) || false;
 export function cellTrees(world, ci, cj, seed = 1) {
   const out = [], R = rng(hash2(ci, cj, seed));
   for (const p of landmarkTrees(world).get(ci + ',' + cj) || []) {
@@ -219,7 +221,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
     out.push({ x: p.x, y: p.y, z: world.heightAt(p.x, p.y), yaw: p.yaw, scale: 1.75, kind: 'broad', v: Math.floor((p.x * 7 + p.y * 3) % list.length + list.length) % list.length, landmark: true });
   }
   if (world.track) for (const t of edgeRow(world.track).get(ci + ',' + cj) || []) {
-    if (world.inHouse && world.inHouse(t.x, t.y)) continue;
+    if (taken(world, t.x, t.y, 3.2)) continue;
     const kind = t.h1 < 0.72 ? 'broad' : t.h1 < 0.9 ? 'pine' : 'bush', list = world.variants[kind]; if (!list || !list.length) continue;
     const young = t.s < JUNGLE.full + 60 ? JUNGLE.young + (1 - JUNGLE.young) * smooth(JUNGLE.from, JUNGLE.full + 60, t.s) : 1;
     out.push({ x: t.x, y: t.y, z: world.heightAt(t.x, t.y), yaw: t.h2 * 6.283, scale: (0.8 + 0.45 * t.h2) * young, kind, v: Math.floor(t.h1 * 9973) % list.length, row: true });
@@ -228,7 +230,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const x = ci * CELL + (a + 0.15 + 0.7 * R()) * SPACING, y = cj * CELL + (b + 0.15 + 0.7 * R()) * SPACING;
     const roll = R(), pick = R(), yaw = R() * Math.PI * 2, sc = 0.7 + 0.6 * R(), vr = R(); if (K && K.no()) continue;
-    if (world.inHouse && world.inHouse(x, y)) continue;      // never inside a house (layer 6)
+    if (taken(world, x, y, 3.2)) continue;      // never inside a house (layer 6)
     const road = world.road(x, y);
     if (!road.section) continue;
     if (inVista(world.vistas, x, y)) continue;                       // too far from the track to matter
@@ -279,7 +281,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
       for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) {
         const x = ci * CELL + (a + 0.1 + 0.8 * R2()) * UNDER.spacing, y = cj * CELL + (b + 0.1 + 0.8 * R2()) * UNDER.spacing;
         const roll = R2(), pick = R2(), sc = R2(), vr = R2(), yaw = R2() * 6.283; if (K && K.no()) continue;
-        if (world.inHouse && world.inHouse(x, y)) continue;
+        if (taken(world, x, y)) continue;
         const road = world.road(x, y); if (road.section !== 'river' || !road.p) continue;
         const jg = jungleAt(road.p.s); if (jg < 0.1) continue;
         if (pastWall(road) < 0.6) continue;
@@ -308,7 +310,7 @@ function hillShrubs(world, ci, cj, seed, out, K = null) {
     const g = world.ground(x, y); if (!g || !g.hill || g.crag > 0.4 || g.field > 0.3 || g.city > 0.2) continue;
     const road = world.road(x, y); if (!road.section || road.section === 'city' || road.edge > SCRUB.to || pastWall(road) < 1.5 || road.edge < SCRUB.from) continue;
     if (road.p && road.section === 'river' && jungleAt(road.p.s) > 0.3) continue;                        // (the jungle has its own undergrowth)
-    if (world.inHouse && world.inHouse(x, y)) continue;
+    if (taken(world, x, y)) continue;
     const open = inVista(world.vistas, x, y); if (open && road.edge < SCRUB.view) continue;
     const slope = slopeAt(world.heightAt, x, y); if (slope > SCRUB.steep) continue;
     const patch = smooth(0.4, 0.62, 0.6 * noise(x, y, 34, seed + 33) + 0.4 * noise(x, y, 11, seed + 34));
@@ -363,7 +365,7 @@ export function cellRocks(world, ci, cj, seed = 1) {
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
     const x = ci * CELL + (a + 0.1 + 0.8 * R()) * ROCK_SPACING, y = cj * CELL + (b + 0.1 + 0.8 * R()) * ROCK_SPACING;
     const roll = R(), size = R(), yaw = R() * Math.PI * 2, tilt = (R() - 0.5) * 0.5, vr = R(); if (K && K.no()) continue;
-    if (world.inHouse && world.inHouse(x, y)) continue;      // never inside a house (layer 6)
+    if (taken(world, x, y)) continue;      // never inside a house (layer 6)
     const road = world.road(x, y);
     if (!road.section || road.edge < ROCK_CLEAR || pastWall(road) < 1.5) continue;
     const g = world.ground(x, y); if (!g || g.city > 0.3 || g.wet > 0.6) continue;
@@ -395,7 +397,7 @@ export function cellPebbles(world, ci, cj, seed = 1) {
     const w = 0.9 * g.gravel + 0.45 * g.soil + 0.6 * g.rock + 0.05 * g.grass;
     const p = 0.5 * w * (0.4 + 0.6 * noise(x, y, 9, seed + 31));
     if (roll >= p) continue;
-    if (world.inHouse && world.inHouse(x, y)) continue;      // never inside a house (layer 6)
+    if (taken(world, x, y)) continue;      // never inside a house (layer 6)
     const road = world.road(x, y);
     if (!road.section || road.edge < PEBBLE_CLEAR || pastWall(road) < 0.3) continue;
     out.push({ x, y, z: world.heightAt(x, y), yaw, tilt: (R() - 0.5) * 1.2, scale: 0.03 + 0.09 * size, v: Math.floor(vr * nv) }); if (K) K.yes();

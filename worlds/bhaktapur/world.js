@@ -127,8 +127,11 @@ export default {
   // The summit, with the Himalaya behind it
   garage: [2620, 78],
 
+  // the first house (Dec 24): its gate on the summit straight, on the right, the Himalaya behind it (homestead.js: everything of it)
+  home: { at: 2682.8, side: -1 },
+
   // the names on the big map: [words, metres round the lap, metres to the left of the road there (- : to the right)]
-  names: [['Old city', 4060, 118], ['Market', 690, -92], ['Jungle', 960, 165], ['River crossing', 1300, -128], ['Switchbacks', 2230, -78], ['Summit', 2690, -88], ['The Drop', 3110, 120]],
+  names: [['Old city', 4060, 118], ['Market', 690, -92], ['Jungle', 960, 165], ['River crossing', 1300, -128], ['Switchbacks', 2230, -78], ['Your house', 2683, -104], ['Summit', 2830, 66], ['The Drop', 3110, 120]],
 
   // names for the benchmark lap's places (the last one that starts at or before the car)
   spots: [[0, 'city'], [601, 'gate and market'], [850, 'jungle'], [1130, 'river crossing'], [1450, 'climb'], [2364, 'summit'],

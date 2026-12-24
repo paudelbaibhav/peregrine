@@ -17,6 +17,12 @@ export const SQUARES = {
 const NONE = { Float32Array: new Float32Array(0), Uint32Array: new Uint32Array(0), Uint16Array: new Uint16Array(0), Uint8Array: new Uint8Array(0), Int8Array: new Int8Array(0), Int16Array: new Int16Array(0) };
 function drop() { this.array = NONE[this.array.constructor.name] || this.array; }      // (it is on the card: the page's own copy is never read again)
 
+// a piece's numbers as three.js holds them. The walls' paint on Low and Lite is in half-size numbers (slim.js), which look like whole ones in the file: three.js has to be
+// told, or every wall reads the wrong picture (Dec 24: brick where the wood is, bare grey where the brick is)
+export function attribute(a, card = false) {
+  const b = new THREE.BufferAttribute(a.d, a.k, a.n); if (a.d instanceof Uint16Array && !a.n) b.isFloat16BufferAttribute = true; if (card) b.onUpload(drop); return b;
+}
+
 // index: { size, squares: [[i, j, bytes, raw bytes], ...], dir } (made.js); open: how a file is opened (the tests have their own)
 export function createSquares({ index, open = openFile, reach = SQUARES.reach, card = !globalThis.PEREGRINE_KEEP, now = () => (globalThis.performance ? performance.now() : 0) }) {
   const S = index.size, kinds = new Map(), list = index.squares.map(([i, j, bytes, raw, at = null]) => ({ i, j, bytes, raw, file: `${index.dir}${at || `${i}_${j}`}.bin`, state: 'away', d: Infinity, value: null, todo: null, live: [], cost: 0 }));
@@ -31,7 +37,7 @@ export function createSquares({ index, open = openFile, reach = SQUARES.reach, c
   }
   function build(r) {
     const K = kinds.get(r.kind); if (!K) return null; const g = new THREE.BufferGeometry();
-    for (const [n, a] of Object.entries(r.a)) { const b = new THREE.BufferAttribute(a.d, a.k, a.n); if (card) b.onUpload(drop); g.setAttribute(n, b); }
+    for (const [n, a] of Object.entries(r.a)) { g.setAttribute(n, attribute(a, card)); }
     if (r.i) { const b = new THREE.BufferAttribute(r.i, 1); if (card) b.onUpload(drop); g.setIndex(b); }
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(r.ball[0], r.ball[1], r.ball[2]), r.ball[3]); g.boundingBox = new THREE.Box3(new THREE.Vector3(...r.box.slice(0, 3)), new THREE.Vector3(...r.box.slice(3)));
     const m = new THREE.Mesh(g, K.material); m.name = r.name; m.castShadow = r.cast; m.receiveShadow = r.receive; m.renderOrder = r.order; m.visible = r.visible; Object.assign(m.userData, r.data);
