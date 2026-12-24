@@ -81,7 +81,9 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
     // the co-driver on or off (Settings, Sound)
     get coDriver() { return talk; }, set coDriver(on) { talk = !!on; if (mate) mate.hush(); if (!talk && node) node.port.postMessage({ events: [{ type: 'hush' }] }); save(); },
     // a few soft notes for what a mission says (missions.js): 'aboard', 'paid', 'late'. Two sine tones each, straight to the speakers, well under the engine
-    chime(kind) {
+    // still: in a menu, where the game's own sound stands still: the notes get a way out of their own for a moment
+    chime(kind, still = false) {
+      if (still && ctx && !muted && ctx.state !== 'running') { const quiet = ctx; try { ctx = new AudioContext(); const own = ctx; setTimeout(() => own.close(), 1500); this.chime(kind); } catch (e) { /* no second one: silent */ } ctx = quiet; return; }
       if (!ctx || ctx.state !== 'running' || muted) return; const notes = { aboard: [[659, 0], [880, 0.13]], paid: [[659, 0], [880, 0.11], [1109, 0.22], [1319, 0.33]], late: [[440, 0], [330, 0.2]] }[kind] || [], t0 = ctx.currentTime + 0.02;
       for (const [f, at] of notes) for (const [k, a] of [[1, 0.075], [2, 0.022]]) { const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + at; o.frequency.value = f * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * volume * volume, t + 0.012); g.gain.exponentialRampToValueAtTime(1e-4, t + 0.55); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.6); }
     },

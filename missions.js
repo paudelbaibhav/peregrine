@@ -81,13 +81,16 @@ const whole = (x) => Number.isSafeInteger(x) && x >= 0;
 export function createWallet(store = () => localStorage) {
   let W = { rs: 0, best: {} };
   const read = () => { try { const o = JSON.parse(store().getItem(WALLET)); if (o && whole(o.rs)) W = { rs: o.rs, best: Object.fromEntries(Object.entries(o.best || {}).filter(([, b]) => b && b.t > 0 && whole(b.rs))) }; } catch { /* storage blocked, or not ours: what this page knows stands */ } return W; }; read();
+  const save = () => { try { store().setItem(WALLET, JSON.stringify(W)); } catch { /* storage blocked: it lasts until the page is closed */ } };
   const key = (id, cls, easy) => `${id}.${cls}${easy ? '' : '.real'}`;
   return {
     get rs() { return W.rs; }, best: (id, cls, easy) => W.best[key(id, cls, easy)] || null,
     // a mission's result: the money goes in. -> the best there was before it
     add(r) {
       read(); const k = key(r.mission.id, r.cls, r.easy), was = W.best[k] || null; W.rs += r.pay; if (r.pay) W.best[k] = { t: +Math.min(r.time, was ? was.t : Infinity).toFixed(3), rs: Math.max(r.pay, was ? was.rs : 0) };
-      try { store().setItem(WALLET, JSON.stringify(W)); } catch { /* storage blocked: it lasts until the page is closed */ } return was;
+      save(); return was;
     },
+    // money for something: all of it or nothing (shop.js). -> was there enough
+    pay(rs) { read(); if (!whole(rs) || W.rs < rs) return false; W.rs -= rs; save(); return true; },
   };
 }

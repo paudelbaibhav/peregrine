@@ -1,6 +1,6 @@
 # Missions and money (`missions.js`, Dec 24)
 
-The wish (call, Dec 24): places on the map that you drive to, not a list of stages; "paid according to their time lapse, no punishment on crash"; classes A, B and C, A the first; "we can do like boxes, and if the car goes on boxes ... we just notified them the person is picked up"; nobody on foot. His yes to the plan: nine missions, **without buying**: every car and every class is open, the money adds up and is kept.
+The wish (call, Dec 24): places on the map that you drive to, not a list of stages; "paid according to their time lapse, no punishment on crash"; classes A, B and C, A the first; "we can do like boxes, and if the car goes on boxes ... we just notified them the person is picked up"; nobody on foot. His yes to the plan: nine missions, first without buying; since the same evening the money buys cars ("Buying cars" below).
 
 ## What the player gets
 - **Gold boxes on the road.** Stop in one and its page opens: what to do, three times and what each pays, Start, Class, Change car, Not now. Driving through does nothing.
@@ -27,10 +27,21 @@ The times come from `node tools/missions/times.mjs`: made-up beginners in every 
 | `ui/bigmap.js` | `TABS`, `missionPlaces`; `show(list)` puts another list on the map |
 | `main.js` | `startOn`, `missionStep`, `offerMission` |
 
-**Another mission** of these kinds is a line in `missions/<world>.js`. Another kind: its end in `stepMissions`, its words in the list. **For buying cars** later: the wallet has the money, `classOf` the class.
+**Another mission** of these kinds is a line in `missions/<world>.js`. Another kind: its end in `stepMissions`, its words in the list.
 
 - A page that opens by itself (`menu.open(page, 'itself')`) ignores what is still held down from driving, or the brake would run down the list.
 - The physics never reads any of it.
 
+## Buying cars (`shop.js`, Dec 24)
+The plan he said yes to ("Yes, build it"): a new player owns the Sabre, Khukuri and Kunai; the other 18 are for sale in the garage, about Rs 40,000 for the first ones and Rs 2,000,000 for the Flamberge; B and C missions open with a car of that class; one switch opens every car for trying. The starters and prices are ours: he may change them.
+
+- **Prices and starters: `CARS_AT` in `shop.js`, nowhere else** (0: yours from the start). The class stands there too, because a car's file is only fetched when it is looked at; `test/shop.mjs` holds it to `classOf`. A new car needs its line. How many missions each car takes: `node tools/missions/prices.mjs` (driven well: 6 for the first, 12 for the first B, 14 for the first C, 33 for the Flamberge).
+- **Kept** in `peregrine.cars` (`cars`: bought; `all`: the switch; `last`: your own car you drove last), apart from the wallet, so that an older version of the game, which rewrites the wallet, loses no car. Money goes only through `wallet.pay`; both are read again before a purchase, so two open pages or a double press never pay twice.
+- **Garage:** the cars stand in the order of their price, your own three first. All can be looked at and painted. Not yours: `Buy it`, then a question with the sum that is left; too little money: `Earn Rs ... more`, which leads to the missions on the map. After buying you stay there and the button drives.
+- **Classes:** A is always open; a car opens its own class and those below. A closed class can be looked at on the map (padlock, grey pins) and in a gold box, says what opens it, and leads to the first car for it; bought from there, the car comes and the mission's page opens again. The class that is only looked at is `peek` in `main.js`; `missions.cls` is always an open one.
+- **Settings, Gameplay, Every car open:** all cars and classes, nothing is paid for a car. Money earned meanwhile is kept. Off: when you leave the page a car that isn't yours goes, your own last one comes to where you stand (`endTrying`).
+- **A game from before** keeps its money. If the car it opened with is for sale now, one of your own comes and a line says so. `?car=` in the address still opens any car (every tool uses it); such a car is never taken away.
+- Time laps are driven with the car you have, as before. Paint and easy driving are as they were. No car file changed.
+
 ## Checks
-`node test/missions.mjs` (611 to 618); on the whole game `node tools/measure/missions.mjs lite`.
+`node test/missions.mjs`, `node test/shop.mjs`; on the whole game `node tools/measure/missions.mjs lite` and `node tools/measure/shop.mjs lite`. The older whole-game checks start with every car open (`peregrine.cars` `{"all":true}`).

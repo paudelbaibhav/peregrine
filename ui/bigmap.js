@@ -36,11 +36,11 @@ export function missionPlaces(list, cls, points, L) {
   });
 }
 
-// ---------- the list beside it. rows: as every page's; a row of a place has `place` { n, km, best (s or null), won (its medal, -1 none), medals ([s, s, s] or null) }; a mission's `place`: { kind, n, best ('Rs 7,000' or null), won, about (html) }. tab: the list that shows (TABS)
-export function mapHtml(rows, at, { where = '', foot = '', tab = '' } = {}) {
+// ---------- the list beside it. rows: as every page's; a row of a place has `place` { n, km, best (s or null), won (its medal, -1 none), medals ([s, s, s] or null) }; a mission's `place`: { kind, n, best ('Rs 7,000' or null), won, about (html) }. tab: the list that shows (TABS); shut: the tabs of classes that are not open yet
+export function mapHtml(rows, at, { where = '', foot = '', tab = '', shut = [] } = {}) {
   const r = rows[at], p = r && r.place, dot = (k, more = '') => `<i class="medal ${MEDALS[k]}${more}"></i>`, item = (x, i) => `<button role="menuitem" data-i="${i}"${i === at ? ' aria-current="true"' : ''} class="place${i === at ? ' at' : ''}"><i class="n">${x.place.n}</i><span>${esc(x.label)}${x.place.km ? `<small>${esc(x.place.km)}</small>` : ''}</span><span class="v">${x.place.won >= 0 ? dot(x.place.won) : ''}<em>${x.place.best == null ? '' : typeof x.place.best === 'string' ? esc(x.place.best) : fmtLap(x.place.best)}</em></span></button>`;
   const others = rows.map((x, i) => [x, i]).filter(([x]) => !x.place);
-  return `<div class="side"><h2>Map</h2><p class="where">${esc(where)}</p>${tab ? `<div class="tabs"><span>Missions</span>${TABS.map((x) => `<button data-tab="${x.id}"${x.id === tab ? ' class="on" aria-current="true"' : ''}>${esc(x.title)}</button>`).join('')}</div>` : ''}${KINDS.map((k) => { const mine = rows.map((x, i) => [x, i]).filter(([x]) => x.place && x.place.kind === k.id); return mine.length ? `${tab ? '' : `<h3>${esc(k.title)}</h3>`}<div class="rows" role="menu">${mine.map(([x, i]) => item(x, i)).join('')}</div>` : ''; }).join('')}
+  return `<div class="side"><h2>Map</h2><p class="where">${esc(where)}</p>${tab ? `<div class="tabs"><span>Missions</span>${TABS.map((x) => `<button data-tab="${x.id}" class="${[x.id === tab ? 'on' : '', shut.includes(x.id) ? 'shut' : ''].filter(Boolean).join(' ')}"${x.id === tab ? ' aria-current="true"' : ''}>${esc(x.title)}</button>`).join('')}</div>` : ''}${KINDS.map((k) => { const mine = rows.map((x, i) => [x, i]).filter(([x]) => x.place && x.place.kind === k.id); return mine.length ? `${tab ? '' : `<h3>${esc(k.title)}</h3>`}<div class="rows" role="menu">${mine.map(([x, i]) => item(x, i)).join('')}</div>` : ''; }).join('')}
 <div class="about">${p && p.about ? p.about : p ? `${p.medals ? `<p class="aims">${p.medals.map((t, k) => `<span>${dot(k, k <= p.won ? '' : ' open')}${fmtTarget(t)}</span>`).join('')}</p>` : ''}<p>The car goes to the start line, then 3, 2, 1. After the finish you drive on freely.</p>` : `<p>${esc((r && r.note) || '')}</p>`}</div>
 ${others.length ? rowsHtml(others.map(([x]) => x), others.findIndex(([, i]) => i === at)).replace(/data-i="(\d+)"/g, (_, i) => `data-i="${others[+i][1]}"`) : ''}${foot}</div>`;
 }
@@ -51,13 +51,13 @@ export function createBigMap({ points, start = 0, places = [], names = [], land 
   let ways = []; const box = boxOf(points), n = points.length, road = new Path2D(); for (let i = 0; i < n; i += 3) (i ? road.lineTo(points[i].x, points[i].y) : road.moveTo(points[i].x, points[i].y)); road.closePath();
   const wayOf = (p) => { if (!p.line) return null; const w = new Path2D(); p.line.forEach((q, i) => (i ? w.lineTo(q.x, q.y) : w.moveTo(q.x, q.y))); return w; }; ways = places.map(wayOf);
   const labels = names.map(([text, s, left]) => { const p = points[Math.round(s) % n]; return { text, x: p.x - Math.sin(p.heading) * left, y: p.y + Math.cos(p.heading) * left }; }), wide = points.reduce((t, p) => t + p.width, 0) / n;
-  let W = 0, H = 0, dpr = 1, on = false, moved = true, view = null, want = null, least = 1, car = { x: 0, y: 0, yaw: 0 }, pick = 0, picture = null, meta = null;
+  let W = 0, H = 0, dpr = 1, on = false, moved = true, view = null, want = null, dim = false, least = 1, car = { x: 0, y: 0, yaw: 0 }, pick = 0, picture = null, meta = null;
   async function fetchLand() { if (!land || picture || meta) return; meta = {}; try { meta = await (await fetch(land + '.json')).json(); const im = new Image(); im.onload = () => { picture = im; moved = true; }; im.src = land + '.webp'; } catch (e) { console.warn('no picture of the land', e); } }
   function size() { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); const f = fitView(box, W, H); least = f.k; moved = true; return f; }
   const at = (x, y) => toScreen(view, W, H, x, y);
   function pin(p, i, lit) {
     const s = at(p.x, p.y), r = lit ? VIEW.pin + 3 : VIEW.pin, cy = s.y - r - 9; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - r * 0.62, cy + r * 0.78); ctx.arc(s.x, cy, r, Math.PI * 0.72, Math.PI * 0.28); ctx.closePath();
-    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2; ctx.fillStyle = lit ? '#ffc04d' : '#f4f1ea'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.lineWidth = 1.5; ctx.strokeStyle = '#17130a'; ctx.stroke();
+    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2; ctx.fillStyle = lit ? '#ffc04d' : dim ? '#a9adad' : '#f4f1ea'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.lineWidth = 1.5; ctx.strokeStyle = '#17130a'; ctx.stroke();
     ctx.fillStyle = '#17130a'; ctx.font = `700 ${lit ? 18 : 15}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), s.x, cy + 1);
     if (lit) { ctx.font = '700 17px system-ui, sans-serif'; ctx.textAlign = 'left'; const tw = ctx.measureText(p.title).width, right = s.x + r + 12 + tw < W - 12, x = right ? s.x + r + 8 : s.x - r - 8 - tw; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(16,20,22,.88)'; ctx.strokeText(p.title, x, cy); ctx.fillStyle = '#ffc04d'; ctx.fillText(p.title, x, cy); }
   }
@@ -89,8 +89,8 @@ export function createBigMap({ points, start = 0, places = [], names = [], land 
     // c: the car { x, y, yaw }
     open(c) { on = true; car = { x: c.x, y: c.y, yaw: c.yaw }; canvas.style.display = 'block'; view = want = size(); fetchLand(); },
     close() { if (!on) return; on = false; canvas.style.display = 'none'; canvas.width = canvas.height = 1; },      // (and its memory goes back)
-    // another list of places
-    show(list) { if (list === places) return; places = list; ways = list.map(wayOf); pick = Math.min(pick, Math.max(0, list.length - 1)); moved = true; },
+    // another list of places. grey: they are not open yet
+    show(list, grey = false) { if (grey !== dim) { dim = grey; moved = true; } if (list === places) return; places = list; ways = list.map(wayOf); pick = Math.min(pick, Math.max(0, list.length - 1)); moved = true; },
     pick(i) { if (i !== pick) { pick = i; moved = true; } }, resize() { if (on) view = want = size(); },
     zoom(px, py, by) { want = keepIn(zoomAt(want, W, H, px, py, by, least), box); }, pan(dx, dy) { want = keepIn({ ...want, x: want.x - dx / want.k, y: want.y + dy / want.k }, box); view = { ...view, x: view.x - dx / view.k, y: view.y + dy / view.k }; view = keepIn(view, box); moved = true; },
     pinAt: (px, py) => (on ? pinAt(places, view, W, H, px, py) : -1),

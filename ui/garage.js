@@ -8,6 +8,7 @@ import { createCar, step, FLAT } from '../physics.js';
 import { esc, rowsHtml } from './menu.js';
 import { carArt } from './art.js';
 import { cardColour } from '../paint.js';
+import { rupees } from '../missions.js';
 
 // what this car does, driven: full throttle from a standstill, then full brakes from 100 km/h. About 20 ms.
 export function figures(spec) {
@@ -35,28 +36,38 @@ export function shelf(cars, id) { const n = cars.length, at = Math.max(0, cars.f
 export const seen = (list, keep) => list.filter((x) => !x.hidden || x.id === keep);
 // pick: { car, setup, world } as it will be; now: as the game runs. setups: car id -> [{ id, title, line }] with their files read
 // rows(drive, words): only what there is a choice in, and the button that drives, last, with the cursor on it
-export function createGarage(now, setups) {
-  const pick = { ...now }, cars = seen(CARS, now.car), worlds = seen(WORLDS, now.world), tunes = () => [{ id: 'stock', title: 'Stock', line: 'As it left the factory' }, ...(setups[pick.car] || [])];
+// shop (shop.js): a car that is for sale stands here like the others, and its button buys it (buy) or says how much is still to earn and leads to the missions (earn); rs: your money
+export function createGarage(now, setups, shop = null) {
+  const pick = { ...now }, cars = shop ? shop.sort(seen(CARS, now.car)) : seen(CARS, now.car), worlds = seen(WORLDS, now.world), tunes = () => [{ id: 'stock', title: 'Stock', line: 'As it left the factory' }, ...(setups[pick.car] || [])];
   const turn = (list, id, by) => list[(Math.max(0, list.findIndex((x) => x.id === id)) + by + list.length) % list.length].id, of = (list, id) => list.find((x) => x.id === id) || list[0];
   return {
     pick, cars, get car() { return of(cars, pick.car); }, get setup() { return of(tunes(), pick.setup); }, get world() { return of(worlds, pick.world); },
     choose(id) { if (!cars.some((c) => c.id === id)) return; pick.car = id; if (!tunes().some((t) => t.id === pick.setup)) pick.setup = 'stock'; },
+    get sale() { return !!shop && !shop.open(pick.car) && pick.car !== now.car; },      // (the car that is driven is never taken away here)
     get changed() { return ['car', 'setup', 'world'].some((k) => pick[k] !== now[k]); }, reset() { Object.assign(pick, now); },
-    rows(drive, { label = 'Drive on', note = '' } = {}) {
+    rows(drive, { label = 'Drive on', note = '', rs = 0, buy = null, earn = null } = {}) {
       const row = (label, list, x, by) => (list.length > 1 ? [{ label, value: () => x.title, change: by, note: x.line }] : []);
       const next = (by) => this.choose(turn(cars, pick.car, by));
       return [...row('Car', cars, this.car, next),
         ...row('Setup', tunes(), this.setup, (by) => { pick.setup = turn(tunes(), pick.setup, by); }), ...row('World', worlds, this.world, (by) => { pick.world = turn(worlds, pick.world, by); }),
-        { label: this.changed ? 'Drive it' : label, go: drive, ...(cars.length > 1 ? { change: next } : {}), now: true, big: true, note: this.changed ? (pick.world === now.world ? 'It comes to where you stand, and you drive on from there' : 'The game loads again with your choice') : note }];
+        this.sale ? { ...(rs < shop.price(pick.car) ? { label: `Earn ${rupees(shop.price(pick.car) - rs)} more`, go: earn, note: 'Missions pay it. This shows them on the map' } : { label: 'Buy it', go: buy, note: `It leaves you ${rupees(rs - shop.price(pick.car))}` }), change: next, now: true, big: true }
+        : { label: this.changed ? 'Drive it' : label, go: drive, ...(cars.length > 1 ? { change: next } : {}), now: true, big: true, note: this.changed ? (pick.world === now.world ? 'It comes to where you stand, and you drive on from there' : 'The game loads again with your choice') : note }];
     },
   };
 }
 // the page over the room. bars: figureBars, or null while the picked car's numbers are not here yet; ring: words where the car will stand, while it does not
-export function garageHtml(garage, rows, at, { bars = null, weight = '', foot = '', ring = '' } = {}) {
-  const car = garage.car, r = rows[at], pct = (x) => `${Math.round(x * 100)}%`;
-  return `<div class="spec"><h2>${esc(car.title)}</h2><p class="line">${esc(car.line)}${weight ? `, ${esc(weight)}` : ''}</p>${bars ? `<div class="bars">${bars.map(([n, w, x, was]) => `<div><span>${esc(n)}</span><b>${esc(w)}</b><i><u style="width:${pct(x)}"></u>${was === null || Math.abs(was - x) < 0.004 ? '' : `<s style="left:${pct(was)}"></s>`}</i></div>`).join('')}</div>${bars.some((b) => b[3] !== null && Math.abs(b[3] - b[2]) >= 0.004) ? '<p class="stock">The white mark is the stock car</p>' : ''}` : ''}
+// shop, rs: as above; then the page says what the car costs or that it is yours, and every card that is not yours has its price
+export function garageHtml(garage, rows, at, { bars = null, weight = '', foot = '', ring = '', shop = null, rs = 0 } = {}) {
+  const car = garage.car, r = rows[at], pct = (x) => `${Math.round(x * 100)}%`, mine = (c) => !shop || shop.owns(c.id) || !shop.price(c.id);
+  return `<div class="spec"><h2>${esc(car.title)}</h2><p class="line">${esc(car.line)}${weight ? `, ${esc(weight)}` : ''}</p>${shop ? `<p class="deal">${mine(car) ? '<b>Yours</b>' : `<b class="price">${rupees(shop.price(car.id))}</b>${shop.all ? '<span>open for trying</span>' : ''}`}<span>You have ${rupees(rs)}</span></p>` : ''}${bars ? `<div class="bars">${bars.map(([n, w, x, was]) => `<div><span>${esc(n)}</span><b>${esc(w)}</b><i><u style="width:${pct(x)}"></u>${was === null || Math.abs(was - x) < 0.004 ? '' : `<s style="left:${pct(was)}"></s>`}</i></div>`).join('')}</div>${bars.some((b) => b[3] !== null && Math.abs(b[3] - b[2]) >= 0.004) ? '<p class="stock">The white mark is the stock car</p>' : ''}` : ''}
 ${rowsHtml(rows, at)}<p class="note">${r && r.note ? esc(r.note) : ''}</p>${foot}</div>
-${ring ? `<p class="ring">${esc(ring)}</p>` : ''}<div class="bay${garage.cars.length > SHELF + 1 ? ' many' : ''}">${shelf(garage.cars, car.id).map((c) => `<div data-car="${esc(c.id)}" class="slot${c.id === car.id ? ' at' : ''}">${carArt(c.side, cardColour(c.id))}<b>${esc(c.title)}</b></div>`).join('')}${garage.cars.length > SHELF + 1 ? `<small>${garage.cars.indexOf(car) + 1} of ${garage.cars.length}</small>` : ''}</div>`;
+${ring ? `<p class="ring">${esc(ring)}</p>` : ''}<div class="bay${garage.cars.length > SHELF + 1 ? ' many' : ''}">${shelf(garage.cars, car.id).map((c) => `<div data-car="${esc(c.id)}" class="slot${c.id === car.id ? ' at' : ''}">${carArt(c.side, cardColour(c.id))}<b>${esc(c.title)}</b>${mine(c) ? '' : `<em>${rupees(shop.price(c.id))}</em>`}</div>`).join('')}${garage.cars.length > SHELF + 1 ? `<small>${garage.cars.indexOf(car) + 1} of ${garage.cars.length}${shop ? `, ${shop.count} yours` : ''}</small>` : ''}</div>`;
+}
+// the question before the money goes: over the same room, with the car still on the ring. opens: the classes of missions that come with it
+export const buyRows = (yes, no) => [{ label: 'Not now', go: no }, { label: 'Pay and take it', go: yes, now: true, big: true }];
+export function buyHtml(car, price, rs, rows, at, { opens = [], foot = '' } = {}) {
+  return `<div class="spec"><h2>${esc(car.title)}</h2><p class="line">Buy it with your mission money?</p><div class="sums"><p><span>You have</span><b>${rupees(rs)}</b></p><p><span>It costs</span><b>${rupees(price)}</b></p><p><span>That leaves</span><b>${rupees(rs - price)}</b></p></div>${opens.length ? `<p class="opens">It opens the class ${opens.join(' and ')} missions</p>` : ''}
+${rowsHtml(rows, at)}${foot}</div>`;
 }
 export const loadSetups = async () => { const out = {}; for (const s of SETUPS) { const m = (await import(`../cars/setups/${s.file}`)).default; (out[s.car] ||= []).push({ id: s.id, hidden: s.hidden, title: m.title, line: m.line, setup: m }); } return out; };
 export const SETUP_LIST = SETUPS;

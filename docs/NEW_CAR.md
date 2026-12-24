@@ -54,4 +54,5 @@ Nothing to make: how it drives in Race is worked out from the car's file. `CAR=c
 - Crash it, roll it, drown it, reset it, drive it in every camera, at every quality.
 - At least the stock setup, and one more that makes it another car to drive ([NEW_SETUP.md](NEW_SETUP.md)).
 - Its line in `cars/index.js` without `hidden`. Its outline for the garage's card: `python3 -I tools/ui/side_shape.py <its model>` prints it, as `side` in that line.
+- Its class and price in `CARS_AT` in `shop.js` (`test/shop.mjs` fails without it).
 - Its paint: everything in the body colour is one material, `<name>_Paint`, and nothing else has that name: that is what the player paints (`paint.js`). Its first colour goes in `FIRST` there; `node test/paint.mjs` says which, and that no stripe, trim or lamp takes the paint.
