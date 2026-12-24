@@ -1,4 +1,5 @@
-// Change car, in the pause menu: which car, how it is set up, and where to drive (a home with a garage of its own comes later). The lists are cars/index.js and worlds/index.js, so whatever is added there (and not
+// Change car, in the pause menu: which car, how it is set up, and where to drive (a home with a garage of its own comes later). The car the page is on stands
+// in the room before it is picked (ui/guest.js). The lists are cars/index.js and worlds/index.js, so whatever is added there (and not
 // hidden) is here by itself: with a second car its row to turn through them comes, and its card. The figures come from the game's own physics, driven here
 // for a moment, not from a brochure. Plain logic and its page; the car itself stands in a room of its own (ui/showroom.js, main.js). test/controls.mjs
 import { CARS, SETUPS } from '../cars/index.js';
@@ -38,21 +39,23 @@ export function createGarage(now, setups) {
   const turn = (list, id, by) => list[(Math.max(0, list.findIndex((x) => x.id === id)) + by + list.length) % list.length].id, of = (list, id) => list.find((x) => x.id === id) || list[0];
   return {
     pick, cars, get car() { return of(cars, pick.car); }, get setup() { return of(tunes(), pick.setup); }, get world() { return of(worlds, pick.world); },
+    choose(id) { if (!cars.some((c) => c.id === id)) return; pick.car = id; if (!tunes().some((t) => t.id === pick.setup)) pick.setup = 'stock'; },
     get changed() { return ['car', 'setup', 'world'].some((k) => pick[k] !== now[k]); }, reset() { Object.assign(pick, now); },
     rows(drive, { label = 'Drive on', note = '' } = {}) {
       const row = (label, list, x, by) => (list.length > 1 ? [{ label, value: () => x.title, change: by, note: x.line }] : []);
-      return [...row('Car', cars, this.car, (by) => { pick.car = turn(cars, pick.car, by); if (!tunes().some((t) => t.id === pick.setup)) pick.setup = 'stock'; }),
+      const next = (by) => this.choose(turn(cars, pick.car, by));
+      return [...row('Car', cars, this.car, next),
         ...row('Setup', tunes(), this.setup, (by) => { pick.setup = turn(tunes(), pick.setup, by); }), ...row('World', worlds, this.world, (by) => { pick.world = turn(worlds, pick.world, by); }),
-        { label: this.changed ? 'Load it' : label, go: drive, now: true, big: true, note: this.changed ? (pick.world === now.world ? 'It comes to where you stand, and you drive on from there' : 'The game loads again with your choice') : note }];
+        { label: this.changed ? 'Drive it' : label, go: drive, ...(cars.length > 1 ? { change: next } : {}), now: true, big: true, note: this.changed ? (pick.world === now.world ? 'It comes to where you stand, and you drive on from there' : 'The game loads again with your choice') : note }];
     },
   };
 }
-// the page over the room. bars: figureBars, or null while another car than the one that is loaded is picked
-export function garageHtml(garage, rows, at, { bars = null, weight = '', foot = '' } = {}) {
+// the page over the room. bars: figureBars, or null while the picked car's numbers are not here yet; ring: words where the car will stand, while it does not
+export function garageHtml(garage, rows, at, { bars = null, weight = '', foot = '', ring = '' } = {}) {
   const car = garage.car, r = rows[at], pct = (x) => `${Math.round(x * 100)}%`;
   return `<div class="spec"><h2>${esc(car.title)}</h2><p class="line">${esc(car.line)}${weight ? `, ${esc(weight)}` : ''}</p>${bars ? `<div class="bars">${bars.map(([n, w, x, was]) => `<div><span>${esc(n)}</span><b>${esc(w)}</b><i><u style="width:${pct(x)}"></u>${was === null || Math.abs(was - x) < 0.004 ? '' : `<s style="left:${pct(was)}"></s>`}</i></div>`).join('')}</div>${bars.some((b) => b[3] !== null && Math.abs(b[3] - b[2]) >= 0.004) ? '<p class="stock">The white mark is the stock car</p>' : ''}` : ''}
 ${rowsHtml(rows, at)}<p class="note">${r && r.note ? esc(r.note) : ''}</p>${foot}</div>
-<div class="bay">${shelf(garage.cars, car.id).map((c) => `<div class="slot${c.id === car.id ? ' at' : ''}">${carArt(c.side)}<b>${esc(c.title)}</b></div>`).join('')}${garage.cars.length > SHELF + 1 ? `<small>${garage.cars.indexOf(car) + 1} of ${garage.cars.length}</small>` : ''}</div>`;
+${ring ? `<p class="ring">${esc(ring)}</p>` : ''}<div class="bay">${shelf(garage.cars, car.id).map((c) => `<div data-car="${esc(c.id)}" class="slot${c.id === car.id ? ' at' : ''}">${carArt(c.side)}<b>${esc(c.title)}</b></div>`).join('')}${garage.cars.length > SHELF + 1 ? `<small>${garage.cars.indexOf(car) + 1} of ${garage.cars.length}</small>` : ''}</div>`;
 }
 export const loadSetups = async () => { const out = {}; for (const s of SETUPS) { const m = (await import(`../cars/setups/${s.file}`)).default; (out[s.car] ||= []).push({ id: s.id, hidden: s.hidden, title: m.title, line: m.line, setup: m }); } return out; };
 export const SETUP_LIST = SETUPS;

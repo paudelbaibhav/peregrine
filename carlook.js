@@ -53,7 +53,8 @@ float clNoise( vec3 p ) {
               mix( mix( clHash( i + vec3( 0, 0, 1 ) ), clHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( clHash( i + vec3( 0, 1, 1 ) ), clHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
 }`;
 
-export function createCarLook() {
+// parked: only to be looked at (the garage's guest): no rain on its windscreen
+export function createCarLook({ parked = false } = {}) {
   const U = {   // shared by every car material
     uCarInv: { value: new THREE.Matrix4() },
     uBodyInv: { value: new THREE.Matrix4() },                 // (the dirt stays on its panel when the body leans on its springs)
@@ -251,7 +252,7 @@ export function createCarLook() {
     const done = new Map(); bodyNode = model.getObjectByName('Car_Body') || model;
     model.traverse((o) => {
       if (!o.isMesh) return;
-      if (o.name === 'Sabre_Glass_Windscreen' && !screenFx) buildScreen(o);
+      if (o.name === 'Sabre_Glass_Windscreen' && !screenFx && !parked) buildScreen(o);
       const mats = [].concat(o.material), name = (mats[0] && mats[0].name) || '';
       let wheel = -1;
       for (let p = o; p; p = p.parent) { const m = /^Wheel_(FL|FR|RL|RR)$/.exec(p.name); if (m) { wheel = ['FL', 'FR', 'RL', 'RR'].indexOf(m[1]); break; } }

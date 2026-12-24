@@ -39,7 +39,9 @@ export function createMenu({ el, free = {}, pages, titles, credits = '', looks =
     back() { if (!trail.length) { M.drive(); return; } const was = page; let p; [p, at] = trail.pop(); turn(p, was); show(); },
     show, usePad(v) { if (pad !== v) { pad = v; if (state !== 'drive') show(); } },
     move(by) { const n = rows().length; if (n < 2) return; at = (at + by + n) % n; show(); },
-    change(by) { const r = rows()[at]; if (r && r.change) { r.change(by); show(); if (on.change) on.change(); } },
+    // does something that may bring or take away rows (another car has another setup, or none): the cursor stays on its row
+    keep(f) { const r = rows()[at]; f(); const i = r ? rows().findIndex((x) => (r.big ? x.big : x.label === r.label)) : -1; if (i >= 0) at = i; show(); if (on.change) on.change(); },
+    change(by) { const r = rows()[at]; if (r && r.change) M.keep(() => r.change(by)); },
     pick() { const r = rows()[at]; if (!r) return; if (r.page) M.to(r.page); else if (r.go) r.go(); else if (r.change) M.change(1); },
     // a key while a screen shows; true: the menu took it, the game must not see it
     key(code, repeat = false) {

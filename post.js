@@ -431,9 +431,10 @@ export function createPost(renderer, { light } = {}) {
   // the car's meshes go on layer 5 too, so the mask can draw them alone
   // and each wheel's spinning part (Wheel_FL_Spin, ...: any car model with those nodes) is tagged 1-4 in the mask
   const WHEELS = ['FL', 'FR', 'RL', 'RR'], wheelNodes = [null, null, null, null], omega = [0, 0, 0, 0];
+  // which car the mask is about (the garage shows another one than the car that is driven, ui/guest.js)
+  function leadCar(model) { car = model; WHEELS.forEach((tag, i) => { wheelNodes[i] = model.getObjectByName(`Wheel_${tag}_Spin`) || null; }); carHave = false; }
   function attachCar(model) {
-    car = model;
-    WHEELS.forEach((tag, i) => { wheelNodes[i] = model.getObjectByName(`Wheel_${tag}_Spin`) || null; });
+    leadCar(model);
     model.traverse((o) => {
       // glass is not part of the mask (Dec 22): the mask said "car" for the road seen through the windscreen, so in first person
       // the road was smoothed and blurred as if it moved with the car. What is behind the glass speaks for itself.
@@ -562,7 +563,7 @@ export function createPost(renderer, { light } = {}) {
   // the effects' particles (particles.js): drawn by post into their own picture
   function setParticles(p) { parts = p; }
   const wheelOf = (o) => { for (let p = o; p && p !== car; p = p.parent) { const i = wheelNodes.indexOf(p); if (i >= 0) return i + 1; } return 0; };
-  return { render, attachCar, wheelOf, attachGhost, setWheelSpin, cut, cutBlur, jitter, hdr, setParticles, gradeName: () => GRADES[POST.grade].name };
+  return { render, attachCar, leadCar, wheelOf, attachGhost, setWheelSpin, cut, cutBlur, jitter, hdr, setParticles, gradeName: () => GRADES[POST.grade].name };
 }
 
 // leaves, grass and signs: smooth their cut-out edges with the picture's MSAA

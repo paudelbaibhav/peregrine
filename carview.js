@@ -14,7 +14,8 @@ const BOUNCE = new THREE.Color(1.16, 1.01, 0.82);     // light inside has been r
 const LAMP = { Sabre_BrakeLight: 'brake', Sabre_ReverseLight: 'reverse', Sabre_TailLight: 'tail', Sabre_Indicator_L: 'left', Sabre_Indicator_R: 'right', Sabre_DRL: 'drl', Sabre_HeadBeam: 'head', Sabre_FogBeam: 'fog', Sabre_DomeLight: 'dome', Sabre_HazardLight: 'sign' };
 export const GLOW = { brake: 7, reverse: 6, tail: 2.6, left: 6, right: 6, drl: 5, head: 9, high: 26, fog: 7, dome: 5, sign: 3, dial: 1.1, needle: 2.4, screen: 1.0, off: 0.012 };
 
-export function createCarView({ car, spec, track, light, reflections, params, camera = null }) {
+// parked: only to be looked at from outside (the garage's guest): its wipers never move, so the glass is not felt out
+export function createCarView({ car, spec, track, light, reflections, params, camera = null, parked = false }) {
   const cabin = createCabin(), nodes = {}, lampMats = {}, glass = {}, screens = {}, dials = [], needles = [];
   const axisW = new THREE.Vector3(...PARTS.wheelAxis), axisD = new THREE.Vector3(...PARTS.dialAxis);
   // a driver in the seat moves the lever and the clutch, so hand and lever never come apart: set hands.lever
@@ -29,7 +30,7 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
     root = model; body = model.getObjectByName('Car_Body');
     for (const n of ['Steer_Wheel', 'Gear_Lever', 'Gear_Boot', 'Handbrake', 'Pedal_Clutch', 'Pedal_Brake', 'Pedal_Throttle', 'Needle_Rpm', 'Needle_Speed', 'Needle_Temp', 'Needle_Fuel', 'Horn_Pad', 'Stalk_L', 'Stalk_R', 'Button_Hazard', 'Button_Dome', 'Button_Window', 'Sabre_Glass_Front_L', 'Sabre_Glass_Front_R']) nodes[n] = model.getObjectByName(n) || null;
     for (const n of ['Horn_Pad', 'Button_Hazard', 'Button_Dome', 'Sabre_Glass_Front_L', 'Sabre_Glass_Front_R']) if (nodes[n]) nodes[n].userData.home = nodes[n].position.clone();
-    feelGlass(model); const done = new Set();
+    if (!parked) feelGlass(model); const done = new Set();
     model.traverse((o) => {
       if (!o.isMesh) return; const m = o.material, name = m.name || '';
       const mir = /^Sabre_Mirror_([LRC])$/.exec(name); if (mir) { mirror(mir[1], o); return; }

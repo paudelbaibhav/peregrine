@@ -12,13 +12,14 @@ import { createNear } from './engine/near.js';                      // which pic
 import { library } from './engine/library.js';                     // the picture shelf
 import { createCarShell } from './engine/carshell.js';            // the car's shape as one thing, for shadow, corner shade and mask
 import { steadyFarShadow } from './engine/shadows.js';            // the sun's far shadow map, every second frame
-import { breathe } from './engine/breath.js';                      // long work in pieces
-import { openModel } from './engine/shapes.js';                    // the big models, squeezed
+import { breathe, due } from './engine/breath.js';                      // long work in pieces
+import { openModel, openBytes } from './engine/shapes.js';                    // the big models, squeezed
 import { createSquares, SQUARES } from './engine/squares.js';
 import { keepStart, dropStart, carCover } from './ui/startpic.js';               // ... and the world in squares
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { WORLD } from './world.js';      // which world this is (worlds/): ?world=
 import { makeTrack, trackStep, placeOnGrid, resetCar, START_FINISH_AT } from './track.js';
+import { HOME, atHome } from './home.js';      // where the game opens and Back to base leads
 import { cgHeightAt, isGhost, createWatch, stepWatch, CRASH } from './crash.js';
 import { clearShare, addCameraBlocker } from './camera.js';
 import { createCameras } from './cameras.js';
@@ -90,6 +91,7 @@ import { setDrawOrder } from './draworder.js';
 import { joinCar } from './carjoin.js';
 import { loadDriver } from './driverseat.js';
 import { createCarView } from './carview.js';
+import { placeLamps, lampUniforms } from './carlamps.js';
 import { press as pressSwitch, HELD, SAYS } from './carlive.js';
 import { splitMesh, watchShadows, skipEmpty, alongCopies, nearShadow, without } from './cull.js';
 import { createSound } from './sound/sound.js';
@@ -102,6 +104,7 @@ import { createDash } from './ui/dash.js';
 import { createLapHud, lapWords, RESULT_FOR } from './ui/racehud.js';
 import { createGarage, loadSetups, figures, figureBars, garageHtml } from './ui/garage.js';
 import { createShowroom, ROOM } from './ui/showroom.js';
+import { createGuest } from './ui/guest.js';                       // the car that is looked at in the garage
 import { createBigMap, mapHtml, runPlaces, roomFor, VIEW as VIEW_OF_MAP } from './ui/bigmap.js';
 import { createHello } from './ui/hello.js';
 import { raceSpec } from './race.js';      // easy driving
@@ -454,8 +457,8 @@ if (VIEW && params.get('look')) { const [lx, ly] = params.get('look').split(',')
 // when the game loads again by the player's own choice (another car, another picture quality) it goes on where the car stood (kept for this tab only)
 const BACK_KEY = 'peregrine.back', backAt = (() => { if (SHOT) return null; try { const o = JSON.parse(sessionStorage.getItem(BACK_KEY)); sessionStorage.removeItem(BACK_KEY); return o && o.world === WORLD.id && Number.isFinite(o.s) ? o.s : null; } catch (e) { return null; } })();
 function keepPlace() { try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ world: WORLD.id, s: Math.round((roadState || trackState).loc.s) })); } catch (e) { /* storage blocked: the start line, then */ } }
-// 20 m behind the start/finish line (or, for a snapshot, at the view's spot on the lap)
-const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FINISH_AT - VIEW.carS) : placeOnGrid(track, car, backAt == null ? 20 : START_FINISH_AT - backAt);
+// at the base (home.js: 20 m behind the start/finish line; or, for a snapshot, at the view's spot on the lap)
+const trackState = VIEW && VIEW.carS != null ? placeOnGrid(track, car, START_FINISH_AT - VIEW.carS) : backAt == null ? atHome(track, car) : placeOnGrid(track, car, START_FINISH_AT - backAt);
 capture(car, pose); capture(car, poseA);
 // ---------- time laps (laps.js): one picked on the map takes the car to its start line and starts the clock; after it you drive freely
 const laps = createLaps(track.length, START_FINISH_AT);
@@ -513,19 +516,28 @@ const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 loadStep('car');
 // what a crash bends and breaks (cardamage.js), and what is behind the skin then; ?damage=off: the car stays whole
 const hurtsOf = (c) => !!c.damage && !VIEW && params.get('damage') !== 'off'; let damage = null;
-const filesOf = (c) => ({ gltf: openModel(new GLTFLoader(), c.look.model), inner: hurtsOf(c) && c.damage.inner ? openModel(new GLTFLoader(), c.damage.inner).then((g) => g.scene, (e) => { console.warn('no inner parts', e); return null; }) : null });
+const filesOf = (c, bytes = null) => ({ gltf: openModel(new GLTFLoader(), c.look.model, bytes), inner: hurtsOf(c) && c.damage.inner ? openModel(new GLTFLoader(), c.damage.inner).then((g) => g.scene, (e) => { console.warn('no inner parts', e); return null; }) : null });
 // what belongs to the car that is driven and to nothing else: gone when another one takes its place (takeCar)
 let own = null;
+// what every car's paints and parts need, whether it is driven or only looked at (the garage): before joinCar, and after it
+function rawCar(root) {
+  // drawn solid without blending: the same shader then serves the ghost after R as well (half the car's shaders were copies for it)
+  root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.transparent) m.blending = THREE.NoBlending; });
+  // the body throws its shadow with both its sides: with the far ones alone (three.js' way) light leaked onto the bumper's slats and edges from within
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (/Paint|BlackPlastic|GlossBlack|Carpet/.test(o.material.name)) o.material.shadowSide = THREE.DoubleSide; } });
+}
+function joinedCar(root, attach) {
+  oneGo(root); root.traverse((o) => { if (o.isMesh) nearShadow(o); });
+  if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) attach(root);
+  if (!reflections) root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) m.defines.WL_GLOSS = ''; });
+  if (SCENE.car.shadow === 'body') root.traverse((o) => { if (!o.isMesh || !o.castShadow) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 0.2) o.castShadow = false; });      // (Lite: what is smaller than a hand's span throws no shadow of its own)
+}
 // puts the car together from its files: files: filesOf, seated: the person at the wheel (driverseat.js) or null
 async function dress(files, driverComes) {
   const gltf = await files.gltf; await allThere; const hurts = hurtsOf(CAR), seat = await driverComes, inner = await files.inner, other = ghostCar && await ghostCar.ready; if (other && post) post.attachGhost(other);
   own = { seat, base: ssao ? ssao.skip.slice() : [] };
   const root = gltf.scene;      // (it becomes `model` when it is whole: the frames that run meanwhile know nothing of it)
-  // drawn solid without blending: the same shader then serves the ghost after R as well (half the car's shaders were copies for it)
-  root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.transparent) m.blending = THREE.NoBlending; });
-  // the body throws its shadow with both its sides: with the far ones alone (three.js' way) light leaked onto the bumper's slats and edges from within
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (/Paint|BlackPlastic|GlossBlack|Carpet/.test(o.material.name)) o.material.shadowSide = THREE.DoubleSide; } });
-  await joinCar(root); await breathe();                    // 222 pieces -> about 60 (carjoin.js)
+  rawCar(root); await joinCar(root); await breathe();                    // 222 pieces -> about 60 (carjoin.js)
   damage = null; if (hurts) damage = await createCarDamage({ car, spec: SPEC, list: CAR.damage, model: root, inner, scene, track, state: trackState, base: BASE, edge: QP.dents, spawn: (p) => { if (FX) parts.spawn(p); } });
   if (damage && tape) damage.noted = (kind, more) => tape.note(kind, more);
   await breathe(); model = root;
@@ -534,10 +546,7 @@ async function dress(files, driverComes) {
   }
   body = model.getObjectByName('Car_Body');
   if (seat) { seat.material.blending = seat.shade.material.blending = THREE.NoBlending; model.getObjectByName('Car_Body').add(seat.root); Object.assign(carView.hands, { move: seat.move, mirror: seat.mirror }); }
-  oneGo(model); model.traverse((o) => { if (o.isMesh) nearShadow(o); });
-  if (reflections && !['ground', 'road', 'houses'].includes(params.get('pass'))) reflections.attachCar(model);
-  if (!reflections) model.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) m.defines.WL_GLOSS = ''; });
-  if (SCENE.car.shadow === 'body') model.traverse((o) => { if (!o.isMesh || !o.castShadow) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 0.2) o.castShadow = false; });      // (Lite: what is smaller than a hand's span throws no shadow of its own)
+  joinedCar(model, reflections && reflections.attachCar);
   await breathe(); carView.attach(model); await breathe();             // what moves and glows in it: wheel, lever, pedals, meters, lamps, mirrors (carview.js)
   if (post) post.attachCar(model);   // the car mask: motion blur keeps the car sharp
   if (seat) { seat.shade.layers.disable(5); if (ssao) ssao.addSkip([seat.shade]); }   // (it only throws a shadow)
@@ -560,9 +569,9 @@ dress(filesOf(CAR), loadDriver({ dir: CAR.look.driver, renderer, params })).then
 });
 // Another car (the garage): only the car is taken apart and put together again. The world stands as it is, and the drive goes on where the old car stood.
 let changing = false;
-async function takeCar(pick) {
+async function takeCar(pick, bytes = null) {
   drawFrame(); const cover = carCover(renderer.domElement, pick.title); menu.drive(); changing = true; ready = false; if (sound && sound.ctx) sound.ctx.suspend();
-  const next = await fetchCar(pick.car, pick.setup), files = filesOf(next); await files.gltf; await cover.shown;
+  const next = await fetchCar(pick.car, pick.setup), files = filesOf(next, bytes); await files.gltf; await cover.shown;
   const old = { model, damage, carView, ghostCar, seat: own.seat }, at = Math.round(trackState.loc.s), set = now(), refill = (o, by) => { for (const k of Object.keys(o)) delete o[k]; return Object.assign(o, by); };
   if (damage) damage.repair(); scene.remove(model); if (damage) for (const g of damage.plain) g.removeFromParent(); if (ssao) { ssao.setShell(null); ssao.setSkip(own.base); } model = body = shell = null; damage = null;
   // from here on everybody reads the new car's numbers (car.js)
@@ -571,7 +580,7 @@ async function takeCar(pick) {
   cancelLaps(laps); lapResult = null; justDone = lapGo = 0; books = booksOf(); book = books[easy ? 1 : 0]; setRun(laps, run, book.kept(run.id)); clearTape(runTape); if (tape) tape.clear();
   ghostMats.length = 0; ghostShown = false; bodyY0 = null; leanX = leanZ = zuWas = 0; fxInput = null; frameHit = shakeHit = fxHit = fxSolid = 0; if (marks) for (let k = 0; k < 4; k++) marks.break(k);
   if (old.ghostCar) old.ghostCar.dispose(); ghostCar = ghostOf(); if (ghostCar) ghostCar.on = set.ghost; carLook = createCarLook(); carView = createCarView({ car, spec: SPEC, track, light, reflections, params, camera }); asLeft(set); cams = camsOf(set.view); cams.lens = set.lens; window.__cams = cams;
-  if (sound) sound.change(SPEC); if (room) room.fit(sizeOf()); garage = createGarage({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }, setups); for (const k in known) delete known[k];
+  if (sound) sound.change(SPEC); if (room) room.fit(sizeOf()); garage = createGarage({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }, setups);
   await dress(files, loadDriver({ dir: CAR.look.driver, renderer, params })); await wake();
   letGoCar(old); scene.add(model); cams.snap(pose); placeModel(1); if (post) post.cut(); coverFor = 5; changing = false; if (sound && sound.ctx) sound.ctx.resume();
 }
@@ -579,6 +588,61 @@ async function takeCar(pick) {
 function letGoCar({ model, damage, carView, seat }) {
   const mats = new Set(), pics = new Set(); for (const root of [model, ...(damage ? damage.plain : [])]) root.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [].concat(o.material || [])) mats.add(m); if (o.customDepthMaterial && o.customDepthMaterial.isShaderMaterial) mats.add(o.customDepthMaterial); });
   for (const m of mats) { for (const t of Object.values(m)) if (t && t.isTexture && !t.isRenderTargetTexture) pics.add(t); m.dispose(); } for (const t of pics) t.dispose(); carView.dispose(); if (seat && seat.dispose) seat.dispose();
+}
+
+// The car that is looked at in the garage (ui/guest.js): its own model with the game's own paints, lamps and glass, on the same ring, and none of what only driving needs
+// (no crash, no shell, no driver, nothing that moves). The car that is driven waits unseen meanwhile, and nothing about it changes.
+// as(car, f): f at once, with everybody reading that car's numbers (car.js)
+function as(other, f) { const own = CAR; setCar(other); try { return f(); } finally { setCar(own); } }
+const cars = new Map([[CAR.id, CAR]]), carOf = async (id) => { if (!cars.has(id)) cars.set(id, await fetchCar(id, 'stock')); return cars.get(id); };      // (their numbers only: a few kB each)
+// its pictures and shapes go to the graphics card a few at a time: into a picture of one point that nobody sees
+const errand = new THREE.Scene(), point = new THREE.WebGLRenderTarget(1, 1), pointCam = new THREE.OrthographicCamera(); errand.matrixWorldAutoUpdate = false; errand.overrideMaterial = new THREE.MeshBasicMaterial({ colorWrite: false });
+async function sendCar(root) {
+  const pics = new Set(), all = []; root.traverse((o) => { if (!o.isMesh) return; all.push(o); for (const m of [].concat(o.material)) for (const t of Object.values(m)) if (t && t.isTexture && !t.isRenderTargetTexture && t.image) pics.add(t); });
+  for (const t of pics) { renderer.initTexture(t); if (due()) await breathe(); }
+  for (let i = 0; i < all.length;) {
+    const part = []; let n = 0; while (i < all.length && n < 40000) { const o = all[i++]; n += o.geometry.attributes.position.count; part.push(o); } const was = part.map((o) => [o.frustumCulled, o.visible, o.layers.mask, o.onBeforeRender]), prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate;
+    for (const o of part) { o.frustumCulled = false; o.visible = true; o.layers.set(0); o.onBeforeRender = () => {}; } errand.children = part; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(point);
+    try { renderer.render(errand, pointCam); } finally { renderer.setRenderTarget(prev); renderer.shadowMap.autoUpdate = sh; errand.children = []; part.forEach((o, k) => { [o.frustumCulled, o.visible, o.layers.mask, o.onBeforeRender] = was[k]; }); }
+    await breathe();
+  }
+}
+const guest = SHOT ? null : createGuest({
+  async open(id, signal) { const next = await carOf(id); if (menu.page === 'garage') menu.show(); return { next, bytes: await openBytes(next.look.model, signal) }; },
+  async dress(id, { next, bytes }, wanted) {
+    const root = (await openModel(new GLTFLoader(), next.look.model, bytes)).scene; if (!wanted()) return null;
+    rawCar(root); await joinCar(root); if (!wanted()) return null; joinedCar(root, reflections && reflections.lend); await breathe();
+    const g = { id, root, bytes, look: null, view: null, glass: [], lamps: null, size: null, mid: 0, paint: null }; root.name = 'garage-guest'; root.visible = false;
+    as(next, () => {
+      const c = createCar(SPEC); g.mid = (c.a - c.b) / 2; g.size = sizeOf(); g.look = createCarLook({ parked: true }); g.view = createCarView({ car: c, spec: SPEC, track, light, reflections: null, params, parked: true }); g.view.attach(root);
+      g.view.cabin.lamps.head = ROOM.head; g.view.update(0, { input: {}, steer: ROOM.steer, crashed: false, inside: false }); g.lamps = lampUniforms.clAt.value.map((v) => v.clone());
+    });
+    await breathe(); as(next, () => { g.look.attach(root); }); if (post) { post.attachCar(root); post.leadCar(model); }
+    root.traverse((o) => { if (seeThrough(o)) g.glass.push(o); if (o.isMesh && /_Paint$/.test(o.material.name)) g.paint = o.material.color; });
+    for (const tag of ['FL', 'FR']) root.getObjectByName(`Wheel_${tag}_Steer`).rotation.y = ROOM.steer;
+    steadyShadows(root); if (renderer.compileAsync) await compileFor(root); if (wanted()) await sendCar(root);
+    if (!wanted()) { letGoGuest(g); return null; } return g;
+  },
+  drop: (g) => letGoGuest(g), changed: () => showGuest(),
+});
+function letGoGuest(g) { if (g === standing) standGuest(null); g.root.removeFromParent(); const pics = new Set(); g.root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const t of Object.values(m)) if (t && t.isTexture && t.image && t.image.close) pics.add(t.image); }); letGoCar({ model: g.root, damage: null, carView: g.view, seat: null }); for (const p of pics) p.close(); }
+// who stands on the ring: standing: the guest, else the driven car, or nobody while the next one is on its way
+let standing = null, ownLamps = null, ownSkip = null;
+function standGuest(g) {
+  if (g === standing) return; const S = lampUniforms.clAt.value; if (!standing) { ownLamps = S.map((v) => v.clone()); ownSkip = ssao ? ssao.skip : null; }
+  if (standing) scene.remove(standing.root); standing = g; if (g) { scene.add(g.root); g.root.visible = true; } S.forEach((v, i) => v.copy((g ? g.lamps : ownLamps)[i]));
+  if (ssao) { ssao.setShell(g ? null : shell); ssao.setSkip(g ? [...own.base, ...g.glass] : ownSkip); } if (post) post.leadCar(g ? g.root : model);
+}
+function showGuest() {
+  if (!roadState) return; const g = guest.car, was = standing, wasOwn = model.visible; standGuest(g); model.visible = !guest.want;
+  const size = g ? g.size : sizeOf(); if (g || !guest.want) { room.fit(size); if (g ? g.paint : ownPaint()) room.uniforms.uPaint.value.copy(g ? g.paint : ownPaint()); if (orbit && orbit.fit) Object.assign(orbit.fit, { long: 2 * size.long + 0.2, wide: 2 * size.wide }); }
+  room.stands(!!g || !guest.want); if (post && (was !== standing || wasOwn !== model.visible)) post.cut(); if (menu.page === 'garage') menu.show(); still = 14;
+}
+const lookAt = () => guest.look(garage.pick.car === CAR.id ? null : garage.pick.car);
+const ownPaint = () => { let c = null; model.traverse((o) => { if (o.isMesh && /_Paint$/.test(o.material.name)) c = o.material.color; }); return c; };
+const CLEAN = createCarFx(7);
+function placeGuest() {
+  const g = standing; if (!g) return; g.root.position.set(pose.x + Math.cos(pose.yaw) * g.mid, pose.z - BASE, -(pose.y + Math.sin(pose.yaw) * g.mid)); g.root.rotation.y = pose.yaw; g.look.update(g.root, CLEAN.body, CLEAN.disc); placeLamps(g.root, g.view.cabin.lamps);
 }
 
 // The model faces +X. Physics' ground (x, y-left) maps to Three's (x, -z).
@@ -784,7 +848,7 @@ function drawFrame() {
   carView.drawMirrors(camera, seat, !third);
   if (startPic > 0 && !--startPic) keepStart(renderer.domElement);
   if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); try { sessionStorage.removeItem('peregrine.load'); } catch (e) { /* storage blocked */ } if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving && backAt == null && !started) hello.show();      // (not after another car or picture quality: you were driving already)
-    ready = started = true; if (backAt == null && !SHOT && Math.abs(trackState.loc.s - START_FINISH_AT + 20) < 1) startPic = 4; if (shelf) shelf.refining = true;      // (the rest of the pictures in full, now that the drive goes on)
+    ready = started = true; if (backAt == null && !SHOT && Math.abs(trackState.loc.s - START_FINISH_AT + HOME.behind) < 1) startPic = 4; if (shelf) shelf.refining = true;      // (the rest of the pictures in full, now that the drive goes on)
     if (!SHOT) guard.driving();
     if (!SHOT && (recorder.before || START.fell)) showReport('Last time the game stopped by itself', `${!START.fell ? '' : START.fell.from === START.fell.to ? 'It was on its lightest setting already: close other programs and browser tabs before you drive. ' : `So it starts on ${levelName(START.fell.to)} now, which asks much less of this computer. `}Copy the report and send it: it says where and what was going on.`, recorder.before ? reportText(recorder.before) : `stopped while loading on ${START.fell.from}, ${CHIP}`,
       START.fell && START.fell.from !== START.fell.to ? [[`Go back to ${levelName(START.fell.from)}`, () => { guard.choose(START.pick === 'auto' ? START.fell.from : START.pick, START.chip); startAgain(); }]] : []); }
@@ -808,12 +872,12 @@ function resetHere() {
   if (tape) { tape.note('repair'); tape.cut(); }
 }
 
-// ---------- a drive's start: a fresh car, stopped, facing along the track, so far behind the start line ----------
-function freshCar(behind) {
+// ---------- a drive's start: a fresh car, stopped, facing along the track; put(car): where (so far behind the start line, or at the base) ----------
+function freshCar(put) {
   if (bench && bench.on) bench.toggle(); lapResult = null; cancelLaps(laps);
   const keep = { mode: car.mode, dscOff: car.dscOff };
   Object.assign(car, createCar(specNow()), keep);
-  Object.assign(trackState, placeOnGrid(track, car, behind));
+  Object.assign(trackState, put(car));
   capture(car, poseA); capture(car, poseB); capture(car, pose); acc = 0;
   cams.snap(pose);                                               // camera straight behind, no blur across the jump
   crashWatch.slow = 0; crashWatch.sinceHit = 99; crashWatch.crashed = false; if (damage) damage.repair();
@@ -822,7 +886,7 @@ function freshCar(behind) {
 // ---------- a timed run (runs.js): the car on its start line, 3, 2, 1 and the clock. From anywhere, also in the middle of another one: this is 'Start again' too ----------
 function pickRun(id) { if (id === run.id) return; run = runs.find((r) => r.id === id) || runs[0]; settings.set('run', run.id); setRun(laps, run, book.kept(run.id)); }
 function startRun() {
-  freshCar(START_FINISH_AT - Math.round(run.from)); justDone = 0;
+  freshCar((c) => placeOnGrid(track, c, START_FINISH_AT - Math.round(run.from))); justDone = 0;
   startLaps(laps); lapGo = 0; clearTape(runTape); book.ghost(run.id);      // (its ghost is read from the store now, not in the middle of the drive)
 }
 const AGAIN_FOR = 30;
@@ -917,22 +981,23 @@ if (room) { const g = createCar(SPEC); placeOnGrid(track, g, START_FINISH_AT - (
 const setups = SHOT ? {} : await loadSetups(), known = {}; let garage = createGarage({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }, setups);
 // driving freely is the game; a time lap is picked on the map and ends in driving freely again (Dec 24: one open world, no choice before it)
 function driveFreely() { cancelLaps(laps); lapResult = null; justDone = 0; menu.drive(); }
+function backToBase() { menu.drive(); freshCar((c) => atHome(track, c)); justDone = 0; }      // (from anywhere, also out of a time lap: that one ends)
 function timeLap(id) { pickRun(id); menu.drive(); startRun(); }
-const figuresOf = (id) => { const s = (setups[CAR.id] || []).find((x) => x.id === id); return (known[id] ??= figures(s ? applySetup(CAR.stock, s.setup) : CAR.stock)); };
+const figuresOf = (id) => { const c = cars.get(garage.pick.car); if (!c) return null; const s = (setups[c.id] || []).find((x) => x.id === id); return (known[`${c.id}.${id}`] ??= figures(s ? applySetup(c.stock, s.setup) : c.stock)); };      // (null: another car whose numbers are not here yet)
 function leaveGarage() {
   if (!garage.changed) return menu.drive();
-  dropStart(); const here = garage.pick.world === WORLD.id, pick = { ...garage.pick, title: garage.car.title }; if (here) keepPlace();
+  dropStart(); const here = garage.pick.world === WORLD.id, pick = { ...garage.pick, title: garage.car.title }, seen = guest.car && guest.car.id === garage.pick.car ? guest.car.bytes : null; if (here) keepPlace();
   const q = new URLSearchParams(location.search); for (const k of ['car', 'setup', 'world']) q.delete(k); if (!keepPick(garage.pick)) for (const k of ['car', 'setup', 'world']) q.set(k, garage.pick[k]);
   const to = q.toString() ? '?' + q : '', again = () => { if (to === location.search) location.reload(); else location.search = to; }; if (!here) return again();
-  takeCar(pick).then(() => { try { sessionStorage.removeItem(BACK_KEY); if (to !== location.search) history.replaceState(null, '', location.pathname + to); } catch (e) { /* not allowed: only the address stays as it was */ } }, (e) => { console.error('the car could not be changed in place, the game loads again with it:', e); again(); });
+  takeCar(pick, seen).then(() => { try { sessionStorage.removeItem(BACK_KEY); if (to !== location.search) history.replaceState(null, '', location.pathname + to); } catch (e) { /* not allowed: only the address stays as it was */ } }, (e) => { console.error('the car could not be changed in place, the game loads again with it:', e); again(); });
 }
 // the big map (ui/bigmap.js): a page of the menu with a picture of its own under it. One row for each time lap: its length, your best, its medals
 const bigMap = SHOT ? null : createBigMap({ points: track.points, names: WORLD.names, land: WORLD.files.map, places: runPlaces(runs, track.points, track.length) });
 const runRow = (r, i) => { const best = r.id === run.id ? laps.best : book.best(r.id); return { label: r.title, now: r.id === run.id, go: () => timeLap(r.id), place: { kind: 'lap', n: i + 1, km: r.line, best, won: medalOf(r, best), medals: r.medals } }; };
 await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, credits: $('credits').innerHTML, hot: bigMap ? { KeyM: 'map' } : {},
   titles: { pause: 'Paused', replays: 'Replay', settings: 'Settings', gameplay: 'Gameplay', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
-  looks: { garage: (rows, at, foot) => { const here = garage.pick.car === CAR.id, f = here ? figuresOf(garage.pick.setup) : null;
-    return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg` : '', foot: foot() }); },
+  looks: { garage: (rows, at, foot, pad) => { const f = figuresOf(garage.pick.setup);
+    return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg` : '', foot: foot(garage.cars.length > 1 ? { more: `<b>${pad ? 'Cross' : '← →'}</b> next car` } : {}), ring: guest.failed ? 'This car could not be shown' : guest.coming ? 'On its way' : '' }); },
     map: (rows, at, foot, pad) => { bigMap.pick(at); return mapHtml(rows, at, { where: WORLD.place.name, foot: foot({ back: true, pick: rows[at] && rows[at].place ? 'start' : 'choose', more: pad ? '<b>Right stick, triggers</b> look round, zoom' : '<b>Wheel, drag</b> zoom, look round' }) }); } },
   pages: {
     pause: () => [
@@ -941,6 +1006,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
       ...(laps.mode ? [{ label: 'Stop the time lap', go: driveFreely, note: 'You drive on freely from here' }] : []),
       ...(bigMap ? [{ label: 'Map', page: 'map', note: 'Where you are, and the time laps' }] : []),
       { label: 'Back on the road', go: () => { menu.drive(); pressedOnce.reset = true; }, note: 'A few metres back, on its wheels and whole' },
+      { label: 'Back to base', go: backToBase, note: `${HOME.words}${laps.mode ? '. The time lap ends' : ''}` },
       ...(show && tape.offers().length ? [{ label: 'Watch the replay', page: 'replays', note: 'Your last lap, a crash or the whole drive, filmed from the roadside' }] : []),
       { label: 'Change car', page: 'garage', note: `${CAR.title}. Another car, or another setup` },
       { label: 'Photo', page: 'photo', note: 'Look round the car and save a picture' },
@@ -996,16 +1062,17 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
   },
   on: {
     pause() { if (hello) hello.hide(); if (bench && bench.on) bench.toggle(); releaseAll(); still = 14; if (sound && sound.ctx) sound.ctx.suspend(); hud(true); lapHud(0, true); rumble(padNow.pad, IDLE_SHAKE, 1, false); },
-    change() { still = 14; keepSettings(); },
+    change() { still = 14; keepSettings(); if (menu.page === 'garage') lookAt(); },
     page(p) {
       if (show && show.on) { if (p !== 'replay' && p !== 'photo') show.close(); else show.show(p === 'replay'); }
       if (p === 'map') bigMap.open(pose); else if (bigMap) bigMap.close();
-      showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: ORBIT.first, pitch: 7, aside: 0.3, auto: ORBIT.turn, fit: { long: 2 * SPEC.bodyHalf.length + 0.2, wide: 2 * SPEC.bodyHalf.width, share: 0.46, turns: true } }) : p === 'photo' ? createOrbit() : null;
+      if (p === 'garage') garage.reset(); showCar(p === 'garage'); orbit = p === 'garage' ? createOrbit({ yaw: ORBIT.first, pitch: 7, aside: 0.3, auto: ORBIT.turn, fit: { long: 2 * SPEC.bodyHalf.length + 0.2, wide: 2 * SPEC.bodyHalf.width, share: 0.46, turns: true } }) : p === 'photo' ? createOrbit() : null;
       orbitKeys.clear(); still = 14; if (post) post.cut();
     },
     free(code, repeat) { if (menu.page === 'replay') return show.key(code, repeat); if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
     drive() { if (show && show.on) show.close(); if (bigMap) bigMap.close(); if (tape) tape.cut(); orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post) post.cut(); if (wantQ !== PICKED) { guard.choose(wantQ, START.chip); startAgain(); } },
   } });
+$('menu').addEventListener('click', (e) => { const c = menu.page === 'garage' && e.target.closest && e.target.closest('[data-car]'); if (c) menu.keep(() => garage.choose(c.dataset.car)); });      // (a card along the foot of the garage: that car)
 let fullAsked = false;
 addEventListener('keydown', (e) => {                // before every other listener of the page: a key the menu took goes no further
   if (!ready) return; if (!fullAsked && e.code !== 'Escape') { fullAsked = true; if (settings.get('full') && !gameMode) setFull(true); }      // (full screen as it was left: a browser allows it only with a key or a click)
@@ -1048,6 +1115,7 @@ function showCar(on) {
     outside = scene.children.filter((o) => o.visible && o !== light.sun && o !== model && o !== room.mesh); for (const o of outside) o.visible = false; if (parts) parts.scene.visible = false;
     room.mesh.visible = true; sunWas = light.sun.intensity; light.sun.intensity = sunWas * (reflections ? ROOM.sun : ROOM.sunLite); headWas = carView.cabin.lamps.head; leanZ = leanX = 0; placeModel(1); if (reflections) { scene.updateMatrixWorld(); reflections.studio(model.position); }
   } else {
+    guest.clear(); room.stands(true);
     for (const k of Object.keys(trackState)) delete trackState[k]; Object.assign(trackState, roadState); roadState = null; capture(car, pose);
     for (const o of outside) o.visible = true; outside = []; if (parts) parts.scene.visible = true; room.mesh.visible = false; light.sun.intensity = sunWas; carView.cabin.lamps.head = headWas; placeModel(1); if (veg) veg.update(pose.x, pose.y, true);
   }
@@ -1065,7 +1133,7 @@ function orbitFrame(dt) {
   Object.assign(orbitFrom, { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw });
   const v = orbitView(orbit, orbitFrom, roadState ? 0 : dt, roadState ? () => 1 : (a, b) => clearShare(track, heightAt, a, b, trackState.hint), camera.aspect);
   if (!roadState) cams.clear(v.pos, pose, trackState.hint); camera.near = 0.1; camera.position.set(v.pos.x, v.pos.z - BASE, -v.pos.y); camera.up.set(0, 1, 0); camera.lookAt(v.look.x, v.look.z - BASE, -v.look.y); camera.fov = v.fov; camera.updateProjectionMatrix();
-  carView.update(0, { input: {}, steer: pose.steer, crashed: false, inside: false });
+  carView.update(0, { input: {}, steer: pose.steer, crashed: false, inside: false }); placeGuest();
   if (!roadState) { if (veg) veg.update(camera.position.x, -camera.position.z, false, camera); if (houses) houses.update(camera); if (edgeKit) edgeKit.update(camera.position.x, camera.position.z); if (plants) plants.update(camera.position.x, camera.position.z); if (props) props.update(0, null, camera); }
   light.update(camera); drawFrame();
   if (savePhoto) { savePhoto = false; renderer.domElement.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `peregrine-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png'); }

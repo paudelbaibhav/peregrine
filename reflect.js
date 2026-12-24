@@ -76,7 +76,11 @@ export function createReflections({ renderer, scene, light, track, base }) {
   scene.add(carCam);
   let car = null;
   function attachCar(model) {
-    car = model; const soft = carRT.soft ? carRT.soft.texture : blurred(carRT);
+    car = model; lend(model);
+  }
+  // another car mirrors the same room (the garage, ui/guest.js)
+  function lend(model) {
+    const soft = carRT.soft ? carRT.soft.texture : blurred(carRT);
     model.traverse((o) => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) ownEnv(m, soft); });
   }
   // all six sides, every frame, out of photos of the street (carworld.js). allowed: a piece of the world may be drawn in this frame
@@ -168,5 +172,5 @@ export function createReflections({ renderer, scene, light, track, base }) {
     for (let k = 0; k < 6; k++) { captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(waterRT, k); renderer.render(scene, waterCam.children[k]); renderer.setRenderTarget(prev); }); await breathe(); }
     blurred(waterRT);
   }
-  return { attachCar, firstWater, updateCar, studio, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setPieces(list) { pieces = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
+  return { attachCar, lend, firstWater, updateCar, studio, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setPieces(list) { pieces = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
 }

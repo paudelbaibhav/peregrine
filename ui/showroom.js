@@ -12,7 +12,7 @@ export { ROOM } from './room.js';
 
 const f = (x) => { const s = String(+x.toFixed(4)); return /[.e]/.test(s) ? s : s + '.0'; };
 export const ROOM_FRAG = (R = ROOM) => /* glsl */`
-uniform vec3 uCam, uCar, uPaint; uniform vec2 uTurn; uniform sampler2D tName;
+uniform vec3 uCam, uCar, uPaint; uniform vec2 uTurn; uniform float uHere; uniform sampler2D tName;
 varying vec3 vP; varying float vLit; varying float vKind;
 float gHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float gNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
@@ -42,14 +42,14 @@ void main() {
     vec2 q = vP.xz, w = fwidth( q ) + 0.002, cell = abs( fract( q / 4.0 + 0.5 ) - 0.5 ) * 4.0; float joint = 1.0 - min( smoothstep( 0.004, 0.004 + w.x, cell.x ), smoothstep( 0.004, 0.004 + w.y, cell.y ) );
     vec3 a = vec3( 0.105, 0.108, 0.112 ) * ( 0.7 + 0.35 * gNoise( q * 0.8 ) + 0.25 * gNoise( q * 4.0 ) ) * ( 1.0 - 0.6 * joint );
     // under the car no lamp reaches the floor; the car as a box, turned with it
-    vec2 c = vec2( q.x * uTurn.x - q.y * uTurn.y, q.x * uTurn.y + q.y * uTurn.x ); float d = length( max( abs( c ) - vec2( uCar.x - 0.35, uCar.z - 0.2 ), 0.0 ) ), dark = 1.0 - 0.93 * exp( - d * d / 0.22 );
+    vec2 c = vec2( q.x * uTurn.x - q.y * uTurn.y, q.x * uTurn.y + q.y * uTurn.x ); float d = length( max( abs( c ) - vec2( uCar.x - 0.35, uCar.z - 0.2 ), 0.0 ) ), dark = 1.0 - 0.93 * uHere * exp( - d * d / 0.22 );
     col = a * vLit * 0.3183 * dark;
     // the polish: the way the light comes back, up to the wall, unless the car is in it
     vec3 V = normalize( vP - uCam ), r = vec3( V.x, abs( V.y ), V.z ); float F = 0.035 + 0.55 * pow( 1.0 - r.y, 5.0 );
     float t = r.z < -0.02 ? ( ${f(R.wall)} - vP.z ) / r.z : 60.0; float see = mirrored( r.y * t, 0.05 + 0.045 * t ) * step( t, 50.0 );
     vec3 o = vec3( c.x, 0.0, c.y ), k = vec3( r.x * uTurn.x - r.z * uTurn.y, r.y, r.x * uTurn.y + r.z * uTurn.x ); k = mix( k, vec3( 1e-4 ), vec3( lessThan( abs( k ), vec3( 1e-4 ) ) ) );
     vec3 t0 = ( vec3( - uCar.x, 0.12, - uCar.z ) - o ) / k, t1 = ( vec3( uCar.x, uCar.y, uCar.z ) - o ) / k, lo = min( t0, t1 ), hi = max( t0, t1 ); float hit = max( 0.0, min( hi.x, min( hi.y, hi.z ) ) - max( 0.0, max( lo.x, max( lo.y, lo.z ) ) ) );
-    float body = smoothstep( 0.0, 1.8, hit ); col += F * mix( vec3( 1.0, 0.95, 0.88 ) * see, uPaint * 0.4, body );
+    float body = uHere * smoothstep( 0.0, 1.8, hit ); col += F * mix( vec3( 1.0, 0.95, 0.88 ) * see, uPaint * 0.4, body );
     // the ring
     float g = abs( length( q ) - ${f(R.ring)} ), gw = max( w.x, w.y ) * 0.5; col += vec3( 1.0, 0.50, 0.09 ) * ( 2.6 * ( 1.0 - smoothstep( 0.02 - gw * 0.5, 0.02 + gw, g ) ) + 0.10 * exp( - g * 5.0 ) * dark );
   }
@@ -68,11 +68,13 @@ function nameOf(text) {
 // name: on the wall; car: { long, wide, high } half its length, half its width, its height; paint: its colour (THREE.Color)
 export function createShowroom({ name = 'PEREGRINE', car = { long: 2.3, wide: 0.92, high: 1.4 } } = {}) {
   const S = roomShape(), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(S.pos, 3)); geo.setAttribute('aLit', new THREE.Float32BufferAttribute(S.lit, 1)); geo.setAttribute('aKind', new THREE.Float32BufferAttribute(S.kind, 1)); geo.setIndex(S.idx);
-  const U = { uCam: { value: new THREE.Vector3() }, uCar: { value: new THREE.Vector3(car.long, car.high, car.wide) }, uPaint: { value: new THREE.Color(0.2, 0.02, 0.02) }, uTurn: { value: new THREE.Vector2(1, 0) }, tName: { value: nameOf(name) } };
+  const U = { uCam: { value: new THREE.Vector3() }, uCar: { value: new THREE.Vector3(car.long, car.high, car.wide) }, uPaint: { value: new THREE.Color(0.2, 0.02, 0.02) }, uTurn: { value: new THREE.Vector2(1, 0) }, uHere: { value: 1 }, tName: { value: nameOf(name) } };
   const mat = new THREE.ShaderMaterial({ name: 'garage', side: THREE.DoubleSide, uniforms: U, vertexShader: 'attribute float aLit, aKind; varying vec3 vP; varying float vLit; varying float vKind;\nvoid main() { vP = position; vLit = aLit; vKind = aKind; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: ROOM_FRAG() });
   const mesh = new THREE.Mesh(geo, mat), inv = new THREE.Matrix4(); mesh.name = 'garage-room'; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = false; mesh.visible = false;
   mesh.onBeforeRender = (r, s, cam) => { U.uCam.value.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(inv.copy(mesh.matrixWorld).invert()); };
   return { mesh, uniforms: U, fit(c) { U.uCar.value.set(c.long, c.high, c.wide); },
+    // is there a car on the ring? (none while another one is on its way: then no shadow either)
+    stands(on) { U.uHere.value = on ? 1 : 0; },
     // the floor's middle (three.js axes), and the compass angle from the car to the camera (the physics': 0 east, against the clock)
     place(x, y, z, toCamera) { mesh.position.set(x, y, z); mesh.rotation.set(0, toCamera + Math.PI / 2, 0); mesh.updateMatrixWorld(true); },
     // how the car stands in the room: its own compass angle
