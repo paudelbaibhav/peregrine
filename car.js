@@ -28,14 +28,19 @@ export function checkLook(s, look) {
 }
 export const specOf = (mod) => Object.values(mod).find((v) => v && typeof v === 'object' && v.gears);
 
-async function load() {
-  const id = ask('car', 'PLAY') || (CARS.find((c) => c.id === picked.car) || CARS[0]).id, entry = CARS.find((c) => c.id === id); if (!entry) throw new Error(`There is no car "${id}". There are: ${CARS.map((c) => c.id).join(', ')} (cars/index.js)`);
+async function load(askCar = null, askSetup = null) {
+  const id = askCar || ask('car', 'PLAY') || (CARS.find((c) => c.id === picked.car) || CARS[0]).id, entry = CARS.find((c) => c.id === id); if (!entry) throw new Error(`There is no car "${id}". There are: ${CARS.map((c) => c.id).join(', ')} (cars/index.js)`);
   const mod = await import(`./cars/${entry.file}`), spec = specOf(mod), bad = [...checkSpec(spec), ...checkLook(spec || {}, mod.LOOK)];
   if (bad.length) throw new Error(`The car "${id}" (cars/${entry.file}) can't be driven yet:\n  ${bad.join('\n  ')}`);
-  const mine = picked.car === id && SETUPS.some((s) => s.car === id && s.id === picked.setup) ? picked.setup : null, want = ask('setup', 'SETUP') || mine, tune = want && want !== 'stock' ? SETUPS.find((s) => s.car === id && s.id === want) : null;
+  const mine = picked.car === id && SETUPS.some((s) => s.car === id && s.id === picked.setup) ? picked.setup : null, want = askSetup || (askCar ? null : ask('setup', 'SETUP') || mine), tune = want && want !== 'stock' ? SETUPS.find((s) => s.car === id && s.id === want) : null;
   if (want && want !== 'stock' && !tune) throw new Error(`The car "${id}" has no setup "${want}". It has: ${['stock', ...SETUPS.filter((s) => s.car === id).map((s) => s.id)].join(', ')} (cars/index.js)`);
   const setup = tune ? (await import(`./cars/setups/${tune.file}`)).default : null;
   return Object.freeze({ id, title: entry.title, line: entry.line, look: mod.LOOK, damage: mod.DAMAGE || null, setupId: tune ? tune.id : 'stock', stock: spec, spec: applySetup(spec, setup) });
 }
-export const CAR = await load();
-export const SPEC = CAR.spec;
+// The car can change while the game runs (main.js takeCar): CAR and SPEC are then the new one's everywhere, and what a file works out from them once
+// it gives to onCar, which does it now and again with every new car
+const again = [];
+export let CAR = await load(), SPEC = CAR.spec;
+export function onCar(f) { f(); again.push(f); }
+export const fetchCar = load;
+export function setCar(car) { CAR = car; SPEC = car.spec; for (const f of again) f(); }

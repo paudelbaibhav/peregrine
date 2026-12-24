@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { hazeUniforms } from './light.js';
 import { LAMPS, lampLight } from './carlive.js';
+import { onCar } from './car.js';
 
 const U = {
   clOn: { value: new THREE.Vector3() },                     // headlights reach the world, the rear lamps do, the cabin's lamp is on
@@ -16,12 +17,15 @@ const U = {
   clHead: { value: new THREE.Vector3() },                   // low, high, fog
   clRear: { value: new THREE.Vector3() }, clTurn: { value: new THREE.Vector2() },          // tail + brake (red), reverse, dome; turn left, right
   clWhole: { value: new THREE.Vector4(1, 1, 1, 1) },       // front left, front right, rear left, rear right: 0 where a crash broke it (cardamage.js)
+  // where this car's lamps are (carlive.js LAMPS): head and its reach; rear and how far behind it starts; front and how wide; roof lamp and how far ahead the front's starts; the cabin's box
+  clAt: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
 };
+onCar(() => { const { head, rear, front, dome } = LAMPS, b = dome.box; [[...head.at, head.reach], [...rear.at, rear.behind], [...front.at, front.wide], [...dome.at, front.ahead], b.slice(0, 4), [b[4], 0, 0, 0]].forEach((v, i) => U.clAt.value[i].set(...v)); });
 Object.assign(hazeUniforms, U);
-const v3 = (a) => `vec3( ${a.map((x) => x.toFixed(4)).join(', ')} )`, f = (x) => x.toFixed(4), n = (x) => (x < 0 ? '- ' : '') + Math.abs(x) + (Number.isInteger(x) ? '.0' : '');      // (a whole number needs its point, or the shader won't compile)
+const v3 = (a) => `vec3( ${a.map((x) => x.toFixed(4)).join(', ')} )`, f = (x) => x.toFixed(4);
 
 THREE.ShaderChunk.lights_pars_begin += `
-uniform vec3 clOn; uniform mat4 clInv; uniform mat4 clCar; uniform vec3 clHead; uniform vec3 clRear; uniform vec2 clTurn; uniform vec4 clWhole;
+uniform vec3 clOn; uniform mat4 clInv; uniform mat4 clCar; uniform vec3 clHead; uniform vec3 clRear; uniform vec2 clTurn; uniform vec4 clWhole; uniform vec4 clAt[ 6 ];
 // what a headlight sends towards d (metres from the lamp, car frame): a wide low beam under a sharp edge with its bright spot just
 // below it, a narrow high beam above, a broad flat fog beam close to the ground
 vec3 clBeam( vec3 d ) {
@@ -39,24 +43,24 @@ THREE.ShaderChunk.lights_fragment_begin += `
   if ( clOn.x + clOn.y + clOn.z > 0.0 ) {
     vec3 clP = ( clInv * vec4( ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz, 1.0 ) ).xyz;
     IncidentLight clL; clL.visible = true;
-    if ( clOn.x > 0.0 && clP.x > ${f(LAMPS.head.at[0] - 0.1)} && clP.x < ${f(LAMPS.head.reach)} ) {
+    if ( clOn.x > 0.0 && clP.x > clAt[ 0 ].x - 0.1 && clP.x < clAt[ 0 ].w ) {
       for ( int i = 0; i < 2; i ++ ) {
-        vec3 d = clP - vec3( ${f(LAMPS.head.at[0])}, ${f(LAMPS.head.at[1])}, i == 0 ? - ${f(LAMPS.head.at[2])} : ${f(LAMPS.head.at[2])} ); float r2 = dot( d, d );
-        float e = ( i == 0 ? clWhole.x : clWhole.y ) * dot( clBeam( d ), clHead ) / ( r2 + 1.0 ) * ( 1.0 - smoothstep( ${f(LAMPS.head.reach * 0.6)}, ${f(LAMPS.head.reach)}, clP.x ) );
+        vec3 d = clP - vec3( clAt[ 0 ].xy, i == 0 ? - clAt[ 0 ].z : clAt[ 0 ].z ); float r2 = dot( d, d );
+        float e = ( i == 0 ? clWhole.x : clWhole.y ) * dot( clBeam( d ), clHead ) / ( r2 + 1.0 ) * ( 1.0 - smoothstep( clAt[ 0 ].w * 0.6, clAt[ 0 ].w, clP.x ) );
         if ( e > 1e-4 ) { clL.color = ${v3(LAMPS.white)} * e; clL.direction = normalize( ( viewMatrix * ( clCar * vec4( - d, 0.0 ) ) ).xyz ); RE_Direct( clL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
       }
     }
     if ( clOn.y > 0.0 && abs( clP.x ) < ${f(LAMPS.rear.reach)} && abs( clP.z ) < 9.0 ) {
       for ( int i = 0; i < 2; i ++ ) {
         float s = i == 0 ? - 1.0 : 1.0, turn = i == 0 ? clTurn.x : clTurn.y;
-        vec3 d = clP - vec3( ${f(LAMPS.rear.at[0])}, ${f(LAMPS.rear.at[1])}, s * ${f(LAMPS.rear.at[2])} ); float r2 = dot( d, d ), out_ = max( - d.x, 0.0 ) / sqrt( r2 + 1e-4 );
-        vec3 c = ( ${v3(LAMPS.red)} * clRear.x + ${v3(LAMPS.white)} * clRear.y + ${v3(LAMPS.amber)} * turn ) * out_ / ( r2 + 0.12 ) * step( clP.x, ${n(LAMPS.rear.behind)} ) * ( i == 0 ? clWhole.z : clWhole.w );
-        if ( turn > 0.0 && clP.x > - 1.0 ) { d = clP - vec3( ${f(LAMPS.front.at[0])}, ${f(LAMPS.front.at[1])}, s * ${f(LAMPS.front.at[2])} ); r2 = dot( d, d ); c = ( i == 0 ? clWhole.x : clWhole.y ) * ${v3(LAMPS.amber)} * turn * max( ( d.x * 0.6 + s * d.z * 0.8 ) / sqrt( r2 + 1e-4 ), 0.0 ) / ( r2 + 0.12 ) * step( ${n(LAMPS.front.wide)}, abs( clP.z ) + step( ${n(LAMPS.front.ahead)}, clP.x ) ); }
+        vec3 d = clP - vec3( clAt[ 1 ].xy, s * clAt[ 1 ].z ); float r2 = dot( d, d ), out_ = max( - d.x, 0.0 ) / sqrt( r2 + 1e-4 );
+        vec3 c = ( ${v3(LAMPS.red)} * clRear.x + ${v3(LAMPS.white)} * clRear.y + ${v3(LAMPS.amber)} * turn ) * out_ / ( r2 + 0.12 ) * step( clP.x, clAt[ 1 ].w ) * ( i == 0 ? clWhole.z : clWhole.w );
+        if ( turn > 0.0 && clP.x > - 1.0 ) { d = clP - vec3( clAt[ 2 ].xy, s * clAt[ 2 ].z ); r2 = dot( d, d ); c = ( i == 0 ? clWhole.x : clWhole.y ) * ${v3(LAMPS.amber)} * turn * max( ( d.x * 0.6 + s * d.z * 0.8 ) / sqrt( r2 + 1e-4 ), 0.0 ) / ( r2 + 0.12 ) * step( clAt[ 2 ].w, abs( clP.z ) + step( clAt[ 3 ].w, clP.x ) ); }
         if ( max( c.r, c.g ) > 1e-4 ) { clL.color = c; clL.direction = normalize( ( viewMatrix * ( clCar * vec4( - d, 0.0 ) ) ).xyz ); RE_Direct( clL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
       }
     }
-    if ( clOn.z > 0.0 && abs( clP.z ) < ${n(LAMPS.dome.box[0])} && clP.y > ${n(LAMPS.dome.box[1])} && clP.y < ${n(LAMPS.dome.box[2])} && abs( clP.x ${LAMPS.dome.box[3] < 0 ? '+' : '-'} ${n(Math.abs(LAMPS.dome.box[3]))} ) < ${n(LAMPS.dome.box[4])} ) {
-      vec3 d = clP - ${v3(LAMPS.dome.at)}; clL.color = vec3( 1.0, 0.86, 0.66 ) * clRear.z / ( dot( d, d ) + 0.08 ); clL.direction = normalize( ( viewMatrix * ( clCar * vec4( - d, 0.0 ) ) ).xyz );
+    if ( clOn.z > 0.0 && abs( clP.z ) < clAt[ 4 ].x && clP.y > clAt[ 4 ].y && clP.y < clAt[ 4 ].z && abs( clP.x - clAt[ 4 ].w ) < clAt[ 5 ].x ) {
+      vec3 d = clP - clAt[ 3 ].xyz; clL.color = vec3( 1.0, 0.86, 0.66 ) * clRear.z / ( dot( d, d ) + 0.08 ); clL.direction = normalize( ( viewMatrix * ( clCar * vec4( - d, 0.0 ) ) ).xyz );
       RE_Direct( clL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }
   }

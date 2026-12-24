@@ -72,7 +72,7 @@ export function createShowroom({ name = 'PEREGRINE', car = { long: 2.3, wide: 0.
   const mat = new THREE.ShaderMaterial({ name: 'garage', side: THREE.DoubleSide, uniforms: U, vertexShader: 'attribute float aLit, aKind; varying vec3 vP; varying float vLit; varying float vKind;\nvoid main() { vP = position; vLit = aLit; vKind = aKind; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: ROOM_FRAG() });
   const mesh = new THREE.Mesh(geo, mat), inv = new THREE.Matrix4(); mesh.name = 'garage-room'; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = false; mesh.visible = false;
   mesh.onBeforeRender = (r, s, cam) => { U.uCam.value.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(inv.copy(mesh.matrixWorld).invert()); };
-  return { mesh, uniforms: U,
+  return { mesh, uniforms: U, fit(c) { U.uCar.value.set(c.long, c.high, c.wide); },
     // the floor's middle (three.js axes), and the compass angle from the car to the camera (the physics': 0 east, against the clock)
     place(x, y, z, toCamera) { mesh.position.set(x, y, z); mesh.rotation.set(0, toCamera + Math.PI / 2, 0); mesh.updateMatrixWorld(true); },
     // how the car stands in the room: its own compass angle

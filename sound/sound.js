@@ -10,8 +10,8 @@ const KEY = 'peregrine.sound';
 export const voiceOf = (spec) => ({ idle: spec.idleRpm, redline: spec.redline, ...structuredClone(spec.sound || {}) });
 // world(): what signals.js hear() calls env; land: what stands along the lap (around.js makeAround); note(text): a word on the screen
 export function createSound({ car, spec, track, state, way = null, land = {}, world, note = () => {}, params = new URLSearchParams() }) {
-  const places = makePlaces(track, way), around = makeAround(track, way, land), ears = makeHearing(spec), voice = { ...voiceOf(spec), seed: Math.floor(Math.random() * 1e6) };      // (seed: other birds, other voices, every time you play)
-  if (params.get('rumble') === 'on' && voice.rumble) voice.cylinders = voice.cylinders.map((c, i) => ({ ...c, pipe: voice.rumble[i] }));
+  const places = makePlaces(track, way), around = makeAround(track, way, land), seed = Math.floor(Math.random() * 1e6); let ears = makeHearing(spec), voice = { ...voiceOf(spec), seed };      // (seed: other birds, other voices, every time you play)
+  const rumble = () => { if (params.get('rumble') === 'on' && voice.rumble) voice.cylinders = voice.cylinders.map((c, i) => ({ ...c, pipe: voice.rumble[i] })); }; rumble();
   let volume = 0.9, muted = false, talk = true, mate = null;             // (talk: the co-driver speaks; mate: which words, and when, codriver.js)
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { volume = Math.max(0, Math.min(1, +s.volume)); muted = !!s.muted; talk = s.coDriver !== false; } } catch (e) { /* storage blocked */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ volume, muted, coDriver: talk })); } catch (e) { /* storage blocked */ } };
@@ -24,14 +24,18 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
       ctx = new AudioContext({ latencyHint: 'interactive' });
       if (!ctx.audioWorklet) throw new Error('this address is not one the browser allows sound code on (use localhost or https)');
       await ctx.audioWorklet.addModule(new URL('./worklet.js', import.meta.url));
-      node = new AudioWorkletNode(ctx, 'peregrine-sound', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { spec: voice } });
-      node.onprocessorerror = () => { note('sound stopped: something went wrong in it'); node = null; };
-      node.connect(ctx.destination);
-      // standing still, the starter turns the engine over first; already moving, it simply runs
-      node.port.postMessage({ volume: volume * volume, on: muted ? 0 : 1, rpm: car.rpm, events: [{ type: Math.abs(car.vx) < 1 ? 'start' : 'running' }] });
+      turnOver();
       if (ctx.state === 'suspended') await ctx.resume();
       tapes().then(calls);
     } catch (err) { console.warn('No sound:', err); note(`no sound: ${err.message || err}`); }
+  }
+  // this car's own engine, for as long as it is driven
+  function turnOver() {
+      const mine = node = new AudioWorkletNode(ctx, 'peregrine-sound', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { spec: voice } });
+      node.onprocessorerror = () => { note('sound stopped: something went wrong in it'); if (node === mine) node = null; };
+      node.connect(ctx.destination);
+      // standing still, the starter turns the engine over first; already moving, it simply runs
+      node.port.postMessage({ volume: volume * volume, on: muted ? 0 : 1, rpm: car.rpm, events: [{ type: Math.abs(car.vx) < 1 ? 'start' : 'running' }] });
   }
   // the real recordings (sound/files/list.json): the crash's, { "slot": "crash", "as": "heavy", "file": "crash/heavy1.wav" }, and a place's, if there is one, { "slot": "forest", "file": "forest.ogg", "gain": 1 }
   async function tapes() {
@@ -57,6 +61,8 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
 
   return {
+    // another car (main.js takeCar)
+    change(s) { ears = makeHearing(s); voice = { ...voiceOf(s), seed }; rumble(); if (!node) return; node.onprocessorerror = null; node.port.postMessage({ on: 0 }); node.disconnect(); node = null; mate = null; turnOver(); tapes().then(calls); },
     wake: begin,                                                        // a first key that the menu took for itself
     step(dt) { hearStep(ears, car, state, dt); },                       // after each physics step
     frame(input, dt) {                                                  // once a picture
@@ -74,6 +80,6 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
     mute() { muted = !muted; save(); note(muted ? 'sound off' : `sound on, ${Math.round(volume * 100)}%`); },
     // the co-driver on or off (Settings, Sound)
     get coDriver() { return talk; }, set coDriver(on) { talk = !!on; if (mate) mate.hush(); if (!talk && node) node.port.postMessage({ events: [{ type: 'hush' }] }); save(); },
-    ears, get ctx() { return ctx; }, get muted() { return muted; }, get volume() { return volume; },
+    get ears() { return ears; }, get ctx() { return ctx; }, get muted() { return muted; }, get volume() { return volume; },
   };
 }

@@ -31,7 +31,7 @@ const BLOCK = SCENE.houses.block;         // m of street per block
 //   nrm  normal x, y         (2048, BC5 compressed)
 //   hao  height (lattice: cut-out), AO  (1024, BC5 compressed)
 // (texarray.js packs them and keeps them between starts.) ?housetex=1024: half the size.
-const houseTextures = async (dir, L, size, renderer, tiles) => !PAINT_LITE ? (() => { const lib = library(renderer), at = lib.take(L.map((n, i) => [`${dir}tex/${n}_albedo.webp`, `${dir}tex/${n}_normal.webp`, n === 'rooms' || n === 'fronts' ? 8 : tiles[i]])); return { lib, at, mode: 'the shelf' }; })() : packedArrays(L.map((n) => `${dir}tex/${n}_albedo.webp`), L.map((n) => `${dir}tex/${n}_normal.webp`), size || 1024, renderer, 'houses', new URLSearchParams(location.search).get('housetex') === '1024', { skip: PAINT_LITE ? [L.indexOf('rooms')] : [] });
+const houseTextures = async (dir, L, size, renderer, tiles) => !PAINT_LITE ? (() => { const lib = library(renderer), at = lib.take(L.map((n, i) => [`${dir}tex/${n}_albedo.webp`, `${dir}tex/${n}_normal.webp`, n === 'rooms' ? 12 : n === 'fronts' ? 8 : tiles[i]])); return { lib, at, mode: 'the shelf' }; })() : packedArrays(L.map((n) => `${dir}tex/${n}_albedo.webp`), L.map((n) => `${dir}tex/${n}_normal.webp`), size || 1024, renderer, 'houses', new URLSearchParams(location.search).get('housetex') === '1024', { skip: PAINT_LITE ? [L.indexOf('rooms')] : [] });
 
 // slot -> texture layer (W and R come from the house; P, D ... are the same on every house)
 function slotLayer(slot, L) {

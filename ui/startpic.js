@@ -10,3 +10,10 @@ export function keepStart(canvas) {
   } catch { /* the ready made one, then */ }
 }
 export function dropStart() { try { localStorage.removeItem(START_KEY); } catch { /* blocked */ } }
+// Over the garage while another car is put together (main.js takeCar): the picture that was there, and what is coming. It is the loading screen again, so it goes the same way
+export function carCover(canvas, title) {
+  const el = document.createElement('div'), c = document.createElement('canvas'), box = document.createElement('div'), h = document.createElement('h1'), t = document.createElement('p'); el.id = 'loading'; el.className = 'car';
+  c.width = Math.min(1600, canvas.width); c.height = Math.round(c.width * canvas.height / canvas.width) || 1; try { c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); } catch { /* a plain ground, then */ }
+  box.className = 'start'; h.textContent = title; t.className = 'go'; t.id = 'loadtext'; t.textContent = 'On its way'; box.append(h, t); el.append(c, box); document.body.append(el);
+  return { el, shown: new Promise((yes) => requestAnimationFrame(() => setTimeout(yes, 0))) };
+}

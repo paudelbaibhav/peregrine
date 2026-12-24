@@ -11,10 +11,10 @@
 import * as THREE from 'three';
 import { glowOf } from './carfx.js';
 import { SCREEN, dropShape, DROPS } from './waterdrops.js';
-import { CAR } from './car.js';
+import { CAR, onCar } from './car.js';
 import { damageU, DAMAGE_VERT, DAMAGE_PARS, DAMAGE_COLOUR, DAMAGE_ROUGH, DAMAGE_METAL, DAMAGE_COAT, CRACK_PARS, CRACK_COLOUR, CRACK_ROUGH, CRACK_NORMAL } from './damagelook.js';     // scraped, folded and cracked (damageview.js)
 
-const W = CAR.look.wheel, REAR = CAR.look.rear, PATCH = CAR.look.patch, gl = (x) => (Number.isInteger(x) ? x + '.0' : String(x));     // the car's own measures (its file in cars/)
+let W, REAR, PATCH; onCar(() => { W = CAR.look.wheel; REAR = CAR.look.rear; PATCH = CAR.look.patch; });     // the car's own measures (its file in cars/)
 
 export const LOOK = { lowAO: 0.6, patch: 0.68, spot: 0.88, sag: 0.016, bulge: 0.35, dirt: 0.9, wetDark: 0.3, wetGloss: 0.65, glow: 9,
   flake: [0.0005, 0.0035, 850, 0.30] };   // seen fully / not at all (metres a pixel), flakes a metre, tilt
@@ -61,6 +61,7 @@ export function createCarLook() {
     uDirtCol: { value: new THREE.Color(0.58, 0.5, 0.4) },
     uDrops: { value: new THREE.Vector2(0, 0) },              // water drops left on the paint: low panels, upper body
     uOutside: { value: 1 },                                  // 0 for the cabin: the same shader without the weather
+    uWheelAt: { value: new THREE.Vector3(W.x, W.r, W.z) }, uRearAt: { value: new THREE.Vector2(...REAR) },      // this car's wheels (along, up, across), and where its tail begins
     uDropShift: { value: new THREE.Vector2(0, 0) },          // how far the beads have been blown back (m): low, upper
   };
   const discs = [];
@@ -91,17 +92,17 @@ export function createCarLook() {
       if (kind === 'body') sh.vertexShader = DAMAGE_VERT.pars + sh.vertexShader;
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + flat)
         .replace('#include <project_vertex>', '#include <project_vertex>' + (kind === 'body' ? DAMAGE_VERT.main : '') + '\n vCarP = ( ' + (kind === 'body' ? 'uBodyInv' : 'uCarInv') + ' * modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-      sh.fragmentShader = 'uniform vec4 uDirt; uniform float uOutside; uniform vec3 uDirtCol; uniform vec2 uDrops, uDropShift;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + (kind === 'body' ? DAMAGE_PARS : '') + NOISE + '\n' + sh.fragmentShader;
+      sh.fragmentShader = 'uniform vec4 uDirt; uniform float uOutside; uniform vec3 uDirtCol; uniform vec2 uDrops, uDropShift; uniform vec3 uWheelAt; uniform vec2 uRearAt;\nvarying vec3 vCarP;\n' + (kind === 'disc' ? 'uniform float uGlow;\n' : '') + (kind === 'body' ? DAMAGE_PARS : '') + NOISE + '\n' + sh.fragmentShader;
       const dirt = kind === 'disc' ? '' : (kind === 'body' ? DAMAGE_COLOUR : '') + `
         ${kind === 'body' ? `diffuseColor.rgb *= mix( ${LOOK.lowAO.toFixed(2)}, 1.0, smoothstep( 0.14, 0.5, vCarP.y ) );   // less sky reaches the low panels (the baked grey gradient car artists add)` : ''}
         if ( uOutside > 0.5 ) {
           float low = 1.0 - smoothstep( 0.22, ${kind === 'tyre' ? '0.9' : '0.78'}, vCarP.y );
           float arch = 0.0;
           for ( int i = 0; i < 4; i ++ ) {
-            vec3 w = vec3( i < 2 ? ${gl(W.x)} : - ${gl(W.x)}, ${gl(W.r)}, ( i == 0 || i == 2 ) ? ${gl(W.z)} : - ${gl(W.z)} );
+            vec3 w = vec3( i < 2 ? uWheelAt.x : - uWheelAt.x, uWheelAt.y, ( i == 0 || i == 2 ) ? uWheelAt.z : - uWheelAt.z );
             arch = max( arch, 1.0 - smoothstep( 0.32, 0.75, length( vCarP.xy - w.xy ) ) );
           }
-          float rear = smoothstep( - ${gl(REAR[0])}, - ${gl(REAR[1])}, vCarP.x ) * ( 1.0 - smoothstep( 0.4, 1.1, vCarP.y ) );
+          float rear = smoothstep( - uRearAt.x, - uRearAt.y, vCarP.x ) * ( 1.0 - smoothstep( 0.4, 1.1, vCarP.y ) );
           float n = clNoise( vCarP * 7.0 ) * 0.6 + clNoise( vCarP * 23.0 ) * 0.4;
           float d = clamp( low * uDirt.x + arch * uDirt.y + rear * uDirt.z, 0.0, 1.0 );
           d = smoothstep( 0.0, 1.0, d * ( 0.55 + 0.9 * n ) ) * ${LOOK.dirt.toFixed(2)};

@@ -29,6 +29,7 @@ export function createTape({ car, state, watch, props = null }, T = TAPE) {
   t.save = save;
   // the first step after this begins with a whole state of its own: something other than the driver changed the car
   t.cut = () => { want = true; };
+  t.clear = () => { t.n = 0; t.segs.length = t.old.length = 0; seg = crash = null; want = true; };      // (another car: its drive starts here)
   function begin() {
     const p = seg && seg.path.length ? seg.path : null, jump = !seg || !p || Math.hypot(p[p.length - 7] - car.x, p[p.length - 6] - car.y) > 3 + Math.abs(car.vx) * T.path / 240 * 1.5;
     seg = { from: t.n, snap: save(), jump: want && jump, R: [], E: [], path: [] }; t.segs.push(seg); want = false;

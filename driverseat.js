@@ -41,7 +41,7 @@ export async function loadDriver({ dir, renderer, params }) {
   try {
     const at = (f) => dir + f, json = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
     const [gltf, spec, tex] = await Promise.all([openModel(new GLTFLoader(), at('driver.glb')), json(at('driver.json')), packedArrays([at('albedo.webp')], [at('normal.webp')], 2048, renderer, 'driver')]);
-    return seatDriver(gltf.scene, spec, driverMaterial(tex));
+    const seat = seatDriver(gltf.scene, spec, driverMaterial(tex)); if (seat) seat.dispose = () => { for (const t of [tex.alb, tex.nrm, tex.hao]) if (t && t.dispose) t.dispose(); }; return seat;
   } catch (e) { console.error('The driver did not load, so the seat stays empty:', e); return null; }
 }
 

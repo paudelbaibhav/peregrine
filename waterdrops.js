@@ -19,7 +19,7 @@
 // several times faster in moving air (Ranz-Marshall: 1 + 0.3 Re^0.5 Sc^1/3).
 // Plain maths (no three.js) so the bundle can check it in Node.
 
-import { CAR } from './car.js';
+import { CAR, onCar } from './car.js';
 
 export const DROPS = {
   rhoAir: 1.2, rhoWater: 1000, g: 9.81, gamma: 0.072, mu: 1.0e-3, nuAir: 1.5e-5,
@@ -107,8 +107,8 @@ const rnd = (r) => (r ? r() : Math.random());
 const splashVol = (r, big) => Math.exp(Math.log(big ? 6 : 3) + 0.9 * (rnd(r) + rnd(r) + rnd(r) - 1.5)) * 1e-9;
 
 // ---- the windscreen: its shape is the car's own (LOOK.screen in its file)
-export const SCREEN = { ...CAR.look.screen, maxDrops: 160,
-  airBase: 0.45, airTop: 1.05 };   // passing air over the glass as a share of road speed: slow at the base, fast at the roof edge
+export const SCREEN = { maxDrops: 160,
+  airBase: 0.45, airTop: 1.05 }; onCar(() => Object.assign(SCREEN, CAR.look.screen));   // passing air over the glass as a share of road speed: slow at the base, fast at the roof edge
 
 export function createScreen() { return { drops: [], merged: 0, gone: { top: 0, bottom: 0, side: 0, dry: 0 } }; }
 

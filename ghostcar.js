@@ -58,6 +58,7 @@ export function createGhostCar({ scene, track, spec, base, url, wheelRadius = sp
   const at = { x: 0, y: 0, yaw: 0, roll: 0, steer: 0, speed: 0 }, up = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), M = new THREE.Matrix4(), tilt = new THREE.Quaternion(), roll = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), c0 = new THREE.Vector3(), c1 = new THREE.Vector3();
   const mid = spec.wheelbase * (1 - spec.frontWeight) - spec.wheelbase / 2; let hint = -1;      // (the model's middle is halfway between the axles, the noted place is the centre of gravity: main.js placeModel)
   const S = {
+    dispose() { scene.remove(root); if (body) body.geometry.dispose(); solid.dispose(); glow.dispose(); },
     root, ready, at, on: true, seen: false, get mesh() { return body; },
     hide() { root.visible = false; S.seen = false; hint = -1; },
     // tape: the best lap (ghost.js) or null; t: seconds since GO; me: your car as it is drawn; eye: the camera's place

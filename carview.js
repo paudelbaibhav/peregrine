@@ -239,5 +239,7 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
     if (!inside) return;
     sinceMeters += dt; sinceMap += dt; if (sinceMeters > 0.07) { sinceMeters = 0; paintMeters(); } if (sinceMap > 0.2) { sinceMap = 0; paintCentre(); }
   }
-  return { attach, update, drawMirrors, hands, cabin, nodes, glass, get inside() { return live; } };
+  // when another car takes its place
+  function dispose() { for (const g of Object.values(glass)) { if (g.rt) g.rt.dispose(); if (g.pic) g.pic.dispose(); } for (const s of Object.values(screens)) if (s && s.t) s.t.dispose(); if (back) back.rt.dispose(); }
+  return { attach, update, dispose, drawMirrors, hands, cabin, nodes, glass, get inside() { return live; } };
 }

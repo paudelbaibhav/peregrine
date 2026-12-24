@@ -43,7 +43,7 @@ export function createGarage(now, setups) {
       const row = (label, list, x, by) => (list.length > 1 ? [{ label, value: () => x.title, change: by, note: x.line }] : []);
       return [...row('Car', cars, this.car, (by) => { pick.car = turn(cars, pick.car, by); if (!tunes().some((t) => t.id === pick.setup)) pick.setup = 'stock'; }),
         ...row('Setup', tunes(), this.setup, (by) => { pick.setup = turn(tunes(), pick.setup, by); }), ...row('World', worlds, this.world, (by) => { pick.world = turn(worlds, pick.world, by); }),
-        { label: this.changed ? 'Load it' : label, go: drive, now: true, big: true, note: this.changed ? 'The game loads again with your choice, and you drive on from here' : note }];
+        { label: this.changed ? 'Load it' : label, go: drive, now: true, big: true, note: this.changed ? (pick.world === now.world ? 'It comes to where you stand, and you drive on from there' : 'The game loads again with your choice') : note }];
     },
   };
 }

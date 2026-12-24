@@ -5,11 +5,11 @@
 //
 // First half: plain maths, tested in Node (test/carlive.mjs). Second half: the drawing.
 
-import { CAR } from './car.js';
+import { CAR, onCar } from './car.js';
 // the car's own numbers over the general ones, group by group
-const own = CAR.look || {}, over = (a, b = {}) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? over(a[k] || {}, b[k]) : b[k]; return o; };
+let own; const over = (a, b = {}) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? over(a[k] || {}, b[k]) : b[k]; return o; };
 
-export const PARTS = over({
+export let PARTS; onCar(() => { own = CAR.look || {}; PARTS = over({
   // the model's frame: x forward, y up, z to the right (metres). The turning points come with the model's own nodes.
   // The car's: wheelAxis, dialAxis (out of the steering wheel and out of the meters, towards the driver), dials and small (as drawn on its faces), wipers, window, tank
   ratio: 9, fastest: 10,                 // turns of the wheel you see to one of the road wheels, and its top speed (rad/s). The real
@@ -21,7 +21,7 @@ export const PARTS = over({
   paddles: false,                        // true: gears are changed by paddles behind the wheel, so the hands stay on it, and there is no clutch pedal or lever
   stalks: { signal: 7, wiper: 5, beam: 5, washer: 6 },       // degrees the stalks move
   window: { time: 3.4 },                 // s for the whole way (drop, m: the car's)
-}, own.cabin);
+}, own.cabin); });
 
 // ---------------------------------------------------------------- the gear lever: 1 3 5 in front, 2 4 6 R behind, neutral between
 // lane: -1 (1-2), 0 (3-4), 1 (5-6), 2 (R); fore: 1 front, -1 back, 0 neutral
@@ -129,24 +129,24 @@ export function seated(p, seat = own.seat) {
 export const needleAngle = (v, top, D = PARTS.dials) => (D.from - D.sweep * Math.max(0, Math.min(1, v / top)) - 90) * DEG;     // from straight up, against the clock
 
 // where a mirror looks, from the driver's eye: the way the light comes back (unit vectors, the model's frame)
-export const MIRRORS = over({
+export let MIRRORS; onCar(() => { MIRRORS = over({
   C: { look: [-1, -0.035, -0.012], fov: 34, size: [640, 160] },
   L: { look: [-1, -0.045, -0.13], fov: 26, size: [320, 192] },
   R: { look: [-1, -0.045, 0.13], fov: 26, size: [320, 192] },
-}, own.mirrors);
+}, own.mirrors); });
 
 // ---------------------------------------------------------------- the car's lamps as light on the world (carlamps.js puts it in the shaders)
 // the lamps' places (metres, the model's frame: x forward, y up, z right) and strengths (three.js light units at 1 m; the sun is 18). Real lamps are
 // some twenty times weaker against the sun: here they are set so that the beam still shows in the jungle's shade, where a camera would open up
 // The car's: where they are (at), behind: nothing nearer than this x gets the red (it would be the car itself), ahead and wide: the amber in front only shows
 // outside them, box: the cabin the roof's lamp lights [half its width, floor, roof, its middle, half its length]
-export const LAMPS = over({
+export let LAMPS; onCar(() => { LAMPS = over({
   head: { low: 2800, high: 7000, fog: 600, reach: 170 },
   rear: { tail: 0.28, brake: 2.4, reverse: 4.0, turn: 2.6, reach: 14 },
   front: {},
   dome: { give: 1.5 },
   red: [1, 0.045, 0.02], amber: [1, 0.38, 0.03], white: [1, 0.96, 0.88],
-}, own.lamps);
+}, own.lamps); });
 // what is lit now, from the cabin's lamps (carlive.js, each 0..1): the numbers the shader gets
 export function lampLight(l) {
   const H = LAMPS.head, R = LAMPS.rear, z = (v) => (v > 0.02 ? v : 0);
