@@ -79,8 +79,10 @@ class Body:
     def lower(s, P):
         x, z = P[:, 0], P[:, 2]; r = s.D.get('round', (.045, .055, .030)); f = smax(s.side(P), s.top(P), r[0]); f = smax(f, s.front(P), r[1]); f = smax(f, s.rear(P), r[2]); u = s.D.get('under', (.128, .13)); return smax(f, u[0] + u[1] * S((-s.AX - .31 - x) / .55) - z, .025)
     def win_at(s, x, z): h = z - s.D.get('waist', .85); k = s.D.get('lean', (.50, .95)); return s.WIN_Y(x) - k[0] * h - k[1] * h * np.maximum(h, 0)
+    def roofline(s, x):          # ahead of its last point the roof goes on down its own slope: held level there, it met the windscreen with a small crease, a step in the pillar's edge seen from the seat
+        x0 = s.D['roof'][0][0]; z0, z1 = float(s.ROOF(V([x0]))[0]), float(s.ROOF(V([x0 - .02]))[0]); return s.ROOF(np.minimum(x, x0)) + (z0 - z1) / .02 * np.maximum(x - x0, 0)
     def cabin(s, P):
-        D = s.D; x, y, z = P[:, 0], P[:, 1], P[:, 2]; a = np.sqrt(y * y + 1e-6); b = s.belt(x) - .04 - z; w = s.win_at(x, z) - .8 * (b + np.sqrt(b * b + .012 ** 2)); f = (a - w) * .72; r = z - (s.ROOF(np.minimum(x, D['roof'][0][0])) - D.get('roof_round', .040) * (a / .52) ** 2.4)
+        D = s.D; x, y, z = P[:, 0], P[:, 1], P[:, 2]; a = np.sqrt(y * y + 1e-6); b = s.belt(x) - .04 - z; w = s.win_at(x, z) - .8 * (b + np.sqrt(b * b + .012 ** 2)); f = (a - w) * .72; r = z - (s.roofline(x) - D.get('roof_round', .040) * (a / .52) ** 2.4)
         x0, z0, m, c = D['screen']; ws = (x - (x0 - (z - z0) * m - c * (a / .7) ** 2.2)) / np.sqrt(1 + m * m); q = D.get('cab_round', (.070, .030)); f = smax(f, r, q[0]); f = smax(f, ws, q[1])          # the windscreen: x at height z, how far back per metre up, how much it wraps
         if 'hatch' in D: x1, z1, m1, c1, r1 = D['hatch']; f = smax(f, ((x1 + (z - z1) * m1 + c1 * (a / .6) ** 2.2) - x) / np.sqrt(1 + m1 * m1), r1)                                   # a cut-off back: x at height z, how far forward per metre up
         lo, xb = D.get('cab_from', (.74, s.tx + .10)); return np.maximum(np.maximum(f, lo - z), xb - x)

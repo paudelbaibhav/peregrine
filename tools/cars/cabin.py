@@ -316,11 +316,12 @@ def linings(book, C):
     # the front pillars' trims: from the edge of the windscreen to the edge of the side window, all the way down to the dash
     rows, cross = [], []
     for x in np.linspace(*C.pillar, 26):
-        z0 = min(.80, O.on_top(x, 0)[0][2] - .10); a = np.radians(np.linspace(4, 104, 201)); p, n = on(lambda P: -B.skin(P), np.tile([x, 0, z0], (len(a), 1)), np.stack([0 * a, np.sin(a), np.cos(a)], 1), 1.2, 160); s = np.flatnonzero(B.windscreen(p) <= 0)
+        z0 = min(.80, O.on_top(x, 0)[0][2] - .10); a = np.radians(np.linspace(4, 104, 201)); p, n = on(lambda P: -B.skin(P), np.tile([x, 0, z0], (len(a), 1)), np.stack([0 * a, np.sin(a), np.cos(a)], 1), 1.2, 160); s = np.flatnonzero(B.windscreen(p) <= -.012)
         if len(p) < 195 or not len(s): continue
         lo = s.max(); arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; w_ = np.flatnonzero((B.panes(p) < .002) & (np.arange(len(p)) >= lo)); cross.append((x, p, n, lo, arc, int(w_[0]) if len(w_) else None))          # where the side window's glass begins: the trim never stands out over it, and in a slim pillar it leans on the windscreen's black edge
-    wide = [arc[w_] - arc[lo] for x, p, n, lo, arc, w_ in cross if w_ is not None]; whole = bool(wide) and np.median(wide) < .100; x_w = max([q[0] for q in cross if q[5] is not None] + [-9]); last = [arc[w_] - arc[lo] for x, p, n, lo, arc, w_ in cross if x == x_w]          # the trim covers the whole pillar, from glass to glass; only a very broad one keeps the lining beside it
+    wide = [arc[w_] - arc[lo] for x, p, n, lo, arc, w_ in cross if w_ is not None]; whole = bool(wide) and np.median(wide) < .112; x_w = max([q[0] for q in cross if q[5] is not None] + [-9]); last = [arc[w_] - arc[lo] for x, p, n, lo, arc, w_ in cross if x == x_w]          # the trim covers the whole pillar, from glass to glass; only a very broad one keeps the lining beside it
     for x, p, n, lo, arc, w_ in cross:
+        if x > x_w + .072 and x_w > -9: continue          # it ends where the dash begins: further ahead, along the foot of the glass, it was cut to scraps
         w = C.pillar_w if not whole else 9 if w_ is not None else last[0] + (C.pillar_w - last[0]) * S((x - x_w) / .12); hi = min(lo + int(np.searchsorted(arc[lo:] - arc[lo], w)), len(p) - 1, len(p) - 1 if w_ is None else w_); lo = min(lo, int(np.searchsorted(arc, arc[hi] - .040)))
         if hi - lo < 2: continue
         A_, Z, d = p[lo], p[hi], n[(lo + hi) // 2]; d = d if d[1] < 0 else -d; ridge = p[(lo + hi) // 2]; rows.append([A_ + d * .003, A_ * .75 + ridge * .25 + d * .020, ridge + d * .030, Z * .75 + ridge * .25 + d * .020, Z + d * .003])
