@@ -219,6 +219,9 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
+- **Dec 24, the first missions and money** (`claude/first-missions-7nncpn`, [MISSIONS_NOTES](../MISSIONS_NOTES.md)). Reuse: a mission is a line in `missions/<world>.js`; `TABS` in `ui/bigmap.js` for another list on the map; `tint` in `ghostcar.js` for anything of light
+  on the road; `tools/missions/times.mjs` sets times from made-up beginners in all 21 cars. Lessons: what changes often stays out of `worlds/`, or the baked land has to be made again; a page that opens by itself must ignore the keys still held from driving; light that glows
+  in the shade is pale in the sun, so look at it at noon in the real game. Cost: one to three draws, no picture, no shader. Not driven yet.
 - **Dec 24, the first house** (`claude/first-house-m9didh`; `homestead.js` its measures and ground, `homemesh.js` what is seen, `home.js` base and garage door). Reuse: `track.home` for ground off the road that cars drive on, `standAt()`, `edges/shape_home.mjs` to
   shape the hill under something built. Lessons: play the real game in a real browser, not only `?view=`: that alone showed that the engine's squares painted every house wrong on Low and Lite (brick on the wood, grey on the brick; `attribute()` in
   `engine/squares.js` now), and that a menu opened in the middle of a frame must end that frame. Cost on Medium: about 40,000 triangles near, 2,600 far, no picture, no shader, 10 MB more before you drive (the yard asks for sharp stone and plaster at once). Not driven yet.

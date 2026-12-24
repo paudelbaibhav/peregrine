@@ -644,3 +644,13 @@ model that is really in the game, triangle by triangle, for every car in the lis
 ## Loading (Dec 23, index.html, serve.py, test/loading.mjs)
 603. **A file that doesn't arrive**: the page loads again by itself, three times at most, then says what to do; an error in the game is said at once; no endless loop, also with the page's storage blocked or the server gone
 604. **Another project's service worker on the same address** is taken off once, before `main.js` is asked for; nothing else of it is touched
+
+## Missions and money (Dec 24, missions.js, test/missions.mjs)
+611. **Every gold box lies where a car can stand**, on the road's own height, no corner in a wall, no prop or tree in it
+612. **From class to class** less time, more pay, a smaller space; every class has cars, and every car fits every space
+613. **A box asks once**, when a car comes into it and stands: not in passing, not one that was put there, not again before it has been outside
+614. **Every mission to its end, in every class, easy and real**: held for 3, 2, 1, paid by its time, nothing when it is too late, nothing for driving through the last box
+615. **Turning round and crossing the line again is no lap**; parked means all four corners inside, either way round
+616. **The wallet** adds up, keeps the best, is there for the next page; two pages open at once lose nothing; one that can't be read is empty, and a browser that keeps nothing still plays
+617. **The words and the map** say what the numbers say
+618. **On the whole game** (`tools/measure/missions.mjs`): the page, every kind driven to its pay, Start again, stopped, too late, the map's lists by key and click, another car for it, time laps untouched

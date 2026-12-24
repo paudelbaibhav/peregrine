@@ -6,7 +6,7 @@ import { locate, groundAt } from './track.js';
 import { light, uniforms } from './ghostcar.js';
 import { CLASSES, endOf, onMission } from './missions.js';
 
-export const BOX = { high: 1.5, line: 0.22, lift: 0.05, step: 1, far: 420, fade: 120, clear: 9, least: 0.35, gold: [1.25, 0.62, 0.08], green: [0.16, 1.1, 0.35] };      // m; least: how much of it still shows while the car stands in it
+export const BOX = { high: 1.7, line: 0.3, lift: 0.05, step: 1, far: 420, fade: 120, clear: 9, least: 0.35, gold: [1.15, 0.42, 0.015], green: [0.16, 1.1, 0.35] };      // m; least: how much of it still shows while the car stands in it
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // b: { x, y, yaw, long, wide }; groundZ(x, y): m, in the scene
 export function boxShape(b, groundZ, { high = BOX.high } = {}) {
