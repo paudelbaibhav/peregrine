@@ -284,6 +284,9 @@ def snug(m, by=lambda P: np.where(P[:, 0] < -.60, .025, .014)):
     q = P[T]; T = T[np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) > 1e-9]; m = thin(shade(P, T, 60), .0005); q = m.P[m.T]; w = V([(1, 1, 1), (3, 0, 0), (0, 3, 0), (0, 0, 3), (1.5, 1.5, 0), (0, 1.5, 1.5), (1.5, 0, 1.5)]) / 3; return m.pick((B.skin(np.einsum('wk,tkc->twc', w, q).reshape(-1, 3)).reshape(-1, 7) < -.002).all(1))
 
 
+def facing(m, d):
+    """The piece with its outside towards d, by its area. (By its points, a sheet with many small folded corners once turned its back on the driver and let the daylight in.)"""
+    q = m.P[m.T]; return m if (np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]) @ V(d, float)).sum() > 0 else Mesh(m.P, m.T[:, ::-1], N=-m.N)
 def cowl_(P): return B.cowl(P) if hasattr(B, 'cowl') else 0 * P[:, 0] + 9
 def linings(book, C):
     """Roof lining, pillars, the wall behind the seats, floor: the skin again, a hand's thickness further in."""
@@ -315,9 +318,9 @@ def linings(book, C):
         if hi - lo < 2: continue
         A_, Z, d = p[lo], p[hi], n[(lo + hi) // 2]; d = d if d[1] < 0 else -d; ridge = p[(lo + hi) // 2]; rows.append([A_ + d * .003, A_ * .75 + ridge * .25 + d * .020, ridge + d * .030, Z * .75 + ridge * .25 + d * .020, Z + d * .003])
     from scipy.interpolate import UnivariateSpline
-    R = V(rows); R = R[np.argsort(R[:, 2, 0])]; R = R[np.r_[True, np.diff(R[:, 2, 0]) > 1e-4]]; sm = lambda v: UnivariateSpline(R[:, 2, 0], v, k=3, s=len(R) * .0075 ** 2); xs = np.linspace(R[:, 2, 0].max(), R[:, 2, 0].min(), 26); R = np.stack([np.stack([sm(R[:, j, k])(xs) for k in range(3)], 1) for j in range(R.shape[1])], 1); q = R.shape[1]; T = [t for i in range(len(R) - 1) for j in range(q - 1) for t in ((i * q + j, i * q + j + 1, (i + 1) * q + j + 1), (i * q + j, (i + 1) * q + j + 1, (i + 1) * q + j))]; pil = flip_to(shade(R.reshape(-1, 3), V(T), 75), V([-.2, -1.0, -.3])); pil = snug(pil, lambda P: np.where(cowl_(P) < .020, .026, .006)); book.add('Cabin_RoofLining', both(pil), 'Sabre_Headliner')
+    R = V(rows); R = R[np.argsort(R[:, 2, 0])]; R = R[np.r_[True, np.diff(R[:, 2, 0]) > 1e-4]]; sm = lambda v: UnivariateSpline(R[:, 2, 0], v, k=3, s=len(R) * .0060 ** 2); xs = np.linspace(R[:, 2, 0].max(), R[:, 2, 0].min(), 26); R = np.stack([np.stack([sm(R[:, j, k])(xs) for k in range(3)], 1) for j in range(R.shape[1])], 1); q = R.shape[1]; T = [t for i in range(len(R) - 1) for j in range(q - 1) for t in ((i * q + j, i * q + j + 1, (i + 1) * q + j + 1), (i * q + j, (i + 1) * q + j + 1, (i + 1) * q + j))]; pil = flip_to(shade(R.reshape(-1, 3), V(T), 75), V([-.2, -1.0, -.3])); pil = snug(pil, lambda P: np.where(cowl_(P) < .020, .026, .006)); book.add('Cabin_RoofLining', both(pil), 'Sabre_Headliner')
     # behind a pillar's cover the lining stops: in a slim pillar its edge stood out past the cover as a black spike with light beside it
-    u_ = m.pick(up); d_ = m.pick(~up); under_ = lambda P: np.maximum(xs.min() + .004 - .062 * S(1 - B.panes(out(P)) / .045) - P[:, 0], B.windscreen(out(P)) - C.pillar_w + .012); u_.fix = np.zeros(len(u_.P), bool); cut(u_, under_, F, 0, snap=.05, where=lambda q: np.abs(under_(q)) < .1); u_ = u_.pick(under_(u_.P[u_.T].mean(1)) > 0)
+    u_ = m.pick(up); d_ = m.pick(~up); under_ = lambda P: np.maximum(xs.min() + .004 - .062 * S(1 - B.panes(out(P)) / .045) - P[:, 0], B.windscreen(out(P)) - C.pillar_w + .040); u_.fix = np.zeros(len(u_.P), bool); cut(u_, under_, F, 0, snap=.05, where=lambda q: np.abs(under_(q)) < .1); u_ = u_.pick(under_(u_.P[u_.T].mean(1)) > 0)
     m = join([u_, d_]); book.more('Cabin_RoofLining', both(u_), 'Sabre_Headliner'); book.add('Cabin_DoorCards', both(d_), 'Sabre_CabinPlastic')
     e = hem(m.pick(np.ones(len(m.T), bool)), [(0, -.010, .5), (0, -(C.inner - .005), 1)], lambda p: ((B.panes(out(p)) < .02) | (B.windscreen(out(p)) < .02) | (B.backglass(out(p)) < .02)) & ~((p[:, 0] > .55) & (p[:, 2] < .95)) & (p[:, 1] > 2e-3)); tuck(e); book.more('Cabin_RoofLining', both(e), 'Sabre_Void')          # (a rubber lip: sun along so narrow an edge falls in crumbs on the shadow map, so the edge is black, like the seal of a real one)
     # the wall behind the seats and the shelf under the back window

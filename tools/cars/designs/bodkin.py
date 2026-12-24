@@ -22,6 +22,6 @@ D = car(wb=2.300, track=(1.457, 1.507), half=.8635, height=1.163, tyres=T, sketc
     wing=[dict(kind='wing', x=-1.690, z=1.010, half=.70, chord=.20, tilt=8, stands=(.36,), ends=.06, mat='Sabre_BlackPlastic', rake=.03)], scoops=[dict(at=(-.40, 0, 1.140), half=(.16, .110, .038), slope=.27, on='Car_Body', name='Sabre_RoofScoop')],
     mirror=dict(at=(.500, .900, .935), foot=(.590, .715, .845), half=(.092, .052), long=.095), wheels=wheels('ten', T, (154, 141), col='#c9cbcf', metal=.85, caliper='#1a1a1c', dish_=.018),
     paint=dict(col='#12a8a4', rough=.24, metal=.25, jamb='#073b3a'), badge=('BODKIN', 'S'), tyre_text='195/50 R16 84W',
-    views=dict(hood=13),          # how far the bonnet's camera looks down
+    views=dict(hood=9.5),          # how far the bonnet's camera looks down
     cabin=dict(at=(.085, -.238, .030), tilt=13, lever=True, knob=dict(kind='ball', mat='Sabre_Satin', round_frame=True), dash='roll', meters='pair', wheel='three', screen=(.088, -.02), scale=dict(rpm=(10, 1, 5, 8.5), speed=(300, 30, 3, None)), hot='#ff7a1e', wall=-.600, wall_lean=.06, shelf_to=-.70, inner=.026, vents=[(.560, .742, .030, None, 0), (-.200, .742, .030, None, 0), (-.520, .742, .030, None, 0)], shell='Sabre_Paint', apron=.52,
         colours=dict(accent='#0f9b97', stitch='#d8dadd', leather='#1b1b1d', suede='#26272a', lining='#232427', carpet='#141416')))
