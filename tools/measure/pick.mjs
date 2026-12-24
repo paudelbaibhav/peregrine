@@ -1,4 +1,4 @@
-// Every car as the player gets it: picked in Esc, Change car with the keys, the game loads again, and it stands on the road and drives off. On the whole of main.js, a few seconds a car.
+// Every car as the player gets it: picked in Esc, Change car with the keys, it stands in the garage to be looked at, comes in where you stand without the game loading again, and drives off; and so it does from a fresh start. On the whole of main.js, a few seconds a car.
 //   node tools/measure/pick.mjs [car ...]
 import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { setup } from './env.mjs'; import { CARS } from '../../cars/index.js';
 const one = process.argv[2] === '--one' ? process.argv[3] : null, ids = process.argv.slice(2).filter((a) => a !== '--one'), G = globalThis, say = console.log.bind(console);
@@ -16,7 +16,8 @@ run(12);
 if (fresh) {
   const from = g.CAR.id; tap('Escape'); ok(goTo('Change car'), 'no Change car in the menu'); tap('Enter'); ok(M.page === 'garage', `it opened ${M.page}`); while (at() !== 'Car') tap('ArrowUp'); let n = 0; const title = () => (/<h2>([^<]*)</.exec(el.innerHTML) || [])[1]; while (title() !== car.title && n++ < 40) tap('ArrowRight');
   ok(title() === car.title, `not found in ${n} steps from ${from}`); const card = /class="slot at"><svg[^]*?<path class="body" d="M/.test(el.innerHTML); ok(card, 'its card has no outline');
-  if (car.id !== from) { goTo('Load it'); tap('Enter'); ok(reloads === 1, 'the game did not load again'); }
+  if (car.id !== from) { const until = async (f) => { for (let i = 0; i < 4000 && !f(); i++) { run(1); await new Promise((r) => later(r, 2)); } return !!f(); }; ok(await until(() => g.standing && g.standing.id === car.id), 'it never stood in the garage'); ok((el.innerHTML.match(/<u style/g) || []).length === 4, 'no figures beside it');
+    goTo('Drive it'); tap('Enter'); ok(await until(() => g.CAR.id === car.id && g.ready), 'it did not come in where you stand'); ok(!reloads, 'the game loaded again'); }
   const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--one', one, '--again', JSON.stringify(kept)], { encoding: 'utf8' }); say(r.stdout.split('\n').filter((l) => /^(PASS|FAIL)/.test(l)).join('\n') || r.stderr); process.exit(r.status);
 }
 const c = g.car, kmh = () => Math.hypot(c.vx, c.vy) * 3.6, drive = (easy) => { g.settings.set('easy', easy); run(3); key('keydown', 'KeyW'); run(240); key('keyup', 'KeyW'); const v = kmh(); key('keydown', 'KeyS'); run(200); key('keyup', 'KeyS'); return v; };

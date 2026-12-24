@@ -26,7 +26,8 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 | `claude/ghost-and-runs-3z7r3s` | **The newest, to build on (Dec 23): Simulation with everything.** Version 1, the light level, only driving keys, the start screens and the garage, the ghost, Start again, City, River and Mountain with medals, the co-driver and the replay (section 7). **A candidate:** Susheel drives it first and says whether it is locked |
 | `claude/game-mode-kwcfje` | The row above and **Race**: Career, Free play, driven like a driving game ([RACE_NOTES](../RACE_NOTES.md)). Simulation in it is the same to the last bit. Susheel drives it to judge how the car handles |
 | `claude/open-world-lo0t1q` | **The first open world (Dec 24)**, on top of the row above (`4bd01ac`): it opens on the road, no start screens, no choice between Simulation and Race; the big map (M) with the time laps on it ([MAP_NOTES](../MAP_NOTES.md)). Joined into the row below |
-| `claude/world-engine-zbo8w8` | **The engine (Dec 24)**, on top of the row below (`27e85c6`): the same game, loaded in pieces and drawn with less ([ENGINE](ENGINE.md)): **the one branch with everything; build on this one**. After a change to a world: `node tools/bake/bake.mjs` |
+| `claude/world-engine-zbo8w8` | **The engine (Dec 24)**, on top of the row below (`27e85c6`): the same game, loaded in pieces and drawn with less ([ENGINE](ENGINE.md)): joined into the row below. After a change to a world: `node tools/bake/bake.mjs` |
+| `claude/garage-preview-and-base-72cy5d` | **The garage shows every car before you pick it, and Back to base (Dec 24)**, on top of the row above (`305616a`): **the one branch with everything; build on this one** |
 | `claude/eleven-cars-4xxg2m` | **Twenty new cars** ([CARS.md](CARS.md)), on top of the open world and easy driving: joined into the row above. All of them are finished and picked at Esc, Change car, beside the Sabre; only the chosen one is loaded. What every car must pass: [CAR_CHECKLIST.md](CAR_CHECKLIST.md), by machine `node test/cars.mjs` |
 | `claude/simulation-mode-1ib82v` | After version 1: the light level, only driving keys, the start screens and the garage. Joined into the row above |
 | `claude/codriver-and-replay-uavxdv` | From that: the co-driver's voice and the replay. Joined into the first of these |
@@ -57,6 +58,7 @@ git switch claude/project-thread-mqncxt
 ```
 - **Tests and measuring:** Node 22 and Python 3 with Pillow. Nothing else. 16 GB of memory; run one heavy tool at a time.
 - **Real pictures without a graphics card:** `mkdir ../glenv && cd ../glenv && npm i gl@9.0.0-rc.10 @napi-rs/canvas`, and `xvfb`. Then `GLENV=<that folder>` as in `docs/recipe/PASSES.md`. About 5 seconds a frame.
+- **The real game in a real browser, without a graphics card** (first done Dec 24; menus and all, 1 to 3 seconds a frame): `mkdir ../web && cd ../web && npm i @sparticuz/chromium puppeteer-core`, `python serve.py`, then `WEB=<that folder> node tools/ui/shots.mjs lite out sabre 1280 720 own,talwar`.
 - **Making new land, trees, houses, a driver:** `python3 -m pip install bpy==5.3.1 numpy scipy pillow meshoptimizer opencv-python-headless tifffile imagecodecs`. Ask Susheel before installing anything on their own computer.
 - **Pictures and height files from Poly Haven, Copernicus and the like** may refuse a cloud machine. Then give Susheel one short list with exact names to download; the raw sets already there are in `4k/` (`git sparse-checkout add 4k`).
 
@@ -173,6 +175,11 @@ Lite: at most 1.98 M triangles and 429 draws. High: 102 shaders, 15 pictures at 
 
 **One open world, on `claude/open-world-lo0t1q` (Dec 24).** The player's wish: "when I open the game, it's not like simulations, race", "open world and time lapse race mode ... and a great map", "I don't need a garage or a house right away". The start screens, the cards and `ui/modes.js` are gone; free driving is the game, a time lap is picked on the map and ends in free driving. Car and setup: Esc, Change car; the game loads again and goes on where the car stood. Physics, handling, the picture of the world and kept best laps are untouched.
 **Open:** no real browser has shown it; the map was judged in pictures made from its own drawing calls. Next on it, when asked for: missions as further `KINDS` in `ui/bigmap.js`, with a filter; none is built.
+
+**The garage's preview and the base, on `claude/garage-preview-and-base-72cy5d` (Dec 24).** "When I try to change the car, it loaded the whole game and then I cannot even preview the car at the garage"; "I want to go back reset on a spawn point because if we make a house ... we need a respawn to my base".
+- Esc, Change car: the arrows, or a click on a card, bring that car onto the ring with its own model, paint, lamps and numbers. Your own car stays yours until Drive it. `ui/guest.js` says which car comes and goes (one beside yours, fetched only when you rest on it); `guest` in `main.js` puts it together with the game's own paints, without crash, driver or shell. `node tools/measure/garage.mjs lite all` holds it to that.
+- Esc, Back to base: from anywhere to where the game opens. **The place stands in `home.js` and nowhere else**: the house takes it over there.
+- In a small window the cards lay over the button that picks the car; they now keep to the right of it.
 
 **Never settled:** the pond is hard to see from the climb; the car once went black at the city's end (a likely cause is guarded, never confirmed).
 

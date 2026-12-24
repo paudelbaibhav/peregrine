@@ -997,7 +997,7 @@ const runRow = (r, i) => { const best = r.id === run.id ? laps.best : book.best(
 await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, credits: $('credits').innerHTML, hot: bigMap ? { KeyM: 'map' } : {},
   titles: { pause: 'Paused', replays: 'Replay', settings: 'Settings', gameplay: 'Gameplay', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
   looks: { garage: (rows, at, foot, pad) => { const f = figuresOf(garage.pick.setup);
-    return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg` : '', foot: foot(garage.cars.length > 1 ? { more: `<b>${pad ? 'Cross' : '← →'}</b> next car` } : {}), ring: guest.failed ? 'This car could not be shown' : guest.coming ? 'On its way' : '' }); },
+    return garageHtml(garage, rows, at, { bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg` : '', foot: foot(garage.cars.length > 1 ? { more: `<b>${pad ? 'D-pad' : '← →'}</b> next car` } : {}), ring: guest.failed ? 'This car could not be shown' : guest.coming ? 'On its way' : '' }); },
     map: (rows, at, foot, pad) => { bigMap.pick(at); return mapHtml(rows, at, { where: WORLD.place.name, foot: foot({ back: true, pick: rows[at] && rows[at].place ? 'start' : 'choose', more: pad ? '<b>Right stick, triggers</b> look round, zoom' : '<b>Wheel, drag</b> zoom, look round' }) }); } },
   pages: {
     pause: () => [
