@@ -84,7 +84,7 @@ export function createLibrary(renderer, { layers = SHELF.layers, sharp = SHARP ?
     return { half: d.half ? fit((await job({ rgba: two(2), size: 1024, format: 'bc5' })).mips) : null, mips: (await job({ rgba: px, size: 1024, format: d.format })).mips, exact: true };
   }
   async function first(p, tiny = SHARP) {      // at 1024, now; tiny: from the smallest copy
-    const inW = inWorkers(), K = can && inW ? await keysOf(p) : {};
+    const inW = inWorkers(), K = can && inW ? await keysOf(p) : {}; tiny &&= can && inW;      // (without squeezing or workers nothing better comes later: at 1024 at once)
     const J = (kind) => { const n = kind === 'nrm', d = { url: abs(n ? p.nrm : p.alb), small: abs((tiny && (n ? p.tNrm : p.tAlb)) || (n ? p.sNrm : p.sAlb)), tiny: tiny && !!(n ? p.tNrm : p.tAlb), size: 1024, haoSize: HAO, format: n ? 'bc5' : 'bc3', half: n };
       return !inW ? here(d) : !can ? job({ ...d, what: 'plain' }) : SHARP ? job({ ...d, what: 'first', key: n ? K.hn : K.ha, smallKey: n ? K.sn : K.sa }) : job({ ...d, url: d.small, key: n ? K.sn : K.sa }); };
     const [a, n] = await Promise.all([J('alb'), J('nrm')]); place(p, a, 'alb'); place(p, n, 'nrm'); p.exact = !sharp || !!(a.exact && n.exact); p.rough = !!(a.rough || n.rough); st.first++;
