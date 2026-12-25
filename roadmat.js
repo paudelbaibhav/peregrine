@@ -175,6 +175,8 @@ ${COMMON}${SHELF_READ}`)
   float dash = pgBand(d, 0.0, 0.15) * smoothstep(0.40, 0.38, fract(s / 8.0)) * smoothstep(0.0, 0.02, fract(s / 8.0));   // 3 m dash, 5 m gap
   float paint = clamp(edgeL + dash, 0.0, 1.0) * w.x * wear;
   vec3 yellow = vec3(0.62, 0.38, 0.03) * rdLook.y;
+  #define RD_LOOSE_A pgShelf(0, vec2(d, s) / rdTile[10], rdAt[10], 10.0, k)
+  #define RD_LOOSE_N (pgShelf(1, vec2(d, s) / rdTile[10], rdAt[10], 10.0, k).rg * 2.0 - 1.0)
   ${NET_PAINT}  alb = mix(alb, yellow, paint); rough = mix(rough, 0.62, paint); nt.xy *= 1.0 - paint * 0.8;
   // gravel: two flattened ruts, darker and smoother
   float rut = (pgBand(d, 0.8, 0.7) + pgBand(d, -0.8, 0.7)) * w.w * onRoad;   // where ride.js has them

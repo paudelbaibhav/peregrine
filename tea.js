@@ -72,13 +72,16 @@ attribute vec4 teA, teB; varying vec3 vTeUv; varying vec3 vTeT, vTeW; varying fl
       .replace('#include <begin_vertex>', `
   float teUp = position.y * teTall * (1.0 + 0.34 * teL + 0.16 * teL2); vec2 teG = teA.xy + teD * position.x * teB.x + teS * position.z * teW * (1.0 + 0.3 * teL2);
   vec3 transformed = vec3(teG.x, teA.z + teB.y * position.x * teB.x + teB.z * position.z * teW + teUp - 0.05, -teG.y);
-  vTeUv = vec3(position.x * teB.x + teA.x * 0.31, position.z * teW + (position.z < 0.0 ? -1.0 : 1.0) * (1.0 - position.y) * 0.6, position.y); vTeT = vec3(teD.x, 0.0, -teD.y); vTeW = vec3(teG, 0.0); vTeOut = length(transformed.xz - cameraPosition.xz);`);
+  float teEnd = max(0.0, abs(position.x) - 0.42) / 0.15; teEnd *= 1.0 - min(1.0, abs(position.z) * 0.6); vTeUv = vec3(position.x * teB.x + sign(position.x) * teEnd * 0.55 + teA.x * 0.31, position.z * teW + (position.z < 0.0 ? -1.0 : 1.0) * (1.0 - position.y) * 0.6, position.y); vTeT = vec3(teD.x, 0.0, -teD.y); vTeW = vec3(teG, smoothstep(0.30, 0.50, abs(position.x))); vTeOut = length(transformed.xz - cameraPosition.xz);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vTeUv; varying vec3 vTeT, vTeW; varying float vTeOut; uniform vec2 teReach; uniform sampler2D teMap, teNrm; float teTop;${NOISE}`)
       .replace('#include <map_fragment>', `
   if (vTeOut > mix(teReach.x, teReach.y, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))))) discard;
-  vec2 teUv = vTeUv.xy / 0.8; teTop = smoothstep(0.35, 0.95, vTeUv.z); vec3 teC = texture2D(teMap, teUv).rgb; vec3 teT = teTone(vTeW.xy);
-  diffuseColor.rgb = teC * teT * mix(vec3(0.50, 0.58, 0.72), vec3(1.0), teTop) * mix(0.16, 1.0, smoothstep(0.0, 0.8, vTeUv.z));`)
+  // the outline is leaves, not a line: where the bush turns away from the eye only the bright leaves of the picture stay; and near the ground it opens on its bare stems
+  vec2 teUv = vTeUv.xy / 0.8; vec4 teL = texture2D(teMap, teUv); float teLum = dot(teL.rgb, vec3(0.3, 0.6, 0.1)), teRim = abs(dot(normalize(vNormal), normalize(vViewPosition))), teClose = 1.0 - smoothstep(18.0, 40.0, vTeOut), teHole = teNoise(vTeUv.xy * vec2(9.0, 7.0)) * 0.6 + teNoise(vTeUv.xy * 23.0) * 0.4;
+  if (teClose > 0.0 && (teHole < teClose * (0.62 - 1.9 * teRim) * (1.0 - vTeW.z) || teHole < teClose * (0.50 - 2.8 * vTeUv.z))) discard;
+  teTop = smoothstep(0.35, 0.95, vTeUv.z); vec3 teC = texture2D(teMap, teUv).rgb; vec3 teT = teTone(vTeW.xy);
+  diffuseColor.rgb = teC * teT * mix(vec3(0.50, 0.58, 0.72), vec3(1.0), teTop) * mix(0.16, 1.0, smoothstep(0.0, 0.8, vTeUv.z)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.060, 0.044, 0.028) * (0.5 + teHole), 0.8 * smoothstep(0.34, 0.12, vTeUv.z)); diffuseColor.rgb *= 0.72 + 0.62 * teNoise(vTeUv.xy * 6.0) * teTop + 0.12 * teTop;`)
       .replace('#include <normal_fragment_maps>', `{ vec3 teN = texture2D(teNrm, teUv).xyz * 2.0 - 1.0, n = normal, t = normalize((viewMatrix * vec4(vTeT, 0.0)).xyz); t = normalize(t - n * dot(n, t)); normal = normalize(n * teN.z + (t * teN.x + cross(n, t) * teN.y) * 0.9); }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= mix(0.45, 1.0, smoothstep(0.1, 0.9, vTeUv.z)); reflectedLight.indirectSpecular *= 0.25; reflectedLight.directSpecular *= 0.3;');
   };

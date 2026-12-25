@@ -14,6 +14,7 @@ import { MOUNTAIN } from './edges.js';
 import { BASE } from './trackmesh.js';
 import { S as SCENE, PAINT_LITE } from './scenery.js';
 
+const NET_STEP = 2.2;      // (the network's cuts are 6 km long: a coarser grid than the lap's 800 m)
 export const ROCKWALL = { step: 0.5 * SCENE.land.rockwall, rowH: 0.45 * SCENE.land.rockwall, foot: -0.9, capRows: 7, capReach: 9.0, push: 1.25, nearFoot: 0.15, run: 4 };
 
 // value noise in 3D (deterministic), 0..1
@@ -63,6 +64,16 @@ export function buildRockWalls(track, ground) {
         const sink = sm(-ROCKWALL.run, 1.5, inside);
         st.push({ x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f, hd, w: wa + (wb - wa) * f + (1 - sink) * 0.8, h: Math.max(0.3, (ha + (hb - ha) * f) * sink) });
       }
+      wall(st, side);
+    }
+  }
+  // the cuts of the roads past the lap (netside.js rockCut), the same rock
+  for (const r of (track.side && track.side.rocks) || []) { const Q = r.R.points, m = Q.length, st = []; for (let s = r.a - ROCKWALL.run; s <= r.b + ROCKWALL.run; s += ROCKWALL.step * NET_STEP) {
+    const k = Math.floor(s), f = s - k, at = (i) => Q[r.R.closed ? ((i % m) + m) % m : Math.max(0, Math.min(m - 1, i))], A = at(k), B = at(k + 1), c = Math.max(r.a, Math.min(r.b, s)) - r.a, g = Math.floor(c), e = c - g, v = (L) => L[g] + ((L[g + 1] ?? L[g]) - L[g]) * e, sink = sm(-ROCKWALL.run, 1.5, Math.min(s - r.a, r.b - s));
+    st.push({ x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f, hd: A.heading + Math.atan2(Math.sin(B.heading - A.heading), Math.cos(B.heading - A.heading)) * f, w: v(r.out) + (1 - sink) * 0.9, h: Math.max(0.3, v(r.h) * sink) }); }
+    wall(st, r.side); }
+  return out;
+  function wall(st, side) {
       const rows = [];
       for (const S of st) {
         const nx = -Math.sin(S.hd) * side, ny = Math.cos(S.hd) * side;            // away from the road
@@ -103,9 +114,7 @@ export function buildRockWalls(track, ground) {
         for (let c = 0; c < eL; c++) { const p0 = L[c], p1 = L[c + 1];
           if ((ea > eb) !== (side > 0)) out.idx.push(p0, p1, sh); else out.idx.push(p0, sh, p1); }
       }
-    }
   }
-  return out;
 }
 
 // The material: his cliff and rock scans painted from the three sides (edges/tex via EK_GLSL), the two alternating by

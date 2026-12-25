@@ -100,6 +100,10 @@ Trees are drawn to 460 m on Lite and 880 m on High, and the wide land is seen fo
 
 The lap's edge is open there, so a car can come round behind the rail and drive on over the land. The rail's own rule (`wallContacts` in `track.js`) then holds only for a car that came from the lap's side: before (Dec 25) such a car could be pushed 60 m to the nearest rail. Test 606 throws cars out of every such place and lets them wander.
 
+## The realism pass (Dec 25)
+
+Steps 1 to 3 were held against the first track's rules, old lap beside new road on Low, and put right: rock at the cuts, thickets, boulders and field walls at the edges, broken asphalt edges, hill grass drawn anew, two Poly Haven grounds, leafy tea hedges, stones on the shores, joints and cable sockets on the bridge. The rules as they now stand for a network are in `docs/TRACK_GUIDE.md`, "The same rules on a road network".
+
 ## Not there yet
 
 No mission uses the new roads. The co-driver is silent there and the replay films from the roadside as on the lap. No crossing for people is painted. Never seen on a real graphics card.

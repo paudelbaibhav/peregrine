@@ -80,7 +80,7 @@ import { buildFarWorld } from './farworld.js';
 import { loadFarLand } from './himalaya.js';
 import { planFill, loadFill, fruitTables } from './fillmesh.js';
 import { loadRoadBoards } from './netsigns.js';
-import { planSide, mouthCut, tubesOf } from './netside.js';
+import { sideStones, planSide, mouthCut, tubesOf } from './netside.js';
 import { rcBlocks } from './netmesh.js';
 import { loadPlants } from './plantkit.js';
 import { riverPath } from './trackmesh.js';
@@ -234,7 +234,7 @@ loadStep('edges');
 const edgeKit = ROAD5 && baked && params.get('kit') !== 'off' ? await loadEdgeKit({ scene, camera, track, renderer,
   wet: !track.river ? null : (() => { const M = way.M, f = way.frame.at(way.W.fall.u); return { a: [M.x, -M.y, 210, way.level - BASE], b: [f.x, -f.y, 30, way.reachTop - BASE + 1] }; })(),
   water: params.get('water') !== 'grey' ? way.waterOver : null,
-  extra: (rocks, height) => [...(params.get('water') !== 'grey' ? waterRocks(track, rocks, height, way) : []), ...mountainRocks(track, rocks, height)] }) : null;
+  extra: (rocks, height) => [...(params.get('water') !== 'grey' ? waterRocks(track, rocks, height, way) : []), ...mountainRocks(track, rocks, height), ...sideStones(track, rocks)] }) : null;
 // Dec 21: the mountain road's rock walls (rockwall.js), and the landslide's rolling stones
 const rockWalls = ROAD5 && baked ? await loadRockWalls({ scene, track, THREE, loadEdgeTextures, EK_GLSL, kitUniforms, renderer, still: squares }) : null;
 window.__rockWalls = rockWalls;

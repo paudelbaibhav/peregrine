@@ -35,7 +35,7 @@ check('every tree in the list has its files', man.variants.every((v) => fs.exist
 
 // grass (grass.js): its card picture and its four tufts are there, each with a size and a colour pull
 const gj = fs.existsSync(root + 'vegetation/grass.json') ? JSON.parse(fs.readFileSync(root + 'vegetation/grass.json')) : null;
-check('grass cards and tufts are there', !!gj && fs.existsSync(root + 'vegetation/grass_cards.png') && gj.tiles.length === 4 && gj.tiles.every((t) => t.tile_m > 0 && t.tint && t.tint.length === 3));
+check('grass cards and tufts are there', !!gj && fs.existsSync(root + 'vegetation/grass_cards.png') && gj.tiles.length === 8 && gj.tiles.every((t) => t.tile_m > 0 && t.tint && t.tint.length === 3));
 
 // all trees within 700 m of the track, gathered at points every 200 m round the lap
 const seen = new Map();

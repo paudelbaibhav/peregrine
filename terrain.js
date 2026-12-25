@@ -16,19 +16,20 @@ import { library, LIB_GLSL } from './engine/library.js';
 import { hillMesh, HILLS_FILE } from './hills.js';
 import { openFile } from './engine/files.js';
 import { S as SCENE, PAINT_LITE } from './scenery.js';
-import { groundLite } from './litepaint.js';
+import { PAST, groundLite } from './litepaint.js';
 import { unpackLand, tileTriangles, plainer } from './landgrid.js';
 import { inflateBrowser } from './pngread.js';
 
 // the ground's two maps as numbers, rows from the south: opened once for whoever asks (the plants, and Lite's smaller pictures)
 const opened = new Map(); export const splatPixels = (url) => { if (!opened.has(url)) opened.set(url, openFile(url, 'png').then((q) => q.value.px)); return opened.get(url); }; export const letSplatGo = () => opened.clear();
-export const GROUNDS = ['grass', 'soil', 'rock', 'gravel', 'city', 'field', 'furrows', 'crag', 'dry'];   // field, furrows: step 7 (terraced farmland, splat B alpha)
+export const GROUNDS = ['grass', 'soil', 'rock', 'gravel', 'city', 'field', 'furrows', 'crag', 'dry', 'litter', 'turf'];   // field, furrows: step 7 (terraced farmland, splat B alpha)
 // Dec 22, the bare hills: crag = the rock that comes out of the slopes, dry = November's straw-coloured hill grass (both already
 // loaded for the walls, so nothing more to download), and bare soil is now his dry ground with stones. The set it used before
 // (mountainside) is a scan with torn, stretched edges baked into the picture: those were the long smears down every steep slope
 const OWN = { soil: { albedo: '../fill/tex/dryrocks_albedo.webp', normal: '../fill/tex/dryrocks_normal.webp', tile_m: 3 },
   crag: { albedo: '../edges/tex/cliff_albedo.webp', normal: '../edges/tex/cliff_normal.webp', tile_m: 6 },
-  dry: { albedo: '../edges/tex/field_albedo.webp', normal: '../edges/tex/field_normal.webp', tile_m: 3 } };
+  dry: { albedo: '../edges/tex/field_albedo.webp', normal: '../edges/tex/field_normal.webp', tile_m: 3 },
+  litter: { albedo: 'litter_albedo.webp', normal: 'litter_normal.webp', tile_m: 2.3 }, turf: { albedo: 'turf_albedo.webp', normal: 'turf_normal.webp', tile_m: 2 } };      // (Dec 25, tools/polyhaven.py: dry leaves under the woods and cropped grass with roots and earth in patches, both only on the land past the lap)
 
 // ---------------------------------------------------------------- the land's shape
 export function gridMesh(G, H, under) {
@@ -118,6 +119,7 @@ export function groundMaterial(meta, tex) {
     pgSplatA: { value: tex.splatA }, pgSplatB: { value: tex.splatB },
     ...(tex.at ? { ...tex.lib.uniforms, pgAt: { value: tex.at } } : { pgAlb: { value: tex.alb }, pgNrm: { value: tex.nrm } }),
     pgSplatRect: { value: new THREE.Vector4(S.minX - S.step / 2, S.minY - S.step / 2, S.nx * S.step, S.ny * S.step) },
+    pgNearRect: { value: new THREE.Vector4(meta.near.minX, meta.near.minY, meta.near.minX + (meta.near.nx - 1) * meta.near.step, meta.near.minY + (meta.near.ny - 1) * meta.near.step) },
     pgTile: { value: GROUNDS.map((g) => (OWN[g] || meta.grounds[g]).tile_m) },
     pgDebug: { value: +(new URLSearchParams(globalThis.location?.search || '').get('pgdebug') || 0) }, // 1: show which ground is where
     pgLook: { value: new THREE.Vector4(1.6, 0.55, 0.9, 1.0) }, // x bump strength, y wet darkening, z cavity, w macro variation
@@ -132,13 +134,13 @@ export function groundMaterial(meta, tex) {
       .replace('#include <common>', '#include <common>\nattribute vec4 pgHill; varying vec4 vPgHill;\nvarying vec3 vPgWorld; varying vec3 vPgUp;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvPgHill = pgHill; vPgWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vPgUp = normalize(mat3(modelMatrix) * objectNormal);');
     const lite = PAINT_LITE && groundLite(GROUNDS.length);
-    const wooded = (s) => s.replace('uniform vec4 pgSplatRect', WOODS.common + 'uniform vec4 pgSplatRect').replace('diffuseColor.rgb *= alb;', WOODS.map + 'diffuseColor.rgb *= alb;');
+    const wooded = (s) => s.replace('uniform vec4 pgSplatRect', WOODS.common + 'uniform vec4 pgSplatRect').replace('diffuseColor.rgb *= alb;', WOODS.map + 'diffuseColor.rgb *= alb;').replace('pgCov = 0.0;', 'pgCov = clamp( textureLod( wlGround, wlUV( vPgWorld.xz ), 0.0 ).a - 1.0, 0.0, 1.0 );');
     shader.fragmentShader = (lite ? shader.fragmentShader.replace('#include <common>', '#include <common>' + lite.common).replace('#include <map_fragment>', lite.map) : shader.fragmentShader)
       .replace('#include <common>', lite ? '#include <common>' : `#include <common>
 varying vec3 vPgWorld; varying vec3 vPgUp; varying vec4 vPgHill;
 uniform sampler2D pgSplatA, pgSplatB;
 ${LIB_GLSL}uniform vec2 pgAt[${GROUNDS.length}];
-uniform vec4 pgSplatRect, pgLook;
+uniform vec4 pgSplatRect, pgLook, pgNearRect;
 uniform vec2 pgAlt;
 uniform float pgDebug;
 #define PG_N ${GROUNDS.length}
@@ -171,7 +173,7 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   vec2 pgW = vec2(vPgWorld.x, -vPgWorld.z);                      // east, north (metres)
   vec2 suv = (pgW - pgSplatRect.xy) / pgSplatRect.zw;
   vec4 sa = texture(pgSplatA, suv), sb = texture(pgSplatB, suv);
-  float w[PG_N]; w[0] = sa.r; w[1] = sa.g; w[2] = sa.b; w[3] = sa.a; w[4] = sb.r; w[7] = 0.0; w[8] = 0.0;
+  float w[PG_N]; w[0] = sa.r; w[1] = sa.g; w[2] = sa.b; w[3] = sa.a; w[4] = sb.r; w[7] = 0.0; w[8] = 0.0; w[9] = 0.0; w[10] = 0.0;
   float k = pgNoise(pgW * 0.11), pgN1 = pgNoise(pgW * 0.37 + 3.0), pgN2 = pgNoise(pgW * 1.3 - 9.0);
   pgAway = smoothstep(35.0, 170.0, length(vPgWorld - cameraPosition));
   vec3 pgUpN = normalize(vPgUp);
@@ -223,6 +225,10 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   // high and stony: rock and scree break through the grass on the upper slopes, in drifts along the contour
   float pgScree = smoothstep(0.45, 0.95, pgAltT) * smoothstep(0.42, 0.72, pgNoise(vec2(pgW.x * 0.05, vPgWorld.y * 0.35) + pgPatch)) * smoothstep(0.98, 0.86, pgUpN.y);
   pgScree *= 1.0 - pgHl; w[2] = max(w[2], pgScree * 0.85 * (1.0 - w[4]) * (1.0 - pgFld)); w[0] *= 1.0 - pgScree * 0.7;
+  // the land past the lap (Dec 25): dry leaves lie under the woods, cropped grass with roots and earth comes in patches, so no slope is one soft colour close by
+  { float pgPast = ${PAST}, pgNear = 1.0 - smoothstep(60.0, 95.0, length(vPgWorld - cameraPosition)); if (pgPast > 0.01) { float pgCov = 0.0; /*cover*/
+    float leaf = pgPast * 0.88 * smoothstep(0.30, 0.55, pgCov * 0.9 + 0.5 * (pgN1 - 0.5) + 0.25 * (pgN2 - 0.5)), patch_ = pgPast * 0.85 * pgNear * smoothstep(0.44, 0.60, 0.6 * pgNoise(pgW * 0.16 + 13.0) + 0.4 * pgN2) * (1.0 - leaf);
+    w[9] = leaf * (w[0] + w[1] + w[8]); w[10] = patch_ * (w[0] + 0.8 * w[1] + w[8]); w[0] *= (1.0 - leaf) * (1.0 - patch_); w[1] *= (1.0 - leaf) * (1.0 - 0.8 * patch_); w[8] *= (1.0 - leaf) * (1.0 - patch_); } }
   // each ground is painted from above on gentle land and from the side on steep land, the change-over a ragged line a few degrees
   // wide: a picture laid from above runs down a steep slope in long smears, and two of them mixed over a wide band go soft
   float pgTop = smoothstep(0.66, 0.74, pgUpN.y + 0.10 * (pgN2 - 0.5)), pgEast = smoothstep(0.42, 0.58, abs(pgUpN.x) / max(abs(pgUpN.x) + abs(pgUpN.z), 1e-4) + 0.2 * (pgN1 - 0.5));
@@ -254,6 +260,7 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
       pgC *= 1.75 * mix(vec3(1.10, 1.0, 0.88), vec3(0.93, 0.98, 1.04), bed); pgC = mix(pgC, pgC * vec3(1.18, 0.94, 0.70), 0.7 * seep);
       pgC = mix(pgC, vec3(0.13, 0.135, 0.075), 0.55 * smoothstep(0.6, 0.85, pgUpN.y + 0.25 * pgN2) * smoothstep(0.45, 0.7, pgN1));
     } else if (i == 8) pgC *= mix(vec3(0.62, 0.60, 0.50), vec3(0.56, 0.62, 0.42), pgWetL);   // straw, under shrubs and dust: never as pale as cut hay
+    else if (i == 10) pgC *= vec3(1.12, 0.96, 0.84) * mix(vec3(1.0), pgGrassTint, 0.6);
     alb += pgC * b; rough += g[i].a.a * b; ao += g[i].h.y * b; nt += g[i].n * b; ws += b;
   }
   alb /= ws; rough /= ws; ao /= ws; nt /= ws;

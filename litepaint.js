@@ -43,13 +43,15 @@ void pgFoot( vec3 px, vec3 py, vec3 s, vec3 u, out vec2 dx, out vec2 dy ) { dx =
 
 // ---------------------------------------------------------------- the land (terrain.js)
 // n: how many grounds there are; order: grass soil rock gravel city field furrows crag dry
+// 0 on the lap's own land, 1 past it, over 50 m (pgNearRect: the near grid's edges)
+export const PAST = 'smoothstep( -10.0, 40.0, max( max( pgNearRect.x - pgW.x, pgW.x - pgNearRect.z ), max( pgNearRect.y - pgW.y, pgW.y - pgNearRect.w ) ) )';
 export const groundLite = (n) => ({ common: `
 varying vec3 vPgWorld; varying vec3 vPgUp; varying vec4 vPgHill;
 uniform sampler2D pgSplatA, pgSplatB; uniform highp sampler2DArray pgAlb, pgNrm;
-uniform vec4 pgSplatRect, pgLook; uniform vec2 pgAlt; uniform float pgTile[ ${n} ];
+uniform vec4 pgSplatRect, pgLook, pgNearRect; uniform vec2 pgAlt; uniform float pgTile[ ${n} ];
 float pgRough; vec3 pgN;
 ${NOISE}${SIDE}
-vec3 pgOwn( float i ) { return i < 0.5 ? vec3( 1.0 ) : i < 1.5 ? vec3( 1.10, 0.96, 0.78 ) : i < 6.5 ? vec3( 1.0 ) : i < 7.5 ? vec3( 1.78, 1.73, 1.68 ) : vec3( 0.60, 0.61, 0.47 ); }
+vec3 pgOwn( float i ) { return i < 0.5 ? vec3( 1.0 ) : i < 1.5 ? vec3( 1.10, 0.96, 0.78 ) : i < 6.5 ? vec3( 1.0 ) : i < 7.5 ? vec3( 1.78, 1.73, 1.68 ) : i < 8.5 ? vec3( 0.60, 0.61, 0.47 ) : i < 9.5 ? vec3( 1.0 ) : vec3( 1.14, 0.95, 0.80 ); }
 void pgPaint( float i, vec2 uv, vec2 dx, vec2 dy, float w, inout vec3 alb, inout vec2 nt, inout float rough, inout float ws ) {
   float T = 1.0 / pgTile[ int( i + 0.5 ) ]; vec4 a = textureGrad( pgAlb, vec3( uv * T, i ), dx * T, dy * T );
   float b = w * ( 0.65 + 0.7 * dot( a.rgb, vec3( 0.3, 0.6, 0.1 ) ) );         // (a picture's light spots are its high ones: grass in the hollows, stones through the soil)
@@ -64,10 +66,14 @@ map: `
   float torn = 0.85 * smoothstep( 0.75, 0.60, up ) * ( 1.0 - crag ) * ( 1.0 - 0.7 * vPgHill.g ), turf = ( 1.0 - crag ) * ( 1.0 - 0.9 * stones ) * ( 1.0 - 0.85 * torn ), dry = smoothstep( 0.35, 0.7, slow * 0.6 + n1 * 0.4 + 0.25 * ( 0.86 - up ) - 0.45 * vPgHill.g );
   float cl = smoothstep( 0.80, 0.62, pgUpN.y ) * ( 1.0 - pgHl ), sl = smoothstep( 0.9, 0.78, pgUpN.y ) * ( 1.0 - cl ) * ( 1.0 - pgHl ), fld = ( 1.0 - sb.a ) * ( 1.0 - sb.r ) * smoothstep( 0.55, 0.8, pgUpN.y ), keep = ( 1.0 - cl ) * ( 1.0 - fld );
   float grass = mix( sa.r, turf * ( 1.0 - 0.8 * dry ), pgHl ) * keep, soil = max( mix( sa.g, torn, pgHl ) * keep, sl * 0.6 * ( 1.0 - sb.r ) ), rock = mix( sa.b, stones, pgHl ) * keep, gravel = sa.a * ( 1.0 - pgHl ) * keep, city = sb.r * keep, straw = turf * dry * pgHl, bare = max( crag * pgHl, cl );
+  // the land past the lap: dry leaves under the woods, cropped grass with earth in patches (terrain.js)
+  float pgPast = ${PAST}, leaf = 0.0, patch_ = 0.0; if ( pgPast > 0.01 ) { float pgCov = 0.0;
+    leaf = pgPast * 0.88 * smoothstep( 0.30, 0.55, pgCov * 0.9 + 0.5 * ( n1 - 0.5 ) + 0.25 * ( n2 - 0.5 ) ); patch_ = pgPast * 0.85 * ( 1.0 - smoothstep( 60.0, 95.0, length( vPgWorld - cameraPosition ) ) ) * smoothstep( 0.44, 0.60, 0.6 * pgNoise( pgW * 0.16 + 13.0 ) + 0.4 * n2 ) * ( 1.0 - leaf );
+    float lw = leaf * ( grass + soil + straw ), pw = patch_ * ( grass + 0.8 * soil + straw ); grass *= ( 1.0 - leaf ) * ( 1.0 - patch_ ); soil *= ( 1.0 - leaf ) * ( 1.0 - 0.8 * patch_ ); straw *= ( 1.0 - leaf ) * ( 1.0 - patch_ ); leaf = lw; patch_ = pw; }
   // the two that cover most of it, and no more
   float i0 = 0.0, w0 = grass, i1 = 1.0, w1 = soil; if ( w1 > w0 ) { i0 = 1.0; w0 = soil; i1 = 0.0; w1 = grass; }
   #define PG_NEXT( k, w ) if ( w > w0 ) { i1 = i0; w1 = w0; i0 = k; w0 = w; } else if ( w > w1 ) { i1 = k; w1 = w; }
-  PG_NEXT( 2.0, rock ) PG_NEXT( 3.0, gravel ) PG_NEXT( 4.0, city ) PG_NEXT( 5.0, fld ) PG_NEXT( 7.0, bare ) PG_NEXT( 8.0, straw )
+  PG_NEXT( 2.0, rock ) PG_NEXT( 3.0, gravel ) PG_NEXT( 4.0, city ) PG_NEXT( 5.0, fld ) PG_NEXT( 7.0, bare ) PG_NEXT( 8.0, straw ) PG_NEXT( 9.0, leaf ) PG_NEXT( 10.0, patch_ )
   // which way a slope faces and how high it lies: gold in the south and up high, green by the water and in the shade
   float altT = clamp( ( vPgWorld.y - pgAlt.x ) / max( pgAlt.y - pgAlt.x, 1.0 ), 0.0, 1.0 ), south = clamp( pgUpN.z / max( length( pgUpN.xz ), 1e-3 ), - 1.0, 1.0 ) * smoothstep( 0.995, 0.85, pgUpN.y );
   float wetL = clamp( sb.g * 1.4 + 0.55 * vPgHill.g * pgHl + smoothstep( 0.22, 0.0, altT ) * 0.7, 0.0, 1.0 ), dryT = clamp( 0.35 + 0.45 * south + 0.7 * ( slow - 0.5 ) + 0.25 * altT - 0.9 * wetL, 0.0, 1.0 );
@@ -93,20 +99,32 @@ export const NET_PAINT = `if (kindR > 0.5) {
       yel = pgBand(ad, 1.08, 0.14);
     } else if (lane < 0.5) {
       alb *= mix(0.92, 1.2, slowR); white = pgBand(d, 0.0, 0.13) * smoothstep(0.38, 0.37, fract(s / 8.0)) * smoothstep(0.0, 0.02, fract(s / 8.0));
-      float dusty = smoothstep(1.5 + 1.2 * (slowR - 0.5), 0.0, hw - ad) * onRoad * (0.55 + 0.45 * bump); alb = mix(alb, vec3(0.30, 0.255, 0.19), 0.62 * dusty); rough = mix(rough, 0.95, dusty);
+      float dusty = smoothstep(1.5 + 1.2 * (slowR - 0.5), 0.0, hw - ad) * onRoad * (0.55 + 0.45 * bump); alb = mix(alb, vec3(0.21, 0.175, 0.125), 0.5 * dusty); rough = mix(rough, 0.95, dusty);
     }
     paint = clamp(white + yel, 0.0, 1.0) * wear * markR * onRoad; yellow = mix(vec3(0.60, 0.60, 0.57), vec3(0.62, 0.37, 0.03), step(white, yel)) * rdLook.y;
-    if (onRoad < 0.5) {      // beside the paving: the drain's concrete by the highway, then trodden dust and small stones, grass coming in from the land
-      float conc = hwy * pgBand(ad, hw + 0.33, 0.62), joint = pgBand(fract(s / 2.0), 0.0, 0.012) + pgBand(ad, hw + 0.36, 0.05);
-      vec3 dustC = mix(vec3(0.27, 0.225, 0.165), vec3(0.20, 0.175, 0.13), bump), grassC = mix(vec3(0.105, 0.115, 0.045), vec3(0.19, 0.165, 0.075), pgNoise(vec2(d, s) * 0.8));
-      float gr = smoothstep(0.35, 0.75, (ad - hw) / 2.6 + 0.55 * (pgNoise(vec2(d * 1.7, s * 0.9)) - 0.5) + 0.3 * (slowR - 0.5));
-      if (vRdRoad.y > 100.0) { alb = mix(mix(dustC, grassC, gr) * (0.7 + 0.5 * ao), vec3(0.36, 0.35, 0.32) * (0.82 + 0.25 * bump) * (1.0 - 0.45 * joint), conc); rough = 0.93; } else alb = vec3(0.30, 0.295, 0.28) * (0.8 + 0.3 * bump);
-      nt.xy *= 1.0 - 0.7 * conc;
+    // beside the paving: the drain's concrete by the highway; else the asphalt breaks off in bites, no edge drawn with a ruler (photos of the BP highway), then trodden dust with small stones, weeds coming in from the land
+    float soft_ = 1.0 - hwy, sideR = d > 0.0 ? 7.0 : 1.0, chew = pgNoise(vec2(s * 0.31, sideR)), bite = soft_ * (0.08 + 0.85 * chew * chew * chew + 0.26 * pgNoise(vec2(s * 1.9, sideR + 3.0)) + 0.09 * pgNoise(vec2(s * 7.3, sideR + 9.0))) * step(100.0, vRdRoad.y);
+    float past = ad - hw + bite, off_ = max(1.0 - onRoad, smoothstep(-0.02, 0.05, past) * soft_);
+    if (lane > 0.5 && onRoad > 0.5) {      // a hill lane's asphalt: patched, darker where it was mended, pale where the wheels run, sand drifting over it
+      float mend = smoothstep(0.60, 0.63, pgNoise(vec2(floor(d * 0.7 + 0.35) * 3.7 + 5.0, floor(s * 0.145 + 0.6 * pgNoise(vec2(s * 0.05, 3.0))) * 2.3))), run_ = pgBand(ad, 1.35, 0.7);
+      alb *= mix(0.80, 1.16, slowR) * mix(1.0, 0.80, mend) * mix(1.0, 1.12, run_ * (1.0 - mend)); float drift = smoothstep(0.50, 0.80, 0.55 * pgNoise(vec2(d * 0.7, s * 0.21) + 3.0) + 0.45 * smoothstep(1.7, 0.0, hw - ad)) * (0.4 + 0.6 * bump); alb = mix(alb, vec3(0.185, 0.152, 0.108), 0.5 * drift); rough = mix(rough, 0.95, drift);
     }
+    if (off_ > 0.01) {
+      float conc = hwy * pgBand(ad, hw + 0.33, 0.62), joint = pgBand(fract(s / 2.0), 0.0, 0.012) + pgBand(ad, hw + 0.36, 0.05), fineV = pgNoise(vec2(d, s) * 21.0), midV = pgNoise(vec2(d * 1.2, s) * 3.1 + 5.0);
+      vec4 looseA = RD_LOOSE_A; vec2 looseN = RD_LOOSE_N; vec3 looseC = pgLinear(looseA.rgb); float looseL = dot(looseC, vec3(0.3, 0.6, 0.1));      // (loose stones and earth from the gravel road's own scan, brown and darker than the asphalt's dust: the pale strip was turned down on Dec 20)
+      vec3 dustC = mix(looseC * vec3(0.92, 0.80, 0.62), vec3(0.135, 0.108, 0.074) * (0.45 + 3.2 * looseL), 0.35 + 0.5 * midV) * mix(0.62, 0.95, bump), grassC = mix(vec3(0.078, 0.082, 0.032), vec3(0.170, 0.136, 0.070), smoothstep(0.2, 0.7, 0.6 * pgNoise(vec2(d, s) * 0.8) + 0.4 * pgNoise(vec2(d, s) * 5.0))) * (0.35 + 2.6 * looseL + 0.5 * fineV) * (0.75 + 0.5 * pgNoise(vec2(d * 2.0, s) * 13.0));
+      float gr = smoothstep(0.35, 0.75, past / 2.2 + 0.95 * (pgNoise(vec2(d * 1.7, s * 0.9)) - 0.5) + 0.45 * (slowR - 0.5) + 0.3 * (fineV - 0.5) + 0.12);
+      vec3 beside = vRdRoad.y > 100.0 ? mix(mix(dustC, grassC, gr) * (0.7 + 0.5 * ao), vec3(0.36, 0.35, 0.32) * (0.82 + 0.25 * bump) * (1.0 - 0.45 * joint), conc) : vec3(0.30, 0.295, 0.28) * (0.8 + 0.3 * bump);
+      alb = mix(alb, beside, off_); rough = mix(rough, 0.93, off_); nt.xy = mix(nt.xy, looseN * 1.3, off_ * (1.0 - conc)); nt.xy *= 1.0 - 0.7 * conc; paint *= 1.0 - off_;
+    }
+    if (vRdRoad.y < 100.0 && onRoad > 0.5) {      // on a bridge: a steel joint across every 32 m, its edges broken, and dirt washed against the kerb
+      float jn = pgBand(fract(s / 32.0) * 32.0, 16.0, 0.16), rag = pgBand(fract(s / 32.0) * 32.0, 16.0, 0.8 + 0.5 * bump), dirtK = smoothstep(1.1, 0.05, hw - ad + 0.6 * (bump - 0.5)); alb = mix(alb, vec3(0.16, 0.155, 0.145) * (0.8 + 0.4 * bump), 0.28 * rag); alb = mix(alb, vec3(0.022), jn); alb = mix(alb, vec3(0.155, 0.125, 0.088) * (0.7 + 0.6 * bump), 0.65 * dirtK); paint *= 1.0 - max(jn, 0.8 * rag); rough = mix(rough, 0.95, dirtK); }
+    alb *= 1.0 - 0.45 * soft_ * pgBand(past, -0.03, 0.05) * step(100.0, vRdRoad.y);      // (the broken lip's own shadow)
     if (kindR > 3.5) {      // an earth track or the river's sand, on the road and beside it alike: two wheel lines a jeep wide, dry leaves and small stones between them and along the edges, green coming in
       float sandy = step(kindR, 4.5), fine = pgNoise(vec2(d, s) * 19.0), n2 = pgNoise(vec2(d * 1.7, s * 0.9) + 4.0), wob = (pgNoise(vec2(s * 0.09, 3.0)) - 0.5) * 0.4;
       float line = smoothstep(0.66, 0.28, abs(abs(d + wob) - 0.85)), side = smoothstep(1.3, 2.6, ad), leaf = smoothstep(0.52, 0.66, 0.6 * pgNoise(vec2(d, s) * 6.5 + 1.0) + 0.4 * fine) * (0.4 + 0.6 * side) * (1.0 - 0.8 * line);
       vec3 earth = mix(vec3(0.215, 0.178, 0.125), vec3(0.305, 0.258, 0.186), slowR) * (0.74 + 0.42 * fine) * (1.0 + 0.16 * line), sandC = mix(vec3(0.42, 0.33, 0.20), vec3(0.52, 0.415, 0.262), slowR) * (0.74 + 0.42 * fine + 0.16 * n2) * (1.0 - 0.07 * line * (0.4 + 1.2 * n2) + 0.05 * sin(s * 9.0 + 5.0 * n2) * (1.0 - line));
+      vec4 trA = RD_LOOSE_A; float trL = dot(pgLinear(trA.rgb), vec3(0.3, 0.6, 0.1)); earth *= mix(1.0, 0.42 + 4.2 * trL, 0.85 - 0.45 * line); nt.xy = mix(nt.xy, RD_LOOSE_N * 1.5, (0.8 - 0.4 * line) * (1.0 - sandy));      // (stones and crumbs from the gravel scan, pressed flat in the wheel lines)
       vec3 green = mix(vec3(0.082, 0.125, 0.03), vec3(0.18, 0.18, 0.062), n2) * (0.7 + 0.5 * fine); float in_ = smoothstep(0.42, 0.8, (ad - 1.7) / mix(2.3, 3.2, sandy) + 0.8 * (n2 - 0.5)) * (1.0 - line); in_ = max(in_, (1.0 - sandy) * smoothstep(0.58, 0.30, abs(d + wob)) * smoothstep(0.30, 0.52, pgNoise(vec2(s * 0.16, 9.0)) + 0.25 * (n2 - 0.5)));      // (and a strip of grass down the middle, worn away here and there)
       vec3 track = mix(mix(earth, vec3(0.17, 0.115, 0.062) * (0.6 + 0.8 * fine), 0.8 * leaf), green, 0.85 * in_); track = mix(track, mix(sandC, green * 1.5, 0.5 * smoothstep(0.75, 1.0, (ad - 3.4) / 3.0 + 0.5 * (n2 - 0.5))), sandy);
       float wash = sandy * smoothstep(0.45, 0.62, (ad - 2.6) / 3.0 + 0.9 * (pgNoise(vec2(d * 0.55, s * 0.28) + 7.0) - 0.5)); track = mix(track, mix(vec3(0.205, 0.175, 0.135), vec3(0.33, 0.29, 0.225), fine) * (0.8 + 0.4 * n2), 0.8 * wash);      // (pebbles come in from the sides in tongues: the sand has no edge)
@@ -114,7 +132,7 @@ export const NET_PAINT = `if (kindR > 0.5) {
     }
     if (hwy > 0.5 && ad < 0.76 && markR > 0.02) {
       float block = step(0.5, fract(s)), far_ = smoothstep(0.35, 1.2, pw_);
-      vec3 kerbC = mix(mix(vec3(0.60, 0.36, 0.03), vec3(0.025), block), vec3(0.31, 0.19, 0.03), far_) * (0.75 + 0.35 * bump), strip = mix(vec3(0.085, 0.10, 0.032), vec3(0.20, 0.17, 0.075), pgNoise(vec2(d * 2.0, s * 0.6))) * (0.65 + 0.7 * bump); if (vRdRoad.y < 100.0) strip = vec3(0.27, 0.262, 0.245) * (0.8 + 0.3 * bump) * (1.0 - 0.5 * pgBand(fract(s / 3.0), 0.0, 0.01));      // (concrete in the tunnel and on the bridges)
+      vec3 kerbC = mix(mix(vec3(0.60, 0.36, 0.03), vec3(0.025), block), vec3(0.31, 0.19, 0.03), far_) * (0.75 + 0.35 * bump), strip = mix(vec3(0.085, 0.10, 0.032), vec3(0.20, 0.17, 0.075), pgNoise(vec2(d * 2.0, s * 0.6))) * (0.65 + 0.7 * bump) * (0.35 + 4.0 * dot(pgLinear(RD_LOOSE_A.rgb), vec3(0.3, 0.6, 0.1))) * (0.7 + 0.6 * pgNoise(vec2(d * 2.0, s) * 15.0)); strip = mix(strip, vec3(0.16, 0.125, 0.08) * (0.6 + 0.8 * bump), smoothstep(0.55, 0.75, pgNoise(vec2(d * 1.5, s * 0.35) + 11.0))); if (vRdRoad.y < 100.0) strip = vec3(0.27, 0.262, 0.245) * (0.8 + 0.3 * bump) * (1.0 - 0.5 * pgBand(fract(s / 3.0), 0.0, 0.01));      // (concrete in the tunnel and on the bridges)
       float kb = smoothstep(0.50, 0.53, ad); alb = mix(strip, kerbC, kb); rough = mix(0.97, 0.7, kb); nt.xy *= 0.6; paint = 0.0;
     }
   }`;
@@ -148,6 +166,8 @@ map: `
   float lanes = abs( ad - hw * 0.5 ), patchy = 0.55 + 0.45 * na, wheel = smoothstep( 0.75, 0.15, abs( lanes - 0.85 ) ) * w.x * onRoad * rdLook.z * patchy; alb *= 1.0 - 0.08 * wheel; rough -= 0.06 * wheel;
   float dash = pgBand( d, 0.0, 0.15 ) * smoothstep( 0.40, 0.38, fract( s / 8.0 ) ) * smoothstep( 0.0, 0.02, fract( s / 8.0 ) ), wear = 0.75 + 0.25 * nb, paint = clamp( pgBand( ad, hw - 0.30, 0.15 ) + dash, 0.0, 1.0 ) * w.x * wear, ao = 1.0, kindR = floor( vRdRoad.w + 0.02 ), markR = clamp( ( vRdRoad.w - kindR ) / 0.9, 0.0, 1.0 );
   vec3 yellow = vec3( 0.62, 0.38, 0.03 ) * rdLook.y;
+  #define RD_LOOSE_A textureGrad( rdAlb, vec3( q / rdTile[ 10 ], 10.0 ), dx / rdTile[ 10 ], dy / rdTile[ 10 ] )
+  #define RD_LOOSE_N ( textureGrad( rdNrm, vec3( q / rdTile[ 10 ], 10.0 ), dx / rdTile[ 10 ], dy / rdTile[ 10 ] ).rg * 2.0 - 1.0 )
   ${NET_PAINT}
   alb = mix( alb, yellow, paint ); rough = mix( rough, 0.62, paint ); nt *= 1.0 - paint * 0.8;
   float rut = ( pgBand( d, 0.8, 0.7 ) + pgBand( d, - 0.8, 0.7 ) ) * w.w * onRoad; alb *= 1.0 - 0.14 * rut; nt *= 1.0 - 0.6 * rut;

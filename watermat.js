@@ -172,7 +172,7 @@ float wCaustic(vec2 p, float t) {
     wT = exp(-2.0 * vWDepth * vec3(${C.absorb.map(f).join(', ')}));
     wAlpha = max(${f(C.minAlpha)} + ${f(C.silt)} * smoothstep(0.0, 0.05, vWDepth) * smoothstep(0.2, 1.4, speed) * (1.0 - still), 1.0 - (wT.r + wT.g + wT.b) / 3.0);
     // air beaten into the water makes it pale and milky under and round the foam; the crests let light through
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.036, 0.105, 0.092), clamp(vWAux.y - 1.0, 0.0, 1.0));      // (a great river from the snows: grey-green and milky, rivers.js green)
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.050, 0.118, 0.082), clamp(vWAux.y - 1.0, 0.0, 1.0));      // (a great river from the snows: grey-green and milky, rivers.js green)
     float airy = clamp(0.5 * fresh + 0.16 * old, 0.0, 1.0) * smoothstep(0.02, 0.4, vWDepth);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${C.airy.map(f).join(', ')}), airy * 0.75) + vec3(0.012, 0.045, 0.036) * smoothstep(0.0, 0.16, vWWave.z);
     wAlpha = mix(wAlpha, 1.0, airy * 0.6);

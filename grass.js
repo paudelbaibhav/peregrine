@@ -24,7 +24,7 @@ import { wildAt } from './vegplace.js';
 export const ROAD_CLEAR = 1.2, ROAD_FADE = 1.8, FAR = SCENE.grass[SCENE.grass.length - 1].to;   // (Dec 21, his drive: "need more grass": right up to the shoulder, and further out)
 // Infinigen's tufts come out 0.2 m (small tufts) and 1.4-1.6 m (tussocks); dry mid-hill grass in November is mostly
 // 0.3-0.8 m clumps, so tufts are drawn bigger and tussocks smaller.
-const SIZE = [2.8, 3.2, 0.5, 0.45];
+const SIZE = [2.8, 3.2, 0.5, 0.45, 1, 1, 1, 1];      // (4 to 7: the stands of hill grass, tools/vegetation/make_hillgrass.py)
 const PATCHES = SCENE.grass;              // n x n clumps, spacing m, size boost, fade in/out by distance (m)
 // blocks: the grid is cut into blocks x blocks pieces, so what lies behind the camera or past the last blade isn't drawn
 
@@ -115,7 +115,7 @@ attribute vec2 pgCell;
 uniform float pgTime;
 uniform highp sampler2D pgHeight; uniform vec4 pgHRect;
 uniform sampler2D pgSplatA, pgSplatB, pgRoad; uniform vec4 pgSRect, pgRRect, pgPatch;
-uniform float pgTileM[4]; uniform vec3 pgTileTint[4]; uniform vec2 pgRoadClear;
+uniform float pgTileM[8]; uniform vec3 pgTileTint[8]; uniform vec2 pgRoadClear;
 varying vec3 vPgTint; varying float vPgH;
 float pgHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float pgNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -151,6 +151,7 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   dens *= 1.0 - 0.8 * (1.0 - sb.a);                                       // step 7: few tufts on the harvested fields (field map, 1 - alpha)
   dens *= mix(0.45, 1.0, smoothstep(0.3, 0.7, 0.6 * pgNoise(pgG / 9.0) + 0.4 * pgNoise(pgG / 31.0 + 5.0)));
   float edge = texture(pgRoad, (pgG - pgRRect.xy) / pgRRect.zw).r * 25.5;${W ? ' if (!pgIn) edge = texture(pgWideRoad, ((pgG - pgWRect.xy) / pgWRect.z + 0.5) / vec2(textureSize(pgWideRoad, 0))).r * 25.5;\n  float pgWild = pgIn ? 0.0 : texelFetch(pgWideRoad, clamp(ivec2((pgG - pgWRect.xy) / pgWRect.z + 0.5), ivec2(0), textureSize(pgWideRoad, 0) - 1), 0).g * 255.0, pgSal = step(127.5, pgWild), pgTall = clamp((pgWild - 128.0 * pgSal) / 127.0, 0.0, 1.0); dens = max(dens, max(pgTall, 0.75 * pgSal));      // (the wild land: vegplace.js wildAt)' : '\n  float pgSal = 0.0, pgTall = 0.0;'}
+  float pgCrop = 1.0;${W ? ' if (!pgIn) { dens *= smoothstep(0.35, 1.7, edge + 1.1 * (pgNoise(pgG * 0.45) - 0.5)); pgCrop = mix(0.38, 1.0, smoothstep(0.4, 3.8, edge)); } else' : ''}      // (past the lap the grass creeps in over the shoulder, low where wheels and hooves pass)
   dens *= smoothstep(pgRoadClear.x, pgRoadClear.x + pgRoadClear.y, edge);
   float dist = length(pgXZ - cameraPosition.xz);
   float fade = smoothstep(pgPatch.z - 4.0, pgPatch.z, dist) * (1.0 - smoothstep(pgPatch.w * 0.75, pgPatch.w, dist));
@@ -160,8 +161,9 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   float kp = smoothstep(0.05, 0.45, dens);
   float keep = (kp > 0.001 && pgHash(pgCellW + 3.1) < kp) ? 1.0 : 0.0;
   keep *= step(-1e3, pgY);
-  float tile = floor(pgHash(pgCellW + 7.7) * 4.0); if (pgTall > 0.3) { tile = 2.0 + floor(pgHash(pgCellW + 7.7) * 2.0); keep *= step(pgHash(pgCellW + 5.5), 0.55); }
-  float size = pgTileM[int(tile)] * (0.75 + 0.6 * pgHash(pgCellW + 9.9)) * pgPatch.y * mix(0.6, 1.0, dens) * keep * fade;
+  float tile = floor(pgHash(pgCellW + 7.7) * 4.0); if (pgTall > 0.3) { tile = 2.0 + floor(pgHash(pgCellW + 7.7) * 2.0); keep *= step(pgHash(pgCellW + 5.5), 0.55); }${W ? `
+  else if (!pgIn) { float q = pgHash(pgCellW + 7.7), z = pgNoise(pgG / 14.0 + 2.0); tile = q < 0.30 + 0.5 * z ? 4.0 : q < 0.72 + 0.1 * z ? 5.0 : q < 0.86 ? 7.0 : 6.0; if (q > 0.97) tile = 2.0; }` : ''}
+  float size = pgTileM[int(tile)] * (0.75 + 0.6 * pgHash(pgCellW + 9.9)) * pgPatch.y * mix(0.6, 1.0, dens) * keep * fade * pgCrop;
   float yaw = pgHash(pgCellW + 1.3) * 6.2831853;
   vec3 p = position;
   p.xz = mat2(cos(yaw), sin(yaw), -sin(yaw), cos(yaw)) * p.xz;
@@ -181,7 +183,7 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   vPgTint = (1.0 + 0.14 * pgGust) * 1.15 * pgTileTint[int(tile)] * mix(vec3(1.12, 0.95, 0.78), vec3(0.95, 1.0, 0.88), t) * (0.85 + 0.3 * pgHash(pgCellW + 6.6));
   vPgTint = mix(vPgTint, vPgTint * mix(vec3(0.72, 1.16, 0.55), vec3(1.0, 1.05, 0.7), t), 0.85 * pgSal); vPgTint = mix(vPgTint, vPgTint * mix(vec3(0.95, 1.1, 0.68), vec3(1.34, 1.02, 0.66), smoothstep(0.15, 0.8, position.y)), pgTall);
   #ifdef USE_MAP
-  vMapUv = (vec2(mod(tile, 2.0), floor(tile / 2.0)) + uv) * 0.5;
+  vMapUv = (vec2(mod(tile, 2.0), floor(tile / 2.0)) + uv) * vec2(0.5, 0.25);
   #endif`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vPgTint; varying float vPgH;')

@@ -195,6 +195,24 @@ drawing things nobody could see, five times a frame (depth for the shade, the pi
 How to measure: count first (triangles by pass and by mesh, draws, pictures, memory), then fix the biggest line. On the laptop, **Test lap** (Esc, Settings, Checks) drives the
 lap by itself for three minutes and gives the time of every pass; ask him for that text, and let it decide the order.
 
+## The same rules on a road network (Dec 25, 2026)
+
+The rules above are for every road, not for the first lap alone. His words: "the whole game has to be the hyper realastic with all the rule we followed on first track". What each stage becomes when there are 57 km of road instead of 4.5, and where a rule can't be carried over as it stands:
+
+| Stage | On the network | Where |
+|---|---|---|
+| 3. Edge, land falls 3.5 m within 10 m | steel rail on the highway, concrete blocks on lanes and main roads, whatever rises behind the drop | `netside.js` planSide |
+| 3. Edge, land rises 4 m within 10 m | a face of the hill's own rock, 24 m or longer, its height following the hill; stone and gabion walls on some of the lower cuts; never within 70 m of a junction or in the village | `netside.js` rockCut, `rockwall.js` |
+| 3. Edge, gentle land | boulders in groups, low dry walls in runs, thickets and saplings from 2.9 to 30 m, taller trees in clumps within 60 m; stones never in a row and never before a wood | `netside.js` roadStones, `vegplace.js` roadBelt |
+| 3. Nothing invisible stops the car | what stops it is a box of the very thing you see; between the roads the land is open to drive | `track.side.blocks` |
+| 4. Road surface | asphalt breaks off in bites of up to 1 m, no line drawn with a ruler; brown earth and stones from the gravel road's scan, never the pale strip he turned down on Dec 20; grass creeps in from the land; mended patches on lanes; steel joints and dirt at the kerb on bridges | `litepaint.js` NET_PAINT, for every quality level |
+| 6. Ground | dry leaves under the woods and cropped grass with earth in patches, two Poly Haven scans, only on the land past the lap | `terrain.js`, `tools/polyhaven.py` |
+| 7. Grass | stands with a wide foot and blades of every height, lower towards the wheels; the round tufts read as balls on a slope | `grass.js`, `tools/vegetation/make_hillgrass.py` |
+| 8. Water | round stones of every size along both shores, green of snow water | `netside.js` roadStones, `watermat.js` |
+| 12. Speed | the same 16 pictures a material, the same budgets | `tools/measure/measure.mjs` |
+
+Not carried over: every metre by hand. The lap's edge was planned metre by metre; here a rule and a fixed seed choose, so look at a road from the driver's seat every few hundred metres before calling it done. A new area (steps 4 and 5) starts from this table, with its own photos, and is judged on Low beside the old lap at the same setting.
+
 ## Stage 13. Before every push
 1. Pictures at the same places before and after (views.js; `tools/headless/serve.mjs`), and frames while driving where something could pop.
 2. The counts again, against the budgets. `env.mjs` prints "A MATERIAL WITH n PICTURES" past 16: that must never appear, on any level.

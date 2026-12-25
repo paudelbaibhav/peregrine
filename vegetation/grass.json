@@ -1,5 +1,5 @@
 {
- "note": "Grass card tiles (2 x 2), tile k at column k % 2, row k // 2 from the bottom. tint: colour multiplier pulling each tuft to the terrain grass colour.",
+ "note": "Grass card tiles (2 wide, 4 high), tile k at column k % 2, row k // 2 from the bottom. tint: colour multiplier pulling each tuft to the terrain grass colour. Tiles 4 to 7: tools/vegetation/make_hillgrass.py, for the land past the lap.",
  "tiles": [
   {
    "factory": "GrassTuftFactory",
@@ -47,6 +47,42 @@
     1.845,
     1.979,
     2.281
+   ]
+  },
+  {
+   "factory": "hillgrass khar",
+   "tile_m": 0.62,
+   "tint": [
+    0.72,
+    0.71,
+    0.56
+   ]
+  },
+  {
+   "factory": "hillgrass mixed",
+   "tile_m": 0.52,
+   "tint": [
+    0.72,
+    0.71,
+    0.56
+   ]
+  },
+  {
+   "factory": "hillgrass stems",
+   "tile_m": 0.8,
+   "tint": [
+    0.72,
+    0.71,
+    0.56
+   ]
+  },
+  {
+   "factory": "hillgrass mat",
+   "tile_m": 0.6,
+   "tint": [
+    0.72,
+    0.71,
+    0.56
    ]
   }
  ]
