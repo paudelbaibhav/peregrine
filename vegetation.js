@@ -96,7 +96,7 @@ function used(attr, count) { attr.clearUpdateRanges(); attr.addUpdateRange(0, Ma
 //   _AO is how much open sky that spot of the crown sees through all its other leaves (grow.py): the inside is dark, the rim light;
 //   the crown's round shape stays under it (the bent normal of grow.py), so a tree still has a sunny and a shady side.
 // (whole: a far card is a whole tree, and little light comes through a whole crown, none through its stem: wood is redder than it is green)
-const LEAF = { through: 0.42, round: 0.9, gloss: 0.45, inner: 0.45, whole: '( 1.05 * smoothstep( 0.0, 0.14, 1.0 - material.diffuseColor.r / max( material.diffuseColor.g, 1e-4 ) ) )' };
+const LEAF = { through: 0.34, round: 0.9, gloss: 0.45, inner: 0.45, whole: '( 1.05 * smoothstep( 0.0, 0.14, 1.0 - material.diffuseColor.r / max( material.diffuseColor.g, 1e-4 ) ) )' };
 const LEAF_PARS = /* glsl */`
 varying float vPgAO; vec3 pgSide = vec3( 0.0, 0.0, 1.0 ); float pgOpen = 1.0; float pgMany = 0.0;     // (pgMany: this point of the picture is many leaves, facing both ways: a branch end far off must not light up or go dark as one big leaf)
 void pgLeafDirect( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
@@ -133,7 +133,7 @@ function addLeafLight(sh, card = false) {
   reflectedLight.indirectSpecular *= 0.12 * pgOpen; reflectedLight.directSpecular *= ${card ? '0.0' : LEAF.gloss.toFixed(2) + ' * ( 1.0 - 0.88 * pgMany )'} * pgOpen; reflectedLight.indirectDiffuse *= 0.52 + 0.72 * pgOpen; reflectedLight.directDiffuse *= ${card ? '0.86' : '0.45 + 0.75 * smoothstep( 0.08, 0.55, pgOpen )'};`);
 }
 // Bark: two pictures made to repeat (trees2/bark.py), the crown's shade (_AO), and what grows on it: moss low down and on the
-// north side, pale lichen in patches; every tree a little lighter or darker than the next.
+// north side, pale lichen in patches, the earth that rain splashes on its foot; every tree a little lighter or darker than the next.
 function addBark(sh) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + AO_PARS + '\nvarying vec3 vPgAt; varying vec3 vPgOut; varying float vPgTone;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -148,10 +148,11 @@ float pgN( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2
     .replace('#include <map_fragment>', `#include <map_fragment>
   { float n = pgN( vPgAt * 3.1 ) * 0.65 + pgN( vPgAt * 11.0 ) * 0.35, lum = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
     diffuseColor.rgb *= vPgTone;
-    float moss = smoothstep( 0.42, 0.62, n + 0.20 * clamp( - vPgOut.z, 0.0, 1.0 ) + 0.26 * exp( - max( vPgAt.y, 0.0 ) * 0.9 ) - 0.20 ) * 0.75;
+    float moss = smoothstep( 0.42, 0.62, n + 0.20 * clamp( - vPgOut.z, 0.0, 1.0 ) + 0.14 * exp( - max( vPgAt.y, 0.0 ) * 1.6 ) - 0.20 ) * 0.62, foot = exp( - max( vPgAt.y, 0.0 ) * 2.6 ) * ( 0.35 + 0.65 * n );
     float lichen = smoothstep( 0.62, 0.74, pgN( vPgAt * 6.3 + 7.0 ) * 0.7 + pgN( vPgAt * 23.0 ) * 0.3 ) * 0.32;
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.24, 0.25, 0.20 ) * ( 0.5 + 2.4 * lum ), lichen );
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.052, 0.072, 0.022 ) * ( 0.5 + 4.5 * lum ), moss ); }`)
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.082, 0.100, 0.038 ) * ( 0.5 + 4.5 * lum ), moss );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.200, 0.142, 0.090 ) * ( 0.55 + 2.2 * lum ), 0.6 * foot ); }`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   reflectedLight.indirectDiffuse *= 0.6 + 0.6 * vPgAO; reflectedLight.indirectSpecular *= 0.3 * vPgAO; reflectedLight.directDiffuse *= 0.6 + 0.4 * vPgAO; reflectedLight.directSpecular *= 0.6 * vPgAO;`)
     .replace('#include <normal_fragment_maps>', `{ vec3 mapN; mapN.xy = ( texture2D( normalMap, vNormalMapUv ).xy * 2.0 - 1.0 ) * normalScale; mapN.z = sqrt( max( 0.05, 1.0 - dot( mapN.xy, mapN.xy ) ) ); normal = normalize( tbn * mapN ); }`);

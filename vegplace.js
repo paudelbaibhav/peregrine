@@ -344,7 +344,7 @@ function salFloor(world, ci, cj, seed, out, K = null) {
     const road = world.road(x, y); if (!road.p || !road.p.net || road.edge > SAL.under.to || road.edge < SAL.under.clear || taken(world, x, y)) continue; const w = wildAt(road, x, y), some = Math.max(w.sal, 0.3 * w.tall); if (some < 0.2) continue;
     const g = world.ground(x, y); if (!g || g.wet > 0.4 || g.gravel > 0.5) continue; const group = smooth(0.34, 0.62, 0.6 * noise(x, y, 19, seed + 41) + 0.4 * noise(x, y, 7, seed + 42)); if (roll >= SAL.under.density * some * (0.15 + 1.5 * group)) continue;
     const young = pick > 0.86 && road.edge > 3, L = young ? world.variants.broad : list, bright = 0.9 + 0.35 * vr;
-    out.push({ x, y, z: world.heightAt(x, y), yaw, scale: young ? 0.3 + 0.25 * sc : 0.7 + 0.85 * sc, kind: young ? 'broad' : 'bush', v: Math.floor(vr * L.length), under: true, tint: [0.92 * bright, 1.16 * bright, 0.72], species: 'undergrowth' }); if (K) K.yes();
+    out.push({ x, y, z: world.heightAt(x, y), yaw, scale: young ? 0.3 + 0.25 * sc : 0.7 + 0.85 * sc, kind: young ? 'broad' : 'bush', v: Math.floor(vr * L.length), under: true, tint: [0.80 * bright, 0.96 * bright, 0.66 * bright], species: 'undergrowth' }); if (K) K.yes();
   }
 }
 // The belt beside the roads past the lap (Dec 25; photos of the BP and the Prithvi Highway: thickets, saplings and weeds hang over both edges, with gaps where somebody keeps the ground open).

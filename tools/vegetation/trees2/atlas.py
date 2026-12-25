@@ -32,7 +32,7 @@ elif sys.argv[1] == 'cards':                      # the raw pictures of cards.mj
     m = n[..., :3] * 2 - 1; m /= np.linalg.norm(m, axis=-1, keepdims=True) + 1e-6; Image.fromarray(u8(c), 'RGBA').save(K + '/cards_col.png'); Image.fromarray(u8(m * .5 + .5), 'RGB').save(K + '/cards_nrm.png')
 else:
     S, B, K, OUT = sys.argv[2:6]
-    for src, nm in ((S, 'leaves'), (B, 'bark_pine'), (B, 'bark_broad'), (K, 'cards')):
+    for src, nm in ((S, 'leaves'), (B, 'bark_pine'), (B, 'bark_broad'), (B, 'bark_sal'), (K, 'cards')):
         for w in ('col', 'nrm'):
             f = f'{src}/{nm}_{w}.png'
             if not os.path.exists(f): print('no', f); continue

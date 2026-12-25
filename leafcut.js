@@ -21,22 +21,36 @@ const CUT = /* glsl */`
   // a leafy branch end seen along its edge is only streaks: it fades out, and the one that crosses it takes over
   { vec3 e = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ); diffuseColor.a *= smoothstep( 0.10, 0.40, abs( dot( e, normalize( vViewPosition ) ) ) ); }
   #endif
+  // A small copy of a picture full of gaps (Dec 25, "make the trees real"): the leaves and the gaps between them have run together into one even patch,
+  // which from the road looked like a big flat paddle. So the patch is broken up again into specks of leaf and shade about two pixels wide, fixed on the
+  // branch end itself: a patch that is 70 % leaf keeps 7 specks of 10. Two sizes of speck cross over as the tree comes nearer, so none of them jumps.
+  float lcSolid = diffuseColor.a, lcOn = 0.0;
+  #ifdef PG_SPECKS
+  { float o = max( 0.0, lcMip ) + PG_SPECKS, o0 = floor( o ), of = o - o0; vec2 c0 = lcT / exp2( o0 );
+    float g = mix( lcGrain( c0, o0 ), lcGrain( c0 * 0.5, o0 + 1.0 ), smoothstep( 0.15, 0.85, of ) ); lcOn = leafSoft * smoothstep( 0.4, 2.2, lcMip );
+    lcSolid = clamp( ( diffuseColor.a - 0.06 - 0.88 * g ) * 2.2 + 0.5, 0.0, 1.0 ) * smoothstep( 0.02, 0.16, diffuseColor.a ); diffuseColor.rgb *= mix( 1.0, 1.42 - 0.84 * g, lcOn ); }
+  #endif
   #ifdef ALPHA_TO_COVERAGE
-  { float sharp = clamp( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 1e-4 ) + 0.5, 0.0, 1.0 );
-    // a small copy of a picture full of gaps: a point of it that is 70 % leaf covers 70 % of the pixel, instead of all of it
-    diffuseColor.a = mix( sharp, clamp( diffuseColor.a, 0.0, 1.0 ), leafSoft * smoothstep( 0.5, 2.5, lcMip ) ); }
+  { float sharp = clamp( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 1e-4 ) + 0.5, 0.0, 1.0 ); diffuseColor.a = mix( sharp, lcSolid, lcOn ); }
   if ( diffuseColor.a <= 0.0 ) discard;
   #else
-  if ( diffuseColor.a < alphaTest ) discard;
+  if ( mix( diffuseColor.a, lcSolid - 0.5 + alphaTest, lcOn ) < alphaTest ) discard;
   #endif
 }
 #endif`;
 
+// a smooth random field over the picture's own points (value noise, one new value a cell)
+const GRAIN = /* glsl */`
+float lcH( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+float lcGrain( vec2 p, float o ) { p += o * 17.0; vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); float g = mix( mix( lcH( i ), lcH( i + vec2( 1, 0 ) ), f.x ), mix( lcH( i + vec2( 0, 1 ) ), lcH( i + vec2( 1, 1 ) ), f.x ), f.y ); return clamp( ( g - 0.5 ) * 1.5 + 0.5, 0.0, 1.0 ); }
+`;
+
 // call from a material's onBeforeCompile
+//   specks: size of a far leaf speck, in powers of two of a pixel
 //   soft (0 to 1): how far a distant leaf picture may show its gaps as part-covered pixels (the trees' own, full of small gaps)
-export function keepLeaves(sh, k = LEAF_K, soft = 0) {
+export function keepLeaves(sh, k = LEAF_K, soft = 0, specks = 1.0) {
   sh.uniforms.leafK = { value: k }; sh.uniforms.leafSoft = { value: soft };
-  sh.fragmentShader = 'uniform float leafK; uniform float leafSoft;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', CUT);
+  sh.fragmentShader = (soft > 0 ? '#define PG_SPECKS ' + specks.toFixed(2) + '\n' : '') + 'uniform float leafK; uniform float leafSoft;\n' + GRAIN + sh.fragmentShader.replace('#include <alphatest_fragment>', CUT);
 }
 // for a material with no shader change of its own (keeps the haze's hook, light.js)
 export function leafMaterial(m, k = LEAF_K) {
