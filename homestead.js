@@ -120,7 +120,7 @@ export const EASE = 0.8;      // m beside the drive's mouth over which the pavin
 // ---------------------------------------------------------------- the car against its walls
 // The body box against each box (separating axes): pushed out the shortest way, and an impulse where they touch (crash.js contact), as at any wall.
 // H: the body's half length and width; ahead: its middle in front of the centre of gravity. Returns the hardest hit, m/s.
-const REACH = { wall: [0, 9], barrier: [0, 0.7] };
+const REACH = { wall: [0, 9], barrier: [0, 0.7], rail: [0.45, 0.8] };
 export function hitHome(car, home, H, ahead, hits = null) {
   let worst = 0; const list = home.near(car.x, car.y, Math.hypot(H.length, H.width) + Math.abs(ahead) + 0.1); if (!list.length) return 0;
   for (let pass = 0; pass < 2; pass++) for (const b of list) {

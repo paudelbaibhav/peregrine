@@ -5,6 +5,9 @@ The wish (call, Dec 24): places on the map that you drive to, not a list of stag
 ## What the player gets
 - **Gold boxes on the road.** Stop in one and its page opens: what to do, three times and what each pays, Start, Class, Change car, Not now. Driving through does nothing.
 - **Timed lap** (start line, once round), **Passenger** (from the market to the yard of the house), **Parking** (from the summit into a marked space in the old city; all four corners inside, standing still). Each in A, B and C: the same work with less time, more pay and a smaller space.
+- **On the new roads (Dec 25, branch `claude/project-thread-zto2f3`):** Safari guests, Village to temple (over the Karnali bridge, whose gold box you only drive through), Late for work, Bazaar parking, and two timed laps, New city and Karnali. Each in A, B and C.
+- **The way there.** The small map draws the shortest road to the box you picked, and to the end while a mission runs; the screen tells the turns, and "how far" is metres of road. Leave it and it is made anew. Any other way counts too, except on a lap over other roads: that one is driven as shown, and says Wrong way or Back to the way.
+- **The first time** a mission is done in a class it pays half as much again, once.
 - 3, 2, 1 with the car held, then the clock, the pay it stands at and until when, where to and how far. Late: no pay, nothing lost. Then the sum, the next better time and all your money.
 - **The map (M)** shows one list at a time: class A, B, C, or the time laps (left and right, or a click). Enter on a mission: the small map leads to its box.
 - Start again and Stop the mission in the pause menu. A time lap, Back to base, another car or a change of Easy driving end a mission.
@@ -16,18 +19,19 @@ The wish (call, Dec 24): places on the map that you drive to, not a list of stag
 | What a class pays (Rs 10,000, 30,000, 80,000), the shares for the three times (all, 70 %, 40 %), the tenth for a car above the class, more time for the real physics (12 %) | `RULE` in `missions.js` |
 | A car's class: under 350 hp A, from 350 B, from 600 C | `RULE.from`; the car's own file is only read |
 
-The times come from `node tools/missions/times.mjs`: made-up beginners in every car, with seconds added for stopping and parking (**a guess**). In a car of the class a normal one gets the best pay, a careful one the middle. Nobody has driven for them yet.
+The times come from `node tools/missions/times.mjs`: made-up beginners in every car, with seconds added for stopping and parking (**a guess**). In a car of the class a normal one gets the best pay, a careful one the middle. Nobody has driven for them yet. Past the lap a steadier driver goes the way that is shown (`test/waydriver.mjs`), in all 20 cars; the best pay is about 6 % slower than the slowest car of the class driven quickly, the least about 40 %.
 
 ## How it is built
 | File | What |
 |---|---|
 | `missions.js` | The rules and the clock, stepped with the physics (240 a second), and the wallet (`peregrine.wallet` in the browser: the sum, and the best time and pay of every mission). The lap is counted by `laps.js` |
+| `wayfind.js` | The shortest way over all roads between two places (some 170 joins, a few ms), wide roads before narrow ones, as a route like a track's (`routes.js` `layWay`); `createGuide`: the way that is shown now |
 | `missionboxes.js` | The boxes' light, with the ghost's shader (`ghostcar.js`, `tint`): no new shader, no picture, one to three draws |
 | `ui/missionhud.js` | Every word on the screen and the page |
 | `ui/bigmap.js` | `TABS`, `missionPlaces`; `show(list)` puts another list on the map |
 | `main.js` | `startOn`, `missionStep`, `offerMission` |
 
-**Another mission** of these kinds is a line in `missions/<world>.js`. Another kind: its end in `stepMissions`, its words in the list.
+**Another mission** of these kinds is a line in `missions/<world>.js`: a box on the lap is `{ s, d }`, on any other road `{ on: 'Mandir road', m: 300 }` (left lane, facing the way that is driven); `stops` are boxes on the way (`pass`: drive through), `loop` is a lap over other roads. `node test/ways.mjs` drives it from box to box. Another kind: its end in `stepMissions`, its words in the list.
 
 - A page that opens by itself (`menu.open(page, 'itself')`) ignores what is still held down from driving, or the brake would run down the list.
 - The physics never reads any of it.
@@ -44,4 +48,4 @@ The plan the player said yes to ("Yes, build it"): a new player owns the Sabre, 
 - Time laps are driven with the car you have, as before. Paint and easy driving are as they were. No car file changed.
 
 ## Checks
-`node test/missions.mjs`, `node test/shop.mjs`; on the whole game `node tools/measure/missions.mjs lite` and `node tools/measure/shop.mjs lite`. The older whole-game checks start with every car open (`peregrine.cars` `{"all":true}`).
+`node test/missions.mjs`, `node test/ways.mjs`, `node test/shop.mjs`; on the whole game `node tools/measure/missions.mjs lite` and `node tools/measure/shop.mjs lite`. The older whole-game checks start with every car open (`peregrine.cars` `{"all":true}`).

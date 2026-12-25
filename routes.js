@@ -15,9 +15,14 @@ export function makeRoute(track, def) {
   // (a road is never left at the join it was entered by, if there is another: a loop off a road and back onto it)
   const join = (A, B, a, first, m) => { let all = [...(A.mouths || []).filter((m) => m.to === B).map((m) => ({ a: m.end ? A.points.length - 1 : 0, b: m.at })), ...(B.mouths || []).filter((m) => m.to === A).map((m) => ({ a: m.at, b: m.end ? B.points.length - 1 : 0 }))]; if (!all.length) throw new Error(`${def.id}: two roads that do not meet`); if (!first) { const on = all.filter((q) => far(A, a, q.a) > 12); if (on.length) all = on; } const how = m == null ? (q) => far(A, a, q.a) : (q) => far(B, m, q.b); return all.reduce((p, q) => (how(q) < how(p) ? q : p)); };
   const legs = []; let i = at(list[0], def.from[1]); for (let k = 0; k < list.length; k++) { const R = list[k]; if (k === list.length - 1) legs.push({ R, a: i, b: at(R, def.to[1]) }); else { const j = join(R, list[k + 1], i, k === 0, enter[k + 1]); legs.push({ R, a: i, b: j.a }); i = j.b; } }
-  const P = [], turns = []; for (const [k, { R, a, b }] of legs.entries()) {
-    const n = R.points.length; let d = b - a; if (closed(R) && Math.abs(d) > n / 2) d -= Math.sign(d) * n; const dir = Math.sign(d) || 1;
-    for (let q = 0; q <= Math.abs(d); q++) { const p = R.points[(((a + dir * q) % n) + n) % n], o = P.at(-1); if (o && Math.hypot(p.x - o.x, p.y - o.y) < 0.4) continue; P.push({ x: p.x, y: p.y, h: p.h, yaw: p.heading + (dir > 0 ? 0 : Math.PI), R, i: p.i ?? R.points.indexOf(p), dir, s: o ? o.s + Math.hypot(p.x - o.x, p.y - o.y) : 0 }); }
+  return layWay(track, def, legs);
+}
+// legs: [{ R, a, b, d? (points from a to b, below 0 against the road's own way; none: the shorter way) }] -> the way as it is driven, with its turns and its own clock
+export function layWay(track, def, legs) {
+  const closed = (R) => R === track || R.closed, names = legs.map((l) => (l.R === track ? 'today' : l.R.name));
+  const P = [], turns = []; for (const [k, { R, a, b, d: given }] of legs.entries()) {
+    const n = R.points.length; let d = given ?? b - a; if (given == null && closed(R) && Math.abs(d) > n / 2) d -= Math.sign(d) * n; const dir = Math.sign(d) || 1;
+    for (let q = 0; q <= Math.abs(d); q++) { const i = (((a + dir * q) % n) + n) % n, p = R.points[i], o = P.at(-1); if (o && Math.hypot(p.x - o.x, p.y - o.y) < 0.4) continue; P.push({ x: p.x, y: p.y, h: p.h, yaw: p.heading + (dir > 0 ? 0 : Math.PI), R, i, dir, s: o ? o.s + Math.hypot(p.x - o.x, p.y - o.y) : 0 }); }
     if (k < legs.length - 1) turns.push({ p: P.length - 1, to: names[k + 1] }); }
   const n = P.length, len = P[n - 1].s;
   for (const t of turns) { const a = P[Math.max(0, t.p - 26)], b = P[Math.min(n - 1, t.p + 26)]; t.s = P[t.p].s; t.angle = wrap(b.yaw - a.yaw); t.side = Math.abs(t.angle) < ROUTE.turn ? 0 : Math.sign(t.angle); }

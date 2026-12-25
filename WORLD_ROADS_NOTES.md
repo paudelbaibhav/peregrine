@@ -155,9 +155,16 @@ Steps 1 to 3 were held against the first track's rules, old lap beside new road 
 
 Test 599 walks every road: where two meet they are level, or one is on a bridge or in a tunnel, and nothing solid stands on a road. It was written after a lane was found that ran in under the highway's asphalt before it joined it (Chiya lane, since step 2) and a pole that stood on Jhulunge road.
 
+## Joins beside a bridge, and high banks (Dec 25)
+
+- Jharana road met the Karnali bridge road four metres before the steel bridge's end, so a car that turned onto it was still counted as on the river bank under it and fell 20 m. A bridge has to end on its bank before another road joins: the deck is 20 m shorter (`worlds/bhaktapur/roads.js`, `tools/world/plan.py`). Blocks stand round both corners (`netside.js`).
+- On the smaller road's paving inside a mouth the bigger road's lean runs on under it (`join.flat`, `net.js`, `track.js`), not the bank beside it: where the bank is high the car sank up to 1.4 m (Khola road into Jharana road).
+- The steel rail along the highway had no height of its own for the damage and stopped the game when it was hit (`REACH` in `homestead.js`).
+- Tests 597 and 598 hold all three.
+
 ## Not there yet
 
-No mission uses the new roads. The co-driver is silent there and the replay films from the roadside as on the lap. Never seen on a real graphics card.
+Missions use the new roads since `claude/project-thread-zto2f3` ([MISSIONS_NOTES](MISSIONS_NOTES.md)); there is no traffic yet. The co-driver is silent there and the replay films from the roadside as on the lap. Never seen on a real graphics card.
 
 ## Sixteen pictures
 

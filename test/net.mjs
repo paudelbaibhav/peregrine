@@ -2,7 +2,7 @@
 // Run: node test/net.mjs (part of node test/all.mjs)
 import fs from 'node:fs';
 import { createCar, steerLock } from '../physics.js';
-import { makeTrack, trackStep, locate, groundAt, SURFACES } from '../track.js';
+import { makeTrack, trackStep, standAt, locate, groundAt, SURFACES } from '../track.js';
 import { spec } from './spec.mjs';
 import { loadGroundNode } from '../ground.js';
 import { planSide } from '../netside.js';
@@ -11,6 +11,7 @@ import { solidAt } from '../camera.js';
 import { TUNNEL } from '../net.js';
 import { makeSolids } from '../solids.js';
 import { loadWorld } from './world.mjs';
+import { createWayfinder } from '../wayfind.js'; import { driveWay } from './waydriver.mjs';
 import { hear, hearStep, makeHearing, makePlaces } from '../sound/signals.js';
 
 let fails = 0; const check = (id, name, ok, detail) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}. ${name}: ${detail}`); };
@@ -76,4 +77,13 @@ if (!part || part === '2') {      // where two roads meet they are level, or one
     if (q && d0 < p.half + q.half && Math.abs(q.h - p.h) > 0.8 && !p.deck && !q.deck && !p.tunnel && !q.tunnel) bad.push(`${R.name} ${i} and ${Q.name}`);
     const w = p.half + Math.min(0, p.flare) - 0.5; for (const B of N.blocks.near(p.x, p.y, w) || []) { const dx = B.x - p.x, dy = B.y - p.y, al = dx * Math.cos(p.heading) + dy * Math.sin(p.heading), d = Math.abs(dy * Math.cos(p.heading) - dx * Math.sin(p.heading)), c = Math.abs(B.ax * Math.sin(p.heading) - B.ay * Math.cos(p.heading)); if (B.z1 > p.h + 0.1 && B.z0 < p.h + 3 && Math.abs(al) < 1.7 && d - B.hu * c - B.hv * Math.sqrt(Math.max(0, 1 - c * c)) < w) on.push(`${R.name} ${i}: ${B.kind}`); } });
   check(599, 'roads that meet are level or one is on a bridge, and nothing solid stands on a road', !bad.length && !on.length, `${bad.length} places not level${bad[0] ? ` (${bad[0]})` : ''}, ${on.length} things on a road${on[0] ? ` (${on[0]})` : ''}`); }
+{ // Dec 25: a turn off the gorge road onto the steel bridge fell through it. Every join near a bridge, both roads, both ways: slowly round the corner, on the road's own height all the way
+  const near = N.roads.flatMap((R) => R.mouths.filter((m) => m.to.points.slice(Math.max(0, m.at - 60), m.at + 60).some((p) => p.deck) || R.points.slice(...(m.end ? [-60] : [0, 60])).some((p) => p.deck)).map((m) => [R, m])), F = createWayfinder(track), bad = []; let n = 0;
+  for (const [R, m] of near) for (const s of [1, -1]) for (const back of [0, 1]) { const M = m.to, L = M.points.length, a = { R, i: m.end ? Math.max(0, R.points.length - 56) : Math.min(R.points.length - 1, 55) }, i = m.at + s * 60; if (!(M === track || M.closed) && (i < 0 || i >= L)) continue; const b = { R: M, i: (i + L) % L }, w = F.way(back ? [b, a] : [a, b]); if (w.len > 150) continue; n++;
+    let low = 0; const q = driveWay(track, spec, w.points, { vmax: 6, a: 2, start: null, each: (car) => { const P = w.points; w.at(car.x, car.y); low = Math.max(low, w.off < 6 ? P[w.hint].h - car.z : 0); return w.hint > P.length - 8; } }); if (low > 0.8 || (q.off > 12)) bad.push(`${R.name} and ${M.name || 'the lap'}: ${low.toFixed(1)} m down, ${q.off.toFixed(1)} off`); }
+  check(597, 'round every corner beside a bridge the car stays up on the road', n >= 8 && !bad.length, bad.join('; ') || `${n} turns at ${near.length} joins`); }
+{ // Dec 25: the steel rail along the highway, hit at speed with the damage counted (state.hits, as the game asks for it): it stops the car, and the game goes on
+  let hit = 0, z = [9, 0]; const H = N.roads.find((R) => R.kind === 'highway'), rail = track.side.items.find((q) => q.kind === 'rail' && q.R === H && q.b - q.a > 30), i = (rail.a + rail.b) >> 1, p = H.points[i], car = createCar(spec), yaw = p.heading + rail.side * 0.5, st = standAt(track, car, { x: p.x - Math.sin(p.heading) * rail.side * 4, y: p.y + Math.cos(p.heading) * rail.side * 4, yaw, hint: H.base + i }); car.vx = 20; st.hits = [];
+  for (let t = 0; t < 480; t++) { st.hits.length = 0; trackStep(track, car, { steer: 0, throttle: 0.3, brake: 0, handbrake: false, clutch: false }, DT, st); for (const h of st.hits) { hit++; z = [Math.min(z[0], h.low), Math.max(z[1], h.high)]; } }
+  check(598, 'the rail beside the highway stops a car and says where it was touched', hit > 0 && z[0] === 0.45 && z[1] === 0.8 && Math.abs(N.locate(car.x, car.y, H.base + i).d) < H.K.half + 2, `${hit} touches, ${z.join(' to ')} m up`); }
 process.exit(fails ? 1 : 0);
