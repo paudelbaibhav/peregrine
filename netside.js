@@ -99,6 +99,10 @@ export function planSide(track, others = []) {
         }
       }
     }
+    // where another road joins right at the end of a bridge nothing of the above stands, and beside it the bank falls to the river: the row of blocks round both corners, open where the roads run
+    for (const c of R.crossings || []) if (P.slice(Math.max(0, c.i - 26), c.i + 26).some((p) => p.deck)) for (const [Q, a, b] of [[R, c.i - 26, c.i + 26], c.end ? [c.by, c.by.points.length - 30, c.by.points.length - 1] : [c.by, 0, 30]]) for (const side of [1, -1]) {
+      const list = []; for (let i = Math.max(1, a); i < Math.min(Q.points.length - 1, b); i += SIDE.block.every) { const f = Math.floor(i), q = Q.points[f]; if (q.deck || q.tunnel) continue; const s = spot(Q, f, side * (q.half + q.flare + SIDE.block.out)), t = spot(Q, f, side * (q.half + q.flare + 10)); if (net.roadGap(s[0], s[1]) < 0.55 || H(t[0], t[1]) > s[2] - 2) continue; const yaw = q.heading + (hash(f, ri + 3) - 0.5) * 0.09; list.push([s[0], s[1], s[2], yaw, hash(f, 7)]); box(s[0], s[1], yaw, SIDE.block.hu, SIDE.block.hv, s[2] - 0.3, s[2] + SIDE.block.h); }
+      if (list.length) { const q = list[list.length >> 1]; items.push({ kind: 'blocks', x: q[0], y: q[1], list, painted: true }); } }
     // poles and their wires along one side; km stones; red and white posts on the outside of bends
     const free = (s) => net.roadGap(s[0], s[1]) > 0.55;      // (never on another road, where one runs in beside this one)
     if (R.kind === 'highway' || R.kind === 'main') {
