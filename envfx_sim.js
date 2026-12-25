@@ -454,6 +454,11 @@ function makeFlush(track, ground, R) {
     }
     out.push({ x: q.x, y: q.y, side, birds, away: false, t: 0 });
   }
+  // and by the roads of the wide land: doves and mynas, egrets by the water, kept off the bridges, the tunnel and the highway's fast lanes
+  for (const [ri, W] of ((track.net && track.net.roads) || []).entries()) { if (W.kind === 'highway') continue; const Q = W.points; for (let i = 130 + Math.floor(R() * 160); i < Q.length - 60; i += 260 + Math.floor(R() * 340)) {
+    const q = Q[i]; let ok = true; for (let a = -30; a <= 30; a += 5) if (Q[i + a].deck || Q[i + a].tunnel) ok = false; if (!ok) continue; const side = R() < 0.5 ? 1 : -1, birds = [], wet = track.net.rivers && track.net.rivers.list.some((r) => r.P.some((p) => Math.hypot(p.x - q.x, p.y - q.y) < 130)), kind = wet ? 'egret' : (ri + i) % 3 ? 'dove' : 'myna';
+    for (let k = 0; k < F.birds - (kind === 'egret' ? 4 : 0); k++) { const p = Q[i + Math.round((R() + R() - 1) * 4)], d = side * clamp(p.half - 0.3 + (R() + R() - 1) * 1.6, 0.5, p.half + 1.0), b = bird(k, kind); b.hx = b.x = p.x - Math.sin(p.heading) * d; b.hy = b.y = p.y + Math.cos(p.heading) * d; b.hz = b.z = p.h - d * Math.tan(p.bank || 0); b.yaw = R() * 6.28; birds.push(b); }
+    out.push({ x: q.x, y: q.y, side, birds, away: false, t: 0, heading: q.heading }); } }
   return { road: out, tree: { birds: Array.from({ length: F.trees.birds }, (_, k) => ({ ...bird(k), state: GONE, scale: F.trees.scale * (0.9 + 0.2 * R()) })), wait: pick(R, F.trees.every) } };
 }
 export const GONE = 5;
@@ -480,12 +485,12 @@ function stepFlush(S, dt, car) {
       if (b.state === IDLE) {
         b.peck += dt * (6 + 2 * Math.sin(b.k * 2.4 + g.x)); b.pitch = -0.5 * Math.max(0, Math.sin(b.peck)) ** 3; b.walk -= dt;
         if (b.walk < 0) { b.walk = 0.4 + 2.2 * R(); b.yaw += (R() - 0.5) * 2.4; b.hop = R() < 0.4 ? 0.22 : 0; }
-        if (b.hop > 0) { b.hop -= dt; b.x += Math.cos(b.yaw) * 0.8 * dt; b.y += Math.sin(b.yaw) * 0.8 * dt; if (Math.hypot(b.x - b.hx, b.y - b.hy) > 0.9) b.yaw = Math.atan2(b.hy - b.y, b.hx - b.x); b.z = S.ground.at(b.x, b.y).h + 0.05 * Math.sin(Math.PI * clamp(b.hop / 0.22, 0, 1)); }
+        if (b.hop > 0) { b.hop -= dt; b.x += Math.cos(b.yaw) * 0.8 * dt; b.y += Math.sin(b.yaw) * 0.8 * dt; if (Math.hypot(b.x - b.hx, b.y - b.hy) > 0.9) b.yaw = Math.atan2(b.hy - b.y, b.hx - b.x); b.z = (g.heading == null ? S.ground.at(b.x, b.y).h : b.hz) + 0.05 * Math.sin(Math.PI * clamp(b.hop / 0.22, 0, 1)); }
         const dx = b.x - (car ? car.x : 0), dy = b.y - (car ? car.y : 0), d = car ? Math.hypot(dx, dy) : 1e9, near = car && (d < F.minDist && Math.hypot(car.vx, car.vy) > 1.5 || d < 4 || (dx * car.vx + dy * car.vy) / Math.max(d, 1e-3) > 2 && d / ((dx * car.vx + dy * car.vy) / Math.max(d, 1e-3)) < b.ttc);
         if (near) { b.state = ALERT; b.wait = R() * 0.22; if (!g.away) { g.away = true; g.t = 0; S.counts.flushed++; S.events.push({ what: 'birds', x: b.x, y: b.y, z: b.z, n: g.birds.length }); } for (const o of g.birds) if (o.state === IDLE) { o.state = ALERT; o.wait = 0.05 + R() * 0.45; } }
       } else if (b.state === ALERT) {
         b.pitch = 0.25; b.wait -= dt;
-        if (b.wait <= 0) { const q = S.ground.nearest(b.x, b.y), h = q ? q.q.heading : 0, along = car && Math.cos(h) * car.vx + Math.sin(h) * car.vy < 0 ? -1 : 1, sx = -Math.sin(h) * g.side, sy = Math.cos(h) * g.side; const k = R() * 1.1 - 0.45; let ux = Math.cos(h) * along + sx * k, uy = Math.sin(h) * along + sy * k; /* on down the road, some over it, some off it */ const l = Math.hypot(ux, uy) || 1; burst(S, b, ux / l, uy / l); }
+        if (b.wait <= 0) { const q = g.heading == null && S.ground.nearest(b.x, b.y), h = q ? q.q.heading : g.heading || 0, along = car && Math.cos(h) * car.vx + Math.sin(h) * car.vy < 0 ? -1 : 1, sx = -Math.sin(h) * g.side, sy = Math.cos(h) * g.side; const k = R() * 1.1 - 0.45; let ux = Math.cos(h) * along + sx * k, uy = Math.sin(h) * along + sy * k; /* on down the road, some over it, some off it */ const l = Math.hypot(ux, uy) || 1; burst(S, b, ux / l, uy / l); }
       } else if (b.state === TAKEOFF) flyOff(S, b, dt);
     }
   }
@@ -798,7 +803,7 @@ export function createEnvSim({ track, heightAt, houses = null, treesNear = null,
   S.allBirds = () => {
     const out = []; for (const b of S.pigeons) out.push({ kind: 'pigeon', x: b.x, y: b.y, z: b.z, flying: b.state >= TAKEOFF }); for (const b of S.birds) out.push({ kind: b.kind, x: b.x, y: b.y, z: b.z, flying: true });
     for (const f of S.flocks) if (f.on) for (const b of f.birds) out.push({ kind: b.kind, x: b.x, y: b.y, z: b.z, flying: true });
-    for (const g of [...S.flush.road, S.flush.tree]) for (const b of g.birds) if (b.state !== GONE) out.push({ kind: b.kind, x: b.x, y: b.y, z: b.z, flying: b.state === TAKEOFF });
+    for (const g of [...S.flush.road, S.flush.tree]) if (g.x == null || !S.cam || Math.abs(g.x - S.cam.x) + Math.abs(g.y - S.cam.y) < 500) for (const b of g.birds) if (b.state !== GONE) out.push({ kind: b.kind, x: b.x, y: b.y, z: b.z, flying: b.state === TAKEOFF });
     return out;
   };
   return S;

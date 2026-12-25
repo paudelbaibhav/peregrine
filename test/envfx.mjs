@@ -271,7 +271,7 @@ const wrapS = (s) => ((s % L) + L) % L, look = (s) => { const q = at(s); return 
   }
   check('Birds stay over the land: the soaring ones 20 m or more, flocks clear of it too', low > 20 && lowF > 8, `lowest soaring bird ${low.toFixed(0)} m over the land under it, lowest in a flock ${lowF.toFixed(0)} m, over a lap`);
   check('There is nearly always a bird in the sky ahead of the camera', ahead / frames > 0.8 && flocks >= 8, `${(100 * ahead / frames).toFixed(0)} % of the time within 350 m ahead, ${flocks} flocks crossed in 200 s`);
-  check('Birds sitting at the road fly up before the car is there, and none is driven through', seen.size >= S.flush.road.length - 2 && hit > 1.6, `${seen.size} of ${S.flush.road.length} groups flew up on a lap at 90 km/h, the closest bird passed ${hit.toFixed(1)} m from the car's middle`);
+  check('Birds sitting at the road fly up before the car is there, and none is driven through', seen.size >= S.flush.road.filter((g) => g.heading == null).length - 2 && hit > 1.6, `${seen.size} of ${S.flush.road.filter((g) => g.heading == null).length} groups flew up on a lap at 90 km/h, the closest bird passed ${hit.toFixed(1)} m from the car's middle`);
 }
 // 13. the market: cloth that hangs moves, and fruit rolls off as the car rushes by
 {

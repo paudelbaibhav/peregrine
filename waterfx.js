@@ -45,6 +45,16 @@ export function createWaterFx(track, falls, way, data = null) {
     base: falls.lip.base, edge, breakers: breakerSpots(way, data), downTop: way.downTop, counts: { drops: 0, mist: 0 } };
 }
 
+// the long fall past the Jharana road (cliffs.js buildLongFall): the white cloud where it lands, deep in the gorge, and at the road its spray, blown in under the rock
+export function createLongFx(fx) { return { ...fx, rand: rng(191), owed: { cloud: 0, puff: 0, drift: 0, drops: 0, beads: 0 } }; }
+export function stepLongFx(st, dt, cam, spawn) {
+  const r = st.rand, far = Math.hypot(cam.x - st.foot.x, cam.y - st.foot.y); if (far > 700) return; const owe = (k, rate) => { st.owed[k] += rate * dt; const c = Math.floor(st.owed[k]); st.owed[k] -= c; return c; }, P = st.foot, w = () => (r() - 0.5) * st.width;
+  for (let k = owe('cloud', 9); k > 0; k--) { const d = w() * 1.5, o = 1 + 7 * r(); spawn({ layer: 0, tex: 7, x: P.x + P.lx * d + P.tx * o, y: P.y + P.ly * d + P.ty * o, z: st.base + 1 + 3 * r(), vx: P.tx * (1.5 + 2.5 * r()), vy: P.ty * (1.5 + 2.5 * r()), vz: 1 + 1.6 * r(), size: 6 + 5 * r(), grow: 1.5, life: 7 + 4 * r(), col: [0.92, 0.94, 0.96], alpha: 0.16, drag: 0.22, buoy: 0.08, wind: 1 }); }
+  for (let k = owe('puff', 10); k > 0; k--) { const d = w(); spawn({ layer: 0, tex: 0, x: P.x + P.lx * d + P.tx * r() * 3, y: P.y + P.ly * d + P.ty * r() * 3, z: st.base + 0.6 + r(), vx: P.tx * 2, vy: P.ty * 2, vz: 2 + 3 * r(), size: 2 + 2.5 * r(), grow: 2, life: 1.6 + r(), col: [0.95, 0.97, 1.0], alpha: 0.35, drag: 0.8, buoy: 0.1, wind: 1 }); }
+  const E = st.edge, near = Math.hypot(cam.x - E[0], cam.y - E[1]); if (near > 160) return;
+  for (let k = owe('drift', 6); k > 0; k--) { const d = w() * 1.4; spawn({ layer: 0, tex: 7, x: E[0] + st.lx * d, y: E[1] + st.ly * d, z: st.road - 2 + 9 * r(), vx: -st.tx * (0.8 + 1.8 * r()), vy: -st.ty * (0.8 + 1.8 * r()), vz: -1.2 + r(), size: 1.8 + 2 * r(), grow: 0.9, life: 3 + 2 * r(), col: [0.92, 0.94, 0.96], alpha: 0.10, drag: 0.3, wind: 1 }); }
+  if (near < 60) for (let k = owe('drops', 150); k > 0; k--) { const d = w() * 1.3, s = 0.6 + 2.4 * r(); spawn({ layer: 1, tex: 2, x: E[0] + st.lx * d, y: E[1] + st.ly * d, z: st.road + 5 + 5 * r(), vx: -st.tx * s, vy: -st.ty * s, vz: -9 - 5 * r(), size: 0.012 + 0.018 * r(), life: 1.1, col: [0.92, 0.95, 1.0], alpha: 0.7, gravity: 1, killBelow: st.road - 6, stretch: 1, floor: st.road - 9 }); }
+}
 // cam: { x, y } (east, north); spawn(p): particles.js spawn (physics-style coordinates, absolute heights)
 export function stepWaterFx(st, dt, cam, spawn) {
   const F = WATER_FX, r = st.rand, P = st.plunge, g = st.impact / 15;   // g: 1 for this fall's ~15 m/s impact

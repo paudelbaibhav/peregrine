@@ -27,6 +27,18 @@ export const BIRDS = {
   // laughingthrushes: a whole party setting each other off
   babbler: (r) => { let t = 0; return Array.from({ length: 12 + (r.unit() * 12 | 0) }, () => { const f = r.pick(1250, 2500), n = { at: t, dur: r.pick(0.06, 0.12), f: [f, f * r.pick(1.1, 1.5), f * 0.9], a: r.pick(0.35, 0.85), h: [0.45, 0.2], rough: r.pick(0.1, 0.5) }; t += n.dur + r.pick(0.005, 0.07); return n; }); },
   egret: (r) => { const f = r.pick(270, 340); return Array.from({ length: 1 + (r.unit() * 3 | 0) }, (_, k) => ({ at: k * 0.42, dur: 0.17, f: [f * 1.05, f, f * 0.85], a: 0.8, h: [1.2, 1.1], rough: 0.95 })); },
+  // the wide land's own (Dec 25). Red-billed choughs over the dry north: a high ringing "chee-ow", two or three answering each other off the cliffs
+  chough: (r) => { const f = r.pick(2500, 2950), n = 1 + (r.unit() * 3 | 0); return Array.from({ length: n }, (_, k) => ({ at: k * r.pick(0.42, 0.6), dur: 0.27, f: [f * 1.05, f * 1.22, f * 0.92, f * 0.66], a: 0.85 - 0.18 * k, h: [0.55, 0.22], rough: 0.12 })); },
+  // a raven's deep, wooden croak
+  raven: (r) => { const f = r.pick(235, 290); return Array.from({ length: 2 + (r.unit() * 2 | 0) }, (_, k) => ({ at: k * 0.44, dur: 0.24, f: [f * 1.06, f, f * 0.9], a: 0.85, h: [1.3, 1.2], rough: 0.62 })); },
+  // a lark high over open ground: a long quick ripple with no end to it
+  lark: (r) => { let t = 0; return Array.from({ length: 26 + (r.unit() * 22 | 0) }, () => { const f = r.pick(2700, 4900), n = { at: t, dur: r.pick(0.04, 0.085), f: [f, f * r.pick(0.82, 1.25)], a: r.pick(0.3, 0.7), h: [0.06, 0.02] }; t += n.dur + r.pick(0.012, 0.04); return n; }); },
+  // the peacock's scream across the sal forest: "may-aw", up and long down
+  peacock: (r) => { const f = r.pick(620, 700); return Array.from({ length: 2 + (r.unit() * 4 | 0) }, (_, k) => ({ at: k * 0.98, dur: 0.66, f: [f, f * 1.75, f * 1.85, f * 1.4, f * 1.02], a: 0.95, h: [0.75, 0.55], rough: 0.10 })); },
+  // the red-wattled lapwing by the river: "did he do it?", sharp, over and over when it is disturbed
+  lapwing: (r) => { const f = r.pick(2050, 2350), N = [], n = 1 + (r.unit() * 3 | 0); for (let k = 0; k < n; k++) [[0, 1, 0.07], [0.12, 1.18, 0.07], [0.24, 1.0, 0.07], [0.36, 1.32, 0.16]].forEach(([t, m, d]) => N.push({ at: k * 0.78 + t, dur: d, f: [f * m, f * m * 1.12, f * m * 0.96], a: 0.8, h: [0.4, 0.15], rough: 0.08 })); return N; },
+  // the white-throated kingfisher: a hard rattling laugh that falls
+  kingfisher: (r) => { const f = r.pick(3000, 3500); return Array.from({ length: 11 + (r.unit() * 6 | 0) }, (_, k) => ({ at: k * 0.085, dur: 0.06, f: [f * (1.1 - 0.022 * k), f * (0.86 - 0.022 * k)], a: 0.8, h: [0.4, 0.12], rough: 0.15 })); },
   // small birds scolding as they go up
   alarm: (r) => { const f = r.pick(2700, 3600); let t = 0; return Array.from({ length: 5 + (r.unit() * 6 | 0) }, () => { const n = { at: t, dur: r.pick(0.035, 0.06), f: [f * 1.2, f * r.pick(0.75, 0.95)], a: r.pick(0.5, 0.95), h: [0.35, 0.12], rough: 0.25 }; t += r.pick(0.07, 0.14); return n; }); },
 };
@@ -36,6 +48,9 @@ export const HABITAT = {
   river: { thrush: 4, bulbul: 2, tit: 1, kite: 0.6 },
   forest: { barbet: 2.2, tit: 2.6, bulbul: 2.3, thrush: 0.8, cuckoo: 1.3, babbler: 1.3 },
   mountain: { kite: 1.6, barbet: 1.2, tit: 0.7, crow: 0.5, cuckoo: 0.5 },
+  // the wide land (wide.js)
+  hills: { barbet: 1.8, tit: 1.8, bulbul: 1.8, cuckoo: 1.1, babbler: 1, kite: 0.8, crow: 0.8 }, tea: { bulbul: 2.6, tit: 2, cuckoo: 1.4, babbler: 1.2, barbet: 1, myna: 0.8 }, dry: { chough: 3, raven: 1, lark: 1.6, kite: 0.9, sparrow: 0.7 },
+  jungle: { peacock: 1.7, barbet: 1.4, babbler: 2, myna: 1.6, coo: 1.8, cuckoo: 0.9, bulbul: 1 }, plain: { myna: 2, coo: 1.6, egret: 0.9, lark: 1.2, crow: 1, bulbul: 1.2, lapwing: 0.7 }, shore: { lapwing: 2.2, kingfisher: 1.8, egret: 1.3, kite: 0.9, myna: 0.7 },
 };
 
 class BirdVoice {
@@ -112,7 +127,7 @@ export class Nature {
     // someone calls: more often when it is quiet round the car (birds near a loud car fall silent)
     if (this.own) this.turns.block(dt, e.speed || 0);
     this.next -= dt * (1 - 0.55 * G.calm);
-    if (this.next <= 0) { this.next = q.pick(0.5, 1) * ({ city: 14, river: 18, forest: 10, mountain: 24 }[e.place] || 16); this.random(e.place); }
+    if (this.next <= 0) { this.next = q.pick(0.5, 1) * ({ city: 14, river: 18, forest: 10, mountain: 24, hills: 14, tea: 12, dry: 26, jungle: 8, plain: 14, shore: 15 }[e.place] || 16); this.random(e.place); }
     // the bell at the temple, struck by whoever passes: one or two, then nothing for a while
     this.bellWait -= dt;
     if (e.temple > 0.02 && this.bellWait <= 0 && this.turns.ask('temple')) { this.bellWait = q.pick(80, 200); this.ring(e.temple, e.templePan || 0, q.pick(0.5, 1)); }
@@ -124,7 +139,7 @@ export class Nature {
     const H = HABITAT[place] || HABITAT.mountain, q = this.q; let sum = 0; for (const k in H) sum += H[k];
     let x = q.unit() * sum, who = null; for (const k in H) { x -= H[k]; if (x <= 0) { who = k; break; } }
     who ||= Object.keys(H)[0]; if (!this.turns.ask(who)) { this.next = q.pick(0.8, 3); return; }
-    const far = who === 'barbet' ? q.pick(90, 320) : who === 'kite' ? q.pick(70, 220) : q.pick(8, 90);
+    const far = who === 'barbet' || who === 'peacock' ? q.pick(90, 320) : who === 'chough' || who === 'raven' ? q.pick(40, 190) : who === 'kite' ? q.pick(70, 220) : q.pick(8, 90);
     this.bird(who, far, q.next() * 0.95);
   }
   bird(who, far, pan) {

@@ -13,6 +13,7 @@
 // - clumps and clearings, never an even spread: a slow noise sets the density;
 // - species by part of the lap: chir pine and broadleaf on the mountain, broadleaf and bushes by the river,
 //   a few broadleaf trees out in the fields round the city.
+import { dryAt, bedAt } from './drynorth.js';
 import { makeFillPlan } from './fill.js';
 import { riverPath } from './trackmesh.js';
 import { makeWaterway, WATERWAY } from './waterway.js';
@@ -269,7 +270,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
     if (inVista(world.vistas, x, y)) continue;                       // too far from the track to matter
     const jg = road.section === 'river' && road.p ? jungleAt(road.p.s) : 0;
     const zone = jg > 0.5 ? ZONES.jungle : ZONES[road.section];
-    const wild = road.p && road.p.net ? wildAt(road, x, y) : NOWILD, g = world.ground(x, y); if (!g) continue;
+    const wild = road.p && road.p.net ? wildAt(road, x, y) : NOWILD, g = world.ground(x, y); if (!g) continue; const dk = dryAt(x, y); if (dk > 0.3 && (roll > (bedAt(x, y) < 110 ? 0.030 : 0.007) || bedAt(x, y) < 6)) continue;      // (in the rain shadow a lone tree in a hollow, none in the river's bed)
     if (wild.tall > 0.3 && roll > 0.035) continue;                         // (a lone tree in the tall grass now and then)
     // ground that grows trees
     let fert = g.grass + 0.8 * g.soil + 0.15 * g.rock;
@@ -292,7 +293,7 @@ export function cellTrees(world, ci, cj, seed = 1) {
     let kind = 'broad', acc = 0;
     for (const [k, w] of Object.entries(zone.mix)) { acc += w; if (pick < acc) { kind = k; break; } }
     if (wild.sal > 0.3) kind = pick < 0.80 ? 'sal' : pick < 0.93 ? 'broad' : 'bush'; else if (wild.plain && kind === 'pine') kind = 'sal';
-    if (!world.variants[kind] || !world.variants[kind].length) continue;
+    if (dk > 0.3 && kind !== 'bush') kind = 'broad'; if (!world.variants[kind] || !world.variants[kind].length) continue;
     // the clear band by the road
     const inSal = wild.sal > 0.3, clear = inSal ? (kind === 'broad' ? 3.4 : SAL.clear) : clearFor(road, kind);
     if (road.edge < clear || (!inSal && pastWall(road) < 1.0)) continue;   // and never between the road and its wall (a full trunk clear of it)
@@ -348,6 +349,8 @@ function salFloor(world, ci, cj, seed, out, K = null) {
 }
 // The belt beside the roads past the lap (Dec 25; photos of the BP and the Prithvi Highway: thickets, saplings and weeds hang over both edges, with gaps where somebody keeps the ground open).
 // Thickets of 15 to 60 m along the road, close in at the edge and thinning up the slope; between them a shrub here and there
+// the dry north's own: low round thorn bushes, bare grey twigs and rust, ankle to knee high, now and then to the hip (photos of the Kali Gandaki at Kagbeni)
+const thorn = (world, x, y, yaw, sc, vr, hue, pick, list) => { const t = hue < 0.42 ? [1.32, 0.80, 0.62] : hue < 0.75 ? [1.10, 0.96, 0.80] : [0.92, 0.94, 0.74], br = 0.72 + 0.4 * vr; return { x, y, z: world.heightAt(x, y), yaw, scale: 0.20 + 0.46 * sc * sc, kind: 'bush', v: Math.floor(vr * list.length), hill: true, sy: 0.62 + 0.3 * pick, sxz: 1.25, tint: t.map((v) => v * br), species: 'thorn' }; };
 export const BELT = { spacing: 2.3, from: 2.9, to: 30, density: 0.62, steep: 60 };
 function roadBelt(world, ci, cj, seed, out, K = null) {
   const list = world.variants.bush; if (!list || !list.length) return; const cr = world.road((ci + 0.5) * CELL, (cj + 0.5) * CELL); if (!cr.p || !cr.p.net || SR.has(cr.p.net) || cr.edge > BELT.to + CELL) return;
@@ -357,9 +360,9 @@ function roadBelt(world, ci, cj, seed, out, K = null) {
     const road = world.road(x, y); if (!road.p || !road.p.net || road.edge < BELT.from || road.edge > BELT.to) continue; const w = wildAt(road, x, y); if (w.sal > 0.2 || w.tall > 0.2 || taken(world, x, y, 0.8)) continue;
     const g = world.ground(x, y); if (!g || g.city > 0.2 || g.wet > 0.5 || g.gravel > 0.45 || inVista(world.vistas, x, y)) continue; const slope = slopeAt(world.heightAt, x, y); if (slope > BELT.steep) continue;
     const thick = smooth(0.50, 0.62, 0.72 * noise(x, y, 42, seed + 51) + 0.28 * noise(x, y, 9, seed + 52)), near = 1 - smooth(8, BELT.to, road.edge), kept = smooth(0.3, 0.7, g.field || 0);      // (kept: a field or a tea garden: a hedge at the road's edge, nothing in it)
-    const p = BELT.density * (0.10 + 0.95 * thick) * (0.25 + 0.75 * near) * (kept > 0.5 ? (road.edge < 4.6 ? 0.45 : 0) : 1) * (1 - 0.6 * smooth(0.3, 0.75, g.gravel)); if (roll >= p) continue;
+    const p = BELT.density * (0.10 + 0.95 * thick) * (0.25 + 0.75 * near) * (kept > 0.5 ? (road.edge < 4.6 ? 0.45 : 0) : 1) * (1 - 0.6 * smooth(0.3, 0.75, g.gravel)); const dk = dryAt(x, y); if (roll >= p * (1 - 0.66 * dk) || (dk > 0.3 && bedAt(x, y) < 5 * vr)) continue;
     const sapling = pick > 0.90 && road.edge > 4.5 && slope < 42, L = sapling ? world.variants.broad : list, low = road.edge < 4.4 ? 0.62 : 1, green = road.section === 'river' ? 0.68 : 0.5;
-    const tint = hue < 0.10 ? [1.5, 0.84, 0.62] : hue < green ? [0.86, 1.08, 0.70] : hue < 0.8 ? [1.12, 1.04, 0.74] : [0.80, 0.94, 0.74], br = 0.85 + 0.4 * vr;
+    const tint = hue < 0.10 ? [1.5, 0.84, 0.62] : hue < green ? [0.86, 1.08, 0.70] : hue < 0.8 ? [1.12, 1.04, 0.74] : [0.80, 0.94, 0.74], br = 0.85 + 0.4 * vr; if (dk > 0.4) { out.push(thorn(world, x, y, yaw, sc, vr, hue, pick, list)); if (K) K.yes(); continue; }
     out.push({ x, y, z: world.heightAt(x, y), yaw, scale: sapling ? 0.24 + 0.26 * sc : (0.38 + 0.95 * sc * sc) * low, kind: sapling ? 'broad' : 'bush', v: Math.floor(vr * L.length), hill: true, sy: 0.75 + 0.6 * pick, sxz: 1.1, tint: tint.map((t) => t * br), species: 'roadside' }); if (K) K.yes();
   }
 }
@@ -379,8 +382,7 @@ function hillShrubs(world, ci, cj, seed, out, K = null) {
     const open = inVista(world.vistas, x, y); if (open && (!g.hill || road.edge < SCRUB.view)) continue; if (!g.hill && (g.gravel > 0.45 || g.wet > 0.5)) continue;
     const slope = slopeAt(world.heightAt, x, y); if (slope > SCRUB.steep) continue;
     const patch = smooth(0.4, 0.62, 0.6 * noise(x, y, 34, seed + 33) + 0.4 * noise(x, y, 11, seed + 34));
-    const p = SCRUB.density * smooth(9, 24, slope) * (0.12 + 0.88 * Math.max(patch, 0.9 * (g.gully || 0), 0.7 * smooth(0.05, 0.3, g.rock))) * (1 - smooth(SCRUB.to - 45, SCRUB.to, road.edge));
-    if (roll >= p) continue;
+    const p = SCRUB.density * smooth(9, 24, slope) * (0.12 + 0.88 * Math.max(patch, 0.9 * (g.gully || 0), 0.7 * smooth(0.05, 0.3, g.rock))) * (1 - smooth(SCRUB.to - 45, SCRUB.to, road.edge)); const dk = dryAt(x, y); if (roll >= p * (1 - 0.35 * dk) || (dk > 0.3 && bedAt(x, y) < 3)) continue; if (dk > 0.4) { out.push(thorn(world, x, y, yaw, sc, vr, hue, roll * 7 % 1, list)); if (K) K.yes(); continue; }
     const scale = (0.42 + 0.75 * sc * sc + 0.3 * (g.gully || 0)) * (open ? 0.65 : 1);
     const tint = hue < 0.16 ? [1.5, 0.82, 0.62] : hue < 0.5 ? [1.28, 1.05, 0.72] : hue < 0.75 ? [0.95, 1.0, 0.85] : [0.8, 0.95, 0.74];
     out.push({ x, y, z: world.heightAt(x, y), yaw, scale, kind: 'bush', v: Math.floor(vr * list.length), hill: true, sy: 0.8 + 0.5 * vr, sxz: 1.05, tint, species: 'scrub' }); if (K) K.yes();

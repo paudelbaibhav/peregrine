@@ -3,6 +3,8 @@
 // Plain arrays, no Three.js, so the browser (roadmat.js draws them) and the physics bundle (test/road.mjs) see the
 // same numbers. Nothing here changes how the road drives: grip, width and the wall line all come from track.js.
 // Plan and reasons: game-map/road/PLAN.md. Coordinates as trackmesh.js (x east, y up, z = -north, heights - BASE).
+import { dryAt } from './drynorth.js';
+import { sprayAt } from './cliffs.js';
 import { BASE } from './trackmesh.js';
 import { ALLEY, verge, BRIDGE, FORD } from './track.js';
 import { WORLD } from './world.js';
@@ -201,13 +203,13 @@ function netSurface(track, S, land) {
     for (const i of netRows(R)) {
       const q = P[i % n], s = NET_S + (i < n ? q.s : R.length), hw = q.width / 2, out = q.tunnel ? TUNNEL.wall : q.deck ? hw + DECK.wall : hw + SHOULDER, firm = q.tunnel || q.deck;
       const half = med ? [out, hw + 1.3, hw + 0.6, hw, hw - 0.5, hw * 0.55, 1.25, med.half, med.half - med.ramp] : [out, hw + 1.3, hw + 0.6, hw, hw - 0.5, hw / 2], cols = [...half, 0, ...half.slice().reverse().map((d) => -d)];
-      const nx = -Math.sin(q.heading), ny = Math.cos(q.heading), tx = Math.cos(q.heading), ty = Math.sin(q.heading), r = [], tb = Math.tan(q.bank), in0 = hw + 0.6, hoL = land && !firm ? land(q.x + nx * out, q.y + ny * out) : 0, hoR = land && !firm ? land(q.x - nx * out, q.y - ny * out) : 0;
+      const nx = -Math.sin(q.heading), ny = Math.cos(q.heading), tx = Math.cos(q.heading), ty = Math.sin(q.heading), r = [], wet = sprayAt(q.x, q.y), dry = wet > 0.02 ? wet : -dryAt(q.x, q.y), tb = Math.tan(q.bank), in0 = hw + 0.6, hoL = land && !firm ? land(q.x + nx * out, q.y + ny * out) : 0, hoR = land && !firm ? land(q.x - nx * out, q.y - ny * out) : 0;
       const m = R.mouths.find((m) => (m.end ? n - 1 - i : i) < m.clear + 26);
       for (let d of cols) {
         const ad = Math.abs(d), sg = Math.sign(d); if (firm && ad > hw && ad < out) d = sg * Math.min(ad, (hw + out) / 2);
         let h = q.h - d * tb; if (med && ad < med.half) h += track.net.strip(q, ad < 0.01 ? 0 : med.half - med.ramp); if (ad > hw + 0.01 && !firm && land) h = ad <= in0 + 0.001 ? h - 0.02 : (q.h - sg * in0 * tb - 0.02) + ((sg > 0 ? hoL : hoR) - (q.h - sg * in0 * tb - 0.02)) * (ad - in0) / (out - in0);
         const x = q.x + nx * d, y = q.y + ny * d; if (m) { const g = track.net.near(m.to, x, y); if (g < 0) h -= Math.min(0.06, 0.012 - g * 0.06); }      // (in the mouth: just under the bigger road's paving)
-        pos.push(x, h - BASE, -y); uv.push(d, s); road.push(hw, firm ? out : 1e4, 0, codeOf(K, q)); surf.push(...(W[q.surface] || W.asphalt)); tan.push(tx, 0, -ty); r.push(pos.length / 3 - 1);
+        pos.push(x, h - BASE, -y); uv.push(d, s); road.push(hw, firm ? out : 1e4, dry, codeOf(K, q)); surf.push(...(W[q.surface] || W.asphalt)); tan.push(tx, 0, -ty); r.push(pos.length / 3 - 1);
       }
       rows.push({ r, q, L: q.width && (R.crossings || []).length ? covered(track.net, q, 1, R) : false, R: (R.crossings || []).length ? covered(track.net, q, -1, R) : false });
     }

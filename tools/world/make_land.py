@@ -61,7 +61,25 @@ if __name__ == '__main__':
         n = len(L); z = np.broadcast_to(np.asarray(z, float), n); half = np.broadcast_to(np.asarray(half, float), n); d, i = near_of(L, reach); ok = np.isfinite(d); d = np.minimum(d, reach); i = np.minimum(i, n - 1); h, lv = half[i], z[i]
         bed = lv - deep * np.clip(1 - (d / h) ** 2, 0, 1); bank = lv + .16 * np.maximum(0, d - h) ** .8 + wall * np.maximum(0, d - h - flat) * gully + .5 * np.clip((d - h) / 3, 0, 1)
         T = np.where(d < h, bed, bank); lift = lv - .8 - (d - h) * .25; return np.where(ok, np.maximum(np.minimum(F, T), np.where(d < h + 22, np.where(d < h, bed, np.minimum(T, lift)), -9e9)), F)
-    F = dig(F, KAR, KW, 66 + 9 * np.sin(np.arange(900) / 41.), 3.2, 46, .3, 1100); F = dig(F, GO, GOz, 8, 1.6, 16, 1.5); F = dig(F, UP, UPz, 5, 1, 6, .6)
+    # ---- the dry north: hills of old earth with sharp ribs, cut by rain, on both sides of the wide flat bed (plan.py WASH)
+    dry = dryness(GX, GY); dw_, iw_ = near_of(WASH[:, :2], 900); okw = np.isfinite(dw_); iw_ = np.minimum(iw_, len(WASH) - 1); floor = WASH[iw_, 2]; off = np.where(okw, dw_ - WASH[iw_, 3] - 16 * noise(120, 71) - 6 * noise(38, 72), 900.)
+    rib = 1 - np.abs(noise(95, 73)); rib2 = 1 - np.abs(noise(41, 74)); swell = sm(4, 150, off) * (17 + 15 * rib + 7 * rib2 + 9 * noise(330, 75)) * (.3 + .7 * sm(15, 120, dr)) * sm(1290, 1480, GY + .5 * warp)
+    F = np.where(okw, F * (1 - dry) + dry * np.maximum(F, floor + swell), F)
+    low = floor + .16 * noise(52, 76) + .10 * noise(17, 77); wall_ = low + .05 * np.maximum(0, off) + 1.25 * np.maximum(0, off - 3) * gully; F = np.where(okw, np.where(off < 0, low, np.minimum(F, wall_)), F)
+    # the mountain's shoulder that the stream over the Jharana road comes down from: without it the stream would lie on a dyke of its own
+    jp = np.array(next(r for r in RD if r.name == FALLS['road']).p); jp = jp[:int(np.argmax(jp[:, 0] > 2290))]; jp = jp[np.argsort(jp[:, 0])]; du_, iu_ = near_of(UP, 330); du_ = np.where(np.isfinite(du_), du_, 330); north = sm(2, 30, GY - np.interp(GX, jp[:, 0], jp[:, 1])) * sm(jp[0, 0], jp[0, 0] + 90, GX) * sm(2280, 2170, GX)
+    shoulder = UPz[np.minimum(iu_, len(UPz) - 1)] + 3 + 7 * noise(110, 81) + 2.5 * noise(37, 82) + .05 * du_; F = F + (np.maximum(F, shoulder) - F) * sm(300, 70, du_ + 45 * noise(140, 83)) * north
+    F = dig(F, BALU, BALUz, 3.4 + 1.3 * np.sin(np.arange(700) / 23.), .34, 3, .10, 40); before = F.copy()
+    F = dig(F, KAR, KW, 66 + 9 * np.sin(np.arange(900) / 41.), 3.2, 46, .3, 1100); F = dig(F, GO, GOz, 8, 1.6, 16, 1.5); F = dig(F, UP, UPz, 5, 1, 6, .6); high = dig(before, UP, UPz, 5, 1, 6, .6)
+    # ---- the cliffs (plan.py CLIFFS): the land behind one goes up as steep as a point every 4 m can, 4 m behind the line where the game's own rock stands
+    def beside(line, reach=170):      # metres to the left of a line, how far along it (0..1), and whether a spot is beside it at all
+        q = np.array(line, float); t = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; u = np.linspace(0, 1, 600); q = np.c_[np.interp(u, t / t[-1], q[:, 0]), np.interp(u, t / t[-1], q[:, 1])]; q = gaussian_filter(q, (9, 0), mode='nearest'); h = np.gradient(q, axis=0); h /= np.hypot(*h.T)[:, None]
+        d, i = near_of(q, reach); ok = np.isfinite(d); i = np.minimum(i, 599); al = (GX - q[i, 0]) * h[i, 0] + (GY - q[i, 1]) * h[i, 1]; return -(GX - q[i, 0]) * h[i, 1] + (GY - q[i, 1]) * h[i, 0], u[i], ok & (np.abs(al) < 9), q
+    for c in CLIFFS:
+        a_, u, ok, q = beside(c['line']); H_ = np.interp(u, np.linspace(0, 1, len(c['h'])), c['h']); foot = np.interp(u, np.linspace(0, 1, 600), gaussian_filter(map_coordinates(F, [(q[:, 1] - Y0) / S, (q[:, 0] - X0) / S], order=1), 20))
+        if c['look'] == 'ochre': T = np.maximum(F, foot + np.minimum(H_, 7 * np.maximum(0, a_ - 4)) * sm(165, 45, a_) + sm(20, 90, a_) * sm(165, 90, a_) * 7 * rib2)
+        else: dg, ig = near_of(GO, 200); shore = GOz[np.minimum(ig, 899)] + .16 * np.maximum(0, dg - 8) ** .8 + .33 * np.maximum(0, dg - 18); foot = shore; T = np.where(a_ > 4, np.maximum(F, np.minimum(before, foot + 7 * (a_ - 4))), np.where((a_ > -45) & (dg > 8), np.minimum(F, shore), F))
+        k = sm(0, .10, u) * sm(1, .90, u); F = np.where(ok, F * (1 - k) + T * k, F)
     def fade(F, F1, q, a, b): k = sm(a, b, np.hypot(GX - q[0], GY - q[1])); return F * (1 - k) + F1 * k
     F = fade(F, dig(F, KHOLA, KHOLAz, KHOLAw, 1.1, 5, .8), KHOLA[0], 5, 60)
     # ---------------------------------------------------------------- the roads: cut into the hill on one side, banked up on the other
@@ -75,6 +93,15 @@ if __name__ == '__main__':
         dk_ = np.nonzero(r.p[:, 6] == 2)[0]; f = .58 if not len(dk_) else .58 + .9 * sm(60, 15, near_of(r.p[dk_], 120)[0])      # (steep beside a bridge's end: its wall holds the bank)
         lo_ = np.where(ok, np.maximum(lo_, z - .34 - f * o - .0007 * o * o), lo_); hi_ = np.where(ok, np.minimum(hi_, z - .30 + np.maximum(0, (steep if r.name not in SOFT else .5) * o + np.clip(o / 6, 0, 1) * 1.1 * rough)), hi_)
     F = np.minimum(np.maximum(F, lo_), hi_)
+    # where the Jharana road goes behind the water (plan.py FALLS): the hill goes straight up behind the inner wall, and straight down past the edge to the pool; the rock over the road is the game's own (cliffs.js)
+    jr = next(r for r in RD if r.name == FALLS['road']); m0 = int(np.hypot(jr.p[:, 0] - FALLS['at'][0], jr.p[:, 1] - FALLS['at'][1]).argmin()); d, ok, z, e, i, al, q = plane(jr, np.arange(len(jr.p)), 150); side_ = -(GX - q[..., 0]) * np.sin(q[..., 3]) + (GY - q[..., 1]) * np.cos(q[..., 3]); uu = np.abs(i - m0) * 1.0
+    k = sm(FALLS['half'] + 30, FALLS['half'] + 4, uu) * ok; dg, ig = near_of(GO, 200); dg = np.minimum(dg, 200); lv_ = GOz[np.minimum(ig, len(GOz) - 1)]
+    shore = lv_ - 1.6 * np.clip(1 - (dg / 9) ** 2, 0, 1) + .16 * np.maximum(0, dg - 9) ** .8 + .30 * np.maximum(0, dg - 16) + .5 * noise(23, 84) * sm(9, 14, dg); bowl = 13 + 5 * noise(19, 85); shore = np.where((dg < bowl) & (side_ > -46), np.minimum(shore, lv_ + .5 - 3.0 * np.clip(1 - (dg / bowl) ** 2, 0, 1)), shore)      # (the pool under the water: wider and deeper than the stream that leaves it)
+    T = np.where(side_ > 11, np.minimum(high, z + 7 * (side_ - 11)), np.where(side_ < -9.5, np.minimum(F, np.maximum(z - 7 * (-side_ - 9.5), shore)), F)); k = k * np.where(side_ < 0, sm(195, 150, -side_), 1)
+    F = F * (1 - k * (np.abs(side_) > 9)) + T * k * (np.abs(side_) > 9)
+    # no hill comes to a needle: where rain gullies or two cuts leave a peak narrower than sixty metres, its top is taken down and rounded (outside the lap's own land)
+    from scipy.ndimage import grey_opening; op = gaussian_filter(grey_opening(F, size=(15, 15)), 2.5); calm = sm(.05, .4, np.maximum(dry, .999 * (GX > 1650))) * sm(60, 110, np.hypot(GX - FALLS['at'][0], GY - FALLS['at'][1])); peak = op + 3 + 5 * np.tanh(np.maximum(0, F - op - 3) / 14); was = F; F = F + (np.minimum(F, peak) - F) * calm; print('needles taken down by at most', round(float((was - F).max()), 1), 'm')
+    print('falls: road', np.round(jr.p[m0, :3], 1), 'top', np.round(high[int((1262 - Y0) / S), int((2000 - X0) / S)], 1))
     # the spur that the Nagbeli hairpins climb: one body of hill under all of them. Its ground is stretched like a skin between the legs of the road and the land 60 to 110 m beyond the bends
     from scipy.sparse import coo_matrix; from scipy.sparse.linalg import spsolve
     f_, u_, v_ = NAG['foot'], NAG['up'], np.array([NAG['up'][1], -NAG['up'][0]]); ga, gb = (GX - f_[0]) * u_[0] + (GY - f_[1]) * u_[1], (GX - f_[0]) * v_[0] + (GY - f_[1]) * v_[1]
@@ -126,7 +153,7 @@ if __name__ == '__main__':
     Z = np.where(under, F, far); Z[JN, IN] = near; gy, gx = np.gradient(gaussian_filter(Z, 1.), S); slope = np.hypot(gx, gy); hollow = gaussian_filter(Z, 4) - Z
     n1, n2_, n3, n4 = noise(90, 41), noise(34, 42), noise(260, 43), noise(17, 44); dn, _ = near_of(np.vstack([r.p for r in RD[1:] ]), 60); hw = 8.6; dn = np.minimum(dn, 60)
     dw = np.full(F.shape, 400.); hwat = np.zeros(F.shape)
-    for L, h in ((KAR, 70), (GO, 8), (UP, 5), (KHOLA, 6)): d, _ = near_of(L, 400); dw = np.minimum(dw, np.minimum(d, 400) - h)
+    for L, h in ((KAR, 70), (GO, 8), (UP, 5), (KHOLA, 6), (BALU, 4)): d, _ = near_of(L, 400); dw = np.minimum(dw, np.minimum(d, 400) - h)
     edge = np.full(F.shape, 60.)
     for r in RD[1:]: d, ok, z, e, i, al, q = plane(r, r.p[:, 6] != 1, 60); edge = np.where(ok, np.minimum(edge, d - e + 2.6), edge)      # m past the paving
     soil = np.clip(.10 + .22 * sm(-.2, 1.1, n1 + .5 * n2_) + .55 * sm(.22, .5, slope), 0, 1); gravel = sm(16, 2, dw + 8 * n1) * sm(.5, .3, slope); rock = .5 * sm(.55, .8, slope)
@@ -134,6 +161,10 @@ if __name__ == '__main__':
     KW_ = KW - 1.; south_ = (GY < -850) * 1.
     # rice and mustard on the gentle ground: the plain by the river, the valley floors and the low slopes
     want = np.maximum(sm(-.75, .1, n3 + .3 * n1) * south, sm(.1 + .5 * north, .75 + .5 * north, n3 + .35 * n1)); field = want * sm(.30, .20, slope) * sm(14, 22, edge) * sm(12, 30, dw) * (1 - .85 * town) * sm(20, 32, np.minimum(near_of(RD[0].p, 60)[0], 60)); field = sm(.35, .6, field)
+    # the dry north: bare ochre earth and small stones with a little dry grass; the wide bed grey sand and pebbles, darker and wet by its stream
+    field *= 1 - dry; bed = sm(6, -6, off + 3 * n4) * okw; bs = np.minimum(near_of(BALU, 60)[0], 60); g0 = np.clip(.16 + .22 * n2_ + .12 * n4, .02, .45) * sm(.5, .3, slope)
+    grass = np.where(dry > 0, grass * (1 - dry) + dry * g0, grass); gravel = gravel * (1 - dry) + dry * np.maximum(gravel, np.clip(.22 + .2 * n1, 0, .5)); rock = rock * (1 - .5 * dry); soil = np.where(dry > 0, np.clip(1 - grass - gravel - rock, 0, 1), soil)
+    pebb = np.clip(.50 + .34 * n2_ + .30 * n4 + .25 * sm(30, 6, bs), 0, 1); grass, rock = grass * (1 - bed), rock * (1 - bed); gravel = gravel * (1 - bed) + bed * pebb; soil = soil * (1 - bed) + bed * (1 - pebb); wet = np.maximum(wet, sm(9, 3, bs + 2 * n4) * .95)
     # the wild land south of the river: no field in it. Under the sal trees brown leaves lie between the green, the open grassland is green and tawny, the river's own bank is sand and pebbles
     jd = np.minimum(near_of(np.vstack([r.p for r in RD[1:] if r.name in WILD['jungle']]), 320)[0], 320); sd = np.minimum(near_of(np.vstack([r.p for r in RD[1:] if r.name in WILD['sand']]), 160)[0], 160); jun = sm(WILD['reach'] + 10, WILD['reach'] - 60, jd + 18 * n1)
     opn = np.max([sm(r_ + 6, r_ - 14, np.hypot(GX - x_, GY - y_) + 10 * n2_) for x_, y_, r_ in WILD['grass']], 0); field *= (1 - jun) * (1 - opn) * sm(30, 80, sd); bank = np.maximum(sm(78, 40, sd + 14 * n2_), sm(34, 12, dw + 12 * n1 + 5 * n2_)) * sm(.5, .3, slope) * (KW_ < Z) * south_
@@ -151,4 +182,4 @@ if __name__ == '__main__':
     for n_, M in (('a', NA), ('b', NB)): cv2.imwrite(f'{OUT}/splat_{n_}.png', np.round(M).clip(0, 255).astype('u1')[::-1], [cv2.IMWRITE_PNG_COMPRESSION, 9])
     meta['bounds'] = dict(minX=X0, maxX=X0 + (NX - 1) * S, minY=Y0, maxY=Y0 + (NY - 1) * S); meta['far'] = dict(file='height_far.bin', minX=X0, minY=Y0, step=4, nx=NX, ny=NY, low=float(np.floor(F.min() - BASE + 150)))
     meta['splat'].update(minX=X0, minY=Y0, step=2, nx=n2x, ny=n2y); json.dump(meta, open(OUT + '/terrain.json', 'w'), indent=1)
-    np.savez('/tmp/land.npz', F=Z, far=far, on=on, garden=garden); print({f: os.path.getsize(OUT + '/' + f) // 1000 for f in ('height_far.bin', 'height_near.f32', 'hills.png', 'splat_a.png', 'splat_b.png')}, 'kB')
+    np.savez('/tmp/land.npz', F=Z, far=far, on=on, garden=garden, dry=dry); print({f: os.path.getsize(OUT + '/' + f) // 1000 for f in ('height_far.bin', 'height_near.f32', 'hills.png', 'splat_a.png', 'splat_b.png')}, 'kB')

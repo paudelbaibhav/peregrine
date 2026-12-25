@@ -19,6 +19,8 @@ export function makeAround(track, way = null, land = {}) {
     flags: [], tea: at(['teashop']), stove: [], clay: [], shops: [], washing: [], posts: [], rapids: [], stones: new Float32Array(n), wood: new Float32Array(n), homes: new Float32Array(n), wash: { t: 99, x: 0, y: 0, a: 0 } };
   // (cottages count for less, and only every other one keeps animals)
   A.farm = (land.pieces || []).filter((p) => p.kind === 'farmhouse' || p.kind === 'shed' || (p.kind === 'cottage' && p.variant % 2 === 0)).map((p) => ({ x: p.x, y: p.y, g: p.kind === 'cottage' ? 0.45 : 1 }));
+  // (and what stands by the roads of the wide land: farms, the mud houses of the north, tea stalls, shrines)
+  for (const p of (track.side && track.side.items) || []) if (p.piece) { if (p.kind === 'farmhouse' || p.kind === 'shed' || p.kind === 'tharu' || (p.kind === 'mudhouse' && Math.round(p.x) % 3 === 0)) A.farm.push({ x: p.x, y: p.y, g: p.kind === 'farmhouse' ? 1 : 0.6 }); else if (p.kind === 'mudhouse' && Math.round(p.x) % 3 === 1) A.goats.push({ x: p.x, y: p.y, g: 0.8 }); else if (p.kind === 'kiosk') A.tea.push({ x: p.x, y: p.y, g: 0.5 }); else if (p.kind === 'chorten') { A.shrine.push({ x: p.x, y: p.y }); A.flags.push([p.x, p.y]); } if (p.kind === 'mudhouse') A.flags.push([p.x, p.y]); }
   for (const p of land.pieces || []) {
     if (p.kind === 'gate') { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); A.flags.push([p.x, p.y]); A.posts.push({ x: p.x - s * p.wl, y: p.y + c * p.wl, w: 2.4 }, { x: p.x + s * p.wr, y: p.y - c * p.wr, w: 2.4 }); }
     if (p.kind === 'chorten') A.flags.push([p.x, p.y]);
@@ -66,7 +68,7 @@ export function lookAround(A, h, car, i, input, env, dt, ev, w, pan) {
   put('stove', near(A.stove, cam, REACH.stove)); put('cups', near(A.tea, cam, REACH.cups)); put('clay', near(A.clay, cam, REACH.clay));
   put('farm', near(A.farm, cam, REACH.farm)); put('goats', near(A.goats, cam, REACH.goats)); put('mill', near(A.mill, cam, REACH.mill)); put('shrine', near(A.shrine, cam, REACH.shrine));
   put('rapid', many(A.rapids, cam, REACH.rapid));
-  const wood = lone ? 0 : A.wood[i]; L.stones = lone ? 0 : A.stones[i]; L.wood = wood; L.jungle = wood * (w.place === 'mountain' ? 0.35 : 1) * (1 - w.high);
+  const wood = lone ? (w.wide ? w.wide.jungle : 0) : A.wood[i]; L.stones = lone ? 0 : A.stones[i]; L.wood = wood; L.jungle = wood * (w.place === 'mountain' ? 0.35 : 1) * (1 - (lone ? 0 : w.high));
   // the car's own wind on the stalls' cloth: strongest right beside it
   if (stalls) { let d = 99; for (const s of A.stalls) d = Math.min(d, Math.hypot(s.x - car.x, s.y - car.y)); L.gust = smooth(6, 24, v) * smooth(20, 11, d); }
   // the leaves of the resting tree move even in still air (a pipal's do)

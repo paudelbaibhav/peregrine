@@ -88,9 +88,30 @@ Looked at only; none is in the game or in this repository.
 | Tharu houses | "Basghara, a meeting place of Tharus", "Window of a Tharu house" (Wikimedia Commons) | long and low, posts all round, grey thatch in two steps, pale walls with an ochre band at the foot and round the openings |
 | Watch tower | the National Trust's tower at Chitwan (Wikimedia Commons) | four storeys in dark green, a balcony round each, an open lookout on top |
 
+## The dry north and the gorge (step 4, Dec 25)
+
+Three more tracks: Baluwa Kholsa (2.9 km, sand and grey pebbles, close under a cliff with old caves), Jharana (3.9 km, up along the gorge and behind a hundred metres of falling water into the north) and Jhulunge Pul (4.4 km, over a hanging bridge, down the gorge and back under it). Eight new roads, 26 in all; a new kind of road, the jeep road of crushed stone (`track` in `net.js`).
+
+| What | How | Where |
+|---|---|---|
+| Rain shadow | one sum says how dry a spot is, the same in the land, its paint, the plants, the houses and the sound | `drynorth.js`, `plan.py` dryness |
+| Cave cliff, gorge wall, the road under the rock | rock too steep for a land with a point every 4 m: columns of points in the rock walls' own mesh and paint, turned to ochre in beds; wet, dark and mossy round the fall | `cliffs.js`, `rockwall.js` |
+| The long fall | five arms of the first fall's own water, 102 m, held back by the air to 24 m a second, breaking on the ledges below the road; mist in the pool, spray over the road, the road wet | `cliffs.js` buildLongFall, `waterfx.js` createLongFx |
+| Hanging bridge | 267 m, one jeep wide, two lattice towers, four cables, planks with two lines of steel plate, wind ropes, prayer flags; the road narrows on the way to it | `netmesh.js` hangdeck, hangtower, hangcables; `net.js` thin |
+| Village and houses of the north | dry stone below, thick mud walls above, red frames, firewood along the flat roof | `fillmesh.js` mudhouse |
+| No needles | a peak narrower than 60 m is taken down and rounded | `make_land.py` |
+| Far hills | dark woods with crowns, terraces along the contour and gullies over the old soft picture; no picture more | `himalaya.js` HILL_LAND |
+| Concrete houses | brick between the posts on the sides and the back, small windows under a shade, a waste pipe | `netmesh.js` rchouse |
+| Sound | the wide land's own rivers, the fall, and who calls where: peacock in the sal forest, lapwing and kingfisher by the river, chough, raven and lark in the north | `sound/wide.js`, `sound/nature.js` |
+| Birds on the road | doves, mynas and egrets by the new roads fly up before the car | `envfx_sim.js` makeFlush |
+
+Photos looked at first (only to look at, none is in the game): the Kali Gandaki's bed between Jomsom and Kagbeni and the mud houses of Kagbeni (loupiote.com), Shija Jhong and the cliffs at Chhoser (mustangtreknepal.com, hopnepal.com), the gorge at Kushma (wordpress.org photo directory), the road from Besisahar to Chame behind its waterfall (laughingsquid.com), Rupse Falls.
+
 ## Numbers
 
 Lite: 1.0 to 1.2 M triangles and 180 to 240 draws on the new roads, 2.2 M and 510 at the tunnel's north mouth, where the whole old valley lies in view behind the hill (over the budget of 2.0 and 450). Low 1.6 to 3.0 M, High 3.1 to 5.0 M. On the western hills (step 2): Lite 1.1 to 2.2 M and 210 to 480, the most at the tea road's first rise with the hills, the highway and the valley in one view; Low 2.6 to 3.1 M and 670 to 860, High 4.4 to 5.0 M and 780 to 1,060. Lite now loads 65 MB. For that Lite leaves out farms and roadside houses past 1,500 m, rails and stones past 600 m and the lap's posts past 700 m (`houses` in `scenery.js`). After step 1 it was 61 MB and 430 MB on the graphics card (before: 54 and 346).
+
+In the dry north and the gorge (step 4), and on the tea road with its new leaves: Lite 1.1 to 1.6 M triangles and 176 to 220 draws, Low 1.9 to 2.5 M and 264 to 391, Medium and High 3.6 to 5.0 M and 430 to 600, Ultra 3.9 to 4.7 M; at most 12, 15, 16, 16 and 16 pictures in one material; textures 246 MB on Lite, 492 on Low, 798 on Medium, 842 on High, 1,016 on Ultra; the first load 79, 135, 172, 172 and 177 MB.
 
 ## The woods far off
 
@@ -103,6 +124,10 @@ The lap's edge is open there, so a car can come round behind the rail and drive 
 ## The realism pass (Dec 25)
 
 Steps 1 to 3 were held against the first track's rules, old lap beside new road on Low, and put right: rock at the cuts, thickets, boulders and field walls at the edges, broken asphalt edges, hill grass drawn anew, two Poly Haven grounds, leafy tea hedges, stones on the shores, joints and cable sockets on the bridge. The rules as they now stand for a network are in `docs/TRACK_GUIDE.md`, "The same rules on a road network".
+
+## Roads that meet
+
+Test 599 walks every road: where two meet they are level, or one is on a bridge or in a tunnel, and nothing solid stands on a road. It was written after a lane was found that ran in under the highway's asphalt before it joined it (Chiya lane, since step 2) and a pole that stood on Jhulunge road.
 
 ## Not there yet
 

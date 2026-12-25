@@ -153,6 +153,34 @@ function tharu(b, p, down) {
   b.hip(-x2 - 0.22, -z2 - 0.22, x2 + 0.22, z2 + 0.22, y2 + 0.14, 2.35, L.thatch, old);
   if (v % 2 === 0) { const x = 3.2, z = D + V + 2.6; b.box(x - 0.95, 0.32, z - 0.5, x + 0.95, 0.4, z + 0.5, L.reed, [0.9, 0.85, 0.75]); for (const sx of [-0.88, 0.88]) for (const sz of [-0.44, 0.44]) b.box(x + sx - 0.04, -0.5, z + sz - 0.04, x + sx + 0.04, 0.42, z + sz + 0.04, L.wood, T.darkwood); }      // (a cot in the yard)
 }
+// A house of the dry north (photos of Kagbeni, loupiote.com: 'Traditional Mud Houses', 'Mud House - Kagbeni Village'): the ground floor, for the animals, of flat stones laid dry; over it thick
+// mud walls that lean in a little, whitewashed or left as earth, with few windows in dark red frames; a flat mud roof with the winter's firewood stacked along its edge, the cut ends
+// looking out; a wooden gallery on posts, a ladder to the roof, and a tall flag at a corner
+function mudhouse(b, p, down) {
+  const v = Math.abs(Math.round((p.variant || 0) * 7 + p.x * 3)), rn = (k) => { const x = Math.sin(v * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }, W = 3.9 + 1.0 * rn(1), D = 3.1, H1 = 2.35, H2 = H1 + 2.35 + 0.3 * rn(2), wall = [[1.42, 1.36, 1.22], [1.30, 1.22, 1.05], [1.0, 0.80, 0.56], [1.36, 1.30, 1.16], [0.92, 0.70, 0.47]][v % 5], red = [0.50, 0.10, 0.055], stone = [0.92, 0.86, 0.78];
+  const batter = (x0, z0, x1, z1, y0, y1, lean, layer, tint) => { const P = [[x0, z1], [x1, z1], [x1, z0], [x0, z0]], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, up = ([x, z]) => [x - Math.sign(x - cx) * lean, y1, z - Math.sign(z - cz) * lean]; for (let k = 0; k < 4; k++) { const A = P[k], B = P[(k + 1) % 4]; b.quad([A[0], y0, A[1]], [B[0], y0, B[1]], up(B), up(A), layer, tint); } };
+  // firewood along a roof's edge: from a to b, `out` the way its cut ends look
+  const wood = (ax, az, bx, bz, ox, oz, y, seed) => { const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len; for (let row = 0; row < 3; row++) for (let u = (row % 2) * 0.1, k = 0; u < len - 0.08; k++) { const q = rn(seed + row * 31 + k), w = 0.14 + 0.10 * q, h = 0.145, o = 0.10 * rn(seed + row * 17 + k * 3) - 0.02, y0 = y + row * h, c = 0.62 + 0.55 * rn(seed + k * 7 + row), t = [0.80 * c, 0.62 * c, 0.44 * c], F = (e, d, yy) => [ax + ux * e + ox * d, yy, az + uz * e + oz * d], e0 = u + 0.003, e1 = Math.min(len, u + w - 0.003); if (row < 2 || rn(seed + Math.floor(u / 1.7) * 5) > 0.35) { const m = (e0 + e1) / 2, top = y0 + h * 0.98, a = [F(e0, o, y0 + h * 0.12), F(m, o, y0 - 0.01), F(e1, o, y0 + h * 0.12), F(e1, o, y0 + h * 0.86), F(m, o, top + 0.01), F(e0, o, y0 + h * 0.86)], flip = ux * oz - uz * ox < 0; const quad = (...Q) => b.quad(...(flip ? Q.reverse() : Q), L.wood, t); quad(a[0], a[1], a[4], a[5]); quad(a[1], a[2], a[3], a[4]); const r = 0.42; b.quad(...(flip ? [F(e1, o, y0 + h * 0.75), F(e0, o, y0 + h * 0.75), F(e0, o - r, y0 + h * 0.75), F(e1, o - r, y0 + h * 0.75)] : [F(e0, o, y0 + h * 0.75), F(e1, o, y0 + h * 0.75), F(e1, o - r, y0 + h * 0.75), F(e0, o - r, y0 + h * 0.75)]), L.wood, mul3(t, 0.8)); } u += w; } };
+  const mul3 = (t, k) => [t[0] * k, t[1] * k, t[2] * k];
+  plinth(b, -W - 0.12, -D - 0.12, W + 0.12, D + 0.12, down + 0.3); batter(-W, -D, W, D, 0, H1, 0.05, L.drystone, stone); batter(-W + 0.05, -D + 0.05, W - 0.05, D - 0.05, H1, H2, 0.14, L.rough, wall); b.box(-W - 0.02, H1 - 0.1, -D - 0.02, W + 0.02, H1 + 0.06, D + 0.02, L.wood, T.darkwood);
+  // the roof: beams' ends, twigs and mud with a low edge; the wood stacked on it
+  b.box(-W - 0.12, H2 - 0.02, -D - 0.12, W + 0.12, H2 + 0.12, D + 0.12, L.reed, [0.62, 0.52, 0.40], { bottom: true }); b.box(-W - 0.06, H2 + 0.12, -D - 0.06, W + 0.06, H2 + 0.24, D + 0.06, L.mud, [1.1, 0.95, 0.76]); for (let x = -W + 0.35; x < W; x += 0.78) b.box(x - 0.06, H2 - 0.15, D - 0.1, x + 0.06, H2 - 0.02, D + 0.2, L.wood, T.oldwood);
+  for (const [x0, z0, x1, z1] of [[-W + 0.06, D - 0.4, W - 0.06, D - 0.05], [-W + 0.06, -D + 0.05, W - 0.06, -D + 0.4], [-W + 0.05, -D + 0.05, -W + 0.4, D - 0.05], [W - 0.4, -D + 0.05, W - 0.05, D - 0.05]]) b.box(x0, H2 + 0.2, z0, x1, H2 + 0.5, z1, L.wood, [0.30, 0.24, 0.18]);
+  wood(-W, D + 0.02, W, D + 0.02, 0, 1, H2 + 0.23, 100); wood(W + 0.02, D, W + 0.02, -D, 1, 0, H2 + 0.23, 300); wood(-W - 0.02, -D, -W - 0.02, D, -1, 0, H2 + 0.23, 500); wood(W, -D - 0.02, -W, -D - 0.02, 0, -1, H2 + 0.23, 700);
+  // an upper room at the back on some
+  if (v % 3 === 0) { const x0 = -W + 0.2, x1 = -0.2, z0 = -D + 0.2, z1 = 0.3, y = H2 + 0.24; batter(x0, z0, x1, z1, y, y + 2.1, 0.1, L.rough, wall); b.box(x0 - 0.12, y + 2.08, z0 - 0.12, x1 + 0.12, y + 2.24, z1 + 0.12, L.mud, [1.1, 0.95, 0.76], { bottom: true }); windowAt(b, (x0 + x1) / 2, y + 0.85, z1 - 0.03, 'z', 0.7, 0.8); }
+  // openings: few, small, framed in red that is wider at the foot
+  const trim = (x, y, w, h, z) => b.box(x - w / 2 - 0.2, y - 0.09, z - 0.02, x + w / 2 + 0.2, y + h + 0.17, z + 0.035, L.plaster, red); const zu = D - 0.05, zg = D - 0.02;
+  openingAt(b, 'door', -0.9 + 1.6 * rn(5), 0.03, zg + 0.02, 'z', 1.0, 1.8); const gal = v % 2 === 0;
+  const ups = gal ? [[-W * 0.55, 0.8, 0.8]] : [[-W * 0.58, 0.72, 0.82], [0, 0.72, 0.82], [W * 0.58, 0.72, 0.82]]; for (const [x, w, h] of ups) { trim(x, H1 + 0.75, w, h, zu - 0.03); windowAt(b, x, H1 + 0.75, zu + 0.01, 'z', w, h); } windowAt(b, 0.4, H1 + 0.9, W - 0.08, 'x', 0.6, 0.65);
+  if (gal) { const x0 = -0.4, x1 = W + 0.1, z1 = D + 1.35; b.box(x0, H1 - 0.02, D - 0.1, x1, H1 + 0.1, z1, L.planks, T.oldwood, { bottom: true }); for (const x of [x0 + 0.1, (x0 + x1) / 2, x1 - 0.1]) { b.box(x - 0.08, -down, z1 - 0.2, x + 0.08, H1, z1 - 0.04, L.wood, T.oldwood); b.box(x - 0.045, H1 + 0.1, z1 - 0.14, x + 0.045, H1 + 0.95, z1 - 0.05, L.wood, T.oldwood); } b.box(x0, H1 + 0.92, z1 - 0.15, x1, H1 + 1.02, z1 - 0.03, L.wood, T.oldwood, { bottom: true }); for (let x = x0 + 0.3; x < x1; x += 0.27) b.box(x - 0.025, H1 + 0.1, z1 - 0.11, x + 0.025, H1 + 0.92, z1 - 0.06, L.wood, T.oldwood);
+    trim(1.6, H1 + 0.15, 0.9, 1.75, zu - 0.03); openingAt(b, 'door', 1.6, H1 + 0.1, zu + 0.02, 'z', 0.9, 1.75); }
+  // the ladder to the roof, and the flag: a long narrow one down a tall pole
+  { const x = -W + 0.5, n = 13, y1 = H2 + 0.9; for (const s of [-0.2, 0.2]) b.quad([x + s - 0.035, 0, D + 1.15], [x + s + 0.035, 0, D + 1.15], [x + s + 0.035, y1, D + 0.12], [x + s - 0.035, y1, D + 0.12], L.wood, T.wood); for (let k = 1; k < n; k++) { const t = k / n, z = D + 1.15 - 1.03 * t; b.box(x - 0.24, y1 * t - 0.02, z - 0.03, x + 0.24, y1 * t + 0.025, z + 0.02, L.wood, T.wood); } }
+  { const x = W - 0.3, z = -D + 0.3, y = H2 + 0.24, col = [[1.35, 1.33, 1.28], [0.16, 0.3, 0.9], [0.95, 0.12, 0.08]][v % 3]; b.cyl(x, z, y, 0.045, 5.4, 5, L.wood, T.oldwood); for (let k = 0; k < 8; k++) { const f = (t) => [x + 0.05 + 0.03 * Math.sin(t * 5), y + 1.5 + 3.6 * t, z + 0.10 * Math.sin(t * 7 + v)], g = (t) => [x + 0.5 + 0.06 * Math.sin(t * 6 + 1), y + 1.5 + 3.6 * t - 0.05, z + 0.20 * Math.sin(t * 7 + v + 0.8)], a = k / 8, c = (k + 1) / 8; b.quad(f(a), g(a), g(c), f(c), L.plaster, col); b.quad(f(c), g(c), g(a), f(a), L.plaster, mul3(col, 0.9)); } }
+  // a yard wall of dry stones beside the door
+  if (v % 4 !== 1) { const x = -W - 0.2, z1 = D + 2.7; for (let k = 0; k < 4; k++) { const z = D - 0.1 + k * 0.7, h = 0.75 + 0.25 * rn(k + 60); b.box(x - 0.25, -down, z, x + 0.25, h, z + 0.72, L.drystone, stone); } for (let k = 0; k < 3; k++) { const x2 = x + k * 0.8, h = 0.7 + 0.2 * rn(k + 70); b.box(x2, -down, z1 - 0.3, x2 + 0.82, h, z1 + 0.2, L.drystone, stone); } }
+}
 // the watch tower in the jungle (photo on Wikimedia Commons: the National Trust's tower at Chitwan, 'USAID Measuring Impact Conservation Enterprise'): four storeys in dark green, a balcony round each, a pitched roof and an open lookout on top
 function machan(b, p, down) {
   const G = [0.42, 0.86, 0.56], g = [0.32, 0.66, 0.44], W = 2.05, B = 2.95, S = 3.05, floors = 4; plinth(b, -B, -B, B, B, down + 0.3, L.concrete, [0.8, 0.8, 0.78]);
@@ -372,7 +400,7 @@ export function fenceRun(b, pts, BASE, seed = 1) {
     }
   }
 }
-const BUILD = { farmhouse, shed, stack, teashop, mill, chorten, maniwall, goatshed, gate, stall, cottage, chautari, tharu, machan,
+const BUILD = { farmhouse, shed, stack, teashop, mill, chorten, maniwall, goatshed, gate, stall, cottage, chautari, tharu, mudhouse, machan,
   rchouse: (b, p, down) => rchouse(b, p, down, L, openingAt), kiosk: (b, p, down) => kiosk(b, p, down, L) };      // (the roads past the lap: netmesh.js)
 
 // the suspension bridge, built straight in world space (x east, y up = height above BASE, z south)

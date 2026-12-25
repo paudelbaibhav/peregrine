@@ -17,6 +17,7 @@ import { hillMesh, HILLS_FILE } from './hills.js';
 import { openFile } from './engine/files.js';
 import { S as SCENE, PAINT_LITE } from './scenery.js';
 import { PAST, groundLite } from './litepaint.js';
+import { DRY_PAINT } from './drynorth.js';
 import { unpackLand, tileTriangles, plainer } from './landgrid.js';
 import { inflateBrowser } from './pngread.js';
 
@@ -134,7 +135,7 @@ export function groundMaterial(meta, tex) {
       .replace('#include <common>', '#include <common>\nattribute vec4 pgHill; varying vec4 vPgHill;\nvarying vec3 vPgWorld; varying vec3 vPgUp;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvPgHill = pgHill; vPgWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vPgUp = normalize(mat3(modelMatrix) * objectNormal);');
     const lite = PAINT_LITE && groundLite(GROUNDS.length);
-    const wooded = (s) => s.replace('uniform vec4 pgSplatRect', WOODS.common + 'uniform vec4 pgSplatRect').replace('diffuseColor.rgb *= alb;', WOODS.map + 'diffuseColor.rgb *= alb;').replace('pgCov = 0.0;', 'pgCov = clamp( textureLod( wlGround, wlUV( vPgWorld.xz ), 0.0 ).a - 1.0, 0.0, 1.0 );');
+    const wooded = (s) => s.replace('uniform vec4 pgSplatRect', WOODS.common + 'uniform vec4 pgSplatRect').replace('diffuseColor.rgb *= alb;', DRY_PAINT + WOODS.map + 'diffuseColor.rgb *= alb;').replace('pgCov = 0.0;', 'pgCov = clamp( textureLod( wlGround, wlUV( vPgWorld.xz ), 0.0 ).a - 1.0, 0.0, 1.0 );');
     shader.fragmentShader = (lite ? shader.fragmentShader.replace('#include <common>', '#include <common>' + lite.common).replace('#include <map_fragment>', lite.map) : shader.fragmentShader)
       .replace('#include <common>', lite ? '#include <common>' : `#include <common>
 varying vec3 vPgWorld; varying vec3 vPgUp; varying vec4 vPgHill;

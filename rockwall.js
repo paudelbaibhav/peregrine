@@ -13,6 +13,8 @@
 import { MOUNTAIN } from './edges.js';
 import { BASE } from './trackmesh.js';
 import { S as SCENE, PAINT_LITE } from './scenery.js';
+import { cliffColumns } from './cliffs.js';
+import { DRY_ROCK } from './drynorth.js';
 
 const NET_STEP = 2.2;      // (the network's cuts are 6 km long: a coarser grid than the lap's 800 m)
 export const ROCKWALL = { step: 0.5 * SCENE.land.rockwall, rowH: 0.45 * SCENE.land.rockwall, foot: -0.9, capRows: 7, capReach: 9.0, push: 1.25, nearFoot: 0.15, run: 4 };
@@ -72,6 +74,8 @@ export function buildRockWalls(track, ground) {
     const k = Math.floor(s), f = s - k, at = (i) => Q[r.R.closed ? ((i % m) + m) % m : Math.max(0, Math.min(m - 1, i))], A = at(k), B = at(k + 1), c = Math.max(r.a, Math.min(r.b, s)) - r.a, g = Math.floor(c), e = c - g, v = (L) => L[g] + ((L[g + 1] ?? L[g]) - L[g]) * e, sink = sm(-ROCKWALL.run, 1.5, Math.min(s - r.a, r.b - s));
     st.push({ x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f, hd: A.heading + Math.atan2(Math.sin(B.heading - A.heading), Math.cos(B.heading - A.heading)) * f, w: v(r.out) + (1 - sink) * 0.9, h: Math.max(0.3, v(r.h) * sink) }); }
     wall(st, r.side); }
+  // the cliffs of the dry north and the gorge (cliffs.js): columns of points, one face between each two
+  if (track.net && track.ground) for (const cols of cliffColumns(track, ROCKWALL.step / 0.5)) { const base = out.pos.length / 3, m = cols[0].length; for (const c of cols) for (const p of c) out.pos.push(p[0], p[2] - BASE, -p[1]); for (let c = 0; c + 1 < cols.length; c++) for (let r = 0; r + 1 < m; r++) { const a = base + c * m + r, b = a + m; out.idx.push(a, b, a + 1, a + 1, b, b + 1); } }
   return out;
   function wall(st, side) {
       const rows = [];
@@ -133,7 +137,7 @@ export function rockWallMaterial(THREE, tex, EK_GLSL, kitUniforms, lite = null) 
 varying vec3 vRwW; varying vec3 vRwN;
 float rwRough; vec3 rwN;
 ${EK_GLSL}`)
-      .replace('#include <map_fragment>', lite || `
+      .replace('#include <map_fragment>', (lite ? lite.replace('  diffuseColor.rgb *= alb', DRY_ROCK.replace('DRY_WET', 'c.ao = 1.0;') + '  diffuseColor.rgb *= alb') : 0) || `
   vec3 Nw = normalize(vRwN);
   float bedN = ekNoise(vRwW * vec3(0.05, 0.6, 0.05));
   float cliffW = smoothstep(0.35, 0.65, bedN);                                   // the beds: cliff scan or rock scan
@@ -147,8 +151,9 @@ ${EK_GLSL}`)
   float top = smoothstep(0.72, 0.9, Nw.y) * smoothstep(0.35, 0.6, ekNoise(vRwW * 0.25 + 3.0));   // dry grass where it rounds over
   alb = mix(alb, gr.alb, top); rough = mix(rough, gr.rough, top); nn = normalize(mix(nn, gr.n, top));
   alb *= mix(1.0, ao, 0.85);
+  /*dry*/
   diffuseColor.rgb *= alb;
-  rwRough = clamp(rough, 0.45, 1.0); rwN = nn;`)
+  rwRough = clamp(rough, 0.45, 1.0); rwN = nn;`.replace('/*dry*/', DRY_ROCK.replace('DRY_WET', 'rough = mix( rough, 0.28, wetK * ( 1.0 - 0.6 * wm ) );')))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rwRough;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize((viewMatrix * vec4(rwN, 0.0)).xyz);`);

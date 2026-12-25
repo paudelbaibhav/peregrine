@@ -25,7 +25,7 @@ export function riverStrip(r, heightAt, BASE, skip = null) {
   for (const i of rows) {
     const a = Math.min(P.length - 2, Math.floor(i)), f = i - a, A = P[a], B = P[a + 1], mix = (k) => A[k] + (B[k] - A[k]) * f, o = P[Math.max(0, a - 1)], q = P[Math.min(P.length - 1, a + 2)], h0 = [B.x - o.x, B.y - o.y], h1 = [q.x - A.x, q.y - A.y], tx0 = h0[0] * (1 - f) + h1[0] * f, ty0 = h0[1] * (1 - f) + h1[1] * f, L = Math.hypot(tx0, ty0), tx = tx0 / L, ty = ty0 / L, z = mix('z'), half = mix('half');
     const fall = Math.max(0, (o.z - q.z) / Math.max(1, Math.hypot(q.x - o.x, q.y - o.y)));
-    for (let c = -cols; c <= cols; c++) { const d = c * r.across, x = mix('x') - ty * d, y = mix('y') + tx * d, depth = Math.max(-1.5, Math.min(5, z - heightAt(x, y))), mid = Math.max(0, 1 - (d / (half * 1.15)) ** 2);
+    for (let c = -cols; c <= cols; c++) { const d = c * r.across, x = mix('x') - ty * d, y = mix('y') + tx * d, under = z - heightAt(x, y), depth = under > (r.reach > 40 ? 9 : 3) ? -1.5 : Math.max(-1.5, Math.min(5, under)), mid = Math.max(0, 1 - (d / (half * 1.15)) ** 2);
       p.pos.push(x, z - BASE, -y); p.depth.push(depth); p.flow.push(tx, ty, r.speed * (0.3 + 0.7 * Math.sqrt(mid)) * Math.min(1, Math.max(0, depth) / 0.5 + 0.2)); p.aux.push(Math.min(0.55, fall * 7) + (r.reach > 40 ? 0.02 : 0.05), 1 + r.green, 0); p.wave.push(0, 0, 0); }
   }
   for (let k = 0; k + 1 < rows.length; k++) for (let c = 0; c + 1 < W; c++) { const a = k * W + c, b = a + W; if (Math.max(p.depth[a], p.depth[a + 1], p.depth[b], p.depth[b + 1]) > -0.4 && !(skip && skip(p.pos[3 * a], -p.pos[3 * a + 2]))) p.idx.push(a, b, a + 1, a + 1, b, b + 1); }

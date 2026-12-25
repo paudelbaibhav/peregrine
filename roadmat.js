@@ -189,7 +189,7 @@ ${COMMON}${SHELF_READ}`)
   float gutter = pgBand(ad, hw + 0.42, 0.34) * city;
   alb *= 1.0 + 0.25 * kerb - 0.35 * gutter;
   // the ford: wet, dark, shiny stones
-  alb *= 1.0 - 0.45 * vRdRoad.z; rough *= 1.0 - 0.55 * vRdRoad.z;
+  alb *= 1.0 - 0.45 * max(vRdRoad.z, 0.0); rough *= 1.0 - 0.55 * max(vRdRoad.z, 0.0);
   // Dec 21 (his drive: "leftover puddles with reflections"): either side of the crossing, water left standing in the
   // ruts and hollows of the gravel and on the shoulders, still and mirror-flat, with a dark wet ring round each
   float pudM = 0.0;

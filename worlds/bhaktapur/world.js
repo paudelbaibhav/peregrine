@@ -3,7 +3,7 @@
 // Everything that is this place and no other stands in this file, in metres round the lap; how a road, an edge, a wood or a river
 // is drawn is in the game's own files. A new world is a folder like this one: docs/NEW_WORLD.md.
 import { EDGE_PLAN } from '../../edges/plan.js';
-import { NET_ROADS, RIVERS, WILD } from './roads.js';
+import { NET_ROADS, RIVERS, WILD, CLIFFS, FALLS, DRY } from './roads.js';
 
 export default {
   name: 'Bhaktapur', place: { name: 'Bhaktapur, Nepal', lat: 27.672, lon: 85.428, tz: 5.75 },
@@ -23,7 +23,8 @@ export default {
   // THE ONE PLACE to change them. TARGETS
   medals: { lap: [220, 205, 192], city: [69, 63, 58], river: [45, 42, 39.5], mountain: [107, 100, 93.5],
     nagbeli: [255, 233, 215], chiyabari: [138, 127, 117], surung: [185, 169, 155],
-    karnali: [178, 166, 154], safari: [215, 201, 188] },
+    karnali: [178, 166, 154], safari: [215, 201, 188],
+    baluwa: [178, 164, 150], jharana: [206, 187, 166], jhulunge: [240, 219, 198] },
 
   // the tracks of the wide land (routes.js): from [road, m along it], over which roads, to [road, m]. 'today' is the lap. sign: what its gate says; their medal times stand above, by id
   routes: [
@@ -32,6 +33,9 @@ export default {
     { id: 'surung', title: 'Surung', sign: '\u0938\u0941\u0930\u0941\u0919', about: 'Out of the old city, down the highway through the long tunnel, then up to the summit.', from: ['today', 4150], via: ['Purano Sahar road', 'Rajmarg', 'Summit road'], to: ['today', 3150], gate: ['Purano Sahar road', 60] },
     { id: 'karnali', title: 'Karnali Pul', sign: '\u0915\u0930\u094d\u0923\u093e\u0932\u0940 \u092a\u0941\u0932', about: 'One fast lap of the river: over the tall Karnali bridge, along the far bank, and back through the steel one.', from: ['Rajmarg', 330], via: ['Karnali bridge'], to: ['Rajmarg', 352], gate: ['Rajmarg', 262] },
     { id: 'safari', title: 'Jungle Safari', sign: '\u091c\u0919\u094d\u0917\u0932 \u0938\u092b\u093e\u0930\u0940', about: 'Earth and sand: through the sal forest, past the watch tower in the high grass, and along the river.', from: ['South bank west', 900], via: ['Jungle west', 'Jungle road', 'Jungle cut 2', 'Karnali bridge', ['Bagar road', 1020]], to: ['Karnali bridge', 2385], gate: ['Jungle west', 900] },
+    { id: 'baluwa', title: 'Baluwa Kholsa', sign: '\u092c\u093e\u0932\u0941\u0935\u093e \u0916\u094b\u0932\u094d\u0938\u093e', about: 'Down from the summit and out over the wide grey river bed, close under the cliff with the old caves.', from: ['Summit road', 30], via: ['Rajmarg', 'Baluwa road', 'Baluwa north', 'Baluwa road'], to: ['Rajmarg', 3200], gate: ['Baluwa road', 70] },
+    { id: 'jharana', title: 'Jharana', sign: '\u091d\u0930\u0928\u093e', about: 'Up from the river along the edge of the gorge, behind the falling water, and into the dry north to the village of mud houses.', from: ['Jharana road', 3150], via: ['Rajmarg'], to: ['Baluwa road', 1540], gate: ['Jharana road', 3096] },
+    { id: 'jhulunge', title: 'Jhulunge Pul', sign: '\u091d\u0941\u0932\u0941\u0919\u094d\u0917\u0947 \u092a\u0941\u0932', about: 'Out from the old city, over the hanging bridge, then down the gorge and back under it.', from: ['Nadi road', 240], via: ['Rajmarg', 'Jhulunge road', 'Jharana road', 'Khola road'], to: ['Jharana road', 3130], gate: ['Jhulunge road', 70] },
   ],
 
   // ---------------------------------------------------------------- the lap (track.js)
@@ -142,7 +146,7 @@ export default {
   // the first house (Dec 24): its gate on the summit straight, on the right, the Himalaya behind it (homestead.js: everything of it)
   home: { at: 2682.8, side: -1 },
   // every road past the lap: the highway round the land and the roads that join it (net.js; written by tools/world/make_net.py)
-  roads: NET_ROADS, rivers: RIVERS, wild: WILD,
+  roads: NET_ROADS, rivers: RIVERS, wild: WILD, cliffs: CLIFFS, falls: FALLS, dry: DRY,
 
   // the names on the big map: [words, metres round the lap, metres to the left of the road there (- : to the right)]
   names: [['Old city', 4060, 118], ['Market', 690, -92], ['Jungle', 960, 165], ['River crossing', 1300, -128], ['Switchbacks', 2230, -78], ['Your house', 2683, -104], ['Summit', 2830, 66], ['The Drop', 3110, 120]],

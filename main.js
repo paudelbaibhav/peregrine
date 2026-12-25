@@ -54,7 +54,7 @@ import { mountainRocks, createRollers } from './mountain.js';
 import { loadRockWalls } from './rockwall.js';
 import { loadEdgeTextures, kitUniforms, EK_GLSL } from './edgekitmat.js';
 import { loadBridge } from './waterbridge.js';
-import { createWaterFx, stepWaterFx } from './waterfx.js';
+import { createWaterFx, stepWaterFx, createLongFx, stepLongFx } from './waterfx.js';
 import { createWind, updateWind, windAt } from './wind.js';
 import { createEnvFx } from './envfx.js';
 import { createAmbient } from './ambient.js';
@@ -311,7 +311,7 @@ const fxOut = {
 const mistSpots = water ? track.points.filter((p) => p.ford).filter((p, k) => k % 18 === 0) : [];
 let mistT = 0;
 // the waterfall's spray and mist, the bridge's spill (waterfx.js), spawned while the camera is near
-const waterFx = water && FX ? createWaterFx(track, water.falls, way, water.data) : null;
+const waterFx = water && FX ? createWaterFx(track, water.falls, way, water.data) : null, longFx = water && FX && water.long ? createLongFx(water.long.fx) : null;
 
 // ---------- polish, lighting (worldlight.js, ssao.js, reflect.js): soft and far shadows, bounce light and sky blocking
 // from a height map of the land, houses and tree crowns (worldmap.js), AO, reflections of the world; ?light=base turns
@@ -1020,7 +1020,7 @@ function updateEffects(dt) {
       col: [0.9, 0.92, 0.95], alpha: 0.07, drag: 0.15, wind: 1 });
   }
   if (water) { const sp = Math.hypot(vxW, vyW); if ((g.water || 0) > 0.002 && sp > 1) water.car(pose.x, pose.y, sp); else water.car(); }   // its wake (riverfoam.js)
-  if (waterFx) stepWaterFx(waterFx, dt, { x: camera.position.x, y: -camera.position.z }, (p) => parts.spawn(p));
+  if (waterFx) stepWaterFx(waterFx, dt, { x: camera.position.x, y: -camera.position.z }, (p) => parts.spawn(p)); if (longFx) stepLongFx(longFx, dt, { x: camera.position.x, y: -camera.position.z }, (p) => parts.spawn(p));
   parts.update(dt, (x, y, z) => windAt(wind, x, y, z), camera, light);
   marks.update(dt);
   carLook.update(model, carFx.body, carFx.disc, 0, carFx.screen);

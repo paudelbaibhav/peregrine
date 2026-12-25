@@ -17,7 +17,8 @@ TODAY = np.vstack([LP[:, :3][::2], LP[:1, :3]])
 # the roads that stand in the game so far (step 1: the highway round and the main roads that join it to the first lap)
 BUILT = ['Rajmarg', 'Purano Sahar road', 'Karnali road', 'Purba road', 'Nadi road', 'Summit road',
          'Nagbeli road', 'Chiya road', 'Chiya lane', 'Danda road',      # step 2: the western hills
-         'Karnali bridge', 'South bank west', 'Jungle road', 'Jungle west', 'Jungle cut 1', 'Jungle cut 2', 'Bagar road', 'Gaun lane']      # step 3: over the Karnali, and the jungle
+         'Karnali bridge', 'South bank west', 'Jungle road', 'Jungle west', 'Jungle cut 1', 'Jungle cut 2', 'Bagar road', 'Gaun lane',      # step 3: over the Karnali, and the jungle
+         'Jharana road', 'Jhulunge road', 'Khola road', 'Baluwa road', 'Baluwa north', 'Baluwa cut', 'Uttar road', 'Khet lane']      # step 4: the dry north and the gorge
 
 def arc(xy):
     s=np.r_[0,np.cumsum(np.hypot(*np.diff(xy,axis=0).T))]; q=np.arange(0,s[-1],STEP); q=np.r_[q,s[-1]] if s[-1]-q[-1]>1 else q; return np.c_[np.interp(q,s,xy[:,0]),np.interp(q,s,xy[:,1])]
@@ -66,9 +67,9 @@ road('South bank west','main',[(-930,-835),(-890,-950,120),(-890,-1480,130),(-64
 road('Purba road','main',[(893,731),(1080,830),(1300,690),(1500,560),(1690,500)],zz=[1276.7,1297,1321,1335,1342])
 road('Nadi road','main',[(600,0),(660,-4),(820,-40),(1150,-40),(1420,-60),(1640,-104),(1755,-140)],zz=[1299.9,1302.5,1314.5,1316,1321,1328,1332])
 road('Summit road','main',[(61,967),(-70,1070),(30,1180),(10,1300)],zz=[1357,1347,1345,1338])
-road('Jharana road','main',[(1600,1030),(1740,1160),(1880,1210),(2000,1240),(2110,1210),(2270,1080),(2400,860),(2330,560),(2430,250),(2360,-120),(2420,-420),(2260,-680),(2080,-740),(1930,-760),(1790,-850)])
-road('Jhulunge road','lane',[(1735,-60),(1840,70),(1930,118),(2060,120),(2190,120),(2300,140),(2430,240)],surf='gravel')
-road('Khola road','lane',[(2370,700),(2240,740),(2170,600),(2150,420),(2105,240),(2110,60),(2140,-150),(2110,-400),(2060,-560),(2075,-740)],surf='gravel',zz=[1354,1338,1318,1296,1278,1270,1267,1263,1267,1283])
+road('Jharana road','track',[(1600,1030),(1740,1160),(1880,1216),(2000,1238),(2110,1210),(2270,1080),(2400,860),(2330,560),(2430,250),(2360,-120),(2420,-420),(2290,-650),(2120,-722),(1950,-752),(1790,-850)],surf='gravel')
+road('Jhulunge road','track',[(1735,-60),(1840,70),(1930,118),(2060,120),(2190,120),(2300,140),(2430,240)],surf='gravel')
+road('Khola road','track',[(2370,700),(2240,740),(2170,600),(2150,420),(2108,240),(2112,60),(2140,-150),(2122,-380),(2150,-540),(2265,-668)],surf='gravel',zz=[1354,1338,1318,1296,1278,1271,1268,1265,1270,1285])
 # Nagbeli, "like a snake": twelve hairpins stacked up one spur, as on the BP Highway above Sindhuli: a zigzag whose legs open and close, no two as long, each bowed to the hill
 NAG=dict(foot=np.array([-600.,300.]),up=np.array([-.80,.60]),z=(1319.,1431.),
   bends=[(14,-92,14),(43,70,13),(76,-78,16),(106,96,14),(134,-60,13),(166,84,17),(200,-108,14),(229,58,13),(260,-86,15),(294,104,16),(325,-64,13),(356,88,18)])      # each bend a circle: how far up the spur, how far to its side (-: left, looking up), how wide
@@ -85,12 +86,12 @@ def snaked(p,k,r=14):      # the points before the hairpins, the hairpins, the p
     a=street(p[:k],r);b=street(p[k:],r); return arc(gaussian_filter(np.vstack([a[:-1],arc(np.array(snake(a[-1],b[0]))),b[1:]]),(.9,0),mode='nearest'))
 road('Nagbeli road','lane',[(-385,583),(-452,540,50),(-478,440,60),(-548,372),(-862,640),(-900,730,120),(-870,810,120),(-905,880,120),(-1010,935,50),(-1010,1030,45),(-930,1085,60),(-780,1055,80),(-665,1170,90),(-590,1290,120),(-560,1370)],kind=lambda p,**k:snaked(p,4))
 road('Chiya road','lane',[(-330,1280),(-370,1480),(-610,1670),(-940,1600),(-1180,1740),(-1480,1600),(-1640,1270),(-1570,930),(-1720,520),(-1640,120),(-1500,-110)])
-road('Chiya lane','lane',[(-940,1600),(-830,1480),(-1010,1400),(-1090,1260),(-1190,1085)])
+road('Chiya lane','lane',[(-940,1600),(-830,1480),(-1010,1400),(-1092,1296),(-1142,1212),(-1123,1164)])
 road('Danda road','lane',[(-890,850),(-1100,790),(-1330,960),(-1570,940)])
-road('Baluwa road','sand',[(-60,1300),(80,1480),(400,1600),(750,1540),(1090,1650),(1390,1530),(1420,1130)],surf='sand')
-road('Baluwa north','sand',[(400,1600),(560,1770),(880,1800),(1090,1650)],surf='sand')
-road('Baluwa cut','sand',[(690,1255),(660,1400),(750,1540)],surf='sand')
-road('Uttar road','lane',[(1400,1510),(1640,1560),(1880,1500),(2010,1480),(2140,1500),(2330,1400),(2460,1160),(2395,880)],surf='gravel')
+road('Baluwa road','sand',[(-60,1300),(80,1480),(400,1605),(750,1578),(1090,1668),(1390,1530),(1420,1130)],surf='sand',zz=[1341,1319,1300.2,1302.2,1306.1,1326,1342])
+road('Baluwa north','sand',[(400,1605),(560,1775),(880,1804),(1090,1668)],surf='sand',zz=[1300.2,1301.4,1303.7,1306.1])
+road('Baluwa cut','sand',[(690,1255),(640,1330),(600,1450),(700,1578)],surf='sand')
+road('Uttar road','track',[(1400,1510),(1640,1560),(1880,1500),(2010,1480),(2140,1500),(2330,1400),(2460,1160),(2395,880)],surf='gravel',zz=[1326,1350,1381,1396,1403,1404,1384,1361])
 road('Khet lane','lane',[(1300,690),(1360,900),(1250,1080),(1300,1255)])
 road('Pahad lane','lane',[(801,890),(1000,960),(930,1110),(900,1262)])
 # ---- the new city
@@ -121,7 +122,7 @@ KAR=line([(2950,-600),(2450,-830),(1950,-1010),(1450,-990),(900,-1110),(400,-106
 # the khola: it rises under the shelf the first lap's river springs from, runs down the deep old valley under the Nadi road, and by a gorge under the highway into the Karnali
 KHOLA=line([(962,418),(985,320),(1022,220),(1052,140),(1072,70),(1112,10),(1150,-50),(1190,-110),(1235,-172),(1295,-218),(1365,-258),(1428,-312),(1452,-395),(1438,-490),(1402,-590),(1372,-692),(1335,-800),(1272,-900),(1190,-985)],700); KHOLAz=np.interp(np.linspace(0,1,700),[0,.35,.75,1],[1264,1260.4,1258,1257]); KHOLAw=np.interp(np.linspace(0,1,700),[0,.3,1],[3.2,5.0,7.5])
 GO=line([(2000,1225),(2010,1080),(2070,880),(2090,700),(2100,480),(2050,280),(2055,60),(2085,-150),(2055,-400),(2110,-600),(2160,-930)]);GOz=np.interp(np.linspace(0,1,900),[0,.06,.6,1],[1284,1281,1264,1257])
-UP=line([(1960,2300),(2040,2000),(1960,1750),(2015,1480),(2000,1240)],400);UPz=np.linspace(1425,1402,400)
+UP=line([(1960,2300),(2040,2000),(1960,1750),(2015,1480),(2000,1240)],400);UPz=np.interp(np.linspace(0,1,400),[0,.7,1],[1420,1391,1388])
 _m=json.load(open(HERE+'/base/terrain.json')); _N,_F=_m['near'],_m['far']; HN=np.fromfile(HERE+'/base/height_near.f32','f4').reshape(_N['ny'],_N['nx'])+1300; HF=np.fromfile(HERE+'/base/height_far.f32','f4').reshape(_F['ny'],_F['nx'])+1300
 def old(x,y):
     x=np.atleast_1d(np.asarray(x,float));y=np.atleast_1d(np.asarray(y,float)); i=(x-_N['minX'])/4; j=(y-_N['minY'])/4; ins=(i>=0)&(j>=0)&(i<=_N['nx']-1)&(j<=_N['ny']-1)
@@ -130,11 +131,24 @@ C=[(-1400,1200,1375),(-1120,640,1432),(-950,650,1428),(-890,870,1436),(-1120,800
 g=[(p[0],p[1],p[2]) for p in TODAY[::30]]+[(x,y,float(old(x,y)[0])) for x in range(-150,900,150) for y in range(120,960,140)]
 A_=np.array(C+g,float); RB=RBFInterpolator(A_[:,:2],A_[:,2],kernel='linear',smoothing=6,neighbors=60)
 B=lambda xy:RB(np.asarray(xy,float))
-BR={'Rajmarg':[(1316,1428,'x',-9999,-600)],'Nadi road':[(1084,1214,'x')],'Karnali bridge':[(-900,-1385,'y',-9999,9999,400),(-845,-1190,'y',1700)],'South bank west':[(-1015,-1385,'y')],'Jhulunge road':[(1928,2195,'x')]}   # decks: straight between their ends
+BR={'Rajmarg':[(1316,1428,'x',-9999,-600)],'Nadi road':[(1084,1214,'x')],'Karnali bridge':[(-900,-1385,'y',-9999,9999,400),(-845,-1190,'y',1700)],'South bank west':[(-1015,-1385,'y')],'Jhulunge road':[(1928,2195,'x')],'Jharana road':[(2076,2182,'x',-9999,9999,9999,-600)],'Uttar road':[(1984,2042,'x')]}   # decks: straight between their ends
+# ---- the dry north (Baluwa Kholsa), after the Kali Gandaki between Jomsom and Kagbeni: a wide flat bed of grey sand and pebbles that a small stream wanders over, ochre hills cut by rain on both sides,
+# and one tall red cliff full of old caves, as at Chhoser. WASH: the bed's middle, its height, half its width; BALU: the stream in it
+WASH=np.array([(1760,2300,1326,60),(1560,2040,1318,70),(1330,1850,1311,90),(1080,1745,1305.5,112),(800,1700,1302,150),(520,1690,1300.6,140),(260,1735,1298.6,100),(60,1880,1296,84),(-70,2060,1293,78),(-130,2300,1289,74)],float)
+_t,_=splprep(WASH[:,:2].T,s=0,k=3); _u=np.linspace(0,1,700); _v=np.array(splev(_u,_t)).T; _k=[np.hypot(*(_v-q[:2]).T).argmin() for q in WASH]; WASH=np.c_[_v,[np.interp(np.arange(700),_k,WASH[:,j]) for j in (2,3)][0],np.interp(np.arange(700),_k,WASH[:,3])]
+BALU=line([(1775,2300),(1590,2050),(1370,1880),(1180,1835),(1010,1845),(860,1846),(700,1838),(560,1836),(430,1800),(300,1770),(140,1830),(20,1920),(-60,2050),(-130,2300)],700); BALUz=np.interp(cKDTree(WASH[:,:2]).query(BALU)[1],np.arange(700),WASH[:,2])-.28
+# the cliffs a height map can't hold (cliffs.js): the land behind each is cut as steep as it goes, and the game stands its own rock in front of it. line: along its foot, the rock on the left going along it
+CLIFFS=[dict(name='gufa',look='ochre',line=[(520,1843),(590,1862),(670,1871),(760,1868),(850,1874),(930,1870),(1010,1864)],h=[14,36,46,50,47,38,16]),
+        dict(name='bhir',look='gorge',line=[(2032,-190),(2040,-120),(2028,-20),(2016,60),(2013,140),(2010,230),(2016,310),(2030,390),(2050,470)],h=[16,44,58,66,70,66,60,46,18])]
+FALLS=dict(road='Jharana road',at=(2000,1238),half=36,inn=7.5,out=8.3,lip=1387.,pool=1284.5)      # the road goes behind the water: metres of it under the rock to each side of `at`; the inner wall and the edge, m from the road's middle
+def dryness(x,y):      # 1 in the rain shadow, 0 in the green hills (the same sum stands in the game: drynorth.js)
+    s=lambda a,b,v:(lambda t:t*t*(3-2*t))(np.clip((v-a)/(b-a),0,1)); w=34*np.sin(x*.011+1.)+22*np.sin(x*.023+y*.017)
+    return np.maximum(s(1300,1430,y+w)*s(-270,-120,x+w),s(1570,1720,x+w)*s(520,900,y+w))
 # the wild land south of the river (vegplace.js, grass.js, make_land.py): the roads that run through the sal forest and how far it reaches from them, the road over the river's sand,
 # the open grasslands in it with grass higher than a car (x, y, how wide), the watch tower at the edge of one, the village by the lane; south of `plain` no pine grows
 WILD=dict(jungle=['Jungle road','Jungle west','Jungle cut 1','Jungle cut 2'],sand=['Bagar road'],reach=300,grass=[[800,-1700,190],[1600,-1585,165],[-300,-1640,100]],tower=[915,-1655],village=['Gaun lane',420,1050],plain=-880)
-LOOKS={'Rajmarg':['pillars'],'Nadi road':['arch'],'Karnali bridge':['cables','truss'],'South bank west':['girder'],'Jhulunge road':['arch']}      # what each bridge is (netmesh.js), in the road's own order
+SAG={'Jhulunge road':5.0}
+LOOKS={'Rajmarg':['pillars'],'Nadi road':['arch'],'Karnali bridge':['cables','truss'],'South bank west':['girder'],'Jhulunge road':['hanging'],'Jharana road':['truss'],'Uttar road':['girder']}      # what each bridge is (netmesh.js), in the road's own order
 def smooth(z,w,cl):
     w=max(1,int(w/STEP)//2*2+1);k=np.ones(w)/w;p=np.r_[z[-w:],z,z[:w]] if cl else np.r_[2*z[0]-z[w:0:-1],z,2*z[-1]-z[-2:-w-2:-1]] if len(z)>w+2 else None
     return z if p is None else np.convolve(p,k,'same')[w:w+len(z)]
@@ -146,7 +160,7 @@ KNOLLS=[(-520,1775,20,85),(-705,1552,17,66),(-765,1765,24,88),(-1052,1555,17,62)
 FLAG=(-1196,1846,40,74)      # the cone hill
 STOPS={'Chiya road':[(-1180,1740)]}      # a row of stalls below the flag, where the road crests
 TEAWAY=['Chiya road','Chiya lane']; TEASOUTH=1215      # the tea grows along these roads, north of this
-LIM={'highway':.065,'main':.10,'lane':.115,'street':.07,'alley':.08,'sand':.09,'dirt':.08}
+LIM={'track':.115,'highway':.065,'main':.10,'lane':.115,'street':.07,'alley':.08,'sand':.09,'dirt':.08}
 for r in ROADS[1:]:
     n=len(r.xy);z=B(r.xy)
     if r.zz is not None: k_=[np.hypot(r.xy[:,0]-p[0],r.xy[:,1]-p[1]).argmin() for p in r.via]; o_=np.argsort(k_); k_=np.array(k_)[o_];v_=np.array(r.zz,float)[o_]; z=np.interp(np.arange(n),np.r_[k_[-1]-n,k_,k_[0]+n],np.r_[v_[-1],v_,v_[0]]) if r.closed else np.interp(np.arange(n),k_,v_)
@@ -178,7 +192,9 @@ for r in ROADS[1:]:
         if len(b)>3: m&=r.xy[:,0]>b[3]
         if len(b)>4: m&=r.xy[:,1]<b[4]
         if len(b)>5: m&=r.xy[:,0]<b[5]
+        if len(b)>6: m&=r.xy[:,1]<b[6]
         i=np.nonzero(m)[0]; r.deck[i]=True; lo_=1266 if r.name not in('Rajmarg','Nadi road') else 0; z[i[0]:i[-1]+1]=np.linspace(max(z[i[0]],lo_),max(z[i[-1]],lo_),i[-1]-i[0]+1)
+        if r.name in SAG: t_=np.linspace(-1,1,i[-1]-i[0]+1); z[i[0]:i[-1]+1]-=SAG[r.name]*(1-t_**2)      # (a hanging bridge hangs)
     r.z=z
 
 ROADS[0].deck=np.zeros(len(TODAY),bool)

@@ -37,7 +37,7 @@ export async function loadFarLand(url, { renderer }) {
   const [info, buffer, hills, heights, range, ring] = await Promise.all([get('hima.json').then((r) => r.json()), light ? get('hima.bin').then((r) => r.arrayBuffer()) : openBytes(url + 'hima.bin'),
     get('hills.json').then((r) => r.json()), get('hills.bin').then((r) => r.arrayBuffer()), pictures(url, 'hima', renderer, true), pictures(url, 'hills', renderer, false)]);
   for (const t of Object.values(ring)) if (t) t.wrapS = THREE.RepeatWrapping;       // (the ring closes on itself)
-  return { himalaya: makeHimalaya(buffer, info, range), hills: { ...hills, heights: new Int16Array(heights), material: farMaterial({ ...ring, sun: hills.sun }) } };
+  return { himalaya: makeHimalaya(buffer, info, range), hills: { ...hills, heights: new Int16Array(heights), material: farMaterial({ ...ring, sun: hills.sun, land: true }) } };
 }
 
 // colour from one picture; from the other the ground's slope (east, south) and how much the sun reaches it past the land round it
@@ -45,7 +45,22 @@ export async function loadFarLand(url, { renderer }) {
 // only on the far land, so the near scenery keeps its look and the farthest land still fades into the sky's own colour)
 export const CLEAR = { value: new THREE.Vector2(0.66, 0.5) };      // the hills (2 to 9 km), the range (past 18 km)
 // seen: r how much sun, g how much sky, in a picture of their own (else in shape's blue, and in sky)
-export function farMaterial({ color, shape, sky = null, seen = null, sun, atSky = false }) {
+// The hills from 1 to 9 km away wore one soft picture, some 30 m to a dot, and stood there like felt (Dec 25). From the picture's own greens and the world's metres they now get what makes a middle
+// hill of Nepal: dark woods in the folds with crowns that catch the sun, open terraced slopes with their steps along the contour, gullies running down; each part fades to its mean where it
+// would be finer than a pixel. No picture more.
+const HILL_NOISE = `
+float hh( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+float hv( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hh( i ), hh( i + vec2( 1, 0 ) ), f.x ), mix( hh( i + vec2( 0, 1 ) ), hh( i + vec2( 1, 1 ) ), f.x ), f.y ); }`, HILL_LAND = `
+  { vec3 hw = vHazeWorld; vec2 hp = hw.xz; float dist = length( hw - cameraPosition ), px = dist * 0.0012, lum = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ), snow = smoothstep( 0.30, 0.50, lum ), on = ( 1.0 - snow ) * smoothstep( 14000.0, 7000.0, dist );
+    if ( on > 0.01 ) { vec2 sh = texture2D( hShape, vMapUv ).rg * 2.0 - 1.0; float slope = length( sh ), big = hv( hp / 310.0 ), mid = hv( hp / 96.0 + 7.0 ), small_ = hv( hp / 31.0 + 3.0 );
+      float shade = clamp( dot( normalize( vec2( sh.x, sh.y ) + 1e-4 ), vec2( 0.45, -0.9 ) ), -1.0, 1.0 ), cover = smoothstep( 0.48, 0.56, 0.42 * big + 0.34 * mid + 0.24 * small_ + 0.10 * shade + 0.16 * ( slope - 0.35 ) );
+      float fine = smoothstep( 9.0, 3.0, px ); vec2 q = vec2( hp.x * 0.83 + hp.y * 0.56, hp.y * 0.83 - hp.x * 0.56 ) / 9.0 + 0.8 * vec2( mid, small_ ), q2 = hp / 17.0 + small_; float ca = 0.62 * hv( q ) + 0.38 * hv( q2 ), cb = 0.62 * hv( q + vec2( - 0.30, 0.38 ) ) + 0.38 * hv( q2 + vec2( - 0.20, 0.26 ) ), crown = mix( 0.80, clamp( 0.80 + 1.7 * ( ca - cb ) + 0.9 * ( ca - 0.5 ), 0.25, 1.6 ), fine ), clump = mix( 0.72, 1.22, hv( hp / 44.0 + 19.0 ) );
+      vec3 wood = mix( vec3( 0.030, 0.050, 0.022 ), vec3( 0.062, 0.084, 0.034 ), hv( hp / 180.0 + 31.0 ) ) * crown * clump * mix( 0.9, 1.6, clamp( lum * 5.0, 0.0, 1.0 ) );
+      float step_ = hw.y / 6.0 + 0.7 * hv( hp / 60.0 ), sw = max( 0.0012, fwidth( step_ ) ), terr = ( 1.0 - smoothstep( 0.12, 0.12 + 1.5 * sw, abs( fract( step_ ) - 0.5 ) ) ) * smoothstep( 0.55, 0.18, sw ), plot = hh( floor( vec2( step_, dot( hp, vec2( - sh.y, sh.x ) / max( slope, 0.05 ) ) / 38.0 ) ) );
+      vec3 open_ = diffuseColor.rgb * mix( vec3( 1.28, 1.12, 0.78 ), vec3( 0.95, 1.10, 0.80 ), step( 0.45, plot ) * 0.8 ) * mix( 1.0, mix( 0.80, 1.22, plot ), smoothstep( 0.6, 0.2, sw ) ) * ( 1.0 - 0.42 * terr * smoothstep( 0.62, 0.30, slope ) );
+      float gully = pow( 1.0 - abs( 2.0 * hv( hp / 120.0 + 2.0 * mid ) - 1.0 ), 6.0 ) * smoothstep( 0.15, 0.5, slope );
+      diffuseColor.rgb = mix( diffuseColor.rgb, mix( open_, wood, cover ) * ( 1.0 - 0.35 * gully ), on ); } }`;
+export function farMaterial({ color, shape, sky = null, seen = null, sun, atSky = false, land = false }) {
   const m = new THREE.MeshStandardMaterial({ map: color, roughness: 1, metalness: 0, depthWrite: !atSky });
   // the baked sun shadows belong to the game's own time of day; at another time they fade out
   const [az, el] = sun.map((d) => d * Math.PI / 180), U = { hShape: { value: shape }, hSky: { value: seen || sky }, hClear: CLEAR, hSunAt: { value: new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)) } };
@@ -56,12 +71,12 @@ export function farMaterial({ color, shape, sky = null, seen = null, sun, atSky 
     const L = THREE.ShaderChunk.lights_fragment_begin, at = 'getSunLightInfo( sunLight, directLight );';
     if (!L.includes(at)) throw new Error('himalaya: three.js sun light chunk changed');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n#define FAR_SOFT 0.5      // a touch soft: finer than a pixel, snow against rock shimmered\nuniform sampler2D hShape, hSky; uniform vec3 hSunAt; uniform vec2 hClear;')
+      .replace('#include <common>', '#include <common>\n#define FAR_SOFT 0.5      // a touch soft: finer than a pixel, snow against rock shimmered\nuniform sampler2D hShape, hSky; uniform vec3 hSunAt; uniform vec2 hClear;' + (land ? HILL_NOISE : ''))
       .replace('#include <normal_fragment_begin>', `
   vec3 hs = texture2D( hShape, vMapUv, FAR_SOFT ).rgb;${seen ? ' vec2 hSeen = texture2D( hSky, vMapUv, FAR_SOFT ).rg; hs.b = hSeen.r;' : ''} vec2 hn = hs.rg * 2.0 - 1.0;
   vec3 normal = normalize( ( viewMatrix * vec4( hn.x, sqrt( max( 0.02, 1.0 - dot( hn, hn ) ) ), hn.y, 0.0 ) ).xyz ), nonPerturbedNormal = normal;`)
       .replace('#include <normal_fragment_maps>', '')
-      .replace('#include <map_fragment>', 'diffuseColor *= texture2D( map, vMapUv, FAR_SOFT );')
+      .replace('#include <map_fragment>', 'diffuseColor *= texture2D( map, vMapUv, FAR_SOFT );' + (land ? HILL_LAND : ''))
       .replace('#include <lights_fragment_begin>', L.replace(at, at + '\n  directLight.color *= mix( 1.0, hs.b, smoothstep( 0.90, 0.985, dot( hazeSunDir, hSunAt ) ) );'))
       .replace('#include <tonemapping_fragment>', THREE.ShaderChunk.tonemapping_fragment.replace('gl_FragColor.rgb = applyHaze( gl_FragColor.rgb );', `
   { vec3 ray = vHazeWorld - cameraPosition; float far = length( ray ); ray /= far;
@@ -69,7 +84,7 @@ export function farMaterial({ color, shape, sky = null, seen = null, sun, atSky 
     gl_FragColor.rgb = gl_FragColor.rgb * through + hazeLight( ray ) * ( 1.0 - through ); }`))
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>' + (sky ? '\n  reflectedLight.indirectDiffuse *= texture2D( hSky, vMapUv ).r;' : seen && atSky ? '\n  reflectedLight.indirectDiffuse *= hSeen.g;' : ''));
   };
-  m.customProgramCacheKey = () => 'far-land' + (sky ? 's' : '') + (seen ? 'q' : '') + (atSky ? 'a' : '');
+  m.customProgramCacheKey = () => 'far-land' + (sky ? 's' : '') + (seen ? 'q' : '') + (atSky ? 'a' : '') + (land ? 'l' : '');
   return m;
 }
 

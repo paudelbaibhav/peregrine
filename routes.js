@@ -9,7 +9,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => M
 
 export function makeRoute(track, def) {
   const net = track.net, road = (n) => { const R = n === 'today' ? track : net.byName[n]; if (!R) throw new Error(`the track ${def.id} runs over "${n}", which is not built`); return R; };
-  const via = (def.via || []).map((v) => (Array.isArray(v) ? v : [v])), enter = [null, ...via.map((v) => v[1] ?? null), null], names = [def.from[0], ...via.map((v) => v[0]), def.to[0]], list = names.map(road), at = (R, m) => { const n = R.points.length; let b = 0; for (let i = 0; i < n; i++) if (Math.abs(R.points[i].s - m) < Math.abs(R.points[b].s - m)) b = i; return b; };
+  const via = (def.via || []).map((v) => (Array.isArray(v) ? v : [v])), enter = [null, ...via.map((v) => v[1] ?? null), null], names = !via.length && def.from[0] === def.to[0] ? [def.from[0]] : [def.from[0], ...via.map((v) => v[0]), def.to[0]], list = names.map(road), at = (R, m) => { const n = R.points.length; let b = 0; for (let i = 0; i < n; i++) if (Math.abs(R.points[i].s - m) < Math.abs(R.points[b].s - m)) b = i; return b; };
   const closed = (R) => R === track || R.closed, far = (R, a, b) => { const n = R.points.length, d = Math.abs(a - b); return closed(R) ? Math.min(d, n - d) : d; };
   // where road A meets road B, seen from point `a` of A: the nearest join
   // (a road is never left at the join it was entered by, if there is another: a loop off a road and back onto it)

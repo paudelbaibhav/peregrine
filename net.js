@@ -19,6 +19,7 @@ export const ROAD_KIND = {
   alley: { half: 2.6, bank: 1, flare: 1.6, mark: 0 },
   sand: { half: 4.5, bank: 3, flare: 5, mark: 4 },
   dirt: { half: 3.6, bank: 3, flare: 4, mark: 5 },
+  track: { half: 4.2, bank: 3, flare: 5, mark: 6 },      // the stony jeep road of the dry north and the gorge
 };
 export const SHOULDER = 2.6;           // m past the paving where the ground takes over (track.js LAND.shoulder)
 export const TUNNEL = { half: 9.7, wall: 9.7, rise: 7.4, side: 2.6, walk: { d: 8.75, h: 0.8 } };      // m: half its width at the road, the top of its vault, how high its white walls go; the raised walk on the left: where it begins, how high
@@ -50,6 +51,8 @@ function makeRoad(d, base) {
   const part = (list, i) => list.find(([a, b]) => i >= a * 5 && i <= b * 5);
   P.forEach((p, i) => { Object.assign(p, { k: ks[i], kSmooth: ks[i], radius: Math.abs(ks[i]) < 1e-9 ? Infinity : 1 / Math.abs(ks[i]), bank: lean[i], turn: null, ford: false, water: 0, seg: 0, surface: d.surf, half: K.half, flare: 0, mark: 1,
     section: H[i] > 1328 ? 'mountain' : 'river', grip: surf.grip, slip: surf.slip, slide: surf.slide, roll: surf.roll, rough: surf.rough, joints: surf.joints, ruts: surf.ruts, tunnel: !!part(d.tunnels, i), deck: part(d.decks, i) ? part(d.decks, i)[2] || 'pillars' : false, median: K.median ? 1 : 0 }); });
+  // a hanging bridge is only one car wide: the road narrows on the way to it
+  for (const [a, b, look] of d.decks) if (look === 'hanging') P.forEach((p, i) => { p.thin = Math.max(p.thin || 0, (K.half - 2.55) * sm(-30, -4, Math.min(i - a * 5, b * 5 - i))); });
   R.profile = makeProfile(Math.max(200, R.length), 11 + base % 97);
   return R;
 }
@@ -58,7 +61,7 @@ function finish(R) {
   const P = R.points, n = P.length, go = R.closed ? (i) => ((i % n) + n) % n : (i) => clamp(i, 0, n - 1);
   P.forEach((p, i) => { const a = P[go(i - 1)], c = P[go(i + 1)], L = Math.max(0.5, (go(i - 1) === i ? 0 : a.ds) + (go(i + 1) === i ? 0 : p.ds)); p.grade = (c.h - a.h) / L; p.dbank = (c.bank - a.bank) / L; p.vcurv = i && i < n - 1 || R.closed ? (c.h - 2 * p.h + a.h) / (p.ds * p.ds) : 0; });
   const v = smooth(P.map((p) => p.vcurv), 9, R.closed);
-  P.forEach((p, i) => { p.vcurv = v[i]; p.width = 2 * (p.half + p.flare); p.wall = p.width / 2 + SHOULDER; const w = p.tunnel ? TUNNEL.wall : p.deck ? p.half + DECK.wall : OPEN, kind = p.tunnel ? 'tunnel' : p.deck ? 'deck' : 'none';
+  P.forEach((p, i) => { p.vcurv = v[i]; if (p.thin) p.flare = Math.max(0, p.flare) - p.thin; p.width = 2 * (p.half + p.flare); p.wall = p.width / 2 + SHOULDER; const w = p.tunnel ? TUNNEL.wall : p.deck ? p.half - (p.thin || 0) + DECK.wall : OPEN, kind = p.tunnel ? 'tunnel' : p.deck ? 'deck' : 'none';
     p.wallL = p.tunnel ? TUNNEL.walk.d : w; p.wallR = p.tunnel ? w - 0.35 : w; p.wallH = p.wallHL = p.wallHR = p.tunnel ? 9 : p.deck ? 1.1 : 0; p.edge = p.edgeL = p.edgeR = kind; p.yardL = p.yardR = 0; });
 }
 

@@ -26,6 +26,7 @@ import { SOLID_FIRST } from './direct.js';
 import { buildRiver, buildFalls, wayOf } from './water.js';
 import { RIVER_FILE, readRiver } from './riverflow.js';
 import { riverStrip } from './rivers.js';
+import { buildLongFall } from './cliffs.js';
 import { BASE } from './trackmesh.js';
 import { createRiverFoam, FOAM, FOAM_GLSL } from './riverfoam.js';
 
@@ -337,6 +338,8 @@ export async function loadWater({ scene, track, heightAt, renderer = null, still
     mesh.name = s.name; mesh.renderOrder = 3 + i; mesh.receiveShadow = true;
     scene.add(mesh); meshes.push(mesh);
   });
+  // the long fall past the Jharana road (cliffs.js)
+  const long = buildLongFall(track); if (long) [long.sheet, long.veil].forEach((s, i) => { const mesh = new THREE.Mesh(sheetGeometry(s), fallMats[i]); mesh.name = s.name; mesh.renderOrder = 3 + i; mesh.receiveShadow = true; scene.add(mesh); meshes.push(mesh); });
   // t: seconds, any clock that only runs forward; eye: the camera's place (the foam rests while it is far away)
   const mid = track.points[track.river.i]; let was = null;
   function update(t, eye = null) {
@@ -349,5 +352,5 @@ export async function loadWater({ scene, track, heightAt, renderer = null, still
   }
   // the car in the river (main.js, once a frame): east, north, m/s, or nothing when its wheels are dry
   const car = (x, y, speed) => { if (foam) foam.car(x, y, speed); };
-  return { meshes, material: mat, wide: wide && wide.mat, falls, foam, data, update, car };
+  return { meshes, material: mat, wide: wide && wide.mat, long, falls, foam, data, update, car };
 }

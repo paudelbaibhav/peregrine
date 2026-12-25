@@ -209,6 +209,8 @@ The rules above are for every road, not for the first lap alone. His words: "the
 | 6. Ground | dry leaves under the woods and cropped grass with earth in patches, two Poly Haven scans, only on the land past the lap | `terrain.js`, `tools/polyhaven.py` |
 | 7. Grass | stands with a wide foot and blades of every height, lower towards the wheels; the round tufts read as balls on a slope | `grass.js`, `tools/vegetation/make_hillgrass.py` |
 | 8. Water | round stones of every size along both shores, green of snow water | `netside.js` roadStones, `watermat.js` |
+| 2. Rock too steep for the land | a cliff is its own mesh along a line (`CLIFFS` in `plan.py`), in the rock walls' paint; check from the road that you see the mesh and not the land behind it (a mesh wound the wrong way looks like a flat wall) | `cliffs.js` |
+| 2. No pointed hills | peaks narrower than 60 m are rounded; look for needles where two cuts or two gullies meet | `make_land.py` |
 | 12. Speed | the same 16 pictures a material, the same budgets | `tools/measure/measure.mjs` |
 
 Not carried over: every metre by hand. The lap's edge was planned metre by metre; here a rule and a fixed seed choose, so look at a road from the driver's seat every few hundred metres before calling it done. A new area (steps 4 and 5) starts from this table, with its own photos, and is judged on Low beside the old lap at the same setting.
