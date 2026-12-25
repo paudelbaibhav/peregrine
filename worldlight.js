@@ -201,6 +201,9 @@ vec3 wlIndirect( vec3 P, vec3 N, vec3 envIrr, float skyK, float viewDist ) {
   #ifdef PG_BARK
   crownK = mix( max( vis.b, 0.45 ), 1.0, 0.45 * smoothstep( 0.5, 11.0, P.y - wlH( P.xz ) ) );      // (a stem stands up through that shade: it lightens slowly from its foot to its limbs, no black sock)
   #endif
+  #ifdef PG_FACING
+  crownK = max( crownK, 0.45 );      // (a bush under the trees is lit through their leaves from every side: dim and green, never black)
+  #endif
   float skyCell = vis.g * vis.a * crownK;
   vec3 cheap = skyN * skyCell + PI * Lhere * ( 1.0 - open * skyCell );
   ${MID ? 'return cheap;' : ''}float near = 1.0 - smoothstep( ${WL.nearGI[0].toFixed(1)}, ${WL.nearGI[1].toFixed(1)}, viewDist );
