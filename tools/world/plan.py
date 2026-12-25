@@ -18,7 +18,9 @@ TODAY = np.vstack([LP[:, :3][::2], LP[:1, :3]])
 BUILT = ['Rajmarg', 'Purano Sahar road', 'Karnali road', 'Purba road', 'Nadi road', 'Summit road',
          'Nagbeli road', 'Chiya road', 'Chiya lane', 'Danda road',      # step 2: the western hills
          'Karnali bridge', 'South bank west', 'Jungle road', 'Jungle west', 'Jungle cut 1', 'Jungle cut 2', 'Bagar road', 'Gaun lane',      # step 3: over the Karnali, and the jungle
-         'Jharana road', 'Jhulunge road', 'Khola road', 'Baluwa road', 'Baluwa north', 'Baluwa cut', 'Uttar road', 'Khet lane']      # step 4: the dry north and the gorge
+         'Jharana road', 'Jhulunge road', 'Khola road', 'Baluwa road', 'Baluwa north', 'Baluwa cut', 'Uttar road', 'Khet lane',      # step 4: the dry north and the gorge
+         *['Galli %d' % n for n in range(1, 10)],      # step 5: the old city's alleys, and the new city
+         'Naya Sahar marg', 'Bazar marg', 'Pashchim road south', 'Pashchim road', 'Pashchim road north', 'Mandir road south', 'Mandir road', 'Tudal road south', 'Tudal road']
 
 def arc(xy):
     s=np.r_[0,np.cumsum(np.hypot(*np.diff(xy,axis=0).T))]; q=np.arange(0,s[-1],STEP); q=np.r_[q,s[-1]] if s[-1]-q[-1]>1 else q; return np.c_[np.interp(q,s,xy[:,0]),np.interp(q,s,xy[:,1])]
@@ -94,18 +96,33 @@ road('Baluwa cut','sand',[(690,1255),(640,1330),(600,1450),(700,1578)],surf='san
 road('Uttar road','track',[(1400,1510),(1640,1560),(1880,1500),(2010,1480),(2140,1500),(2330,1400),(2460,1160),(2395,880)],surf='gravel',zz=[1326,1350,1381,1396,1403,1404,1384,1361])
 road('Khet lane','lane',[(1300,690),(1360,900),(1250,1080),(1300,1255)])
 road('Pahad lane','lane',[(801,890),(1000,960),(930,1110),(900,1262)])
-# ---- the new city
-road('Avenue','street',[(-1465,-400,60),(-1150,-400,60),(-300,-400,200),(-60,-440,200),(165,-460,60)],kind=street)
-road('Second street','street',[(-1390,-610,50),(-300,-600,120),(-120,-690,80),(20,-775,40)],kind=street)
-for x in(-1160,-820,-500): road('Street %d'%x,'street',[(x,-815,30),(x,-70,30)],kind=street)
+# ---- the new city: two long streets that bend with the land, the first over a flyover, and three streets across them, each in pieces from one long street to the next
+road('Naya Sahar marg','street',[(-1490,-440),(-1330,-408),(-1165,-388),(-1000,-402),(-830,-430),(-660,-432),(-480,-436),(-300,-428),(-130,-452),(50,-444),(165,-462)])
+road('Bazar marg','street',[(-1390,-620),(-1190,-606),(-1010,-622),(-822,-626),(-640,-598),(-445,-594),(-290,-612),(-120,-690),(20,-775)])
+road('Pashchim road south','street',[(-1160,-740),(-1172,-690),(-1190,-606)])
+road('Pashchim road','street',[(-1190,-606),(-1174,-500),(-1165,-388)])
+road('Pashchim road north','street',[(-1165,-388),(-1138,-270),(-1158,-170),(-1160,-90)])
+road('Mandir road south','street',[(-835,-815),(-846,-730),(-822,-626)])
+road('Mandir road','street',[(-822,-626),(-802,-530),(-832,-428),(-858,-300),(-834,-180),(-850,-70)])
+road('Tudal road south','street',[(-480,-775),(-462,-690),(-445,-594)])
+road('Tudal road','street',[(-445,-594),(-468,-510),(-480,-436)])
+road('Tudal road north','street',[(-480,-436),(-508,-330),(-476,-220),(-522,-130),(-505,-45)])
 road('Foot road','lane',[(-1160,-85,40),(-1150,110,60),(-900,140,80),(-540,300,40)],kind=street)
 road('Tole road','street',[(-500,-40,40),(-480,150,60),(-380,330,60),(-280,440,30)],kind=street)
 road('Dakshin lane','street',[(187,-280,40),(480,-270,60),(640,-300,60),(800,-45,40)],kind=street)
 road('Khet road','lane',[(480,-270),(520,-480),(430,-640),(470,-800)])
 road('Purba lane','lane',[(1150,-40),(1230,-260),(1120,-470),(1200,-690)])
-# ---- alleys of the old city
+# ---- alleys of the old city: crooked, one car wide, up the ridge the town stands on. 8 goes round the other side of a house, 9 runs behind the first row of the main street
 A=lambda n,p:road('Galli %d'%n,'alley',p,kind=street,surf='brick',r=9)
-A(1,[(-194,250,9),(-95,255,9),(-62,300,9),(38,312,9),(95,268,9),(188,288,9),(238,215,9),(222,120,9),(250,0,9)]);A(2,[(38,312,9),(28,400,10),(130,425,10),(205,372,9),(188,288,9)]);A(3,[(-190,130,9),(-85,120,9),(-60,182,9),(28,192,9),(95,268,9)]);A(4,[(62,0,9),(66,88,9),(28,192,9)]);A(5,[(66,88,9),(150,108,9),(222,120,9)]);A(6,[(-60,182,9),(-95,255,9)]);A(7,[(150,108,9),(140,200,9),(95,268,9)])
+A(1,[(-194,250),(-150,257),(-118,247),(-95,263),(-72,297),(-32,309),(6,303),(38,314),(66,297),(95,274),(140,277),(188,291),(213,254),(237,214),(228,170),(222,122),(237,72),(245,32),(250,0)])
+A(2,[(38,314),(47,337),(84,344),(120,334),(158,337),(186,317),(188,291)])
+A(3,[(-155,128),(-118,125),(-84,118),(-73,150),(-60,183),(-18,197),(28,191),(57,224),(66,262),(66,297)])
+A(4,[(62,0),(58,44),(70,88),(56,128),(45,160),(28,191)])
+A(5,[(70,88),(108,101),(150,105),(186,113),(222,122)])
+A(6,[(-60,183),(-88,222),(-95,263)])
+A(7,[(150,105),(145,150),(154,186),(135,226),(140,277)])
+A(8,[(62,111),(84,117),(86,142),(49,151)])
+A(9,[(-84,118),(-79,86),(-54,62),(-12,57),(24,66),(60,60)])
 # ---- south of the river
 road('Jungle road','dirt',[(262,-1530),(268,-1680),(480,-1800),(790,-1690),(1130,-1810),(1500,-1720),(1710,-1520),(1640,-1310)],surf='dirt')
 road('Jungle west','dirt',[(268,-1680),(-120,-1760),(-480,-1690),(-600,-1530)],surf='dirt')
@@ -131,7 +148,7 @@ C=[(-1400,1200,1375),(-1120,640,1432),(-950,650,1428),(-890,870,1436),(-1120,800
 g=[(p[0],p[1],p[2]) for p in TODAY[::30]]+[(x,y,float(old(x,y)[0])) for x in range(-150,900,150) for y in range(120,960,140)]
 A_=np.array(C+g,float); RB=RBFInterpolator(A_[:,:2],A_[:,2],kernel='linear',smoothing=6,neighbors=60)
 B=lambda xy:RB(np.asarray(xy,float))
-BR={'Rajmarg':[(1316,1428,'x',-9999,-600)],'Nadi road':[(1084,1214,'x')],'Karnali bridge':[(-900,-1385,'y',-9999,9999,400),(-845,-1190,'y',1700)],'South bank west':[(-1015,-1385,'y')],'Jhulunge road':[(1928,2195,'x')],'Jharana road':[(2076,2182,'x',-9999,9999,9999,-600)],'Uttar road':[(1984,2042,'x')]}   # decks: straight between their ends
+BR={'Rajmarg':[(1316,1428,'x',-9999,-600)],'Nadi road':[(1084,1214,'x')],'Karnali bridge':[(-900,-1385,'y',-9999,9999,400),(-845,-1190,'y',1700)],'South bank west':[(-1015,-1385,'y')],'Jhulunge road':[(1928,2195,'x')],'Jharana road':[(2076,2182,'x',-9999,9999,9999,-600)],'Uttar road':[(1984,2042,'x')],'Naya Sahar marg':[(-1052,-580,'x')]}   # decks: straight between their ends
 # ---- the dry north (Baluwa Kholsa), after the Kali Gandaki between Jomsom and Kagbeni: a wide flat bed of grey sand and pebbles that a small stream wanders over, ochre hills cut by rain on both sides,
 # and one tall red cliff full of old caves, as at Chhoser. WASH: the bed's middle, its height, half its width; BALU: the stream in it
 WASH=np.array([(1760,2300,1326,60),(1560,2040,1318,70),(1330,1850,1311,90),(1080,1745,1305.5,112),(800,1700,1302,150),(520,1690,1300.6,140),(260,1735,1298.6,100),(60,1880,1296,84),(-70,2060,1293,78),(-130,2300,1289,74)],float)
@@ -148,7 +165,9 @@ def dryness(x,y):      # 1 in the rain shadow, 0 in the green hills (the same su
 # the open grasslands in it with grass higher than a car (x, y, how wide), the watch tower at the edge of one, the village by the lane; south of `plain` no pine grows
 WILD=dict(jungle=['Jungle road','Jungle west','Jungle cut 1','Jungle cut 2'],sand=['Bagar road'],reach=300,grass=[[800,-1700,190],[1600,-1585,165],[-300,-1640,100]],tower=[915,-1655],village=['Gaun lane',420,1050],plain=-880)
 SAG={'Jhulunge road':5.0}
-LOOKS={'Rajmarg':['pillars'],'Nadi road':['arch'],'Karnali bridge':['cables','truss'],'South bank west':['girder'],'Jhulunge road':['hanging'],'Jharana road':['truss'],'Uttar road':['girder']}      # what each bridge is (netmesh.js), in the road's own order
+CITY=dict(roads=['Naya Sahar marg','Bazar marg','Pashchim road south','Pashchim road','Mandir road south','Mandir road','Tudal road south','Tudal road'],reach=88)      # the new city: its ground is levelled between its streets
+FLY={'Naya Sahar marg':dict(x=(-905,-752),h=1307.3,run=190)}
+LOOKS={'Rajmarg':['pillars'],'Nadi road':['arch'],'Karnali bridge':['cables','truss'],'South bank west':['girder'],'Jhulunge road':['hanging'],'Jharana road':['truss'],'Uttar road':['girder'],'Naya Sahar marg':['flyover']}      # what each bridge is (netmesh.js), in the road's own order
 def smooth(z,w,cl):
     w=max(1,int(w/STEP)//2*2+1);k=np.ones(w)/w;p=np.r_[z[-w:],z,z[:w]] if cl else np.r_[2*z[0]-z[w:0:-1],z,2*z[-1]-z[-2:-w-2:-1]] if len(z)>w+2 else None
     return z if p is None else np.convolve(p,k,'same')[w:w+len(z)]
@@ -160,7 +179,7 @@ KNOLLS=[(-520,1775,20,85),(-705,1552,17,66),(-765,1765,24,88),(-1052,1555,17,62)
 FLAG=(-1196,1846,40,74)      # the cone hill
 STOPS={'Chiya road':[(-1180,1740)]}      # a row of stalls below the flag, where the road crests
 TEAWAY=['Chiya road','Chiya lane']; TEASOUTH=1215      # the tea grows along these roads, north of this
-LIM={'track':.115,'highway':.065,'main':.10,'lane':.115,'street':.07,'alley':.08,'sand':.09,'dirt':.08}
+LIM={'track':.115,'highway':.065,'main':.10,'lane':.115,'street':.07,'alley':.095,'sand':.09,'dirt':.08}
 for r in ROADS[1:]:
     n=len(r.xy);z=B(r.xy)
     if r.zz is not None: k_=[np.hypot(r.xy[:,0]-p[0],r.xy[:,1]-p[1]).argmin() for p in r.via]; o_=np.argsort(k_); k_=np.array(k_)[o_];v_=np.array(r.zz,float)[o_]; z=np.interp(np.arange(n),np.r_[k_[-1]-n,k_,k_[0]+n],np.r_[v_[-1],v_,v_[0]]) if r.closed else np.interp(np.arange(n),k_,v_)
@@ -185,7 +204,8 @@ for r in ROADS[1:]:
         z=smooth(z,45,r.closed)
         for k in(0,1):
             if e[k] is not None: z[-k]=e[k]
-    if r.name=='Galli 7': z=np.linspace(e[0],e[1],n)
+    if r.name in FLY:      # the flyover: up to its height, level, and down again to the street
+        f=FLY[r.name]; i=[np.abs(r.xy[:,0]-x).argmin() for x in f['x']]; d_=np.maximum(np.maximum(i[0]-np.arange(n),np.arange(n)-i[1]),0)*STEP; u=np.clip(1-d_/f['run'],0,1); u=u*u*(3-2*u); z=z+(f['h']-z)*u
     r.deck=np.zeros(n,bool)
     for b in BR.get(r.name,[]):
         c=r.xy[:,1 if b[2]=='y' else 0];m=(c>min(b[:2]))&(c<max(b[:2]))
@@ -193,7 +213,8 @@ for r in ROADS[1:]:
         if len(b)>4: m&=r.xy[:,1]<b[4]
         if len(b)>5: m&=r.xy[:,0]<b[5]
         if len(b)>6: m&=r.xy[:,1]<b[6]
-        i=np.nonzero(m)[0]; r.deck[i]=True; lo_=1266 if r.name not in('Rajmarg','Nadi road') else 0; z[i[0]:i[-1]+1]=np.linspace(max(z[i[0]],lo_),max(z[i[-1]],lo_),i[-1]-i[0]+1)
+        i=np.nonzero(m)[0]; r.deck[i]=True; lo_=1266 if r.name not in('Rajmarg','Nadi road') else 0; 
+        if r.name not in FLY: z[i[0]:i[-1]+1]=np.linspace(max(z[i[0]],lo_),max(z[i[-1]],lo_),i[-1]-i[0]+1)
         if r.name in SAG: t_=np.linspace(-1,1,i[-1]-i[0]+1); z[i[0]:i[-1]+1]-=SAG[r.name]*(1-t_**2)      # (a hanging bridge hangs)
     r.z=z
 

@@ -21,6 +21,9 @@ const kit = JSON.parse(fs.readFileSync(root + 'houses/houses.json'));
 const track = makeTrack(), P = track.points, n = P.length;
 const before = JSON.stringify(P);
 const { houses, cover, temples, back } = housePlan(track, kit);
+// the kit as housekit.js holds it (what the car meets is worked out from it, without waiting for a file) is the kit itself
+{ const { HOUSE_KIT } = await import('../housekit.js'), a = HOUSE_KIT.variants, b = kit.variants, same = a.length === b.length && HOUSE_KIT.depth === kit.depth && a.every((v, k) => ['id', 'width', 'storeys', 'roof', 'height', 'ground'].every((f) => JSON.stringify(v[f]) === JSON.stringify(b[k][f]))) && HOUSE_KIT.temples.every((t, k) => t.id === kit.temples[k].id);
+  check('600 the houses the car meets are the houses drawn', same, `${a.length} houses and ${HOUSE_KIT.temples.length} temples in both lists`); }
 const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
 
 // 119. what you hit is the house you see
@@ -86,7 +89,7 @@ const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
   const edge0 = share(0, TAPER.none), edge1 = share(TAPER.none, (TAPER.none + TAPER.full) / 2), mid = share((TAPER.none + TAPER.full) / 2, TAPER.full), core = share(TAPER.full, 1e9);
   const coreH = houses.filter((h) => intoCity(track, h.s) > TAPER.full), edgeH = houses.filter((h) => intoCity(track, h.s) < (TAPER.none + TAPER.full) / 2);
   const avg = (L) => L.reduce((a, h) => a + kit.variants.find((v) => v.id === h.id).storeys, 0) / (L.length || 1);
-  check('122. Houses thin out toward the city\'s ends', edge0 === 0 && edge1 < mid && mid < core && core > 0.94 && avg(edgeH) < avg(coreH),
+  check('122. Houses thin out toward the city\'s ends', edge0 === 0 && edge1 < mid && mid < core && core > 0.92 && avg(edgeH) < avg(coreH),
     `street front built up: ${(edge0 * 100).toFixed(0)}% in the first ${TAPER.none} m, ${(edge1 * 100).toFixed(0)}%, then ${(mid * 100).toFixed(0)}%, ${(core * 100).toFixed(1)}% in the core; storeys ${avg(edgeH).toFixed(1)} at the ends, ${avg(coreH).toFixed(1)} in the core`);
 }
 

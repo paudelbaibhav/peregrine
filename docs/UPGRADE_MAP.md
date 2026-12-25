@@ -148,7 +148,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 | Cameras: the six views on V, looking about, how they shake | `cameras.js` (numbers in `VIEWS`, ask `cams.inside`), `camera.js`, `camfeel.js`, `cockpit.js` | [CAMERA](../CAMERA_NOTES.md) |
 | Driving, road feel, crashes | `physics.js`, `ride.js`, `crash.js`, `cars/` | [PHYSICS](../PHYSICS_NOTES.md), [SURFACE](../SURFACE_NOTES.md), [CRASH](../CRASH_NOTES.md) |
 | Crash damage: any car bends, breaks and loses parts from its own list | `damage.js`, `damageview.js`, `cardamage.js`, `cars/<car>_damage.js`; look with `tools/headless/crash_look.mjs`, count with `tools/measure/crash.mjs` | [DAMAGE](../DAMAGE_NOTES.md) |
-| Speed | `draworder.js`, `cull.js`, `carjoin.js`, `quality.js`, `bench.js` | [stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start) |
+| Speed | `draworder.js`, `cull.js`, `skyline.js`, `carjoin.js`, `quality.js`, `bench.js` | [stage 12](TRACK_GUIDE.md#stage-12-speed-what-to-have-on-from-the-start) |
 
 **Hooks that bite when forgotten**
 - **Anything new that moves or changes the car outside the physics** (a restart, a ghost, a new mode): call `tape.cut()` after it, and `tape.note('repair')` where the car is mended, or the replay goes another way. `node tools/measure/replay.mjs lite` shows it.
@@ -158,6 +158,7 @@ Node and Python with Pillow: `GAME=<repo folder> node measure.mjs high city,jung
 - **Car model:** faces +X, y up, metres, `Car_Body`, `Wheel_FL/FR/RL/RR` each with `_Steer` and `_Spin`; materials named `Tyre`, `Disc`, `Rim`,
   `Paint`, `Glass`; plain see-through glass; no Draco or Meshopt.
 - **See-through things and effects:** names starting `fx-` or `envfx-` stay out of the corner shade and the reflections.
+- **Behind the houses:** `skyline.js` leaves out of the main picture every still mesh that lies wholly behind the houses near by (`?skyline=off` draws all of it; `test/naya.mjs` 644 looks for anything in sight that is missing). A new row of solid buildings goes into its list in `main.js`; things one can see through never do.
 - **Thousands of copies:** `meshCopies` in `cull.js`, never `frustumCulled = false`.
 
 ## 4. Already paid for: don't pay again

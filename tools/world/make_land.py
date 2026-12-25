@@ -110,6 +110,14 @@ if __name__ == '__main__':
     ids = np.full(F.shape, -1); ids[skin] = np.arange(skin.sum()); J_, I_ = np.nonzero(skin); n_ = len(J_); rhs = np.zeros(n_); rr, cc, vv = [np.arange(n_)], [np.arange(n_)], [np.full(n_, 4.)]
     for a_, b_ in ((1, 0), (-1, 0), (0, 1), (0, -1)): t = ids[J_ + a_, I_ + b_]; m = t >= 0; rr.append(np.arange(n_)[m]); cc.append(t[m]); vv.append(np.full(m.sum(), -1.)); rhs[~m] += F[J_ + a_, I_ + b_][~m]
     T = spsolve(coo_matrix((np.concatenate(vv), (np.concatenate(rr), np.concatenate(cc)))).tocsc(), rhs); k = cv2.distanceTransform(skin.astype('u1'), cv2.DIST_L2, 5) * S; F[skin] = T + (sm(3, 30, k) * (2.0 * noise(74, 52) + .9 * noise(33, 53)))[skin]
+    # the new city (plan.py CITY): nobody builds beside a street on a dyke. The ground between its streets is one level stretched from street to street, and runs out into the land beyond the last row of houses
+    cs = np.vstack([r.p[r.p[:, 6] != 1] for r in RD if r.name in CITY['roads']]); dc, _ = near_of(cs, 400); dc = np.where(np.isfinite(dc), dc, 400); mine = np.ones(F.shape, bool); mine[JN, IN] = False
+    skin = cv2.morphologyEx((dc < CITY['reach'] + 10 * noise(150, 55)).astype('u1'), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (45, 45))).astype(bool) & mine; skin[:2] = skin[-2:] = False; whole = skin.copy()
+    for r in RD: d, ok, z, e, *_ = plane(r, r.p[:, 6] == 0, 60); skin &= ~(ok & (d < e + pad_of(r)))
+    ids = np.full(F.shape, -1); ids[skin] = np.arange(skin.sum()); J_, I_ = np.nonzero(skin); n_ = len(J_); rhs = np.zeros(n_); rr, cc, vv = [np.arange(n_)], [np.arange(n_)], [np.full(n_, 4.)]
+    for a_, b_ in ((1, 0), (-1, 0), (0, 1), (0, -1)): t = ids[J_ + a_, I_ + b_]; m = t >= 0; rr.append(np.arange(n_)[m]); cc.append(t[m]); vv.append(np.full(m.sum(), -1.)); rhs[~m] += F[J_ + a_, I_ + b_][~m]
+    T = spsolve(coo_matrix((np.concatenate(vv), (np.concatenate(rr), np.concatenate(cc)))).tocsc(), rhs); print('the new city: levelled by', np.round(np.percentile(T - F[skin], [0, 5, 50, 95, 100]), 1), 'm over', n_ * 16 // 10000, 'ha'); F[skin] = T
+    citygr = sm(CITY['reach'] + 14, CITY['reach'] - 26, dc + 8 * noise(60, 56)) * mine
     # what the new roads pile up never lies on the lap
     d, ok, z, e, *_ = plane(lap, lap.p[:, 6] == 0); lid = np.where(ok, z - .25 + .8 * np.maximum(0, d - e - PAD), 9e9); F = np.where(F > raised, np.maximum(raised, np.minimum(F, lid)), F); near_lap = ok & (d < e + PAD); F = np.where(near_lap, np.minimum(F, raised), F)
     own = np.zeros(F.shape, bool)      # (nor does what they cut away undermine it: only where a new road itself lies is the lap's ground lower than it was)
@@ -169,6 +177,8 @@ if __name__ == '__main__':
     jd = np.minimum(near_of(np.vstack([r.p for r in RD[1:] if r.name in WILD['jungle']]), 320)[0], 320); sd = np.minimum(near_of(np.vstack([r.p for r in RD[1:] if r.name in WILD['sand']]), 160)[0], 160); jun = sm(WILD['reach'] + 10, WILD['reach'] - 60, jd + 18 * n1)
     opn = np.max([sm(r_ + 6, r_ - 14, np.hypot(GX - x_, GY - y_) + 10 * n2_) for x_, y_, r_ in WILD['grass']], 0); field *= (1 - jun) * (1 - opn) * sm(30, 80, sd); bank = np.maximum(sm(78, 40, sd + 14 * n2_), sm(34, 12, dw + 12 * n1 + 5 * n2_)) * sm(.5, .3, slope) * (KW_ < Z) * south_
     soil = np.maximum(soil, 0.40 * jun * (1 - opn) * sm(-.9, .5, n2_ + .7 * n4)); soil = np.where(opn > .2, soil * .5, soil); gravel = np.maximum(gravel, bank * sm(-1.2, .2, n4 + .8 * n2_) * .95); soil = np.maximum(soil * (1 - .3 * bank), .55 * bank * sm(.4, -.8, n2_)); s_ = np.maximum(1, soil + gravel + rock); soil /= s_; gravel /= s_; rock = rock / s_; grass = np.clip(1 - soil - gravel - rock, 0, 1)
+    # the new city's ground: trodden earth, dust and gravel, weeds in the plots nobody has built on yet; no field in it
+    field *= 1 - citygr; bare_ = citygr * np.clip(.62 + .30 * n2_ + .22 * n4, .15, 1); soil = np.maximum(soil * (1 - .5 * citygr), .72 * bare_); gravel = np.maximum(gravel * (1 - .5 * citygr), .30 * bare_ * sm(-.6, .9, n1 + .6 * n4)); s_ = np.maximum(1, soil + gravel + rock); soil /= s_; gravel /= s_; rock = rock / s_; grass = np.clip(1 - soil - gravel - rock, 0, 1)
     # the tea gardens stand on cleared ground (field), trodden earth on their paths and beside the road
     import tea as TG; bj, bi = slice(int((TG.BOX[2] - Y0) / S), int((TG.BOX[3] - Y0) / S)), slice(int((TG.BOX[0] - X0) / S), int((TG.BOX[1] - X0) / S)); g_ = garden[bj, bi]; mt = TG.inside(GX[bj, bi], GY[bj, bi], g_, slope[bj, bi], NET, TG.wave(g_.shape, 5, 8)); inn = sm(-.5, 1.5, mt); field[bj, bi] = np.maximum(field[bj, bi] * (1 - g_), inn)
     worn = sm(1.5, -.5, mt) * sm(.6, .75, g_) * sm(-9, -3, mt); soil[bj, bi] = np.maximum(soil[bj, bi], .9 * worn); grass = np.clip(1 - soil - gravel - rock, 0, 1)

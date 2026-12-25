@@ -9,6 +9,7 @@
 import { SECTIONS } from './track.js';
 import { WORLD } from './world.js';
 import { computeSigns } from './signs.js';
+import { galliPlan } from './galli.js';
 
 // Each third house has a brown roof, the other two red (his words, Dec 20: "one brown and two red").
 export const ROOFS = ['roof_brown', 'roof_red', 'roof_red2'];
@@ -61,7 +62,11 @@ function roadGrid(track, cell = 20) {
 
 // kit: houses/houses.json (or kit.json): { depth, variants: [{ id, width, storeys, roof, ... }] }
 // Returns { houses, cover }: cover[side][i] = 1 where house i's front covers track point i's wall line.
+const planned = new WeakMap();       // (worked out once a world: the drawing, the walls the car meets and the map ask for the same houses)
 export function housePlan(track, kit, seed = 7) {
+  if (seed !== 7 || !track.net) return makePlan(track, kit, seed); if (!planned.has(track)) planned.set(track, makePlan(track, kit, seed)); return planned.get(track);
+}
+function makePlan(track, kit, seed) {
   const P = track.points, n = P.length, near = roadGrid(track);
   const rand = rng(seed);
   const cover = { 1: new Uint8Array(n), [-1]: new Uint8Array(n) };
@@ -73,9 +78,10 @@ export function housePlan(track, kit, seed = 7) {
   let roofCount = 0;
   // the square: each bend's inside, from `pad` m before to `pad` m after the bend
   const square = { 1: new Uint8Array(n), [-1]: new Uint8Array(n) }, temples = [];
+  const late = new Uint8Array(n);      // a board that had to go over to the right (a road opens on the left): the house there is left out once all have their places, so no other moves
   for (const g of computeSigns(track)) {
     if (P[g.i].section !== 'city') continue;
-    for (let k = -Math.ceil(SIGN_GAP); k <= Math.ceil(SIGN_GAP); k++) square[1][(g.i + k + n) % n] = 1;
+    for (let k = -Math.ceil(SIGN_GAP); k <= Math.ceil(SIGN_GAP); k++) { square[1][(g.i + k + n) % n] = 1; if (g.side < 0) late[(g.i + k + n) % n] = 1; }
   }
   SQUARE.turns.forEach((name, ti) => {
     const idx = P.map((p, i) => i).filter((i) => P[i].turn === name);
@@ -164,8 +170,10 @@ export function housePlan(track, kit, seed = 7) {
         break;
       }
       if (!placed) { a += 1; continue; }
+      if (sgn < 0) { let board = false; for (let k = placed.from; k <= placed.to; k++) if (late[W[k].i]) board = true; if (board) { a += placed.kitWidth; continue; } }
       if (onNet(placed)) { a += placed.kitWidth; continue; }      // (another road leaves the street here: net.js)
       for (let k = placed.from; k <= placed.to; k++) cover[sgn][W[k].i] = 1;
+      if (placed.roof === 'roof_brown' && houses.length && houses[houses.length - 1].roof === 'roof_brown') placed.roof = 'roof_red';      // (the one between them made room for a road)
       houses.push(placed);
       a += placed.kitWidth;
     }
@@ -217,14 +225,19 @@ export function housePlan(track, kit, seed = 7) {
       off += depth;
     }
   }
-  return { houses, cover, temples: track.net ? temples.filter((t) => track.net.roadGap(t.x, t.y) > t.half + 2) : temples, back };
+  const stand = track.net ? temples.filter((t) => track.net.roadGap(t.x, t.y) > t.half + 2) : temples;
+  // the old city's alleys (galli.js): their fronts (`alley`), the rows behind them and the walls across what stays open between two fronts
+  const lanes = galliPlan(track, kit, [...houses, ...back, ...stand.map((t) => ({ x: t.x - t.nx * (t.half + 1), y: t.y - t.ny * (t.half + 1), nx: t.nx, ny: t.ny, width: 2 * t.half + 2, depth: 2 * t.half + 2 }))]);
+  return { houses, cover, temples: stand, back, alley: lanes.fronts, behind: lanes.back, gaps: lanes.open };
 }
+// every house of the plan, wherever it stands
+export const allHouses = (plan) => [...plan.houses, ...plan.back, ...(plan.alley || []), ...(plan.behind || [])];
 
 // solid(x, y, z): is this point (physics axes, z = metres above sea level) inside a house or a temple? For the chase
 // camera (camera.js addCameraBlocker). Roofs count up to their ridge, 2.5 m over the top of the walls.
 export function houseSolid(plan, kit) {
   const H = Object.fromEntries([...kit.variants, ...(kit.temples || [])].map((v) => [v.id, v.height]));
-  const items = [...plan.houses, ...(plan.back || []), ...plan.temples.map((t) => ({ ...t, x: t.x - t.nx * t.half, y: t.y - t.ny * t.half, width: 2 * t.half, depth: 2 * t.half }))];
+  const items = [...allHouses(plan), ...plan.temples.map((t) => ({ ...t, x: t.x - t.nx * t.half, y: t.y - t.ny * t.half, width: 2 * t.half, depth: 2 * t.half }))];
   const look = houseLookup(items, 0);
   return (x, y, z) => {
     if (!look(x, y)) return false;

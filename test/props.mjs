@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { spec } from './spec.mjs';
 import { createCar } from '../physics.js';
 import { makeTrack, trackStep, carHalf, carBoxAhead } from '../track.js';
-import { housePlan } from '../houses.js';
+import { housePlan, allHouses } from '../houses.js';
 import { placeProps, makePropHits, PROPS } from '../props.js';
 const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
@@ -28,11 +28,11 @@ const lat = (q, x, y) => -(x - q.x) * Math.sin(q.heading) + (y - q.y) * Math.cos
   for (const it of items) for (const c of it.circles) {
     const q = P[nearest(c.x, c.y)], d = lat(q, c.x, c.y), s = Math.sign(d) || 1;
     if (Math.abs(d) - c.r < q.wall - 0.05) onRoad++;                         // nearer the road than the old wall line
-    if (it.reach && Math.abs(d) + c.r > sideWall(q, s) + 0.02) outside++;    // a reachable prop past the house fronts
-    for (const h of plan.houses) {
+    if (it.reach && !it.alley && Math.abs(d) + c.r > sideWall(q, s) + 0.02) outside++; if (it.alley && track.net.roadGap(c.x, c.y) < c.r - 0.14) onRoad++;    // a reachable prop past the house fronts
+    for (const h of allHouses(plan)) {
       const dx = c.x - h.x, dy = c.y - h.y; if (dx * dx + dy * dy > 100) continue;
       const t = dx * h.nx + dy * h.ny, u = -dx * h.ny + dy * h.nx;
-      if (t > 0.5 && t < h.depth && Math.abs(u) < h.width / 2 - 0.05) inHouse++;
+      if (t > (it.alley ? 0.02 : 0.5) && t < h.depth && Math.abs(u) < h.width / 2 - 0.05) inHouse++;
     }
   }
   check('330. Props stand in front yards and on steps only', items.length > 300 && onRoad === 0 && outside === 0 && inHouse === 0,

@@ -98,6 +98,13 @@ export function cityWalls(track, plan, kinds, seed = 31) {
   }
 }
 
+// the same walls across the ways left open between two houses of the alleys (galli.js): gaps: [{ x, y, nx, ny: back from the lane, width, base, rise }]
+export function gapWalls(gaps = [], seed = 77) {
+  const T = CITYWALL, tops = Object.keys(T.tops); return gaps.map((g, k) => { const R = rng(seed + k * 13), tx = g.ny, ty = -g.nx, w = g.width / 2 + 0.12, line = [[g.x - tx * w, g.y - ty * w, g.base], [g.x + tx * w, g.y + ty * w, g.base]], count = Math.max(1, Math.round(g.width / T.stretch));
+    return { side: 1, run: [0, 1], s: k, line, open: [false, false], platform: false, length: 2 * w, builds: Array.from({ length: count }, () => ({ top: tops[Math.floor(R() * tops.length)], layer: R() < 0.4 ? 'brick' : 'brick_old', tint: R(), height: T.height[0] + (T.height[1] - T.height[0]) * (0.4 + 0.6 * R()) + g.rise, thick: T.thick[0] + (T.thick[1] - T.thick[0]) * R(),
+      foot: R() < 0.45 ? T.foot[0] : 0, plaster: R() < 0.4 ? 0.15 + 0.4 * R() : 0, moss: 0.4 + 0.6 * R(), roof: ['roof_brown', 'roof_red', 'roof_red2'][Math.floor(R() * 3)], lean: 0.012 + 0.03 * R(), seed: Math.floor(R() * 1e6) })) }; });
+}
+
 // ---------------------------------------------------------------- how one is built
 // L: the houses' picture layers by name (housemat.js). base: the height three.js counts from. far: seen from afar, the shape alone.
 // Returns { pos, nrm, uv, look, idx } in the world's own axes (x east, y up, z = -north).

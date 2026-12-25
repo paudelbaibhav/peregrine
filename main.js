@@ -46,7 +46,7 @@ import { loadRoad } from './roadmat.js';
 import { computeSigns, buildSignMeshes } from './signs.js';
 import { createMiniMap } from './minimap.js';
 import { loadHouses } from './housemat.js';
-import { houseLookup } from './houses.js';
+import { houseLookup, allHouses } from './houses.js';
 import { loadWater } from './watermat.js';
 import { wayOf } from './water.js';
 import { waterRocks } from './waterway.js';
@@ -79,9 +79,11 @@ import { CELL, FAR_LIMIT, cellTrees } from './vegplace.js';
 import { buildFarWorld } from './farworld.js';
 import { loadFarLand } from './himalaya.js';
 import { planFill, loadFill, fruitTables } from './fillmesh.js';
+import { buildNaya } from './nayamesh.js';
 import { loadRoadBoards } from './netsigns.js';
 import { sideStones, planSide, mouthCut, tubesOf } from './netside.js';
 import { rcBlocks } from './netmesh.js';
+import { nayaPlan, blocksOf } from './naya.js';
 import { loadPlants } from './plantkit.js';
 import { riverPath } from './trackmesh.js';
 import { createClouds, CLOUDS } from './clouds.js';
@@ -99,7 +101,8 @@ import { loadDriver } from './driverseat.js';
 import { createCarView } from './carview.js';
 import { placeLamps, lampUniforms } from './carlamps.js';
 import { press as pressSwitch, HELD, SAYS } from './carlive.js';
-import { splitMesh, watchShadows, skipEmpty, alongCopies, nearShadow, without } from './cull.js';
+import { splitMesh, watchShadows, skipEmpty, alongCopies, nearShadow, without, inShadow } from './cull.js';
+import { makeSkyline, watchSkyline } from './skyline.js';
 import { createSound } from './sound/sound.js';
 import { loadStep } from './ui/loading.js';
 import { createSettings } from './ui/settings.js';
@@ -195,7 +198,7 @@ window.__houses = houses;
 await breathe(); const way = wayOf(track);
 loadStep('trees');
 const sideHolds = track.side ? track.side.holds : null;
-const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, camera, renderer, track, baked, known: knownPlaces(), pieces: fillPlan && fillPlan.pieces, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null;
+const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, camera, renderer, track, baked, known: knownPlaces(), pieces: fillPlan && fillPlan.pieces, inHouse: (() => { const h = houses ? houseLookup(allHouses(houses.plan)) : null, f = fillPlan ? fillPlan.lookup : null;
   return (x, y) => (h && h(x, y)) || (f && f(x, y)) || (sideHolds && (sideHolds(x, y) || track.net.wet(x, y))) || way.wet(x, y, 2) || way.meadow(x, y); })() }) : null;
 window.__veg = veg;
 // tree trunks and big stones are solid for the car (solids.js: the same placement the trees and stones are drawn from)
@@ -245,6 +248,8 @@ if (rollers) scene.add(rollers.mesh);
 window.__road = road5;
 loadStep('farms');
 const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan, track, roadPlan: road5 ? road5.plan : null, houses, still: squares }) : null;
+// the new city's buildings (naya.js, nayamesh.js, Dec 25), worked out here at the start: a few hundred kilobytes of code and nothing to load; ?city=off leaves them out
+const naya = fill && track.net && params.get('city') !== 'off' ? await buildNaya({ scene, track, mat: fill.cityMaterial(), small: PAINT_LITE, breathe }) : null;
 window.__fill = fill;
 // step 10: shrubs, ferns and dry branches behind the natural edges (plantkit.js); ?plants=off
 const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ renderer, scene, camera, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
@@ -331,6 +336,8 @@ function stream(dt) {
   if (near) near.update(dt, x, y, eye.vx, eye.vy, renderer.getDrawingBufferSize(tall).y * (POST_ON ? POST.res : 1), Math.tan(camera.fov * Math.PI / 360)); shelf.flush();
 }
 watchShadows(renderer); skipEmpty(renderer);
+// what lies behind the houses round the eye is left out of the picture (skyline.js; ?skyline=off draws it all the same)
+const skyline = params.get('skyline') === 'off' ? null : makeSkyline([...(houses ? blocksFromHouses(houses.plan, houses.kit, BASE).map((b) => ({ ...b, top: b.top - 1.5 })) : []), ...(naya ? naya.plan.homes.filter((h) => h.kind !== 'plot' && h.kind !== 'frame').map((h) => ({ ...h, top: h.top - BASE - 1 })) : [])]), hiddenNow = skyline && watchSkyline({ THREE, renderer, camera, line: skyline, shadow: inShadow });
 const farShade = SHOT || params.get('steady') === 'off' ? null : steadyFarShadow({ renderer, sun: light.sun, size: LOOK.shadow.mapSize, plain: SCENE.light.kind === 'lite' });
 if (params.get('cull') !== 'off') {
   const TILE = { terrain: SCENE.land.tile, 'terrain-far': SCENE.land.farTile, 'road-layer5': SCENE.land.roadTile, 'wall-layer5': SCENE.land.roadTile, rockwall: SCENE.land.roadTile, rim: 9000 };
@@ -362,7 +369,7 @@ if (POLISH) {
   }
   if (veg) for (const key of near) { const i = Math.round(key / 4096), j = key - i * 4096; trees.push(...cellTrees(veg.world, i, j, veg.seed)); }
   return buildWorldMap({ bounds: B, BASE, heightAt: baked.heightAt, road: track.points,
-    blocks: [...(houses ? blocksFromHouses(houses.plan, houses.kit, BASE) : []), ...blocksFromHome(track.home, BASE), ...(track.side ? rcBlocks(track.side.items, BASE) : [])],
+    blocks: [...(houses ? blocksFromHouses(houses.plan, houses.kit, BASE) : []), ...blocksFromHome(track.home, BASE), ...(track.side ? rcBlocks(track.side.items, BASE) : []), ...(track.net && track.ground ? blocksOf(nayaPlan(track), BASE) : [])],
     crowns: veg ? crownsFromTrees(trees, veg.world.variants) : [], ground: veg ? veg.world.ground : null }); });
   await breathe(); worldLight = createWorldLight({ renderer, light, map, tunnels: track.net ? tubesOf(track.net).map(({ R, a, b }) => R.points.slice(a, b + 1).map((p) => [p.x, p.y])) : [], wood: baked && baked.wood }); await breathe();
   if (ambient) ambient.over = (x, y, z) => shadeAt(map, x, y, z - BASE);          // (no sun flare through houses and trees)
@@ -772,7 +779,7 @@ function placeModel(dt) {
 // mouse looks round the car. The chosen view is remembered (ui/settings.js); ?cam=hood starts with that one, ?lens=classic with the other lens ----------
 const camsOf = (start) => createCameras({ spec: SPEC, look: CAR.look, track, heightAt, water: water ? way.waterOver : null, start }); let cams = camsOf(params.get('cam') || kept.view);
 if (params.get('lens') === 'classic' || (kept.lens === 'classic' && params.get('lens') == null)) cams.lens = 'classic';
-window.__cams = cams;
+window.__cams = cams; window.__skyline = skyline;
 { const el = renderer.domElement; let at = null;
   const up = () => { at = null; cams.hold(false); };
   el.addEventListener('pointerdown', (e) => { if (SHOT) return; at = [e.clientX, e.clientY]; if (el.setPointerCapture) el.setPointerCapture(e.pointerId); });
@@ -1031,6 +1038,8 @@ function updateEffects(dt) {
 }
 let fxCost = 0;
 window.__fxCost = () => fxCost;
+// (for the picture tools: seconds of mist and spray at once, since a picture there takes longer than the mist needs to rise)
+window.__mist = (n) => { const at = { x: camera.position.x, y: -camera.position.z }, put = (p) => parts.spawn(p); for (let k = 0; k < n * 20 && parts; k++) { if (longFx) stepLongFx(longFx, 0.05, at, put); if (waterFx) stepWaterFx(waterFx, 0.05, at, put); parts.update(0.05, (x, y, z) => windAt(wind, x, y, z), camera, light); } };
 
 // ---------- sound (sound/, SOUND_NOTES.md): the engine, the tyres, hits and the world, made while you drive; ?sound=off ----------
 const earDir = new THREE.Vector3(), NOTHING = [];
@@ -1340,7 +1349,7 @@ function oneFrame(now) {
     camera.lookAt(...VIEW.cam.target);
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
     if (houses) houses.update(camera);
-    if (fill) fill.update(camera);
+    if (fill) fill.update(camera); if (naya) naya.update(camera);
     if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
     if (rollers) rollers.update(0.4, camera.position, rollerPuff);
     if (plants) plants.update(camera.position.x, camera.position.z);
@@ -1406,7 +1415,7 @@ function drivePicture(dt, now, part) {
   if (veg) { track.solids.ahead(pose.x, pose.y); veg.update(camera.position.x, -camera.position.z, false, camera); }
   TREE_WIND.pgWindT.value = now / 1000;
   if (houses) houses.update(camera);
-  if (fill) fill.update(camera);
+  if (fill) fill.update(camera); if (naya) naya.update(camera);
   if (edgeKit) edgeKit.update(camera.position.x, camera.position.z);
   if (rollers) rollers.update(dt, camera.position, rollerPuff);
   if (plants) plants.update(camera.position.x, camera.position.z);

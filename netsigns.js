@@ -18,6 +18,7 @@ export function roadBoards(net) {
     if (net.roadGap(x, y) < BOARD.w / 2 + 0.5) return; out.push({ x, y, z: q.h - dir * (q.half + SHOULDER) * Math.tan(q.bank), yaw: q.heading + (dir > 0 ? Math.PI : 0), w: BOARD.w, h: BOARD.h, up: BOARD.foot, posts: true, ...more });
   };
   for (const R of net.roads) {
+    if (R.kind === 'alley') continue;      // (no board stands in the old city's alleys: there is no room for one)
     for (const m of R.mouths) {
       const M = m.to, on = net.roads.includes(M), into = m.end ? -1 : 1;      // into: along R, away from the junction
       if (on) for (const dir of [1, -1]) put(M, m.at - dir * (M.kind === 'highway' ? 120 : 75), dir, { kind: 'way', text: nameOf(R), arrow: m.side * dir > 0 ? 'left' : 'right' });

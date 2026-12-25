@@ -24,7 +24,8 @@ export default {
   medals: { lap: [220, 205, 192], city: [69, 63, 58], river: [45, 42, 39.5], mountain: [107, 100, 93.5],
     nagbeli: [255, 233, 215], chiyabari: [138, 127, 117], surung: [185, 169, 155],
     karnali: [178, 166, 154], safari: [215, 201, 188],
-    baluwa: [178, 164, 150], jharana: [206, 187, 166], jhulunge: [240, 219, 198] },
+    baluwa: [178, 164, 150], jharana: [206, 187, 166], jhulunge: [240, 219, 198],
+    galli: [178, 158, 141], nayasahar: [168, 149, 133] },
 
   // the tracks of the wide land (routes.js): from [road, m along it], over which roads, to [road, m]. 'today' is the lap. sign: what its gate says; their medal times stand above, by id
   routes: [
@@ -36,6 +37,8 @@ export default {
     { id: 'baluwa', title: 'Baluwa Kholsa', sign: '\u092c\u093e\u0932\u0941\u0935\u093e \u0916\u094b\u0932\u094d\u0938\u093e', about: 'Down from the summit and out over the wide grey river bed, close under the cliff with the old caves.', from: ['Summit road', 30], via: ['Rajmarg', 'Baluwa road', 'Baluwa north', 'Baluwa road'], to: ['Rajmarg', 3200], gate: ['Baluwa road', 70] },
     { id: 'jharana', title: 'Jharana', sign: '\u091d\u0930\u0928\u093e', about: 'Up from the river along the edge of the gorge, behind the falling water, and into the dry north to the village of mud houses.', from: ['Jharana road', 3150], via: ['Rajmarg'], to: ['Baluwa road', 1540], gate: ['Jharana road', 3096] },
     { id: 'jhulunge', title: 'Jhulunge Pul', sign: '\u091d\u0941\u0932\u0941\u0919\u094d\u0917\u0947 \u092a\u0941\u0932', about: 'Out from the old city, over the hanging bridge, then down the gorge and back under it.', from: ['Nadi road', 240], via: ['Rajmarg', 'Jhulunge road', 'Jharana road', 'Khola road'], to: ['Jharana road', 3130], gate: ['Jhulunge road', 70] },
+    { id: 'galli', title: 'Galli', sign: '\u0917\u0932\u094d\u0932\u0940', about: 'Through every brick alley of the old city, round the house where one alley splits in two, to the far side.', from: ['today', 6], via: ['Galli 4', 'Galli 9', 'Galli 3', 'Galli 6', 'Galli 1', 'Galli 3', 'Galli 4', ['Galli 8', 80], 'Galli 4', 'Galli 5', 'Galli 7', 'Galli 1', ['Galli 2', 0], 'Galli 1'], to: ['today', 320], gate: ['Galli 4', 16] },
+    { id: 'nayasahar', title: 'Naya Sahar', sign: '\u0928\u092f\u093e\u0901 \u0938\u0939\u0930', about: 'A lap of the new city on wide asphalt: over the flyover, round by the bazaar, and back under it.', from: ['Naya Sahar marg', 40], via: ['Tudal road', 'Bazar marg', 'Mandir road', 'Purano Sahar road', 'Pashchim road north'], to: ['Naya Sahar marg', 520], gate: ['Naya Sahar marg', 60] },
   ],
 
   // ---------------------------------------------------------------- the lap (track.js)

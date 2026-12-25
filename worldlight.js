@@ -233,8 +233,12 @@ vec3 wlReflect( vec3 P, vec3 N, vec3 R, vec3 envRad, float rough, float viewDist
   if ( wlOn < 0.5 || ! wlInMap( uv ) || viewDist > ${WL.nearGI[1].toFixed(1)} ) return envRad;
   float lr = length( R.xz );
   if ( lr < 0.05 ) return envRad;
-  vec2 d = R.xz / lr, hit;
-  float h = atan( wlHorizon( P + N * 0.5 + vec3( 0.0, 0.15, 0.0 ), d, hit ) );
+  vec2 d = R.xz / lr; vec3 p = P + N * 0.5 + vec3( 0.0, 0.15, 0.0 );
+  // (what stands there is taken from between the steps, each weighed by how high it rises: with the single highest step the colour
+  // jumped along a ragged line across the asphalt wherever another house took over, Dec 25, the new city's streets)
+  float best = - 1e4, tw = 0.0, ws = 0.0;
+  for ( int s = 0; s < 6; s ++ ) { float t = wlStep( s ), sl = ( wlH( p.xz + d * t ) - p.y ) / t, w = exp( 7.0 * clamp( sl, - 3.0, 3.0 ) ); best = max( best, sl ); tw += t * w; ws += w; }
+  vec2 hit = p.xz + d * tw / ws; float h = atan( best );
   float elev = atan( R.y, lr ), w = 0.03 + 0.6 * rough * rough;
   float seen = smoothstep( - w, w, elev - h );
   return mix( wlL( hit, - d, skyK ), envRad, seen );

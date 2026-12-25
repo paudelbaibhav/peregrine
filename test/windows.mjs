@@ -8,16 +8,16 @@ import fs from 'node:fs'; import crypto from 'node:crypto'; import { register } 
   if (s.startsWith('three/addons/')) return { url: ${JSON.stringify(v + 'addons/')} + s.slice(13), shortCircuit: true };
   return n(s, c);
 }`)); }
-import { makeTrack } from '../track.js'; import { housePlan } from '../houses.js'; import { placeProps } from '../props.js';
+import { makeTrack } from '../track.js'; import { housePlan, allHouses } from '../houses.js'; import { placeProps } from '../props.js';
 import { choose, dress, readLook, look, shopOf, setTrades, ROOMS, SHOPS, FLAG } from '../windows.js';
 let fails = 0; const check = (n, ok, d) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}: ${d}`); };
 const root = new URL('../', import.meta.url).pathname, kit = JSON.parse(fs.readFileSync(root + 'houses/houses.json')), lay = JSON.parse(fs.readFileSync(root + 'houses/tex/layers.json')), L = [...lay.layers, 'black', 'gold'];
 const track = makeTrack(), plan = housePlan(track, kit), of = Object.fromEntries([...kit.variants, ...kit.temples].map((v) => [v.id, v]));
 const was = housePlan(makeTrack({ noNet: true }), kit), at = crypto.createHash('md5').update(JSON.stringify([was.houses, was.back, was.temples])).digest('hex'), spots = new Set(was.houses.map((h) => JSON.stringify([h.id, h.x, h.y, h.wall, h.depth]))), moved = plan.houses.filter((h) => !spots.has(JSON.stringify([h.id, h.x, h.y, h.wall, h.depth]))).length;
-setTrades(plan.houses); const all = [...plan.houses, ...plan.back];
+setTrades(plan.houses); setTrades(plan.alley); const all = [...plan.houses, ...plan.back];
 
 // 380. the houses stand where they stood before their windows were done (in Node and Chrome; houses.js' shuffle can differ in other browsers)
-check('380. The houses did not move', at === '07744444ddc30698add610ce1090acd4' && moved === 0 && was.houses.length - plan.houses.length < 16, `${plan.houses.length} street houses (${was.houses.length - plan.houses.length} fewer, where the new roads leave the city), ${plan.back.length} behind and ${plan.temples.length} temples, same spots, sizes and walls as on Dec 22`);
+check('380. The houses did not move', at === '07744444ddc30698add610ce1090acd4' && moved === 0 && was.houses.length - plan.houses.length < 32, `${at === "07744444ddc30698add610ce1090acd4" ? "" : "NOT THE SAME LIST, "}${moved} moved, ${plan.houses.length} street houses (${was.houses.length - plan.houses.length} fewer, where the new roads leave the city), ${plan.back.length} behind and ${plan.temples.length} temples, same spots, sizes and walls as on Dec 22`);
 
 // 381. nothing black is left: every window, door and shop bay of the kit is an opening, and every opening is drawn, near and far
 {
@@ -58,7 +58,7 @@ check('380. The houses did not move', at === '07744444ddc30698add610ce1090acd4' 
 }
 // 385. a shop's sign names what it sells, and faces the street
 {
-  const P = placeProps(track, plan, kit), wrong = P.signs.filter((s) => { let b = null, d = 1e9; for (const h of plan.houses) { const e = Math.hypot(h.x - s.x, h.y - s.y); if (e < d) { d = e; b = h; } } return s.design !== shopOf(b) || Math.sin(s.yaw) * b.nx - Math.cos(s.yaw) * b.ny > -0.9; }).length;
+  const P = placeProps(track, plan, kit), wrong = P.signs.filter((s) => { let b = null, d = 1e9; for (const h of allHouses(plan)) { const e = Math.hypot(h.x - s.x, h.y - s.y); if (e < d) { d = e; b = h; } } const a = Math.sin(s.yaw) * b.nx - Math.cos(s.yaw) * b.ny, lane = plan.alley.includes(b); return (s.design !== shopOf(b) && !(lane && Math.abs(a) < 0.1)) || (a > -0.9 && !(lane && Math.abs(a) < 0.1)); }).length;      // (in the alleys boards hang out from the wall too, some of them right at the next house)
   check('385. Signs fit the shops and face the street', wrong <= 2 && P.signs.length > 60, `${P.signs.length} signs, ${wrong} that do not match`);
 }
 // 386-387: the houses outside the city (villagewindows.js): the village, the farms, the hillside houses, the tea shop, the mill

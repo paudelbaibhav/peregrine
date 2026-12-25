@@ -146,7 +146,7 @@ export const HIGH = 1330;      // m above the sea: from here up it is hill count
 function netIndex(net, bucket) {
   const map = new Map(), key = (i, j) => i * 100003 + j, L = [];
   for (const R of net.roads) R.points.forEach((q, i) => { if (i % 3 || (q.tunnel && R.points[i - 12] && R.points[i - 12].tunnel && R.points[i + 12] && R.points[i + 12].tunnel)) return;
-    const n = L.push({ x: q.x, y: q.y, heading: q.heading, width: q.width, wall: q.width / 2 + 2.6, wallL: q.width / 2 + 2.6, wallR: q.width / 2 + 2.6, edgeL: 'none', edgeR: 'none', section: q.h > HIGH ? 'mountain' : 'river', s: 1e7, h: q.h, net: R.name }) - 1, k = key(Math.floor(q.x / bucket), Math.floor(q.y / bucket)); if (!map.has(k)) map.set(k, []); map.get(k).push(n); });
+    const n = L.push({ x: q.x, y: q.y, heading: q.heading, width: q.width, wall: q.width / 2 + 2.6, wallL: q.width / 2 + 2.6, wallR: q.width / 2 + 2.6, edgeL: 'none', edgeR: 'none', section: q.h > HIGH ? 'mountain' : 'river', s: 1e7, h: q.h, net: R.name, pave: R.kind === 'street' && !q.deck ? 2.6 : 0 }) - 1, k = key(Math.floor(q.x / bucket), Math.floor(q.y / bucket)); if (!map.has(k)) map.set(k, []); map.get(k).push(n); });
   const memo = new Map(), rad = bucket * Math.SQRT1_2 + 1e-6, ring = Math.ceil(FAR_LIMIT / bucket);
   const near = (i0, j0) => {      // every point that can be the nearest to anywhere in this bucket
     let out = [], least = Infinity; const cx = (i0 + 0.5) * bucket, cy = (j0 + 0.5) * bucket;
@@ -156,7 +156,7 @@ function netIndex(net, bucket) {
   return (x, y, less) => {
     const i0 = Math.floor(x / bucket), j0 = Math.floor(y / bucket), kk = key(i0, j0); let c = memo.get(kk); if (!c) memo.set(kk, (c = near(i0, j0)));
     let best = null, bd = Infinity; for (const n of c) { const q = L[n], d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < bd) { bd = d; best = q; } }
-    if (!best) return null; const d = Math.sqrt(bd), edge = d - best.width / 2; if (edge >= less || d > FAR_LIMIT) return null;
+    if (!best) return null; const d = Math.sqrt(bd), edge = d - best.width / 2 - best.pave; if (edge >= less || d > FAR_LIMIT) return null;
     return { edge, section: best.section, p: best, side: -(x - best.x) * Math.sin(best.heading) + (y - best.y) * Math.cos(best.heading) >= 0 ? 1 : -1 };
   };
 }

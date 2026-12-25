@@ -63,6 +63,13 @@ const keyOf = (f) => { let h = 0; for (const p of f.planes) h = h * 1.7 + p.cons
 // the two shadow maps come one after the other, each with its own view
 function mapOf(key) { if (key !== NOW.key) { NOW.key = key; NOW.map++; } return NOW.map; }
 
+export const inShadow = () => NOW.shadow || WARM.on;      // (skyline.js)
+// two shapes of one thing: `fine` throws the shadows close by, `plain` those of the second map, wherever each of them stands in the picture. show(near): which of the two is seen
+export function shadowPair(fine, plain) {
+  let near = true; const wasF = fine.intersectsFrustum, wasP = plain.intersectsFrustum;
+  fine.intersectsFrustum = function (f) { return (WARM.on || (NOW.shadow ? mapOf(keyOf(f)) < 1 : near)) && wasF.call(this, f); }; plain.intersectsFrustum = function (f) { return (WARM.on || (NOW.shadow ? mapOf(keyOf(f)) > 0 : !near)) && wasP.call(this, f); };
+  return (v) => { near = v; };
+}
 const FAR_AWAY = new THREE.Sphere(new THREE.Vector3(), 1e9);
 // Copies of one thing: `count` of them at the matrices in `mat` (Float32Array, 16 each), with a colour and a fade each if
 // the thing has them. Whoever moves them writes these arrays, sets count, then calls changed().

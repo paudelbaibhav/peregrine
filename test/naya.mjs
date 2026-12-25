@@ -1,0 +1,31 @@
+// The new city (naya.js, nayamesh.js, Dec 25): where its buildings stand, that they are solid, its footpaths and its flyover.
+// Run: node test/naya.mjs (part of node test/all.mjs)
+import { makeTrack, locate, groundAt } from '../track.js';
+import { loadGroundNode } from '../ground.js';
+import { planSide } from '../netside.js';
+import { nayaPlan, NAYA } from '../naya.js';
+
+let fails = 0; const check = (id, name, ok, detail) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}. ${name}: ${detail}`); };
+const track = makeTrack(), N = track.net; track.ground = await loadGroundNode(); const plan = N && nayaPlan(track);
+if (!plan) { console.log('PASS  640. this world has no new city'); process.exit(0); }
+const T0 = performance.now(), side = planSide(track, []), took = performance.now() - T0, H = track.ground.height;
+const rim = (h) => { const out = []; for (let k = 0; k <= 8; k++) for (const [t, u] of [[0, k / 8], [1, k / 8], [k / 8, 0], [k / 8, 1]]) out.push([h.x + h.ny * h.width * (u - 0.5) - h.nx * 0 + h.nx * h.depth * t, h.y - h.nx * h.width * (u - 0.5) + h.ny * h.depth * t]); return out; };
+
+{ let least = Infinity, where = '', sunk = 0; for (const h of plan.homes) for (const [x, y] of rim(h)) { for (const R of N.roads) { const d = N.near(R, x, y); if (d < least) { least = d; where = `${x | 0}, ${y | 0}`; } } if (h.foot > H(x, y) + 0.05 || h.base < H(x, y) - 3.6) sunk++; }
+  check(640, 'no building of the new city stands on a road or its footpath, none hangs over the land or lies buried in it', least > 1.5 && !sunk, `${plan.homes.length} buildings, the nearest ${least.toFixed(1)} m from a road's edge (${where}), ${sunk} spots off the land`); }
+{ let open = 0; const cells = new Map(), key = (x, y) => `${Math.floor(x / 8)},${Math.floor(y / 8)}`; for (const b of side.blocks.all) { const k = key(b.x, b.y); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(b); }
+  for (const h of plan.homes) { const x = h.x + h.nx * h.depth / 2, y = h.y + h.ny * h.depth / 2; if (!(cells.get(key(x, y)) || []).some((b) => Math.hypot(b.x - x, b.y - y) < 0.05)) open++; }
+  check(641, 'every one of them stops the car', !open, `${plan.homes.length - open} of ${plan.homes.length} solid, the roads' sides worked out in ${took.toFixed(0)} ms`); }
+{ let rise = [9, 0], jump = 0, n = 0; for (const w of plan.walks) for (let i = w.a + 12; i < w.b - 12; i += 25) { const q = w.R.points[i], edge = q.half + q.flare, z = (d) => { const x = q.x - Math.sin(q.heading) * w.side * d, y = q.y + Math.cos(q.heading) * w.side * d; return groundAt(track, locate(track, x, y, -1)).height; }, flat = -w.side * Math.tan(q.bank);
+    const up = z(edge + 1.2) - z(edge - 0.1) - flat * 1.3; rise = [Math.min(rise[0], up), Math.max(rise[1], up)]; for (let d = edge - 0.6; d < edge + 2; d += 0.05) jump = Math.max(jump, Math.abs(z(d + 0.05) - z(d))); n++; }
+  check(642, 'the footpaths lie a kerb over the paving and the wheels get up onto them', rise[0] > NAYA.kerb - 0.06 && rise[1] < NAYA.kerb + 0.06 && jump < 0.09, `${plan.walks.length} stretches, ${n} places: ${rise.map((v) => (v * 100).toFixed(0)).join(' to ')} cm, at most ${(jump * 1000).toFixed(0)} mm in five centimetres`); }
+{ let least = Infinity, piers = 0; for (const R of N.roads) { const P = R.points; for (const Q of N.roads) if (Q !== R && P.some((p) => p.deck === 'flyover')) for (const p of P) if (p.deck === 'flyover' && N.near(Q, p.x, p.y) < 0) { let b = null, m = 1e9; for (const q of Q.points) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < m) { m = d; b = q; } } if (Math.abs(b.h - p.h) > 2) least = Math.min(least, p.h - 1.75 - b.h); } }
+  for (const it of side.items) if (it.kind === 'flypier') { piers++; const p = it.R.points[it.i]; for (const Q of N.roads) if (Q !== it.R && N.near(Q, p.x, p.y) < 1) fails++; }
+  check(643, 'a bus gets through under the flyover, and no pillar of it stands in the street below', least > 4.2 && piers > 4, `${least.toFixed(1)} m clear, ${piers} pillars`); }
+// what the picture leaves out because houses stand before it (skyline.js) must not be in sight: looked for with fine rays from places on every street
+{ const { makeSkyline } = await import('../skyline.js'), blocks = plan.homes.filter((h) => h.kind !== 'plot' && h.kind !== 'frame').map((h) => ({ ...h, top: h.top - 1 })), line = makeSkyline(blocks); let left = 0, seen = 0, all = 0, seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, streets = N.roads.filter((R) => R.kind === 'street'); let ms = 0;
+  const stops = (x, y, z, c, s, slope, upTo) => blocks.some((b) => { const cx = b.x + b.nx * b.depth / 2 - x, cy = b.y + b.ny * b.depth / 2 - y; if (Math.abs(cx * s - cy * c) > (b.width + b.depth) / 2) return false; const u = -(-cx * b.ny + cy * b.nx), v = -(cx * b.nx + cy * b.ny), pu = -c * b.ny + s * b.nx, pv = c * b.nx + s * b.ny, u1 = (-b.width / 2 - u) / pu, u2 = (b.width / 2 - u) / pu, v1 = (-b.depth / 2 - v) / pv, v2 = (b.depth / 2 - v) / pv, near = Math.max(Math.min(u1, u2), Math.min(v1, v2)), out = Math.min(Math.max(u1, u2), Math.max(v1, v2)); return near < out && near > 0 && near < upTo && slope < (b.top - z) / near; });
+  for (let k = 0; k < 60; k++) { const R = streets[k % streets.length], q = R.points[Math.floor(R.points.length * rnd())], x = q.x - Math.sin(q.heading) * (rnd() * 6 - 3), y = q.y + Math.cos(q.heading) * (rnd() * 6 - 3), z = q.h + 1.2 + 1.5 * rnd(), t = performance.now(); line.at(x, y, z); ms = Math.max(ms, performance.now() - t);
+    for (let j = 0; j < 40; j++) { const a = rnd() * 2 * Math.PI, d = 100 + 1500 * rnd(), r = 5 + d * 0.3 * rnd(), top = z + 30 * rnd() - 8; all++; if (!line.hides(x + d * Math.cos(a), y + d * Math.sin(a), r, top)) continue; left++; const half = Math.asin(r / d); let open = 0; for (let m = -40; m <= 40; m++) { const an = a + half * m / 40, slope = top > z ? (top - z) / (d - r) : (top - z) / (d + r); if (!stops(x, y, z, Math.cos(an), Math.sin(an), slope, d - r)) open++; } if (open > 1) seen++; } }
+  check(644, 'what is left out of the picture behind the houses is out of sight', left > 200 && seen <= left * 0.01, `${left} of ${all} pieces left out, ${seen} of them in sight, ${ms.toFixed(1)} ms at most to look round`); }
+process.exit(fails ? 1 : 0);

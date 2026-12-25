@@ -126,7 +126,7 @@ export function hear(h, car, st, input, env, dt) {
       const p = W.frame.at(at.u), D = W.W.pond, d = Math.max(0, Math.hypot(p.x - cam.x, p.y - cam.y, Math.max(0, cam.z - W.surface(at.u) - 3)) - 8), run = 1 - 0.75 * smooth(D.u0, D.u0 + 30, at.u) * (1 - smooth(D.u1 - 15, D.u1 + 5, at.u));
       stream = run * Math.max(0, 0.83 / (1 + Math.pow(d / 14, 1.5)) - 0.08); pans.stream = panTo(cam, p.x, p.y) * Math.min(1, d / 10); }
   }
-  let flag = 0; for (const s of env.strings || []) { const m = s.mid || (s.mid = s.pts[s.pts.length >> 1]), d = Math.hypot(m[0] - cam.x, m[1] - cam.y, (m[2] - cam.z) || 0), f = 1 / (1 + (d / 9) ** 2); if (f > flag) { flag = f; pans.flag = panTo(cam, m[0], m[1]); } }
+  let flag = 0; for (const s of env.strings || []) { const m = s.mid || (s.mid = s.pts[s.pts.length >> 1]), d = Math.hypot(m[0] - cam.x, m[1] - cam.y, (m[2] - cam.z) || 0), f = 0.5 / (1 + (d / 9) ** 2); if (f > flag) { flag = f; pans.flag = panTo(cam, m[0], m[1]); } }
   let temple = 0, templePan = 0; if (L.temple) { const d = Math.hypot(L.temple.x - cam.x, L.temple.y - cam.y); temple = 0.8 / (1 + d / 30); if (d > 260) temple = 0; templePan = panTo(cam, L.temple.x, L.temple.y); }
   // past the lap: that land's own rivers, its long fall and who lives there (wide.js), looked up a few times a second
   let wide = null; if (off) { h.wideT = (h.wideT ?? 0) - dt; if (!h.wide || h.wideT <= 0) { h.wideT = 0.2; h.wide = wideAt(track, cam, st.road); } wide = h.wide; const leafy = env.fx && env.fx.trees ? Math.min(1, env.fx.trees.length / 26) * 0.8 : 0;

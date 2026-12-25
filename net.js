@@ -16,7 +16,7 @@ export const ROAD_KIND = {
   main: { half: 5, bank: 4.5, flare: 7, mark: 2 },
   street: { half: 4.6, bank: 1.5, flare: 5, mark: 2 },
   lane: { half: 3.4, bank: 4, flare: 5, mark: 3 },
-  alley: { half: 2.6, bank: 1, flare: 1.6, mark: 0 },
+  alley: { half: 2.6, bank: 1, flare: 3.4, mark: 0 },
   sand: { half: 4.5, bank: 3, flare: 5, mark: 4 },
   dirt: { half: 3.6, bank: 3, flare: 4, mark: 5 },
   track: { half: 4.2, bank: 3, flare: 5, mark: 6 },      // the stony jeep road of the dry north and the gorge
@@ -49,7 +49,7 @@ function makeRoad(d, base) {
   let k = P.map((p, i) => turnOf(P[go(i - 1)].heading, P[go(i + 1)].heading) / Math.max(1e-6, P[go(i - 1)].ds + p.ds));
   const ks = smooth(k, 21, d.closed), lean = smooth(ks.map((v) => Math.sign(v) * Math.min(K.bank, 330 * Math.abs(v)) * RAD), 31, d.closed);
   const part = (list, i) => list.find(([a, b]) => i >= a * 5 && i <= b * 5);
-  P.forEach((p, i) => { Object.assign(p, { k: ks[i], kSmooth: ks[i], radius: Math.abs(ks[i]) < 1e-9 ? Infinity : 1 / Math.abs(ks[i]), bank: lean[i], turn: null, ford: false, water: 0, seg: 0, surface: d.surf, half: K.half, flare: 0, mark: 1,
+  P.forEach((p, i) => { Object.assign(p, { k: ks[i], kSmooth: ks[i], radius: Math.abs(ks[i]) < 1e-9 ? Infinity : 1 / Math.abs(ks[i]), bank: lean[i], turn: null, ford: false, water: 0, seg: 0, surface: d.surf, half: K.half, flare: d.kind === 'alley' ? 0.95 * sm(0.018, 0.042, Math.max(...[-6, -3, 0, 3, 6].map((o) => Math.abs(ks[clamp(i + o, 0, ks.length - 1)])))) : 0, mark: 1,
     section: H[i] > 1328 ? 'mountain' : 'river', grip: surf.grip, slip: surf.slip, slide: surf.slide, roll: surf.roll, rough: surf.rough, joints: surf.joints, ruts: surf.ruts, tunnel: !!part(d.tunnels, i), deck: part(d.decks, i) ? part(d.decks, i)[2] || 'pillars' : false, median: K.median ? 1 : 0 }); });
   // a hanging bridge is only one car wide: the road narrows on the way to it
   for (const [a, b, look] of d.decks) if (look === 'hanging') P.forEach((p, i) => { p.thin = Math.max(p.thin || 0, (K.half - 2.55) * sm(-30, -4, Math.min(i - a * 5, b * 5 - i))); });
