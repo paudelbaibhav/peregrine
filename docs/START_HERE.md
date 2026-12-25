@@ -134,6 +134,7 @@ All of `UPGRADE_MAP.md` section 2, and these, each from a fault Susheel met whil
 
 **One big world, on `claude/ten-tracks-mxyrhc` (Dec 25), step 1 of 5, waiting for Susheel's drive.** The wide land, the highway round it, the tunnel, two bridges, five roads from the lap out to it, on the small map and the big map, in the sound and the replay.
 How it is made, what each thing was built from and what is not there yet: [WORLD_ROADS_NOTES](../WORLD_ROADS_NOTES.md). The first lap drives the same to the last bit with the roads there and without (5,461 places compared).
+Checked on the finished step: `test/all.mjs` Sabre, all passing; `play.mjs`, `missions.mjs`, `shop.mjs`, `solid.mjs` on Lite, nine starts as other laptops, two laps on Low without a freeze, every new road at 220 km/h on Lite (`PARTS=world stalls.mjs lite`), every shader through the Khronos compiler. **Looked at** in a real browser on Lite.
 **Only a drive can show:** frames a second on the new roads, how the highway feels at full speed, whether the tunnel's echo is right for ears.
 
 **Version 1 is locked (December 23).** It is the branch `claude/project-thread-mqncxt` as pushed that day, its last commit named "Version 1 locked": the game of `60c184d`, crash damage (`f404f8f`),
