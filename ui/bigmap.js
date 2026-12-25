@@ -2,14 +2,14 @@
 // with a picture of its own under it, drawn on a plain 2D canvas and only when something on it moved: time stands still and nothing of the 3D world is drawn meanwhile.
 // The land is a picture made beforehand from the game's own data (tools/worlds/make_map.mjs) and asked for when the map is first opened; a world without one shows its road alone.
 //   places: [{ id, kind, title, x, y (metres), line?: [{ x, y }] the way it leads, end?: true (a finish of its own) }]: one pin each, numbered as in the list beside it.
-//   KINDS: what sort of thing a place is. The map shows one list at a time, so that it never gets crowded: a class of missions, or the time laps (TABS; left and right, or a click).
+//   KINDS: what sort of thing a place is. The map shows one list at a time, so that it never gets crowded: a class of missions, the time laps, or the tracks of the wide land (routes.js) (TABS; left and right, or a click).
 // Plain maths first (test/bigmap.mjs), then the canvas.
 import { esc, rowsHtml } from './menu.js';
 import { netPaths } from '../minimap.js';
 import { MEDALS, fmtTarget } from '../runs.js';
 import { fmtLap } from '../laps.js';
-export const KINDS = [{ id: 'mission', title: 'Missions' }, { id: 'lap', title: 'Time laps' }];
-export const TABS = [{ id: 'A', title: 'A', kind: 'mission' }, { id: 'B', title: 'B', kind: 'mission' }, { id: 'C', title: 'C', kind: 'mission' }, { id: 'laps', title: 'Time laps', kind: 'lap' }];
+export const KINDS = [{ id: 'mission', title: 'Missions' }, { id: 'lap', title: 'Time laps' }, { id: 'track', title: 'Tracks' }];
+export const TABS = [{ id: 'A', title: 'A', kind: 'mission' }, { id: 'B', title: 'B', kind: 'mission' }, { id: 'C', title: 'C', kind: 'mission' }, { id: 'laps', title: 'Time laps', kind: 'lap' }, { id: 'tracks', title: 'Tracks', kind: 'track' }];
 export const VIEW = { panel: 440, edge: 70, closest: 2.4, furthest: 0.7, wheel: 0.0014, pin: 15, reach: 22, page: '#1b2326', ease: 9 };      // closest: px a metre; furthest: of the zoom that shows everything; reach: px round a pin that still count as on it
 
 // the room beside the list, and the view that shows all of the box in it: { x, y (the metres in the middle of the room), k (px a metre) }
@@ -26,7 +26,7 @@ export function pinAt(places, v, w, h, px, py) { let best = -1, d = VIEW.reach; 
 // how long the bar of the scale is: a round number of metres, about 120 px
 export function scaleBar(k) { const m = 120 / k, p = 10 ** Math.floor(Math.log10(m)), n = [5, 2, 1].find((x) => x * p <= m) * p; return { m: n, px: n * k, text: n >= 1000 ? `${n / 1000} km` : `${n} m` }; }
 // what can be timed (runs.js) as places: the pin on its start line, the road to its finish
-export function runPlaces(runs, points, L) { const n = points.length, at = (s) => points[((Math.round(s * n / L) % n) + n) % n]; return runs.map((r) => { const whole = r.len >= L - 1e-6, line = []; for (let m = 0; m < r.len; m += 6) line.push(at(r.from + m)); line.push(at(r.from + r.len)); const p = at(r.from); return { id: r.id, kind: 'lap', title: r.title, x: p.x, y: p.y, line, end: !whole }; }); }
+export function runPlaces(runs, points, L) { const n = points.length, at = (s) => points[((Math.round(s * n / L) % n) + n) % n]; return runs.map((r) => { if (r.route) { const P = r.route.points, line = P.filter((_, i) => i % 6 === 0 || i === P.length - 1); return { id: r.id, kind: 'track', title: r.title, x: P[0].x, y: P[0].y, line, end: true }; } const whole = r.len >= L - 1e-6, line = []; for (let m = 0; m < r.len; m += 6) line.push(at(r.from + m)); line.push(at(r.from + r.len)); const p = at(r.from); return { id: r.id, kind: 'lap', title: r.title, x: p.x, y: p.y, line, end: !whole }; }); }
 
 // the missions (missions.js) of a class as places: the pin on the box where one starts, the road to where it ends, the shorter way
 export function missionPlaces(list, cls, points, L) {
@@ -38,11 +38,11 @@ export function missionPlaces(list, cls, points, L) {
 }
 
 // ---------- the list beside it. rows: as every page's; a row of a place has `place` { n, km, best (s or null), won (its medal, -1 none), medals ([s, s, s] or null) }; a mission's `place`: { kind, n, best ('Rs 7,000' or null), won, about (html) }. tab: the list that shows (TABS); shut: the tabs of classes that are not open yet
-export function mapHtml(rows, at, { where = '', foot = '', tab = '', shut = [] } = {}) {
+export function mapHtml(rows, at, { where = '', foot = '', tab = '', tabs = TABS, shut = [] } = {}) {
   const r = rows[at], p = r && r.place, dot = (k, more = '') => `<i class="medal ${MEDALS[k]}${more}"></i>`, item = (x, i) => `<button role="menuitem" data-i="${i}"${i === at ? ' aria-current="true"' : ''} class="place${i === at ? ' at' : ''}"><i class="n">${x.place.n}</i><span>${esc(x.label)}${x.place.km ? `<small>${esc(x.place.km)}</small>` : ''}</span><span class="v">${x.place.won >= 0 ? dot(x.place.won) : ''}<em>${x.place.best == null ? '' : typeof x.place.best === 'string' ? esc(x.place.best) : fmtLap(x.place.best)}</em></span></button>`;
   const others = rows.map((x, i) => [x, i]).filter(([x]) => !x.place);
-  return `<div class="side"><h2>Map</h2><p class="where">${esc(where)}</p>${tab ? `<div class="tabs"><span>Missions</span>${TABS.map((x) => `<button data-tab="${x.id}" class="${[x.id === tab ? 'on' : '', shut.includes(x.id) ? 'shut' : ''].filter(Boolean).join(' ')}"${x.id === tab ? ' aria-current="true"' : ''}>${esc(x.title)}</button>`).join('')}</div>` : ''}${KINDS.map((k) => { const mine = rows.map((x, i) => [x, i]).filter(([x]) => x.place && x.place.kind === k.id); return mine.length ? `${tab ? '' : `<h3>${esc(k.title)}</h3>`}<div class="rows" role="menu">${mine.map(([x, i]) => item(x, i)).join('')}</div>` : ''; }).join('')}
-<div class="about">${p && p.about ? p.about : p ? `${p.medals ? `<p class="aims">${p.medals.map((t, k) => `<span>${dot(k, k <= p.won ? '' : ' open')}${fmtTarget(t)}</span>`).join('')}</p>` : ''}<p>The car goes to the start line, then 3, 2, 1. After the finish you drive on freely.</p>` : `<p>${esc((r && r.note) || '')}</p>`}</div>
+  return `<div class="side"><h2>Map</h2><p class="where">${esc(where)}</p>${tab ? `<div class="tabs">${tabs.some((x) => x.kind === 'mission') ? '<span>Missions</span>' : ''}${tabs.map((x) => `<button data-tab="${x.id}" class="${[x.id === tab ? 'on' : '', shut.includes(x.id) ? 'shut' : ''].filter(Boolean).join(' ')}"${x.id === tab ? ' aria-current="true"' : ''}>${esc(x.title)}</button>`).join('')}</div>` : ''}${KINDS.map((k) => { const mine = rows.map((x, i) => [x, i]).filter(([x]) => x.place && x.place.kind === k.id); return mine.length ? `${tab ? '' : `<h3>${esc(k.title)}</h3>`}<div class="rows" role="menu">${mine.map(([x, i]) => item(x, i)).join('')}</div>` : ''; }).join('')}
+<div class="about">${p && p.about ? p.about : p ? `${p.medals ? `<p class="aims">${p.medals.map((t, k) => `<span>${dot(k, k <= p.won ? '' : ' open')}${fmtTarget(t)}</span>`).join('')}</p>` : ''}${p.line ? `<p>${esc(p.line)}</p>` : ''}<p>The car goes to the start line, then 3, 2, 1. After the finish you drive on freely.</p>` : `<p>${esc((r && r.note) || '')}</p>`}</div>
 ${others.length ? rowsHtml(others.map(([x]) => x), others.findIndex(([, i]) => i === at)).replace(/data-i="(\d+)"/g, (_, i) => `data-i="${others[+i][1]}"`) : ''}${foot}</div>`;
 }
 
@@ -71,8 +71,8 @@ export function createBigMap({ points, start = 0, places = [], names = [], land 
     if (picture && meta.w) { const a = at(meta.minX, meta.minY + meta.h); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(picture, a.x, a.y, meta.w * k, meta.h * k); ctx.fillStyle = 'rgba(20,26,28,.16)'; ctx.fillRect(0, 0, W, H); }
     // the road, then the way of the place that is picked, in metres
     const o = at(0, 0); ctx.save(); ctx.transform(k, 0, 0, -k, o.x, o.y); ctx.lineJoin = ctx.lineCap = 'round'; const line = (path, w, c) => { ctx.lineWidth = w / k; ctx.strokeStyle = c; ctx.stroke(path); }, w = Math.max(5, wide * k);
-    const wideOf = (q) => Math.max(q.big ? 7 : 4.5, q.wide * k); for (const q of others) line(q.path, wideOf(q) + 4, 'rgba(18,18,18,.72)'); for (const q of others) line(q.path, wideOf(q), q.big ? '#f2cd7d' : '#f1ece0');
-    line(road, w + 4, 'rgba(18,18,18,.72)'); line(road, w, '#f1ece0'); const way = ways[pick], p = places[pick]; if (way) { line(way, w + 7, 'rgba(20,16,8,.9)'); line(way, w + 2, '#ffc04d'); } ctx.restore();
+    const quiet = places[pick] && places[pick].kind === 'track', wideOf = (q) => Math.max(q.big ? 7 : 4.5, q.wide * k); for (const q of others) line(q.path, wideOf(q) + 4, 'rgba(18,18,18,.72)'); for (const q of others) line(q.path, wideOf(q), quiet ? (q.big ? '#d8c9a2' : '#cbc7bc') : q.big ? '#f2cd7d' : '#f1ece0');
+    line(road, w + 4, 'rgba(18,18,18,.72)'); line(road, w, quiet ? '#cbc7bc' : '#f1ece0'); const way = ways[pick], p = places[pick]; const thin = p && p.kind === 'track' ? Math.max(2.6, 7 * k) : w; if (way) { line(way, thin + (p.kind === 'track' ? 4 : 7), 'rgba(20,16,8,.9)'); line(way, thin + (p.kind === 'track' ? 1 : 2), '#ffb02e'); } ctx.restore();      // (a track's hairpins lie close: thinner, or they run into one)
     if (p && p.line) {      // which way round: small arrows along it
       ctx.fillStyle = '#2a1e06'; const gap = 74; let run = gap * 0.7, a = at(p.line[0].x, p.line[0].y); for (let i = 1; i < p.line.length; i++) { const b = at(p.line[i].x, p.line[i].y), d = Math.hypot(b.x - a.x, b.y - a.y); run += d; if (run >= gap && d > 0) { run = 0; const s = Math.min(6, w * 0.6 + 1.2); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x)); ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * 0.7, -s * 0.8); ctx.lineTo(-s * 0.7, s * 0.8); ctx.closePath(); ctx.fill(); ctx.restore(); } a = b; }
       if (p.end) flag(p.line.at(-1), p.line.at(-3) || p.line[0]);

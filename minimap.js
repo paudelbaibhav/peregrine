@@ -9,6 +9,7 @@
 // the 3D scene, so it costs the frame rate almost nothing.
 //
 // Plain maths first (Node tests use it), then the canvas part (browser only). Never touches the car or physics.
+import { routeAhead } from './routes.js';
 export const MAP = {
   size: 190,            // CSS pixels across
   carDown: 0.3,         // the car sits this share of the radius below the centre (more road ahead in view)
@@ -105,11 +106,11 @@ export function createMiniMap(track, startAt) {
     ctx.strokeStyle = 'rgba(215, 220, 226, 0.95)'; ctx.lineWidth = Math.max(width, 7 / k); ctx.stroke(loop);
     for (const o of others) { ctx.strokeStyle = o.big ? 'rgba(244, 205, 120, 0.95)' : 'rgba(215, 220, 226, 0.95)'; ctx.lineWidth = Math.max(o.wide, (o.big ? 8 : 6) / k); ctx.stroke(o.path); }
     // the road ahead, lit up
-    const on2 = more && more.at, ahead = on2 ? wayAhead(on2.road, on2.a, yaw) : roadAhead(track, s);
+    const on2 = more && more.at, way = more && more.route, ahead = way ? routeAhead(way, 900) : on2 ? wayAhead(on2.road, on2.a, yaw) : roadAhead(track, s);
     ctx.beginPath(); ahead.forEach((p, m) => (m ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     ctx.strokeStyle = '#3fb6ff'; ctx.lineWidth = Math.max(width * 0.45, 3.2 / k); ctx.stroke();
     // the start/finish line: a short white bar across the road; on a short run its own finish instead
-    const end = more && more.finish != null ? P[Math.min(n - 1, Math.round(more.finish))] : start, hx = Math.cos(end.heading), hy = Math.sin(end.heading), half = Math.max(width, 7 / k) * 0.75;
+    const end = way ? way.points.at(-1) : more && more.finish != null ? P[Math.min(n - 1, Math.round(more.finish))] : start, turned = end.yaw ?? end.heading, hx = Math.cos(turned), hy = Math.sin(turned), half = Math.max(width, 7 / k) * 0.75;
     ctx.beginPath(); ctx.moveTo(end.x + hy * half, end.y - hx * half); ctx.lineTo(end.x - hy * half, end.y + hx * half);
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 / k; ctx.stroke();
     if (more && more.ghost) { ctx.beginPath(); ctx.arc(more.ghost.x, more.ghost.y, 4.5 / k, 0, Math.PI * 2); ctx.fillStyle = '#bfe4ff'; ctx.fill(); ctx.lineWidth = 1.5 / k; ctx.strokeStyle = '#0b1a2a'; ctx.stroke(); }      // the ghost: a pale dot

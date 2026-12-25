@@ -5,7 +5,7 @@
 // so its far side does not show through its near side, then its light. One small shader that reads no picture and no lamp. Nothing at all while no
 // clock runs, while the switch is off, or once the ghost is further off than SEEN.far.
 import * as THREE from 'three';
-import { locate, groundAt } from './track.js';
+import { locate, groundAt, laneOf } from './track.js';
 import { cgHeightAt } from './crash.js';
 import { ghostAt } from './ghost.js';
 
@@ -80,15 +80,24 @@ export function createGhostCar({ scene, track, spec, base, url, wheelRadius = sp
 
 // The finish of a short run: a band of light across the road and a low curtain that thins out upwards. The whole lap has its line painted on the road already.
 export const FINISH = { high: 2.2, band: 0.5, lift: 0.05, from: 500, near: 14 };      // m: the curtain's height, half the band along the road, over the road; seen from this far, and gone when you are this near
+export const TURNS = { at: [-44, -34, -24, -14, 12, 22], half: 1.5, wing: 1.3, wide: 0.75 };      // the arrows: m before and after a turn; half their width, how far their wings lie back, how broad a wing is (m)
 export function createFinish({ scene, track, base, runs }) {
   const root = new THREE.Group(); root.name = 'fx-finish'; scene.add(root); const U = uniforms(), mat = light(U, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), L = track.length, at = {};
-  for (const r of runs) if (r.len < L - 1e-6) {
-    const s = (r.from + r.len) % L, n = track.points.length, i = track.points.reduce((b, p, k) => (Math.abs(p.s - s) < Math.abs(track.points[b].s - s) ? k : b), 0), P = [], V = [], I = [], half = track.points[i].width / 2 + 0.6, cuts = 10;
-    const spot = (along, d) => { const p = track.points[(i + n) % n], x = p.x + Math.cos(p.heading) * along - Math.sin(p.heading) * d, y = p.y + Math.sin(p.heading) * along + Math.cos(p.heading) * d; return [x, groundAt(track, locate(track, x, y, i)).height - base + FINISH.lift, -y]; };
+  // a spot beside a point of a track's way (routes.js): along it, d metres to its left
+  const onWay = (q, along, d) => { const x = q.x + Math.cos(q.yaw) * along - Math.sin(q.yaw) * d, y = q.y + Math.sin(q.yaw) * along + Math.cos(q.yaw) * d; return [x, groundAt(track, locate(track, x, y, (q.R === track ? 0 : q.R.base) + q.i)).height - base + FINISH.lift, -y]; };
+  // the arrows of light on the road where a track turns off onto another one: only those of the track whose clock runs
+  const T = uniforms(), tmat = light(T, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), arrows = {};
+  for (const r of runs) if (r.route) { const W = r.route, P = [], V = [], I = [], A = TURNS; for (const t of W.turns) if (t.side) for (const o of A.at) { const k = W.points.findIndex((q) => q.s >= t.s + o), q = W.points[k]; if (!q) continue; const mid = q.R === track || Math.abs(o) < 8 ? 0 : laneOf(q.R), b = P.length / 3;
+      for (const [u, v] of [[-A.wing, A.half], [0, 0], [-A.wing, -A.half], [-A.wing + A.wide, A.half], [A.wide, 0], [-A.wing + A.wide, -A.half]]) { P.push(...onWay(q, u, mid + v)); V.push(-1, 0); } I.push(b, b + 1, b + 4, b, b + 4, b + 3, b + 1, b + 2, b + 5, b + 1, b + 5, b + 4); }
+    if (!I.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('up', new THREE.Float32BufferAttribute(V, 2)); g.setAttribute('wheel', new THREE.BufferAttribute(new Uint8Array(P.length / 3).fill(9), 1)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(P.length).fill(1), 3)); g.setIndex([...I, ...I.slice().reverse()]);
+    const m = new THREE.Mesh(g, tmat); m.visible = false; m.renderOrder = 958; m.updateMatrix(); m.matrixAutoUpdate = false; root.add(m); arrows[r.id] = m; }
+  for (const r of runs) if (r.route || r.len < L - 1e-6) {
+    const E = r.route && r.route.points.at(-1), s = (r.from + r.len) % L, n = track.points.length, i = track.points.reduce((b, p, k) => (Math.abs(p.s - s) < Math.abs(track.points[b].s - s) ? k : b), 0), P = [], V = [], I = [], half = E ? (E.R === track ? track.points[E.i].width / 2 : E.R.K.half) + 0.6 : track.points[i].width / 2 + 0.6, cuts = 10;
+    const spot = (along, d) => { if (E) return onWay(E, along, d); const p = track.points[(i + n) % n], x = p.x + Math.cos(p.heading) * along - Math.sin(p.heading) * d, y = p.y + Math.sin(p.heading) * along + Math.cos(p.heading) * d; return [x, groundAt(track, locate(track, x, y, i)).height - base + FINISH.lift, -y]; };
     for (let k = 0; k <= cuts; k++) { const e = 2 * k / cuts - 1, d = e * half, a = spot(-FINISH.band, d), b = spot(FINISH.band, d), c = spot(0, d), o = P.length / 3; P.push(...a, ...b, ...c, c[0], c[1] + FINISH.high, c[2]); V.push(-1, e, -1, e, 0, e, 1, e); if (k) I.push(o - 4, o, o - 3, o, o + 1, o - 3, o - 2, o + 2, o - 1, o + 2, o + 3, o - 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('up', new THREE.Float32BufferAttribute(V, 2)); g.setAttribute('wheel', new THREE.BufferAttribute(new Uint8Array(P.length / 3).fill(9), 1)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(P.length).fill(1), 3)); g.setIndex([...I, ...I.slice().reverse()]);      // (both faces, or the same shader would be built twice)
     const m = new THREE.Mesh(g, mat); m.visible = false; m.renderOrder = 959; m.updateMatrix(); m.matrixAutoUpdate = false; root.add(m); at[r.id] = m;
   }
   // id: the run whose clock runs, or null; left: metres to its finish
-  return { root, at, update(id, left, exposure) { for (const k in at) at[k].visible = k === id && left != null && left < FINISH.from && left > 0; if (id && at[id] && at[id].visible) { U.gain.value = 1 / exposure; U.show.value = smooth(0, FINISH.near, left) * (1 - smooth(FINISH.from - 100, FINISH.from, left)); } } };
+  return { root, at, arrows, update(id, left, exposure) { for (const k in arrows) arrows[k].visible = k === id; if (id && arrows[id]) { T.gain.value = 1 / exposure; T.show.value = 0.85; } for (const k in at) at[k].visible = k === id && left != null && left < FINISH.from && left > 0; if (id && at[id] && at[id].visible) { U.gain.value = 1 / exposure; U.show.value = smooth(0, FINISH.near, left) * (1 - smooth(FINISH.from - 100, FINISH.from, left)); } } };
 }

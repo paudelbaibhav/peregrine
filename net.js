@@ -37,7 +37,7 @@ function smooth(arr, w, closed) { const n = arr.length, h = w >> 1; let o = arr;
 
 function makeRoad(d, base) {
   const K = ROAD_KIND[d.kind], X = curve(unpack(d.x), d.closed), Y = curve(unpack(d.y), d.closed), H = curve(unpack(d.h), d.closed), n = X.length, surf = SURFACES[d.surf] || SURFACES.asphalt;
-  const R = { name: d.name, kind: d.kind, K, closed: d.closed, joins: d.joins, base, points: [], length: 0, mouths: [], river: null, home: null, isRoad: true }, P = R.points;
+  const R = { name: d.name, kind: d.kind, K, closed: d.closed, joins: d.joins, base, points: [], length: 0, mouths: [], river: null, home: null, isRoad: true, stops: (d.stops || []).map((i) => i * 5), open: !!d.open }, P = R.points;
   const go = d.closed ? (i) => ((i % n) + n) % n : (i) => clamp(i, 0, n - 1); let s = 0;
   for (let i = 0; i < n; i++) {
     const o = go(i - 1), q = go(i + 1), dx = X[q] - X[o], dy = Y[q] - Y[o], p = { x: X[i], y: Y[i], h: H[i], s, heading: Math.atan2(dy, dx), i };
@@ -121,8 +121,10 @@ export function makeNet(track, data) {
       if (R !== track) l.road = R; l.off = off; l.gap = Math.abs(l.d) - half; if (m < bm) { other = best; om = bm; bm = m; best = l; } else if (m < om) { om = m; other = l; }
       l.i += R.base + (off ? over : 0);
     };
+    // deep in a tunnel, or out on a bridge, there is no other road, whatever runs over or under it
+    const inside = cur && cur !== track && !above ? ((p) => p && (p.tunnel || p.deck) && [-8, 8].every((k) => { const q = cur.points[ci + k]; return q && (q.tunnel || q.deck); }))(cur.points[ci]) : false;
     let seen = false;
-    for (const s of list) { const R = all[s.r], n = R.points.length, gap = Math.abs(s.i - ci), now = R === cur && Math.min(gap, R.closed ? n - gap : gap) < 110; if (now) seen = true; take(R, now ? ci : s.i, now); }
+    for (const s of list) { const R = all[s.r]; if (inside && R !== cur) continue; const n = R.points.length, gap = Math.abs(s.i - ci), now = R === cur && Math.min(gap, R.closed ? n - gap : gap) < 110; if (now) seen = true; take(R, now ? ci : s.i, now); }
     if (cur && !seen && !list[0].far) take(cur, ci, true);
     // in a mouth both roads are there: their surfaces run into each other over 3 m, so there is never a step from one to the other
     if (other && !best.off && !other.off && om < 14) {

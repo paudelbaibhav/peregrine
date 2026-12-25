@@ -3,6 +3,7 @@
 // the same whatever the frame rate. Invisible checkpoints spread along the loop must all be passed in order, so a lap
 // only counts if the whole track was driven (no turning round and crossing the line again, no reversing over it).
 // The same clock times a short run (runs.js: City, River, Mountain): from its own start to its own finish, once. setRun() picks which.
+import { ROUTE } from './routes.js';
 export const LAPS = { checkpoints: 8, near: 60, countdown: 3, marks: 200, sectors: 3 };
 // countdown: 3, 2, 1, GO (s); near: metres either side of the line that count as crossing it
 // marks: the time is noted this many times a lap, so the gap to the best lap shows while driving; sectors: the lap's parts with a time of their own
@@ -10,12 +11,13 @@ export const LAPS = { checkpoints: 8, near: 60, countdown: 3, marks: 200, sector
 const checks = (len) => { const cps = []; for (let k = 1; k <= LAPS.checkpoints; k++) cps.push(len * k / (LAPS.checkpoints + 1)); return cps; };
 // track length L (m), start line at sLine (m along the track). len: how far it is to the finish; the whole lap when nothing else is said
 export function createLaps(L, sLine) {
-  return { L, sLine, len: L, loop: true, id: 'lap', cps: checks(L), mode: false, countdown: 0, u: null, running: false, t: 0, next: 0, last: null, best: null, laps: 0, newBest: false,
+  return { L, L0: L, sLine, len: L, loop: true, id: 'lap', cps: checks(L), mode: false, countdown: 0, u: null, running: false, t: 0, next: 0, last: null, best: null, laps: 0, newBest: false,
     trace: [], bestTrace: null, top: 0, result: null };
 }
 // what is timed from now on. run: { id, from, len } (runs.js); kept: that run's best so far, as packBest wrote it. A clock that runs ends
 export function setRun(lp, run, kept = null) {
-  cancelLaps(lp); Object.assign(lp, { id: run.id, sLine: run.from, len: run.len, loop: run.len >= lp.L - 1e-6, cps: checks(run.len), best: null, bestTrace: null, last: null, newBest: false, trace: [], result: null });
+  cancelLaps(lp); lp.L = run.route ? run.len + ROUTE.tail : lp.L0;      // (a track is no loop: the clock's circle is its length and a bit, so that before its start and past its finish are places too)
+  Object.assign(lp, { id: run.id, sLine: run.from, len: run.len, loop: run.len >= lp.L - 1e-6, cps: checks(run.len), best: null, bestTrace: null, last: null, newBest: false, trace: [], result: null });
   if (kept) unpackBest(lp, kept);
 }
 // metres still to go to the finish of a short run; null on a whole lap, or when no clock runs

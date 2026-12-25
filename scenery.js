@@ -17,9 +17,10 @@ export const FULL = {
   stones: { near: 120, far: 400, pebbles: 60, room: [800, 2500, 4000] },
   grass: [{ n: 200, step: 0.32, boost: 1.0, from: 0, to: 30, blocks: 5 }, { n: 370, step: 0.75, boost: 1.35, from: 26, to: 140, blocks: 10 }],
   plants: { near: 70, far: 260 }, kit: { near: 120, far: 700 },
+  tea: { near: 130, fine: 42 },          // the tea hedges (tea.js): real ones up to `near` m, the finer shape up to `fine`
   // --- land: coarse: metres between the points of the carved hills at the least (0: as they were carved); far: every so many points of the ring of hills further off, and which Himalaya
   land: { coarse: 0, tile: 140, farTile: 600, roadTile: 150, rockwall: 1 }, far: { rim: 1, snow: 'far/hima.bin' },
-  houses: { far: 170, block: 60, tile: 0 },         // (tile: the farms' and set pieces' blocks cut smaller, m, so that a view skips more of them)
+  houses: { far: 170, block: 60, tile: 0, farms: 0, small: 900, posts: 1200 },         // (farms: m past which the farms and roadside houses are left out, 0: never; small: the same for rails, poles and stones, posts: for the lap's own: all of them smaller than a point of the screen there. tile: the farms' and set pieces' blocks cut smaller, m, so that a view skips more of them)
   props: { shadow: true, near: 1 }, clouds: { steps: 1, paint: 1 },
   car: { shadow: 'all', paint: 1 }, ambient: true,        // (paint: the car's reflection is painted anew every so many frames)
 };
@@ -32,8 +33,8 @@ export const LOW = over(FULL, {
   trees: { levels: [{ at: 14, hyst: 3 }, { at: 45, hyst: 6 }, { at: 90, hyst: 15 }], far: 700, shadow: 45, thinFrom: 260, thin: 0.7, room: { full: 500, half: 2000, low: 4000, card: 4500, far: 14000 } },
   stones: { near: 60, far: 260, pebbles: 30, room: [400, 1500, 2000] },
   grass: [{ n: 144, step: 0.42, boost: 1.15, from: 0, to: 28, blocks: 4 }, { n: 180, step: 1.0, boost: 1.6, from: 24, to: 88, blocks: 6 }],
-  plants: { near: 35, far: 160 }, kit: { near: 60, far: 450 },
-  car: { paint: 2 }, land: { coarse: 2 }, clouds: { paint: 3 }, far: { rim: 2, snow: 'small/far/hima.bin' }, houses: { far: 110, tile: 125 },
+  plants: { near: 35, far: 160 }, kit: { near: 60, far: 450 }, tea: { near: 95, fine: 22 },
+  car: { paint: 2 }, land: { coarse: 2 }, clouds: { paint: 3 }, far: { rim: 2, snow: 'small/far/hima.bin' }, houses: { far: 110, tile: 125, farms: 2000, posts: 900 },
 });
 // Lite: an older or cheap laptop: a chip in the processor that shares 4 or 8 GB of memory with Windows (HD, UHD). Everything beside the road that isn't solid is
 // thin; the light is the same sun, sky and haze with a tenth of the readings
@@ -44,8 +45,8 @@ export const LITE = over(FULL, {
   trees: { levels: [{ at: 0, hyst: 0 }, { at: 0, hyst: 0 }, { at: 48, hyst: 8 }], far: 460, fade: 80, shadow: 26, thinFrom: 130, thin: 0.55, room: { full: 1, half: 1, low: 1100, card: 2800, far: 7600 }, mirror: false, ms: 1 },
   stones: { near: 14, far: 150, pebbles: 0, room: [200, 1400, 1] },
   grass: [{ n: 104, step: 0.62, boost: 1.55, from: 0, to: 32, blocks: 4 }],
-  plants: { near: 0, far: 60 }, kit: { near: 26, far: 260 },
-  land: { coarse: 4, tile: 256, farTile: 1200, roadTile: 420, rockwall: 2 }, far: { rim: 3, snow: 'small/far/hima.bin' }, houses: { far: 55, block: 120, tile: 70 },
+  plants: { near: 0, far: 60 }, kit: { near: 26, far: 260 }, tea: { near: 62, fine: 0 },
+  land: { coarse: 4, tile: 256, farTile: 1200, roadTile: 420, rockwall: 2 }, far: { rim: 3, snow: 'small/far/hima.bin' }, houses: { far: 55, block: 120, tile: 70, farms: 1500, small: 600, posts: 700 },
   props: { shadow: false, near: 0.6 }, clouds: { steps: 0.5, paint: 12 }, car: { shadow: 'body' }, ambient: false,
 });
 const SETS = { lite: LITE, low: LOW };

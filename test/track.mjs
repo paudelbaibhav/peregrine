@@ -158,7 +158,7 @@ function stopFrom100(env) {
   // (Dec 21: the mountain's edges come from the land, edges.js; the rail cases sit where the plan keeps a rail)
   const cases = [['city wall, 100 km/h at 30 deg', 300, 30, 100], ['mountain rail, 100 km/h at 30 deg', 2300, -30, 100],
     ['open ground to the boulder line, 60 km/h head-on', 2000, 85, 60], ['river gabions, 90 km/h at 40 deg', 1250, 40, 90],
-    ['hairpin rail, handbrake spin at 70 km/h', T(14) + 5, 20, 70]];
+    ['hairpin rail, handbrake spin at 70 km/h', T(7) + 5, 20, 70]];
   function T(k) { return track.turns.find((t) => t.name.startsWith(`T${k} `)).i; }
   for (const [name, s, angDeg, kmh] of cases) {
     const p = P[s]; const car = createCar(spec);

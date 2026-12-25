@@ -18,7 +18,7 @@ import { createSquares, SQUARES } from './engine/squares.js';
 import { keepStart, dropStart, carCover } from './ui/startpic.js';               // ... and the world in squares
 import { createCar, step, gearLabel, modeLabel } from './physics.js';
 import { WORLD } from './world.js';      // which world this is (worlds/): ?world=
-import { makeTrack, trackStep, placeOnGrid, resetCar, START_FINISH_AT } from './track.js';
+import { makeTrack, trackStep, placeOnGrid, standAt, resetCar, START_FINISH_AT } from './track.js';
 import { atHome, isHome, baseWords, placeOf, putBack, up, createGarageDoor } from './home.js';      // where the game opens and Back to base leads
 import { cgHeightAt, isGhost, createWatch, stepWatch, CRASH } from './crash.js';
 import { clearShare, addCameraBlocker } from './camera.js';
@@ -28,6 +28,7 @@ import { createPost, useAlphaToCoverage, seeThrough, SHELL_MASK_FRAG, POST, GRAD
 import { FEEL } from './camfeel.js';
 import { createLaps, setRun, stepLaps, startLaps, cancelLaps, holding, toFinish, revHeld, fmtLap, createWrongWay, stepWrongWay } from './laps.js';
 import { makeRuns, medalOf } from './runs.js';
+import { ROUTE, routeAhead } from './routes.js';
 import { createRunBook } from './runbook.js';
 import { createTape as createRunTape, clearTape, record } from './ghost.js';
 import { createGhostCar, createFinish } from './ghostcar.js';
@@ -37,6 +38,8 @@ import { TIME } from './sun.js';
 import { makeViews } from './views.js';
 import { loadBakedTerrain } from './terrain.js';
 import { loadEdgeKit } from './edgekitmat.js';
+import { loadTea } from './tea.js';
+import { teaAt, TEA } from './teafield.js';
 import { loadVegetation, TREE_WIND } from './vegetation.js';
 import { makeSolids } from './solids.js';
 import { loadRoad } from './roadmat.js';
@@ -165,7 +168,7 @@ const track = makeTrack(); track.madeAhead = true;
 const BACK_KEY = 'peregrine.back', backAt = (() => { if (SHOT) return null; try { const o = JSON.parse(sessionStorage.getItem(BACK_KEY)); sessionStorage.removeItem(BACK_KEY); return o && o.world === WORLD.id && Number.isFinite(o.s) ? o : null; } catch (e) { return null; } })();
 const opensAt = SHOT ? track.points[0] : backAt ? (backAt.at && track.home ? backAt.at : track.points[Math.min(track.points.length - 1, Math.max(0, Math.round(backAt.s)))]) : track.home ? track.home.stand : track.points[0];      // (the world round this spot is loaded first)
 // layer 3: the land made in Blender (terrain/, from the Peregrine Terrain add-on); ?terrain=grey shows the old grey hills
-const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain(WORLD.files.land, { renderer, still: squares, mouths: track.net ? mouthCut(track.net) : null });
+const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain(WORLD.files.land, { renderer, still: squares, woods: WORLD.files.map && WORLD.files.map.replace(/map$/, ''), mouths: track.net ? mouthCut(track.net) : null });
 await breathe(); const world = squares ? { parts: [] } : buildTrackMesh(track, { land: !baked });          // (the grey hills only where they show)
 if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
@@ -246,6 +249,8 @@ window.__fill = fill;
 // step 10: shrubs, ferns and dry branches behind the natural edges (plantkit.js); ?plants=off
 const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ renderer, scene, camera, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
 if (track.side) loadRoadBoards(THREE, scene, track.side.boards, PAINT_LITE);      // the boards beside the roads past the lap (netsigns.js)
+// the tea gardens of the western hills (tea.js); ?tea=off
+const tea = baked && WORLD.files.tea && params.get('tea') !== 'off' ? await loadTea({ scene, camera, renderer, heightAt, BASE, avoid: track.side ? (x, y) => track.side.blocks.nearAny(x, y, 0.9) : null, url: WORLD.files.tea }) : null; window.__tea = tea; if (tea) track.tea = { in: (x, y) => teaAt(tea.data, x, y), drag: TEA.drag };
 // layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js); the spray from the
 // tyres is now an effect (carfx.js, particles.js); ?water=grey shows the old grey ribbon
 loadStep('river');
@@ -272,7 +277,7 @@ await breathe(); const parts = FX ? createParticles({ BASE }) : null;
 if (parts) scene.add(parts.bits);
 await breathe(); const marks = FX ? createMarks({ scene, BASE }) : null;
 // the ghost of the best lap and the light at a short run's finish (ghostcar.js); what can be timed: runs.js
-const runs = makeRuns(WORLD, track.length), finish = SHOT ? null : createFinish({ scene, track, base: BASE, runs });
+const runs = makeRuns(WORLD, track.length, track), finish = SHOT ? null : createFinish({ scene, track, base: BASE, runs });
 const missionList = SHOT ? [] : makeMissions(await missionsOf(WORLD.id), track), missionBoxes = SHOT ? null : createMissionBoxes({ scene, track, base: BASE, list: missionList });
 let ghostCar = ghostOf(), carLook = createCarLook(); const carFx = createCarFx(7), fxSig = makeSignals();
 await breathe(); const envfx = FX ? createEnvFx({ scene, track, heightAt, BASE, houses, veg, wind, seed: 1, tables: fillPlan ? fruitTables(fillPlan.pieces) : [],
@@ -319,7 +324,7 @@ if (squares) { await squares.first(opensAt.x, opensAt.y); while (squares.put(4e6
 const shelf = SCENE.paint === 'lite' ? null : library(renderer); if (shelf) { await shelf.ready(); while (shelf.flush(24e6)) await new Promise((r) => setTimeout(r)); }
 const near = shelf && squares ? createNear({ lib: shelf, squares, size: squares.size }) : null;
 // every frame: what the world needs where the camera is and will be (engine/)
-const alongs = []; const eye = { x: NaN, y: 0, vx: 0, vy: 0 }, tall = new THREE.Vector2();
+const alongs = tea ? [(x, y) => tea.step(x, y)] : []; const eye = { x: NaN, y: 0, vx: 0, vy: 0 }, tall = new THREE.Vector2();
 function stream(dt) {
   const x = camera.position.x, y = -camera.position.z; if (squares) squares.step(x, y); if (baked && baked.wide) baked.wide.step(x, y); for (const f of alongs) f(x, y); if (!shelf) return;
   if (dt > 0 && dt < 0.2 && Math.abs(x - eye.x) < 120 * dt) { const k = Math.min(1, dt * 4); eye.vx += ((x - eye.x) / dt - eye.vx) * k; eye.vy += ((y - eye.y) / dt - eye.vy) * k; } else eye.vx = eye.vy = 0; eye.x = x; eye.y = y;
@@ -332,7 +337,7 @@ if (params.get('cull') !== 'off') {
   if (SCENE.light.kind !== 'full' && params.get('pack') !== 'off') pack(scene);      // (?pack=off: for the picture tools, whose card cannot read half numbers)
   for (const o of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (TILE[o.name] && o.isMesh && !o.userData.sets && (await breathe(), true)) for (const t of splitMesh(o, TILE[o.name])) t.frustumCulled = true;
   if (SCENE.houses.tile) for (const o of scene.children.filter((o) => /^fill-(?!windows|net)/.test(o.name) && o.isMesh)) splitMesh(o, SCENE.houses.tile);
-  const posts = scene.children.find((o) => o.name === 'wall-posts'); if (posts) alongs.push(alongCopies(posts, SQUARES.reach, { scene, camera }));
+  const posts = scene.children.find((o) => o.name === 'wall-posts'); if (posts) alongs.push(alongCopies(posts, SCENE.houses.posts, { scene, camera }));
 }
 // See-through sheets seen from both sides (glass, water): three.js draws the back, then the front, and looks its shader up again
 // each time. A sheet has only one of the two at any pixel, so once is enough.
@@ -373,7 +378,7 @@ if (POLISH) {
   reflections.setSkip(scene.children.filter((o) => /^tree-grass|^water-spray|^fx-|^envfx-/.test(o.name)));
   // the car's reflection: trees as flat cards, no undergrowth, the far land only where it shows (reflect.js)
   const named = (re) => scene.children.filter((o) => re.test(o.name)), fl = farWorld ? farWorld.group.children : [], range = fl.find((o) => o.name === 'himalaya');
-  reflections.setCheap({ hide: named(/^tree-(?!rock|grass).*-((trunk|leaves)(-mid|-low)?|card)$|^tree-rock.*pebbles$|^plants-|^fill-windows-(?!mirror)/), show: named(/^tree-.*-mirror$|^fill-windows-mirror$/), far: fl.filter((o) => o !== range), range, ahead: range ? range.userData.az : null });
+  reflections.setCheap({ hide: named(/^tea-hedges|^tree-(?!rock|grass).*-((trunk|leaves)(-mid|-low)?|card)$|^tree-rock.*pebbles$|^plants-|^fill-windows-(?!mirror)/), show: named(/^tree-.*-mirror$|^fill-windows-mirror$/), far: fl.filter((o) => o !== range), range, ahead: range ? range.userData.az : null });
   if (water) {   // the river's reflection, captured at the middle of the crossing; with its trees when the car comes near (reflect.js updateWater)
     const ford = track.points.filter((p) => p.ford), mid = ford[Math.floor(ford.length / 2)] || track.points[0];
     await breathe(); reflections.attachWater(water.material, new THREE.Vector3(mid.x, mid.h - BASE + 1.2, -mid.y)); await reflections.firstWater();
@@ -907,7 +912,7 @@ function landGuard(dt) {
 }
 function resetHere() {
   let sTarget = null;
-  if (laps.mode) {
+  if (laps.mode && !run.route) {
     const u = (((trackState.loc.s - laps.sLine) % laps.L) + laps.L) % laps.L;
     if (u < CRASH.resetBack) sTarget = laps.sLine + 0.5;
   }
@@ -930,10 +935,12 @@ function freshCar(put) {
   if (tape) { tape.note('repair'); tape.cut(); }
 }
 // ---------- a timed run (runs.js): the car on its start line, 3, 2, 1 and the clock. From anywhere, also in the middle of another one: this is 'Start again' too ----------
+// how far along what is timed the car is: metres round the lap, or along a track's own way
+const runAt = () => (run.route ? (laps.mode ? run.route.at(car.x, car.y, car.z) : 0) : trackState.loc.s);
 function pickRun(id) { if (id === run.id) return; run = runs.find((r) => r.id === id) || runs[0]; settings.set('run', run.id); setRun(laps, run, book.kept(run.id)); }
 function startRun() {
   stopMission(missions); paid = null; lastDone = 'run';
-  freshCar((c) => placeOnGrid(track, c, START_FINISH_AT - Math.round(run.from))); justDone = 0;
+  if (run.route) run.route.reset(); freshCar((c) => (run.route ? standAt(track, c, run.route.start) : placeOnGrid(track, c, START_FINISH_AT - Math.round(run.from)))); justDone = 0;
   startLaps(laps); lapGo = 0; clearTape(runTape); book.ghost(run.id);      // (its ghost is read from the store now, not in the middle of the drive)
 }
 const AGAIN_FOR = 30;
@@ -975,9 +982,9 @@ function lapHud(dt, quiet) {
   justDone = Math.max(0, justDone - real); lapGo -= dt; if (lapResult && (lapResult.show -= real) < 0) lapResult = null;
   if (laps.running) laps.top = Math.max(laps.top, Math.abs(car.vx));
   if (paid && (paid.show -= real) < 0) paid = null;
-  const wrong = laps.running && !trackState.loc.away && stepWrongWay(wrongWay, trackState.loc, car, dt), again = padNow.on ? 'Menu, then A' : 'Esc, then Enter';
+  const R = laps.running ? run.route : null, lost = !!R && R.off > ROUTE.lost, wrong = laps.running && !lost && (R || !trackState.loc.away) && stepWrongWay(wrongWay, R ? R.way() : trackState.loc, car, dt), again = padNow.on ? 'Menu, then A' : 'Esc, then Enter';
   const words = quiet || (bench && bench.on) || laps.mode || lapResult || (justDone > 0 && lastDone === 'run') ? '' : missionWords(missions, { s: trackState.loc.s, me: car, go: lapGo, result: paid && paid.result, was: paid && paid.was, can: paid ? paid.can : '', money: wallet.rs, again });
-  lapPaint(words || (quiet || (bench && bench.on) || !(laps.mode || lapResult || (justDone > 0 && lastDone === 'run'))) ? words : lapWords(laps, { go: lapGo, wrong, result: lapResult, run, again }));
+  lapPaint(words || (quiet || (bench && bench.on) || !(laps.mode || lapResult || (justDone > 0 && lastDone === 'run'))) ? words : lapWords(laps, { go: lapGo, wrong, lost, turn: R && !lost ? R.next() : null, result: lapResult, run, again }));
 }
 
 // ---------- visual effects, once a frame (from the drawn car, so they sit where the car is drawn) ----------
@@ -1090,22 +1097,23 @@ shop.drove(CAR.id);
 if (!SHOT && !params.get('car') && picked.car && picked.car !== CAR.id && CARS.some((c) => c.id === picked.car)) { keepPick({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }); postNote.text = `The ${titleOf(picked.car)} is for sale now. You drive your own ${CAR.title}`; postNote.t = 12; }
 // the big map (ui/bigmap.js): a page of the menu with a picture of its own under it. One row for each time lap: its length, your best, its medals
 // It shows one list at a time (TABS): the missions of a class, or the time laps
-const mapLists = Object.fromEntries(TABS.map((t) => [t.id, t.kind === 'lap' ? runPlaces(runs, track.points, track.length) : missionPlaces(missionList, t.id, track.points, track.length)])), tabNow = () => (settings.get('maplist') === 'laps' || !missionList.length ? 'laps' : clsNow());
+const lapRuns = runs.filter((r) => !r.route), trackRuns = runs.filter((r) => r.route), tabs = TABS.filter((t) => t.kind === 'lap' || (t.kind === 'track' ? trackRuns.length : missionList.length)), isLaps = (id) => id === 'laps' || id === 'tracks';
+const mapLists = Object.fromEntries(tabs.map((t) => [t.id, t.kind !== 'mission' ? runPlaces(t.kind === 'lap' ? lapRuns : trackRuns, track.points, track.length) : missionPlaces(missionList, t.id, track.points, track.length)])), tabNow = () => (settings.get('maplist') === 'tracks' && trackRuns.length ? 'tracks' : settings.get('maplist') === 'laps' || !missionList.length ? 'laps' : clsNow());
 const bigMap = SHOT ? null : createBigMap({ points: track.points, names: WORLD.names, net: track.net, land: WORLD.files.map, places: mapLists[tabNow()] });
 // (a class that is not open yet can be looked at, on the map and in a gold box, but the one you play stays: peek)
-const showTab = () => bigMap.show(mapLists[tabNow()], tabNow() !== 'laps' && !shop.opens(tabNow()));
+const showTab = () => bigMap.show(mapLists[tabNow()], !isLaps(tabNow()) && !shop.opens(tabNow()));
 function setTab(id) {
-  if (id === 'laps') { settings.set('maplist', 'laps'); peek = null; } else { settings.set('maplist', 'missions'); if (shop.opens(id)) { if (onMission(missions) && id !== missions.cls) stopMission(missions); peek = null; settings.set('klass', id); missions.cls = id; } else peek = id; }
+  if (isLaps(id)) { settings.set('maplist', id); peek = null; } else { settings.set('maplist', 'missions'); if (shop.opens(id)) { if (onMission(missions) && id !== missions.cls) stopMission(missions); peek = null; settings.set('klass', id); missions.cls = id; } else peek = id; }
   showTab();
 }
-const turnTab = (by) => setTab(TABS[(TABS.findIndex((t) => t.id === tabNow()) + by + TABS.length) % TABS.length].id);
+const turnTab = (by) => setTab(tabs[(tabs.findIndex((t) => t.id === tabNow()) + by + tabs.length) % tabs.length].id);
 // a mission on the map: picked, the small map leads you to its gold box, and there you stop in it
 const lockOf = (cls) => { if (shop.opens(cls)) return ''; const id = shop.cheapest(cls); return lockHtml(cls, id ? rupees(shop.price(id)) : ''); };
 const missionRow = (m, i) => { const cls = clsNow(), best = wallet.best(m.id, cls, easy), lock = lockOf(cls); return { label: m.title, now: missions.goal === m, change: turnTab, go: () => { if (lock) return seeCars(cls); driveFreely(); missions.goal = m; missions.armed = true; }, place: { kind: 'mission', n: i + 1, best: best ? rupees(best.rs) : null, won: -1, shut: !!lock, about: `${lock}${payHtml(m, cls, { easy, carClass: classNow(), best })}<p>${m.line}.</p>` } }; };
 // the page that opens when the car stops in a gold box
 let offer = null;
 function offerMission(m) { offer = m; peek = null; menu.open('mission', 'itself'); }
-const runRow = (r, i) => { const best = r.id === run.id ? laps.best : book.best(r.id); return { label: r.title, now: r.id === run.id, ...(missionList.length ? { change: turnTab } : {}), go: () => timeLap(r.id), place: { kind: 'lap', n: i + 1, km: r.line, best, won: medalOf(r, best), medals: r.medals } }; };
+const runRow = (r, i) => { const best = r.id === run.id ? laps.best : book.best(r.id); return { label: r.title, now: r.id === run.id, ...(tabs.length > 1 ? { change: turnTab } : {}), go: () => timeLap(r.id), place: { kind: r.route ? 'track' : 'lap', n: i + 1, km: r.line, line: r.about, best, won: medalOf(r, best), medals: r.medals } }; };
 await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, credits: $('credits').innerHTML, hot: bigMap ? { KeyM: 'map' } : {},
   titles: { pause: 'Paused', replays: 'Replay', settings: 'Settings', gameplay: 'Gameplay', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
   looks: { mission: (rows, at, foot, pad) => missionHtml(offer, clsNow(), rows, at, { lock: lockOf(clsNow()), easy, car: CAR.title, carClass: classNow(), best: wallet.best(offer.id, clsNow(), easy), money: wallet.rs, foot: foot() }),
@@ -1113,7 +1121,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
     return garageHtml(garage, rows, at, { shop, rs: wallet.rs, bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg${missionList.length ? `, class ${classOf(cars.get(garage.pick.car).stock)}` : ''}` : '', foot: foot(garage.cars.length > 1 ? { more: `<b>${pad ? 'D-pad' : '← →'}</b> next car` } : {}), ring: guest.failed ? 'This car could not be shown' : guest.coming ? 'On its way' : '' }); },
     buy: (rows, at, foot) => buyHtml(garage.car, shop.price(garage.pick.car), wallet.rs, rows, at, { opens: ['B', 'C'].filter((c) => !shop.opens(c) && c <= shop.classOf(garage.pick.car)), foot: foot() }),
     paint: (rows, at, foot, pad) => paintHtml(garage.pick.car, garage.car.title, rows, at, { first: firstPaint(), foot: foot({ more: `<b>${pad ? 'D-pad' : '← →'}</b> change` }), ring: guest.failed ? 'This car could not be shown' : guest.coming ? 'On its way' : '' }),
-    map: (rows, at, foot, pad) => { bigMap.pick(at); return mapHtml(rows, at, { where: `${WORLD.place.name}${missionList.length ? `. You have ${rupees(wallet.rs)}` : ''}`, tab: missionList.length ? tabNow() : '', shut: ['B', 'C'].filter((c) => !shop.opens(c)), foot: foot({ back: true, pick: rows[at] && rows[at].place ? (rows[at].place.shut ? 'see the cars' : rows[at].place.kind === 'mission' ? 'show me the way' : 'start') : 'choose', more: `${missionList.length ? `<b>${pad ? 'D-pad' : '← →'}</b> other list` : ''}${pad ? '<b>Right stick, triggers</b> look round, zoom' : '<b>Wheel, drag</b> zoom, look round'}` }) }); } },
+    map: (rows, at, foot, pad) => { bigMap.pick(at); return mapHtml(rows, at, { where: `${WORLD.place.name}${missionList.length ? `. You have ${rupees(wallet.rs)}` : ''}`, tab: tabs.length > 1 ? tabNow() : '', tabs, shut: ['B', 'C'].filter((c) => !shop.opens(c)), foot: foot({ back: true, pick: rows[at] && rows[at].place ? (rows[at].place.shut ? 'see the cars' : rows[at].place.kind === 'mission' ? 'show me the way' : 'start') : 'choose', more: `${tabs.length > 1 ? `<b>${pad ? 'D-pad' : '← →'}</b> other list` : ''}${pad ? '<b>Right stick, triggers</b> look round, zoom' : '<b>Wheel, drag</b> zoom, look round'}` }) }); } },
   pages: {
     pause: () => [
       { label: 'Drive on', go: () => menu.drive(), now: !justDone },
@@ -1133,7 +1141,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
       { label: 'Class', value: () => clsNow(), change: (by) => setTab(['A', 'B', 'C'][('ABC'.indexOf(clsNow()) + by + 3) % 3]), note: 'The same work with less time, and more pay' },
       { label: 'Change car', go: () => { carFor = offer; menu.to('garage'); }, note: `You drive the ${CAR.title}, class ${classNow()}` },
       { label: 'Not now', go: () => menu.drive(), note: 'You drive on freely' }],
-    map: () => [...(tabNow() === 'laps' ? runs.map(runRow) : missionList.map(missionRow)), ...(onMission(missions) ? [{ label: 'Stop the mission', go: driveFreely, note: 'You drive on freely from where you are.' }] : missions.goal ? [{ label: 'No more way to it', go: () => { missions.goal = null; menu.show(); bigMap.pick(menu.at); }, note: 'The small map stops leading you' }] : []), ...(laps.mode ? [{ label: 'Stop the time lap', go: driveFreely, note: 'You drive on freely from where you are.' }] : [])],
+    map: () => [...(isLaps(tabNow()) ? (tabNow() === 'laps' ? lapRuns : trackRuns).map(runRow) : missionList.map(missionRow)), ...(onMission(missions) ? [{ label: 'Stop the mission', go: driveFreely, note: 'You drive on freely from where you are.' }] : missions.goal ? [{ label: 'No more way to it', go: () => { missions.goal = null; menu.show(); bigMap.pick(menu.at); }, note: 'The small map stops leading you' }] : []), ...(laps.mode ? [{ label: 'Stop the time lap', go: driveFreely, note: 'You drive on freely from where you are.' }] : [])],
     replays: () => tape.offers().map((o) => offerWords(o, fmtLap)).map((w, i) => ({ label: w.label, value: () => w.value, note: w.note, go: () => { if (show.open(tape.offers()[i].id)) menu.to('replay'); } })),
     garage: () => { const l = garage.rows(leaveGarage, { rs: wallet.rs, buy: askBuy, earn: missionList.length ? toEarn : null }); if (bought && bought.id === garage.pick.car) { const r = l.at(-1), go = r.go; r.note = bought.words; r.go = () => { if (performance.now() - bought.at > 350) go(); }; } l.splice(l[0].label === 'Car' ? 1 : 0, 0, paintRow(garage.pick.car, putPaint)); return l; },
     buy: () => buyRows(payCar, () => menu.back()),
@@ -1368,7 +1376,7 @@ function oneFrame(now) {
       // held at the line the engine revs freely with the throttle, as in neutral (physics.js' own free-rev), and bounces
       // off the limiter at the redline (RESEARCH-donuts-and-launch.md: the WRX "slams into the 6100-rpm limiter")
       const hot = revHeld(car, SPEC, input.throttle, PHYSICS_DT);
-      if (countsDown(missions) ? missionStep() === 'go' : stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'go') {
+      if (countsDown(missions) ? missionStep() === 'go' : stepLaps(laps, runAt(), PHYSICS_DT) === 'go') {
         if (tape) tape.note('go');
         lapGo = 1; if (laps.mode) record(runTape, car);
         if (hot) fxLaunch = true;               // a high-rev launch: the tyres chirp and puff (carfx.js)
@@ -1377,7 +1385,7 @@ function oneFrame(now) {
     }
     driveStep(input); if (tape) tape.after();
     if (laps.running) record(runTape, car);
-    if (stepLaps(laps, trackState.loc.s, PHYSICS_DT) === 'lap') lapDone(); missionStep();
+    if (stepLaps(laps, runAt(), PHYSICS_DT) === 'lap') lapDone(); missionStep();
     input = { ...input, shiftUp: false, shiftDown: false }; // presses count once
     acc -= PHYSICS_DT;
   }
@@ -1411,7 +1419,7 @@ function drivePicture(dt, now, part) {
   postNote.t -= dt; if (hello) hello.step(dt, quiet ? 0 : Math.abs(car.vx), padNow.on);
   hud(quiet);
   lapHud(dt, quiet);
-  if (miniMap && !quiet) miniMap.draw(car, trackState.loc.s, dt, { ghost: ghostCar && ghostCar.seen ? ghostCar.at : null, at: trackState.road ? trackState.at : null, finish: laps.mode && !laps.loop ? (run.from + run.len) % track.length : null, spots: spotsNow() });
+  if (miniMap && !quiet) miniMap.draw(car, trackState.loc.s, dt, { ghost: ghostCar && ghostCar.seen ? ghostCar.at : null, at: trackState.road ? trackState.at : null, finish: laps.mode && !laps.loop && !run.route ? (run.from + run.len) % track.length : null, route: laps.mode ? run.route : null, spots: spotsNow() });
   drawFrame();
 }
 // ---------- the replay (replay.js the tape, replaycam.js the cameras, replayshow.js the film and its bar): a page of the pause menu, in every mode ----------

@@ -12,6 +12,7 @@ export const SIDE = {
   rail: { out: 1.35, every: 4, low: 0.44, high: 0.78 },
   wall: { out: 6.7, hv: 0.42 },                     // the wall at the foot of a cut
   pole: { every: 44, out: 4.9, h: 9.2, r: 0.13 },
+  gate: { out: 2.3, pillar: 0.72, clear: 5.5, beam: 1.25 },      // the welcome gates: m from the paving to a pillar, half its side, how high it is under the beam, the beam's height
   tube: { arc: 14, t: 0.6, out: 6.5, back: 16, step: 4, lamp: 8 },    // the tunnel: sides of its vault, how thick its mouth is, how far it sticks out below, and how far back its outside goes into the hill
 };
 const hash = (a, b) => { let h = Math.imul(a * 2654435761 + b * 40503, 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; h = Math.imul(h, 3266489917) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -53,7 +54,7 @@ export function planSide(track, others = []) {
         if (k === 'D' && R.kind === 'highway') {      // the steel rail
           for (let i = i0; i < i1; i += 40) { const j = Math.min(i1, i + 40), mid = (i + j) >> 1; put('rail', R, mid, { a: i, b: j, side, ends: [i === i0, j === i1] }); }
           for (let i = i0; i < i1; i += 4) { const j = Math.min(i1, i + 4), A = spot(R, i, side * (P[i].half + SIDE.rail.out + 0.12)), B = spot(R, j, side * (P[j].half + SIDE.rail.out + 0.12)), L = Math.hypot(B[0] - A[0], B[1] - A[1]); box((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, Math.atan2(B[1] - A[1], B[0] - A[0]), L / 2 + 0.02, 0.12, A[2] - 0.2, A[2] + 0.9, 'rail', i > i0 && j < i1); }
-        } else if (k === 'd' || k === 'D') {      // the row of blocks
+        } else if (k === 'D' || (k === 'd' && !R.open)) {      // the row of blocks
           const list = []; for (let i = i0 + 1; i < i1; i += SIDE.block.every) { const f = Math.floor(i), d = side * (P[f].half + SIDE.block.out), s = spot(R, f, d), q = P[f]; if (hash(ri * 977 + f, side + 5) < 0.04) continue; const yaw = q.heading + (hash(f, ri + 3) - 0.5) * 0.09; list.push([s[0], s[1], s[2], yaw, hash(f, 7)]); box(s[0], s[1], yaw, SIDE.block.hu, SIDE.block.hv, s[2] - 0.3, s[2] + SIDE.block.h); }
           for (let c = 0; c < list.length; c += 24) { const L = list.slice(c, c + 24), q = L[L.length >> 1]; items.push({ kind: 'blocks', x: q[0], y: q[1], list: L, painted: hash(a, ri + 50) < 0.35 && R.kind === 'highway' }); }
         } else if (k === 'c') {      // stone and gabion walls along part of a cut
@@ -87,7 +88,11 @@ export function planSide(track, others = []) {
     for (const [i, dir] of [[a, -1], [b, 1]]) put('abutment', R, i, { i, dir });
     if (!arch) { const k = Math.max(1, Math.round(len / 38) - 1); for (let p = 1; p <= k; p++) { const i = Math.round(a + len * p / (k + 1)), s = R.points[i]; for (const d of [4.6, -4.6]) { const f = spot(R, i, d), z = H(f[0], f[1]); put('pier', R, i, { i, d, foot: z - 1.5, other: d > 0 }); box(f[0], f[1], s.heading, 0.75, 1.2, z - 2, s.h - 2.2); } } }
   }
-  const boards = roadBoards(net); for (const b of boards) if (b.posts) for (const r of [-0.32, 0.32]) box(b.x + Math.sin(b.yaw) * r * b.w, b.y - Math.cos(b.yaw) * r * b.w, b.yaw, 0.08, 0.08, b.z - 1, b.z + 3, 'wall');
+  // ---- a welcome gate where a track of the wide land sets out (routes.js; `gate` in the world's list: [road, m])
+  const gates = []; for (const g of net.gates || []) { const R = net.byName[g.road]; if (!R) continue; const n = R.points.length, i = clamp(R.points.findIndex((q) => q.s >= g.m), 8, n - 9), q = R.points[i], G = SIDE.gate, w = q.half + q.flare + G.out; put('dwar', R, i, { i, w });
+    for (const side of [1, -1]) { const s = spot(R, i, side * (w + G.pillar)); box(s[0], s[1], q.heading, G.pillar, G.pillar, s[2] - 1.5, s[2] + G.clear + 2, 'wall'); }
+    for (const dir of [1, -1]) gates.push({ x: q.x - dir * Math.cos(q.heading) * (G.pillar * 0.86 + 0.07), y: q.y - dir * Math.sin(q.heading) * (G.pillar * 0.86 + 0.07), z: q.h, yaw: q.heading + (dir > 0 ? Math.PI : 0), w: Math.min(6.6, 2 * w - 0.6), h: G.beam * 0.8, up: G.clear + G.beam * 0.1, kind: 'gate', posts: false, text: [`${g.sign}`, g.title], arrow: null }); }
+  const boards = [...roadBoards(net), ...gates]; for (const b of boards) if (b.posts) for (const r of [-0.32, 0.32]) box(b.x + Math.sin(b.yaw) * r * b.w, b.y - Math.cos(b.yaw) * r * b.w, b.yaw, 0.08, 0.08, b.z - 1, b.z + 3, 'wall');
   for (const p of others) if (p.kind !== 'gate' && p.kind !== 'bridge') { const K = HOUSE[p.kind] || { hu: p.r * 0.66, hv: p.r * 0.6 }; box(p.x, p.y, p.yaw + Math.PI / 2, K.hu, K.hv, p.foot - 1, p.top + 5); }
   lapEdges(track, box);
   houses(track, items, box, others);
@@ -118,6 +123,7 @@ function houses(track, items, box, others) {
     return add(kind, x, y, Math.atan2(q.y - y, q.x - x), f, more); }
   let c = 0;
   for (const [ri, R] of net.roads.entries()) { const n = R.points.length, hearts = [...(R.crossings || []).map((m) => m.i), ...R.mouths.filter((m) => m.to !== track).map((m) => m.i)]; if (R.kind === 'highway') for (let i = 700; i < n; i += 1450) hearts.push(i);
+    for (const at of R.stops || []) for (let k = -13, v = 0; k <= 13; k += 5.2, v++) beside(R, at + k, -1, 2.6, 'kiosk', { variant: v * 3 + (v % 2) });      // (a row of stalls, most of them blue)
     for (const h of hearts) for (const side of [1, -1]) for (let k = -150, j = 0; k <= 150; j++) { const a = hash(h + j, ri * 5 + side), i = h + k; if (Math.abs(k) > 24 && a < 0.72) { const v = c++; beside(R, R.closed ? ((i % n) + n) % n : i, side, SHOULDER + 5.2 + 3 * hash(v, 4), 'rchouse', { variant: v }); } k += 11.5 + 9 * hash(j, h + 1) + (Math.abs(k) > 90 ? 14 : 0); }
     for (let i = 60; i < n - 40; i += 120 + Math.floor(150 * hash(i, ri))) { const side = hash(i, 21) < 0.5 ? 1 : -1, w = hash(i, 23); if (w < 0.32) beside(R, i, side, SHOULDER + 6 + 9 * hash(i, 25), 'rchouse', { variant: c++ }); else if (w < 0.62) { for (let t = 0, m = 1 + Math.floor(3 * hash(i, 27)); t < m; t++) beside(R, i + t * 5, side, 2.9, 'kiosk', { variant: c++ }); } else if (w < 0.7) beside(R, i, side, SHOULDER + 4, 'teashop', { variant: c++ }); }
     // farms off the road, with a shed and straw beside them

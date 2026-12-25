@@ -123,6 +123,6 @@ check('painting the road changes nothing in the physics', JSON.stringify(P.map((
 // 98. the layer stays light: triangles and draw calls
 {
   const tris = S.idx.length / 3 + E.idx.length / 3 + E.posts.length * 12;
-  check('the road layer is light enough for a laptop', tris < 350000, `${(tris / 1000).toFixed(0)}k triangles for the whole 4.45 km lap, 3 draw calls`);
+  const km = (track.length + (track.net ? track.net.roads.reduce((t, R) => t + R.length, 0) : 0)) / 1000; check('the road layer is light enough for a laptop', tris < (track.net ? 15000 * km : 350000), `${(tris / 1000).toFixed(0)}k triangles for all ${km.toFixed(0)} km of road, ${(tris / km / 1000).toFixed(0)}k a km`);      // (drawn in squares: only what is near)
 }
 process.exit(fails ? 1 : 0);

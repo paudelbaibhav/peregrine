@@ -97,7 +97,21 @@ function carve(M, idx, hole) {
   return out;
 }
 
+// ---------------------------------------------------------------- the woods far off
+// Past the last tree that is drawn (460 m on Lite, 880 m on High) a wooded hill would stand there bare. So the land itself wears its woods from there on: crown by crown while a
+// crown is wider than a pixel, their own mean further off (worlds/<name>/woods.webp, how much of the land they cover: tools/worlds/make_map.mjs)
+export const WOODS = { common: `uniform sampler2D pgWoods; uniform vec4 pgWoodRect, pgWoodFar;
+float pgWh( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+`, map: `
+  { float wd = length( vPgWorld - cameraPosition ), on = pgWoodFar.w * smoothstep( pgWoodFar.x, pgWoodFar.y, wd ); on = max( on, smoothstep( pgWoodFar.y, pgWoodFar.z, wd ) );
+    if ( on > 0.0 ) { float cov = texture( pgWoods, ( pgW - pgWoodRect.xy ) / pgWoodRect.zw ).r; if ( cov > 0.02 ) {
+      vec2 q = pgW / 6.5, c = floor( q ), o = vec2( pgWh( c ), pgWh( c + 31.7 ) ), f = fract( q ) - 0.35 - 0.3 * o; float px = max( length( dFdx( q ) ), length( dFdy( q ) ) ), r = 0.42 + 0.22 * o.y;
+      float crown = step( pgWh( c + 5.3 ), cov * 1.15 ) * smoothstep( r, r * 0.7, length( f ) ), lit = clamp( 0.55 + 0.9 * ( f.x * 0.35 - f.y * 0.75 ) / r, 0.0, 1.0 ), flat_ = smoothstep( 0.35, 0.9, px );
+      vec3 leaf = mix( vec3( 0.036, 0.058, 0.026 ), vec3( 0.092, 0.120, 0.046 ), mix( pgWh( c + 77.1 ), 0.5, flat_ ) ) * mix( mix( 0.55, 1.25, lit ), 0.86, flat_ );
+      float k = on * mix( max( crown, 0.55 * cov ), 0.92 * cov, flat_ ); alb = mix( alb, leaf, k ); nt *= 1.0 - k; rough = mix( rough, 1.0, k ); } } }
+  ` };
 // ---------------------------------------------------------------- the ground material
+const NO_WOODS = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; };
 export function groundMaterial(meta, tex) {
   const S = meta.splat;
   const uniforms = {
@@ -107,6 +121,7 @@ export function groundMaterial(meta, tex) {
     pgTile: { value: GROUNDS.map((g) => (OWN[g] || meta.grounds[g]).tile_m) },
     pgDebug: { value: +(new URLSearchParams(globalThis.location?.search || '').get('pgdebug') || 0) }, // 1: show which ground is where
     pgLook: { value: new THREE.Vector4(1.6, 0.55, 0.9, 1.0) }, // x bump strength, y wet darkening, z cavity, w macro variation
+    pgWoods: { value: tex.woods || NO_WOODS() }, pgWoodRect: { value: new THREE.Vector4(...(tex.woodRect || [0, 0, 1, 1])) }, pgWoodFar: { value: ((T) => new THREE.Vector4(Math.min(T.thinFrom, T.far - T.fade - 1), T.far - T.fade, T.far, T.thinFrom < T.far ? 1 - T.thin : 0))({ fade: 60, ...SCENE.trees }) },
     pgAlt: { value: new THREE.Vector2(meta.altLow ?? 0, meta.altHigh ?? 100) },   // (Dec 21) the valley floor and the high ground, drawing metres
   };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
@@ -117,6 +132,7 @@ export function groundMaterial(meta, tex) {
       .replace('#include <common>', '#include <common>\nattribute vec4 pgHill; varying vec4 vPgHill;\nvarying vec3 vPgWorld; varying vec3 vPgUp;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvPgHill = pgHill; vPgWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vPgUp = normalize(mat3(modelMatrix) * objectNormal);');
     const lite = PAINT_LITE && groundLite(GROUNDS.length);
+    const wooded = (s) => s.replace('uniform vec4 pgSplatRect', WOODS.common + 'uniform vec4 pgSplatRect').replace('diffuseColor.rgb *= alb;', WOODS.map + 'diffuseColor.rgb *= alb;');
     shader.fragmentShader = (lite ? shader.fragmentShader.replace('#include <common>', '#include <common>' + lite.common).replace('#include <map_fragment>', lite.map) : shader.fragmentShader)
       .replace('#include <common>', lite ? '#include <common>' : `#include <common>
 varying vec3 vPgWorld; varying vec3 vPgUp; varying vec4 vPgHill;
@@ -260,15 +276,16 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pgRough;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize((viewMatrix * vec4(pgN, 0.0)).xyz);`);
+    shader.fragmentShader = wooded(shader.fragmentShader);
   };
-  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-ground-lite' : 'peregrine-ground-7');
+  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-ground-lite2' : 'peregrine-ground-8');
   m.userData.uniforms = uniforms;
   return m;
 }
 
 // ---------------------------------------------------------------- load
 // still: the world's squares (engine/squares.js), which hold the land's shape cut and ready; without them it is built here
-export async function loadBakedTerrain(dir = './terrain/', { mouths = null, texSize = 2048, renderer = null, still = null } = {}) {
+export async function loadBakedTerrain(dir = './terrain/', { mouths = null, texSize = 2048, renderer = null, still = null, woods = null } = {}) {
   let meta;
   try { const r = await fetch(dir + 'terrain.json'); if (!r.ok) return null; meta = await r.json(); } catch { return null; }
   const bin = async (f) => new Float32Array(await (await fetch(dir + f)).arrayBuffer());
@@ -287,7 +304,8 @@ export async function loadBakedTerrain(dir = './terrain/', { mouths = null, texS
     PAINT_LITE ? packedArrays(GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].albedo : dir + meta.grounds[g].albedo)), GROUNDS.map((g) => (OWN[g] ? './terrain/' + OWN[g].normal : dir + meta.grounds[g].normal)), texSize, renderer, 'ground', false, { hao: !PAINT_LITE, skip: PAINT_LITE ? [6] : [] }) : shelf()]);
   { const hs = []; for (let k = 0; k < near.length; k += 97) if (Number.isFinite(near[k])) hs.push(near[k]); hs.sort((a, b) => a - b);
     meta.altLow = hs[Math.floor(hs.length * 0.08)]; meta.altHigh = hs[Math.floor(hs.length * 0.97)]; }
-  const material = groundMaterial(meta, { splatA, splatB, ...tex });
+  const wood = woods ? await Promise.all([fetch(woods + 'map.json').then((r) => r.json()), tl.loadAsync(woods + 'woods.webp')]).then(([m, t]) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; return { woods: t, woodRect: m.woods }; }, () => null) : null;
+  const material = groundMaterial(meta, { splatA, splatB, ...tex, ...wood });
   const N = meta.near;
   const inside = (x, y) => x > N.minX + 20 && x < N.minX + (N.nx - 1) * N.step - 20 && y > N.minY + 20 && y < N.minY + (N.ny - 1) * N.step - 20;
   const far = wideRaw ? farIn.H : farIn, F = meta.far, inNear = (x, y) => x > N.minX && x < N.minX + (N.nx - 1) * N.step && y > N.minY && y < N.minY + (N.ny - 1) * N.step;

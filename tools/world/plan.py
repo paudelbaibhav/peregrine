@@ -15,7 +15,8 @@ STEP = 5.0
 TODAY = np.vstack([LP[:, :3][::2], LP[:1, :3]])
 
 # the roads that stand in the game so far (step 1: the highway round and the main roads that join it to the first lap)
-BUILT = ['Rajmarg', 'Purano Sahar road', 'Karnali road', 'Purba road', 'Nadi road', 'Summit road']
+BUILT = ['Rajmarg', 'Purano Sahar road', 'Karnali road', 'Purba road', 'Nadi road', 'Summit road',
+         'Nagbeli road', 'Chiya road', 'Chiya lane', 'Danda road']      # step 2: the western hills
 
 def arc(xy):
     s=np.r_[0,np.cumsum(np.hypot(*np.diff(xy,axis=0).T))]; q=np.arange(0,s[-1],STEP); q=np.r_[q,s[-1]] if s[-1]-q[-1]>1 else q; return np.c_[np.interp(q,s,xy[:,0]),np.interp(q,s,xy[:,1])]
@@ -67,15 +68,21 @@ road('Summit road','main',[(61,967),(-70,1070),(30,1180),(10,1300)],zz=[1357,134
 road('Jharana road','main',[(1600,1030),(1740,1160),(1880,1210),(2000,1240),(2110,1210),(2270,1080),(2400,860),(2330,560),(2430,250),(2360,-120),(2420,-420),(2260,-680),(2080,-740),(1930,-760),(1790,-850)])
 road('Jhulunge road','lane',[(1735,-60),(1840,70),(1930,118),(2060,120),(2190,120),(2300,140),(2430,240)],surf='gravel')
 road('Khola road','lane',[(2370,700),(2240,740),(2170,600),(2150,420),(2105,240),(2110,60),(2140,-150),(2110,-400),(2060,-560),(2075,-740)],surf='gravel',zz=[1354,1338,1318,1296,1278,1270,1267,1263,1267,1283])
-hp=[];z0=1318;g=39
-import itertools
-x0,y0,ln,n_=-800,225,215,12
-u=np.array([1,.13]);u/=np.linalg.norm(u);v=np.array([-u[1],u[0]])
-hp.append((*(np.array([x0,y0])+u*ln/2),18));s_=1
-for k in range(n_):
-    s_=-s_; e=s_*ln/2*(1+.2*sin(k*2.1)); hp.append((*(np.array([x0,y0])+u*e+v*g*k),18)); 
-    if k<n_-1: hp.append((*(np.array([x0,y0])+u*e+v*g*(k+1)),18))
-road('Nagbeli road','lane',[(-385,583,0),(-470,470,50),(-540,300,60)]+hp+[(-760,740,40),(-900,850,60),(-1050,960,45),(-960,1090,45),(-760,1060,50),(-640,1180,60),(-560,1370,0)],kind=street)
+# Nagbeli, "like a snake": twelve hairpins stacked up one spur, as on the BP Highway above Sindhuli: a zigzag whose legs open and close, no two as long, each bowed to the hill
+NAG=dict(foot=np.array([-600.,300.]),up=np.array([-.80,.60]),z=(1319.,1431.),
+  bends=[(14,-92,14),(43,70,13),(76,-78,16),(106,96,14),(134,-60,13),(166,84,17),(200,-108,14),(229,58,13),(260,-86,15),(294,104,16),(325,-64,13),(356,88,18)])      # each bend a circle: how far up the spur, how far to its side (-: left, looking up), how wide
+def snake(a,b):      # from a to b round those circles, the road drawn tight between them like a belt, each leg a little bowed
+    u=NAG['up'];v=np.array([u[1],-u[0]]); C=[(NAG['foot']+u*q[0]+v*q[1],q[2],1 if q[1]>0 else -1) for q in NAG['bends']]; N=[(np.array(a,float),0,1)]+C+[(np.array(b,float),0,1)]; T=[]
+    for (p,r,s_),(q,w,t_) in zip(N[:-1],N[1:]):      # the straight that leaves one circle and meets the next on the side it turns
+        d=q-p;L=np.linalg.norm(d);d/=L;n=np.array([-d[1],d[0]]);si=(s_*r-t_*w)/L; m=n*sqrt(1-si*si)+d*si; T.append((p-m*s_*r,q-m*t_*w))      # (the circle's middle lies to the left of a left turn)
+    out=[T[0][0]]
+    for k,(c,r,s_) in enumerate(C):
+        A,B=T[k][1],T[k+1][0]; L=np.linalg.norm(A-out[-1]); e=(A-out[-1])/L; w=np.array([-e[1],e[0]])*((3.4,-2.6,4.2,2.2,-3.6)[k%5] if k else 0); t=np.linspace(0,1,max(3,int(L/4)))[1:]; o=out[-1]; out+=[o+(A-o)*x+w*sin(pi*x)**2 for x in t]
+        a0=atan2(*(A-c)[::-1]);a1=atan2(*(B-c)[::-1]);dd=((a1-a0)*s_)%(2*pi)*s_; m=max(3,int(abs(dd)*r/2)); out+=[c+r*np.array([cos(a0+dd*x/m),sin(a0+dd*x/m)]) for x in range(1,m+1)]
+    return out+[T[-1][1]]
+def snaked(p,k,r=14):      # the points before the hairpins, the hairpins, the points after them
+    a=street(p[:k],r);b=street(p[k:],r); return arc(gaussian_filter(np.vstack([a[:-1],arc(np.array(snake(a[-1],b[0]))),b[1:]]),(.9,0),mode='nearest'))
+road('Nagbeli road','lane',[(-385,583),(-452,540,50),(-478,440,60),(-548,372),(-862,640),(-900,730,120),(-870,810,120),(-905,880,120),(-1010,935,50),(-1010,1030,45),(-930,1085,60),(-780,1055,80),(-665,1170,90),(-590,1290,120),(-560,1370)],kind=lambda p,**k:snaked(p,4))
 road('Chiya road','lane',[(-330,1280),(-370,1480),(-610,1670),(-940,1600),(-1180,1740),(-1480,1600),(-1640,1270),(-1570,930),(-1720,520),(-1640,120),(-1500,-110)])
 road('Chiya lane','lane',[(-940,1600),(-830,1480),(-1010,1400),(-1090,1260),(-1190,1085)])
 road('Danda road','lane',[(-890,850),(-1100,790),(-1330,960),(-1570,940)])
@@ -128,12 +135,18 @@ def smooth(z,w,cl):
     return z if p is None else np.convolve(p,k,'same')[w:w+len(z)]
 # where the ground of today stands higher than the plan had it: the highway goes over it, not 30 m deep through it (x, y, height)
 PINS={'Rajmarg':[(1433,1118,None),(1222,1232,1343),(1115,1286,1342),(998,1310,1336),(881,1287,1337),(767,1248,1345),(649,1230,1345),(533,1256,1340),(421,1300,1331),(306,1335,1326),(187,1333,1326),(73,1297,1332),(-39,1254,1345),(-156,1230,1343),(-273,1255,1346),(-380,1308,1342),(-488,1360,1342),(-606,1379,1343),(-724,1359,1348),(-837,1318,1355),(-947,1270,1358),(-1053,1215,1358),(-1147,1141,1360),(-1205,1038,1361),(-1399,244,1336),(-1386,125,None),(-1504,-431,None)]}
+PINS['Chiya road']=[(-330,1280,None),(-370,1480,None),(-470,1590,1377),(-610,1670,1390),(-780,1640,1383),(-940,1600,1393),(-1060,1680,1398),(-1180,1740,1413),(-1330,1685,1402),(-1480,1600,1411),(-1570,1450,1398),(-1640,1270,1400),(-1570,930,None),(-1500,-110,None)]
+# the tea gardens (Chiya Bari), as at Kanyam: round hills, each a dome (x, y, how high, how wide), and the cone with the flag on it; the road and its lane wind between them
+KNOLLS=[(-520,1775,20,85),(-705,1552,17,66),(-765,1765,24,88),(-1052,1555,17,62),(-930,1722,22,74),(-1345,1805,24,85),(-1395,1492,21,86),(-1240,1590,15,66),(-1560,1735,27,98),(-1712,1545,22,92),(-1505,1322,21,84),(-1775,1322,25,92),(-1335,1262,17,76),(-890,1395,12,50),(-1210,1235,12,50)]
+FLAG=(-1196,1846,40,74)      # the cone hill
+STOPS={'Chiya road':[(-1180,1740)]}      # a row of stalls below the flag, where the road crests
+TEAWAY=['Chiya road','Chiya lane']; TEASOUTH=1215      # the tea grows along these roads, north of this
 LIM={'highway':.065,'main':.10,'lane':.115,'street':.07,'alley':.08,'sand':.09,'dirt':.08}
 for r in ROADS[1:]:
     n=len(r.xy);z=B(r.xy)
     if r.zz is not None: k_=[np.hypot(r.xy[:,0]-p[0],r.xy[:,1]-p[1]).argmin() for p in r.via]; o_=np.argsort(k_); k_=np.array(k_)[o_];v_=np.array(r.zz,float)[o_]; z=np.interp(np.arange(n),np.r_[k_[-1]-n,k_,k_[0]+n],np.r_[v_[-1],v_,v_[0]]) if r.closed else np.interp(np.arange(n),k_,v_)
     if r.name=='Nagbeli road': 
-        s=np.arange(n)*STEP; f=lambda x,y:np.hypot(r.xy[:,0]-x,r.xy[:,1]-y).argmin(); i0=f(-690,240);i1=f(-900,860); z=np.interp(s,[0,s[i0],s[i1],s[i1]+320,s[-1]],[1312,1318,1432,1400,1345])
+        s=np.arange(n)*STEP; f=lambda x,y:np.hypot(r.xy[:,0]-x,r.xy[:,1]-y).argmin(); i0=f(*(NAG['foot']));i1=f(-862,640); z=np.interp(s,[0,s[i0],s[i1],s[f(-905,870)],s[f(-960,1075)],s[-1]],[1312,NAG['z'][0],NAG['z'][1],1433,1405,1345])
     for q in [PINS.get(r.name)]:
         if q: k_=np.array([np.hypot(r.xy[:,0]-a[0],r.xy[:,1]-a[1]).argmin() for a in q]); d_=np.array([0 if a[2] is None else a[2]-z[k] for a,k in zip(q,k_)]); o_=np.argsort(k_); z=z+np.interp(np.arange(n),k_[o_],d_[o_],period=n if r.closed else None)
     for w in(200,120): z=smooth(z,w,r.closed)

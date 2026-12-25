@@ -8,13 +8,14 @@ export const medal = (k) => (k < 0 ? '' : `<i class="medal ${MEDALS[k]}"></i>`);
 const target = (n) => (n ? `<div class="aim">${medal(n.k)}${cap(n.name)}<b>${fmtTarget(n.time)}</b></div>` : '');
 
 // run: what is timed (runs.js); again: how to drive it again, in words ('Esc, then Enter'), or nothing
-export function lapWords(laps, { go = 0, wrong = false, result = null, run = null, again = '' } = {}) {
+export function lapWords(laps, { go = 0, wrong = false, lost = false, turn = null, result = null, run = null, again = '' } = {}) {
   const short = run && run.id !== 'lap', name = short ? `${run.title} ` : '';
   if (holding(laps)) return `<div class="count">${Math.ceil(laps.countdown)}</div>${run ? `<div class="what">${run.title}${target(nextMedal(run, laps.best))}</div>` : ''}`;
   if (laps.mode) {
     const s = sectorDone(laps), g = gapNow(laps), left = toFinish(laps);
-    return (wrong ? '<div class="wrong">Wrong way</div>' : go > 0 ? '<div class="count">Go</div>' : '') + `<div class="clock"><div class="cur">${fmtLap(laps.t)}</div>`
+    return (lost ? '<div class="wrong">Back to the track</div>' : wrong ? '<div class="wrong">Wrong way</div>' : go > 0 ? '<div class="count">Go</div>' : '') + `<div class="clock"><div class="cur">${fmtLap(laps.t)}</div>`
       + (s ? `<div class="row">Part ${s.k}<b>${fmtLap(s.time)}</b>${gap(s.gap)}</div>` : g != null ? `<div class="row">${gap(g)}</div>` : laps.best != null ? `<div class="row">Best<b>${fmtLap(laps.best)}</b></div>` : '')
+      + (turn ? `<div class="turn"><i>${turn.side > 0 ? '\u21B0' : turn.side < 0 ? '\u21B1' : '\u2191'}</i>${turn.side > 0 ? 'Left' : turn.side < 0 ? 'Right' : 'Straight on'}<b>${turn.left < 15 ? 'now' : `${Math.ceil(turn.left / 10) * 10} m`}</b></div>` : '')
       + (left != null && left < 300 ? `<div class="aim">Finish<b>${Math.ceil(left / 10) * 10} m</b></div>` : run ? target(nextMedal(run, laps.best)) : '') + '</div>';
   }
   if (result) {

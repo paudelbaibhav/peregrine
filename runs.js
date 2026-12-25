@@ -1,13 +1,16 @@
 // What can be timed (Dec 23): the whole lap, and each part of it as a short run of its own, every one with its own best
 // time, its own ghost and three medals. A run starts from standing at its first metre, like the lap. Plain logic (tested in Node).
 // The parts come from the world's sections, the medal times from its `medals` (worlds/<name>/world.js): nothing about one place stands here.
+import { makeRoute } from './routes.js';
 export const MEDALS = ['bronze', 'silver', 'gold'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // -> [{ id, title, line, from (m round the lap), len (m), medals: [bronze, silver, gold] | null }], the whole lap first
-export function makeRuns(world, L) {
+// track: the lap with its net (net.js), for the tracks of the wide land (world.routes, routes.js): their `route` is set
+export function makeRuns(world, L, track = null) {
   const M = world.medals || {}, km = (m) => `${(m / 1000).toFixed(1)} km`, runs = [{ id: 'lap', title: 'Whole lap', from: world.start, len: L }];
   if (world.sections.length > 1) for (const s of world.sections) { if (runs.some((r) => r.id === s.name)) continue; runs.push({ id: s.name, title: cap(s.name), from: s.from, len: (((s.to - s.from) % L) + L) % L }); }
+  if (track && track.net) for (const d of world.routes || []) { const route = makeRoute(track, d); runs.push({ id: d.id, title: d.title, from: 0, len: route.len, route, about: d.about }); }
   return runs.map((r) => ({ ...r, line: km(r.len), medals: M[r.id] || null }));
 }
 // the best medal a time earns: 0 bronze, 1 silver, 2 gold; -1: none

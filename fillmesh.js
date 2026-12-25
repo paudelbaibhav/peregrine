@@ -14,7 +14,7 @@ import { makeFillPlan, fillLookup } from './fill.js';
 import { riverPath, BASE } from './trackmesh.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { dressVillage, VILLAGE } from './villagewindows.js';
-import { PAINT_LITE } from './scenery.js';
+import { PAINT_LITE, S as SCENE } from './scenery.js';
 import { drawSide, rchouse, kiosk } from './netmesh.js';
 import { NET_LAMP } from './litepaint.js';
 import { farmLite } from './litepaint.js';
@@ -540,9 +540,9 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
   const pairs = FILL_TEX.map((f) => [`./${f[0]}_albedo.webp`, `./${f[0]}_normal.webp`, f[1]]), tex = !PAINT_LITE ? { lib: library(renderer), at: library(renderer).take(pairs, { fine: false }) } : await packedArrays(FILL_TEX.map((f) => `./${f[0]}_albedo.webp`), FILL_TEX.map((f) => `./${f[0]}_normal.webp`), 2048, renderer, 'farms and set pieces', true, { hao: !PAINT_LITE });   // (Dec 22: at 1024: never nearer than the fence they stand behind, where that is still finer than the screen; 150 MB less on the card)
   const mat = fillMaterial(tex), blocks = new Map(), meshes = [], windows = [];
   // rails, poles, wires and stones: thinner than a pixel past `near` metres, so they are left out there
-  const small = new Set(), updateWith = (v) => (camera) => { const c = camera.position; for (const m of small) { const B = m.geometry.boundingSphere, r = m.userData.near + B.radius; m.visible = (B.center.x - c.x) ** 2 + (B.center.z - c.z) ** 2 < r * r; } if (v) v.update(camera); };
+  const small = new Set(), reachOf = (m) => { const n = m.userData.near ? Math.min(m.userData.near, SCENE.houses.small) : SCENE.houses.farms; if (n) { m.userData.near = n; small.add(m); } }, updateWith = (v) => (camera) => { const c = camera.position; for (const m of small) { const B = m.geometry.boundingSphere, r = m.userData.near + B.radius; m.visible = (B.center.x - c.x) ** 2 + (B.center.z - c.z) ** 2 < r * r; } if (v) v.update(camera); };
   if (still) {      // (built ahead, in the world's squares: engine/squares.js)
-    scene.add(still.use('fill', { material: mat, each(m) { if (m.userData.near) small.add(m); }, gone(m) { small.delete(m); } })); const w = made('fill.windows'), village = w && houses ? showWindows(scene, w, houses, still) : null;
+    scene.add(still.use('fill', { material: mat, each(m) { reachOf(m); }, gone(m) { small.delete(m); } })); const w = made('fill.windows'), village = w && houses ? showWindows(scene, w, houses, still) : null;
     return { meshes, village, update: updateWith(village), pieces: plan.pieces };
   }
   for (const p of plan.pieces) { const k = `${Math.floor(p.x / 250)},${Math.floor(p.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(p); }
@@ -560,8 +560,8 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
     g.setAttribute('aFree', new THREE.Float32BufferAttribute(b.free, 1));
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, mat); mesh.name = `fill-${k}`; mesh.castShadow = true; mesh.receiveShadow = true;
-    mesh.userData.solid = true; if (k.startsWith('net-small')) { mesh.userData.near = 900; small.add(mesh); }
-    scene.add(mesh); meshes.push(mesh);
+    mesh.userData.solid = true; if (k.startsWith('net-small')) mesh.userData.near = 900;
+    reachOf(mesh); scene.add(mesh); meshes.push(mesh);
     if (open.length) windows.push([k, open]);
   }
   const village = windows.length ? villageWindows(scene, windows, houses) : null;

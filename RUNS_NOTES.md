@@ -14,6 +14,8 @@ December 23, 2026. Susheel's pick from a list of what the game still missed: "Al
 
 `worlds/bhaktapur/world.js`, `medals`: `[bronze, silver, gold]` in seconds. **They are a first guess.** A test driver took these times from standing starts, and Susheel hasn't driven for them yet:
 
+**The tracks of the wide land (Dec 25)** are runs too (`route` set, [WORLD_ROADS_NOTES](WORLD_ROADS_NOTES.md)): the same clock, ghost and medals, told how far along the track's own way the car is.
+
 | Test driver | Whole lap | City | River | Mountain |
 |---|---|---|---|---|
 | Easy, up to 110 km/h | 3:30.8 | 65.5 | 42.9 | 102.8 |

@@ -92,6 +92,7 @@ hid, hb = cells(26, 9); roof = np.stack([L(0.50, 0.47, 0.43), L(0.42, 0.24, 0.15
 house = (hid < 0.62 * town) * ss(0.10, 0.30, hb)
 col = mix(col, roof, 0.9 * house * ss(14000, 6000, RR)); col = mix(col, L(0.27, 0.235, 0.20), 0.45 * town * ss(5000, 12000, RR))
 col = mix(col, 0.35 * col + 0.65 * L(0.155, 0.142, 0.056) * (1 + 0.16 * mid1 + 0.12 * fine1)[..., None], 0.8 * ss(1700, 0, S))      # by the baked land: its own dry grass
+near = ss(2600, 1200, S); grove = np.clip(ss(0.0, 0.22, 0.45 * big1 + 0.5 * mid1 + 0.30 * fine1 + 0.6 * slope - 0.10) + 0.3 * wood, 0, 1); col = mix(col, pine * 1.25, 0.9 * near * grove)      # and its woods, in patches as they stand there
 print('wood', float(wood.mean()), 'town', float(town.mean()))
 rough = wood * ss(14000, 3000, RR) * 0.30; tn = gaussian_filter(rng.standard_normal(X.shape).astype(np.float32), 0.7); tn2 = np.roll(tn, 7, 0)
 nl = np.sqrt((gx + rough * tn) ** 2 + (gn + rough * tn2) ** 2 + 1); NX, NZ = -(gx + rough * tn) / nl, (gn + rough * tn2) / nl

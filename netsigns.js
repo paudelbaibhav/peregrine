@@ -6,7 +6,7 @@ import { BASE } from './trackmesh.js';
 export const BOARD = { w: 3.4, h: 1.7, foot: 2.1, cols: 5, px: [320, 160] };
 const NAMES = { Rajmarg: ['राजमार्ग', 'Rajmarg'], 'Purano Sahar road': ['पुरानो सहर', 'Purano Sahar'], 'Karnali road': ['पुरानो सहर', 'Purano Sahar'], 'Purba road': ['नदी घाट', 'Nadi Ghat'], 'Nadi road': ['सहर बजार', 'Sahar Bazar'], 'Summit road': ['शिखर', 'Shikhar'] };
 const nameOf = (R) => NAMES[R.name] || [R.name, ''];
-// -> [{ x, y, z (the ground at its foot), yaw (the way its face looks), w, h, up (its lower edge over the ground), kind: 'way' | 'tunnel' | 'lamps', text: [nepali, english], arrow: 'left' | 'right' | 'ahead' | 'both' | null, posts }]
+// -> [{ x, y, z (the ground at its foot), yaw (the way its face looks), w, h, up (its lower edge over the ground), kind: 'way' | 'tunnel' | 'lamps' | 'gate', text: [nepali, english], arrow: 'left' | 'right' | 'ahead' | 'both' | null, posts }]
 export function roadBoards(net) {
   const out = [], put = (R, i, dir, more) => {      // dir: the way of the traffic it is for (+1: along the road's points)
     const n = R.points.length; i = R.closed ? ((i % n) + n) % n : Math.max(6, Math.min(n - 7, i)); let q = R.points[i]; for (let k = 0; k < 90 && (q.tunnel || q.deck || q.flare > 0.6); k += 6) { i = R.closed ? (((i - dir * 6) % n) + n) % n : Math.max(6, Math.min(n - 7, i - dir * 6)); q = R.points[i]; }
@@ -26,8 +26,11 @@ export function roadBoards(net) {
   return out;
 }
 const FONT = '"Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Mangal", system-ui, sans-serif';
+// a gate's board: raised pale letters on dark red (the way the name is written on the beam), a thin gold line round it
+function paintGate(ctx, b, x, y, w, h) { const real = h * b.w / b.h; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.translate(x, y); ctx.scale(w / real, 1); ctx.fillStyle = '#5d1710'; ctx.fillRect(0, 0, real, h); ctx.strokeStyle = '#d9a441'; ctx.lineWidth = h * 0.035; ctx.strokeRect(h * 0.07, h * 0.07, real - h * 0.14, h - h * 0.14);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const put = (t, cx, size, bold) => { ctx.font = `${bold} ${size}px ${FONT}`; ctx.fillStyle = '#1d0603'; ctx.fillText(t, cx + h * 0.015, h * 0.545); ctx.fillStyle = '#f6ecd6'; ctx.fillText(t, cx, h * 0.53); }; put(b.text[0], real * 0.3, h * 0.56, 800); put(b.text[1], real * 0.71, h * 0.4, 700); ctx.restore(); }
 function paint(ctx, b, x, y, w, h) {
-  const yellow = b.kind === 'lamps', real = h * b.w / b.h; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.translate(x, y); ctx.scale(w / real, 1); x = 0; y = 0; w = real;      // (drawn at the board's own proportions)
+  if (b.kind === 'gate') return paintGate(ctx, b, x, y, w, h); const yellow = b.kind === 'lamps', real = h * b.w / b.h; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.translate(x, y); ctx.scale(w / real, 1); x = 0; y = 0; w = real;      // (drawn at the board's own proportions)
   ctx.fillStyle = yellow ? '#f0b41c' : '#0d6b3f'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = yellow ? '#16140c' : '#f3f5f2'; ctx.lineWidth = h * 0.03; ctx.strokeRect(x + h * 0.045, y + h * 0.045, w - h * 0.09, h - h * 0.09);
   const ink = ctx.fillStyle = yellow ? '#16140c' : '#f6f8f5', a = b.arrow, side = a === 'left' || a === 'both' ? -1 : 1, room = a ? w * 0.27 : 0, cx = x + w / 2 - (a ? side * room / 2 : 0), fit = (t, size, bold) => { let s = size; do { ctx.font = `${bold} ${s}px ${FONT}`; s -= 2; } while (ctx.measureText(t).width > w - room - h * 0.3 && s > 12); };
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (b.kind === 'tunnel') { fit(b.text.join('   '), h * 0.42, 700); ctx.fillText(b.text.join('   '), cx, y + h * 0.53); } else { fit(b.text[0], h * 0.36, 700); ctx.fillText(b.text[0], cx, y + h * 0.36); fit(b.text[1], h * 0.23, 600); ctx.fillText(b.text[1], cx, y + h * 0.72); }
@@ -38,7 +41,7 @@ function paint(ctx, b, x, y, w, h) {
 // half: half-size pictures (Lite)
 export function loadRoadBoards(THREE, scene, boards, half = false) {
   if (!boards.length) return null; const kinds = new Map(), key = (b) => [b.kind, ...b.text, b.arrow].join('|'); for (const b of boards) if (!kinds.has(key(b))) kinds.set(key(b), { b, n: kinds.size });
-  const C = BOARD.cols, rows = Math.ceil((kinds.size + 1) / C), k = half ? 0.6 : 1, cw = Math.round(BOARD.px[0] * k), ch = Math.round(BOARD.px[1] * k), canvas = document.createElement('canvas'); canvas.width = cw * C; canvas.height = ch * rows; const ctx = canvas.getContext('2d'); ctx.fillStyle = '#8d9396'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const C = BOARD.cols, rows = Math.ceil((kinds.size + 1) / C), k = half ? 0.6 : 1, cw = Math.round(BOARD.px[0] * k), ch = Math.round(BOARD.px[1] * k), canvas = document.createElement('canvas'); canvas.width = cw * C; canvas.height = ch * rows; const ctx = canvas.getContext('2d'); ctx.fillStyle = '#6d7174'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   for (const { b, n } of kinds.values()) paint(ctx, b, (n % C) * cw, Math.floor(n / C) * ch, cw, ch);
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const pos = [], nrm = [], uv = [], grey = [(kinds.size % C + 0.5) / C, 1 - (Math.floor(kinds.size / C) + 0.5) / rows];
   for (const b of boards) {

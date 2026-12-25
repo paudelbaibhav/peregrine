@@ -11,7 +11,7 @@ export default {
   time: { year: 2026, month: 11, day: 20, hour: 14.25 },
   base: 1300,                                      // m above the sea that is 0 in the scene (the city's height)
   // the baked files. plan: what stands at each metre of the edge (tools/edges/make_edge_plan.mjs writes it)
-  files: { land: './terrain/', far: './far/', river: './water/river.bin', plan: './edges/plan.js', map: './worlds/bhaktapur/map' },      // map: the big map's picture (tools/worlds/make_map.mjs)
+  files: { land: './terrain/', far: './far/', river: './water/river.bin', plan: './edges/plan.js', map: './worlds/bhaktapur/map', tea: './worlds/bhaktapur/tea.bin' },      // map: the big map's picture (tools/worlds/make_map.mjs)
   plan: EDGE_PLAN,
   // the parts of the lap, by the kind of land they are: 'city', 'river' (valley, farms, forest) or 'mountain'. Everything looks at these.
   sections: [
@@ -21,7 +21,15 @@ export default {
   ],
   // the medal times: [bronze, silver, gold] in seconds, from a standing start. 'lap' is the whole lap, the others are the sections above.
   // THE ONE PLACE to change them. TARGETS
-  medals: { lap: [220, 205, 192], city: [69, 63, 58], river: [45, 42, 39.5], mountain: [107, 100, 93.5] },
+  medals: { lap: [220, 205, 192], city: [69, 63, 58], river: [45, 42, 39.5], mountain: [107, 100, 93.5],
+    nagbeli: [255, 233, 215], chiyabari: [138, 127, 117], surung: [185, 169, 155] },
+
+  // the tracks of the wide land (routes.js): from [road, m along it], over which roads, to [road, m]. 'today' is the lap. sign: what its gate says; their medal times stand above, by id
+  routes: [
+    { id: 'nagbeli', title: 'Nagbeli', sign: '\u0928\u093e\u0917\u092c\u0947\u0932\u0940', about: 'Twelve hairpins up one hill, over the top, and down to the highway.', from: ['today', 3400], via: ['Nagbeli road'], to: ['Rajmarg', 5000], gate: ['Nagbeli road', 46] },
+    { id: 'chiyabari', title: 'Chiya Bari', sign: '\u091a\u093f\u092f\u093e \u092c\u093e\u0930\u0940', about: 'Through the tea gardens, past the hill with the flag, and along the ridge over the tunnel.', from: ['Chiya road', 40], via: ['Danda road'], to: ['Nagbeli road', 3780], gate: ['Chiya road', 70] },
+    { id: 'surung', title: 'Surung', sign: '\u0938\u0941\u0930\u0941\u0919', about: 'Out of the old city, down the highway through the long tunnel, then up to the summit.', from: ['today', 4150], via: ['Purano Sahar road', 'Rajmarg', 'Summit road'], to: ['today', 3150], gate: ['Purano Sahar road', 60] },
+  ],
 
   // ---------------------------------------------------------------- the lap (track.js)
   // ['S', length m, surface]  a straight        ['A', radius m, angle deg (+left), surface, turn name]  an arc

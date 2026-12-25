@@ -316,7 +316,7 @@ export function makeTrack(opts = {}) {
   for (let i = 0; i < n; i++) if (P[i].turn && P[(i - 1 + n) % n].turn !== P[i].turn) turns.push({ name: P[i].turn, s: P[i].s, i });
   const track = { points: P, length, segs, turns, edgePlan, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: M ? { s: M.s, i: P.indexOf(M), level: riverLevel, deckLow } : null };
   track.home = WORLD.home && !opts.noHome ? makeHome(track, WORLD.home) : null;      // the first house, its drive and yard (homestead.js)
-  track.net = WORLD.roads && !opts.noNet ? makeNet(track, WORLD.roads) : null;        // every other road of the land (net.js)
+  track.net = WORLD.roads && !opts.noNet ? makeNet(track, WORLD.roads) : null; if (track.net) track.net.gates = (WORLD.routes || []).filter((r) => r.gate).map((r) => ({ road: r.gate[0], m: r.gate[1], sign: r.sign, title: r.title }));        // every other road of the land (net.js)
   return track;
 }
 
@@ -542,6 +542,8 @@ export function trackStep(track, car, input, dt, state) {
   state.hitSolid = track.solids && !underHill(state.at) ? hitSolids(car, track.solids, state.hits) : 0;
   // pots, baskets, crates, firewood and fences in the city's front yards: they break, and take a little speed (props.js)
   state.hitProp = track.props ? track.props.hit(car, carHalf(car), carBoxAhead(car)) : null;
+  // through the tea hedges: they give way, but they hold the car (track.tea, set by the game: tea.js)
+  if (track.tea && Math.abs(loc2.d) > g.width / 2 + 2.5 && track.tea.in(car.x, car.y) > 0.4) { const k = Math.exp(-track.tea.drag * dt); car.vx *= k; car.vy *= k; car.r *= k; }
   const moved = true;   // (a push off a trunk moves the car too; the walls were found from the box's centre)
   const loc3 = moved ? locate(track, car.x, car.y, loc2.i) : loc2;
   const g3 = moved ? groundAt(track, loc3) : g;
@@ -573,8 +575,10 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
   // the nearest the wall line comes within 4 m along the road (a front yard's end may be just ahead of the box)
   const wmin = { 1: Infinity, [-1]: Infinity }, go = T.closed === false ? (i) => Math.max(0, Math.min(n - 1, i)) : (i) => (i + n) % n;
   for (let k = -4; k <= 4; k++) { const q = P[go(loc2.a + k)]; wmin[1] = Math.min(wmin[1], lineOf(q, 1)); wmin[-1] = Math.min(wmin[-1], lineOf(q, -1)); }
+  let deep = 3; for (const k of [-12, -8, -4, 0, 4, 8, 12]) { const q = P[go(loc2.a + k)]; if (q.openL || q.openR) deep = 0.7; }
   // a car whose middle is past the line came round by another road: what stands there is hit from its own side (track.net.blocks)
-  const out = { 1: loc2.d > (g.wallL ?? 0) + 0.3, [-1]: -loc2.d > (g.wallR ?? 0) + 0.3 };
+  // (where the edge stands open for a road, past the line it would have)
+  const line = (side, w) => (w < OPEN || loc2.road ? w : wallOf(P[loc2.a], side)) + 0.3, out = { 1: loc2.d > line(1, g.wallL ?? 0), [-1]: -loc2.d > line(-1, g.wallR ?? 0) };
   for (let pass = 0; pass < 2; pass++) {
     const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
     const bx = car.x + c * ahead, by = car.y + s * ahead;
@@ -593,7 +597,7 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
         const pa = P[lc.a], pb = P[go(lc.a + 1)]; if (lineOf(pa, side) >= OPEN || lineOf(pb, side) >= OPEN) continue;
         const slope = (wallOf(pb, side) - wallOf(pa, side)) / (pa.ds || 1), sn = Math.sqrt(1 + slope * slope);
         const over = (side * lc.d - wallOf(gc, side)) / sn;          // how far in, square to the wall's face
-        if (over <= 0) continue;
+        if (over <= 0 || over > deep) continue;                     // (deeper than this it is another part of the road, or it came round the wall's end)
         best = Math.max(best, over); sum += over; ax += over * (bx + wx - car.x); ay += over * (by + wy - car.y);
         nx += over * (side * lc.ty + slope * lc.tx) / sn; ny += over * (slope * lc.ty - side * lc.tx) / sn;   // out of the wall, at that corner
       }
@@ -688,7 +692,7 @@ export const PAST_GATE = 14;      // m off the road's middle: from here on R sta
 // Stands a car still at a spot of its own { x, y, yaw } (the home's yard), as placeOnGrid does on the road.
 export function standAt(track, car, at) {
   car.x = at.x; car.y = at.y; car.yaw = at.yaw;
-  const loc = locate(track, car.x, car.y, track.home ? track.home.i : -1), g = groundAt(track, loc);
+  const loc = locate(track, car.x, car.y, at.hint ?? (track.home ? track.home.i : -1)), g = groundAt(track, loc);
   car.z = g.height; car.ride = null; car.tip = createTip(); car.ghost = 0;
   return settle(track, { z: g.height, load: 1, surface: g.home ? 'brick' : g.surface, section: g.section, ground: g, hitWall: 0, hitSolid: 0 }, loc);
 }

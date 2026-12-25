@@ -11,7 +11,7 @@ const asked = (typeof location !== 'undefined' && location.search ? new URLSearc
 // what a world must say, and what it may leave out (null: it has none)
 const MUST = ['name', 'place', 'time', 'base', 'sections', 'layout', 'heights', 'files'];
 const MAY = { adjust: null, ford: null, start: 150, plan: null, alley: null, square: [], noYards: [], hairpins: [], setpieces: [], stretches: {}, mountain: null, puddles: [], river: null, roadWater: null,
-  medals: null, jungle: null, views: [], chautari: null, noFarms: [], spots: null, garage: null, names: [], home: null, roads: null, rivers: null };
+  medals: null, jungle: null, views: [], chautari: null, noFarms: [], spots: null, garage: null, names: [], home: null, roads: null, rivers: null, routes: [] };
 export const LANDS = ['city', 'river', 'mountain'];      // the kinds of land a part of the lap can be
 const SURFACE = ['stone', 'asphalt', 'gravel'];
 
@@ -33,7 +33,8 @@ export function checkWorld(w) {
   if (w.ford != null && (!w.layout[w.ford] || w.layout[w.ford][0] !== 'S')) bad.push(`ford is ${w.ford}: it must be the place of a straight in the layout, counted from 0`);
   if ((w.ford != null) !== !!w.river) bad.push('ford (where the river crosses) and river (its shape) belong together: give both or neither');
   w.sections.forEach((s, i) => { if (!LANDS.includes(s.name)) bad.push(`section ${i + 1} is "${s.name}": the kinds of land are ${LANDS.join(', ')}`); const q = w.sections[(i + 1) % w.sections.length]; if (w.sections.length > 1 && s.to !== q.from) bad.push(`section ${i + 1} ends at ${s.to} m and the next begins at ${q.from} m`); });
-  for (const [k, m] of Object.entries(w.medals || {})) { if (k !== 'lap' && !w.sections.some((x) => x.name === k)) bad.push(`medals: "${k}" is neither "lap" nor a section`); if (!Array.isArray(m) || m.length !== 3 || !(m[0] > m[1] && m[1] > m[2] && m[2] > 0)) bad.push(`medals.${k} must be three times in seconds, [bronze, silver, gold], each shorter than the one before`); }
+  for (const [k, m] of Object.entries(w.medals || {})) { if (k !== 'lap' && !w.sections.some((x) => x.name === k) && !(w.routes || []).some((r) => r.id === k)) bad.push(`medals: "${k}" is neither "lap" nor a section nor a track`); if (!Array.isArray(m) || m.length !== 3 || !(m[0] > m[1] && m[1] > m[2] && m[2] > 0)) bad.push(`medals.${k} must be three times in seconds, [bronze, silver, gold], each shorter than the one before`); }
+  const named = new Set(['today', ...(w.roads || []).map((r) => r.name)]); for (const r of w.routes || []) { if (!/^[a-z]{1,16}$/.test(r.id || '')) bad.push(`routes: "${r.id}" must be a short word in small letters`); for (const n of [r.from && r.from[0], ...(r.via || []), r.to && r.to[0]]) if (!named.has(n)) bad.push(`routes: ${r.id} runs over "${n}", which is no road of this world`); }
   const H = w.heights; if (H[0][0] !== 0) bad.push('heights must begin at 0 m'); H.forEach((h, i) => { if (i && h[0] <= H[i - 1][0]) bad.push(`heights: ${h[0]} m comes after ${H[i - 1][0]} m`); });
   if (H.length > 1 && H[0][1] !== H.at(-1)[1]) bad.push(`heights begin at ${H[0][1]} m and end at ${H.at(-1)[1]} m: a lap ends at the height it began`);
   if (w.home && !(w.home.at >= 0 && Math.abs(w.home.side) === 1)) bad.push('home must be { at: metres round the lap, side: 1 (left of the road) or -1 (right) }');

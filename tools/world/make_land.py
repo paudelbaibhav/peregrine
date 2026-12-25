@@ -38,11 +38,18 @@ if __name__ == '__main__':
     q = lambda v: v[::2, ::2]; base = (q(south) > .55) | (q(town) > .6) | (q(dk) < 90)
     for L in (GO, UP, KHOLA, np.array(LOOP['stream'])[:, 1:3]): dd = cKDTree(L[:, :2]).query(np.c_[q(GX).ravel(), q(GY).ravel()], workers=-1)[0].reshape(base.shape); base |= dd < 10
     pad = 100; u = np.pad(q(amp) / 88 * (1 + .35 * q(noise(600, 1))), pad, mode='edge'); bp = np.pad(base, pad); bp[0, :] = bp[-1, :] = bp[:, 0] = bp[:, -1] = True
-    E, A = hills(u, bp, 2 * S, K=.075); E = fill(E, bp); E = up(E[pad:-pad, pad:-pad], 2); 
+    import hashlib; key = '/tmp/wear_%s.npy' % hashlib.md5(np.round(u, 4).tobytes() + bp.tobytes()).hexdigest()[:12]      # (the wearing down takes longest: kept while nothing it hangs on changes)
+    if os.path.exists(key): E = np.load(key)
+    else: E, A = hills(u, bp, 2 * S, K=.075); E = fill(E, bp); np.save(key, E)
+    E = up(E[pad:-pad, pad:-pad], 2); 
     on = np.zeros(F.shape); ii = np.vstack([r.xy[::2] if not hasattr(r, 'tun') else r.xy[~r.tun][::2] for r in ROADS]); on[np.round((ii[:, 1] - Y0) / S).astype(int), np.round((ii[:, 0] - X0) / S).astype(int)] = 1      # (measured from how high the shape is where the roads go through it: so valleys and spurs run on across a road)
     big = E - sum(k * gaussian_filter(E * on, g / S) for g, k in ((60, 1), (180, 1), (600, 1))) / (sum(gaussian_filter(on, g / S) for g in (60, 180, 600)) + 1e-9)
     lo = 14 / np.maximum(amp, 14); env = gaussian_filter(lo + (1 - lo) * sm(10, 260, np.minimum(dr, do + 60)), 9); F = F + env * big
     rim = np.minimum.reduce([GX - xs[0], xs[-1] - GX, GY - ys[0], ys[-1] - GY]); F += sm(420, 10, rim) * 38 * sm(170, 520, dk) * sm(40, 240, dr)
+    # the tea hills: domes between the bends of the Chiya road, and the cone that carries the flag
+    tea = sum(h * np.exp(-((GX - x) ** 2 + (GY - y) ** 2) / r ** 2) for x, y, h, r in KNOLLS); x, y, h, r = FLAG; t_ = np.sqrt(((GX - x) ** 2 + (GY - y) ** 2) / r ** 2 + .005); cone = h * (np.exp(-1.5 * t_ ** 1.35) * 1.06 - .02)
+    tz = np.vstack([r.p for r in RD if r.name in TEAWAY]); tz = tz[tz[:, 1] > TEASOUTH - 60]; dt_, it_ = near_of(tz, 420); lv = np.where(np.isfinite(dt_), tz[np.minimum(it_, len(tz) - 1), 2], 0); lv = np.where(np.isfinite(dt_), gaussian_filter(lv, 14) / np.maximum(gaussian_filter(np.isfinite(dt_) * 1., 14), .3), F)
+    garden = sm(330, 190, np.where(np.isfinite(dt_), dt_, 999)) * sm(TEASOUTH - 80, TEASOUTH + 10, GY); F = F + garden * ((lv + .45 * np.clip(F - lv, -14, 14) - 1.5) - F) + sm(10, 80, np.minimum(dr, 400)) * (tea + np.maximum(0, cone))      # (their floor lies with the road)
     # ---------------------------------------------------------------- the first world's own land, and round it a belt where one turns into the other
     O = old(GX.ravel(), GY.ravel()).reshape(GX.shape); nx, ny = _N['nx'], _N['ny']; JN, IN = slice(IY, IY + ny), slice(IX, IX + nx)
     out = np.hypot(np.maximum(0, np.maximum(xs[IX] - GX, GX - xs[IX + nx - 1])), np.maximum(0, np.maximum(ys[IY] - GY, GY - ys[IY + ny - 1])))
@@ -59,17 +66,28 @@ if __name__ == '__main__':
     F = fade(F, dig(F, KHOLA, KHOLAz, KHOLAw, 1.1, 5, .8), KHOLA[0], 5, 60)
     # ---------------------------------------------------------------- the roads: cut into the hill on one side, banked up on the other
     rough = noise(46, 21); steep = 1.02 + .30 * noise(120, 22); lo_, hi_ = np.full(F.shape, -9e9), np.full(F.shape, 9e9); raised = F.copy()
-    PAD = 4.6
+    PAD = 4.6; pad_of = lambda r: 2.8 if r.name == 'Nagbeli road' else PAD      # (the hairpins lie close: a narrower shelf leaves room for the slope between them)
     def plane(r, m, reach=260):
         p = r.p[m]; d, i = near_of(p, reach); ok = np.isfinite(d); i = np.minimum(i, len(p) - 1); q = p[i]; h = q[..., 3]; side = -(GX - q[..., 0]) * np.sin(h) + (GY - q[..., 1]) * np.cos(h); along = (GX - q[..., 0]) * np.cos(h) + (GY - q[..., 1]) * np.sin(h)
         e = q[..., 5] + 2.6; return d, ok, q[..., 2] - np.clip(side, -e, e) * np.tan(q[..., 4]), e, i, along, q
     for r in RD[1:]:
-        d, ok, z, e, i, al, q = plane(r, r.p[:, 6] == 0); o = np.maximum(0, d - e - PAD)
+        d, ok, z, e, i, al, q = plane(r, r.p[:, 6] == 0); o = np.maximum(0, d - e - pad_of(r))
         dk_ = np.nonzero(r.p[:, 6] == 2)[0]; f = .58 if not len(dk_) else .58 + .9 * sm(60, 15, near_of(r.p[dk_], 120)[0])      # (steep beside a bridge's end: its wall holds the bank)
         lo_ = np.where(ok, np.maximum(lo_, z - .34 - f * o - .0007 * o * o), lo_); hi_ = np.where(ok, np.minimum(hi_, z - .30 + np.maximum(0, (steep if r.name not in SOFT else .5) * o + np.clip(o / 6, 0, 1) * 1.1 * rough)), hi_)
     F = np.minimum(np.maximum(F, lo_), hi_)
+    # the spur that the Nagbeli hairpins climb: one body of hill under all of them. Its ground is stretched like a skin between the legs of the road and the land 60 to 110 m beyond the bends
+    from scipy.sparse import coo_matrix; from scipy.sparse.linalg import spsolve
+    f_, u_, v_ = NAG['foot'], NAG['up'], np.array([NAG['up'][1], -NAG['up'][0]]); ga, gb = (GX - f_[0]) * u_[0] + (GY - f_[1]) * u_[1], (GX - f_[0]) * v_[0] + (GY - f_[1]) * v_[1]
+    skin = np.hypot(np.maximum(0, np.abs(gb) - 105), np.maximum(0, np.maximum(-ga, ga - 372))) < 88 + 22 * noise(120, 51)
+    for r in RD: d, ok, z, e, *_ = plane(r, r.p[:, 6] != 1, 60); skin &= ~(ok & (d < e + pad_of(r)))
+    ids = np.full(F.shape, -1); ids[skin] = np.arange(skin.sum()); J_, I_ = np.nonzero(skin); n_ = len(J_); rhs = np.zeros(n_); rr, cc, vv = [np.arange(n_)], [np.arange(n_)], [np.full(n_, 4.)]
+    for a_, b_ in ((1, 0), (-1, 0), (0, 1), (0, -1)): t = ids[J_ + a_, I_ + b_]; m = t >= 0; rr.append(np.arange(n_)[m]); cc.append(t[m]); vv.append(np.full(m.sum(), -1.)); rhs[~m] += F[J_ + a_, I_ + b_][~m]
+    T = spsolve(coo_matrix((np.concatenate(vv), (np.concatenate(rr), np.concatenate(cc)))).tocsc(), rhs); k = cv2.distanceTransform(skin.astype('u1'), cv2.DIST_L2, 5) * S; F[skin] = T + (sm(3, 30, k) * (2.0 * noise(74, 52) + .9 * noise(33, 53)))[skin]
     # what the new roads pile up never lies on the lap
     d, ok, z, e, *_ = plane(lap, lap.p[:, 6] == 0); lid = np.where(ok, z - .25 + .8 * np.maximum(0, d - e - PAD), 9e9); F = np.where(F > raised, np.maximum(raised, np.minimum(F, lid)), F); near_lap = ok & (d < e + PAD); F = np.where(near_lap, np.minimum(F, raised), F)
+    own = np.zeros(F.shape, bool)      # (nor does what they cut away undermine it: only where a new road itself lies is the lap's ground lower than it was)
+    for r in RD[1:]: d2, ok2, z2, e2, i2, al2, q2 = plane(r, r.p[:, 6] != 1, 40); own |= ok2 & (d2 < e2 + 3) & ~((i2 == 0) & (al2 < -1)) & ~((i2 == i2.max()) & (al2 > 1))
+    F = np.where(near_lap & ~own, np.maximum(F, np.minimum(raised, z - .30)), F)
     # under a bridge the ground stays clear of it; over a tunnel there is hill enough
     tun = np.zeros(F.shape, bool)
     for r in RD[1:]:
@@ -115,6 +133,9 @@ if __name__ == '__main__':
     dust = sm(9.5, 2.5, edge + 1.6 * n4); soil = np.maximum(soil, .85 * dust); gravel = np.maximum(gravel, .35 * dust * sm(-.3, .8, n2_)); grass = np.clip(1 - soil - gravel - rock, 0, 1); wet = sm(9, -3, dw + 3 * n2_) * .9
     # rice and mustard on the gentle ground: the plain by the river, the valley floors and the low slopes
     want = np.maximum(sm(-.75, .1, n3 + .3 * n1) * south, sm(.1 + .5 * north, .75 + .5 * north, n3 + .35 * n1)); field = want * sm(.30, .20, slope) * sm(14, 22, edge) * sm(12, 30, dw) * (1 - .85 * town) * sm(20, 32, np.minimum(near_of(RD[0].p, 60)[0], 60)); field = sm(.35, .6, field)
+    # the tea gardens stand on cleared ground (field), trodden earth on their paths and beside the road
+    import tea as TG; bj, bi = slice(int((TG.BOX[2] - Y0) / S), int((TG.BOX[3] - Y0) / S)), slice(int((TG.BOX[0] - X0) / S), int((TG.BOX[1] - X0) / S)); g_ = garden[bj, bi]; mt = TG.inside(GX[bj, bi], GY[bj, bi], g_, slope[bj, bi], NET, TG.wave(g_.shape, 5, 8)); inn = sm(-.5, 1.5, mt); field[bj, bi] = np.maximum(field[bj, bi] * (1 - g_), inn)
+    worn = sm(1.5, -.5, mt) * sm(.6, .75, g_) * sm(-9, -3, mt); soil[bj, bi] = np.maximum(soil[bj, bi], .9 * worn); grass = np.clip(1 - soil - gravel - rock, 0, 1)
     A2, B2 = cv2.imread(base + '/splat_a.png', -1)[::-1].astype('f4'), cv2.imread(base + '/splat_b.png', -1)[::-1].astype('f4'); of = dict(json.load(open(base + '/terrain.json'))['splat']); ox, oy = round((of['minX'] - X0) / 2), round((of['minY'] - Y0) / 2)
     q8 = lambda *c: np.stack([fine2(v) for v in c], -1) * 255; NA = q8(rock, soil, grass, gravel); NB = q8(np.clip(.5 + hollow * .12, 0, 1), wet, np.zeros(F.shape), 1 - field)      # (blue, green, red, alpha)
     wn = np.zeros((n2y, n2x), 'f4'); inn = fine2(out); wn[oy:oy + of['ny'], ox:ox + of['nx']] = 1; wn *= sm(60, 0, inn + 14 * fine2(n1)) * (1 - fine2(sm(26, 8, edge + 2 * n4)))
@@ -125,4 +146,4 @@ if __name__ == '__main__':
     for n_, M in (('a', NA), ('b', NB)): cv2.imwrite(f'{OUT}/splat_{n_}.png', np.round(M).clip(0, 255).astype('u1')[::-1], [cv2.IMWRITE_PNG_COMPRESSION, 9])
     meta['bounds'] = dict(minX=X0, maxX=X0 + (NX - 1) * S, minY=Y0, maxY=Y0 + (NY - 1) * S); meta['far'] = dict(file='height_far.bin', minX=X0, minY=Y0, step=4, nx=NX, ny=NY, low=float(np.floor(F.min() - BASE + 150)))
     meta['splat'].update(minX=X0, minY=Y0, step=2, nx=n2x, ny=n2y); json.dump(meta, open(OUT + '/terrain.json', 'w'), indent=1)
-    np.savez('/tmp/land.npz', F=Z, far=far, on=on); print({f: os.path.getsize(OUT + '/' + f) // 1000 for f in ('height_far.bin', 'height_near.f32', 'hills.png', 'splat_a.png', 'splat_b.png')}, 'kB')
+    np.savez('/tmp/land.npz', F=Z, far=far, on=on, garden=garden); print({f: os.path.getsize(OUT + '/' + f) // 1000 for f in ('height_far.bin', 'height_near.f32', 'hills.png', 'splat_a.png', 'splat_b.png')}, 'kB')

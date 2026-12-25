@@ -38,6 +38,7 @@ The wide land (Dec 25) keeps to it but for three: 2.2 million triangles and 510 
 One file says it all: `scenery.js` (FULL, LOW, LITE). Leaves in the light model only, flat trees from 48 m, no tree past 460 m, thin grass to 32 m, plain houses from 55 m, sun shadows to 75 m
 (past that the baked map of the valley's shade), one shadow reading in place of 28 (`litelight.js`), surfaces painted from two or three pictures in place of thirteen (`litepaint.js`), pictures
 at 512 (`small/`), no corner shading, no moving reflection in the paint, no birds and falling leaves, and the picture drawn straight on the screen without glow, motion blur and light shafts (`direct.js`).
+Farms and roadside houses end at 1,500 m, rails, poles and stones at 600 m; tea hedges stand to 62 m, and a painted cloth goes on from there.
 Its sun, sky, haze, clouds and colours are the same.
 
 **Never different:** the road, the walls, the ground under the car, the water it drives through, the physics, the sound, and every trunk and stone the car can hit. Those are drawn wherever the car can
