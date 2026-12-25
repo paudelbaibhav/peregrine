@@ -7,13 +7,16 @@
 import { BASE } from './trackmesh.js';
 import { WORLD } from './world.js';
 import { addRelief, unpackHills, HILLS_FILE } from './hills.js';
+import { unpackLand, landAt } from './landgrid.js';
 
 export function makeGround(meta, near, far, hills = null) {
   const N = meta.near, F = meta.far;
   const inGrid = (G, x, y) => x >= G.minX && x <= G.minX + (G.nx - 1) * G.step && y >= G.minY && y <= G.minY + (G.ny - 1) * G.step;
   // height and slope (dh/dx, dh/dy) on the triangle under (x, y)
+  const wide = F.low !== undefined;                                                     // (the wide land of landgrid.js: its cells are cut the way its triangles run)
   function tri(G, H, x, y) {
     const fx = Math.max(0, Math.min(G.nx - 1.000001, (x - G.minX) / G.step)), fy = Math.max(0, Math.min(G.ny - 1.000001, (y - G.minY) / G.step));
+    if (wide && G === F) return landAt(G, H, fx, fy);
     const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * G.nx + i;
     const a = H[k], b = H[k + 1], c = H[k + G.nx], d = H[k + G.nx + 1];
     if (u + v <= 1) return { h: a + u * (b - a) + v * (c - a), gx: (b - a) / G.step, gy: (c - a) / G.step };
@@ -38,9 +41,9 @@ export async function loadGroundNode(dir = new URL(WORLD.files.land, import.meta
   const fs = await import('node:fs');
   if (!fs.existsSync(dir + 'terrain.json')) return null;
   const meta = JSON.parse(fs.readFileSync(dir + 'terrain.json'));
-  const f32 = (f) => new Float32Array(fs.readFileSync(dir + f).buffer.slice(0));
+  const zlib = await import('node:zlib'), f32 = (f) => new Float32Array(fs.readFileSync(dir + f).buffer.slice(0));
   let relief = null;
-  if (hills && !base && fs.existsSync(dir + HILLS_FILE)) { const zlib = await import('node:zlib'), { readPNG } = await import('./pngread.js');
+  if (hills && !base && fs.existsSync(dir + HILLS_FILE)) { const { readPNG } = await import('./pngread.js');
     relief = unpackHills(await readPNG(new Uint8Array(fs.readFileSync(dir + HILLS_FILE)), async (b) => new Uint8Array(zlib.inflateSync(b))), meta.near); }
-  return makeGround(meta, f32(base && meta.near.base ? meta.near.base : meta.near.file), f32(meta.far.file), relief);
+  return makeGround(meta, f32(base && meta.near.base ? meta.near.base : meta.near.file), meta.far.low === undefined ? f32(meta.far.file) : unpackLand(new Uint8Array(zlib.inflateSync(fs.readFileSync(dir + meta.far.file))), meta.far.low).H, relief);
 }

@@ -17,6 +17,8 @@ import { hillMesh, HILLS_FILE } from './hills.js';
 import { openFile } from './engine/files.js';
 import { S as SCENE, PAINT_LITE } from './scenery.js';
 import { groundLite } from './litepaint.js';
+import { unpackLand, tileTriangles, plainer } from './landgrid.js';
+import { inflateBrowser } from './pngread.js';
 
 export const GROUNDS = ['grass', 'soil', 'rock', 'gravel', 'city', 'field', 'furrows', 'crag', 'dry'];   // field, furrows: step 7 (terraced farmland, splat B alpha)
 // Dec 22, the bare hills: crag = the rock that comes out of the slopes, dry = November's straw-coloured hill grass (both already
@@ -60,6 +62,27 @@ export function hillsMesh(N, near, H) {
   geo.setIndex(new THREE.BufferAttribute(new Uint32Array(m.idx), 1));
   geo.computeVertexNormals(); geo.computeBoundingSphere();
   return geo;
+}
+
+// The wide land round it (landgrid.js, Dec 25): squares of 512 m, each with its triangles in full and a plainer set for when it is far off; both have the same
+// points along their rims, so they always meet. skip(x, y): no land there (under the fine land; in a tunnel's mouth). Returns the meshes and step(x, y), which picks the set
+export const WIDE = { group: 2, far: 1100, plain: 1.1 };      // tiles of 64 points a side of a square; m from which the plainer set is drawn; how far that one may be off
+export function wideLand(F, L, material, { skip, cut = null, near = SCENE.land.wide || 1 } = {}) {
+  const { nx, ny, H, top } = L, g = WIDE.group * top, rim = (i, j) => i % g === 0 || j % g === 0, less = plainer(L, L.off, WIDE.plain, rim), full = SCENE.land.wideTol ? plainer(L, L.off, SCENE.land.wideTol, rim) : null, meshes = [];
+  const at = (i, j) => H[Math.max(0, Math.min(ny - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))], byte = (v) => Math.max(0, Math.min(255, Math.round(255 * v))), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const keep = (x, y) => !skip(F.minX + x * F.step, F.minY + y * F.step);
+  for (let gj = 0; gj < (ny - 1) / g; gj++) for (let gi = 0; gi < (nx - 1) / g; gi++) {
+    const sets = [[], []]; for (let b = 0; b < WIDE.group; b++) for (let a = 0; a < WIDE.group; a++) { const ti = gi * WIDE.group + a, tj = gj * WIDE.group + b; if (ti >= (nx - 1) / top || tj >= (ny - 1) / top) continue; tileTriangles(L, ti, tj, full ? (k) => full[k] : L.on, keep, sets[0]); tileTriangles(L, ti, tj, (k) => less[k], keep, sets[1]); }
+    if (!sets[0].length) continue; const id = new Map(), pos = [], nrm = [], hill = [];
+    const P = (k) => { let v = id.get(k); if (v !== undefined) return v; id.set(k, (v = pos.length / 3)); const i = k % nx, j = (k - i) / nx, gx = (at(i + 1, j) - at(i - 1, j)) / (2 * F.step), gy = (at(i, j + 1) - at(i, j - 1)) / (2 * F.step), q = 1 / Math.hypot(gx, gy, 1), slope = Math.hypot(gx, gy);
+      const bend = (at(i + 6, j) + at(i - 6, j) + at(i, j + 6) + at(i, j - 6)) / 4 - H[k];
+      pos.push(F.minX + i * F.step, H[k], -(F.minY + j * F.step)); nrm.push(gx * -q, q, gy * q); hill.push(byte(sm(0.95, 1.5, slope) * 0.8), byte(sm(0.8, 5, bend)), byte(sm(0.55, 0.85, slope) * 0.55), byte(sm(0.1, 0.26, slope))); return v; };
+    const idx = sets.map((s) => s.map(P)); if (cut) { const more = cut(gi, gj, { pos, nrm, hill, idx }); if (more) idx.splice(0, 2, ...more); }
+    const n = pos.length / 3, all = idx[0].concat(idx[1]), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nrm.map((v) => Math.round(v * 127))), 3, true)); geo.setAttribute('pgHill', new THREE.BufferAttribute(new Uint8Array(hill), 4, true));
+    geo.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(all) : new Uint16Array(all), 1)); geo.computeBoundingBox(); geo.computeBoundingSphere(); geo.setDrawRange(0, idx[0].length);
+    const m = new THREE.Mesh(geo, material); m.name = 'terrain-far'; m.receiveShadow = true; m.castShadow = SCENE.light.landShadow; m.userData.sets = [[0, idx[0].length], [idx[0].length, idx[1].length]]; m.userData.at = [F.minX + gi * g * F.step, F.minY + gj * g * F.step, g * F.step]; meshes.push(m);
+  }
+  return { meshes, step(x, y) { for (const m of meshes) { const [x0, y0, s] = m.userData.at, d = Math.hypot(Math.max(x0 - x, 0, x - x0 - s), Math.max(y0 - y, 0, y - y0 - s)), k = d > WIDE.far * near ? 1 : 0; if (m.userData.k !== k) { m.userData.k = k; m.geometry.setDrawRange(...m.userData.sets[k]); } } } };
 }
 
 // ---------------------------------------------------------------- the ground material
@@ -237,7 +260,8 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   let meta;
   try { const r = await fetch(dir + 'terrain.json'); if (!r.ok) return null; meta = await r.json(); } catch { return null; }
   const bin = async (f) => new Float32Array(await (await fetch(dir + f)).arrayBuffer());
-  const [near, far, hills] = await Promise.all([bin(meta.near.file), bin(meta.far.file), openFile(dir + HILLS_FILE, 'hills', meta.near).then((q) => q.value, () => null)]);
+  const wideRaw = meta.far.low === undefined ? null : async () => unpackLand(await inflateBrowser(new Uint8Array(await (await fetch(dir + meta.far.file)).arrayBuffer())), meta.far.low);
+  const [near, farIn, hills] = await Promise.all([bin(meta.near.file), wideRaw ? wideRaw() : bin(meta.far.file), openFile(dir + HILLS_FILE, 'hills', meta.near).then((q) => q.value, () => null)]);
   if (!hills) console.warn('terrain: no carved hills (terrain/hills.png)');
   const tl = new THREE.TextureLoader();
   const splat = (f) => tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = SCENE.pictures.sharp; return t; });
@@ -250,11 +274,13 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   const material = groundMaterial(meta, { splatA, splatB, ...tex });
   const N = meta.near;
   const inside = (x, y) => x > N.minX + 20 && x < N.minX + (N.nx - 1) * N.step - 20 && y > N.minY + 20 && y < N.minY + (N.ny - 1) * N.step - 20;
-  if (still) { const ground = makeGround(meta, near, far, hills); return { meta, meshes: [still.use('terrain', { material }), still.use('terrain-far', { material })], material, heightAt: ground.height, ground, hills }; }
-  const meshes = [new THREE.Mesh(hills ? hillsMesh(meta.near, near, hills) : gridMesh(meta.near, near), material), new THREE.Mesh(gridMesh(meta.far, far, inside), material)];
-  meshes[0].name = 'terrain'; meshes[1].name = 'terrain-far';
+  const far = wideRaw ? farIn.H : farIn, F = meta.far, inNear = (x, y) => x > N.minX && x < N.minX + (N.nx - 1) * N.step && y > N.minY && y < N.minY + (N.ny - 1) * N.step;
+  const wide = wideRaw ? wideLand(F, farIn, material, { skip: inNear }) : null;
+  if (still) { const ground = makeGround(meta, near, far, hills); return { meta, wide, meshes: [still.use('terrain', { material }), ...(wide ? wide.meshes : [still.use('terrain-far', { material })])], material, heightAt: ground.height, ground, hills }; }
+  const meshes = [new THREE.Mesh(hills ? hillsMesh(meta.near, near, hills) : gridMesh(meta.near, near), material), ...(wide ? wide.meshes : [new THREE.Mesh(gridMesh(meta.far, far, inside), material)])];
+  meshes[0].name = 'terrain'; if (!wide) meshes[1].name = 'terrain-far';
   for (const m of meshes) { m.receiveShadow = true; m.castShadow = SCENE.light.landShadow; }      // (Lite: the far sun map has the hills' shade; worldlight.js)
   // (Dec 22) one ground for everyone: what stands on the land is set on the same triangles as the land is drawn with
   const ground = makeGround(meta, near, far, hills);
-  return { meta, meshes, material, heightAt: ground.height, ground, hills };
+  return { meta, wide, meshes, material, heightAt: ground.height, ground, hills };
 }

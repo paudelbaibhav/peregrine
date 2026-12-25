@@ -1,0 +1,127 @@
+"""The land of the one big world: a point every 4 m over 4.9 x 4.4 km, the roads cut and banked into it, rivers dug, hills worn by water.
+   node tools/world/loop.mjs /tmp/loop.json && python3 tools/world/make_net.py && node tools/world/roadpts.mjs /tmp/net.json && python3 tools/world/make_land.py
+Inside the first world's fine land (terrain.json "near") the land stays what it was, except where a new road runs. base/ holds that land as it came.
+Writes terrain/height_near.f32, height_far.bin (rtin.py), hills.png, splat_a.png, splat_b.png, terrain.json; and /tmp/land.npz for looking at."""
+import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np, cv2
+from plan import *
+from plan import _N, _F
+OUT = os.path.join(REPO, 'terrain'); BASE = 1300.
+S = 4.0; IX, IY = 359, 483; X0 = _N['minX'] - IX * S; Y0 = _N['minY'] - IY * S; NX, NY = 64 * 19 + 1, 64 * 17 + 1
+xs = X0 + np.arange(NX) * S; ys = Y0 + np.arange(NY) * S; GX, GY = np.meshgrid(xs, ys); P2 = np.c_[GX.ravel(), GY.ravel()]
+sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+def up(q, k):   # a coarse picture of every k-th point (rows from the south), back on the 4 m grid
+    return map_coordinates(q, [np.arange(NY)[:, None] / k * np.ones(NX), np.arange(NX) / k * np.ones((NY, 1))], order=3, mode='nearest')
+def coarse(k): a, b = np.meshgrid(X0 + np.arange((NX - 1) // k + 2) * S * k, Y0 + np.arange((NY - 1) // k + 2) * S * k); return a, b
+def near_of(v, reach=1e9): d, i = cKDTree(v[:, :2]).query(P2, distance_upper_bound=reach, workers=-1); return d.reshape(GX.shape), i.reshape(GX.shape)
+def noise(wave, seed):   # about -1..1, hills `wave` metres from one to the next
+    k = max(1, int(wave / S / 8)); n = gaussian_filter(np.random.default_rng(seed).normal(size=((NY - 1) // k + 2, (NX - 1) // k + 2)), wave / S / k / 5.0, mode='reflect'); return up(n / n.std(), k)
+
+NET = json.load(open('/tmp/net.json'))
+class Rd: pass
+RD = []
+for r in NET: q = Rd(); q.name = r['name']; q.kind = r['kind']; q.p = np.array(r['p'], float); RD.append(q)
+lap = RD[0]
+SOFT = ('Purba road',)      # (a road that comes up a side valley, not through a cutting)
+TOP = 8.6      # m: the top of the tunnel's concrete over the road (net.js TUNNEL.rise and its wall)
+if __name__ == '__main__':
+    # ---------------------------------------------------------------- the ground as it would lie with no road on it
+    a, b = coarse(5); F = gaussian_filter(up(B(np.c_[a.ravel(), b.ravel()]).reshape(a.shape), 5), 10)
+    allp = np.vstack([r.xy for r in ROADS]); later = np.vstack([r.xy for r in ROADS[1:]]); dr, _ = near_of(later); do, _ = near_of(TODAY)
+    dk, ki = near_of(KAR)
+    # how high the hills stand, by the kind of land: the south by the river is a plain, the city lies on a table, the west and north are the middle hills
+    warp = 70 * noise(520, 3) + 35 * noise(210, 6); south = sm(-640, -840, GY + warp) * sm(-1990, -1880, GY + warp); dt = np.hypot(np.maximum(0, np.abs(GX + 800) - 420), np.maximum(0, np.abs(GY + 440) - 260)); town = sm(330, 60, dt + 1.3 * warp)
+    west = sm(-250, -800, GX) * sm(-150, 250, GY); north = sm(1000, 1500, GY + 2.2 * warp); east = sm(1050, 1700, GX) * (1 - south)
+    amp = np.maximum.reduce([np.full(F.shape, 34.), 88 * west, 60 * north * (1 - .5 * np.exp(-((GX - 680) / 800) ** 4)), 84 * east, 46 * sm(-1900, -2000, GY + warp), 60 * sm(-1500, -1750, GX) * (1 - south)]) * (1 - south) * (1 - .95 * town) + 4 * south
+    # their shape: raised slowly and cut down by water at the same time (wear.py), on an 8 m grid that reaches 800 m past the land; water leaves by the rivers and the plain
+    from wear import hills, fill
+    q = lambda v: v[::2, ::2]; base = (q(south) > .55) | (q(town) > .6) | (q(dk) < 90)
+    for L in (GO, UP, KHOLA, np.array(LOOP['stream'])[:, 1:3]): dd = cKDTree(L[:, :2]).query(np.c_[q(GX).ravel(), q(GY).ravel()], workers=-1)[0].reshape(base.shape); base |= dd < 10
+    pad = 100; u = np.pad(q(amp) / 88 * (1 + .35 * q(noise(600, 1))), pad, mode='edge'); bp = np.pad(base, pad); bp[0, :] = bp[-1, :] = bp[:, 0] = bp[:, -1] = True
+    E, A = hills(u, bp, 2 * S, K=.075); E = fill(E, bp); E = up(E[pad:-pad, pad:-pad], 2); 
+    on = np.zeros(F.shape); ii = np.vstack([r.xy[::2] if not hasattr(r, 'tun') else r.xy[~r.tun][::2] for r in ROADS]); on[np.round((ii[:, 1] - Y0) / S).astype(int), np.round((ii[:, 0] - X0) / S).astype(int)] = 1      # (measured from how high the shape is where the roads go through it: so valleys and spurs run on across a road)
+    big = E - sum(k * gaussian_filter(E * on, g / S) for g, k in ((60, 1), (180, 1), (600, 1))) / (sum(gaussian_filter(on, g / S) for g in (60, 180, 600)) + 1e-9)
+    lo = 14 / np.maximum(amp, 14); env = gaussian_filter(lo + (1 - lo) * sm(10, 260, np.minimum(dr, do + 60)), 9); F = F + env * big
+    rim = np.minimum.reduce([GX - xs[0], xs[-1] - GX, GY - ys[0], ys[-1] - GY]); F += sm(420, 10, rim) * 38 * sm(170, 520, dk) * sm(40, 240, dr)
+    # ---------------------------------------------------------------- the first world's own land, and round it a belt where one turns into the other
+    O = old(GX.ravel(), GY.ravel()).reshape(GX.shape); nx, ny = _N['nx'], _N['ny']; JN, IN = slice(IY, IY + ny), slice(IX, IX + nx)
+    out = np.hypot(np.maximum(0, np.maximum(xs[IX] - GX, GX - xs[IX + nx - 1])), np.maximum(0, np.maximum(ys[IY] - GY, GY - ys[IY + ny - 1])))
+    db, _ = near_of(np.vstack([r.p for r in RD[1:]])); w = sm(330, 0, out) * (1 - sm(230, 30, db) * sm(0, 90, out)); F = F * (1 - w) + O * w; F[JN, IN] = HN; orig = F.copy()
+    # ---------------------------------------------------------------- the rivers: bed and banks
+    gully = np.clip(1.05 + .34 * noise(110, 31) + .20 * noise(44, 32), .82, 1.9)
+    def dig(F, L, z, half, deep, flat, wall, reach=420):
+        """L: the river's line, z its water level, half its half width, deep: metres in the middle, flat: metres of beach, wall: how steep the bank is behind it"""
+        n = len(L); z = np.broadcast_to(np.asarray(z, float), n); half = np.broadcast_to(np.asarray(half, float), n); d, i = near_of(L, reach); ok = np.isfinite(d); d = np.minimum(d, reach); i = np.minimum(i, n - 1); h, lv = half[i], z[i]
+        bed = lv - deep * np.clip(1 - (d / h) ** 2, 0, 1); bank = lv + .16 * np.maximum(0, d - h) ** .8 + wall * np.maximum(0, d - h - flat) * gully + .5 * np.clip((d - h) / 3, 0, 1)
+        T = np.where(d < h, bed, bank); lift = lv - .8 - (d - h) * .25; return np.where(ok, np.maximum(np.minimum(F, T), np.where(d < h + 22, np.where(d < h, bed, np.minimum(T, lift)), -9e9)), F)
+    F = dig(F, KAR, KW, 66 + 9 * np.sin(np.arange(900) / 41.), 3.2, 46, .3, 1100); F = dig(F, GO, GOz, 8, 1.6, 16, 1.5); F = dig(F, UP, UPz, 5, 1, 6, .6)
+    def fade(F, F1, q, a, b): k = sm(a, b, np.hypot(GX - q[0], GY - q[1])); return F * (1 - k) + F1 * k
+    F = fade(F, dig(F, KHOLA, KHOLAz, KHOLAw, 1.1, 5, .8), KHOLA[0], 5, 60)
+    # ---------------------------------------------------------------- the roads: cut into the hill on one side, banked up on the other
+    rough = noise(46, 21); steep = 1.02 + .30 * noise(120, 22); lo_, hi_ = np.full(F.shape, -9e9), np.full(F.shape, 9e9); raised = F.copy()
+    PAD = 4.6
+    def plane(r, m, reach=260):
+        p = r.p[m]; d, i = near_of(p, reach); ok = np.isfinite(d); i = np.minimum(i, len(p) - 1); q = p[i]; h = q[..., 3]; side = -(GX - q[..., 0]) * np.sin(h) + (GY - q[..., 1]) * np.cos(h); along = (GX - q[..., 0]) * np.cos(h) + (GY - q[..., 1]) * np.sin(h)
+        e = q[..., 5] + 2.6; return d, ok, q[..., 2] - np.clip(side, -e, e) * np.tan(q[..., 4]), e, i, along, q
+    for r in RD[1:]:
+        d, ok, z, e, i, al, q = plane(r, r.p[:, 6] == 0); o = np.maximum(0, d - e - PAD)
+        dk_ = np.nonzero(r.p[:, 6] == 2)[0]; f = .58 if not len(dk_) else .58 + .9 * sm(60, 15, near_of(r.p[dk_], 120)[0])      # (steep beside a bridge's end: its wall holds the bank)
+        lo_ = np.where(ok, np.maximum(lo_, z - .34 - f * o - .0007 * o * o), lo_); hi_ = np.where(ok, np.minimum(hi_, z - .30 + np.maximum(0, (steep if r.name not in SOFT else .5) * o + np.clip(o / 6, 0, 1) * 1.1 * rough)), hi_)
+    F = np.minimum(np.maximum(F, lo_), hi_)
+    # what the new roads pile up never lies on the lap
+    d, ok, z, e, *_ = plane(lap, lap.p[:, 6] == 0); lid = np.where(ok, z - .25 + .8 * np.maximum(0, d - e - PAD), 9e9); F = np.where(F > raised, np.maximum(raised, np.minimum(F, lid)), F); near_lap = ok & (d < e + PAD); F = np.where(near_lap, np.minimum(F, raised), F)
+    # under a bridge the ground stays clear of it; over a tunnel there is hill enough
+    tun = np.zeros(F.shape, bool)
+    for r in RD[1:]:
+        if (r.p[:, 6] == 2).any(): d, ok, z, e, i, al, q = plane(r, r.p[:, 6] == 2, 40); F = np.where(ok & (d < e + 1.5), np.minimum(F, z - 2.4), F)
+        T = np.nonzero(r.p[:, 6] == 1)[0]
+        if len(T): d, ok, z, e, i, al, q = plane(r, T, 60); s_ = np.minimum(i, len(T) - 1 - i) * 1.0; m = ok & (d < 15) & (s_ > 0); F = np.where(m, np.maximum(F, z + (TOP + 2.2) * sm(3, 15, s_) * sm(15, 11, d)), F); print('hill over the tunnel, m above the road at its middle:', np.round((F - z)[m & (d < 3)][::60], 0))
+
+    np.savez('/tmp/land0.npz', F=F, orig=orig,  E=E, big=big, amp=amp, dr=dr, do=do, dk=dk, south=south, town=town, west=west, north=north, east=east)
+    for r in RD[1:]:
+        q = r.p[(r.p[:, 6] == 0)][::10]; j, i = np.round((q[:, 1] - Y0) / S).astype(int), np.round((q[:, 0] - X0) / S).astype(int); g = raised[j, i] - q[:, 2]; np.save('/tmp/g_%s.npy' % r.name.split()[0], np.c_[q[:, :3], raised[j, i]]); print(f'{r.name}: ground before the road, m over it: {np.percentile(g, [0, 5, 25, 50, 75, 95, 100]).round(1)}')
+    # ================================================================ into the game's files
+    import rtin, zlib, shutil
+    base = os.path.join(HERE, 'base'); meta = json.load(open(base + '/terrain.json'))
+
+    # ---- the wide land's triangles: fine beside the roads, plainer further off
+    da, _ = near_of(np.vstack([r.p for r in RD]), 1200); da = np.minimum(da, 1200); tol = np.interp(da, [0, 14, 30, 90, 260, 700], [.04, .05, .08, .17, .38, .75])
+    seam = np.zeros(F.shape, bool); seam[IY - 1:IY + ny + 1, IX - 1:IX + nx + 1] = True; seam[IY + 2:IY + ny - 2, IX + 2:IX + nx - 2] = False      # (point by point where it meets the fine land)
+    under = np.zeros(F.shape, bool); under[IY + 2:IY + ny - 2, IX + 2:IX + nx - 2] = True
+    on = rtin.simplify(F - BASE, tol, seam, under); data, G = rtin.pack(F - BASE, on, float(np.floor(F.min() - BASE + 150))); open(OUT + '/height_far.bin', 'wb').write(data)
+    far = G + BASE; print(f'wide land: {on.sum()} points of {on.size}, about {2 * (on & ~under).sum() / 1e3:.0f}k triangles, {len(data) / 1e3:.0f} kB; off by {np.abs(far - F)[~under].max():.2f} m at the most')
+    near = F[JN, IN].copy(); q = far[JN, IN]
+    for sl in ((0, slice(None)), (-1, slice(None)), (slice(None), 0), (slice(None), -1)): near[sl] = q[sl]      # (one and the same points along the seam)
+    (near - BASE).astype('<f4').tofile(OUT + '/height_near.f32')
+    # ---- the hills' relief, a point a metre: gone where the ground was moved, running out beside it
+    im = cv2.imread(base + '/hills.png', -1)[::-1].astype(int); m = (im[..., 2] * 256 + im[..., 1] - 32768) / 100.; mv = (np.abs(near - HN) > .012).astype('f4')
+    d, ok, z, e, *_ = plane(lap, lap.p[:, 6] < 9, 1); pad = np.zeros(F.shape, bool)
+    for r in RD[1:]: d, ok, z, e, *_ = plane(r, r.p[:, 6] != 1, 60); pad |= ok & (d < e + PAD + 4)
+    mv = np.maximum(mv, pad[JN, IN]); K = 4; hy, hx = m.shape; g1 = map_coordinates(mv, [np.arange(hy)[:, None] / K * np.ones(hx), np.arange(hx) / K * np.ones((hy, 1))], order=1); gone = g1 > .01
+    dist = cv2.distanceTransform((~gone).astype('u1'), cv2.DIST_L2, 5); k = sm(0, 16, dist); m2 = m * k; px = np.round(m2 * 100).astype(int) + 32768; im[..., 2] = px >> 8; im[..., 1] = px & 255
+    low = im[..., 0] & 7; cyy, cxx = np.meshgrid(np.arange(ny - 1) * K, np.arange(nx - 1) * K, indexing='ij')
+    A_ = (np.abs(m2) > .004); I_ = np.cumsum(np.cumsum(np.pad(A_, ((1, 0), (1, 0))).astype(int), 0), 1); cnt = I_[cyy + K + 1, cxx + K + 1] - I_[cyy, cxx + K + 1] - I_[cyy + K + 1, cxx] + I_[cyy, cxx]
+    T_ = gone; J_ = np.cumsum(np.cumsum(np.pad(T_, ((1, 0), (1, 0))).astype(int), 0), 1); hit = J_[cyy + K + 1, cxx + K + 1] - J_[cyy, cxx + K + 1] - J_[cyy + K + 1, cxx] + J_[cyy, cxx]
+    fine = low[cyy, cxx]; fine = np.where((hit > 0) & (cnt == 0), 0, fine); low[cyy, cxx] = fine; im[..., 0] = (np.where(k < .5, 0, im[..., 0] & 0xf8)) | low; im[..., 3] = np.where(k < .5, 255, im[..., 3]); cv2.imwrite(OUT + '/hills.png', im[::-1].astype('u1'), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    # ---- the ground maps, a point every 2 m
+    s2 = 2; n2x, n2y = (NX - 1) * 2 + 1, (NY - 1) * 2 + 1; fine2 = lambda q: cv2.resize(q.astype('f4'), (n2x + 1, n2y + 1), interpolation=cv2.INTER_LINEAR)[:n2y, :n2x] if False else map_coordinates(q.astype('f4'), [np.arange(n2y)[:, None] / 2 * np.ones(n2x), np.arange(n2x) / 2 * np.ones((n2y, 1))], order=1)
+    Z = np.where(under, F, far); Z[JN, IN] = near; gy, gx = np.gradient(gaussian_filter(Z, 1.), S); slope = np.hypot(gx, gy); hollow = gaussian_filter(Z, 4) - Z
+    n1, n2_, n3, n4 = noise(90, 41), noise(34, 42), noise(260, 43), noise(17, 44); dn, _ = near_of(np.vstack([r.p for r in RD[1:] ]), 60); hw = 8.6; dn = np.minimum(dn, 60)
+    dw = np.full(F.shape, 400.); hwat = np.zeros(F.shape)
+    for L, h in ((KAR, 70), (GO, 8), (UP, 5), (KHOLA, 6)): d, _ = near_of(L, 400); dw = np.minimum(dw, np.minimum(d, 400) - h)
+    edge = np.full(F.shape, 60.)
+    for r in RD[1:]: d, ok, z, e, i, al, q = plane(r, r.p[:, 6] != 1, 60); edge = np.where(ok, np.minimum(edge, d - e + 2.6), edge)      # m past the paving
+    soil = np.clip(.10 + .22 * sm(-.2, 1.1, n1 + .5 * n2_) + .55 * sm(.22, .5, slope), 0, 1); gravel = sm(16, 2, dw + 8 * n1) * sm(.5, .3, slope); rock = .5 * sm(.55, .8, slope)
+    dust = sm(9.5, 2.5, edge + 1.6 * n4); soil = np.maximum(soil, .85 * dust); gravel = np.maximum(gravel, .35 * dust * sm(-.3, .8, n2_)); grass = np.clip(1 - soil - gravel - rock, 0, 1); wet = sm(9, -3, dw + 3 * n2_) * .9
+    # rice and mustard on the gentle ground: the plain by the river, the valley floors and the low slopes
+    want = np.maximum(sm(-.75, .1, n3 + .3 * n1) * south, sm(.1 + .5 * north, .75 + .5 * north, n3 + .35 * n1)); field = want * sm(.30, .20, slope) * sm(14, 22, edge) * sm(12, 30, dw) * (1 - .85 * town); field = sm(.35, .6, field)
+    A2, B2 = cv2.imread(base + '/splat_a.png', -1)[::-1].astype('f4'), cv2.imread(base + '/splat_b.png', -1)[::-1].astype('f4'); of = dict(json.load(open(base + '/terrain.json'))['splat']); ox, oy = round((of['minX'] - X0) / 2), round((of['minY'] - Y0) / 2)
+    q8 = lambda *c: np.stack([fine2(v) for v in c], -1) * 255; NA = q8(rock, soil, grass, gravel); NB = q8(np.clip(.5 + hollow * .12, 0, 1), wet, np.zeros(F.shape), 1 - field)      # (blue, green, red, alpha)
+    wn = np.zeros((n2y, n2x), 'f4'); inn = fine2(out); wn[oy:oy + of['ny'], ox:ox + of['nx']] = 1; wn *= sm(60, 0, inn + 14 * fine2(n1)) * (1 - fine2(sm(26, 8, edge + 2 * n4)))
+    wn *= 1 - cv2.GaussianBlur(fine2(np.clip(np.abs(F - orig) * 2, 0, 1) * (out < 1) * 1.), (0, 0), 1.2)      # (new ground where it was dug or piled up)
+    OA, OB = np.zeros_like(NA), np.zeros_like(NB); OA[oy:oy + of['ny'], ox:ox + of['nx']] = A2; OB[oy:oy + of['ny'], ox:ox + of['nx']] = B2; wn = wn[..., None]; NA = NA * (1 - wn) + OA * wn; NB = NB * (1 - wn) + OB * wn
+
+    for n_, M in (('a', NA), ('b', NB)): cv2.imwrite(f'{OUT}/splat_{n_}.png', np.round(M).clip(0, 255).astype('u1')[::-1], [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    meta['bounds'] = dict(minX=X0, maxX=X0 + (NX - 1) * S, minY=Y0, maxY=Y0 + (NY - 1) * S); meta['far'] = dict(file='height_far.bin', minX=X0, minY=Y0, step=4, nx=NX, ny=NY, low=float(np.floor(F.min() - BASE + 150)))
+    meta['splat'].update(minX=X0, minY=Y0, step=2, nx=n2x, ny=n2y); json.dump(meta, open(OUT + '/terrain.json', 'w'), indent=1)
+    np.savez('/tmp/land.npz', F=Z, far=far, on=on); print({f: os.path.getsize(OUT + '/' + f) // 1000 for f in ('height_far.bin', 'height_near.f32', 'hills.png', 'splat_a.png', 'splat_b.png')}, 'kB')

@@ -9,6 +9,7 @@ import { WORLD } from './world.js';
 import { BOUNDARY_H } from './edges.js';
 import { isRockWall } from './rockwall.js';
 import { homePaving } from './homestead.js';
+import { SHOULDER, TUNNEL, DECK } from './net.js';
 // the wall line on one side (+1 left): where the city's house fronts stand, past their front yards (track.js YARDS)
 const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
@@ -173,7 +174,43 @@ export function roadPlan(track, heightAt, houses = null) {
   // (Dec 21, his call: the bridge is gone, the car drives through the river: nothing stands at the barrier line across
   // the water, so no straight border runs along it)
   if (track.river) for (let rel = -FORD_OPEN.half - 1; rel <= FORD_OPEN.half + 1; rel++) { const i = (track.river.i + rel + n) % n; left[i] = right[i] = 'bridge'; }
+  // (Dec 25) where another road leaves the lap nothing stands at the edge
+  for (let i = 0; i < n; i++) { if (P[i].openL) left[i] = 'none'; if (P[i].openR) right[i] = 'none'; }
   return { w, left, right, leftWas: L, rightWas: R };
+}
+
+// ---------------------------------------------------------------- the roads past the lap (net.js), in the same mesh and the same paint
+// is the shoulder of road point q, on one side, under another road's paving?
+const covered = (net, q, side, own = null) => { const d = side * (q.width / 2 + 1.4), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d; return (own ? gapTo(net, own, x, y) : net.roadGap(x, y)) <= 0 && true; };
+const gapTo = (net, own, x, y) => { let g = Infinity; for (const c of own.crossings || []) { const l = net.near(c.by, x, y); g = Math.min(g, l); } return g; };
+export const NET_S = -20000;      // m: where these roads' own metres begin in the paint (roadmat.js knows the lap's crossing and puddles by its metres)
+// which kind of paint: ROAD_KIND.mark, and in the part behind the point how much of the markings is there (they stop before a junction)
+const codeOf = (K, p) => K.mark + 0.9 * Math.max(0, Math.min(1, p.mark));
+export function netRows(R) {      // the points of a road that get a row across: every one near a junction, else every third or fourth
+  const n = R.points.length, out = [], busy = new Uint8Array(n); const mark = (i, r) => { for (let k = -r; k <= r; k++) { const j = R.closed ? (i + k + n) % n : i + k; if (j >= 0 && j < n) busy[j] = 1; } };
+  for (const c of R.crossings || []) mark(c.i, 34); for (const m of R.mouths) mark(m.i, 22); for (let i = 1; i < n; i++) if (R.points[i].tunnel !== R.points[i - 1].tunnel || R.points[i].deck !== R.points[i - 1].deck) mark(i, 2);
+  for (let i = 0; i < n;) { out.push(i); let step = Math.abs(R.points[i].k) > 1 / 220 ? 3 : 4; for (let k = 0; k <= step; k++) if (busy[Math.min(n - 1, i + k)]) { step = Math.max(1, k); break; } i += step; }
+  if (R.closed) out.push(n); else if (out[out.length - 1] !== n - 1) out.push(n - 1); return out;
+}
+function netSurface(track, S, land) {
+  const { pos, uv, road, surf, tan, idx } = S, W = { asphalt: [1, 0, 0, 0], brick: [0, 1, 0, 0], slabs: [0, 0, 1, 0], gravel: [0, 0, 0, 1], sand: [0, 0, 0, 1], dirt: [0, 0, 0, 1] };
+  for (const R of track.net.roads) {
+    const P = R.points, n = P.length, K = R.K, med = K.median, rows = []; let hint = {};
+    for (const i of netRows(R)) {
+      const q = P[i % n], s = NET_S + (i < n ? q.s : R.length), hw = q.width / 2, out = q.tunnel ? TUNNEL.wall : q.deck ? hw + DECK.wall : hw + SHOULDER, firm = q.tunnel || q.deck;
+      const half = med ? [out, hw + 1.3, hw + 0.6, hw, hw - 0.5, hw * 0.55, 1.25, med.half, med.half - med.ramp] : [out, hw + 1.3, hw + 0.6, hw, hw - 0.5, hw / 2], cols = [...half, 0, ...half.slice().reverse().map((d) => -d)];
+      const nx = -Math.sin(q.heading), ny = Math.cos(q.heading), tx = Math.cos(q.heading), ty = Math.sin(q.heading), r = [], tb = Math.tan(q.bank), in0 = hw + 0.6, hoL = land && !firm ? land(q.x + nx * out, q.y + ny * out) : 0, hoR = land && !firm ? land(q.x - nx * out, q.y - ny * out) : 0;
+      const m = R.mouths.find((m) => (m.end ? n - 1 - i : i) < m.clear + 26);
+      for (let d of cols) {
+        const ad = Math.abs(d), sg = Math.sign(d); if (firm && ad > hw && ad < out) d = sg * Math.min(ad, (hw + out) / 2);
+        let h = q.h - d * tb; if (med && ad < med.half) h += track.net.strip(q, ad < 0.01 ? 0 : med.half - med.ramp); if (ad > hw + 0.01 && !firm && land) h = ad <= in0 + 0.001 ? h - 0.02 : (q.h - sg * in0 * tb - 0.02) + ((sg > 0 ? hoL : hoR) - (q.h - sg * in0 * tb - 0.02)) * (ad - in0) / (out - in0);
+        const x = q.x + nx * d, y = q.y + ny * d; if (m) { const g = track.net.near(m.to, x, y); if (g < 0) h -= Math.min(0.06, 0.012 - g * 0.06); }      // (in the mouth: just under the bigger road's paving)
+        pos.push(x, h - BASE, -y); uv.push(d, s); road.push(hw, firm ? out : 1e4, 0, codeOf(K, q)); surf.push(...(W[q.surface] || W.asphalt)); tan.push(tx, 0, -ty); r.push(pos.length / 3 - 1);
+      }
+      rows.push({ r, q, L: q.width && (R.crossings || []).length ? covered(track.net, q, 1, R) : false, R: (R.crossings || []).length ? covered(track.net, q, -1, R) : false });
+    }
+    for (let k = 0; k + 1 < rows.length; k++) { const A = rows[k], B = rows[k + 1], a = A.r, b = B.r, c1 = a.length - 1; for (let c = 0; c < c1; c++) { if (c < 3 && A.L && B.L) continue; if (c > c1 - 4 && A.R && B.R) continue; idx.push(a[c], a[c + 1], b[c], a[c + 1], b[c + 1], b[c]); } }
+  }
 }
 
 // ---------------------------------------------------------------- the road and its shoulders, as one painted ribbon
@@ -209,13 +246,16 @@ export function buildRoadSurface(track, plan, heightAt = null) {
     const a = rows[k], b = rows[k + 1];
     // (no shoulder where the home's drive begins: its own paving lies there)
     const u = track.home ? track.home.toLocal(P[k].x, P[k].y) : null, mouth = u && Math.abs(u[1]) < 1 && Math.abs(u[0]) < 4 ? track.home.side : 0;
-    for (let c = 0; c < a.length - 1; c++) if (!(mouth > 0 && c < 3) && !(mouth < 0 && c > 8)) idx.push(a[c], a[c + 1], b[c], a[c + 1], b[c + 1], b[c]);   // facing up
+    // (nor where another road runs in: its paving lies there)
+    const qa = P[k], qb = P[(k + 1) % n], inL = track.net && qa.openL && qb.openL && covered(track.net, qa, 1) && covered(track.net, qb, 1), inR = track.net && qa.openR && qb.openR && covered(track.net, qa, -1) && covered(track.net, qb, -1);
+    for (let c = 0; c < a.length - 1; c++) if (!((mouth > 0 || inL) && c < 3) && !((mouth < 0 || inR) && c > 8)) idx.push(a[c], a[c + 1], b[c], a[c + 1], b[c + 1], b[c]);   // facing up
   }
   // the home's drive and yard (homestead.js): brick, in this same mesh. road.x: no edge, no line and no kerb is near
   if (track.home) { const h = track.home, along = [h.axes.ux * h.side, 0, -h.axes.uy * h.side], S = { brick: [0, 1, 0, 0], slab: [0, 0, 1, 0] };
     for (const q of homePaving(h)) { const b0 = pos.length / 3;
       for (const p of q.pts) { const [x, y] = h.toWorld(p.u, p.v), low = q.side ? h.heightAt(p.u, p.v) - p.h : 0; pos.push(x, p.h - BASE, -y); uv.push(h.side * (p.v + low), h.s + h.side * p.u); road.push(1000, 1e4, 0, 0); surf.push(...S[q.kind]); tan.push(...along); }
       idx.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3); } }
+  if (track.net) netSurface(track, { pos, uv, road, surf, tan, idx }, land);
   return { pos, uv, road, surf, tan, idx, cols: rows[0].length };      // (cols: points across; the lap's rows come first, then the home's paving)
 }
 

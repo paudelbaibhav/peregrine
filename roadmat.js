@@ -15,7 +15,7 @@ import { made } from './engine/made.js';
 import { WORLD } from './world.js';
 import { loadEdgeTextures, kitUniforms, EK_GLSL } from './edgekitmat.js';
 import { S as SCENE, PAINT_LITE } from './scenery.js';
-import { roadLite, NOISE } from './litepaint.js';
+import { roadLite, NOISE, NET_PAINT } from './litepaint.js';
 import { ROAD_TEX, VARIANT_OF, TEX_EXT, TILE, EDGE_KINDS, POST, BANNER, FORD_OPEN, roadPlan, buildRoadSurface, buildEdges } from './road.js';
 
 async function loadPixels(url, size) {
@@ -170,11 +170,12 @@ ${COMMON}${SHELF_READ}`)
   alb *= 1.0 - 0.08 * wheel; rough -= 0.06 * wheel;
   alb *= 1.0 - 0.05 * smoothstep(0.5, 0.0, lanes) * w.x * onRoad * rdLook.z * patchy;
   float wear = 0.75 + 0.25 * pgNoise(vec2(d * 3.0, s * 0.7));          // paint worn in patches
+  float kindR = floor(vRdRoad.w + 0.02), markR = clamp((vRdRoad.w - kindR) / 0.9, 0.0, 1.0);      // the roads past the lap (net.js ROAD_KIND.mark): 0 the lap, 1 the highway, 2 a main road, 3 a lane
   float edgeL = pgBand(ad, hw - 0.30, 0.15);
   float dash = pgBand(d, 0.0, 0.15) * smoothstep(0.40, 0.38, fract(s / 8.0)) * smoothstep(0.0, 0.02, fract(s / 8.0));   // 3 m dash, 5 m gap
   float paint = clamp(edgeL + dash, 0.0, 1.0) * w.x * wear;
   vec3 yellow = vec3(0.62, 0.38, 0.03) * rdLook.y;
-  alb = mix(alb, yellow, paint); rough = mix(rough, 0.62, paint); nt.xy *= 1.0 - paint * 0.8;
+  ${NET_PAINT}  alb = mix(alb, yellow, paint); rough = mix(rough, 0.62, paint); nt.xy *= 1.0 - paint * 0.8;
   // gravel: two flattened ruts, darker and smoother
   float rut = (pgBand(d, 0.8, 0.7) + pgBand(d, -0.8, 0.7)) * w.w * onRoad;   // where ride.js has them
   alb *= 1.0 - 0.14 * rut; nt.xy *= 1.0 - 0.6 * rut;
@@ -221,7 +222,7 @@ ${COMMON}${SHELF_READ}`)
     normal = normalize(T * rdN.x + B * rdN.y + normal * rdN.z);
   }`);
   };
-  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-road-lite' : 'peregrine-road-4');
+  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-road-lite' : 'peregrine-road-5');
   m.userData.uniforms = uniforms;
   return m;
 }

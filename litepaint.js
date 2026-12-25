@@ -80,6 +80,35 @@ map: `
   diffuseColor.rgb *= alb; pgRough = clamp( rough * mix( 1.0, 0.6, sb.g ), 0.3, 1.0 ); pgN = normalize( pgUpN + ( nt.x * s + nt.y * u ) * pgLook.x * 0.9 );` });
 
 // ---------------------------------------------------------------- the road (roadmat.js): two sets for each surface instead of three to five
+// the roads past the lap, from photos of the new Mugling to Pokhara highway and the Prithvi highway (Dec 25): the highway's asphalt is new and dark, its lanes broken white lines, a white line at
+// the outer edge, a yellow one beside the strip in the middle; that strip is short dry grass between kerbs painted in yellow and black blocks half a metre long; a pale concrete drain runs along the outside.
+// A main road is older and greyer: one broken white line, and dust from both sides over its edges
+export const NET_PAINT = `if (kindR > 0.5) {
+    float pw_ = max(fwidth(s), 1e-3), white = 0.0, yel = 0.0, hwy = step(kindR, 1.5), lane = step(2.5, kindR);
+    float bump = pgNoise(vec2(d * 5.0, s * 5.0)), slowR = pgNoise(vec2(d * 0.25, s * 0.012) + 9.0);
+    if (hwy > 0.5) {
+      alb *= mix(0.50, 0.66, slowR);
+      white = pgBand(ad, 4.72, 0.13) * smoothstep(0.34, 0.33, fract(s / 9.0)) * smoothstep(0.0, 0.01, fract(s / 9.0)) + pgBand(ad, hw - 0.35, 0.14);
+      yel = pgBand(ad, 1.08, 0.14);
+    } else if (lane < 0.5) {
+      alb *= mix(0.92, 1.2, slowR); white = pgBand(d, 0.0, 0.13) * smoothstep(0.38, 0.37, fract(s / 8.0)) * smoothstep(0.0, 0.02, fract(s / 8.0));
+      float dusty = smoothstep(1.5 + 1.2 * (slowR - 0.5), 0.0, hw - ad) * onRoad * (0.55 + 0.45 * bump); alb = mix(alb, vec3(0.30, 0.255, 0.19), 0.62 * dusty); rough = mix(rough, 0.95, dusty);
+    }
+    paint = clamp(white + yel, 0.0, 1.0) * wear * markR * onRoad; yellow = mix(vec3(0.60, 0.60, 0.57), vec3(0.62, 0.37, 0.03), step(white, yel)) * rdLook.y;
+    if (onRoad < 0.5) {      // beside the paving: the drain's concrete by the highway, then trodden dust and small stones, grass coming in from the land
+      float conc = hwy * pgBand(ad, hw + 0.33, 0.62), joint = pgBand(fract(s / 2.0), 0.0, 0.012) + pgBand(ad, hw + 0.36, 0.05);
+      vec3 dustC = mix(vec3(0.27, 0.225, 0.165), vec3(0.20, 0.175, 0.13), bump), grassC = mix(vec3(0.105, 0.115, 0.045), vec3(0.19, 0.165, 0.075), pgNoise(vec2(d, s) * 0.8));
+      float gr = smoothstep(0.35, 0.75, (ad - hw) / 2.6 + 0.55 * (pgNoise(vec2(d * 1.7, s * 0.9)) - 0.5) + 0.3 * (slowR - 0.5));
+      if (vRdRoad.y > 100.0) { alb = mix(mix(dustC, grassC, gr) * (0.7 + 0.5 * ao), vec3(0.36, 0.35, 0.32) * (0.82 + 0.25 * bump) * (1.0 - 0.45 * joint), conc); rough = 0.93; } else alb = vec3(0.30, 0.295, 0.28) * (0.8 + 0.3 * bump);
+      nt.xy *= 1.0 - 0.7 * conc;
+    }
+    if (hwy > 0.5 && ad < 0.76 && markR > 0.02) {
+      float block = step(0.5, fract(s)), far_ = smoothstep(0.35, 1.2, pw_);
+      vec3 kerbC = mix(mix(vec3(0.60, 0.36, 0.03), vec3(0.025), block), vec3(0.31, 0.19, 0.03), far_) * (0.75 + 0.35 * bump), strip = mix(vec3(0.085, 0.10, 0.032), vec3(0.20, 0.17, 0.075), pgNoise(vec2(d * 2.0, s * 0.6))) * (0.65 + 0.7 * bump);
+      float kb = smoothstep(0.50, 0.53, ad); alb = mix(strip, kerbC, kb); rough = mix(0.97, 0.7, kb); nt.xy *= 0.6; paint = 0.0;
+    }
+  }`;
+
 export const roadLite = (ford) => ({ common: `
 varying vec2 vRdUv; varying vec4 vRdRoad; varying vec4 vRdSurf; varying vec3 vRdTan;
 uniform highp sampler2DArray rdAlb, rdNrm; uniform float rdTile[ 13 ]; uniform vec4 rdLook, rdPud; uniform vec3 rdOpen;
@@ -107,8 +136,10 @@ map: `
   if ( w.w > 0.02 ) { float k = clamp( g + 0.5 * rutM - 0.5 * edgeM, 0.0, 1.0 ); if ( k < 0.98 ) rdPaint( 10.0, q, dx, dy, w.w * ( 1.0 - k ), alb, nt, rough ); if ( k > 0.02 ) rdPaint( 11.0, q, dx, dy, w.w * k, alb, nt, rough ); }
   float ws = max( w.x + w.y + w.z + w.w, 1e-3 ); alb /= ws; nt /= ws; rough /= ws; alb *= 0.84 + 0.24 * mid;
   float lanes = abs( ad - hw * 0.5 ), patchy = 0.55 + 0.45 * na, wheel = smoothstep( 0.75, 0.15, abs( lanes - 0.85 ) ) * w.x * onRoad * rdLook.z * patchy; alb *= 1.0 - 0.08 * wheel; rough -= 0.06 * wheel;
-  float dash = pgBand( d, 0.0, 0.15 ) * smoothstep( 0.40, 0.38, fract( s / 8.0 ) ) * smoothstep( 0.0, 0.02, fract( s / 8.0 ) ), paint = clamp( pgBand( ad, hw - 0.30, 0.15 ) + dash, 0.0, 1.0 ) * w.x * ( 0.75 + 0.25 * nb );
-  alb = mix( alb, vec3( 0.62, 0.38, 0.03 ) * rdLook.y, paint ); rough = mix( rough, 0.62, paint ); nt *= 1.0 - paint * 0.8;
+  float dash = pgBand( d, 0.0, 0.15 ) * smoothstep( 0.40, 0.38, fract( s / 8.0 ) ) * smoothstep( 0.0, 0.02, fract( s / 8.0 ) ), wear = 0.75 + 0.25 * nb, paint = clamp( pgBand( ad, hw - 0.30, 0.15 ) + dash, 0.0, 1.0 ) * w.x * wear, ao = 1.0, kindR = floor( vRdRoad.w + 0.02 ), markR = clamp( ( vRdRoad.w - kindR ) / 0.9, 0.0, 1.0 );
+  vec3 yellow = vec3( 0.62, 0.38, 0.03 ) * rdLook.y;
+  ${NET_PAINT}
+  alb = mix( alb, yellow, paint ); rough = mix( rough, 0.62, paint ); nt *= 1.0 - paint * 0.8;
   float rut = ( pgBand( d, 0.8, 0.7 ) + pgBand( d, - 0.8, 0.7 ) ) * w.w * onRoad; alb *= 1.0 - 0.14 * rut; nt *= 1.0 - 0.6 * rut;
   alb = mix( alb, vec3( 0.20, 0.19, 0.17 ), 0.12 * ( 1.0 - smoothstep( 0.0, 0.6, hw - ad ) ) * onRoad * ( 1.0 - city ) );
   alb *= 1.0 + 0.25 * pgBand( ad, hw + 0.125, 0.25 ) * city - 0.35 * pgBand( ad, hw + 0.42, 0.34 ) * city; alb *= 1.0 - 0.45 * vRdRoad.z; rough *= 1.0 - 0.55 * vRdRoad.z;

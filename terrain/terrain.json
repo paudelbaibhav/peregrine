@@ -2,10 +2,10 @@
  "note": "Baked by the Peregrine Terrain Blender add-on. Heights in metres above BASE; x east, y north; rows from the south.",
  "BASE": 1300,
  "bounds": {
-  "minX": -1296.1245724692603,
-  "maxX": 1808.9414044691575,
-  "minY": -900,
-  "maxY": 1884.2434164417452
+  "minX": -2082.1245724692603,
+  "maxX": 2781.8754275307397,
+  "minY": -2182.0,
+  "maxY": 2170.0
  },
  "near": {
   "file": "height_near.f32",
@@ -17,23 +17,24 @@
   "base": "height_near_base.f32"
  },
  "far": {
-  "file": "height_far.f32",
-  "minX": -1296.1245724692603,
-  "minY": -900,
-  "step": 16,
-  "nx": 196,
-  "ny": 176
+  "file": "height_far.bin",
+  "minX": -2082.1245724692603,
+  "minY": -2182.0,
+  "step": 4,
+  "nx": 1217,
+  "ny": 1089,
+  "low": 97.0
  },
  "splat": {
   "files": [
    "splat_a.png",
    "splat_b.png"
   ],
-  "minX": -1296.1245724692603,
-  "minY": -900,
+  "minX": -2082.1245724692603,
+  "minY": -2182.0,
   "step": 2,
-  "nx": 1553,
-  "ny": 1393,
+  "nx": 2433,
+  "ny": 2177,
   "channels": [
    "grass",
    "soil",

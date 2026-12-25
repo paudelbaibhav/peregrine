@@ -136,6 +136,8 @@ export function makeNet(track, data) {
     let g = Infinity; for (const s of cellAt(x, y)) { if (s.r === 0 && !all2) continue; if (s.far) { g = Math.min(g, s.d - 30); continue; } const R = all[s.r], l = locateOn(R, x, y, s.i, true), p = R.points[l.a], far = Math.hypot(x - l.cx, y - l.cy); g = Math.min(g, l.past > 0.3 ? far : Math.max(0, far - (R === track ? p.width / 2 : p.half + p.flare))); }
     return g;
   }
+  // m from a spot to one road's paving (below 0: on it)
+  const near = (R, x, y) => { const s = cellAt(x, y).find((q) => all[q.r] === R && !q.far); if (!s) return Infinity; const l = locateOn(R, x, y, s.i, true), p = R.points[l.a]; if (l.past > 0.3) return Math.hypot(x - l.cx, y - l.cy); return Math.abs(l.d) - (R === track ? p.width / 2 : p.half + p.flare); };
   // how high the highway's strip stands under a wheel at (s, d)
   const strip = (p, d) => { const M = ROAD_KIND.highway.median; return M.h * p.median * (1 - sm(M.half - M.ramp, M.half, Math.abs(d))); };
 
@@ -144,5 +146,5 @@ export function makeNet(track, data) {
     let g = Infinity; const w = side > 0 ? p.wallL : p.wallR; for (const d of [p.width / 2 + 0.3, (p.width / 2 + w) / 2, w, w + 1.5]) g = Math.min(g, roadGap(p.x - Math.sin(p.heading) * side * d, p.y + Math.cos(p.heading) * side * d));
     if (g < 1.2) { if (side > 0) p.openL = true; else p.openR = true; }
   }
-  return { roads, byName, all, count, over, locate, roadOf, roadGap, strip, cellAt, bounds: null, blocks: null };
+  return { roads, byName, all, count, over, locate, roadOf, roadGap, near, strip, cellAt, bounds: null, blocks: null };
 }

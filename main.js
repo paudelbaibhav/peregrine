@@ -314,7 +314,7 @@ const near = shelf && squares ? createNear({ lib: shelf, squares, size: squares.
 // every frame: what the world needs where the camera is and will be (engine/)
 const alongs = []; const eye = { x: NaN, y: 0, vx: 0, vy: 0 }, tall = new THREE.Vector2();
 function stream(dt) {
-  const x = camera.position.x, y = -camera.position.z; if (squares) squares.step(x, y); for (const f of alongs) f(x, y); if (!shelf) return;
+  const x = camera.position.x, y = -camera.position.z; if (squares) squares.step(x, y); if (baked && baked.wide) baked.wide.step(x, y); for (const f of alongs) f(x, y); if (!shelf) return;
   if (dt > 0 && dt < 0.2 && Math.abs(x - eye.x) < 120 * dt) { const k = Math.min(1, dt * 4); eye.vx += ((x - eye.x) / dt - eye.vx) * k; eye.vy += ((y - eye.y) / dt - eye.vy) * k; } else eye.vx = eye.vy = 0; eye.x = x; eye.y = y;
   if (near) near.update(dt, x, y, eye.vx, eye.vy, renderer.getDrawingBufferSize(tall).y * (POST_ON ? POST.res : 1), Math.tan(camera.fov * Math.PI / 360)); shelf.flush();
 }
@@ -323,7 +323,7 @@ const farShade = SHOT || params.get('steady') === 'off' ? null : steadyFarShadow
 if (params.get('cull') !== 'off') {
   const TILE = { terrain: SCENE.land.tile, 'terrain-far': SCENE.land.farTile, 'road-layer5': SCENE.land.roadTile, 'wall-layer5': SCENE.land.roadTile, rockwall: SCENE.land.roadTile, rim: 9000 };
   if (SCENE.light.kind !== 'full') pack(scene);
-  for (const o of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (TILE[o.name] && o.isMesh && (await breathe(), true)) for (const t of splitMesh(o, TILE[o.name])) t.frustumCulled = true;
+  for (const o of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (TILE[o.name] && o.isMesh && !o.userData.sets && (await breathe(), true)) for (const t of splitMesh(o, TILE[o.name])) t.frustumCulled = true;
   if (SCENE.houses.tile) for (const o of scene.children.filter((o) => /^fill-(?!windows)/.test(o.name) && o.isMesh)) splitMesh(o, SCENE.houses.tile);
   const posts = scene.children.find((o) => o.name === 'wall-posts'); if (posts) alongs.push(alongCopies(posts, SQUARES.reach, { scene, camera }));
 }
