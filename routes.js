@@ -1,6 +1,6 @@
 // The tracks of the wide land (Dec 25): each one is a way from here to there over the roads that lie there, and several share the same road ("only separate the track, like from here
 // to here"). Plain maths (tested in Node, test/routes.mjs); the clock itself is laps.js, which is told how far along its way the car is.
-// A world's list (worlds/<name>/world.js, `routes`): { id, title, sign, from: [road, m], via: [road, ...], to: [road, m] }; the joins between two roads are found here. 'today' is the lap.
+// A world's list (worlds/<name>/world.js, `routes`): { id, title, sign, from: [road, m], via: [road, ...], to: [road, m] }; the joins between two roads are found here (a via of [road, m]: enter that road by the join nearest to m). 'today' is the lap.
 import { laneOf } from './track.js';
 export const ROUTE = { back: 30, ahead: 60, wide: 32, high: 4.5, lost: 45, tail: 400, turn: 0.42, say: 260 };
 // back, ahead: points round the last place where the car is looked for (it can't cut across to a later part); wide, high: m beside and over the way that still count as on it; lost: m off it when it says so;
@@ -9,11 +9,12 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => M
 
 export function makeRoute(track, def) {
   const net = track.net, road = (n) => { const R = n === 'today' ? track : net.byName[n]; if (!R) throw new Error(`the track ${def.id} runs over "${n}", which is not built`); return R; };
-  const names = [def.from[0], ...(def.via || []), def.to[0]], list = names.map(road), at = (R, m) => { const n = R.points.length; let b = 0; for (let i = 0; i < n; i++) if (Math.abs(R.points[i].s - m) < Math.abs(R.points[b].s - m)) b = i; return b; };
+  const via = (def.via || []).map((v) => (Array.isArray(v) ? v : [v])), enter = [null, ...via.map((v) => v[1] ?? null), null], names = [def.from[0], ...via.map((v) => v[0]), def.to[0]], list = names.map(road), at = (R, m) => { const n = R.points.length; let b = 0; for (let i = 0; i < n; i++) if (Math.abs(R.points[i].s - m) < Math.abs(R.points[b].s - m)) b = i; return b; };
   const closed = (R) => R === track || R.closed, far = (R, a, b) => { const n = R.points.length, d = Math.abs(a - b); return closed(R) ? Math.min(d, n - d) : d; };
   // where road A meets road B, seen from point `a` of A: the nearest join
-  const join = (A, B, a) => { const all = [...(A.mouths || []).filter((m) => m.to === B).map((m) => ({ a: m.end ? A.points.length - 1 : 0, b: m.at })), ...(B.mouths || []).filter((m) => m.to === A).map((m) => ({ a: m.at, b: m.end ? B.points.length - 1 : 0 }))]; if (!all.length) throw new Error(`${def.id}: two roads that do not meet`); return all.reduce((p, q) => (far(A, a, q.a) < far(A, a, p.a) ? q : p)); };
-  const legs = []; let i = at(list[0], def.from[1]); for (let k = 0; k < list.length; k++) { const R = list[k]; if (k === list.length - 1) legs.push({ R, a: i, b: at(R, def.to[1]) }); else { const j = join(R, list[k + 1], i); legs.push({ R, a: i, b: j.a }); i = j.b; } }
+  // (a road is never left at the join it was entered by, if there is another: a loop off a road and back onto it)
+  const join = (A, B, a, first, m) => { let all = [...(A.mouths || []).filter((m) => m.to === B).map((m) => ({ a: m.end ? A.points.length - 1 : 0, b: m.at })), ...(B.mouths || []).filter((m) => m.to === A).map((m) => ({ a: m.at, b: m.end ? B.points.length - 1 : 0 }))]; if (!all.length) throw new Error(`${def.id}: two roads that do not meet`); if (!first) { const on = all.filter((q) => far(A, a, q.a) > 12); if (on.length) all = on; } const how = m == null ? (q) => far(A, a, q.a) : (q) => far(B, m, q.b); return all.reduce((p, q) => (how(q) < how(p) ? q : p)); };
+  const legs = []; let i = at(list[0], def.from[1]); for (let k = 0; k < list.length; k++) { const R = list[k]; if (k === list.length - 1) legs.push({ R, a: i, b: at(R, def.to[1]) }); else { const j = join(R, list[k + 1], i, k === 0, enter[k + 1]); legs.push({ R, a: i, b: j.a }); i = j.b; } }
   const P = [], turns = []; for (const [k, { R, a, b }] of legs.entries()) {
     const n = R.points.length; let d = b - a; if (closed(R) && Math.abs(d) > n / 2) d -= Math.sign(d) * n; const dir = Math.sign(d) || 1;
     for (let q = 0; q <= Math.abs(d); q++) { const p = R.points[(((a + dir * q) % n) + n) % n], o = P.at(-1); if (o && Math.hypot(p.x - o.x, p.y - o.y) < 0.4) continue; P.push({ x: p.x, y: p.y, h: p.h, yaw: p.heading + (dir > 0 ? 0 : Math.PI), R, i: p.i ?? R.points.indexOf(p), dir, s: o ? o.s + Math.hypot(p.x - o.x, p.y - o.y) : 0 }); }

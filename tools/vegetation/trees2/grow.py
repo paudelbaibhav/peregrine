@@ -15,6 +15,7 @@ unit = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
 TREES = {
  'broad_3': dict(shade=16.0, spray='broad_a', n=900, stem=.24, top=.74, size=.72, up=.55, rise=.55, bf=.35, clear=2.9, tris=(3500, 640, 200), bark='broad', flare=1.45),
  'broad_7': dict(shade=11.0, spray='broad_b', n=1180, stem=.225, top=.66, size=.69, up=.5, rise=.6, bf=.35, clear=1.4, tris=(3500, 640, 200), bark='broad', flare=1.5),
+ 'sal_1': dict(shade=12.0, spray='broad_a', n=880, stem=.17, top=.80, size=.72, up=.55, rise=.75, bf=.35, clear=6.6, tris=(3000, 560, 190), bark='broad', flare=1.7),      # (Dec 25, the jungle: straight as a column, no limb for the first 11 m)
  'pine_1': dict(shade=13.0, spray='pine', n=1140, stem=.215, top=.90, size=.75, up=.35, rise=.12, bf=.55, clear=1.2, tris=(3900, 640, 190), bark='pine', flare=1.3),
  'pine_2': dict(shade=15.5, spray='pine', n=1140, stem=.207, top=.90, size=.75, up=.35, rise=.12, bf=.55, clear=1.3, tris=(3900, 640, 190), bark='pine', flare=1.3),
  'pine_5': dict(shade=13.5, spray='pine', n=1140, stem=.235, top=.90, size=.75, up=.35, rise=.12, bf=.55, clear=1.0, tris=(3900, 640, 190), bark='pine', flare=1.3),
@@ -220,7 +221,7 @@ if __name__ == '__main__':
         for l in range(3):
             W, used = wood(T, N, par, kids, rad, load, ns, T['tris'][l], np.random.default_rng(3), l) if T['tris'][l] else (None, 0); tl = [tw[i] for i in sorted(order[:round(len(tw) * SHARE[l])])]; grow = 1.
             if l:
-                dist = (0, 32 * 1.2, 100 * 1.1)[l] / {'b': 1.5, 'p': 2.}[name[0]] if not name.startswith('bush') else (0, 32, 60)[l]; want = cover(full, None, dist); lo, hi = 1., 2.4
+                dist = (0, 32 * 1.2, 100 * 1.1)[l] / {'b': 1.5, 'p': 2., 's': 1.7}[name[0]] if not name.startswith('bush') else (0, 32, 60)[l]; want = cover(full, None, dist); lo, hi = 1., 2.4
                 for k in range(8): grow = (lo + hi) / 2; L = leaves(T, tl, l, grow); c = cover([(L, True)] + ([(W, False)] if W else []), None, dist) / want; lo, hi = (lo, grow) if c > 1 else (grow, hi)
             L = leaves(T, tl, l, grow)
             if not l: full = [(L, True)] + ([(W, False)] if W else [])

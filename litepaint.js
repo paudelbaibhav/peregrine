@@ -103,6 +103,15 @@ export const NET_PAINT = `if (kindR > 0.5) {
       if (vRdRoad.y > 100.0) { alb = mix(mix(dustC, grassC, gr) * (0.7 + 0.5 * ao), vec3(0.36, 0.35, 0.32) * (0.82 + 0.25 * bump) * (1.0 - 0.45 * joint), conc); rough = 0.93; } else alb = vec3(0.30, 0.295, 0.28) * (0.8 + 0.3 * bump);
       nt.xy *= 1.0 - 0.7 * conc;
     }
+    if (kindR > 3.5) {      // an earth track or the river's sand, on the road and beside it alike: two wheel lines a jeep wide, dry leaves and small stones between them and along the edges, green coming in
+      float sandy = step(kindR, 4.5), fine = pgNoise(vec2(d, s) * 19.0), n2 = pgNoise(vec2(d * 1.7, s * 0.9) + 4.0), wob = (pgNoise(vec2(s * 0.09, 3.0)) - 0.5) * 0.4;
+      float line = smoothstep(0.66, 0.28, abs(abs(d + wob) - 0.85)), side = smoothstep(1.3, 2.6, ad), leaf = smoothstep(0.52, 0.66, 0.6 * pgNoise(vec2(d, s) * 6.5 + 1.0) + 0.4 * fine) * (0.4 + 0.6 * side) * (1.0 - 0.8 * line);
+      vec3 earth = mix(vec3(0.215, 0.178, 0.125), vec3(0.305, 0.258, 0.186), slowR) * (0.74 + 0.42 * fine) * (1.0 + 0.16 * line), sandC = mix(vec3(0.42, 0.33, 0.20), vec3(0.52, 0.415, 0.262), slowR) * (0.74 + 0.42 * fine + 0.16 * n2) * (1.0 - 0.07 * line * (0.4 + 1.2 * n2) + 0.05 * sin(s * 9.0 + 5.0 * n2) * (1.0 - line));
+      vec3 green = mix(vec3(0.082, 0.125, 0.03), vec3(0.18, 0.18, 0.062), n2) * (0.7 + 0.5 * fine); float in_ = smoothstep(0.42, 0.8, (ad - 1.7) / mix(2.3, 3.2, sandy) + 0.8 * (n2 - 0.5)) * (1.0 - line); in_ = max(in_, (1.0 - sandy) * smoothstep(0.58, 0.30, abs(d + wob)) * smoothstep(0.30, 0.52, pgNoise(vec2(s * 0.16, 9.0)) + 0.25 * (n2 - 0.5)));      // (and a strip of grass down the middle, worn away here and there)
+      vec3 track = mix(mix(earth, vec3(0.17, 0.115, 0.062) * (0.6 + 0.8 * fine), 0.8 * leaf), green, 0.85 * in_); track = mix(track, mix(sandC, green * 1.5, 0.5 * smoothstep(0.75, 1.0, (ad - 3.4) / 3.0 + 0.5 * (n2 - 0.5))), sandy);
+      float wash = sandy * smoothstep(0.45, 0.62, (ad - 2.6) / 3.0 + 0.9 * (pgNoise(vec2(d * 0.55, s * 0.28) + 7.0) - 0.5)); track = mix(track, mix(vec3(0.205, 0.175, 0.135), vec3(0.33, 0.29, 0.225), fine) * (0.8 + 0.4 * n2), 0.8 * wash);      // (pebbles come in from the sides in tongues: the sand has no edge)
+      alb = mix(track, alb * track * 4.2, 0.35 - 0.2 * sandy); rough = 0.95; paint = 0.0; nt.xy *= mix(1.0, 0.55, max(line, sandy));
+    }
     if (hwy > 0.5 && ad < 0.76 && markR > 0.02) {
       float block = step(0.5, fract(s)), far_ = smoothstep(0.35, 1.2, pw_);
       vec3 kerbC = mix(mix(vec3(0.60, 0.36, 0.03), vec3(0.025), block), vec3(0.31, 0.19, 0.03), far_) * (0.75 + 0.35 * bump), strip = mix(vec3(0.085, 0.10, 0.032), vec3(0.20, 0.17, 0.075), pgNoise(vec2(d * 2.0, s * 0.6))) * (0.65 + 0.7 * bump); if (vRdRoad.y < 100.0) strip = vec3(0.27, 0.262, 0.245) * (0.8 + 0.3 * bump) * (1.0 - 0.5 * pgBand(fract(s / 3.0), 0.0, 0.01));      // (concrete in the tunnel and on the bridges)

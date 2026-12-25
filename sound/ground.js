@@ -11,6 +11,8 @@ import { Rnd, Pole, Svf, Modes, TAU, clamp, smooth } from './kit.js';
 import { Scrape } from './crash.js';
 
 export const SURFACE_LIST = ['asphalt', 'brick', 'slabs', 'gravel', 'verge'];
+const SAME = { dirt: 'verge', sand: 'verge' };      // (an earth track and river sand sound as the roadside does: soft, a few stones)
+export const soundOf = (surface) => Math.max(0, SURFACE_LIST.indexOf(SAME[surface] || surface));
 
 export class Ground {
   constructor(sr, seed = 11) {

@@ -87,6 +87,8 @@ export const SURF_FX = {
   brick:   { smoke: 0.8, rubber: 0.7, dust: 0, stones: 0, rut: 0, sparks: 1, dirt: 0, roadDust: 0.6 },
   slabs:   { smoke: 0.8, rubber: 0.75, dust: 0, stones: 0, rut: 0, sparks: 1, dirt: 0, roadDust: 0.5 },
   gravel:  { smoke: 0, rubber: 0, dust: 1.2, stones: 1.0, rut: 1.0, sparks: 0, dirt: 1.0, dustCol: [0.62, 0.55, 0.46] },
+  dirt:    { smoke: 0, rubber: 0, dust: 1.5, stones: 0.5, rut: 0.9, sparks: 0, dirt: 1.1, dustCol: [0.60, 0.53, 0.43] },
+  sand:    { smoke: 0, rubber: 0, dust: 1.4, stones: 0.15, rut: 1.0, sparks: 0, dirt: 0.8, dustCol: [0.72, 0.66, 0.55] },
   verge:   { smoke: 0, rubber: 0, dust: 1.3, stones: 0.7, rut: 1.0, sparks: 0, dirt: 1.3, dustCol: [0.55, 0.47, 0.36] },
 };
 const surfFx = (k) => SURF_FX[k] || SURF_FX.asphalt;

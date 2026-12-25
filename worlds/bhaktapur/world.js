@@ -3,7 +3,7 @@
 // Everything that is this place and no other stands in this file, in metres round the lap; how a road, an edge, a wood or a river
 // is drawn is in the game's own files. A new world is a folder like this one: docs/NEW_WORLD.md.
 import { EDGE_PLAN } from '../../edges/plan.js';
-import { NET_ROADS, RIVERS } from './roads.js';
+import { NET_ROADS, RIVERS, WILD } from './roads.js';
 
 export default {
   name: 'Bhaktapur', place: { name: 'Bhaktapur, Nepal', lat: 27.672, lon: 85.428, tz: 5.75 },
@@ -22,13 +22,16 @@ export default {
   // the medal times: [bronze, silver, gold] in seconds, from a standing start. 'lap' is the whole lap, the others are the sections above.
   // THE ONE PLACE to change them. TARGETS
   medals: { lap: [220, 205, 192], city: [69, 63, 58], river: [45, 42, 39.5], mountain: [107, 100, 93.5],
-    nagbeli: [255, 233, 215], chiyabari: [138, 127, 117], surung: [185, 169, 155] },
+    nagbeli: [255, 233, 215], chiyabari: [138, 127, 117], surung: [185, 169, 155],
+    karnali: [178, 166, 154], safari: [215, 201, 188] },
 
   // the tracks of the wide land (routes.js): from [road, m along it], over which roads, to [road, m]. 'today' is the lap. sign: what its gate says; their medal times stand above, by id
   routes: [
     { id: 'nagbeli', title: 'Nagbeli', sign: '\u0928\u093e\u0917\u092c\u0947\u0932\u0940', about: 'Twelve hairpins up one hill, over the top, and down to the highway.', from: ['today', 3400], via: ['Nagbeli road'], to: ['Rajmarg', 5000], gate: ['Nagbeli road', 46] },
     { id: 'chiyabari', title: 'Chiya Bari', sign: '\u091a\u093f\u092f\u093e \u092c\u093e\u0930\u0940', about: 'Through the tea gardens, past the hill with the flag, and along the ridge over the tunnel.', from: ['Chiya road', 40], via: ['Danda road'], to: ['Nagbeli road', 3780], gate: ['Chiya road', 70] },
     { id: 'surung', title: 'Surung', sign: '\u0938\u0941\u0930\u0941\u0919', about: 'Out of the old city, down the highway through the long tunnel, then up to the summit.', from: ['today', 4150], via: ['Purano Sahar road', 'Rajmarg', 'Summit road'], to: ['today', 3150], gate: ['Purano Sahar road', 60] },
+    { id: 'karnali', title: 'Karnali Pul', sign: '\u0915\u0930\u094d\u0923\u093e\u0932\u0940 \u092a\u0941\u0932', about: 'One fast lap of the river: over the tall Karnali bridge, along the far bank, and back through the steel one.', from: ['Rajmarg', 330], via: ['Karnali bridge'], to: ['Rajmarg', 352], gate: ['Rajmarg', 262] },
+    { id: 'safari', title: 'Jungle Safari', sign: '\u091c\u0919\u094d\u0917\u0932 \u0938\u092b\u093e\u0930\u0940', about: 'Earth and sand: through the sal forest, past the watch tower in the high grass, and along the river.', from: ['South bank west', 900], via: ['Jungle west', 'Jungle road', 'Jungle cut 2', 'Karnali bridge', ['Bagar road', 1020]], to: ['Karnali bridge', 2385], gate: ['Jungle west', 900] },
   ],
 
   // ---------------------------------------------------------------- the lap (track.js)
@@ -139,7 +142,7 @@ export default {
   // the first house (Dec 24): its gate on the summit straight, on the right, the Himalaya behind it (homestead.js: everything of it)
   home: { at: 2682.8, side: -1 },
   // every road past the lap: the highway round the land and the roads that join it (net.js; written by tools/world/make_net.py)
-  roads: NET_ROADS, rivers: RIVERS,
+  roads: NET_ROADS, rivers: RIVERS, wild: WILD,
 
   // the names on the big map: [words, metres round the lap, metres to the left of the road there (- : to the right)]
   names: [['Old city', 4060, 118], ['Market', 690, -92], ['Jungle', 960, 165], ['River crossing', 1300, -128], ['Switchbacks', 2230, -78], ['Your house', 2683, -104], ['Summit', 2830, 66], ['The Drop', 3110, 120]],

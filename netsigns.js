@@ -4,7 +4,10 @@
 import { TUNNEL, SHOULDER } from './net.js';
 import { BASE } from './trackmesh.js';
 export const BOARD = { w: 3.4, h: 1.7, foot: 2.1, cols: 5, px: [320, 160] };
-const NAMES = { Rajmarg: ['राजमार्ग', 'Rajmarg'], 'Purano Sahar road': ['पुरानो सहर', 'Purano Sahar'], 'Karnali road': ['पुरानो सहर', 'Purano Sahar'], 'Purba road': ['नदी घाट', 'Nadi Ghat'], 'Nadi road': ['सहर बजार', 'Sahar Bazar'], 'Summit road': ['शिखर', 'Shikhar'] };
+const NAMES = { Rajmarg: ['राजमार्ग', 'Rajmarg'], 'Purano Sahar road': ['पुरानो सहर', 'Purano Sahar'], 'Karnali road': ['पुरानो सहर', 'Purano Sahar'], 'Purba road': ['नदी घाट', 'Nadi Ghat'], 'Nadi road': ['सहर बजार', 'Sahar Bazar'], 'Summit road': ['शिखर', 'Shikhar'],
+  'Nagbeli road': ['नागबेली', 'Nagbeli'], 'Chiya road': ['चिया बारी', 'Chiya Bari'], 'Chiya lane': ['झण्डा डाँडा', 'Jhanda Danda'], 'Danda road': ['डाँडा गाउँ', 'Danda Gaun'],
+  'Karnali bridge': ['कर्णाली पुल', 'Karnali Pul'], 'South bank west': ['पारि गाउँ', 'Pari Gaun'], 'Jungle road': ['जङ्गल', 'Jungle'], 'Jungle west': ['पश्चिम जङ्गल', 'Jungle West'], 'Jungle cut 1': ['मयूर बाटो', 'Mayur Bato'], 'Jungle cut 2': ['हरिण बाटो', 'Harin Bato'],
+  'Bagar road': ['नदी बगर', 'Nadi Bagar'], 'Gaun lane': ['थारु गाउँ', 'Tharu Gaun'] };
 const nameOf = (R) => NAMES[R.name] || [R.name, ''];
 // -> [{ x, y, z (the ground at its foot), yaw (the way its face looks), w, h, up (its lower edge over the ground), kind: 'way' | 'tunnel' | 'lamps' | 'gate', text: [nepali, english], arrow: 'left' | 'right' | 'ahead' | 'both' | null, posts }]
 export function roadBoards(net) {

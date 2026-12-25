@@ -365,7 +365,7 @@ void main() {
 // the light each 4 m spot throws back (radiance): land lit by the sun and the sky it sees, walls of houses (seen from
 // the street: about a third of the sun on average, the low sky), crowns of trees
 const GROUND_FRAG = MAP_GLSL + `
-uniform sampler2D wlVis; uniform sampler2D wlAlbedo; uniform vec4 uTun[ 32 ]; uniform int uTuns;
+uniform sampler2D wlVis; uniform sampler2D wlAlbedo; uniform vec4 uTun[ 32 ]; uniform int uTuns; uniform sampler2D uWoods; uniform vec4 uWoodRect;
 uniform vec3 uSun; uniform vec3 uSunE; uniform samplerCube wlSkyEnv; uniform float wlSkyLod; uniform float uSkyK;
 vec3 skyIrr( vec3 n ) { return 3.14159265 * textureLod( wlSkyEnv, n, wlSkyLod ).rgb * uSkyK; }
 void main() {
@@ -391,14 +391,15 @@ void main() {
     E += wall * ( 1.0 - v.a );
   }
   float tun = 1e4; vec2 g = vec2( xz.x, - xz.y ); for ( int i = 0; i < 32; i ++ ) { if ( i >= uTuns ) break; vec2 A = uTun[ i ].xy, D = uTun[ i ].zw - A; tun = min( tun, length( g - A - D * clamp( dot( g - A, D ) / dot( D, D ), 0.0, 1.0 ) ) ); }
-  gl_FragColor = vec4( a * E / 3.14159265, tun < 14.0 ? 0.0 : 1.0 );      // (the fourth number: a tunnel runs under here)
+  gl_FragColor = vec4( a * E / 3.14159265, tun < 14.0 ? 0.0 : 1.0 + textureLod( uWoods, ( g - uWoodRect.xy ) / uWoodRect.zw, 0.0 ).r );      // (the fourth number: 0 where a tunnel runs under here, else 1 and how much of the land its woods cover: terrain.js WOODS)
 }`;
 
 // Uploads the world map (worldmap.js) and keeps the light maps made from it in step with the sun.
 // tunnels: [[[x, y], ...], ...] their middle lines, m east and north
-export function createWorldLight({ renderer, light, map, tunnels = [] }) {
+export function createWorldLight({ renderer, light, map, tunnels = [], wood = null }) {
   const tun = []; for (const L of tunnels) { const m = Math.min(L.length - 1, Math.floor(32 / tunnels.length)); for (let k = 0; k < m; k++) { const a = L[Math.round(k * (L.length - 1) / m)], b = L[Math.round((k + 1) * (L.length - 1) / m)]; tun.push(new THREE.Vector4(a[0], a[1], b[0], b[1])); } }
   const uTun = Array.from({ length: 32 }, (_, k) => tun[k] || new THREE.Vector4());
+  const noWood = new THREE.DataTexture(new Uint8Array(4), 1, 1); noWood.needsUpdate = true;
   const floatLinear = renderer.extensions.has('OES_texture_float_linear');
   const hTex = new THREE.DataTexture(map.height, map.nx, map.ny, THREE.RedFormat, THREE.FloatType);
   hTex.minFilter = hTex.magFilter = floatLinear ? THREE.LinearFilter : THREE.NearestFilter;
@@ -419,7 +420,7 @@ export function createWorldLight({ renderer, light, map, tunnels = [] }) {
     uniforms: { ...common, uSun: { value: new THREE.Vector3() }, uTrees: { value: 1 } } });
   const groundMat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: GROUND_FRAG, depthTest: false, depthWrite: false,
     uniforms: { ...common, wlVis: { value: visRT.texture }, wlAlbedo: { value: aTex }, uSun: { value: new THREE.Vector3() },
-      uSunE: { value: new THREE.Vector3() }, wlSkyEnv: { value: null }, wlSkyLod: { value: 8 }, uSkyK: { value: 1 }, uTun: { value: uTun }, uTuns: { value: tun.length } } });
+      uSunE: { value: new THREE.Vector3() }, wlSkyEnv: { value: null }, wlSkyLod: { value: 8 }, uSkyK: { value: 1 }, uTun: { value: uTun }, uTuns: { value: tun.length }, uWoods: { value: wood ? wood.woods : noWood }, uWoodRect: { value: new THREE.Vector4(...(wood ? wood.woodRect : [0, 0, 1, 1])) } } });
   // (these two are not scene materials: keep the shared uniforms of light.js' hook out of them)
   visMat.onBeforeCompile = groundMat.onBeforeCompile = () => {};
   visMat.customProgramCacheKey = () => 'wl-vis'; groundMat.customProgramCacheKey = () => 'wl-ground';

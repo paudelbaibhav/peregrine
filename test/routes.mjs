@@ -1,7 +1,7 @@
 // The tracks of the wide land (routes.js): their way over the roads, the clock on them, and each one driven from its start to its finish with the real land, walls and houses.
 // Run: node test/routes.mjs [id]   (one track; part of node test/all.mjs)
 import { createCar, steerLock } from '../physics.js';
-import { makeTrack, trackStep, standAt, locate, groundAt } from '../track.js';
+import { makeTrack, trackStep, standAt, locate, groundAt, SURFACES } from '../track.js';
 import { spec } from './spec.mjs';
 import { loadGroundNode } from '../ground.js';
 import { planSide } from '../netside.js';
@@ -34,7 +34,8 @@ const DT = 1 / 240, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), km = (m)
 export function driveRoute(run, vmax, a) {
   const R = run.route, P = R.points, n = P.length, O = P.map((p) => (p.R === track ? 0 : p.R.K.half * 0.4)); for (let k = 0; k < 60; k++) for (let i = 1; i < n - 1; i++) O[i] = (O[i - 1] + O[i + 1]) / 2;
   let W = P.map((p, i) => [p.x - Math.sin(p.yaw) * O[i], p.y + Math.cos(p.yaw) * O[i]]); for (let k = 0; k < 70; k++) W = W.map((p, i) => (i && i < n - 1 ? [(W[i - 1][0] + 2 * p[0] + W[i + 1][0]) / 4, (W[i - 1][1] + 2 * p[1] + W[i + 1][1]) / 4] : p));
-  const vt = W.map((p, i) => { const q = W[Math.min(n - 1, i + 6)], o = W[Math.max(0, i - 6)], d = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; return Math.min(vmax, Math.sqrt(a / Math.max(1e-4, Math.abs(wrap(Math.atan2(q[1] - p[1], q[0] - p[0]) - Math.atan2(p[1] - o[1], p[0] - o[0]))) / (d / 2)))); }); for (let i = n - 2; i >= 0; i--) vt[i] = Math.min(vt[i], Math.sqrt(vt[i + 1] ** 2 + 2 * 3 * Math.hypot(W[i + 1][0] - W[i][0], W[i + 1][1] - W[i][1])));
+  const hold = (i) => { const q = P[Math.max(0, Math.min(n - 1, i))], f = SURFACES[q.R.points[q.i].surface]; return Math.min(1, f.grip / 0.95) ** 1.6; };      // (slower on earth, slower still on sand)
+  const vt = W.map((p, i) => { const q = W[Math.min(n - 1, i + 6)], o = W[Math.max(0, i - 6)], d = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; return Math.min(vmax, Math.sqrt(a * hold(i) / Math.max(1e-4, Math.abs(wrap(Math.atan2(q[1] - p[1], q[0] - p[0]) - Math.atan2(p[1] - o[1], p[0] - o[0]))) / (d / 2)))); }); for (let i = n - 2; i >= 0; i--) vt[i] = Math.min(vt[i], Math.sqrt(vt[i + 1] ** 2 + 2 * 3 * hold(i) * Math.hypot(W[i + 1][0] - W[i][0], W[i + 1][1] - W[i][1])));
   const car = createCar(spec), st = standAt(track, car, R.start), lp = createLaps(track.length, 0); setRun(lp, run); R.reset(); startLaps(lp); while (stepLaps(lp, R.at(car.x, car.y, car.z), DT) !== 'go'); let j = 0, t = 0, last = 0, off = 0, step = 0, z = null, hits = 0, where = '';
   while (t < 700) { const v = Math.hypot(car.vx, car.vy); let m = Infinity, jj = j; for (let i = j; i < Math.min(n, j + 24); i++) { const d = Math.hypot(W[i][0] - car.x, W[i][1] - car.y); if (d < m) { m = d; jj = i; } } if (jj > j) { j = jj; last = t; } if (t - last > 10) return { done: false, t, off, step, hits, where: `stuck at ${car.x | 0}, ${car.y | 0}` };
     const look = 5 + 0.34 * v; let i = j; while (i < n - 1 && Math.hypot(W[i][0] - car.x, W[i][1] - car.y) < look) i++; const al = wrap(Math.atan2(W[i][1] - car.y, W[i][0] - car.x) - car.yaw), want = Math.atan2(2 * (spec.wheelbase || 2.6) * Math.sin(al), look) * 1.15;

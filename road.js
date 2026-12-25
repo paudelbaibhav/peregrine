@@ -9,7 +9,7 @@ import { WORLD } from './world.js';
 import { BOUNDARY_H } from './edges.js';
 import { isRockWall } from './rockwall.js';
 import { homePaving } from './homestead.js';
-import { SHOULDER, TUNNEL, DECK } from './net.js';
+import { SHOULDER, TUNNEL, DECK, ROAD_KIND } from './net.js';
 // the wall line on one side (+1 left): where the city's house fronts stand, past their front yards (track.js YARDS)
 const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
 
@@ -187,7 +187,7 @@ const covered = (net, q, side, own = null) => { const d = side * (q.width / 2 + 
 const gapTo = (net, own, x, y) => { let g = Infinity; for (const c of own.crossings || []) { const l = net.near(c.by, x, y); g = Math.min(g, l); } return g; };
 export const NET_S = -20000;      // m: where these roads' own metres begin in the paint (roadmat.js knows the lap's crossing and puddles by its metres)
 // which kind of paint: ROAD_KIND.mark, and in the part behind the point how much of the markings is there (they stop before a junction)
-const codeOf = (K, p) => K.mark + 0.9 * Math.max(0, Math.min(1, p.mark));
+const codeOf = (K, p) => (ROAD_KIND[p.surface] || K).mark + 0.9 * Math.max(0, Math.min(1, p.mark));
 export function netRows(R) {      // the points of a road that get a row across: every one near a junction, else every third or fourth
   const n = R.points.length, out = [], busy = new Uint8Array(n); const mark = (i, r) => { for (let k = -r; k <= r; k++) { const j = R.closed ? (i + k + n) % n : i + k; if (j >= 0 && j < n) busy[j] = 1; } };
   for (const c of R.crossings || []) mark(c.i, 34); for (const m of R.mouths) mark(m.i, 22); for (let i = 1; i < n; i++) if (R.points[i].tunnel !== R.points[i - 1].tunnel || R.points[i].deck !== R.points[i - 1].deck) mark(i, 2);

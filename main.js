@@ -364,7 +364,7 @@ if (POLISH) {
   return buildWorldMap({ bounds: B, BASE, heightAt: baked.heightAt, road: track.points,
     blocks: [...(houses ? blocksFromHouses(houses.plan, houses.kit, BASE) : []), ...blocksFromHome(track.home, BASE), ...(track.side ? rcBlocks(track.side.items, BASE) : [])],
     crowns: veg ? crownsFromTrees(trees, veg.world.variants) : [], ground: veg ? veg.world.ground : null }); });
-  await breathe(); worldLight = createWorldLight({ renderer, light, map, tunnels: track.net ? tubesOf(track.net).map(({ R, a, b }) => R.points.slice(a, b + 1).map((p) => [p.x, p.y])) : [] }); await breathe();
+  await breathe(); worldLight = createWorldLight({ renderer, light, map, tunnels: track.net ? tubesOf(track.net).map(({ R, a, b }) => R.points.slice(a, b + 1).map((p) => [p.x, p.y])) : [], wood: baked && baked.wood }); await breathe();
   if (ambient) ambient.over = (x, y, z) => shadeAt(map, x, y, z - BASE);          // (no sun flare through houses and trees)
   if (QP.ssao || SCENE.light.kind === 'full') {
   ssao = createSSAO(renderer);
@@ -801,7 +801,7 @@ function roadside(shot, dt) {
 }
 
 // ---------- readout ----------
-const SURFACE_NAMES = { asphalt: 'asphalt', brick: 'brick paving', slabs: 'stone slabs', gravel: 'gravel', verge: 'off the road (loose verge)' };
+const SURFACE_NAMES = { asphalt: 'asphalt', brick: 'brick paving', slabs: 'stone slabs', gravel: 'gravel', dirt: 'earth track', sand: 'sand', verge: 'off the road (loose verge)' };
 const SECTION_NAMES = Object.fromEntries(WORLD.sections.map((x) => [x.name, x.label || x.name]));
 const $ = (id) => document.getElementById(id);
 const hello = SHOT ? null : createHello($('hello'), WORLD.place.name), dash = SHOT ? null : createDash(), lapPaint = createLapHud($('laps')); let toast = null, words = null;

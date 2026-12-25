@@ -99,19 +99,19 @@ function carve(M, idx, hole) {
 
 // ---------------------------------------------------------------- the woods far off
 // Past the last tree that is drawn (460 m on Lite, 880 m on High) a wooded hill would stand there bare. So the land itself wears its woods from there on: crown by crown while a
-// crown is wider than a pixel, their own mean further off (worlds/<name>/woods.webp, how much of the land they cover: tools/worlds/make_map.mjs)
-export const WOODS = { common: `uniform sampler2D pgWoods; uniform vec4 pgWoodRect, pgWoodFar;
+// crown is wider than a pixel, their own mean further off (worlds/<name>/woods.webp, how much of the land they cover: tools/worlds/make_map.mjs).
+// It rides along in the light map's fourth number (worldlight.js GROUND_FRAG: 1 + cover), because the land may not read one picture more: 17 is past what a graphics card on Windows draws
+export const WOODS = { common: `uniform vec4 pgWoodFar;
 float pgWh( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 `, map: `
   { float wd = length( vPgWorld - cameraPosition ), on = pgWoodFar.w * smoothstep( pgWoodFar.x, pgWoodFar.y, wd ); on = max( on, smoothstep( pgWoodFar.y, pgWoodFar.z, wd ) );
-    if ( on > 0.0 ) { float cov = texture( pgWoods, ( pgW - pgWoodRect.xy ) / pgWoodRect.zw ).r; if ( cov > 0.02 ) {
+    if ( on > 0.0 ) { float cov = clamp( textureLod( wlGround, wlUV( vPgWorld.xz ), 0.0 ).a - 1.0, 0.0, 1.0 ); if ( cov > 0.02 ) {
       vec2 q = pgW / 6.5, c = floor( q ), o = vec2( pgWh( c ), pgWh( c + 31.7 ) ), f = fract( q ) - 0.35 - 0.3 * o; float px = max( length( dFdx( q ) ), length( dFdy( q ) ) ), r = 0.42 + 0.22 * o.y;
       float crown = step( pgWh( c + 5.3 ), cov * 1.15 ) * smoothstep( r, r * 0.7, length( f ) ), lit = clamp( 0.55 + 0.9 * ( f.x * 0.35 - f.y * 0.75 ) / r, 0.0, 1.0 ), flat_ = smoothstep( 0.35, 0.9, px );
       vec3 leaf = mix( vec3( 0.036, 0.058, 0.026 ), vec3( 0.092, 0.120, 0.046 ), mix( pgWh( c + 77.1 ), 0.5, flat_ ) ) * mix( mix( 0.55, 1.25, lit ), 0.86, flat_ );
       float k = on * mix( max( crown, 0.55 * cov ), 0.92 * cov, flat_ ); alb = mix( alb, leaf, k ); nt *= 1.0 - k; rough = mix( rough, 1.0, k ); } } }
   ` };
 // ---------------------------------------------------------------- the ground material
-const NO_WOODS = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; };
 export function groundMaterial(meta, tex) {
   const S = meta.splat;
   const uniforms = {
@@ -121,7 +121,7 @@ export function groundMaterial(meta, tex) {
     pgTile: { value: GROUNDS.map((g) => (OWN[g] || meta.grounds[g]).tile_m) },
     pgDebug: { value: +(new URLSearchParams(globalThis.location?.search || '').get('pgdebug') || 0) }, // 1: show which ground is where
     pgLook: { value: new THREE.Vector4(1.6, 0.55, 0.9, 1.0) }, // x bump strength, y wet darkening, z cavity, w macro variation
-    pgWoods: { value: tex.woods || NO_WOODS() }, pgWoodRect: { value: new THREE.Vector4(...(tex.woodRect || [0, 0, 1, 1])) }, pgWoodFar: { value: ((T) => new THREE.Vector4(Math.min(T.thinFrom, T.far - T.fade - 1), T.far - T.fade, T.far, T.thinFrom < T.far ? 1 - T.thin : 0))({ fade: 60, ...SCENE.trees }) },
+    pgWoodFar: { value: ((T) => new THREE.Vector4(Math.min(T.thinFrom, T.far - T.fade - 1), T.far - T.fade, T.far, T.thinFrom < T.far ? 1 - T.thin : 0))({ fade: 60, ...SCENE.trees }) },
     pgAlt: { value: new THREE.Vector2(meta.altLow ?? 0, meta.altHigh ?? 100) },   // (Dec 21) the valley floor and the high ground, drawing metres
   };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
@@ -305,16 +305,16 @@ export async function loadBakedTerrain(dir = './terrain/', { mouths = null, texS
   { const hs = []; for (let k = 0; k < near.length; k += 97) if (Number.isFinite(near[k])) hs.push(near[k]); hs.sort((a, b) => a - b);
     meta.altLow = hs[Math.floor(hs.length * 0.08)]; meta.altHigh = hs[Math.floor(hs.length * 0.97)]; }
   const wood = woods ? await Promise.all([fetch(woods + 'map.json').then((r) => r.json()), tl.loadAsync(woods + 'woods.webp')]).then(([m, t]) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; return { woods: t, woodRect: m.woods }; }, () => null) : null;
-  const material = groundMaterial(meta, { splatA, splatB, ...tex, ...wood });
+  const material = groundMaterial(meta, { splatA, splatB, ...tex });
   const N = meta.near;
   const inside = (x, y) => x > N.minX + 20 && x < N.minX + (N.nx - 1) * N.step - 20 && y > N.minY + 20 && y < N.minY + (N.ny - 1) * N.step - 20;
   const far = wideRaw ? farIn.H : farIn, F = meta.far, inNear = (x, y) => x > N.minX && x < N.minX + (N.nx - 1) * N.step && y > N.minY && y < N.minY + (N.ny - 1) * N.step;
   const wide = wideRaw ? wideLand(F, farIn, material, { skip: inNear, cut: mouths && ((x0, y0, x1, y1) => (mouths.near(x0, y0, x1, y1) ? (x, y, h) => mouths.inside(x, y, h + meta.BASE) : null)) }) : null;
-  if (still) { const ground = makeGround(meta, near, far, hills); return { meta, wide, farGrid: wide ? far : null, meshes: [still.use('terrain', { material }), ...(wide ? wide.meshes : [still.use('terrain-far', { material })])], material, heightAt: ground.height, ground, hills }; }
+  if (still) { const ground = makeGround(meta, near, far, hills); return { meta, wood, wide, farGrid: wide ? far : null, meshes: [still.use('terrain', { material }), ...(wide ? wide.meshes : [still.use('terrain-far', { material })])], material, heightAt: ground.height, ground, hills }; }
   const meshes = [new THREE.Mesh(hills ? hillsMesh(meta.near, near, hills) : gridMesh(meta.near, near), material), ...(wide ? wide.meshes : [new THREE.Mesh(gridMesh(meta.far, far, inside), material)])];
   meshes[0].name = 'terrain'; if (!wide) meshes[1].name = 'terrain-far';
   for (const m of meshes) { m.receiveShadow = true; m.castShadow = SCENE.light.landShadow; }      // (Lite: the far sun map has the hills' shade; worldlight.js)
   // (Dec 22) one ground for everyone: what stands on the land is set on the same triangles as the land is drawn with
   const ground = makeGround(meta, near, far, hills);
-  return { meta, wide, farGrid: wide ? far : null, meshes, material, heightAt: ground.height, ground, hills };
+  return { meta, wood, wide, farGrid: wide ? far : null, meshes, material, heightAt: ground.height, ground, hills };
 }

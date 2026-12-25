@@ -5,7 +5,8 @@ So there is one land with one network of roads; a track is a route on it. Built 
 
 1. **Done: the wide land, the highway round it, the tunnel, and the main roads that join it to the first lap.**
 2. **Done: the western hills, with the first three tracks: Nagbeli, Chiya Bari, Surung.**
-3. The river and the south: three bridges, Karnali Pul, Jungle Safari. 4. The dry north and the gorge: Baluwa Kholsa, Jharana, Jhulunge Pul. 5. The cities: Galli, Naya Sahar.
+3. **Done: the river and the south: three bridges, the sal jungle, Karnali Pul and Jungle Safari.**
+4. The dry north and the gorge: Baluwa Kholsa, Jharana, Jhulunge Pul. 5. The cities: Galli, Naya Sahar.
 
 The plan of all of them, with their lines, widths and joins, is `tools/world/plan.py`; `BUILT` in it says which ones stand. Each track's route is written here when it is built.
 
@@ -16,6 +17,8 @@ The plan of all of them, with their lines, widths and joins, is `tools/world/pla
 - **Purano Sahar road, Karnali road, Purba road, Nadi road** (over the gorge on an orange steel arch) and **Summit road** join it to the lap at the metres 4,264, 290, 1,498, 600 and 2,968.
 
 - **Nagbeli road**: twelve hairpins up one spur (112 m in 2.4 km), over the top and down to the highway. **Chiya road** and **Chiya lane**: 4.1 km between round hills covered in tea. **Danda road**: along the ridge, over the tunnel.
+- **Karnali bridge**: a main road that leaves the highway straight over the river on the tall cable bridge (475 m), goes east along the far bank and comes back over the steel truss bridge (340 m). **South bank west** crosses on a long concrete bridge (365 m).
+- **Jungle road, Jungle west, Jungle cut 1 and 2** (earth), **Bagar road** (the river's sand) and **Gaun lane** (earth, through the village) lie between them.
 
 ## The tracks
 
@@ -26,13 +29,23 @@ A track is a way over the roads, from a start to a finish; the clock, the ghost,
 | Nagbeli | 4.6 km | the lap above the city | Nagbeli road | the highway by the Summit road |
 | Chiya Bari | 3.7 km | the highway in the north | Chiya road, Danda road | Nagbeli road, above the highway |
 | Surung | 4.8 km | the old city | Purano Sahar road, the highway, the tunnel, Summit road | the lap at the summit |
+| Karnali Pul | 4.6 km | the highway by the river | Karnali bridge road, over both its bridges | the highway, where it began |
+| Jungle Safari | 4.4 km | the south bank | Jungle west, Jungle road past the watch tower, Jungle cut 2, Bagar road along the river | the south bank, before the steel bridge |
 
 The car is looked for along the way only near where it last was, so a short cut never counts; past 45 m from it the screen says "Back to the track". The clock itself is the lap's own (`laps.js`), told how far along the way the car is.
-**The medal times are a first guess** from a test driver with easy driving: gold is what it needs at 7.5 m/s2 in the bends, bronze a little over 5.
+**The medal times are a first guess** from a test driver with easy driving: gold is what it needs at 7.5 m/s2 in the bends, bronze a little over 5. (On earth and sand: 6 and 4.2.)
+A way may take a loop off a road and come back onto it: a road is never left at the join it was entered by, if there is another.
 
 ## The tea
 
 `tools/world/tea.py` lays the hedges out, `tea.js` draws them, `teafield.js` says where they are (the car is held by them, the big map paints them). 92 hectares, 230 thousand pieces of hedge in rows 1.5 m apart along the hillside, a row left out here and there as a pickers' path. Real hedges stand round the camera (Lite 62 m, Low 95 m, above that 130 m); beyond that a cloth over the hills with the same rows painted on it. The land's painting asks the same file, so after a change: `all.sh`, then the bake.
+
+## The jungle
+
+`WILD` in `plan.py` says where: which roads run through the sal forest and how far it reaches from them (300 m), three open grasslands, the watch tower, the village, the sand road. The land's painting (`make_land.py`), the trees (`vegplace.js wildAt`), the grass (`grass.js`: a second channel in its road picture) and the houses (`netside.js`) all read it. No pine grows south of the river, and no shop stands in the forest.
+- The sal tree is our own (`tools/vegetation/trees2`): 23 m, a bare stem to 11 m, 8,278 triangles near. `again.py` rebuilds that tool's work folder from the game's own pictures when Blender is not at hand.
+- The grass of the grasslands is the same tufts drawn 2 to 3 m high; it holds no car.
+- Two new surfaces (`track.js SURFACES`): `dirt` (grip 0.80) and `sand` (0.68, and it drags). Their paint is in `litepaint.js`: two wheel lines, a strip of grass between them, green at the edges.
 
 ## How it is made
 
@@ -67,6 +80,13 @@ Looked at only; none is in the game or in this repository.
 | Hairpins | "Bends of the Dhulikhel Bardibas BP Highway" (photographylife.com) | many narrow grey bends stacked down one scrubby spur, pale earth under each, the valley far below |
 | Tea hills | "Kanyam: The crown jewel of Ilam" (Kathmandu Post) | round hills wholly covered in low hedges in rows, pale footpaths, bare scars, the cone with the big flag and a worn path up, blue stalls, a clump of dark conifers |
 | Welcome gates | the gate at Jahar Singh Pauwa (WordPress photo directory) | two pillars and a beam of red brick with stepping courses, dark carved panels, a hipped tile roof on dark eaves, three pinnacles |
+| Karnali bridge | "Karnali Bridge" (photographylife.com), Wikipedia | one H tower on the bank, two fans of cables, a shallow dark steel truss under the road, sand and tan stones below |
+| The long concrete bridge | the Narayani bridge (Wikipedia) | low arches between flat piers, a white rail, lamp posts |
+| The steel bridge | Sabha Khola (reidsteel.com) | grey galvanised steel, an arched top chord, cross bracing over the road |
+| Earth track, grassland | "Bardia National Park" and "Tiger before my eyes" (onlinekhabar) | two pale wheel lines with grass between, tall grass right at the edges, tawny stalks over green |
+| Sal forest | "Rustic living at Dalla's Tharu community" (communityhomestay.com) | bare grey-brown stems 8 to 15 m, green to the knee everywhere, bushes in groups |
+| Tharu houses | "Basghara, a meeting place of Tharus", "Window of a Tharu house" (Wikimedia Commons) | long and low, posts all round, grey thatch in two steps, pale walls with an ochre band at the foot and round the openings |
+| Watch tower | the National Trust's tower at Chitwan (Wikimedia Commons) | four storeys in dark green, a balcony round each, an open lookout on top |
 
 ## Numbers
 
@@ -83,3 +103,7 @@ The lap's edge is open there, so a car can come round behind the rail and drive 
 ## Not there yet
 
 No mission uses the new roads. The co-driver is silent there and the replay films from the roadside as on the lap. No crossing for people is painted. Never seen on a real graphics card.
+
+## Sixteen pictures
+
+From step 2 until step 3 the land read 17 pictures on Medium, High and Ultra (the far woods' picture was one too many), which a graphics card on Windows does not draw. The woods now ride in the light map's fourth number. `tools/measure/measure.mjs` ends with an error past 16: run it on low, medium, high and ultra before every push.

@@ -17,8 +17,8 @@ export const ROAD_KIND = {
   street: { half: 4.6, bank: 1.5, flare: 5, mark: 2 },
   lane: { half: 3.4, bank: 4, flare: 5, mark: 3 },
   alley: { half: 2.6, bank: 1, flare: 1.6, mark: 0 },
-  sand: { half: 4.5, bank: 3, flare: 5, mark: 0 },
-  dirt: { half: 3.6, bank: 3, flare: 4, mark: 0 },
+  sand: { half: 4.5, bank: 3, flare: 5, mark: 4 },
+  dirt: { half: 3.6, bank: 3, flare: 4, mark: 5 },
 };
 export const SHOULDER = 2.6;           // m past the paving where the ground takes over (track.js LAND.shoulder)
 export const TUNNEL = { half: 9.7, wall: 9.7, rise: 7.4, side: 2.6, walk: { d: 8.75, h: 0.8 } };      // m: half its width at the road, the top of its vault, how high its white walls go; the raised walk on the left: where it begins, how high
@@ -49,7 +49,7 @@ function makeRoad(d, base) {
   const ks = smooth(k, 21, d.closed), lean = smooth(ks.map((v) => Math.sign(v) * Math.min(K.bank, 330 * Math.abs(v)) * RAD), 31, d.closed);
   const part = (list, i) => list.find(([a, b]) => i >= a * 5 && i <= b * 5);
   P.forEach((p, i) => { Object.assign(p, { k: ks[i], kSmooth: ks[i], radius: Math.abs(ks[i]) < 1e-9 ? Infinity : 1 / Math.abs(ks[i]), bank: lean[i], turn: null, ford: false, water: 0, seg: 0, surface: d.surf, half: K.half, flare: 0, mark: 1,
-    section: H[i] > 1328 ? 'mountain' : 'river', grip: surf.grip, slip: surf.slip, slide: surf.slide, roll: surf.roll, rough: surf.rough, joints: surf.joints, ruts: surf.ruts, tunnel: !!part(d.tunnels, i), deck: !!part(d.decks, i), median: K.median ? 1 : 0 }); });
+    section: H[i] > 1328 ? 'mountain' : 'river', grip: surf.grip, slip: surf.slip, slide: surf.slide, roll: surf.roll, rough: surf.rough, joints: surf.joints, ruts: surf.ruts, tunnel: !!part(d.tunnels, i), deck: part(d.decks, i) ? part(d.decks, i)[2] || 'pillars' : false, median: K.median ? 1 : 0 }); });
   R.profile = makeProfile(Math.max(200, R.length), 11 + base % 97);
   return R;
 }

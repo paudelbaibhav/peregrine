@@ -47,6 +47,9 @@ export const SURFACES = {
   brick:   { grip: 0.95, slip: 1.05, slide: 1.00, roll: 0.002, rough: 64, joints: 0, ruts: 0, width: 10, maxBankDeg: 2 },
   slabs:   { grip: 0.90, slip: 1.00, slide: 1.00, roll: 0.003, rough: 32, joints: 1, ruts: 0, width: 10, maxBankDeg: 2 },
   gravel:  { grip: 0.78, slip: 1.40, slide: 1.06, roll: 0.012, rough: 160, joints: 0, ruts: 1, width: 12, maxBankDeg: 3 },
+  // (only on the roads past the lap) the jungle's earth track, packed hard by jeeps in two wheel lines; the river's sand: soft, slow and it lets go gently
+  dirt:    { grip: 0.80, slip: 1.35, slide: 1.06, roll: 0.010, rough: 130, joints: 0, ruts: 1, width: 7, maxBankDeg: 3 },
+  sand:    { grip: 0.68, slip: 1.60, slide: 1.10, roll: 0.030, rough: 80, joints: 0, ruts: 1, width: 9, maxBankDeg: 3 },
 };
 // the narrow alley of the city: stone slabs from the first alley turn to 70 m past the start of the second
 export const ALLEY = WORLD.alley || [];
@@ -316,7 +319,7 @@ export function makeTrack(opts = {}) {
   for (let i = 0; i < n; i++) if (P[i].turn && P[(i - 1 + n) % n].turn !== P[i].turn) turns.push({ name: P[i].turn, s: P[i].s, i });
   const track = { points: P, length, segs, turns, edgePlan, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: M ? { s: M.s, i: P.indexOf(M), level: riverLevel, deckLow } : null };
   track.home = WORLD.home && !opts.noHome ? makeHome(track, WORLD.home) : null;      // the first house, its drive and yard (homestead.js)
-  track.net = WORLD.roads && !opts.noNet ? makeNet(track, WORLD.roads) : null; if (track.net) track.net.gates = (WORLD.routes || []).filter((r) => r.gate).map((r) => ({ road: r.gate[0], m: r.gate[1], sign: r.sign, title: r.title }));        // every other road of the land (net.js)
+  track.wild = WORLD.wild || null; track.net = WORLD.roads && !opts.noNet ? makeNet(track, WORLD.roads) : null; if (track.net) track.net.gates = (WORLD.routes || []).filter((r) => r.gate).map((r) => ({ road: r.gate[0], m: r.gate[1], sign: r.sign, title: r.title }));        // every other road of the land (net.js)
   return track;
 }
 

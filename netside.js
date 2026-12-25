@@ -13,6 +13,10 @@ export const SIDE = {
   wall: { out: 6.7, hv: 0.42 },                     // the wall at the foot of a cut
   pole: { every: 44, out: 4.9, h: 9.2, r: 0.13 },
   gate: { out: 2.3, pillar: 0.72, clear: 5.5, beam: 1.25 },      // the welcome gates: m from the paving to a pillar, half its side, how high it is under the beam, the beam's height
+  // the bridges over the Karnali (netmesh.js): how many spans one has; a flat pier's half length and half width; the tall tower: how far along the bridge it stands, its height over the road,
+  // half the width between its legs at the road and at the top, half a leg's length and width
+  spans: (look, len) => (look === 'girder' ? Math.round(len / 28) : look === 'truss' ? Math.round(len / 113) : 1),
+  wallpier: { hu: 0.75, hv: 3.1 }, tower: { at: 0.68, h: 78, low: 7.6, top: 5.2, hu: 1.7, hv: 1.05 },
   tube: { arc: 14, t: 0.6, out: 6.5, back: 16, step: 4, lamp: 8 },    // the tunnel: sides of its vault, how thick its mouth is, how far it sticks out below, and how far back its outside goes into the hill
 };
 const hash = (a, b) => { let h = Math.imul(a * 2654435761 + b * 40503, 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; h = Math.imul(h, 3266489917) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -27,7 +31,7 @@ export function tubeProfile(grow = 0) {
 }
 // every tunnel: { R, a, b: its first and last point }
 export const tubesOf = (net) => net.roads.flatMap((R) => runs(R.points.map((p) => p.tunnel)).filter((r) => r[2]).map(([a, b]) => ({ R, a, b })));
-export const decksOf = (net) => net.roads.flatMap((R) => runs(R.points.map((p) => p.deck)).filter((r) => r[2]).map(([a, b]) => ({ R, a, b })));
+export const decksOf = (net) => net.roads.flatMap((R) => runs(R.points.map((p) => p.deck)).filter((r) => r[2]).map(([a, b, look]) => ({ R, a, b, look })));
 // is a spot (x, y, z metres above the sea) inside a tunnel's concrete near its mouths? (there the land is left out: terrain.js)
 export function mouthCut(net) {
   const ends = tubesOf(net).flatMap(({ R, a, b }) => [[a, -1], [b, 1]].map(([i, dir]) => { const q = R.points[i]; return { x: q.x, y: q.y, h: q.h, c: Math.cos(q.heading), s: Math.sin(q.heading), dir, R, i }; }));
@@ -54,7 +58,7 @@ export function planSide(track, others = []) {
         if (k === 'D' && R.kind === 'highway') {      // the steel rail
           for (let i = i0; i < i1; i += 40) { const j = Math.min(i1, i + 40), mid = (i + j) >> 1; put('rail', R, mid, { a: i, b: j, side, ends: [i === i0, j === i1] }); }
           for (let i = i0; i < i1; i += 4) { const j = Math.min(i1, i + 4), A = spot(R, i, side * (P[i].half + SIDE.rail.out + 0.12)), B = spot(R, j, side * (P[j].half + SIDE.rail.out + 0.12)), L = Math.hypot(B[0] - A[0], B[1] - A[1]); box((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, Math.atan2(B[1] - A[1], B[0] - A[0]), L / 2 + 0.02, 0.12, A[2] - 0.2, A[2] + 0.9, 'rail', i > i0 && j < i1); }
-        } else if (k === 'D' || (k === 'd' && !R.open)) {      // the row of blocks
+        } else if (R.kind !== 'dirt' && R.kind !== 'sand' && (k === 'D' || (k === 'd' && !R.open))) {      // the row of blocks
           const list = []; for (let i = i0 + 1; i < i1; i += SIDE.block.every) { const f = Math.floor(i), d = side * (P[f].half + SIDE.block.out), s = spot(R, f, d), q = P[f]; if (hash(ri * 977 + f, side + 5) < 0.04) continue; const yaw = q.heading + (hash(f, ri + 3) - 0.5) * 0.09; list.push([s[0], s[1], s[2], yaw, hash(f, 7)]); box(s[0], s[1], yaw, SIDE.block.hu, SIDE.block.hv, s[2] - 0.3, s[2] + SIDE.block.h); }
           for (let c = 0; c < list.length; c += 24) { const L = list.slice(c, c + 24), q = L[L.length >> 1]; items.push({ kind: 'blocks', x: q[0], y: q[1], list: L, painted: hash(a, ri + 50) < 0.35 && R.kind === 'highway' }); }
         } else if (k === 'c') {      // stone and gabion walls along part of a cut
@@ -82,11 +86,16 @@ export function planSide(track, others = []) {
     for (const [i, dir] of [[a, -1], [b, 1]]) { put('portal', R, i, { i, dir }); for (const side of [1, -1]) for (let k = 0; k < T.out; k += 1.3) { const s = spot(R, i + Math.round(dir * (k + 0.6)), side * (TUNNEL.half + 0.3)); box(s[0], s[1], R.points[i].heading, 0.66, 0.3, s[2] - 0.6, s[2] + 6, 'wall', k > 0 && k + 1.3 < T.out); } }
     for (let i = a - 2; i <= b + 2; i += T.lamp) for (const d of [4.6, -4.6]) { const q = R.points[i], up = TUNNEL.side + (TUNNEL.rise - TUNNEL.side) * Math.sqrt(1 - (d / TUNNEL.half) ** 2) - 0.16, s = spot(R, i, d, up); lamps.push([s[0], s[1], s[2], q.heading]); }
   }
-  // ---- the bridges: the highway's concrete girders on tall piers; the orange steel arch
-  for (const { R, a, b } of decksOf(net)) {
-    const arch = R.kind !== 'highway', q = R.points[(a + b) >> 1], len = b - a; for (let i = a; i < b; i += 32) put('deck', R, Math.min(b, i + 16), { a: i, b: Math.min(b, i + 32), first: a, last: b, arch }); if (arch) put('arch', R, (a + b) >> 1, { a: a + 4, b: b - 4 });
+  // ---- the bridges, by what the plan says each one is (net.js deck): the highway's concrete beams on tall pillars; the orange steel arch; the Karnali's one tall tower with its fans of
+  // cables; the long concrete bridge on flat piers with lamps; the grey steel cage in three spans
+  for (const { R, a, b, look } of decksOf(net)) {
+    const arch = look === 'arch', len = b - a; for (let i = a; i < b; i += 32) put('deck', R, Math.min(b, i + 16), { a: i, b: Math.min(b, i + 32), first: a, last: b, arch, look, spans: SIDE.spans(look, len) }); if (arch) put('arch', R, (a + b) >> 1, { a: a + 4, b: b - 4 });
     for (const [i, dir] of [[a, -1], [b, 1]]) put('abutment', R, i, { i, dir });
-    if (!arch) { const k = Math.max(1, Math.round(len / 38) - 1); for (let p = 1; p <= k; p++) { const i = Math.round(a + len * p / (k + 1)), s = R.points[i]; for (const d of [4.6, -4.6]) { const f = spot(R, i, d), z = H(f[0], f[1]); put('pier', R, i, { i, d, foot: z - 1.5, other: d > 0 }); box(f[0], f[1], s.heading, 0.75, 1.2, z - 2, s.h - 2.2); } } }
+    if (look === 'pillars') { const k = Math.max(1, Math.round(len / 38) - 1); for (let p = 1; p <= k; p++) { const i = Math.round(a + len * p / (k + 1)), s = R.points[i]; for (const d of [4.6, -4.6]) { const f = spot(R, i, d), z = H(f[0], f[1]); put('pier', R, i, { i, d, foot: z - 1.5, other: d > 0 }); box(f[0], f[1], s.heading, 0.75, 1.2, z - 2, s.h - 2.2); } } }
+    if (look === 'girder' || look === 'truss') { const k = SIDE.spans(look, len), T = SIDE.wallpier; for (let p = 1; p < k; p++) { const i = Math.round(a + len * p / k), s = R.points[i], f = spot(R, i, 0), z = Math.min(...[-3, 0, 3].map((d) => { const q = spot(R, i, d); return H(q[0], q[1]); })); put('wallpier', R, i, { i, foot: z - 2, look }); box(f[0], f[1], s.heading, T.hu, T.hv, z - 3, s.h - 2.6); }
+      if (look === 'truss') for (let p = 0; p < k; p++) put('truss', R, Math.round(a + len * (p + 0.5) / k), { a: a + len * p / k + 0.6, b: a + len * (p + 1) / k - 0.6 }); }
+    if (look === 'cables') { const T = SIDE.tower, i = Math.round(a + len * T.at), s = R.points[i], foot = Math.min(...[-1, 1].map((d) => { const q = spot(R, i, d * T.low); return H(q[0], q[1]); })); put('tower', R, i, { i, foot: foot - 3, a: a + 3, b: b - 3 });
+      for (const d of [1, -1]) { const q = spot(R, i, d * T.low); box(q[0], q[1], s.heading, T.hu + 0.2, T.hv + 0.3, foot - 4, s.h - 3); } }
   }
   // ---- a welcome gate where a track of the wide land sets out (routes.js; `gate` in the world's list: [road, m])
   const gates = []; for (const g of net.gates || []) { const R = net.byName[g.road]; if (!R) continue; const n = R.points.length, i = clamp(R.points.findIndex((q) => q.s >= g.m), 8, n - 9), q = R.points[i], G = SIDE.gate, w = q.half + q.flare + G.out; put('dwar', R, i, { i, w });
@@ -112,8 +121,11 @@ function lapEdges(track, box) {
 }
 
 // ---------------------------------------------------------------- the roadside: a hamlet at every junction and on the longer straights, single houses between, old farms further off
-export const HOUSE = { rchouse: { r: 7.2, hu: 5.2, hv: 4.6 }, kiosk: { r: 1.9, hu: 1.25, hv: 0.95 }, farmhouse: { r: 6.6, hu: 4.8, hv: 3.6 }, cottage: { r: 5, hu: 3.4, hv: 3 }, shed: { r: 3.6, hu: 2.6, hv: 2 }, stack: { r: 1.7, hu: 1.1, hv: 1.1 }, teashop: { r: 4.6, hu: 3.2, hv: 2.6 } };
+export const HOUSE = { rchouse: { r: 7.2, hu: 5.2, hv: 4.6 }, kiosk: { r: 1.9, hu: 1.25, hv: 0.95 }, farmhouse: { r: 6.6, hu: 4.8, hv: 3.6 }, cottage: { r: 5, hu: 3.4, hv: 3 }, shed: { r: 3.6, hu: 2.6, hv: 2 }, stack: { r: 1.7, hu: 1.1, hv: 1.1 }, teashop: { r: 4.6, hu: 3.2, hv: 2.6 }, tharu: { r: 7.6, hu: 6.2, hv: 3.6 }, machan: { r: 4.4, hu: 2.6, hv: 2.6 } };
+const net_wild = (track) => track.net.roads.filter((r) => track.wild.jungle.includes(r.name) || track.wild.sand.includes(r.name)).flatMap((r) => r.points.filter((q, i) => i % 40 === 0).map((q) => [q.x, q.y]));
 function houses(track, items, box, others) {
+  // nobody lives in the forest: true where a jungle road, the sand or a grassland is near
+  const wildPts = track.wild ? net_wild(track) : []; const inWild = (q) => q.y < track.wild.plain && (wildPts.some(([x, y]) => Math.hypot(x - q.x, y - q.y) < 150) || track.wild.grass.some(([x, y, r]) => Math.hypot(x - q.x, y - q.y) < r + 60));
   const net = track.net, H = track.ground.plain || track.ground.height, put = []; const near = (x, y, r) => put.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + r) || others.some((p) => Math.hypot(p.x - x, p.y - y) < (p.r || 4) + r);
   const lapNear = (x, y) => { const g = net.near(track, x, y); return g; };
   function fits(x, y, r, spread, gap) { if (net.roadGap(x, y) < r * 0.72 + gap || lapNear(x, y) < 26 + r || near(x, y, r + 0.8) || net.wet(x, y, r + 7)) return null; let lo = Infinity, hi = -Infinity; for (let k = 0; k < 12; k++) for (const e of [1, 0.5]) { const h = H(x + r * 0.9 * e * Math.cos(k * 0.5236), y + r * 0.9 * e * Math.sin(k * 0.5236)); lo = Math.min(lo, h); hi = Math.max(hi, h); } return hi - lo > spread ? null : { lo, hi }; }
@@ -121,13 +133,19 @@ function houses(track, items, box, others) {
   function beside(R, i, side, off, kind, more) { i = Math.round(i); const q = R.points[clamp(i, 0, R.points.length - 1)]; if (q.tunnel || q.deck) return null; const K = HOUSE[kind], d = side * (q.half + off + K.hv), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d, edge = q.h - side * (q.half + SHOULDER) * Math.tan(q.bank) - 0.3, big = kind === 'rchouse', f = fits(x, y, K.r, big ? 9 : kind === 'kiosk' ? 1.4 : 2.6, kind === 'kiosk' ? 1.6 : 2.5);
     if (!f || (big ? f.hi > edge + 4.6 || f.lo < edge - 6 : Math.abs(f.hi - edge) > (kind === 'kiosk' ? 1 : 3.2))) return null; if (big) f.hi = edge;      // (its floor lies at the road: the back stands in the hill, or the front of the slope below on tall footings)
     return add(kind, x, y, Math.atan2(q.y - y, q.x - x), f, more); }
-  let c = 0;
-  for (const [ri, R] of net.roads.entries()) { const n = R.points.length, hearts = [...(R.crossings || []).map((m) => m.i), ...R.mouths.filter((m) => m.to !== track).map((m) => m.i)]; if (R.kind === 'highway') for (let i = 700; i < n; i += 1450) hearts.push(i);
+  let c = 0; const W = track.wild, quiet = new Set(W ? [...W.jungle, ...W.sand] : []);
+  if (W) {
+    // the watch tower at the edge of the first grassland, and the village: long low houses, mud walled and thatched, their fronts to the lane, a straw stack and a shed behind (photos: netmesh.js tharu)
+    const [mx, my] = W.tower; let best = null; for (let k = 0; k < 60 && !best; k++) { const x = mx + 2.2 * Math.sqrt(k) * Math.cos(k * 2.4), y = my + 2.2 * Math.sqrt(k) * Math.sin(k * 2.4), f = fits(x, y, HOUSE.machan.r, 2.5, 4); if (f) best = { x, y, f }; } if (best) { const [gx, gy] = W.grass[0]; add('machan', best.x, best.y, Math.atan2(gy - best.y, gx - best.x), best.f); }
+    const R = net.roads.find((r) => r.name === W.village[0]); if (R) { quiet.add(R.name); for (let i = W.village[1], j = 0; i < Math.min(W.village[2], R.points.length - 20); i += 17 + 9 * hash(j, 61), j++) for (const side of [1, -1]) { if (hash(j, 62 + side) < 0.16) continue; const off = 4.5 + 5 * hash(j, 64 + side), at = Math.round(i + 6 * hash(j, 66 + side)), p = beside(R, at, side, off, 'tharu', { variant: c++ }); if (!p) continue;
+      for (const [k2, da, dd] of [['stack', 2.5, 10.5], ['shed', -2.5, 11.5]]) { const yaw = p.yaw, u = p.x + Math.cos(yaw + da) * dd, w = p.y + Math.sin(yaw + da) * dd, g = fits(u, w, HOUSE[k2].r, 2, 5); if (g && hash(at, da * 10 + side) < 0.6) add(k2, u, w, yaw + da, g, { variant: c % 3 }); } } }
+  }
+  for (const [ri, R] of net.roads.entries()) { if (quiet.has(R.name)) continue; const n = R.points.length, wildHere = (i) => W && inWild(R.points[i]), hearts = [...(R.crossings || []).map((m) => m.i), ...R.mouths.filter((m) => m.to !== track).map((m) => m.i)]; if (R.kind === 'highway') for (let i = 700; i < n; i += 1450) hearts.push(i); if (W) for (let k = hearts.length - 1; k >= 0; k--) if (wildHere(clamp(Math.round(hearts[k]), 0, n - 1))) hearts.splice(k, 1);
     for (const at of R.stops || []) for (let k = -13, v = 0; k <= 13; k += 5.2, v++) beside(R, at + k, -1, 2.6, 'kiosk', { variant: v * 3 + (v % 2) });      // (a row of stalls, most of them blue)
     for (const h of hearts) for (const side of [1, -1]) for (let k = -150, j = 0; k <= 150; j++) { const a = hash(h + j, ri * 5 + side), i = h + k; if (Math.abs(k) > 24 && a < 0.72) { const v = c++; beside(R, R.closed ? ((i % n) + n) % n : i, side, SHOULDER + 5.2 + 3 * hash(v, 4), 'rchouse', { variant: v }); } k += 11.5 + 9 * hash(j, h + 1) + (Math.abs(k) > 90 ? 14 : 0); }
-    for (let i = 60; i < n - 40; i += 120 + Math.floor(150 * hash(i, ri))) { const side = hash(i, 21) < 0.5 ? 1 : -1, w = hash(i, 23); if (w < 0.32) beside(R, i, side, SHOULDER + 6 + 9 * hash(i, 25), 'rchouse', { variant: c++ }); else if (w < 0.62) { for (let t = 0, m = 1 + Math.floor(3 * hash(i, 27)); t < m; t++) beside(R, i + t * 5, side, 2.9, 'kiosk', { variant: c++ }); } else if (w < 0.7) beside(R, i, side, SHOULDER + 4, 'teashop', { variant: c++ }); }
+    for (let i = 60; i < n - 40; i += 120 + Math.floor(150 * hash(i, ri))) { if (wildHere(i)) continue; const side = hash(i, 21) < 0.5 ? 1 : -1, w = hash(i, 23); if (w < 0.32) beside(R, i, side, SHOULDER + 6 + 9 * hash(i, 25), 'rchouse', { variant: c++ }); else if (w < 0.62) { for (let t = 0, m = 1 + Math.floor(3 * hash(i, 27)); t < m; t++) beside(R, i + t * 5, side, 2.9, 'kiosk', { variant: c++ }); } else if (w < 0.7) beside(R, i, side, SHOULDER + 4, 'teashop', { variant: c++ }); }
     // farms off the road, with a shed and straw beside them
-    for (let i = 30; i < n - 20; i += 95) for (const side of [1, -1]) { if (hash(i, side + 40 + ri) > 0.62) continue; const q = R.points[i], d = side * (32 + 85 * hash(i, 41 + side)), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d, kind = hash(i, 43) < 0.6 ? 'farmhouse' : 'cottage', f = fits(x, y, HOUSE[kind].r, 3.8, 10); if (!f) continue; const yaw = Math.atan2(q.y - y, q.x - x) + (hash(i, 47) - 0.5) * 0.9; add(kind, x, y, yaw, f, { variant: c++ % 3 });
+    for (let i = 30; i < n - 20; i += 95) for (const side of [1, -1]) { if (hash(i, side + 40 + ri) > 0.62 || wildHere(i)) continue; const q = R.points[i], d = side * (32 + 85 * hash(i, 41 + side)), x = q.x - Math.sin(q.heading) * d, y = q.y + Math.cos(q.heading) * d, kind = hash(i, 43) < 0.6 ? 'farmhouse' : 'cottage', f = fits(x, y, HOUSE[kind].r, 3.8, 10); if (!f) continue; const yaw = Math.atan2(q.y - y, q.x - x) + (hash(i, 47) - 0.5) * 0.9; add(kind, x, y, yaw, f, { variant: c++ % 3 });
       for (const [k2, da, dd] of [['shed', 1.7, 12], ['stack', 2.6, 9.5], ['stack', -2.2, 10.5]]) { const u = x + Math.cos(yaw + da) * dd, w = y + Math.sin(yaw + da) * dd, g = fits(u, w, HOUSE[k2].r, 2, 8); if (g && hash(i, da * 10) < 0.75) add(k2, u, w, yaw + da, g, { variant: c % 3 }); } }
   }
 }

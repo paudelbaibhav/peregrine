@@ -169,6 +169,30 @@
    "leafK": 0.1,
    "cardK": 0.03,
    "bark": "pine"
+  },
+  {
+   "id": "sal_1",
+   "kind": "sal",
+   "glb": "sal_1.glb",
+   "views": 8,
+   "side": 14.26,
+   "centerZ": 7.07,
+   "height": 13.88,
+   "triangles": 8278,
+   "tint": [
+    0.86,
+    0.95,
+    0.74
+   ],
+   "scale": 1.7,
+   "trunk": {
+    "r": 0.198,
+    "cx": -0.003,
+    "cz": -0.012
+   },
+   "leafK": 0.2,
+   "cardK": 0.03,
+   "bark": "broad"
   }
  ],
  "pictures": {

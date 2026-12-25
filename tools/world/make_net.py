@@ -14,11 +14,12 @@ for n in BUILT:
     r = NAMES[n]; xy, z, tun, deck = even(r); j = [None if q is None else q[0].name for q in r.J]
     for q in j: assert q in (None, 'today') or BUILT.index(q) < len(BUILT), n
     rows.append('  { name: %s, kind: %s, surf: %s, closed: %s, joins: %s, tunnels: %s, decks: %s,%s\n    x: [%s],\n    y: [%s],\n    h: [%s] },' % (json.dumps(n), json.dumps(KIND[r.cls]), json.dumps(r.surf), str(r.closed).lower(), json.dumps(j),
-        json.dumps(spans(tun) if tun is not None else []), json.dumps(spans(deck)), extra(n, xy), packed(xy[:, 0]), packed(xy[:, 1]), packed(z)))
+        json.dumps(spans(tun) if tun is not None else []), json.dumps([[*q, w] for q, w in zip(spans(deck), LOOKS.get(n, []) + ['pillars'] * 9)]), extra(n, xy), packed(xy[:, 0]), packed(xy[:, 1]), packed(z)))
 out = '// The roads past the first lap, written by tools/world/make_net.py (the plan of them all: tools/world/plan.py). Never edited by hand.\n// x, y, h: a control point every 5 m, the first in centimetres, then the steps from one to the next. joins: what each end runs into ("today": the lap).\nexport const NET_ROADS = [\n' + '\n'.join(rows) + '\n];\n'
 def river(name, L, z, half, reach, dx, dy, v, green):   # a point every 10 m: x, y, the water's level, half its bed
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(L[:, :2], axis=0).T))]; t = np.arange(0, s[-1], 10.); f = lambda q: np.interp(t, s, np.broadcast_to(np.asarray(q, float), s.shape)); I = (np.abs(f(L[:, 0]) - 350) < 2500) & (np.abs(f(L[:, 1])) < 2260)
     return '  { name: %s, reach: %g, across: %g, speed: %g, green: %g,\n    x: [%s],\n    y: [%s],\n    z: [%s],\n    half: [%s] },' % (json.dumps(name), reach, dx, v, green, *[packed(f(q)[I]) for q in (L[:, 0], L[:, 1], z, half)])
 RIV = [river('Karnali', KAR, KW, 70, 96, 4, 10, 1.5, 1), river('khola', KHOLA, KHOLAz, KHOLAw, 16, 1.6, 3, 1.3, .25)]
 out += '// the rivers of the wide land (rivers.js), a point every 10 m: x, y, the level of the water, half the width of the bed; reach: how far out the water is drawn (the land cuts it off)\nexport const RIVERS = [\n' + '\n'.join(RIV) + '\n];\n'
+out += '// the wild land south of the river: see plan.py\nexport const WILD = ' + json.dumps(WILD) + ';\n'
 open(REPO + '/worlds/bhaktapur/roads.js', 'w').write(out); print(len(out), 'bytes,', len(rows), 'roads')

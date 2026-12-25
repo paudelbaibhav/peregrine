@@ -11,7 +11,7 @@ const mat = (t, leaf) => new THREE.ShaderMaterial({ side: leaf ? THREE.DoubleSid
   fragmentShader: `uniform sampler2D a, b; uniform float what; varying vec2 u; varying vec3 n; varying vec3 p; varying float o; void main() { vec4 c = texture2D( a, u ); ${leaf ? 'if ( c.a < 0.45 ) discard;' : ''}
     if ( what < 0.5 ) { gl_FragColor = vec4( c.rgb * mix( 0.36, 1.16, smoothstep( 0.02, 0.55, o ) ), 1.0 ); return; }
     vec3 m = vec3( texture2D( b, u ).xy * 2.0 - 1.0, 0.0 ); vec3 N = normalize( n ); ${leaf ? 'vec3 L = vec3( m.xy * ( gl_FrontFacing ? 1.0 : - 1.0 ), 0.0 ); N = normalize( N * 0.9 + L * 0.6 );' : ''} N.z = max( N.z, 0.05 ); N = normalize( N ); gl_FragColor = vec4( N * 0.5 + 0.5, 1.0 ); }` });
-const files = fs.readdirSync(GROWN).filter((f) => f.endsWith('.glb')).sort((a, b) => ORDER(a) - ORDER(b)), W = C * V, H = C * ROWS, col = new Uint8Array(W * H * 4), nrm = new Uint8Array(W * H * 4), px = new Uint8Array(S * S * 4); function ORDER(f) { return ['broad_3', 'broad_7', 'bush_1', 'bush_2', 'pine_1', 'pine_2', 'pine_5'].indexOf(f.replace('.glb', '')); }
+const files = fs.readdirSync(GROWN).filter((f) => f.endsWith('.glb')).sort((a, b) => ORDER(a) - ORDER(b)), W = C * V, H = C * ROWS, col = new Uint8Array(W * H * 4), nrm = new Uint8Array(W * H * 4), px = new Uint8Array(S * S * 4); function ORDER(f) { return ['broad_3', 'broad_7', 'bush_1', 'bush_2', 'pine_1', 'pine_2', 'pine_5', 'sal_1'].indexOf(f.replace('.glb', '')); }
 const cards = {};
 for (const [row, f] of files.entries()) {
   const id = f.replace('.glb', ''), b = fs.readFileSync(GROWN + '/' + f), g = await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''), box = new THREE.Box3(); let r = 0;

@@ -2,7 +2,7 @@
 // Run: node test/net.mjs (part of node test/all.mjs)
 import fs from 'node:fs';
 import { createCar, steerLock } from '../physics.js';
-import { makeTrack, trackStep, locate, groundAt } from '../track.js';
+import { makeTrack, trackStep, locate, groundAt, SURFACES } from '../track.js';
 import { spec } from './spec.mjs';
 import { loadGroundNode } from '../ground.js';
 import { planSide } from '../netside.js';
@@ -45,17 +45,23 @@ const ways = [
   ['the south and east', [...lap(200, 284), ...whole('Karnali road').slice(6), ...lane(ring, 14, 1953, far), ...whole('Nadi road', -1).slice(6)], 25],
   ['the east and north', [...lap(1380, 1490), ...whole('Purba road').slice(6), ...lane(ring, 2682, 4911, far), ...whole('Summit road', -1).slice(6)], 25],
   ['the west, through the tunnel', [...lap(4150, 4256), ...whole('Purano Sahar road').slice(6), ...lane(ring, 7562, 4939, far), ...whole('Summit road', -1).slice(6)], 25],
+  // 607, 608: over the river by all three bridges, and the whole of the jungle's earth and sand
+  ['the river, over the cable bridge and back over the steel one', [...lane(ring, 200, 10, far), ...whole('Karnali bridge').slice(8), ...lane(ring, 1420, 900, far)], 27, 607],
+  ['the concrete bridge, the jungle and the river sand', [...lane(by['South bank west'], 0, at('Jungle west', 1), 2.3), ...whole('Jungle west', -1).slice(6), ...lane(by['Jungle road'], at('Jungle west', 0), at('Jungle cut 1', 0), 1.6), ...whole('Jungle cut 1').slice(6), ...lane(by['Karnali bridge'], at('Jungle cut 1', 1), at('Bagar road', 1), 2.3), ...whole('Bagar road', -1).slice(6), ...lane(by['Karnali bridge'], at('Bagar road', 0), at('Jungle cut 2', 1), 2.3), ...whole('Jungle cut 2', -1).slice(6), ...lane(by['Jungle road'], at('Jungle cut 2', 0), by['Jungle road'].points.length - 1, 1.6)], 22, 608],
 ];
-ways.forEach(([name, W, v], k) => { if (part && +part !== k) return;
+ways.forEach(([name, W, v, id], k) => { if (part && +part !== k) return;
   const cams = ['chase', ...['seat', 'bonnet']].map((id) => { try { return createCameras({ spec, track, heightAt, start: id }); } catch { return null; } }).filter(Boolean); let f = 0;
   const r = drive(W, v, (car, st) => { hearStep(ears, car, st, DT); if (f++ % 4) return; const p = st.road && st.at && st.road.points[st.at.a], c = cams[0], s = c.step({ pose: { x: car.x, y: car.y, z: car.z, yaw: car.yaw, ride: car.ride }, car, ride: 0, base: 0, lean: [0, 0], hint: st.hint }, 1 / 60); if (f < 240) return;
     const q = { x: s.pos[0], y: -s.pos[2], z: s.pos[1] }, back = Math.hypot(q.x - car.x, q.y - car.y); camN++; const bad = solidAt(track, heightAt, q.x, q.y, q.z, st.hint) || back < 2.2; if (bad) { if (!camBad++) worst = `first at ${car.x | 0}, ${car.y | 0} (${back.toFixed(1)} m behind, ${(q.z - car.z).toFixed(1)} up)`; }
     const e = hear(ears, car, st, { throttle: 0.5, brake: 0 }, { track, places, cam: { ...q, yaw: car.yaw }, inside: 0, wind: 2 }, 1 / 60); if (p) { const on = (d) => st.road.points[st.at.a + d] && st.road.points[st.at.a + d].tunnel; if (on(-20) && on(20)) rooms[0].push(e.echo.room, e.echo.left / 1.5); else if (!on(-20) && !on(0) && !on(20)) rooms[1].push(e.echo.room); if (e.events.some((x) => x.type === 'hit')) rooms.hit = true; }
     if (p && p.tunnel && !(st.at.off)) inTube.push([back, q.z - car.z]); });
-  check(600 + k, `${name}: from the lap to the highway, along it and back to the lap`, r.done && !r.hits && r.step < 0.06 && r.roads.length >= 4 && r.off < 4, `${(r.t / 60).toFixed(1)} minutes, ${r.done ? 'round' : `stuck at ${r.at}`}, ${r.hits ? `hit something at ${r.hit}` : 'nothing hit'}, at most ${r.off.toFixed(1)} m off its lane, biggest step in height ${(r.step * 1000).toFixed(0)} mm (at ${r.where}); ${r.roads.join(', ')}`); });
+  check(id || 600 + k, `${name}: ${id ? 'driven from end to end' : 'from the lap to the highway, along it and back to the lap'}`, r.done && !r.hits && r.step < 0.06 && r.roads.length >= (id ? 3 : 4) && r.off < 4, `${(r.t / 60).toFixed(1)} minutes, ${r.done ? 'round' : `stuck at ${r.at}`}, ${r.hits ? `hit something at ${r.hit}` : 'nothing hit'}, at most ${r.off.toFixed(1)} m off its lane, biggest step in height ${(r.step * 1000).toFixed(0)} mm (at ${r.where}); ${r.roads.join(', ')}`); });
 check(603, 'the camera behind the car stands free all the way, in the tunnel and under the bridges too', camBad === 0 && camN > 500, `${camN} pictures, ${camBad} inside something or in the car's neck${worst ? ', ' + worst : ''}`);
 if (!part || part === '2') check(604, 'in the tunnel it hangs where it always hangs, under the vault', inTube.length > 300 && inTube.every(([b, u]) => b > 3 && u > 0.6 && u < TUNNEL.rise - 1), `${inTube.length} pictures, ${Math.min(...inTube.map((q) => q[0])).toFixed(1)} to ${Math.max(...inTube.map((q) => q[0])).toFixed(1)} m behind, ${Math.min(...inTube.map((q) => q[1])).toFixed(1)} to ${Math.max(...inTube.map((q) => q[1])).toFixed(1)} m up`);
 if (!part || part === '2') check(605, 'the tunnel sounds like one: its walls give the engine back, and the open road does not', rooms[0].length > 300 && Math.min(...rooms[0]) > 0.4 && Math.max(...rooms[1]) < 0.12 && !rooms.hit, `the place's own ring ${Math.min(...rooms[0]).toFixed(2)} at least inside, ${Math.max(...rooms[1]).toFixed(2)} at most outside`);
+if (!part) { // 609: what stands in the wild land: nobody lives in the forest, the watch tower looks over the grass, the village lies by its lane; earth and sand hold less than asphalt and drag more
+  const W = track.wild, S = track.side.items, wild = N.roads.filter((r) => W.jungle.includes(r.name) || W.sand.includes(r.name)), off = (p) => Math.min(...wild.map((r) => Math.min(...r.points.filter((q, i) => i % 5 === 0).map((q) => Math.hypot(q.x - p.x, q.y - p.y))))), homes = S.filter((p) => ['rchouse', 'kiosk', 'teashop'].includes(p.kind) && p.y < W.plain && off(p) < 120), tower = S.filter((p) => p.kind === 'machan'), village = S.filter((p) => p.kind === 'tharu');
+  const { asphalt: A, gravel: G, dirt: D, sand: Z } = SURFACES; check(609, 'the wild land: no shop in the forest, one watch tower, a village by its lane, and ground that holds less than asphalt', !homes.length && tower.length === 1 && village.length > 25 && D.grip < A.grip && Z.grip < D.grip && Z.roll > 2 * D.roll, `${homes.length} shops in the forest, ${tower.length} tower, ${village.length} houses, grip ${A.grip} asphalt, ${D.grip} earth, ${Z.grip} sand`); }
 console.log(`${((performance.now() - T0) / 1000).toFixed(0)} s`);
 if (!part || part === '1') { // out through every place where a road leaves the lap, any way, and wandering on over the land: nothing ever carries the car off to somewhere else
   let sd = 5; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), P = track.points, n = P.length, open = (q) => q.openL || q.openR; let far = 0, up = 0, at = '', runsN = 0;

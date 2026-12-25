@@ -16,7 +16,8 @@ TODAY = np.vstack([LP[:, :3][::2], LP[:1, :3]])
 
 # the roads that stand in the game so far (step 1: the highway round and the main roads that join it to the first lap)
 BUILT = ['Rajmarg', 'Purano Sahar road', 'Karnali road', 'Purba road', 'Nadi road', 'Summit road',
-         'Nagbeli road', 'Chiya road', 'Chiya lane', 'Danda road']      # step 2: the western hills
+         'Nagbeli road', 'Chiya road', 'Chiya lane', 'Danda road',      # step 2: the western hills
+         'Karnali bridge', 'South bank west', 'Jungle road', 'Jungle west', 'Jungle cut 1', 'Jungle cut 2', 'Bagar road', 'Gaun lane']      # step 3: over the Karnali, and the jungle
 
 def arc(xy):
     s=np.r_[0,np.cumsum(np.hypot(*np.diff(xy,axis=0).T))]; q=np.arange(0,s[-1],STEP); q=np.r_[q,s[-1]] if s[-1]-q[-1]>1 else q; return np.c_[np.interp(q,s,xy[:,0]),np.interp(q,s,xy[:,1])]
@@ -59,9 +60,9 @@ road('Rajmarg','highway',[(150,-800),(520,-850),(880,-860),(1230,-740),(1500,-64
 # ---- main roads
 road('Purano Sahar road','main',[(-155,53),(-215,34),(-350,-20),(-720,-60),(-1100,-85),(-1400,-120),(-1520,-150)],zz=[1300,1301,1310,1302,1302,1305,1311])
 road('Karnali road','main',[(290,0),(287,-60),(250,-300),(165,-540),(150,-690),(150,-800)],zz=[1299.7,1301.5,1304,1293.5,1288.5,1287])
-road('Karnali bridge','main',[(150,-780),(150,-900),(150,-1120),(150,-1340),(150,-1510)],kind=street,join=(True,False),r=200)
-road('South bank west','main',[(-930,-835),(-900,-1000),(-890,-1200),(-870,-1420),(-660,-1540),(-250,-1470),(150,-1510)])
-road('South bank east','main',[(150,-1510),(600,-1420),(1080,-1500),(1480,-1370),(1770,-1260),(1815,-1100),(1800,-900),(1690,-720),(1530,-620)])
+# over the Karnali and along its south bank: one road, straight over the long bridge, round to the east and back over the steel bridge to the highway
+road('Karnali bridge','main',[(150,-800),(150,-1560,120),(600,-1420,420),(1080,-1500,420),(1480,-1370,420),(1800,-1268,88),(1800,-760,120),(1530,-615)],kind=street,r=200)
+road('South bank west','main',[(-930,-835),(-890,-950,120),(-890,-1480,130),(-640,-1555,300),(-250,-1470,420),(172,-1520)],kind=street,r=200)
 road('Purba road','main',[(893,731),(1080,830),(1300,690),(1500,560),(1690,500)],zz=[1276.7,1297,1321,1335,1342])
 road('Nadi road','main',[(600,0),(660,-4),(820,-40),(1150,-40),(1420,-60),(1640,-104),(1755,-140)],zz=[1299.9,1302.5,1314.5,1316,1321,1328,1332])
 road('Summit road','main',[(61,967),(-70,1070),(30,1180),(10,1300)],zz=[1357,1347,1345,1338])
@@ -105,8 +106,8 @@ road('Purba lane','lane',[(1150,-40),(1230,-260),(1120,-470),(1200,-690)])
 A=lambda n,p:road('Galli %d'%n,'alley',p,kind=street,surf='brick',r=9)
 A(1,[(-194,250,9),(-95,255,9),(-62,300,9),(38,312,9),(95,268,9),(188,288,9),(238,215,9),(222,120,9),(250,0,9)]);A(2,[(38,312,9),(28,400,10),(130,425,10),(205,372,9),(188,288,9)]);A(3,[(-190,130,9),(-85,120,9),(-60,182,9),(28,192,9),(95,268,9)]);A(4,[(62,0,9),(66,88,9),(28,192,9)]);A(5,[(66,88,9),(150,108,9),(222,120,9)]);A(6,[(-60,182,9),(-95,255,9)]);A(7,[(150,108,9),(140,200,9),(95,268,9)])
 # ---- south of the river
-road('Jungle road','dirt',[(150,-1500),(210,-1690),(480,-1800),(790,-1690),(1130,-1810),(1500,-1720),(1710,-1520),(1640,-1310)],surf='dirt')
-road('Jungle west','dirt',[(210,-1690),(-120,-1760),(-480,-1690),(-600,-1530)],surf='dirt')
+road('Jungle road','dirt',[(262,-1530),(268,-1680),(480,-1800),(790,-1690),(1130,-1810),(1500,-1720),(1710,-1520),(1640,-1310)],surf='dirt')
+road('Jungle west','dirt',[(268,-1680),(-120,-1760),(-480,-1690),(-600,-1530)],surf='dirt')
 road('Jungle cut 1','dirt',[(480,-1800),(640,-1610),(700,-1430)],surf='dirt')
 road('Jungle cut 2','dirt',[(1130,-1810),(1180,-1640),(1090,-1500)],surf='dirt')
 road('Bagar road','sand',[(1330,-1420),(1230,-1230),(960,-1275),(700,-1260),(560,-1415)],surf='sand')
@@ -129,7 +130,11 @@ C=[(-1400,1200,1375),(-1120,640,1432),(-950,650,1428),(-890,870,1436),(-1120,800
 g=[(p[0],p[1],p[2]) for p in TODAY[::30]]+[(x,y,float(old(x,y)[0])) for x in range(-150,900,150) for y in range(120,960,140)]
 A_=np.array(C+g,float); RB=RBFInterpolator(A_[:,:2],A_[:,2],kernel='linear',smoothing=6,neighbors=60)
 B=lambda xy:RB(np.asarray(xy,float))
-BR={'Rajmarg':[(1316,1428,'x',-9999,-600)],'Nadi road':[(1084,1214,'x')],'Karnali bridge':[(-900,-1390,'y')],'South bank west':[(-1010,-1390,'y')],'South bank east':[(-790,-1235,'y',1700)],'Jhulunge road':[(1928,2195,'x')]}   # decks: straight between their ends
+BR={'Rajmarg':[(1316,1428,'x',-9999,-600)],'Nadi road':[(1084,1214,'x')],'Karnali bridge':[(-900,-1385,'y',-9999,9999,400),(-845,-1190,'y',1700)],'South bank west':[(-1015,-1385,'y')],'Jhulunge road':[(1928,2195,'x')]}   # decks: straight between their ends
+# the wild land south of the river (vegplace.js, grass.js, make_land.py): the roads that run through the sal forest and how far it reaches from them, the road over the river's sand,
+# the open grasslands in it with grass higher than a car (x, y, how wide), the watch tower at the edge of one, the village by the lane; south of `plain` no pine grows
+WILD=dict(jungle=['Jungle road','Jungle west','Jungle cut 1','Jungle cut 2'],sand=['Bagar road'],reach=300,grass=[[800,-1700,190],[1600,-1585,165],[-300,-1640,100]],tower=[915,-1655],village=['Gaun lane',420,1050],plain=-880)
+LOOKS={'Rajmarg':['pillars'],'Nadi road':['arch'],'Karnali bridge':['cables','truss'],'South bank west':['girder'],'Jhulunge road':['arch']}      # what each bridge is (netmesh.js), in the road's own order
 def smooth(z,w,cl):
     w=max(1,int(w/STEP)//2*2+1);k=np.ones(w)/w;p=np.r_[z[-w:],z,z[:w]] if cl else np.r_[2*z[0]-z[w:0:-1],z,2*z[-1]-z[-2:-w-2:-1]] if len(z)>w+2 else None
     return z if p is None else np.convolve(p,k,'same')[w:w+len(z)]
@@ -172,6 +177,7 @@ for r in ROADS[1:]:
         c=r.xy[:,1 if b[2]=='y' else 0];m=(c>min(b[:2]))&(c<max(b[:2]))
         if len(b)>3: m&=r.xy[:,0]>b[3]
         if len(b)>4: m&=r.xy[:,1]<b[4]
+        if len(b)>5: m&=r.xy[:,0]<b[5]
         i=np.nonzero(m)[0]; r.deck[i]=True; lo_=1266 if r.name not in('Rajmarg','Nadi road') else 0; z[i[0]:i[-1]+1]=np.linspace(max(z[i[0]],lo_),max(z[i[-1]],lo_),i[-1]-i[0]+1)
     r.z=z
 

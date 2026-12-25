@@ -5,7 +5,7 @@ import { makeSignals, readSignals } from '../vfxsignals.js';
 import { edgeOf, wallOf } from '../track.js';
 import { jungleAt } from '../vegplace.js';
 import { clamp, smooth } from './kit.js';
-import { SURFACE_LIST } from './ground.js';
+import { soundOf } from './ground.js';
 import { readControls } from './controls.js';
 import { lookAround, makeAround } from './around.js';
 
@@ -140,7 +140,7 @@ export function hear(h, car, st, input, env, dt) {
   const life = lookAround(env.around || NOWHERE(track), h, car, i, input, env, dt, ev, world, panTo);
   return {
     rpm: h.rpm, load, shaft, reverse: car.gear === -1 ? 1 : 0, inside: env.inside ? 1 : 0,
-    ground: { v: speed * on, surface: Math.max(0, SURFACE_LIST.indexOf(st.surface)), slide: [h.slide[0], h.slide[1]], slideV: sv, press, water, scrape: h.scrape, scrapeV: speed, scrapeOn: car.tip && car.tip.onBody ? 'ground' : h.hitKind, bump: bump * on,
+    ground: { v: speed * on, surface: soundOf(st.surface), slide: [h.slide[0], h.slide[1]], slideV: sv, press, water, scrape: h.scrape, scrapeV: speed, scrapeOn: car.tip && car.tip.onBody ? 'ground' : h.hitKind, bump: bump * on,
       abs: input.brake > 0.7 && car.gear !== -1 && v > 3 && !car.rearLocked ? 0.6 : 0, gust: env.wind },
     world, life, controls,
     echo: { left: back ? er : el, right: back ? el : er, wallL: back ? wr : wl, wallR: back ? wl : wr, room: city ? 0.22 : off ? 0.06 + 0.5 * tube : 0.05 + 0.22 * L.room[i] + 0.10 * trees, valley: high * (1 - 0.6 * trees) * 0.10 },

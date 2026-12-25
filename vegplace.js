@@ -95,6 +95,18 @@ export function noise(x, y, size, s) {
   return (r(i, j) * (1 - su) + r(i + 1, j) * su) * (1 - sv) + (r(i, j + 1) * (1 - su) + r(i + 1, j + 1) * su) * sv;
 }
 
+// The wild land south of the river (Dec 25; worlds/<id>/roads.js WILD, photos of Bardia's forest). sal: 0..1, how much sal forest stands here (straight bare stems, green to the knee between
+// them); tall: 0..1, grass higher than a car; plain: the hot lowland, where no pine grows
+const WL = WORLD.wild || null, JR = new Set(WL ? WL.jungle : []), SR = new Set(WL ? WL.sand : []), NOWILD = { sal: 0, tall: 0, plain: false };
+export function wildAt(road, x, y) {
+  if (!WL || y > WL.plain) return NOWILD; const net = road.p && road.p.net; if (!net) return { sal: 0, tall: 0, plain: true };
+  const wob = 34 * (noise(x, y, 46, 71) - 0.5) + 14 * (noise(x, y, 15, 72) - 0.5); let open = 0; for (const [gx, gy, r] of WL.grass) open = Math.max(open, 1 - smooth(r - 14, r, Math.hypot(x - gx, y - gy) + wob));
+  if (JR.has(net)) { const f = 1 - smooth(WL.reach - 60, WL.reach, road.edge + wob); return { sal: f * (1 - open), tall: f * open, plain: true }; }
+  if (SR.has(net)) return { sal: 0, tall: smooth(0.5, 0.6, noise(x, y, 52, 73)) * smooth(5, 9, road.edge), plain: true };
+  return { sal: 0, tall: 0.9 * open, plain: true };
+}
+export const SAL = { density: 0.40, clear: 1.9, under: { density: 0.34, clear: 0.9, to: 60 } };      // a stem about every 8 m, close beside the track; the bushes under them only near a road, where they are seen
+
 // ---------------------------------------------------------------- the road, as a fast nearest-point lookup
 export function roadIndex(track, bucket = 32) {
   const map = new Map(), P = track.points;
@@ -257,7 +269,8 @@ export function cellTrees(world, ci, cj, seed = 1) {
     if (inVista(world.vistas, x, y)) continue;                       // too far from the track to matter
     const jg = road.section === 'river' && road.p ? jungleAt(road.p.s) : 0;
     const zone = jg > 0.5 ? ZONES.jungle : ZONES[road.section];
-    const g = world.ground(x, y); if (!g) continue;
+    const wild = road.p && road.p.net ? wildAt(road, x, y) : NOWILD, g = world.ground(x, y); if (!g) continue;
+    if (wild.tall > 0.3 && roll > 0.035) continue;                         // (a lone tree in the tall grass now and then)
     // ground that grows trees
     let fert = g.grass + 0.8 * g.soil + 0.15 * g.rock;
     if (road.section === 'mountain') fert = Math.max(fert, MOUNTAIN_ROOTS);   // (Dec 21) pines and bushes hold on in the rocky slopes' cracks too
@@ -277,14 +290,15 @@ export function cellTrees(world, ci, cj, seed = 1) {
     // species for this spot
     let kind = 'broad', acc = 0;
     for (const [k, w] of Object.entries(zone.mix)) { acc += w; if (pick < acc) { kind = k; break; } }
+    if (wild.sal > 0.3) kind = pick < 0.80 ? 'sal' : pick < 0.93 ? 'broad' : 'bush'; else if (wild.plain && kind === 'pine') kind = 'sal';
     if (!world.variants[kind] || !world.variants[kind].length) continue;
     // the clear band by the road
-    const clear = clearFor(road, kind);
-    if (road.edge < clear || pastWall(road) < 1.0) continue;   // and never between the road and its wall (a full trunk clear of it)
+    const inSal = wild.sal > 0.3, clear = inSal ? (kind === 'broad' ? 3.4 : SAL.clear) : clearFor(road, kind);
+    if (road.edge < clear || (!inSal && pastWall(road) < 1.0)) continue;   // and never between the road and its wall (a full trunk clear of it)
     const edgeWood = forestSide(road) && pastWall(road) < FOREST_EDGE.band;
     const band = edgeWood ? FOREST_EDGE.boost : smooth(clear, clear + FADE, road.edge);
     const fertJ = fert + (Math.max(fert, 0.85) - fert) * jg;            // the jungle grows on the river's grass and soil alike
-    const p = zone.density * (1 + (JUNGLE.density - 1) * jg) * fertJ * (edgeWood ? Math.max(clump, 0.7) : clump) * band * (1 - smooth(MAX_SLOPE - 8, MAX_SLOPE, slope) * 0.7);
+    const p = inSal ? SAL.density * wild.sal * smooth(0.05, 0.4, fert) * (0.7 + 0.6 * noise(x, y, 30, seed + 13)) * smooth(clear - 0.5, clear + 3, road.edge) : zone.density * (1 + (JUNGLE.density - 1) * jg) * fertJ * (edgeWood ? Math.max(clump, 0.7) : clump) * band * (1 - smooth(MAX_SLOPE - 8, MAX_SLOPE, slope) * 0.7);
     if (roll >= p) continue;
     const list = world.variants[kind];
     // past the gate the trees are young (smaller), growing to full size as the jungle closes in
@@ -316,8 +330,20 @@ export function cellTrees(world, ci, cj, seed = 1) {
       }
     }
   }
-  hillShrubs(world, ci, cj, seed, out, K);
+  salFloor(world, ci, cj, seed, out, K); hillShrubs(world, ci, cj, seed, out, K);
   return out;
+}
+// the floor of the sal forest: bushes in groups and young trees between the stems, near the roads only
+function salFloor(world, ci, cj, seed, out, K = null) {
+  const list = world.variants.bush; if (!WL || !list || !list.length || (cj - 1) * CELL > WL.plain) return; const cr = world.road((ci + 0.5) * CELL, (cj + 0.5) * CELL); if (!cr.p || !JR.has(cr.p.net) || cr.edge > SAL.under.to + CELL) return;
+  const R = rng(hash2(ci, cj, seed + 404)), m = Math.round(CELL / 3);
+  for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) {
+    const x = ci * CELL + (a + 0.05 + 0.9 * R()) * 3, y = cj * CELL + (b + 0.05 + 0.9 * R()) * 3, roll = R(), pick = R(), sc = R(), vr = R(), yaw = R() * 6.283; if (K && K.no()) continue;
+    const road = world.road(x, y); if (!road.p || !road.p.net || road.edge > SAL.under.to || road.edge < SAL.under.clear || taken(world, x, y)) continue; const w = wildAt(road, x, y), some = Math.max(w.sal, 0.3 * w.tall); if (some < 0.2) continue;
+    const g = world.ground(x, y); if (!g || g.wet > 0.4 || g.gravel > 0.5) continue; const group = smooth(0.34, 0.62, 0.6 * noise(x, y, 19, seed + 41) + 0.4 * noise(x, y, 7, seed + 42)); if (roll >= SAL.under.density * some * (0.15 + 1.5 * group)) continue;
+    const young = pick > 0.86 && road.edge > 3, L = young ? world.variants.broad : list, bright = 0.9 + 0.35 * vr;
+    out.push({ x, y, z: world.heightAt(x, y), yaw, scale: young ? 0.3 + 0.25 * sc : 0.7 + 0.85 * sc, kind: young ? 'broad' : 'bush', v: Math.floor(vr * L.length), under: true, tint: [0.92 * bright, 1.16 * bright, 0.72], species: 'undergrowth' }); if (K) K.yes();
+  }
 }
 // Dec 22, the bare hills: the scrub of a mid-hill slope. Barberry, wormwood and thorn stand knee to chest high wherever
 // the grass is not mown: thick in the gullies and at the foot of the ledges, thinning out over the open spurs, in every

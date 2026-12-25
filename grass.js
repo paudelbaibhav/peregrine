@@ -19,6 +19,7 @@ import { BASE } from './trackmesh.js';
 import { coverAt } from './hills.js';
 import { S as SCENE } from './scenery.js';
 import { made } from './engine/made.js';
+import { wildAt } from './vegplace.js';
 
 export const ROAD_CLEAR = 1.2, ROAD_FADE = 1.8, FAR = SCENE.grass[SCENE.grass.length - 1].to;   // (Dec 21, his drive: "need more grass": right up to the shoulder, and further out)
 // Infinigen's tufts come out 0.2 m (small tufts) and 1.4-1.6 m (tussocks); dry mid-hill grass in November is mostly
@@ -59,8 +60,8 @@ function roadTexture(meta, road, home) {
 }
 // the same past the fine grid, a point every 4 m (the wide land, Dec 25): how high the land lies and how far it is to a road
 function wideTextures(meta, wide, road) {
-  const F = meta.far, d = made('grass.road.wide', () => { const d = new Uint8Array(F.nx * F.ny); for (let j = 0, k = 0; j < F.ny; j++) for (let i = 0; i < F.nx; i++, k++) d[k] = Math.max(0, Math.min(255, Math.round(road(F.minX + i * F.step, F.minY + j * F.step).edge * 10))); return d; });
-  const h = new THREE.DataTexture(wide, F.nx, F.ny, THREE.RedFormat, THREE.FloatType), t = new THREE.DataTexture(d, F.nx, F.ny, THREE.RedFormat, THREE.UnsignedByteType);
+  const F = meta.far, d = made('grass.road.wide', () => { const d = new Uint8Array(F.nx * F.ny * 2); for (let j = 0, k = 0; j < F.ny; j++) for (let i = 0; i < F.nx; i++, k += 2) { const x = F.minX + i * F.step, y = F.minY + j * F.step, r = road(x, y), w = wildAt(r, x, y); d[k] = Math.max(0, Math.min(255, Math.round(r.edge * 10))); d[k + 1] = Math.round(127 * w.tall + (w.tall ? 0 : 0)) + (w.sal > 0.3 ? 128 : 0); } return d; });      // (and what grows there: up to 127 the tall grass, 128 the green floor of the forest)
+  const h = new THREE.DataTexture(wide, F.nx, F.ny, THREE.RedFormat, THREE.FloatType), t = new THREE.DataTexture(d, F.nx, F.ny, THREE.RGFormat, THREE.UnsignedByteType);
   h.minFilter = h.magFilter = THREE.NearestFilter; h.needsUpdate = true; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   return { h, t };
 }
@@ -149,7 +150,7 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   if (pgTurf >= 0.0) dens = clamp(pgTurf - sb.r * 2.0, 0.0, 1.0);          // (the carved hills)
   dens *= 1.0 - 0.8 * (1.0 - sb.a);                                       // step 7: few tufts on the harvested fields (field map, 1 - alpha)
   dens *= mix(0.45, 1.0, smoothstep(0.3, 0.7, 0.6 * pgNoise(pgG / 9.0) + 0.4 * pgNoise(pgG / 31.0 + 5.0)));
-  float edge = texture(pgRoad, (pgG - pgRRect.xy) / pgRRect.zw).r * 25.5;${W ? ' if (!pgIn) edge = texture(pgWideRoad, ((pgG - pgWRect.xy) / pgWRect.z + 0.5) / vec2(textureSize(pgWideRoad, 0))).r * 25.5;' : ''}
+  float edge = texture(pgRoad, (pgG - pgRRect.xy) / pgRRect.zw).r * 25.5;${W ? ' if (!pgIn) edge = texture(pgWideRoad, ((pgG - pgWRect.xy) / pgWRect.z + 0.5) / vec2(textureSize(pgWideRoad, 0))).r * 25.5;\n  float pgWild = pgIn ? 0.0 : texelFetch(pgWideRoad, clamp(ivec2((pgG - pgWRect.xy) / pgWRect.z + 0.5), ivec2(0), textureSize(pgWideRoad, 0) - 1), 0).g * 255.0, pgSal = step(127.5, pgWild), pgTall = clamp((pgWild - 128.0 * pgSal) / 127.0, 0.0, 1.0); dens = max(dens, max(pgTall, 0.75 * pgSal));      // (the wild land: vegplace.js wildAt)' : '\n  float pgSal = 0.0, pgTall = 0.0;'}
   dens *= smoothstep(pgRoadClear.x, pgRoadClear.x + pgRoadClear.y, edge);
   float dist = length(pgXZ - cameraPosition.xz);
   float fade = smoothstep(pgPatch.z - 4.0, pgPatch.z, dist) * (1.0 - smoothstep(pgPatch.w * 0.75, pgPatch.w, dist));
@@ -159,7 +160,7 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   float kp = smoothstep(0.05, 0.45, dens);
   float keep = (kp > 0.001 && pgHash(pgCellW + 3.1) < kp) ? 1.0 : 0.0;
   keep *= step(-1e3, pgY);
-  float tile = floor(pgHash(pgCellW + 7.7) * 4.0);
+  float tile = floor(pgHash(pgCellW + 7.7) * 4.0); if (pgTall > 0.3) { tile = 2.0 + floor(pgHash(pgCellW + 7.7) * 2.0); keep *= step(pgHash(pgCellW + 5.5), 0.55); }
   float size = pgTileM[int(tile)] * (0.75 + 0.6 * pgHash(pgCellW + 9.9)) * pgPatch.y * mix(0.6, 1.0, dens) * keep * fade;
   float yaw = pgHash(pgCellW + 1.3) * 6.2831853;
   vec3 p = position;
@@ -172,11 +173,13 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   float pgGust = pow(0.5 + 0.5 * sin(pgGph * 6.2831853), 7.0) * smoothstep(0.25, 0.6, fract(sin(floor(pgGph) * 91.7) * 4375.85) + 0.3);
   w += pgGust * 1.4;
   p.xz += vec2(0.8, 0.6) * (w * 0.12 + pgGust * 0.18) * p.y * p.y;
-  p.y *= mix(1.0, 0.65, smoothstep(15.0, 60.0, dist));                   // further out: lower, so it reads as a field, not bushes
+  p.y *= 1.0 + 2.3 * pgTall * smoothstep(1.2, 5.0, edge); p.xz *= 1.0 + 0.75 * pgTall;      // (elephant grass: 2 to 3 m)
+  p.y *= mix(1.0, mix(0.65, 0.95, pgTall), smoothstep(15.0, 60.0, dist));                   // further out: lower, so it reads as a field, not bushes
   vec3 transformed = vec3(pgXZ.x, pgY - 0.03, pgXZ.y) + p * size;
   vPgH = position.y;
   float t = pgHash(pgCellW + 4.4);                                        // dry straw to dull green, clump by clump
   vPgTint = (1.0 + 0.14 * pgGust) * 1.15 * pgTileTint[int(tile)] * mix(vec3(1.12, 0.95, 0.78), vec3(0.95, 1.0, 0.88), t) * (0.85 + 0.3 * pgHash(pgCellW + 6.6));
+  vPgTint = mix(vPgTint, vPgTint * mix(vec3(0.72, 1.16, 0.55), vec3(1.0, 1.05, 0.7), t), 0.85 * pgSal); vPgTint = mix(vPgTint, vPgTint * mix(vec3(0.95, 1.1, 0.68), vec3(1.34, 1.02, 0.66), smoothstep(0.15, 0.8, position.y)), pgTall);
   #ifdef USE_MAP
   vMapUv = (vec2(mod(tile, 2.0), floor(tile / 2.0)) + uv) * 0.5;
   #endif`);
