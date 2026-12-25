@@ -124,6 +124,7 @@ make_fields and carve_hills (gullies, ledges and scree on every slope no car can
 ## Stage 7. Trees, grass and plants
 - Trees are grown by `tools/vegetation/trees2` ([README](../tools/vegetation/trees2/README.md)): leaf pictures, bark, trees with three levels and a
   shadow model each, far cards. A new kind of tree is one line in `sprays.py` (its leaf) and one in `grow.py` (its shape), then `make.sh`.
+- Judge every level at the distance it is seen from (28, 60, 95 m on Low), in sun and against it, beside a photo of that kind of tree: a pine must read as a pine at 60 m.
 - Judge a tree on its own with `tools/headless/tree_look.mjs` (8 seconds), from 4, 7 and 16 m, in sun and against it, before opening the game.
 - Then run `tools/headless/bench_trees.mjs` and write each new tree's `leafK` and `cardK` into trees.json, or it loses its leaves with distance.
 - Levels: full tree to 32 m, half the cards to 100 m, a third to 150 m, then one flat card to 880 m. Room before going back: 5, 10 and 30 m.

@@ -7,9 +7,9 @@
    "kind": "broad",
    "glb": "broad_3.glb",
    "views": 8,
-   "side": 10.52,
-   "centerZ": 5.2,
-   "height": 10.22,
+   "side": 10.64,
+   "centerZ": 5.26,
+   "height": 10.33,
    "triangles": 8898,
    "tint": [
     0.72,
@@ -18,9 +18,9 @@
    ],
    "scale": 1.5,
    "trunk": {
-    "r": 0.272,
+    "r": 0.271,
     "cx": -0.002,
-    "cz": -0.011
+    "cz": -0.01
    },
    "leafK": 0.22,
    "cardK": 0.06,
@@ -65,9 +65,9 @@
    "kind": "bush",
    "glb": "bush_1.glb",
    "views": 8,
-   "side": 1.35,
-   "centerZ": 0.61,
-   "height": 1.22,
+   "side": 1.38,
+   "centerZ": 0.63,
+   "height": 1.16,
    "triangles": 1440,
    "tint": [
     0.88,
@@ -76,7 +76,7 @@
    ],
    "scale": 0.9,
    "trunk": {
-    "r": 0.228,
+    "r": 0.227,
     "cx": 0.026,
     "cz": 0.037
    },
@@ -89,9 +89,9 @@
    "kind": "bush",
    "glb": "bush_2.glb",
    "views": 8,
-   "side": 1.61,
-   "centerZ": 0.75,
-   "height": 1.09,
+   "side": 1.6,
+   "centerZ": 0.74,
+   "height": 1.16,
    "triangles": 1560,
    "tint": [
     0.82,
@@ -113,72 +113,87 @@
    "kind": "pine",
    "glb": "pine_1.glb",
    "views": 8,
-   "side": 7.84,
-   "centerZ": 3.86,
-   "height": 7.58,
-   "triangles": 8220,
+   "side": 7.57,
+   "centerZ": 3.73,
+   "height": 7.32,
+   "triangles": 9898,
    "tint": [
-    0.88,
-    0.88,
-    0.8
+    0.8,
+    0.85,
+    0.9
    ],
    "scale": 2,
    "trunk": {
     "r": 0.166,
-    "cx": -0.003,
+    "cx": 0.008,
     "cz": -0.012
    },
-   "leafK": 0.18,
+   "leafK": 0.1,
    "cardK": 0.06,
-   "bark": "pine"
+   "bark": "pine",
+   "through": 0.12,
+   "grain": [
+    1.5,
+    0.36
+   ]
   },
   {
    "id": "pine_2",
    "kind": "pine",
    "glb": "pine_2.glb",
    "views": 8,
-   "side": 8.8,
-   "centerZ": 4.34,
-   "height": 8.52,
-   "triangles": 8460,
+   "side": 8.54,
+   "centerZ": 4.21,
+   "height": 8.28,
+   "triangles": 9896,
    "tint": [
-    0.88,
-    0.88,
-    0.8
+    0.8,
+    0.85,
+    0.9
    ],
    "scale": 2,
    "trunk": {
-    "r": 0.173,
-    "cx": -0.005,
-    "cz": -0.01
+    "r": 0.172,
+    "cx": 0.003,
+    "cz": -0.009
    },
-   "leafK": 0.25,
+   "leafK": 0.1,
    "cardK": 0.06,
-   "bark": "pine"
+   "bark": "pine",
+   "through": 0.12,
+   "grain": [
+    1.5,
+    0.36
+   ]
   },
   {
    "id": "pine_5",
    "kind": "pine",
    "glb": "pine_5.glb",
    "views": 8,
-   "side": 6.65,
-   "centerZ": 3.27,
-   "height": 6.42,
-   "triangles": 8456,
+   "side": 6.51,
+   "centerZ": 3.19,
+   "height": 6.29,
+   "triangles": 9898,
    "tint": [
-    0.88,
-    0.88,
-    0.8
+    0.8,
+    0.85,
+    0.9
    ],
    "scale": 2,
    "trunk": {
-    "r": 0.172,
-    "cx": -0.011,
-    "cz": -0.005
+    "r": 0.171,
+    "cx": -0.002,
+    "cz": -0.009
    },
-   "leafK": 0.25,
+   "leafK": 0.1,
    "cardK": 0.06,
-   "bark": "pine"
+   "bark": "pine",
+   "through": 0.12,
+   "grain": [
+    1.5,
+    0.36
+   ]
   },
   {
    "id": "sal_1",

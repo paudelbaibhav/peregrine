@@ -9,16 +9,16 @@ import sys, json, math, struct, os
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); SPR, OUT = sys.argv[1], sys.argv[2]; ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
-os.makedirs(OUT, exist_ok=True); INFO = json.load(open(SPR + '/sprays.json')); ATL = np.asarray(Image.open(SPR + '/leaves_col.png').convert('RGBA'))[..., 3] / 255.; AN = ATL.shape[0]; TN = AN // INFO['grid']
+os.makedirs(OUT, exist_ok=True); INFO = json.load(open(SPR + '/sprays.json')); ATL = np.asarray(Image.open(SPR + '/leaves_col.png').convert('RGBA'))[..., 3] / 255.; AN = ATL.shape[0]
 unit = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
 # n: twigs with leaves; stem: radius of the foot (as before: the car's collisions know it); rise: how far below its twig a limb leaves the stem
 TREES = {
- 'broad_3': dict(shade=16.0, spray='broad_a', n=900, stem=.24, top=.74, size=.72, up=.55, rise=.55, bf=.35, clear=2.9, tris=(3500, 640, 200), bark='broad', flare=1.45),
+ 'broad_3': dict(shade=16.0, spray='broad_a', n=900, stem=.24, top=.74, size=.86, up=.55, rise=.55, bf=.35, clear=2.9, tris=(3500, 640, 200), bark='broad', flare=1.45),
  'broad_7': dict(shade=11.0, spray='broad_b', n=1180, stem=.225, top=.66, size=.69, up=.5, rise=.6, bf=.35, clear=1.4, tris=(3500, 640, 200), bark='broad', flare=1.5),
  'sal_1': dict(shade=12.0, spray='sal', n=880, stem=.17, top=.80, size=.70, up=.55, rise=.75, bf=.35, clear=6.6, tris=(3000, 560, 190), bark='sal', flare=1.7),      # (Dec 25, the jungle: straight as a column, no limb for the first 11 m)
- 'pine_1': dict(shade=13.0, spray='pine', n=720, stem=.150, top=.97, size=.72, up=.55, rise=.10, bf=.42, clear=2.5, tris=(3900, 640, 190), bark='pine', flare=1.3),
- 'pine_2': dict(shade=15.5, spray='pine', n=760, stem=.155, top=.97, size=.72, up=.55, rise=.10, bf=.42, clear=3.2, tris=(3900, 640, 190), bark='pine', flare=1.3),
- 'pine_5': dict(shade=13.5, spray='pine', n=760, stem=.155, top=.97, size=.72, up=.55, rise=.10, bf=.42, clear=.9, tris=(3900, 640, 190), bark='pine', flare=1.3),
+ 'pine_1': dict(shade=13.0, spray='pine', n=1500, stem=.150, top=.97, size=.56, up=.55, rise=.10, bf=.42, clear=1.8, tris=(3900, 640, 190), bark='pine', flare=1.3, share=(1, .42, .28)),
+ 'pine_2': dict(shade=15.5, spray='pine', n=1500, stem=.155, top=.97, size=.56, up=.55, rise=.10, bf=.42, clear=2.2, tris=(3900, 640, 190), bark='pine', flare=1.3, share=(1, .42, .28)),
+ 'pine_5': dict(shade=13.5, spray='pine', n=1500, stem=.155, top=.97, size=.56, up=.55, rise=.10, bf=.42, clear=.9, tris=(3900, 640, 190), bark='pine', flare=1.3, share=(1, .42, .28)),
  'bush_1': dict(shade=.65, spray='bush_a', n=170, stem=.03, top=.5, size=.80, up=.6, rise=.5, bf=.7, clear=.0, tris=(420, 90, 0), bark='broad', flare=1.0, stems=6),
  'bush_2': dict(shade=.76, spray='bush_b', n=190, stem=.03, top=.5, size=.80, up=.6, rise=.5, bf=.7, clear=.0, tris=(420, 90, 0), bark='broad', flare=1.0, stems=7),
 }
@@ -132,8 +132,9 @@ def wood(T, N, par, kids, rad, load, ns, budget, rnd, level):
     return G.done(), used
 
 # ---- the leafy ends: how each picture is cut out (as little empty picture as can be)
-def alpha(tile): x, y = tile % INFO['grid'], tile // INFO['grid']; return ATL[y * TN:(y + 1) * TN, x * TN:(x + 1) * TN][::-1]          # row 0 at the foot
-def cut(A, x0, x1, inner=None, room=2.):       # smallest shape with level top and bottom and two slanted sides that holds the leaves between columns x0, x1
+def alpha(s): x, y, t = (round(q * AN) for q in s['at']); return ATL[y:y + t, x:x + t][::-1]          # row 0 at the foot
+def cut(A, x0, x1, inner=None, room=2.):
+    TN = len(A)       # smallest shape with level top and bottom and two slanted sides that holds the leaves between columns x0, x1
     ys, xs = np.nonzero(A[:, x0:x1] > .12); xs = xs + x0; lo, hi = max(0, ys.min() - room), min(TN, ys.max() + 1 + room); rows = np.unique(ys); L = np.array([xs[ys == y].min() for y in rows]) - room; Rr = np.array([xs[ys == y].max() for y in rows]) + 1 + room; out = []
     for side, E in ((-1, L), (1, Rr)):
         best = None
@@ -145,30 +146,30 @@ def cut(A, x0, x1, inner=None, room=2.):       # smallest shape with level top a
     if inner is not None: out[inner] = ((x0 if inner == 0 else x1),) * 2
     (l0, l1), (r0, r1) = out; return np.array([[l0, lo], [r0, lo], [r1, hi], [l1, hi]]) / TN
 CUTS = {}
-def shapes(tile, level, foot=.5):
-    if (tile, level) not in CUTS:
-        A = alpha(tile); m = int(np.clip(foot, .2, .8) * TN); CUTS[tile, level] = ([cut(A, 0, m, 1), cut(A, m, TN, 0)], [cut(A, 0, TN, None, (2, 5, 8)[level] * TN / 512)])
-    return CUTS[tile, level]
+def shapes(s, level):
+    if (s['name'], level) not in CUTS:
+        A = alpha(s); n = len(A); m = int(np.clip(s['base'][0], .2, .8) * n); CUTS[s['name'], level] = ([cut(A, 0, m, 1), cut(A, m, n, 0)], [cut(A, 0, n, None, (2, 5, 8)[level] * n / 512)])
+    return CUTS[s['name'], level]
 def leaves(T, tw, level, grow, only=2):
-    sp = INFO['sprays'][T['spray']]; tops = [s for s in sp if s['view'] == 'top']; sides = [s for s in sp if s['view'] == 'side']; g = INFO['grid']; p, u, f, card, k = [], [], [], [], 0
-    for q, (B, D, Nn, turn, sz, a, b, flip) in enumerate(tw):
+    near = INFO['sprays'][T['spray']]; sp = [s for s in near if s['far'] == (level > 0)] or near; tops = [s for s in sp if s['view'] == 'top']; sides = [s for s in sp if s['view'] == 'side']; p, u, f, card, k = [], [], [], [], 0
+    for q, (B0, D, Nn, turn, sz, a, b, flip) in enumerate(tw):
         S = np.cross(D, Nn); S = unit(S)
         for which, s in ((0, tops[a % len(tops)]), (1, sides[b % len(sides)]))[:only]:
-            halves, whole = shapes(s['tile'], level, s['base'][0]); h = s['half'] * 2 * sz * T['size'] * grow; polys = halves if which == 0 and level == 0 else whole
+            halves, whole = shapes(s, level); x0, y0, t0 = s['at']; B = B0 - D * (s['half'] * .62 * sz * T['size'] * grow if s['far'] else 0); h = s['half'] * 2 * sz * T['size'] * grow; polys = halves if which == 0 and level == 0 and T['spray'] != 'pine' else whole      # (needles: more and smaller branch ends, each one piece)
             ax, ay = (S, Nn) if which == 0 else (-Nn, S); fold = .30 if which == 0 and level == 0 else 0; bend = .20
             for c in polys:
                 x = (c[:, 0] - s['base'][0]) * h * flip; y = (c[:, 1] - s['base'][1]) * h
                 P = B + D * y[:, None] + ax * x[:, None] - ay * (np.abs(x) * fold)[:, None] - np.array([0, 1., 0]) * (y * np.abs(y) / max(h, .01) * bend)[:, None]
-                p.append(P); u.append(np.stack([(s['tile'] % g + c[:, 0]) / g, (s['tile'] // g + 1 - c[:, 1]) / g], 1)); f += [[k, k + 1, k + 2], [k, k + 2, k + 3]]; card.append(np.tile(ay if which == 0 else ay, (4, 1))); k += 4
+                p.append(P); u.append(np.stack([x0 + c[:, 0] * t0, y0 + (1 - c[:, 1]) * t0], 1)); f += [[k, k + 1, k + 2], [k, k + 2, k + 3]]; card.append(np.tile(ay if which == 0 else ay, (4, 1))); k += 4
     return dict(pos=np.concatenate(p), uv=np.concatenate(u), idx=np.array(f), card=np.concatenate(card))
 def twigs(T, N, par, kids, load, leaf, H, rnd):
     out = []; ids = np.nonzero(leaf >= 0)[0]; mid = np.array([0, N[ids][:, 1].min() + .35 * (H - N[ids][:, 1].min()), 0]); pine = T['spray'] == 'pine'
     for i in ids:
         D = unit(N[i] - N[par[i]]); o = N[i] - mid; o = unit(o * [1, .7, 1]); tip = not kids[i]
         if not tip: D = unit(D * .35 + rnd.normal(0, .55, 3) + o * .5)
-        D = unit(D * .75 + o * .55 + np.array([0, .22 if not pine else .30, 0]) + rnd.normal(0, .22, 3)); show = rnd.random() < .5
+        D = unit(D * .75 + o * .55 + np.array([0, .22 if not pine else .30, 0]) + rnd.normal(0, .22, 3)); show = rnd.random() < (.5 if not pine else .34)
         if show: D = unit(D * .45 + np.cross(o, [0, 1., 0]) * rnd.normal(0, .55) + np.array([0, rnd.uniform(-.35, .5), 0]) + o * .15)         # (half of them turn their face to who stands beside the tree; seen along their edge, leaves are only streaks)
-        up = unit(np.array([0, .30, 0]) + o * 1.0 + rnd.normal(0, .3, 3)) if show else unit(np.array([0, T['up'], 0]) + o * .55 + rnd.normal(0, .42, 3)); Nn = unit(up - D * (up @ D)); sz = rnd.uniform(.82, 1.16) * (1 if tip else .9)
+        up = unit(np.array([0, .30, 0]) + o * 1.0 + rnd.normal(0, .3, 3)) if show else unit(np.array([0, T['up'], 0]) + o * .55 + rnd.normal(0, .42, 3)); Nn = unit(up - D * (up @ D)); sz = rnd.uniform(.82, 1.16) * (1 if tip else .9) * (1 if not pine else 1.10 - .50 * max(0, N[i][1] / H - .35) / .65)       # (a pine's young shoots at the top are short: it ends in a point)
         out.append((N[i] - D * .05 * T['size'], D, Nn, 0, sz, int(rnd.integers(99)), int(rnd.integers(99)), 1 if rnd.random() < .5 else -1))
     return out
 # ---- how much open sky, and from which side, through the crown's own leaves
@@ -219,10 +220,10 @@ if __name__ == '__main__':
         order = [int(np.argmax(C[:, 1]))]; d = np.linalg.norm(C - C[order[0]], axis=1)
         while len(order) < len(C): i = int(np.argmax(d)); order.append(i); d = np.minimum(d, np.linalg.norm(C - C[i], axis=1)); d[order] = -1
         for l in range(3):
-            W, used = wood(T, N, par, kids, rad, load, ns, T['tris'][l], np.random.default_rng(3), l) if T['tris'][l] else (None, 0); tl = [tw[i] for i in sorted(order[:round(len(tw) * SHARE[l])])]; grow = 1.
+            W, used = wood(T, N, par, kids, rad, load, ns, T['tris'][l], np.random.default_rng(3), l) if T['tris'][l] else (None, 0); tl = [tw[i] for i in sorted(order[:round(len(tw) * T.get('share', SHARE)[l])])]; grow = 1.
             if l:
-                dist = (0, 32 * 1.2, 100 * 1.1)[l] / {'b': 1.5, 'p': 2., 's': 1.7}[name[0]] if not name.startswith('bush') else (0, 32, 60)[l]; want = cover(full, None, dist); lo, hi = 1., 2.4
-                for k in range(8): grow = (lo + hi) / 2; L = leaves(T, tl, l, grow); c = cover([(L, True)] + ([(W, False)] if W else []), None, dist) / want; lo, hi = (lo, grow) if c > 1 else (grow, hi)
+                dist = (0, 32 * 1.2, 100 * 1.1)[l] / {'b': 1.5, 'p': 2., 's': 1.7}[name[0]] if not name.startswith('bush') else (0, 32, 60)[l]; want = cover(full, None, dist); lo, hi = .5, 2.4
+                for k in range(9): grow = (lo + hi) / 2; L = leaves(T, tl, l, grow); c = cover([(L, True)] + ([(W, False)] if W else []), None, dist) / want; lo, hi = (lo, grow) if c > 1 else (grow, hi)
             L = leaves(T, tl, l, grow)
             if not l: full = [(L, True)] + ([(W, False)] if W else [])
             ao, bent = openness(L['pos'], tw, T, 0); out = unit(L['pos'] - np.array([0, H * .5, 0])); card = L['card'] * np.sign((L['card'] * (bent + out * .3)).sum(1, keepdims=True) + 1e-6); L['nrm'] = unit(bent * .75 + out * .30 + card * .28); L['ao'] = ao; meshes.append((f'{name}_leaves_{l}', L, 0))

@@ -23,7 +23,7 @@ class Mesh:
 
 # ---- one leaf: NL along x NW across; shape(t) half width; colours by ribs, edge and age
 def leaf(M, base, d, up, L, W, sp, rnd):
-    NL, NW = 22, 12
+    NL, NW = sp.get('mesh', (22, 12))
     t = np.linspace(0, 1, NL + 1); u = np.linspace(-1, 1, NW + 1); T, U = np.meshgrid(t, u, indexing='ij')
     half = sp['shape'](t)[:, None] * W / 2
     if sp.get('teeth'): half = half * (1 + sp['teeth'] * (np.abs(((t * sp['nteeth']) % 1) - 0.5) * 2 - 0.5))[:, None] * 1.0
@@ -81,24 +81,33 @@ def broad_spray(sp, seed):
             tilt = unit(np.array([rnd.normal(0, sp['tilt']), rnd.normal(0, sp['tilt']), 1.0])); b2 = b + e * L0 * sp['stalk'] * rnd.uniform(.6, 1.5); tube(M, [b, b2], S * .0016, S * .0013, lin(104, 112, 58), 4)
             leaf(M, b2, e, tilt, L0 * grow, W0 * grow, sp, rnd)
     return M
-def needle_spray(sp, seed):           # chir pine: long needles in threes, in brushes at the twigs' ends only, the outer ones bending down under their own weight
-    rnd = np.random.default_rng(seed); M = Mesh(); S = sp['size']; twig = sp['twig']; C = []; gap = sp['gap']
-    main, _ = path([0, 0, 0], [rnd.normal(0, .08), 1, .08], S * .74, 10, .08, rnd, .05); tube(M, main, S * .010, S * .005, twig)
-    for k in range(4000):
-        if len(C) >= sp['clusters']: break
-        if k in (1500, 2500): gap *= .85
-        y = rnd.uniform(.26, .94); half = .43 * math.sin(math.pi * min(1, (y - .08) / .95) ** .8) ** .6; p = np.array([rnd.uniform(-1, 1) * half, y, 0]) * S
-        if all(np.linalg.norm((p - q)[:2]) > gap * S for q in C): p[2] = rnd.uniform(-.5, .5) * .36 * S; C.append(p)
-    for q in C:
-        t = np.clip((q[1] / S - .12 - abs(q[0]) / S * .45) / .76, .05, .95); p, d = along(main, t); v = q - p; L = np.linalg.norm(v); e = unit(v * .8 + d * L * .35)
-        pts = np.array([p + e * L * .5 * f * (1 - f) * .9 + v * f for f in np.linspace(0, 1, 7)]); tube(M, pts, S * .0072, S * .0042, twig, 5); br = sp['cols'][rnd.integers(len(sp['cols']))] * rnd.uniform(.82, 1.2); reach = min(.85, .17 * S / max(L, 1e-3))
-        for k in range(sp['needles']):
-            f = rnd.random() ** .8; p, d = along(pts, 1 - reach * f); d, s, u = frame(d); az = rnd.uniform(0, 6.283); op = (.22 + 1.05 * f) * rnd.uniform(.75, 1.2); e = d * math.cos(op) + (s * math.cos(az) + u * math.sin(az)) * math.sin(op)
-            L1 = sp['leaf'][0] * rnd.uniform(.70, 1.08); W = sp['leaf'][1]; q1 = [p]; g = unit(e)
-            for m in range(5): g = unit(g + np.array([0, -.10, -sp['droop'] * .8]) / 5 * (.4 + f)); q1.append(q1[-1] + g * L1 / 5)
-            q1 = np.array(q1); w = unit(np.cross(g, [rnd.normal(0, .35), rnd.normal(0, .35), 1])); wd = np.array([1, 1, 1, .95, .75, .3]) * W / 2
-            v2 = np.concatenate([q1 - w * wd[:, None], q1 + w * wd[:, None]]); fc = np.array([[m, m + 1, m + 7, m + 6] for m in range(5)])
-            old = rnd.random() < .04; c0 = lin(150, 104, 58) if old else br * rnd.uniform(.72, 1.3); shade = np.array([.60, .82, .96, 1.04, 1.10, 1.14]); M.add(v2, fc, np.concatenate([c0 * shade[:, None]] * 2))
+def needle_spray(sp, seed):           # chir and blue pine: thin shoots fanning forward, bare at the foot; long needles in bundles along the outer half, pointing forward and hanging a little, loose at the tip: a feather, not a pad
+    rnd = np.random.default_rng(seed); M = Mesh(); S = sp['size']; twig = sp['twig']; side = 1
+    main, _ = path([0, 0, 0], [rnd.normal(0, .06), 1, .08], S * .76, 10, .07, rnd, .08); tube(M, main, S * .0095, S * .005, twig); runs = [(main, .40, 1.)]
+    for k in range(sp['shoots']):
+        t = .14 + .76 * (k + rnd.uniform(-.25, .25)) / sp['shoots']; p, d = along(main, t); side = -side; ln = S * .46 * (1 - .50 * t) * rnd.uniform(.62, 1.12)
+        e = rot(d, [0, 0, 1], side * rnd.uniform(.40, .80)) + np.array([0, 0, rnd.uniform(-.38, .45)]); sh, _ = path(p, e, ln, 8, .07, rnd, .10); tube(M, sh, S * .0068, S * .0036, twig, 5); runs.append((sh, .36, 1.))
+        if ln > .26 * S and rnd.random() < .75: p2, d2 = along(sh, rnd.uniform(.35, .55)); s2, _ = path(p2, rot(d2, [0, 0, 1], rnd.choice([-1, 1]) * rnd.uniform(.5, .8)) + np.array([0, 0, rnd.uniform(-.3, .3)]), ln * .5, 6, .06, rnd, .1); tube(M, s2, S * .005, S * .003, twig, 4); runs.append((s2, .25, .9))
+    for pts, t0, big in runs:
+        length = np.linalg.norm(np.diff(pts, axis=0), axis=1).sum(); n = int(length * (1 - t0) / sp['every'] + 9); br = sp['cols'][rnd.integers(len(sp['cols']))] * rnd.uniform(.86, 1.16)
+        for k in range(n):
+            f = 1 - ((k + rnd.random()) / n) ** 1.25; p, d = along(pts, min(.999, t0 + (1 - t0) * f)); d, s, u = frame(d); az0 = rnd.uniform(0, 6.283); op0 = (.16 + .72 * (1 - f) ** .6 + .16 * rnd.random())
+            for j in range(3):                               # (needles stand in threes, out of one sheath)
+                az = az0 + rnd.normal(0, .30); op = op0 * rnd.uniform(.8, 1.2); g = unit(d * math.cos(op) + (s * math.cos(az) + u * math.sin(az)) * math.sin(op)); L1 = sp['leaf'][0] * big * rnd.uniform(.66, 1.10); W = sp['leaf'][1]; q1 = [p]
+                for m in range(5): g = unit(g + np.array([0, -.06, -sp['droop']]) / 5 * (.35 + m * .22)); q1.append(q1[-1] + g * L1 / 5)
+                q1 = np.array(q1); w = unit(np.cross(g, [rnd.normal(0, .35), rnd.normal(0, .35), 1])); wd = np.array([1, 1, 1, .95, .75, .3]) * W / 2; v2 = np.concatenate([q1 - w * wd[:, None], q1 + w * wd[:, None]]); fc = np.array([[m, m + 1, m + 7, m + 6] for m in range(5)])
+                old = rnd.random() < .03; c0 = lin(150, 104, 58) if old else br * rnd.uniform(.60, 1.42); shade = np.array([.55, .82, .96, 1.04, 1.10, 1.14]); M.add(v2, fc, np.concatenate([c0 * shade[:, None]] * 2))
+    return M
+
+# ---- a bough (Dec 25: "loose dark clumps with sky between" at 15 to 40 m): what a tree further off is hung with. Fewer cards must hide as much sky there, and one branch end
+# blown up to do it reads as one big paddle; so the picture itself holds five of them, leaves at their true size, on one limb, with the gaps real branches leave.
+def bough(sp, seed):
+    rnd = np.random.default_rng(seed); M = Mesh(); S = sp['size']; k = sp.get('ends', 6); far = {**sp, 'mesh': (8, 4), 'clusters': int(sp.get('clusters', 0) * .60), 'gap': sp.get('gap', 0) * 1.22, 'shoots': max(5, sp.get('shoots', 0) - 2)}; limb, _ = path([0, 0, 0], [rnd.normal(0, .08), 1, .06], S * 1.02, 12, .10, rnd, .1); tube(M, limb, S * .016, S * .007, sp['twig'])
+    for j in range(k):
+        t = .16 + .84 * j / (k - 1); p, d = along(limb, min(.98, t)); a = 0 if j == k - 1 else (1 if j % 2 else -1) * rnd.uniform(.62, 1.02) * (1.12 - .55 * t); b = rnd.uniform(-.38, .38); q = sp['f'](far, seed * 31 + j); z = rnd.uniform(.66, .84); ca, sa, cb, sb = math.cos(a), math.sin(a), math.cos(b), math.sin(b); roll = rnd.uniform(-.35, .35); cr, sr = math.cos(roll), math.sin(roll)
+        R = np.array([[ca, sa, 0], [-sa, ca, 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, cb, -sb], [0, sb, cb]]) @ np.array([[cr, 0, sr], [0, 1, 0], [-sr, 0, cr]])
+        for v, f, c in zip(q.v, q.f, q.c): v2 = v * z; M.v.append(v2 @ R.T + p); M.c.append(c)
+        n0 = M.n; M.f += [f + n0 for f in q.f]; M.n += q.n
     return M
 
 ell = lambda t: np.sin(np.pi * np.clip(t, 0, 1) ** 0.86) ** 0.85 * (1 - 0.25 * np.clip((t - .75) / .25, 0, 1))        # chilaune: long oval, pointed
@@ -115,25 +124,30 @@ SP = {
    cols=G((64, 92, 34), (74, 102, 38), (56, 82, 34), (92, 112, 44), (130, 130, 58)), tiles=3),
  'sal': dict(f=broad_spray, size=.80, clusters=24, gap=.122, wide=1.0, deep=.44, leaves=13, leaf=(.104, .060), shape=salf, tilt=.46, stalk=.16, bend=(.1, .8), fold=(.06, .30), wave=.05, veins=12, rib=lin(168, 172, 98), twig=lin(92, 72, 56),
    cols=G((54, 82, 30), (64, 94, 34), (46, 70, 30), (88, 108, 40), (134, 124, 52)), sick=.12, tiles=3),
- 'pine': dict(f=needle_spray, size=.80, clusters=17, gap=.150, needles=150, leaf=(.150, .0036), droop=.8, twig=lin(98, 74, 56), cols=G((74, 96, 42), (84, 106, 46), (64, 84, 42), (98, 112, 50)), tiles=3),
+ 'pine': dict(f=needle_spray, size=.80, shoots=8, every=.0080, leaf=(.150, .0036), droop=.75, twig=lin(98, 74, 56), cols=G((62, 86, 44), (72, 96, 48), (54, 76, 44), (84, 102, 50)), tiles=3),
  'bush_a': dict(f=broad_spray, size=.44, clusters=22, gap=.125, wide=1.0, deep=.46, leaves=15, leaf=(.060, .028), shape=obo, tilt=.45, stalk=.10, bend=(.1, .6), fold=(.1, .35), wave=.03, veins=7, rib=lin(160, 158, 96), twig=lin(96, 78, 60),
    cols=G((70, 88, 40), (80, 96, 44), (62, 78, 38), (104, 110, 52)), tiles=2),
  'bush_b': dict(f=broad_spray, size=.46, clusters=22, gap=.125, wide=1.0, deep=.46, leaves=16, leaf=(.080, .023), shape=lan, tilt=.4, stalk=.10, bend=(.2, .95), fold=(.1, .4), wave=.05, veins=10, rib=lin(156, 154, 92), twig=lin(90, 72, 56),
    cols=G((64, 86, 38), (74, 94, 42), (56, 76, 36), (96, 106, 48), (124, 112, 52)), tiles=2),
 }
-jobs, info, slot = [], {}, 0
+# Where each picture goes on the sheet (parts of its side; 2048 wide in the game): the trees' branch ends seen close by, a quarter each way; boughs for further off and the small bushes, an eighth
+jobs, info, big, little = [], {}, [(x, y) for y in range(4) for x in range(4)], []
+def room(small):
+    if not small: x, y = big.pop(0); return [x / 4, y / 4, 1 / 4]
+    if not little: x, y = big.pop(-1); little.extend([(2 * x + i, 2 * y + j) for j in (0, 1) for i in (0, 1)])
+    x, y = little.pop(0); return [x / 8, y / 8, 1 / 8]
 for nm, sp in SP.items():
-    n = sp['tiles']; info[nm] = []
-    for k in range(n):
-        view = 'side' if k == n - 1 else 'top'
-        M = sp['f'](sp, 100 + k * 7 + len(nm)); v = np.concatenate(M.v); lo, hi = v.min(0), v.max(0); ax = 0 if view == 'top' else 2; h = float(max((hi[ax] - lo[ax]) / 2, hi[1] / 2) * 1.02)
-        m = float(lo[ax] + hi[ax]) / 2; f = f'{OUT}/tiles/{nm}_{k}'
+    n = sp['tiles']; info[nm] = []; bush = nm.startswith('bush')
+    for k in range(n + (0 if bush else 3)):
+        far = k >= n; view = 'side' if k in (n - 1, n + 2) else 'top'; name = f"{nm}_{'far_' if far else ''}{k - n if far else k}"
+        M = (bough if far else sp['f'])(sp, 100 + k * 7 + len(nm)); v = np.concatenate(M.v); lo, hi = v.min(0), v.max(0); ax = 0 if view == 'top' else 2; h = float(max((hi[ax] - lo[ax]) / 2, hi[1] / 2) * (1.05 if far or bush else 1.02))
+        m = float(lo[ax] + hi[ax]) / 2; f = f'{OUT}/tiles/{name}'; at = room(far or bush); px = PX * SS // (2 if far or bush else 1)
         if not ONLY or ONLY == nm:
-            fc = np.concatenate([np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]) for q in M.f]).astype('<u4'); print(nm, k, view, 'tris', len(fc), 'half', round(h, 3), 'lo', lo.round(2), 'hi', hi.round(2), flush=True)
-            v.astype('<f4').tofile(f + '.v'); np.concatenate(M.c).astype('<f4').tofile(f + '.c'); fc.tofile(f + '.i'); jobs.append(dict(f=f, view=view, half=h, mid=m, px=PX * SS))
-        info[nm].append(dict(tile=slot, view=view, half=h, base=[.5 - m / (2 * h) if ax == 0 else .5 + m / (2 * h), .015])); slot += 1
-json.dump(jobs, open(OUT + '/jobs.json', 'w')); json.dump(dict(grid=4, sprays=info), open(OUT + '/sprays.json', 'w'), indent=1)
-subprocess.run(['xvfb-run', '-a', 'node', HERE + '/shoot.mjs', OUT + '/jobs.json'], check=True)
+            fc = np.concatenate([np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]) for q in M.f]).astype('<u4'); print(name, view, 'tris', len(fc), 'half', round(h, 3), 'lo', lo.round(2), 'hi', hi.round(2), flush=True)
+            v.astype('<f4').tofile(f + '.v'); np.concatenate(M.c).astype('<f4').tofile(f + '.c'); fc.tofile(f + '.i'); jobs.append(dict(f=f, view=view, half=h, mid=m, px=px))
+        info[nm].append(dict(name=name, at=at, view=view, far=far, half=h, base=[.5 - m / (2 * h) if ax == 0 else .5 + m / (2 * h), .015 if not far else .03]))
+json.dump(jobs, open(OUT + f'/jobs{ONLY}.json', 'w')); json.dump(dict(sprays=info), open(OUT + '/sprays.json', 'w'), indent=1)
+subprocess.run(['xvfb-run', '-a', 'node', HERE + '/shoot.mjs', OUT + f'/jobs{ONLY}.json'], check=True)
 from PIL import Image
 for j in jobs:
     for w in ('col', 'nrm'): N = j['px']; a = np.fromfile(f"{j['f']}_{w}.raw", 'u1').reshape(N, N, 4)[::-1]; Image.fromarray(a, 'RGBA').save(f"{j['f']}_{w}.png"); os.remove(f"{j['f']}_{w}.raw")

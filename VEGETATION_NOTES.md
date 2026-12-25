@@ -277,6 +277,9 @@ The cut-out is a file of its own now (`leaves_cut.webp`, `cards_cut.webp`), chec
 
 His yes to doing the trees, the clouds and the grass next, on Low too. Built from photos looked at first (sal forest in Purulia and Bardia, chir pine, hill cumulus over Nepal), none of them in the game.
 - Trees: new branch ends, crowns and barks (`tools/vegetation/trees2/README.md`). As many triangles as before, one bark picture pair more.
+- Pines: straight to a point, limbs in whorls with sky between, thin shoots of long needles (chir and blue pine photos). A first try with round pads of needles read as a leaf tree and was taken back. Needles let little light through (`through` in trees.json) and their specks are long and thin (`grain`).
+- Second and third level: hung with boughs (`far` pictures of `sprays.py`), five branch ends on one limb with real gaps, instead of one branch end blown up. Same cards and triangles; no loose dark clumps with sky between any more. The bushes' and boughs' pictures are an eighth of the sheet wide, so the sheet stayed as large.
+- Bushes under trees: never less than 0.45 of the open sky's light (`worldlight.js`, PG_FACING), or they went black.
 - Far trees: `leafcut.js` breaks a small copy of a leaf picture into specks two pixels wide, fixed on the tree. Moving, a frame changes as much as it did before (measured on the climb and in the jungle).
 - Grass: `tools/vegetation/make_grass.py`, as many clumps as before.
 - Clouds: `clouds.js` cloudAt, as many reads as before.
