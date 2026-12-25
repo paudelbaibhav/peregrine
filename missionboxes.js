@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { locate, groundAt } from './track.js';
 import { light, uniforms } from './ghostcar.js';
-import { CLASSES, endOf, onMission } from './missions.js';
+import { CLASSES, endOf, inClass, onMission } from './missions.js';
 
 export const BOX = { high: 1.7, line: 0.3, lift: 0.05, step: 1, far: 420, fade: 120, clear: 9, least: 0.35, gold: [1.15, 0.42, 0.015], green: [0.16, 1.1, 0.35] };      // m; least: how much of it still shows while the car stands in it
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -30,5 +30,5 @@ export function createMissionBoxes({ scene, track, base, list }) {
     e.U.show.value = k; e.U.gain.value = 1 / exposure; const c = green ? BOX.green : BOX.gold; e.U.tint.value.set(c[0], c[1], c[2], 1);
   }
   // P: the missions (missions.js); me: your car as it is drawn; off: nothing of it shows (a time lap, the lap that measures the game, a replay)
-  return { root, starts, ends, get drawn() { return all.filter((e) => e.m.visible).length; }, update(P, me, exposure, off) { const free = !off && !onMission(P), end = !off && onMission(P) ? endOf(P) : null; starts.forEach((e) => show(e, free, me, exposure, false, false)); for (const [b, e] of ends) show(e, b === end, me, exposure, P.there, true); } };
+  return { root, starts, ends, get drawn() { return all.filter((e) => e.m.visible).length; }, update(P, me, exposure, off) { const free = !off && !onMission(P), end = !off && onMission(P) ? endOf(P) : null; starts.forEach((e, i) => show(e, free && inClass(list[i], P.cls), me, exposure, false, false)); for (const [b, e] of ends) show(e, b === end, me, exposure, P.there, true); } };
 }

@@ -8,6 +8,8 @@ import { createWayfinder } from './wayfind.js';
 import { laneOf } from './track.js';
 
 export const CLASSES = ['A', 'B', 'C'];
+// is a mission there in a class? (from: the class it comes with; a later class has all of the ones before)
+export const inClass = (m, cls) => CLASSES.indexOf(cls) >= CLASSES.indexOf(m.from || 'A');
 export const RULE = {
   from: { B: 350, C: 600 },                        // hp at which a class begins (A: everything below)
   pay: { A: 10000, B: 30000, C: 80000 },           // Rs, the most a mission of a class pays; a mission's own share of it stands in the world's file
@@ -34,14 +36,16 @@ function boxAt(track, b, finder = null, yaw = null) {
 }
 const nearest = (track, s) => { let b = 0; track.points.forEach((p, i) => { if (Math.abs(p.s - s) < Math.abs(track.points[b].s - s)) b = i; }); return b; };
 // the world's list -> missions with their boxes in the world. to: the box where the work ends (a list of three: one for each class); stops: boxes on the way there, in their order (pass: driving through is
-// enough); loop: a lap over other roads, a way like a track's (routes.js: via, to) -> route; none of them: a lap of the world's own. way: the road from box to box as it is shown (wayfind.js)
+// enough; none pass: a round); loop: a lap over other roads, a way like a track's (routes.js: via, to) -> route; none of them: a lap of the world's own. way: the road from box to box as it is shown (wayfind.js)
 export function makeMissions(list, track, finder = createWayfinder(track)) {
   const here = (b) => !b || (b.on ? b.on === 'today' || !!(track.net && track.net.byName[b.on]) : !b.home || !!track.home), spot = (b) => (b.on ? finder.spot(b.on, b.m) : (({ R, i }) => ({ R, i }))(boxAt(track, b)));
   return list.filter((m) => [m.box, ...(m.stops || []), ...[].concat(m.to || [])].every(here)).map((m) => {
     if (m.loop) { const route = makeRoute(track, { id: `m.${m.id}`, title: m.title, from: [m.box.on, m.box.m], via: m.loop.via, to: m.loop.to }), box = boxAt(track, m.box, finder, route.points[0].yaw); return { ...m, box, route, way: route, stops: [], to: null }; }
-    const ends = [].concat(m.to || []), places = ends.length ? [m.box, ...(m.stops || []), ends[0]].map(spot) : null, way = places && finder.way(places), yawAt = (k) => { if (!way) return null; let u = null, d = Infinity; const q = places[k]; for (const p of way.points) if (p.R === q.R) { const e = Math.abs(p.i - q.i); if (e < d) { d = e; u = p.yaw; } } return u; };
+    const ends = [].concat(m.to || []), places = ends.length ? [m.box, ...(m.stops || []), ends[0]].map(spot) : null, way = places && finder.way(places), at = [];      // (at: which point of the way each place is)
+    if (way) for (const [k, q] of places.entries()) { let d = Infinity; at[k] = at[k - 1] || 0; for (let i = at[k]; i < way.points.length; i++) { const p = way.points[i], e = p.R === q.R ? Math.abs(p.i - q.i) : Infinity; if (e < d) { d = e; at[k] = i; if (!e) break; } } }
+    const yawAt = (k) => (way ? way.points[at[k]].yaw : null);
     const E = places && ends.map((b) => boxAt(track, b, finder, yawAt(places.length - 1)));
-    return { ...m, way, box: boxAt(track, m.box, finder, yawAt(0)), to: E && Object.fromEntries(CLASSES.map((c, i) => [c, E[i] || E[0]])), stops: (m.stops || []).map((b, k) => boxAt(track, b, finder, yawAt(k + 1))) };
+    return { ...m, way, box: boxAt(track, m.box, finder, yawAt(0)), to: E && Object.fromEntries(CLASSES.map((c, i) => [c, E[i] || E[0]])), stops: (m.stops || []).map((b, k) => ({ ...boxAt(track, b, finder, yawAt(k + 1)), at: at[k + 1] })) };
   });
 }
 // where the middle of a car is in a box: metres along it and to its left
@@ -76,7 +80,7 @@ const over = (P, k) => { P.result = { mission: P.now, cls: P.cls, easy: P.easy, 
 // -> 'offer' (the car stands in a start box: P.near), 'go', 'stop' (at a stop on the way: P.k counts them), 'done' or 'late' (P.result), or null
 export function stepMissions(P, me, dt) {
   if (P.phase === 'free') {
-    P.near = P.list.find((m) => holds(m.box, me)) || null; if (!P.near) { P.armed = true; P.wait = 0; return null; }
+    P.near = P.list.find((m) => inClass(m, P.cls) && holds(m.box, me)) || null; if (!P.near) { P.armed = true; P.wait = 0; return null; }
     if (P.goal === P.near) P.goal = null; P.wait = P.armed && me.speed < RULE.slow ? P.wait + dt : 0; if (P.wait < RULE.stay) return null;
     P.armed = false; P.wait = 0; return 'offer';                       // (once: it asks again when the car has been out of the box)
   }

@@ -121,7 +121,7 @@ import { paintRow, paintRows, paintHtml, mixTo, wirePaint } from './ui/paintshop
 import { createBigMap, mapHtml, runPlaces, roomFor, VIEW as VIEW_OF_MAP } from './ui/bigmap.js';
 import { missionPlaces, TABS } from './ui/bigmap.js';
 import { createHello } from './ui/hello.js';
-import { makeMissions, createMissions, stepMissions, startMission, stopMission, onMission, endOf, held as countsDown, classOf, createWallet, rupees } from './missions.js';      // missions and money
+import { makeMissions, createMissions, stepMissions, startMission, stopMission, onMission, endOf, inClass, held as countsDown, classOf, createWallet, rupees } from './missions.js';      // missions and money
 import { missionsOf } from './missions/index.js';
 import { createMissionBoxes } from './missionboxes.js';
 import { createTraffic, MODELS as TRAFFIC_CARS } from './traffic.js'; import { createTrafficCars } from './trafficcars.js';      // the other cars, in the missions
@@ -916,8 +916,10 @@ const traffic = SHOT || !track.net || params.get('traffic') === 'off' ? null : c
 let trafficWay = null, trafficFor = null; if (trafficCars && reflections) reflections.leave(trafficCars.root);
 function trafficStep() {      // once a picture
   if (!traffic || (show && show.on)) return; if (started && !trafficCars.asked) { trafficCars.asked = true; trafficCars.loadAll(); }
-  const m = !laps.mode && !(bench && bench.on) && onMission(missions) && !missions.now.route ? missions.now : null, way = m && guide && guide.way;
+  const m = !laps.mode && !(bench && bench.on) && onMission(missions) && !missions.now.route ? missions.now : null; let way = m && guide && guide.way;
   if (!m) { if (traffic.on) { traffic.stop(); trafficFor = trafficWay = null; tape.cut(); } if (traffic.cars.length && (laps.mode || (bench && bench.on))) { traffic.clear(); tape.cut(); } return; }
+  // a mission with stops: the traffic is on its whole way, not only up to the next box, until you leave it
+  if (m && m.stops.length && m.way) { if (trafficFor !== missions.runs) { m.way.reset(); way = m.way; } else if (trafficWay === m.way) { m.way.at(car.x, car.y, car.z); if (m.way.off < ROUTE.lost) way = m.way; } }
   if (!way || !trafficCars.here.length || way === trafficWay) return; if (trafficFor === missions.runs) traffic.reroute(way, car); else traffic.start(way, missions.cls, car, { salt: (trafficSalt += 17) + performance.now() % 997, models: trafficCars.here, not: CAR.id, parked: m.cars ? { box: m.to[missions.cls], cars: m.cars } : null }); trafficFor = missions.runs; trafficWay = way; tape.cut();
 }
 let trafficSalt = 1;
@@ -991,9 +993,9 @@ function drawGhost(dt, quiet) {
 }
 let lapSeen = 0;
 // the gold boxes on the small map: all of them while you drive freely, the one you are led to at its rim; in a mission only the end of it
-const missionSpots = missionList.map((m) => ({ m, x: m.box.x, y: m.box.y, goal: false })), endSpot = [{ x: 0, y: 0, goal: true }];
+const missionSpots = missionList.map((m) => ({ m, x: m.box.x, y: m.box.y, goal: false })), endSpot = [{ x: 0, y: 0, goal: true }]; let spotsFor = '', spotsHere = missionSpots;
 function spotsNow() {
-  if (laps.mode || (bench && bench.on)) return null; if (!onMission(missions)) { for (const q of missionSpots) q.goal = q.m === missions.goal; return missionSpots; }
+  if (laps.mode || (bench && bench.on)) return null; if (!onMission(missions)) { if (spotsFor !== missions.cls) { spotsFor = missions.cls; spotsHere = missionSpots.filter((q) => inClass(q.m, spotsFor)); } for (const q of spotsHere) q.goal = q.m === missions.goal; return spotsHere; }
   const e = endOf(missions); if (!e) return null; endSpot[0].x = e.x; endSpot[0].y = e.y; return endSpot;
 }
 // the way that is shown: to the box you picked, or to the next one of the mission that runs. By the shortest road, made anew when you leave it (wayfind.js)
@@ -1126,12 +1128,12 @@ if (!SHOT && !params.get('car') && picked.car && picked.car !== CAR.id && CARS.s
 // the big map (ui/bigmap.js): a page of the menu with a picture of its own under it. One row for each time lap: its length, your best, its medals
 // It shows one list at a time (TABS): the missions of a class, or the time laps
 const lapRuns = runs.filter((r) => !r.route), trackRuns = runs.filter((r) => r.route), tabs = TABS.filter((t) => t.kind === 'lap' || (t.kind === 'track' ? trackRuns.length : missionList.length)), isLaps = (id) => id === 'laps' || id === 'tracks';
-const mapLists = Object.fromEntries(tabs.map((t) => [t.id, t.kind !== 'mission' ? runPlaces(t.kind === 'lap' ? lapRuns : trackRuns, track.points, track.length) : missionPlaces(missionList, t.id, track.points, track.length)])), tabNow = () => (settings.get('maplist') === 'tracks' && trackRuns.length ? 'tracks' : settings.get('maplist') === 'laps' || !missionList.length ? 'laps' : clsNow());
+const mapLists = Object.fromEntries(tabs.map((t) => [t.id, t.kind !== 'mission' ? runPlaces(t.kind === 'lap' ? lapRuns : trackRuns, track.points, track.length) : missionPlaces(missionList.filter((m) => inClass(m, t.id)), t.id, track.points, track.length)])), tabNow = () => (settings.get('maplist') === 'tracks' && trackRuns.length ? 'tracks' : settings.get('maplist') === 'laps' || !missionList.length ? 'laps' : clsNow());
 const bigMap = SHOT ? null : createBigMap({ points: track.points, names: WORLD.names, net: track.net, land: WORLD.files.map, places: mapLists[tabNow()] });
 // (a class that is not open yet can be looked at, on the map and in a gold box, but the one you play stays: peek)
 const showTab = () => bigMap.show(mapLists[tabNow()], !isLaps(tabNow()) && !shop.opens(tabNow()));
 function setTab(id) {
-  if (isLaps(id)) { settings.set('maplist', id); peek = null; } else { settings.set('maplist', 'missions'); if (shop.opens(id)) { if (onMission(missions) && id !== missions.cls) stopMission(missions); peek = null; settings.set('klass', id); missions.cls = id; } else peek = id; }
+  if (isLaps(id)) { settings.set('maplist', id); peek = null; } else { settings.set('maplist', 'missions'); if (shop.opens(id)) { if (onMission(missions) && id !== missions.cls) stopMission(missions); peek = null; settings.set('klass', id); missions.cls = id; if (missions.goal && !inClass(missions.goal, id)) missions.goal = null; } else peek = id; }
   showTab();
 }
 const turnTab = (by) => setTab(tabs[(tabs.findIndex((t) => t.id === tabNow()) + by + tabs.length) % tabs.length].id);
@@ -1166,10 +1168,10 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
       { label: 'Settings', page: 'settings', note: 'Driving, camera, picture, sound and the car' }, { label: 'Keys and controller', page: 'keys' }, { label: 'Credits', page: 'credits' }],
     mission: () => [
       lockOf(clsNow()) ? { label: 'See the cars', go: () => seeCars(clsNow(), offer), now: true, big: true, note: 'What you can buy for this class' } : { label: 'Start', go: () => { menu.drive(); startOn(offer); }, now: true, big: true, note: '3, 2, 1, and the clock runs. Crashes cost nothing' },
-      { label: 'Class', value: () => clsNow(), change: (by) => setTab(['A', 'B', 'C'][('ABC'.indexOf(clsNow()) + by + 3) % 3]), note: 'The same work with less time, and more pay' },
+      { label: 'Class', value: () => clsNow(), change: (by) => { const C = ['A', 'B', 'C'].filter((c) => inClass(offer, c)); setTab(C[(C.indexOf(clsNow()) + by + C.length) % C.length]); }, note: 'The same work with less time, and more pay' },
       { label: 'Change car', go: () => { carFor = offer; menu.to('garage'); }, note: `You drive the ${CAR.title}, class ${classNow()}` },
       { label: 'Not now', go: () => menu.drive(), note: 'You drive on freely' }],
-    map: () => [...(isLaps(tabNow()) ? (tabNow() === 'laps' ? lapRuns : trackRuns).map(runRow) : missionList.map(missionRow)), ...(onMission(missions) ? [{ label: 'Stop the mission', go: driveFreely, note: 'You drive on freely from where you are.' }] : missions.goal ? [{ label: 'No more way to it', go: () => { missions.goal = null; menu.show(); bigMap.pick(menu.at); }, note: 'The small map stops leading you' }] : []), ...(laps.mode ? [{ label: 'Stop the time lap', go: driveFreely, note: 'You drive on freely from where you are.' }] : [])],
+    map: () => [...(isLaps(tabNow()) ? (tabNow() === 'laps' ? lapRuns : trackRuns).map(runRow) : missionList.filter((m) => inClass(m, clsNow())).map(missionRow)), ...(onMission(missions) ? [{ label: 'Stop the mission', go: driveFreely, note: 'You drive on freely from where you are.' }] : missions.goal ? [{ label: 'No more way to it', go: () => { missions.goal = null; menu.show(); bigMap.pick(menu.at); }, note: 'The small map stops leading you' }] : []), ...(laps.mode ? [{ label: 'Stop the time lap', go: driveFreely, note: 'You drive on freely from where you are.' }] : [])],
     replays: () => tape.offers().map((o) => offerWords(o, fmtLap)).map((w, i) => ({ label: w.label, value: () => w.value, note: w.note, go: () => { if (show.open(tape.offers()[i].id)) menu.to('replay'); } })),
     garage: () => { const l = garage.rows(leaveGarage, { rs: wallet.rs, buy: askBuy, earn: missionList.length ? toEarn : null }); if (bought && bought.id === garage.pick.car) { const r = l.at(-1), go = r.go; r.note = bought.words; r.go = () => { if (performance.now() - bought.at > 350) go(); }; } l.splice(l[0].label === 'Car' ? 1 : 0, 0, paintRow(garage.pick.car, putPaint)); return l; },
     buy: () => buyRows(payCar, () => menu.back()),

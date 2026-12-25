@@ -11,7 +11,8 @@ export const TRAFFIC = {
   slower: { A: 640, B: 540, C: 450 },              // m from one that goes your way to the next
   ahead: 450, behind: 150, first: 90, most: 10,    // m: how far ahead one is put; how far behind you it goes; how near one stands at the start; how many there are at once, at the most
   speed: { highway: 19, main: 15, street: 10, today: 12, lane: 8 },      // m/s
-  lanes: { A: false, B: true, C: true },           // on the narrow hill lanes too
+  lanes: { A: false, B: true, C: true }, few: 0.5,  // on the narrow hill lanes too, but only so many of them
+  let: { near: 28, wait: 1.5, left: 0.75, slow: 4.5 },      // there one you follow lets you by: m, s behind it; m it draws to the left; m/s
   you: 21,                                         // m/s you are thought to drive, for `every`
   accel: 1.4, brake: 2.2, hard: 6.5, gap: 3, head: 1.3, bend: 2.3, creep: 3, lock: 5.2,      // following (IDM, Treiber 2000): m/s2, m, s; bend: m/s2 sideways in a bend, and m/s at the least
   rub: 1.3, soft: 6, see: 0.45,                              // s after a hit car stands until one can drive through it, and how much of it shows then
@@ -69,6 +70,7 @@ function roundIt(X, Y, n, dir) {
       x += Math.cos(h) * ds; y += Math.sin(h) * ds; path.push([x, y]); const m = Math.atan2(Y[at(k + 1)] - Y[at(k - 1)], X[at(k + 1)] - X[at(k - 1)]) - h; if (k > e0 + 3 && d < 0.3 && Math.abs(Math.atan2(Math.sin(m), Math.cos(m))) < 0.12) { end = k; break; } }
     if (end === n - 2) { j = e0 + 1; continue; } for (let i = a; i <= end; i++) { const f = (i - a) / (end - a) * (path.length - 1), u = Math.min(path.length - 2, Math.floor(f)); X[at(i)] = lerp(path[u][0], path[u + 1][0], f - u); Y[at(i)] = lerp(path[u][1], path[u + 1][1], f - u); } j = end; }
 }
+const narrow = (L, i) => L.P[i].R.kind === 'lane';
 const inFord = (track, i) => { const p = track.points[i]; return p.ford || (p.water > 0); };
 // the place on it nearest to (x, y), looked for round `from`
 export function placeOn(L, x, y, from, r = 60) { let b = from, d = Infinity; for (let i = Math.max(0, from - r); i <= Math.min(L.n - 1, from + r); i++) { const q = (L.P[i].x - x) ** 2 + (L.P[i].y - y) ** 2; if (q < d) { d = q; b = i; } } const p = L.P[b]; return { i: b, off: Math.sqrt(d), s: p.s + (x - p.x) * Math.cos(p.yaw) + (y - p.y) * Math.sin(p.yaw) }; }
@@ -80,11 +82,11 @@ export function createTraffic({ track, models = Object.keys(MODELS) }) {
   let L = null, at = 0, cls = 'A', nextCome = 0, nextOn = 0, ids = 0, tick = 0, use = models, live = false; const you = { x: 0, y: 0, yaw: 0, v: 0, s: 0, on: false };
   const T = { cars: [], touched: 0, get on() { return live; }, get lanes() { return L; } };
   function put(s, dir) {
-    let i = 0; { let a = 0, b = L.n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (L.S[m] <= s) a = m; else b = m; } i = a; } if (!L.ok[i] || T.cars.reduce((k, c) => k + (c.road !== 'parked'), 0) >= TRAFFIC.most) return false;
+    let i = 0; { let a = 0, b = L.n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (L.S[m] <= s) a = m; else b = m; } i = a; } if (!L.ok[i] || T.cars.reduce((k, c) => k + (c.road !== 'parked'), 0) >= TRAFFIC.most || (narrow(L, i) && rnd() > TRAFFIC.few)) return false;
     const line = dir > 0 ? L.on : L.come[rnd() < 0.5 ? 0 : 1], id = pick(use, (m) => OFTEN[m] || 1), spec = specs[id], [colour, , flake] = pick(COLOURS, (c) => c[1]);
     for (const o of T.cars) if (o.road === 'on' && Math.abs(o.s - s) < 26 && o.dir === dir) return false;
     const c = { id: ++ids, model: id, spec, Iz: spec.mass * (0.42 * spec.wheelbase) ** 2 * 1.05, a: 0, b: 0, colour, flake, plate: Math.floor(rnd() * PLATES), dir, line, L, s, i, pace: (dir > 0 ? 0.78 : 0.92) + 0.16 * rnd(), shift: 0, want: 0, road: 'on',      // road: 'on' its line; 'loose' hit; 'soft' one can drive through
-      x: 0, y: 0, z: null, h: L.P[i].h, yaw: 0, v: line.V[i], vx: 0, vy: 0, r: 0, steer: 0, brake: 0, spin: 0, blink: 0, hint: L.hint(i), still: 0, beep: 0, hitAt: 0, parked: false, show: 1, up: [0, 0, 1], roll: 0, pitch: 0, acc: 0 };
+      x: 0, y: 0, z: null, h: L.P[i].h, yaw: 0, v: line.V[i], vx: 0, vy: 0, r: 0, steer: 0, brake: 0, spin: 0, blink: 0, hint: L.hint(i), still: 0, beep: 0, hitAt: 0, parked: false, room: 0, show: 1, up: [0, 0, 1], roll: 0, pitch: 0, acc: 0 };
     c.v *= c.pace; place(c, 0); c.seen = c.hint; T.cars.push(c); return true;
   }
   // one that is parked: by the space of a parking mission. q: its middle and which way it looks; hint: of its road's points
@@ -97,9 +99,9 @@ export function createTraffic({ track, models = Object.keys(MODELS) }) {
   }
   // twenty times a second: how it drives on
   function think(c, dt) {
-    const line = c.line, i = c.i, D = TRAFFIC; let v0 = Math.max(0.1, line.V[i] * c.pace), acc = D.accel * (1 - (c.v / v0) ** 4); if (c.v > v0) acc = Math.max(-D.brake, -(c.v - v0) * 1.5);
+    const line = c.line, i = c.i, D = TRAFFIC; let v0 = Math.max(0.1, line.V[i] * c.pace); { const u = c.s - you.s, by = c.dir > 0 && c.L === L && you.on && narrow(L, i) && you.v > 1; c.room = by && u > -9 && u < D.let.near ? Math.min(3, c.room + (u > 0 ? dt : 0)) : 0; } const lets = c.room > D.let.wait; if (lets) v0 = Math.min(v0, D.let.slow); let acc = D.accel * (1 - (c.v / v0) ** 4); if (c.v > v0) acc = Math.max(-D.brake, -(c.v - v0) * 1.5);
     const lead = (gap, dv) => { const s = D.gap + Math.max(0, c.v * D.head + c.v * dv / (2 * Math.sqrt(D.accel * D.brake))); return D.accel * (1 - (c.v / v0) ** 4 - (s / Math.max(0.3, gap)) ** 2); };
-    c.want = 0; for (const o of T.cars) { if (o === c || o.road === 'soft') continue; const dx = o.x - c.x, dy = o.y - c.y, along = o.road === 'on' && o.L === c.L; if (Math.abs(dx) + Math.abs(dy) > 180) continue; const u = dx * Math.cos(c.yaw) + dy * Math.sin(c.yaw), w = -dx * Math.sin(c.yaw) + dy * Math.cos(c.yaw), ds = (o.s - c.s) * c.dir, far = !along ? u : ds <= 0 ? ds : Math.min(ds, Math.hypot(dx, dy)), rel = o.road === 'on' ? o.v * Math.cos(o.yaw - c.yaw) : 0; if (o.road === 'parked' || (o.road === 'loose' && o.v < 0.3)) { const wl = w + c.shift; if (u > -6 && u < 32 && wl > 0.3 && wl < 2.6) { c.want = Math.min(c.want, wl - 2.05); if (u < 0 || u > 10 || w > 1.85) continue; } }      // (what stands at the kerb: round it)
+    c.want = lets ? D.let.left : 0; for (const o of T.cars) { if (o === c || o.road === 'soft') continue; const dx = o.x - c.x, dy = o.y - c.y, along = o.road === 'on' && o.L === c.L; if (Math.abs(dx) + Math.abs(dy) > 180) continue; const u = dx * Math.cos(c.yaw) + dy * Math.sin(c.yaw), w = -dx * Math.sin(c.yaw) + dy * Math.cos(c.yaw), ds = (o.s - c.s) * c.dir, far = !along ? u : ds <= 0 ? ds : Math.min(ds, Math.hypot(dx, dy)), rel = o.road === 'on' ? o.v * Math.cos(o.yaw - c.yaw) : 0; if (o.road === 'parked' || (o.road === 'loose' && o.v < 0.3)) { const wl = w + c.shift; if (u > -6 && u < 32 && wl > 0.3 && wl < 2.6) { c.want = Math.min(c.want, wl - 2.05); if (u < 0 || u > 10 || w > 1.85) continue; } }      // (what stands at the kerb: round it)
       if (far <= 0 || far > 90 || (along ? o.dir !== c.dir || (o.line !== c.line && Math.hypot(c.line.X[o.i] - o.line.X[o.i], c.line.Y[o.i] - o.line.Y[o.i]) > 2.6 && Math.hypot(c.line.X[c.i] - o.line.X[c.i], c.line.Y[c.i] - o.line.Y[c.i]) > 2.6) : Math.abs(w) > 1.9 || rel < -2)) continue; acc = Math.min(acc, lead(far - o.spec.half.length - c.spec.half.length, c.v - rel)); }
     // you, in front of it
     let horn = false; { const dx = you.x - c.x, dy = you.y - c.y, co = Math.cos(c.yaw), si = Math.sin(c.yaw), u = dx * co + dy * si, w = -dx * si + dy * co, rel = you.v * Math.cos(you.yaw - c.yaw); if (u > 0 && u < 110 && !(c.L === L && you.on && (you.s - c.s) * c.dir < -1 && u < 14)) { const wl = w + c.shift; if (you.v < 1 && u < 32 && wl > 0.5 && wl < 2.6) c.want = Math.min(c.want, wl - 2.1); const side = Math.abs(w), here = side < 2.05, meet = rel < -2, t = u / Math.max(1, c.v - rel);
@@ -107,7 +109,7 @@ export function createTraffic({ track, models = Object.keys(MODELS) }) {
       if (meet && side < 2.6 && u < 80 && !c.want) c.want = 0.7; } }      // (it makes room on its own side)
     for (const [a, b] of c.L.tight) { const d = c.dir > 0 ? a - i : i - b; if (d < 0 || d > 45) continue; for (const o of T.cars) if (o.road === 'on' && o.L === c.L && o.dir !== c.dir && o.v > 0.05) { const e = o.dir > 0 ? a - o.i : o.i - b, past = o.dir > 0 ? o.i > b : o.i < a; if (!past && (e < d || (e === d && o.id < c.id)) && e < 45) { acc = Math.min(acc, lead(d + 1, c.v)); break; } } }
     // the part with traffic ends: it draws in to the side and stops there
-    { let end = Infinity; for (let k = 2; k < 90; k += 4) { const j = i + c.dir * k; if (j < 1 || j >= c.L.n - 1 || !c.L.ok[j]) { end = k; break; } } if (end < 80) { c.want = 0.9; c.blink = 1; acc = Math.min(acc, c.v > 0.4 ? -(c.v * c.v) / (2 * Math.max(1.5, end - 14)) : -1); c.parked = end < 22; } else { c.parked = false; const j = clamp(i + c.dir * 40, 0, c.L.n - 1), P = c.L.P, turn = P[j].R !== P[i].R ? wrap(P[j].yaw - P[i].yaw) * (c.dir > 0 ? 1 : 1) : 0; c.blink = Math.abs(turn) > 0.5 ? Math.sign(turn) : 0; } }
+    { let end = Infinity; for (let k = 2; k < 90; k += 4) { const j = i + c.dir * k; if (j < 1 || j >= c.L.n - 1 || !c.L.ok[j]) { end = k; break; } } if (end < 80) { c.want = 0.9; c.blink = 1; acc = Math.min(acc, c.v > 0.4 ? -(c.v * c.v) / (2 * Math.max(1.5, end - 14)) : -1); c.parked = end < 22; } else { c.parked = false; const j = clamp(i + c.dir * 40, 0, c.L.n - 1), P = c.L.P, turn = P[j].R !== P[i].R ? wrap(P[j].yaw - P[i].yaw) * (c.dir > 0 ? 1 : 1) : 0; c.blink = Math.abs(turn) > 0.5 ? Math.sign(turn) : lets ? 1 : 0; } }
     acc = clamp(acc, -D.hard, D.accel); c.acc = acc; c.brake = acc < -0.5 || c.v < 0.2 ? 1 : 0; if (horn && c.honkAt !== undefined ? tick - c.honkAt > 480 : horn) { c.honkAt = tick; c.beep = 0.5 + 0.3 * (c.id % 3); }
   }
   // loose: brakes on, tyres scrubbing, walls and the road's edges

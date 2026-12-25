@@ -6,6 +6,7 @@ The wish (call, Dec 24): places on the map that you drive to, not a list of stag
 - **Gold boxes on the road.** Stop in one and its page opens: what to do, three times and what each pays, Start, Class, Change car, Not now. Driving through does nothing.
 - **Timed lap** (start line, once round), **Passenger** (from the market to the yard of the house), **Parking** (from the summit into a marked space in the old city; all four corners inside, standing still). Each in A, B and C: the same work with less time, more pay and a smaller space.
 - **On the new roads (Dec 25, branch `claude/project-thread-zto2f3`):** Safari guests, Village to temple (over the Karnali bridge, whose gold box you only drive through), Late for work, Bazaar parking, and two timed laps, New city and Karnali. Each in A, B and C.
+- **Rounds (Dec 25):** several stops in their order, one gold box at a time ("Stop 2 of 4"); at each you stand still for a moment. From class A: King curd, Milk round, Tea leaves. From B: Marigold run, Shared jeep. From C: Apple harvest, Grand tour (9.4 km past the sand canyon, the waterfall, both bridges, to the watch tower). A mission that comes with B or C has no box and no place in the lists before (`from`, `inClass`).
 - **The way there.** The small map draws the shortest road to the box you picked, and to the end while a mission runs; the screen tells the turns, and "how far" is metres of road. Leave it and it is made anew. Any other way counts too, except on a lap over other roads: that one is driven as shown, and says Wrong way or Back to the way.
 - **The first time** a mission is done in a class it pays half as much again, once.
 - 3, 2, 1 with the car held, then the clock, the pay it stands at and until when, where to and how far. Late: no pay, nothing lost. Then the sum, the next better time and all your money.
@@ -19,7 +20,7 @@ The wish (call, Dec 24): places on the map that you drive to, not a list of stag
 | What a class pays (Rs 10,000, 30,000, 80,000), the shares for the three times (all, 70 %, 40 %), the tenth for a car above the class, more time for the real physics (12 %) | `RULE` in `missions.js` |
 | A car's class: under 350 hp A, from 350 B, from 600 C | `RULE.from`; the car's own file is only read |
 
-The times come from `node tools/missions/times.mjs`: made-up beginners in every car, with seconds added for stopping and parking (**a guess**). In a car of the class a normal one gets the best pay, a careful one the middle. Nobody has driven for them yet. Past the lap a steadier driver goes the way that is shown (`test/waydriver.mjs`), in all 20 cars; the best pay is about 6 % slower than the slowest car of the class driven quickly, the least about 40 %.
+The times come from `node tools/missions/times.mjs`: made-up beginners in every car, with seconds added for stopping and parking (**a guess**). In a car of the class a normal one gets the best pay, a careful one the middle. Nobody has driven for them yet. Past the lap a steadier driver goes the way that is shown (`test/waydriver.mjs`), in all 20 cars; the best pay is about 6 % slower than the slowest car of the class driven quickly, the least about 40 %. A round adds a few seconds for every stop. Lay the stops so that the way never turns back on itself: `node test/ways.mjs` drives it, and the way's length is shown there.
 
 ## How it is built
 | File | What |
@@ -31,7 +32,7 @@ The times come from `node tools/missions/times.mjs`: made-up beginners in every 
 | `ui/bigmap.js` | `TABS`, `missionPlaces`; `show(list)` puts another list on the map |
 | `main.js` | `startOn`, `missionStep`, `offerMission` |
 
-**Another mission** of these kinds is a line in `missions/<world>.js`: a box on the lap is `{ s, d }`, on any other road `{ on: 'Mandir road', m: 300 }` (left lane, facing the way that is driven); `stops` are boxes on the way (`pass`: drive through), `loop` is a lap over other roads. `node test/ways.mjs` drives it from box to box. Another kind: its end in `stepMissions`, its words in the list.
+**Another mission** of these kinds is a line in `missions/<world>.js`: a box on the lap is `{ s, d }`, on any other road `{ on: 'Mandir road', m: 300 }` (left lane, facing the way that is driven); `stops` are boxes on the way (`pass`: drive through, else stand still), `from` is its first class (its `times` are for those classes only; a list goes A, B, C, so that numbers on the map stay), `loop` is a lap over other roads. `node test/ways.mjs` drives it from box to box. Another kind: its end in `stepMissions`, its words in the list.
 
 - A page that opens by itself (`menu.open(page, 'itself')`) ignores what is still held down from driving, or the brake would run down the list.
 - The physics never reads any of it.

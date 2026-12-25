@@ -4,7 +4,7 @@ import { esc, rowsHtml } from './menu.js';
 import { fmtLap } from '../laps.js';
 import { fmtTarget, MEDALS } from '../runs.js';
 import { turnHtml } from './racehud.js';
-import { CLASSES, rupees, timesOf, payOf, metresLeft, held, onMission, endOf } from '../missions.js';
+import { CLASSES, inClass, rupees, timesOf, payOf, metresLeft, held, onMission, endOf } from '../missions.js';
 
 export const RESULT_FOR = 9, NEAR = 70;      // s the result stays up; m from a gold box at which its name shows
 const dot = (k, more = '') => `<i class="medal ${MEDALS[2 - k]}${more}"></i>`;      // (gold for the best pay)
@@ -20,7 +20,7 @@ export function missionWords(P, { s = 0, me = null, go = 0, result = null, was =
     const k = P.times.findIndex((x) => P.t <= x), left = P.times[2] - P.t, end = endOf(P), close = end && Math.hypot(end.x - me.x, end.y - me.y) < 40;
     return (sign ? `<div class="wrong">${sign}</div>` : go > 0 ? '<div class="count">Go</div>' : '') + `<div class="clock"><div class="cur">${fmtLap(P.t)}</div>`
       + `<div class="row">${k < 0 ? '' : `${dot(k)}${rupees(payOf(P.now, P.cls, k, P.carClass))}${left < 10 ? `<b class="behind">${Math.ceil(left)} s left</b>` : `<b>until ${fmtTarget(P.times[k])}</b>`}`}</div>`
-      + (turn && !close ? turnHtml(turn) : '') + `<div class="aim">${close ? (P.there ? 'Stand still' : esc(end.near || P.now.near)) : `${esc((end && end.where) || P.now.where)}<b>${far(metresLeft(P, s))}</b>`}</div></div>`;
+      + (turn && !close ? turnHtml(turn) : '') + `${P.now.stops.length > 1 ? `<div class="stops">Stop ${P.k + 1} of ${P.now.stops.length + 1}</div>` : ''}<div class="aim">${close ? (P.there ? 'Stand still' : esc(end.near || P.now.near)) : `${esc((end && end.where) || P.now.where)}<b>${far(metresLeft(P, s))}</b>`}</div></div>`;
   }
   if (result) {
     const r = result, m = r.mission, next = r.k > 0 ? r.k - 1 : r.k < 0 ? 2 : -1, less = CLASSES.indexOf(r.carClass) > CLASSES.indexOf(r.cls);
@@ -31,7 +31,7 @@ export function missionWords(P, { s = 0, me = null, go = 0, result = null, was =
       + `<div class="part"><span>Your money</span><b class="sum">${rupees(money)}</b></div>${less && r.pay ? `<div class="aim">A class ${r.carClass} car earns a tenth in class ${r.cls}</div>` : ''}${can ? `<div class="aim can">You can buy the ${esc(can)} now</div>` : ''}${again ? `<button class="again">${again}: start again</button>` : ''}</div>`;
   }
   if (P.near) return P.armed ? `<div class="best">${name(P.near, P.cls)}<b>Stop in the box</b></div>` : '';      // (after 'Not now': quiet until the car has been out of it)
-  const close = (m) => Math.hypot(m.box.x - me.x, m.box.y - me.y) < NEAR, by = me && (P.goal ? close(P.goal) && P.goal : P.list.find(close)); if (by) return `<div class="best">${name(by, P.cls)}<b>Stop in the gold box</b></div>`;
+  const close = (m) => Math.hypot(m.box.x - me.x, m.box.y - me.y) < NEAR, by = me && (P.goal ? close(P.goal) && P.goal : P.list.find((m) => inClass(m, P.cls) && close(m))); if (by) return `<div class="best">${name(by, P.cls)}<b>Stop in the gold box</b></div>`;
   if (!P.goal) return ''; const m = metresLeft(P, s); return `<div class="best">${name(P.goal, P.cls)}<b>${far(m)}</b></div>${turn ? turnHtml(turn) : ''}`;
 }
 
