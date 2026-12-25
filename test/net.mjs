@@ -9,11 +9,14 @@ import { planSide } from '../netside.js';
 import { createCameras } from '../cameras.js';
 import { solidAt } from '../camera.js';
 import { TUNNEL } from '../net.js';
+import { makeSolids } from '../solids.js';
+import { loadWorld } from './world.mjs';
 import { hear, hearStep, makeHearing, makePlaces } from '../sound/signals.js';
 
 let fails = 0; const check = (id, name, ok, detail) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}. ${name}: ${detail}`); };
 const track = makeTrack(), N = track.net; if (!N) { console.log('PASS  600. this world has no roads past its lap'); process.exit(0); }
 const ground = await loadGroundNode(); track.ground = ground; track.side = planSide(track, []); N.blocks = track.side.blocks;
+{ const W = await loadWorld(track); track.solids = makeSolids(W.world, W.man.seed); }      // (the trees and stones: a tunnel has a wood on its hill)
 const heightAt = (x, y) => ground.height(x, y), T0 = performance.now(), DT = 1 / 240, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // the way along a road from point a to point b, in the left lane as Nepal drives

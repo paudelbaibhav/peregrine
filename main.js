@@ -66,7 +66,7 @@ import { createCarFx, stepCarFx } from './carfx.js';
 import { makeSignals, readSignals } from './vfxsignals.js';
 import { createCarLook } from './carlook.js';
 import { createCarDamage } from './cardamage.js';
-import { locate, groundAt } from './track.js';
+import { locate, groundAt, underHill } from './track.js';
 import { buildWorldMap, blocksFromHouses, blocksFromHome, crownsFromTrees, shadeAt } from './worldmap.js';
 import { createWorldLight, wlUniforms, WL } from './worldlight.js';
 const hazeUniformsDebug = (n) => { wlUniforms.wlDebug.value = n; };
@@ -1017,6 +1017,7 @@ function updateEffects(dt) {
   parts.update(dt, (x, y, z) => windAt(wind, x, y, z), camera, light);
   marks.update(dt);
   carLook.update(model, carFx.body, carFx.disc, 0, carFx.screen);
+  track.under = underHill(trackState.at);
   if (envfx) envfx.update(dt, 0, camera, { x: pose.x, y: pose.y, z: pose.z, vx: vxW, vy: vyW, speed: Math.abs(car.vx), yaw: pose.yaw });
   if (ambient) ambient.update(dt, { x: pose.x, y: pose.y });
   fxCost = fxCost * 0.95 + (performance.now() - t0) * 0.05;

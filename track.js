@@ -538,7 +538,8 @@ export function trackStep(track, car, input, dt, state) {
   // houses, walls and barriers past the lap's own edge line (net.js, blocks.js)
   if (track.net && track.net.blocks) { track.net.blocks.z = car.z; state.hitWall = Math.max(state.hitWall, hitHome(car, track.net.blocks, H, ahead, state.hits)); }
   // tree trunks and big stones (track.solids, set by the game once the trees are loaded; see solids.js)
-  state.hitSolid = track.solids ? hitSolids(car, track.solids, state.hits) : 0;
+  // (in a tunnel they stand on the hill overhead)
+  state.hitSolid = track.solids && !underHill(state.at) ? hitSolids(car, track.solids, state.hits) : 0;
   // pots, baskets, crates, firewood and fences in the city's front yards: they break, and take a little speed (props.js)
   state.hitProp = track.props ? track.props.hit(car, carHalf(car), carBoxAhead(car)) : null;
   const moved = true;   // (a push off a trunk moves the car too; the walls were found from the box's centre)
@@ -640,6 +641,8 @@ export function rideOn(track, car, loc, env, dt) {
 // The car is its body box (CAR_HALF). Where the box overlaps a circle, the car is pushed back out, and the motion of
 // the touching corner into the obstacle is stopped by an impulse on the car as a rigid body: a hit square on stops
 // the car (a tree doesn't give), a hit on one corner also turns it, and scraping past costs speed (friction).
+// is this place (locate's) in a tunnel, with the hill over it?
+export const underHill = (loc) => !!(loc && loc.road && !loc.off && loc.road.points[loc.a] && loc.road.points[loc.a].tunnel);
 export const SOLID_HIT = { bounce: 0.1, friction: 0.5 };
 export function hitSolids(car, solids, hits = null) {
   const L = carHalf(car).length, W = carHalf(car).width, m = car.spec.mass, Iz = car.Iz, ahead = carBoxAhead(car);

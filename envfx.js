@@ -296,7 +296,8 @@ export function createEnvFx({ scene, track, heightAt, BASE, houses = null, veg =
   const ownWind = wind ? null : createWind();
   const W = wind || ownWind;
   // leafy trees round a spot, from the trees the vegetation layer has already worked out (no new placement work)
-  const treesNear = veg && veg.stream && veg.kinds ? (x, y, r) => {
+  const treesNear = veg && veg.stream && veg.kinds ? (x, y, r) => { if (track.under) return [];      // (in a tunnel: the trees stand on the hill)
+
     const out = [], cells = veg.stream.cells('trees');
     for (const [key, c] of cells) {
       const [i, j] = key.split(',').map(Number);

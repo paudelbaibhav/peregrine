@@ -4,7 +4,7 @@
 // long can it see the car from there, with every wall, hill, house and trunk in between? The best one gets the shot. Where nothing on the roadside sees enough (a tight
 // street, a rock corner), the picture rides along with the car for a few seconds. A crash gets its camera first, and the rest of the film is cut round it.
 // Same tape, same film: jumping about in time never changes which camera you get. Axes as in cameras.js: x east, y north, z up.
-import { wallOf, locate, groundAt } from './track.js';
+import { wallOf, locate, groundAt, underHill } from './track.js';
 import { landUnder, solidAt } from './camera.js';
 
 export const FILM = {
@@ -30,7 +30,7 @@ export function createCrew({ track, heightAt = null }) {
     for (let k = 1; k < n; k++) {
       const f = k / n, x = a.x + dx * f, y = a.y + dy * f, z = a.z + dz * f; if (d * (1 - f) < 1.6) break;
       if (solidAt(track, heightAt, x, y, z + 0.35, hint)) return false;      // (0.35: solidAt keeps 0.4 m from the ground, a look may pass lower)
-      if (track.solids) for (const o of track.solids(x, y, 0.25)) if (o.top == null || z < (heightAt ? heightAt(o.x, o.y) : z) + o.top) return false;
+      if (track.solids) for (const o of track.solids(x, y, 0.25)) if (!(track.net && underHill(locate(track, x, y, hint))) && (o.top == null || z < (heightAt ? heightAt(o.x, o.y) : z) + o.top)) return false;
     }
     return true;
   }
@@ -41,7 +41,7 @@ export function createCrew({ track, heightAt = null }) {
     if (R) { const n = R.points.length, a = Math.round(w.at.a + u); if (!R.closed && (a < 1 || a > n - 2)) return null; const k = ((a % n) + n) % n; p = R.points[k]; i = R.base + k; half = p.half; room = p.tunnel ? half - 1 : p.deck ? half : half + FILM.off; } else { i = idx(((s % L) + L) % L); p = P[i]; half = p.width / 2; room = wallOf(p, side) - FILM.wall; }
     const d = side * Math.min(room, half + FILM.off); if (room < half - 1.5) return null;
     const x = p.x - Math.sin(p.heading) * d, y = p.y + Math.cos(p.heading) * d, l = locate(track, x, y, i), g = groundAt(track, l), z = Math.max(g.height, heightAt ? landUnder(track, heightAt, x, y, l) : g.height) + up;
-    if (solidAt(track, heightAt, x, y, z, i) || (track.solids && track.solids(x, y, 0.9).length)) return null;
+    if (solidAt(track, heightAt, x, y, z, i) || (track.solids && !underHill(l) && track.solids(x, y, 0.9).length)) return null;
     if (track.props && track.props.tops) for (const o of track.props.tops(x, y)) if (Math.hypot(o.x - x, o.y - y) < o.r + 0.8 && z < o.top + 0.4) return null;
     for (const o of track.posts || []) if (Math.abs(o.x - x) < 0.6 && Math.abs(o.y - y) < 0.6) return null;
     return { x, y, z, i, side, up };

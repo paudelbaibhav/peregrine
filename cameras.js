@@ -19,7 +19,7 @@
 import { clearShare, landUnder, nextShare, offWalls, solidAt } from './camera.js';
 import { cockpitView, COCKPIT } from './cockpit.js';
 import { createFeel, stepFeel, FEEL } from './camfeel.js';
-import { locate, groundAt, wallOf, CAR_HALF } from './track.js';
+import { locate, groundAt, wallOf, underHill, CAR_HALF } from './track.js';
 
 export const ORDER = ['chase', 'cockpit', 'hood', 'bumper', 'far', 'side'];
 export const LENS = { classic: { back: 6.8, up: 2.3, fov: 0 }, long: { back: 5.4, up: 2.07, fov: -11 } };
@@ -106,7 +106,8 @@ export function createCameras({ spec, look = null, track, heightAt, water = null
     if (Math.abs(l.d) < wallOf(g, Math.sign(l.d) || 1)) h = Math.max(h, g.height);
     const w = water && water(x, y); return w != null ? Math.max(h, w) : h;
   };
-  function offTrunks(p) {                                             // out to the side of a tree's trunk, a big stone or a pole
+  function offTrunks(p, hint = -1) {      // (none in a tunnel: its trees stand on the hill)
+    if (track.net && underHill(locate(track, p.x, p.y, hint))) return p;                                             // out to the side of a tree's trunk, a big stone or a pole
     for (const o of [...(track.solids ? track.solids(p.x, p.y, 1) : []), ...(track.posts || []).filter((o) => Math.abs(o.x - p.x) < 1 && Math.abs(o.y - p.y) < 1)]) {
       if (o.top != null && p.z > (heightAt ? heightAt(o.x, o.y) : p.z) + o.top + 0.3) continue;
       const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy), r = o.r + 0.4; if (d < r) { const k = d > 1e-3 ? r / d : 0; p.x = k ? o.x + dx * k : o.x + r; p.y = k ? o.y + dy * k : o.y; }
@@ -136,7 +137,7 @@ export function createCameras({ spec, look = null, track, heightAt, water = null
     return [{ x: mix(eye.x, spot.x, s), y: mix(eye.y, spot.y, s), z: mix(eye.z, spot.z, s) }, s];
   }
   function clean(p, pose, hint, hull = HULL) {
-    offTrunks(p); overPots(p); offCar(p, pose, hull); const f = floorAt(p.x, p.y, hint) + 0.42; if (p.z < f) p.z = f;
+    offTrunks(p, hint); overPots(p); offCar(p, pose, hull); const f = floorAt(p.x, p.y, hint) + 0.42; if (p.z < f) p.z = f;
     for (let k = 0; k < 12 && solidAt(track, heightAt, p.x, p.y, p.z, hint); k++) { p.x = mix(p.x, pose.x, 0.18); p.y = mix(p.y, pose.y, 0.18); offCar(p, pose); }   // (pushed off a trunk into a wall: back over the car)
     return p;
   }
@@ -178,7 +179,7 @@ export function createCameras({ spec, look = null, track, heightAt, water = null
     if (L.on && (v.kind !== 'seat' || !f.body)) {                                   // round the car, by hand
       const a = c.yaw + L.yaw * DEG, e = L.pitch * DEG, pv = { x: pose.x, y: pose.y, z: up0 + LOOKING.lift };
       const spot = { x: pv.x - Math.cos(a) * Math.cos(e) * L.dist, y: pv.y - Math.sin(a) * Math.cos(e) * L.dist, z: pv.z + Math.sin(e) * L.dist };
-      spot.z = Math.max(spot.z, floorAt(spot.x, spot.y, hint) + 0.45); offTrunks(spot);
+      spot.z = Math.max(spot.z, floorAt(spot.x, spot.y, hint) + 0.45); offTrunks(spot, hint);
       const [p, sh] = reach(eye, spot, c.lookShare, dt, hint); c.lookShare = sh; clean(p, pose, hint); out.fov = FEEL.fovRest + LENS.long.fov;
       const k = smooth(L.w), aim = aimAt(p, { ...pv, z: pv.z + 0.05 }, a, 80);
       if (k < 1) { const h = armView(A, s, pose, up0, eye, hint, dt, 0); for (const q of ['x', 'y', 'z']) { p[q] = mix(h.p[q], p[q], k); aim[q] = mix(h.aim[q], aim[q], k); } out.fov = mix(h.fov, out.fov, k); clean(p, pose, hint); }
@@ -186,7 +187,7 @@ export function createCameras({ spec, look = null, track, heightAt, water = null
     }
     if (c.back) {
       const overBoot = () => mounted(out, f, { eye: V.tail.eye, pitch: LOOKING.tailPitch, steady: 0.3 }, 180, s, 0.6, FEEL.fovRest + 2); if (onCar || (c.overBoot && f.body)) return overBoot();
-      const [b, u] = LOOKING.back.arm, a = c.yaw + Math.PI, spot = { x: pose.x - Math.cos(a) * b, y: pose.y - Math.sin(a) * b, z: up0 + u }; spot.z = Math.max(spot.z, floorAt(spot.x, spot.y, hint) + 0.6); offTrunks(spot);
+      const [b, u] = LOOKING.back.arm, a = c.yaw + Math.PI, spot = { x: pose.x - Math.cos(a) * b, y: pose.y - Math.sin(a) * b, z: up0 + u }; spot.z = Math.max(spot.z, floorAt(spot.x, spot.y, hint) + 0.6); offTrunks(spot, hint);
       const [p, sh] = reach(eye, spot, c.backShare, dt, hint); c.backShare = sh; clean(p, pose, hint);
       // the nose is against a wall: no room for a camera ahead of it, so from over the boot, until the keys are let go
       if (f.body && Math.hypot(p.x - pose.x, p.y - pose.y) < H.length + 1.6) { c.overBoot = out.cut = true; return overBoot(); }
@@ -212,7 +213,7 @@ export function createCameras({ spec, look = null, track, heightAt, water = null
     const spot = { ...c.pos }, a = c.yaw + glance * LOOKING.glance * DEG;
     if (glance) { const t = a - c.yaw, dx = spot.x - pose.x, dy = spot.y - pose.y, q = mix(1, Math.min(1, 4.6 / Math.hypot(dx, dy)), Math.abs(glance)); spot.x = pose.x + (dx * Math.cos(t) - dy * Math.sin(t)) * q; spot.y = pose.y + (dx * Math.sin(t) + dy * Math.cos(t)) * q; }
     if (A.id !== 'chase' || glance) spot.z = Math.max(spot.z, floorAt(spot.x, spot.y, hint) + 0.6);
-    offTrunks(spot);
+    offTrunks(spot, hint);
     const [p, sh] = reach(eye, spot, c.share, dt, hint, A.id !== 'chase' || !!glance); c.share = sh; clean(p, pose, hint);
     const [ahead, high, beside] = A.aim, g = 1 - Math.abs(glance), lat = A.lat * smoothSide(c.sideNow) * beside;
     const aim = { x: pose.x + (Math.cos(a) * ahead - Math.sin(a) * lat) * g, y: pose.y + (Math.sin(a) * ahead + Math.cos(a) * lat) * g, z: up0 + high + climb(ahead * g, hint, a, pose) };
