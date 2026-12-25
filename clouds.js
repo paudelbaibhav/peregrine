@@ -23,7 +23,7 @@ import { made } from './engine/made.js';
 
 export const CLOUDS = {
   base: 1700, top: 3300,     // the layer above BASE (m): bases about 3000 m above the sea (November over the mid-hills)
-  coverage: 0.64,            // how much of the weather map holds cloud (fair weather: 2-3 eighths of the sky)
+  coverage: 0.34, room: 0.30, // how much of the sky is cloud (fair weather: 2-3 eighths), and how much more of the weather map it stands on: the billows carve that much away from its edges
   weather: 36000,            // m, the weather map's tile
   slope: 0.75, carve: 1.15,  // how gently a cloud thins out to its edge (share of the weather map's range), and how deep the billows cut into it
   shape: 4300, detail: 340,  // m, the two noises' tiles
@@ -140,7 +140,7 @@ float cloudAt( vec3 p, float y, bool fine ) {
   if ( h <= 0.0 || h >= 1.0 ) return 0.0;
   vec2 q = p.xz - cWind * cTime;                                          // the weather moves with the wind
   vec4 w = textureLod( nWeather, q / ${fl(CLOUDS.weather)}, 0.0 );
-  float c = cCover * ( 1.0 - smoothstep( ${fl(CLOUDS.north[0])}, ${fl(CLOUDS.north[1])}, - p.z ) );
+  float c = min( 1.0, cCover + ${fl(CLOUDS.room)} * smoothstep( 0.0, 0.1, cCover ) ) * ( 1.0 - smoothstep( ${fl(CLOUDS.north[0])}, ${fl(CLOUDS.north[1])}, - p.z ) );
   float away = length( p.xz );                                            // none low down in front of the rest of the range either
   c *= 1.0 - smoothstep( ${fl(CLOUDS.range[0])}, ${fl(CLOUDS.range[1])}, away ) * smoothstep( - 0.55, - 0.05, - p.z / max( away, 1.0 ) );
   float cov = rm( w.r, 1.0 - c, 1.0 - c + ${fl(CLOUDS.slope)} );          // 0 at a cloud's outer edge, 1 in its heart: a long gentle slope, so the billows can carve deep into it

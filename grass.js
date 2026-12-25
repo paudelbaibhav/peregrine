@@ -104,7 +104,7 @@ export async function makeGrass({ renderer = null, scene, camera = null, heightA
     m.onBeforeCompile = (sh) => {
       THREE.Material.prototype.onBeforeCompile.call(m, sh);   // the haze (light.js)
       Object.assign(sh.uniforms, uniforms);
-      keepLeaves(sh);
+      keepLeaves(sh, 0.2, 0.85, 0.5);
       sh.uniforms.pgPatch = { value: new THREE.Vector4(P.step, P.boost, P.from, P.to) };
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
@@ -156,6 +156,7 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   // grassy ground is nearly all covered. (Strictly below, never equal: on a graphics card the hash can come out exactly
   // 0 for about one clump in a thousand, and step(0, 0) = 1 put those clumps on the road.)
   float kp = smoothstep(0.05, 0.45, dens);
+  kp = clamp(kp * mix(1.0, 2.1 * smoothstep(0.30, 0.68, 0.55 * pgNoise(pgG / 3.7 + 21.0) + 0.45 * pgNoise(pgG / 1.6 + 8.0)), 1.0 - kp), 0.0, 1.0);      // thin grass stands in drifts with bare ground between, not strewn one by one
   float keep = (kp > 0.001 && pgHash(pgCellW + 3.1) < kp) ? 1.0 : 0.0;
   keep *= step(-1e3, pgY);
   // what stands here: patches of one kind of grass run into the next over ten to forty metres, damp ground greener, crests drier
@@ -180,7 +181,7 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   vec3 transformed = vec3(pgXZ.x, pgY - 0.03, pgXZ.y) + p * size;
   vPgH = position.y;
   float t = clamp(0.65 * pgDamp + 0.35 * pgHash(pgCellW + 4.4), 0.0, 1.0);      // from bleached straw through olive to green, patch by patch and a little clump by clump
-  vPgTint = (1.0 + 0.14 * pgGust) * pgTileTint[int(tile)] * mix(vec3(1.10, 0.95, 0.78), vec3(0.68, 0.90, 0.58), t) * (0.78 + 0.44 * pgHash(pgCellW + 6.6));
+  vPgTint = (1.0 + 0.14 * pgGust) * pgTileTint[int(tile)] * mix(vec3(1.10, 0.95, 0.78), vec3(0.68, 0.90, 0.58), t) * (0.78 + 0.44 * pgHash(pgCellW + 6.6)) * mix(vec3(0.62, 0.60, 0.52), vec3(1.0), smoothstep(0.15, 0.75, dens));      // (poor thin grass on stony or shaded ground: browner and darker)
   vPgTint = mix(vPgTint, vPgTint * mix(vec3(0.74, 0.90, 0.56), vec3(1.05, 0.90, 0.66), smoothstep(0.2, 0.9, position.y)), pgTall);
   #ifdef USE_MAP
   vMapUv = (vec2(mod(tile, 2.0), floor(tile / 2.0)) + uv) * vec2(0.5, 0.25);
@@ -190,6 +191,7 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); nonPerturbedNormal = normal;   // both sides of a card lit alike (no flip for the back face)')
         .replace('#include <color_fragment>', `#include <color_fragment>
   diffuseColor.a *= 1.0 - smoothstep(0.935, 0.965, vPgH);      // (nothing is drawn up there: in the picture's small copies the feet of the stand above showed through, as orange lines hanging over the tall grass)
+  { float far_ = smoothstep(10.0, 34.0, length(vViewPosition)), foot_ = fract(sin(floor(vMapUv.x * 83.0) * 12.9898 + floor(vMapUv.y * 4.0) * 4.1) * 43758.5453); diffuseColor.a *= mix(1.0, smoothstep(0.0, 0.10, vPgH - 0.13 * foot_ * foot_), far_); }      // (further off a stand has no straight foot: it read as a pale box set on the ground)
   diffuseColor.rgb *= vPgTint * mix(0.50, 1.0, smoothstep(0.0, 0.38, vPgH));   // darker at the root, where blades shade each other`)
         // inside a clump the blades hide most of the sky from each other: only part of the sky light reaches them
         // and blades are matte: no mirror of the blue sky (without these, grass in shade glowed pale blue against the ground)

@@ -133,7 +133,7 @@ if (fs.existsSync(root + 'vegetation/rocks.json')) {
 {
   const bad = man.variants.filter((v) => !(v.leafK > 0 && v.leafK < 1 && v.cardK > 0 && v.cardK < 0.5)).map((v) => v.id);
   const src = (f) => fs.readFileSync(root + f, 'utf8');
-  const wired = (src('vegetation.js').match(/keepLeaves\(sh, /g) || []).length === 2 && src('grass.js').includes('keepLeaves(sh)') && src('plantkit.js').includes('leafMaterial(m)');
+  const wired = (src('vegetation.js').match(/keepLeaves\(sh, /g) || []).length === 2 && /keepLeaves\(sh[,)]/.test(src('grass.js')) && src('plantkit.js').includes('leafMaterial(m)');
   check('leaves are solid to what stands behind them (they write depth)', !/transparent: true|depthWrite: false/.test(src('vegetation.js')) && src('plantkit.js').includes('m.depthWrite = true'));
   // Dec 22, the trees close up: each tree has its three levels and the few leafy ends that throw its shadow, every leaf knows how much
   // sky it sees, the levels stay inside what the jungle can pay for, and the crown is as tall as the tree it replaced
