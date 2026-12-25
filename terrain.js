@@ -250,8 +250,10 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
     hmax = max(hmax, hb[i]);
   }
   vec3 alb = vec3(0.0); vec3 nt = vec3(0.0); float rough = 0.0, ao = 0.0, ws = 0.0;
+  // (Dec 25: past the lap, further off than a stone's throw, a stone or a tuft is smaller than a pixel: one ground runs into the next over metres, or a hillside is painted in patches)
+  float pgWide = ${PAST}, pgBlend = 0.18 + 0.50 * pgWide * smoothstep(35.0, 180.0, length(vPgWorld - cameraPosition));
   for (int i = 0; i < PG_N; i++) {
-    float b = max(hb[i] - (hmax - 0.18), 0.0); if (b <= 0.0) continue;
+    float b = max(hb[i] - (hmax - pgBlend), 0.0); if (b <= 0.0) continue;
     vec3 pgC = pgLinear(g[i].a.rgb);
     if (i == 0) pgC *= pgGrassTint;
     else if (i == 1) pgC *= vec3(1.10, 0.96, 0.78);                 // (the valley's red-brown earth: as light as the soil before it)
@@ -259,6 +261,8 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
     else if (i == 7) {                                             // Helambu's gneiss: grey, bed by bed warmer or cooler, rust where water seeps out, lichen on its sunny tops
       float bed = pgNoise(vec2(vPgWorld.y * 0.55 + 0.06 * (pgW.x - pgW.y), 3.0)), seep = smoothstep(0.62, 0.8, pgNoise(vec2(dot(pgW, vec2(0.7, 0.7)) * 0.5, vPgWorld.y * 0.09)));
       pgC *= 1.75 * mix(vec3(1.10, 1.0, 0.88), vec3(0.93, 0.98, 1.04), bed); pgC = mix(pgC, pgC * vec3(1.18, 0.94, 0.70), 0.7 * seep);
+      // on the hills past the lap earth washes over the rock from above and out of its cracks, most at its edges: ribs of rock in a brown slope, not white patches on it
+      { float wash = pgWide * clamp(0.30 + 0.85 * smoothstep(1.0, 0.45, w[7]) + 0.9 * (pgNoise(vec2(dot(pgW, vec2(pgDown.y, -pgDown.x)) * 0.33, dot(pgW, pgDown) * 0.05 + vPgWorld.y * 0.04)) - 0.42), 0.0, 0.92); float lm = dot(pgC, vec3(0.3, 0.6, 0.1)); pgC = mix(pgC * mix(1.0, 0.86, pgWide), vec3(1.20, 0.94, 0.66) * (0.055 + 0.46 * lm), wash); }
       pgC = mix(pgC, vec3(0.13, 0.135, 0.075), 0.55 * smoothstep(0.6, 0.85, pgUpN.y + 0.25 * pgN2) * smoothstep(0.45, 0.7, pgN1));
     } else if (i == 8) pgC *= mix(vec3(0.62, 0.60, 0.50), vec3(0.56, 0.62, 0.42), pgWetL);   // straw, under shrubs and dust: never as pale as cut hay
     else if (i == 10) pgC *= vec3(1.12, 0.96, 0.84) * mix(vec3(1.0), pgGrassTint, 0.6);

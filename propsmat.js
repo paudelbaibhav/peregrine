@@ -125,14 +125,16 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
     im.castShadow = true; im.receiveShadow = true; im.name = 'props-poles'; group.add(im);
   }
   // cables: thin tubes along each wire's hanging curve (a parabola: close enough to a catenary at these sags)
-  const wires = made('props.wires', () => {
-    const tubes = [];
+  const wireShapes = made('props.wires', () => {
+    const sets = [];
     const sagged = (a, b, sag, m = 12) => { const pts = []; for (let k = 0; k <= m; k++) { const t = k / m; pts.push(new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t - 4 * sag * t * (1 - t) - BASE, -(a[1] + (b[1] - a[1]) * t))); } return pts; };
-    for (const w of placed.wires) tubes.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sagged(w.a, w.b, w.sag)), 12, w.r, 4, false), layer: 'black' });
-    for (const wsh of placed.washing) tubes.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sagged(wsh.a, wsh.b, 0.12, 6)), 6, 0.006, 3, false), layer: 'black' });
-    return tubes.length ? kitNumbers(tubes, L) : null;
+    // (the city's street in one piece, the alleys in blocks of 90 m, so only what is in the picture is drawn)
+    const set = (p) => { const k = p.alley ? 1 + Math.abs(Math.floor(p.a[0] / 90) * 31 + Math.floor(p.a[1] / 90) + 200) : 0; return (sets.find((q) => q.k === k) || sets[sets.push({ k, tubes: [] }) - 1]).tubes; };
+    for (const w of placed.wires) { const m = w.alley ? (w.sag ? 7 : 1) : 12; set(w).push({ geo: new THREE.TubeGeometry(m === 1 ? new THREE.LineCurve3(...sagged(w.a, w.b, 0, 1)) : new THREE.CatmullRomCurve3(sagged(w.a, w.b, w.sag, m)), m, w.r, w.sag || !w.alley ? (w.alley ? 3 : 4) : 7, false), layer: w.layer || 'black' }); }
+    for (const wsh of placed.washing) set(wsh).push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sagged(wsh.a, wsh.b, 0.12, 6)), 6, 0.006, 3, false), layer: 'black' });
+    return sets.map((q) => kitNumbers(q.tubes, L));
   });
-  if (wires) { const wm = new THREE.Mesh(kitShape(wires), mat); wm.name = 'props-wires'; wm.castShadow = false; wm.receiveShadow = false; group.add(wm); }
+  for (const wires of wireShapes || []) { const wm = new THREE.Mesh(kitShape(wires), mat); wm.name = 'props-wires'; wm.castShadow = false; wm.receiveShadow = false; group.add(wm); }
   // signs and washing: one painted canvas
   const atlas = paintAtlas();
   const smat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.5 });

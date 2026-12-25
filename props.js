@@ -191,7 +191,35 @@ export function placeProps(track, plan, kit, seed = 5) {
     for (const b of poles) if (b.side === -1) { const d = Math.hypot(b.x - a.x, b.y - a.y); if (d < bd) { bd = d; best = b; } }
     if (best) wires.push({ a: [a.x, a.y, a.z + a.h - 0.4], b: [best.x, best.y, best.z + best.h - 0.5], sag: bd * 0.02 + 0.2, r: 0.009, across: true });
   }
+  if (plan.alley && plan.alley.length) alleyLife(track, plan, kitVar, { items, wires, signs, washing }, rng(seed + 900));
   return { items, poles, wires, signs, washing };
+}
+
+// The old city's alleys (galli.js, Dec 25), from photos of Patan's and Bhaktapur's: no pole has room there. The cables hang from house to house on iron brackets under the first
+// floor's windows, in black bundles, and swing across to the other side again and again; a grey waste pipe comes down where two houses meet; the shops' boards hang over their doors and
+// stick out into the lane, one behind the other; clothes dry on a line from window to window, high over the bikes; pots, baskets and crates stand on the stone step.
+export const ALLEY = { bracket: [3.7, 4.5], wall: -0.45, out: -0.22, across: 0.6, wires: [3, 6], board: 0.62, blade: 0.4, blades: { w: 0.95, h: 0.42, z: 2.75 }, pipe: 0.34, line: 0.16, step: 0.62, kinds: ['pot', 'potS', 'pot', 'potL', 'potS', 'crate', 'doko', 'pot', 'wood'] };
+function alleyLife(track, plan, kitVar, out, R) {
+  const A = ALLEY, K = PROPS.kinds, net = track.net, by = new Map(); for (const h of plan.alley) { const k = h.alley + (h.side > 0 ? '+' : '-'); if (!by.has(k)) by.set(k, []); by.get(k).push(h); }
+  const hooks = [], bundle = (a, b, n, tag) => { const span = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let w = 0; w < n; w++) out.wires.push({ a: [a[0], a[1], a[2] - w * 0.05 - R() * 0.05], b: [b[0], b[1], b[2] - w * 0.05 - R() * 0.05], sag: span * (0.012 + 0.022 * R()) + 0.05 + 0.10 * R(), r: 0.007 + 0.008 * R(), alley: true, tag }); };
+  for (const [name, row] of by) { row.sort((p, q) => p.s - q.s); let last = null, wait = 0;
+    for (const h of row) { const v = kitVar[h.id]; if (!v) continue; const tx = -h.ny, ty = h.nx, hw = h.width / 2, at = (u, o) => ({ x: h.x + tx * u - h.nx * o, y: h.y + ty * u - h.ny * o }), door = v.ground === 'door' ? (v.door || 0) * Math.max(0, hw - 1.3) * (h.width / v.width) : 0, yaw = Math.atan2(-ty, -tx);
+      // the brackets and what hangs between them
+      if (--wait < 0) { const u = (R() - 0.5) * h.width * 0.7, p = at(u, A.out), z = h.base + A.bracket[0] + R() * (A.bracket[1] - A.bracket[0]), H = { x: p.x, y: p.y, z, side: h.side, alley: h.alley, s: h.s }; hooks.push(H);
+        if (last && Math.hypot(last.x - p.x, last.y - p.y) < 24) bundle([last.x, last.y, last.z], [p.x, p.y, z], A.wires[0] + Math.floor(R() * (A.wires[1] - A.wires[0] + 1)), 'along');
+        if (R() < 0.7) { const q = at(u + (R() - 0.5) * 2.4, A.wall); bundle([p.x, p.y, z - 0.1], [q.x, q.y, h.base + 2.75 + 0.5 * R()], 1 + Math.floor(R() * 2), 'drop'); } last = H; wait = R() < 0.5 ? 1 : 2; }
+      // the trade's board over the shop, and one that sticks out into the lane
+      if (v.ground !== 'door' && R() < A.board) { const shade = v.roof === 'flat' && !(v.overhang > 0), p = at((R() - 0.5) * Math.max(0, h.width - 3), shade ? 0.24 : -0.25); out.signs.push({ x: p.x, y: p.y, z: h.base + (shade ? 2.85 : PROPS.sign.height[0] + R() * (PROPS.sign.height[1] - PROPS.sign.height[0])), yaw, w: Math.min(2.6, h.width - 1.0), h: 0.5, design: shopOf(h), alley: true }); }
+      if (v.ground !== 'door' && v.roof !== 'flat' && R() < A.blade) { const B = A.blades, u = (R() < 0.5 ? -1 : 1) * (hw - 0.35), p = at(u, A.wall + 0.12 + B.w / 2), z = h.base + B.z + 0.3 * R(), f0 = at(u, A.wall), f1 = at(u, A.wall + 0.14 + B.w), up = z + B.h / 2 + 0.05; out.wires.push({ a: [f0.x, f0.y, up], b: [f1.x, f1.y, up], sag: 0, r: 0.016, alley: true, tag: 'arm' }); for (const t of [0, Math.PI]) out.signs.push({ x: p.x, y: p.y, z, yaw: Math.atan2(h.ny, h.nx) + t, w: B.w, h: B.h, design: shopOf(h), alley: true }); }
+      if (R() < A.pipe) { const p = at((R() < 0.5 ? -1 : 1) * (hw - 0.09), A.wall + 0.06), top = h.base + v.height - 0.5; out.wires.push({ a: [p.x, p.y, top], b: [p.x, p.y, h.base + 0.22], sag: 0, r: 0.05, layer: 'stone', alley: true, tag: 'pipe' }); }
+      // on the step, clear of the door and of the paving
+      if (R() < A.step) { const u0 = (R() - 0.5) * (h.width - 1.4), many = 1 + Math.floor(R() * 3), first = A.kinds[Math.floor(R() * A.kinds.length)]; for (let c = 0; c < many; c++) { const u = u0 + c * 0.52, kind = c ? (R() < 0.5 ? 'potS' : 'pot') : first, k = K[kind], s = (kind === 'wood' ? 0.6 : 0.78) + 0.2 * R(), r = k.r * s; if (Math.abs(u - door) < 0.8 + r || Math.abs(u) > hw - r) continue;
+          const p = at(u, r + 0.03); if (net.roadGap(p.x, p.y) < r - 0.12) continue; out.items.push({ id: out.items.length, kind, x: p.x, y: p.y, z: h.base, yaw: kind === 'crate' || kind === 'wood' ? Math.atan2(ty, tx) + (R() - 0.5) * 0.2 : R() * 6.28, s, reach: true, circles: [{ x: p.x, y: p.y, r }], mass: k.mass * s * s * s, e: k.e, alley: true }); } }
+    } }
+  // over the lane to the other side
+  for (const a of hooks) { if (a.side < 0) continue; let best = null, bd = 13; for (const b of hooks) if (b.side < 0 && b.alley === a.alley) { const d = Math.hypot(b.x - a.x, b.y - a.y); if (d < bd) { bd = d; best = b; } } if (best && R() < A.across) bundle([a.x, a.y, a.z + 0.45], [best.x, best.y, best.z + 0.45], A.wires[0] + Math.floor(R() * 4), 'across'); }
+  const upper = (h) => kitVar[h.id] && kitVar[h.id].storeys > 2; for (const h of plan.alley) { if (h.side < 0 || !upper(h) || R() > A.line) continue; let best = null, bd = 9.5; for (const o of plan.alley) if (o.side < 0 && o.alley === h.alley && upper(o)) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (d < bd) { bd = d; best = o; } } if (!best) continue;
+    const z = h.base + 5.35 + 0.5 * R(); out.washing.push({ a: [h.x - h.nx * A.wall, h.y - h.ny * A.wall, z], b: [best.x - best.nx * A.wall, best.y - best.ny * A.wall, best.base + 5.35 + 0.4 * R()], n: 5 + Math.floor(R() * 5), seed: Math.floor(R() * 1e6), alley: true }); }
 }
 
 // The physics side: which props the car can still hit, and hitting them.

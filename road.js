@@ -160,6 +160,7 @@ export function roadPlan(track, heightAt, houses = null) {
         // compound wall of brick with a stone cap, the way plots are closed off in the valley's towns (built in citywalls.js)
         let before = 99, after = 99;
         for (let k = 1; k < 16; k++) { if (before === 99 && houses[sgn][(i - k + n) % n] === 1) before = k; if (after === 99 && houses[sgn][(i + k) % n] === 1) after = k; }
+        { const open = (j) => { const q = P[((j % n) + n) % n]; return sgn > 0 ? q.openL : q.openR; }; if (before < 99 !== after < 99) for (let k = 1; k < 9; k++) { if (before === 99 && open(i - k)) before = k; if (after === 99 && open(i + k)) after = k; } }      // (from the last house to the corner where an alley leaves)
         if (before < 99 && after < 99) { kinds[i] = 'compound'; continue; }
         // Dec 21 (his drive: an invisible wall where the houses thin out at the city's ends): a wooden fence along the
         // paving instead (built with the set pieces, fillmesh.js)
@@ -203,7 +204,7 @@ function netSurface(track, S, land) {
     for (const i of netRows(R)) {
       const q = P[i % n], s = NET_S + (i < n ? q.s : R.length), hw = q.width / 2, out = q.tunnel ? TUNNEL.wall : q.deck ? hw + DECK.wall : hw + SHOULDER, firm = q.tunnel || q.deck;
       const half = med ? [out, hw + 1.3, hw + 0.6, hw, hw - 0.5, hw * 0.55, 1.25, med.half, med.half - med.ramp] : [out, hw + 1.3, hw + 0.6, hw, hw - 0.5, hw / 2], cols = [...half, 0, ...half.slice().reverse().map((d) => -d)];
-      const nx = -Math.sin(q.heading), ny = Math.cos(q.heading), tx = Math.cos(q.heading), ty = Math.sin(q.heading), r = [], wet = sprayAt(q.x, q.y), dry = wet > 0.02 ? wet : -dryAt(q.x, q.y), tb = Math.tan(q.bank), in0 = hw + 0.6, hoL = land && !firm ? land(q.x + nx * out, q.y + ny * out) : 0, hoR = land && !firm ? land(q.x - nx * out, q.y - ny * out) : 0;
+      const nx = -Math.sin(q.heading), ny = Math.cos(q.heading), tx = Math.cos(q.heading), ty = Math.sin(q.heading), r = [], wet = sprayAt(q.x, q.y), dry = R.kind === 'street' ? -2 : wet > 0.02 ? wet : -dryAt(q.x, q.y), tb = Math.tan(q.bank), in0 = hw + 0.6, hoL = land && !firm ? land(q.x + nx * out, q.y + ny * out) : 0, hoR = land && !firm ? land(q.x - nx * out, q.y - ny * out) : 0;
       const m = R.mouths.find((m) => (m.end ? n - 1 - i : i) < m.clear + 26);
       for (let d of cols) {
         const ad = Math.abs(d), sg = Math.sign(d); if (firm && ad > hw && ad < out) d = sg * Math.min(ad, (hw + out) / 2);

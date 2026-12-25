@@ -18,6 +18,7 @@ import { PAINT_LITE, S as SCENE } from './scenery.js';
 import { drawSide, rchouse, kiosk } from './netmesh.js';
 import { NET_LAMP } from './litepaint.js';
 import { farmLite } from './litepaint.js';
+import { CITY_VERTEX, CITY_FACE } from './nayamesh.js';
 
 // the array: [file, tile m]
 export const FILL_TEX = [
@@ -229,6 +230,21 @@ function mill(b, p, down) {
   // the wooden chute that brings the water down to the wheel (toward the river, -x)
   b.box(-W - 4.0, 0.3, -0.2, -W, 0.55, 0.2, L.planks, T.darkwood);
 }
+// a street shrine as they stand in every lane of Patan and Bhaktapur (Dec 25): a stone foot worn round, a brick cell no higher than a child, a carved frame round its dark door,
+// a stone inside red with powder, two small tiled roofs one over the other, a gilt point; marigolds over the door, a bell beside it
+function shrine(b, p, down) {
+  const dark = [0.5, 0.36, 0.28], red = [0.95, 0.10, 0.05], gold = [1.3, 0.62, 0.05];
+  b.box(-0.60, -down, -0.50, 0.60, 0.16, 0.50, L.stone, T.slate); b.box(-0.52, 0.16, -0.44, 0.52, 0.34, 0.42, L.stone, T.none);
+  for (const [x0, z0, x1, z1] of [[-0.44, -0.40, -0.25, 0.34], [0.25, -0.40, 0.44, 0.34], [-0.25, -0.40, 0.25, -0.06]]) b.box(x0, 0.34, z0, x1, 1.42, z1, L.brick, [1.05, 0.82, 0.74]); b.box(-0.25, 1.14, -0.06, 0.25, 1.42, 0.34, L.brick, [1.05, 0.82, 0.74]);
+  b.box(-0.25, 0.34, -0.06, 0.25, 1.14, -0.05, L.dark, T.none); b.box(-0.11, 0.34, 0.0, 0.11, 0.66, 0.14, L.stone, red); b.box(-0.07, 0.66, 0.02, 0.07, 0.78, 0.12, L.stone, red); b.box(-0.13, 0.62, 0.0, 0.13, 0.66, 0.16, L.plaster, gold);
+  for (const s of [-1, 1]) { b.box(Math.min(s * 0.24, s * 0.34), 0.34, 0.30, Math.max(s * 0.24, s * 0.34), 1.16, 0.40, L.wood, dark); b.box(Math.min(s * 0.30, s * 0.38), 0.34, 0.32, Math.max(s * 0.30, s * 0.38), 1.10, 0.37, L.wood, dark); }
+  b.box(-0.46, 1.10, 0.29, 0.46, 1.20, 0.42, L.wood, dark); b.box(-0.36, 1.20, 0.30, 0.36, 1.27, 0.39, L.wood, dark); b.box(-0.30, 0.34, 0.28, 0.30, 0.40, 0.44, L.wood, dark);
+  for (let k = 0; k < 9; k++) { const u = -0.32 + k * 0.08, y = 1.12 - 0.10 * (1 - (u / 0.32) ** 2) - 0.02; b.box(u - 0.032, y - 0.03, 0.41, u + 0.032, y + 0.03, 0.46, L.plaster, k % 3 ? gold : [1.3, 0.35, 0.03]); }
+  for (const x of [-0.42, 0.42]) for (const z of [-0.38, 0.32]) b.box(x - 0.03, 1.18, z - 0.03, x + 0.03, 1.46, z + 0.03, L.wood, dark);
+  b.hip(-0.74, -0.70, 0.74, 0.66, 1.52, 0.34, L.tiles, T.none); b.box(-0.27, 1.70, -0.28, 0.27, 2.06, 0.24, L.brick, [1.05, 0.82, 0.74]); b.box(-0.12, 1.86, 0.23, 0.12, 2.02, 0.26, L.wood, dark);
+  b.hip(-0.48, -0.49, 0.48, 0.45, 2.12, 0.40, L.tiles, T.none); b.cyl(0, -0.02, 2.46, 0.085, 0.07, 10, L.gold, T.none); b.dome(0, -0.02, 2.53, 0.07, 10, L.gold, T.none); b.cone(0, -0.02, 2.58, 0.035, 0.22, 8, L.gold, T.none);
+  b.box(0.50, 0.16, 0.36, 0.54, 1.02, 0.40, L.wood, dark); b.box(0.50, 0.98, 0.30, 0.54, 1.02, 0.52, L.wood, dark); b.cyl(0.52, 0.48, 0.82, 0.055, 0.13, 10, L.gold, [0.75, 0.62, 0.4], { r1: 0.03 });
+}
 function chorten(b, p, down) {
   plinth(b, -1.7, -1.7, 1.7, 1.7, down + 0.1, L.drystone);
   b.box(-1.6, 0, -1.6, 1.6, 0.8, 1.6, L.plaster, T.white); b.box(-1.3, 0.8, -1.3, 1.3, 1.35, 1.3, L.plaster, T.white);
@@ -400,7 +416,7 @@ export function fenceRun(b, pts, BASE, seed = 1) {
     }
   }
 }
-const BUILD = { farmhouse, shed, stack, teashop, mill, chorten, maniwall, goatshed, gate, stall, cottage, chautari, tharu, mudhouse, machan,
+const BUILD = { shrine, farmhouse, shed, stack, teashop, mill, chorten, maniwall, goatshed, gate, stall, cottage, chautari, tharu, mudhouse, machan,
   rchouse: (b, p, down) => rchouse(b, p, down, L, openingAt), kiosk: (b, p, down) => kiosk(b, p, down, L) };      // (the roads past the lap: netmesh.js)
 
 // the suspension bridge, built straight in world space (x east, y up = height above BASE, z south)
@@ -497,13 +513,15 @@ function showWindows(scene, w, houses, still, near = []) {
 }
 
 // ---------------------------------------------------------------- the material
-function fillMaterial(tex) {
+// city: the same pictures on the new city's walls, whose windows, glass, shutters and shops are worked out in the paint (nayamesh.js)
+function fillMaterial(tex, city = false) {
   const uniforms = { ...(tex.at ? { ...tex.lib.uniforms, fkAt: { value: tex.at } } : { fkAlb: { value: tex.alb }, fkNrm: { value: tex.nrm } }), fkTile: { value: FILL_TEX.map((f) => f[1]) } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);
     Object.assign(shader.uniforms, uniforms, windUniforms, NET_LAMP);
-    shader.vertexShader = shader.vertexShader
+    if (city) shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + CITY_VERTEX.common).replace('#include <project_vertex>', '#include <project_vertex>\n' + CITY_VERTEX.out);
+    else shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
 attribute float aLayer; attribute vec3 aTint; varying vec3 vFkW; varying vec3 vFkN; flat varying float vFkL; varying vec3 vFkT; flat varying float vFkG;
 attribute float aFree;
@@ -548,8 +566,9 @@ vec3 fkLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   normal = normalize((viewMatrix * vec4(fkWorldN, 0.0)).xyz);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += diffuseColor.rgb * vFkG * netLamp * vec3(1.0, 0.93, 0.80);      // (the tunnel's lamps: its brightness is painted in, netmesh.js)`);
+    if (city) shader.fragmentShader = shader.fragmentShader.replace('float fkRough; vec3 fkWorldN;', 'float fkRough; vec3 fkWorldN;' + CITY_FACE.common).replace('float roughnessFactor = fkRough;', CITY_FACE.map + '\n  float roughnessFactor = fkRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = cyMetal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += cyGlow;');
   };
-  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-fill-lite-2' : 'peregrine-fill-3');
+  m.customProgramCacheKey = () => (city ? 'peregrine-city-1' : 'peregrine-fill') + (PAINT_LITE ? '-lite-2' : '-3'); m.name = city ? 'naya' : '';
   return m;
 }
 
@@ -570,7 +589,7 @@ export function planFill(track) {
 }
 
 // builds the pieces into the scene in blocks of ~250 m, each its own mesh (culled by view as usual)
-const NEAR_ONLY = new Set(['blocks', 'cutwall', 'rail', 'pole', 'kmstone', 'post', 'tube']);
+const NEAR_ONLY = new Set(['lamp', 'signal', 'busstop', 'blocks', 'cutwall', 'rail', 'pole', 'kmstone', 'post', 'tube']);
 export async function loadFill({ scene, renderer, plan, track = null, roadPlan = null, houses = null, still = null }) {
   if (!plan) return null;
   // the wooden fences (Dec 21): every stretch the road plan marks 'fence' (the city's ends where the houses thin out,
@@ -599,7 +618,7 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
   const small = new Set(), reachOf = (m) => { const n = m.userData.near ? Math.min(m.userData.near, SCENE.houses.small) : SCENE.houses.farms; if (n) { m.userData.near = n; small.add(m); } }, updateWith = (v) => (camera) => { const c = camera.position; for (const m of small) { const B = m.geometry.boundingSphere, r = m.userData.near + B.radius; m.visible = (B.center.x - c.x) ** 2 + (B.center.z - c.z) ** 2 < r * r; } if (v) v.update(camera); };
   if (still) {      // (built ahead, in the world's squares: engine/squares.js)
     scene.add(still.use('fill', { material: mat, each(m) { reachOf(m); }, gone(m) { small.delete(m); } })); const w = made('fill.windows'), village = w && houses ? showWindows(scene, w, houses, still) : null;
-    return { meshes, village, update: updateWith(village), pieces: plan.pieces };
+    return { meshes, village, update: updateWith(village), pieces: plan.pieces, cityMaterial: () => fillMaterial(tex, true) };
   }
   for (const p of plan.pieces) { const k = `${Math.floor(p.x / 250)},${Math.floor(p.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(p); }
   fences.forEach((run, fi) => { const p0 = run[Math.floor(run.length / 2)], k = `${Math.floor(p0.x / 250)},${Math.floor(p0.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push({ kind: 'fencerun', run, seed: fi + 1 }); });
@@ -621,6 +640,6 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
     if (open.length) windows.push([k, open]);
   }
   const village = windows.length ? villageWindows(scene, windows, houses) : null;
-  return { meshes, village, update: updateWith(village), pieces: plan.pieces };
+  return { meshes, village, update: updateWith(village), pieces: plan.pieces, cityMaterial: () => fillMaterial(tex, true) };
 }
 export { Builder };

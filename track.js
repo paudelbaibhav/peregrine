@@ -429,6 +429,12 @@ export function groundAt(track, loc) {
       g.vcurv *= 1 - t; g.joints *= ad > in0 ? 0 : 1 - bare; g.ruts *= 1 - t; g.rough = g.rough + (LAND.rough - g.rough) * (ad > in0 ? t : 0);
     }
   }
+  // in the city, past the edge line where another road leaves: the street's own lean runs out into the land over a few metres (Dec 25: a car far out on a hill there stood on the street's level under it)
+  if (g.section === 'city' && track.ground && !loc.off && !beyond && (loc.d > 0 ? g.wallL : g.wallR) === OPEN) { const from = g.width / 2 + SHOULDER_OPEN, w = Math.max(0, Math.min(1, (Math.abs(loc.d) - from) / 6));
+    if (w > 0) { const o = {}; onLand(track, o, { ...loc, x: loc.x, y: loc.y }); g.height += (o.height - g.height) * w; g.slopeAlong += (o.slopeAlong - g.slopeAlong) * w; g.slopeSide += (o.slopeSide - g.slopeSide) * w; g.land = w; g.vcurv *= 1 - w; g.joints *= 1 - w; g.ruts *= 1 - w; g.rough += (LAND.rough - g.rough) * w; } }
+  // the new city's footpaths (naya.js): twelve centimetres over the paving, up its kerb over a hand's breadth or two
+  if (loc.road && !loc.off && (loc.d > 0 ? p.walkL || q.walkL : p.walkR || q.walkR)) { const e = Math.abs(loc.d) - g.width / 2, on = lerp((loc.d > 0 ? p.walkL : p.walkR) || 0, (loc.d > 0 ? q.walkL : q.walkR) || 0, f), u = Math.max(0, Math.min(1, e / 0.4)), v = Math.max(0, Math.min(1, (e - 2.9) / 0.4)), w = on * u * u * (3 - 2 * u) * (1 - v), top = g.h - loc.d * tb + 0.12;
+    if (w > 0) { g.height += (top - g.height) * w; g.slopeSide += (-tb + Math.sign(loc.d) * (u < 1 ? 0.12 * 6 * u * (1 - u) / 0.4 : 0) - g.slopeSide) * w; g.slopeAlong += (g.grade - g.slopeAlong) * w; g.rough += (SURFACES.slabs.rough - g.rough) * w; g.bare = 0; } }
   if (loc.join) { const w = loc.join.w, l = loc.join.l, o = groundAt(track, l.join ? { ...l, join: null } : l), gx = o.slopeAlong * l.tx - o.slopeSide * l.ty, gy = o.slopeAlong * l.ty + o.slopeSide * l.tx;      // (in a mouth: net.js)
     g.height += (o.height - g.height) * w; g.slopeAlong += (gx * loc.tx + gy * loc.ty - g.slopeAlong) * w; g.slopeSide += (-gx * loc.ty + gy * loc.tx - g.slopeSide) * w; }
   // the home's drive and yard (homestead.js): its own brick paving, and the road's edge line stands open there
@@ -449,6 +455,7 @@ function onLand(track, g, loc) {
   const L = track.ground.sample(loc.x, loc.y); g.height = L.h; g.slopeAlong = L.gx * loc.tx + L.gy * loc.ty; g.slopeSide = -L.gx * loc.ty + L.gy * loc.tx;
   g.land = 1; g.vcurv = 0; g.joints = 0; g.ruts = 0; g.water = 0; g.bare = 1; g.rough = LAND.rough; g.wallL = g.wallR = OPEN;
 }
+const SHOULDER_OPEN = 2.6;
 export const OPEN = 1e4;      // m: no edge line there (what stands in the home is hit as itself, homestead.js hitHome)
 // the edge line the car meets on one side of a point of the road
 const lineOf = (q, side) => ((side > 0 ? q.openL : q.openR) ? OPEN : wallOf(q, side));

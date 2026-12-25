@@ -222,9 +222,9 @@ float fHash(vec2 p) { p = vec2(p.x, mod(p.y, 289.0)); return fract(sin(dot(p, ve
 float fNoise(float across, float when) { vec2 p = vec2(across, when), i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(fHash(i), fHash(i + vec2(1, 0)), f.x), mix(fHash(i + vec2(0, 1)), fHash(i + vec2(1, 1)), f.x), f.y); }`;
 export const FALL_LOOK = { white: [0.82, 0.84, 0.84], glass: [0.035, 0.07, 0.065], flutter: 0.18 };
-export function fallMaterial(kind) {
+export function fallMaterial(kind, veil = kind === 1) {
   // kind: 0 the main sheet, 1 the veil in front (thinner, more broken), 2 the curtain off the bridge
-  const uniforms = { uTime: { value: 0 }, uVeil: { value: kind === 1 ? 1 : 0 } }, L = FALL_LOOK, f = (v) => v.toFixed(3);   // (the sheet and its veil share one shader)
+  const uniforms = { uTime: { value: 0 }, uVeil: { value: veil ? 1 : 0 } }, L = FALL_LOOK, f = (v) => v.toFixed(3);   // (the sheet and its veil share one shader)
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor;
   m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
@@ -270,6 +270,14 @@ ${FALL_NOISE}`)
     fAlpha *= vF.w * mix(1.0, 0.55, uVeil);
     fAlpha *= 1.0 - smoothstep(T - 0.12, T, t);           // gone into the white water at the foot
     fAlpha *= mix(0.55 + 0.25 * st, 0.97, aer);            // the glassy roll over the brink is see-through
+    ${kind > 2 ? `// the long fall (cliffs.js): no sheet at all after the first few metres but plumes, white heads like comets with their tails above them, each falling a little apart from the next, thinner toward the sides
+    // until it is only blown spray (photos of the falls on the road to Jomsom, Dec 25)
+    { float side = abs(c - 0.5) * 2.0, x1 = c * 9.0, x2 = c * 21.0 + 3.0, x3 = c * 47.0, bow1 = abs(fract(x1 + 0.5) - 0.5), bow2 = abs(fract(x2 + 0.5) - 0.5);
+      float p1 = fNoise(x1, id * 1.3 - bow1 * 0.9), p2 = fNoise(x2, id * 2.6 - bow2 * 0.8), p3 = fNoise(x3, id * 6.0), p4 = fNoise(c * 110.0, id * 15.0), body = p1 * 0.42 + p2 * 0.30 + p3 * 0.18 + p4 * 0.10;
+      float core = 1.0 - smoothstep(0.10, 1.0, side + 0.35 * (p1 - 0.5)), low = smoothstep(0.0, 0.55, s);
+      float solid = smoothstep(mix(0.20, 0.46, low) + 0.16 * uVeil, mix(0.46, 0.86, low) + 0.10 * uVeil, body + 0.42 * core - 0.05);
+      fAlpha = solid * smoothstep(0.02, 0.45, core) * mix(0.97, 0.50, uVeil) * mix(0.6 + 0.3 * st, 1.0, aer) * (1.0 - smoothstep(T - 0.35, T, t));
+      white = clamp((0.30 + 0.70 * aer) * (0.38 + 0.95 * smoothstep(0.22, 0.78, body) + 0.10 * (p4 - 0.5)), 0.0, 1.0); }` : ''}
     diffuseColor.rgb = mix(vec3(${L.glass.map(f).join(', ')}), vec3(${L.white.map(f).join(', ')}), white);
     roughnessFactor = mix(0.06, 0.6, white);
     // bumps along the streaks: the sheet's surface is corrugated across, smooth along the fall
@@ -289,7 +297,7 @@ ${FALL_NOISE}`)
 #endif`);
   };
   if (DIRECT) m.defines.PG_SEE_THROUGH = '';
-  m.customProgramCacheKey = () => 'peregrine-fall-2-' + (kind === 2 ? 2 : 0);
+  m.customProgramCacheKey = () => 'peregrine-fall-2-' + (kind > 1 ? kind : 0);
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -339,7 +347,7 @@ export async function loadWater({ scene, track, heightAt, renderer = null, still
     scene.add(mesh); meshes.push(mesh);
   });
   // the long fall past the Jharana road (cliffs.js)
-  const long = buildLongFall(track); if (long) [long.sheet, long.veil].forEach((s, i) => { const mesh = new THREE.Mesh(sheetGeometry(s), fallMats[i]); mesh.name = s.name; mesh.renderOrder = 3 + i; mesh.receiveShadow = true; scene.add(mesh); meshes.push(mesh); });
+  const long = buildLongFall(track); if (long) [long.sheet, long.veil].forEach((s, i) => { const mat = fallMaterial(3, i === 1), mesh = new THREE.Mesh(sheetGeometry(s), mat); fallMats.push(mat); mesh.name = s.name; mesh.renderOrder = 3 + i; mesh.receiveShadow = true; scene.add(mesh); meshes.push(mesh); });
   // t: seconds, any clock that only runs forward; eye: the camera's place (the foam rests while it is far away)
   const mid = track.points[track.river.i]; let was = null;
   function update(t, eye = null) {

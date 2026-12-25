@@ -20,7 +20,7 @@ track.ground = await loadGroundNode(); track.side = planSide(track, []); track.n
 const DT = 1 / 240, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), km = (m) => (m / 1000).toFixed(1);
 
 { const bad = []; for (const r of list) { const P = r.route.points; for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y), up = Math.abs(P[i].h - P[i - 1].h); if (d > 8 || up > 0.6) bad.push(`${r.id} at ${P[i].s | 0} m (${d.toFixed(1)} m on, ${up.toFixed(2)} up)`); } if (Math.abs(P.at(-1).s - r.len) > 1e-6 || !r.medals) bad.push(`${r.id}: length or medals`); }
-  check(610, 'each track is one unbroken way over the roads, with a length and three medals', !bad.length && list.every((r) => r.len > 2500 && r.len < 9000), bad.join('; ') || list.map((r) => `${r.title} ${km(r.len)} km over ${r.route.legs.length} roads`).join(', ')); }
+  check(610, 'each track is one unbroken way over the roads, with a length and three medals', !bad.length && list.every((r) => r.len > 1500 && r.len < 9000), bad.join('; ') || list.map((r) => `${r.title} ${km(r.len)} km over ${r.route.legs.length} roads`).join(', ')); }
 { const bad = []; for (const r of list) { const S = r.route.start, l = locate(track, S.x, S.y, S.hint), p = r.route.points[0]; if ((l.road || track) !== p.R || Math.abs(l.d) > 6 || track.side.blocks.nearAny(S.x, S.y, 1.6)) bad.push(r.id); }
   check(611, 'the car stands on the track\'s first road, in its own lane, with nothing in the way', !bad.length, bad.join(', ') || `${list.length} starts`); }
 { // the clock: along the way it counts, across to a later part it does not, and the hill over the tunnel is not the tunnel

@@ -9,6 +9,7 @@
 //
 // Grid: cells of MAP.step metres over the terrain's bounds, rows from the south (row 0 = minY), x east, y north.
 // Heights are metres above BASE, so they are three.js' y directly.
+import { allHouses } from './houses.js';
 
 export const MAP = {
   step: 2,            // m, height map cell
@@ -41,7 +42,7 @@ function grownFootprint(h, pad) {
 export function blocksFromHouses(plan, kit, BASE) {
   const H = Object.fromEntries([...kit.variants, ...(kit.temples || [])].map((v) => [v.id, v.height]));
   const out = [];
-  for (const h of [...plan.houses, ...(plan.back || [])]) {
+  for (const h of allHouses(plan)) {
     out.push({ x: h.x, y: h.y, nx: h.nx, ny: h.ny, width: h.width, depth: h.depth, pad: MAP.eaves,
       top: h.base - BASE + (H[h.id] || 8) + MAP.roofMid, albedo: ALBEDO.wall[h.wall] || ALBEDO.wall.brick });
   }

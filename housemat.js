@@ -15,9 +15,9 @@ import { BASE } from './trackmesh.js';
 import { packedArrays } from './texarray.js';
 import { library, LIB_GLSL } from './engine/library.js';
 import { made } from './engine/made.js';
-import { housePlan, footprint, houseSolid } from './houses.js';
+import { housePlan, footprint, houseSolid, allHouses } from './houses.js';
 import { dress, setTrades } from './windows.js';
-import { cityWalls, wallMesh } from './citywalls.js';
+import { cityWalls, gapWalls, wallMesh } from './citywalls.js';
 import { homeMesh } from './homemesh.js';
 import { roadPlan } from './road.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
@@ -403,17 +403,17 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
   const plan = housePlan(track, info), kitOf = Object.fromEntries([...info.variants, ...(info.temples || [])].map((v) => [v.id, v]));
   // the temples of the square: dark old brick, dark brown tiles, no stretching
   // the rows behind the street stand on the land under them (the lowest of their four corners)
-  if (heightAt) for (const h of plan.back) h.base = Math.min(...footprint(h).map(([x, y]) => heightAt(x, y)));
-  setTrades(plan.houses);
+  if (heightAt) for (const h of [...plan.back, ...plan.behind]) h.base = Math.min(...footprint(h).map(([x, y]) => heightAt(x, y)));
+  setTrades(plan.houses); setTrades(plan.alley);
   // the small walls between the houses and the platforms' faces, each in the block of the house nearest to it: no draw call of their own
-  const walls = cityWalls(track, plan, roadPlan(track, null, plan.cover));
-  const items = [...plan.houses, ...plan.back, ...plan.temples.map((t) => ({ ...t, width: 1, kitWidth: 1, depthScale: 1, wall: 'brick', roof: 'roof_brown', tint: 0.35 }))];
+  const walls = [...cityWalls(track, plan, roadPlan(track, null, plan.cover)), ...gapWalls(plan.gaps)];
+  const items = [...allHouses(plan), ...plan.temples.map((t) => ({ ...t, width: 1, kitWidth: 1, depthScale: 1, wall: 'brick', roof: 'roof_brown', tint: 0.35 }))];
   const mat = houseMaterial(tex, lay, L);
 
   // blocks of street: houses grouped by side and by distance round the lap
   const blocks = new Map();
   for (const h of items) {
-    const key = h.side + ':' + Math.floor(h.s / BLOCK);
+    const key = h.alley ? 'a' + Math.floor(h.x / BLOCK) + ':' + Math.floor(h.y / BLOCK) : h.side + ':' + Math.floor(h.s / BLOCK);
     if (!blocks.has(key)) blocks.set(key, []); blocks.get(key).push(h);
   }
   const wallsOf = new Map();
@@ -466,7 +466,7 @@ export async function loadHouses({ scene, track, heightAt = null, dir = './house
   const boxes = houseBoxes(plan, info);
   scene.add(group);
   const update = farAndNear(meshes);
-  const stats = { textures: tex.mode, houses: plan.houses.length, behind: plan.back.length, temples: plan.temples.length, blocks: meshes.length, tris, trisFar };
+  const stats = { textures: tex.mode, houses: plan.houses.length, behind: plan.back.length + plan.behind.length, alleys: plan.alley.length, temples: plan.temples.length, blocks: meshes.length, tris, trisFar };
   console.log('houses:', stats); made('houses.plan', () => plan);
   return { update, plan, kit: info, boxes, group, stats, solid: houseSolid(plan, info), mat, tex, lay, L };   // (mat, L: the street props use the same material, propsmat.js)
 }
@@ -480,7 +480,7 @@ function fromSquares({ scene, still, info, tex, lay, L }) {
 }
 function houseBoxes(plan, info) {
   const boxes = [];
-  for (const h of [...plan.houses, ...plan.back]) {
+  for (const h of allHouses(plan)) {
     const v = info.variants.find((q) => q.id === h.id);
     boxes.push({ x: h.x, z: -h.y, nx: h.nx, nz: -h.ny, width: h.width, depth: h.depth, bottom: h.base - BASE, top: h.base - BASE + v.height + 2.5 });
   }

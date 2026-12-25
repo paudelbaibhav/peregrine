@@ -80,6 +80,7 @@ map: `
   vec3 tint = mix( mix( vec3( 0.70, 1.02, 0.62 ), vec3( 1.14, 1.0, 0.70 ), dryT ), vec3( 0.68, 0.86, 0.66 ), smoothstep( 0.1, 0.7, - south ) * ( 1.0 - wetL ) * 0.8 ); tint /= dot( tint, vec3( 0.299, 0.587, 0.114 ) );
   vec3 s, u, alb = vec3( 0.0 ); vec2 uv, dx, dy, nt = vec2( 0.0 ); float rough = 0.0, ws = 0.0; pgFace( vPgWorld, pgUpN + vec3( 0.0, 0.12 * ( n2 - 0.5 ), 0.0 ), uv, s, u ); pgFoot( pgPx, pgPy, s, u, dx, dy );
   pgPaint( i0, uv, dx, dy, max( w0, 0.01 ), alb, nt, rough, ws ); if ( w1 > 0.14 * w0 ) pgPaint( i1, uv, dx, dy, w1, alb, nt, rough, ws );
+  { float bareK = pgPast * clamp( bare / max( w0 + w1, 0.01 ), 0.0, 1.0 ), wash = bareK * clamp( 0.30 + 0.85 * smoothstep( 1.0, 0.45, bare ) + 0.9 * ( n1 - 0.42 ), 0.0, 0.92 ); alb /= ws; float lm = dot( alb, vec3( 0.3, 0.6, 0.1 ) ); alb = mix( alb * mix( 1.0, 0.86, bareK ), vec3( 1.20, 0.94, 0.66 ) * ( 0.055 + 0.46 * lm ), wash ); alb *= ws; }      // (earth over the rock: terrain.js)
   alb /= ws; rough /= ws; nt /= ws; alb *= mix( vec3( 1.0 ), tint, clamp( grass / max( w0 + w1, 0.01 ), 0.0, 1.0 ) );
   alb *= 0.84 + 0.32 * slow; alb *= ( 1.0 - pgLook.y * sb.g ) * clamp( 1.0 - ( sb.b - 0.5 ) * pgLook.z, 0.65, 1.15 ) * 0.93;
   float far = length( vPgWorld - cameraPosition ); alb *= mix( 1.0, 0.86, clamp( grass + straw, 0.0, 1.0 ) * smoothstep( 40.0, 140.0, far ) * smoothstep( 0.35, 0.65, n1 ) );       // (the bushes that are not drawn there)
@@ -100,6 +101,11 @@ export const NET_PAINT = `if (kindR > 0.5) {
     } else if (lane < 0.5) {
       alb *= mix(0.92, 1.2, slowR); white = pgBand(d, 0.0, 0.13) * smoothstep(0.38, 0.37, fract(s / 8.0)) * smoothstep(0.0, 0.02, fract(s / 8.0));
       float dusty = smoothstep(1.5 + 1.2 * (slowR - 0.5), 0.0, hw - ad) * onRoad * (0.55 + 0.45 * bump); alb = mix(alb, vec3(0.21, 0.175, 0.125), 0.5 * dusty); rough = mix(rough, 0.95, dusty);
+      if (vRdRoad.z < -1.5) {      // the new city's streets: Kathmandu's dust greys the asphalt all over, trenches for pipes were dug across it and filled again, iron covers lie in the lanes
+        float trench = max(pgBand(d, 2.1 * sign(pgNoise(vec2(floor(s / 60.0) * 3.1, 2.0)) - 0.5), 0.9) * step(0.62, pgNoise(vec2(floor(s / 60.0) * 7.3 + 1.0, 5.0))), pgBand(s, (floor(s / 47.0) + 0.5) * 47.0, 1.1)) * onRoad;
+        alb *= mix(1.0, mix(0.72, 1.18, step(0.5, pgNoise(vec2(floor(s / 60.0) * 5.0, 9.0)))), trench); alb = mix(alb, vec3(0.205, 0.182, 0.150), (0.42 + 0.30 * slowR + 0.22 * smoothstep(2.4, 0.2, hw - ad)) * (0.75 + 0.5 * bump)); rough = max(rough, 0.93);
+        float cs = (floor(s / 38.0) + 0.5) * 38.0, cr = length(vec2(d - 1.7 * sign(fract(cs * 0.0137) - 0.5), s - cs)), iron = smoothstep(0.34, 0.33, cr) * onRoad, rim = pgBand(cr, 0.40, 0.12) * onRoad;
+        alb = mix(alb, vec3(0.055, 0.050, 0.046) * (0.8 + 0.5 * step(0.5, fract(d * 9.0)) * step(0.5, fract(s * 9.0))), iron); alb *= 1.0 + 0.35 * rim; rough = mix(rough, 0.62, iron); }
     }
     paint = clamp(white + yel, 0.0, 1.0) * wear * markR * onRoad; yellow = mix(vec3(0.60, 0.60, 0.57), vec3(0.62, 0.37, 0.03), step(white, yel)) * rdLook.y;
     // beside the paving: the drain's concrete by the highway; else the asphalt breaks off in bites, no edge drawn with a ruler (photos of the BP highway), then trodden dust with small stones, weeds coming in from the land
@@ -132,6 +138,12 @@ export const NET_PAINT = `if (kindR > 0.5) {
         float pebble = smoothstep(0.42, 0.75, 0.55 * trL * 3.2 + 0.45 * pgNoise(vec2(d, s) * 9.0)) * (1.0 - 0.75 * line), hueR = smoothstep(0.3, 0.7, pgNoise(vec2(s * 0.006, 5.0)));
         earth = mix(vec3(0.255, 0.215, 0.160), vec3(0.330, 0.285, 0.220), slowR) * mix(vec3(1.0), vec3(1.07, 0.98, 0.85), hueR) * (0.80 + 0.36 * fine) * mix(0.70 + 1.55 * trL, 1.06, 0.62 * line) * (1.0 - 0.10 * (1.0 - line)); earth = mix(earth, vec3(0.275, 0.255, 0.225) * (0.60 + 1.9 * trL), 0.5 * pebble);
         green = vec3(0.235, 0.190, 0.108) * (0.6 + 0.6 * fine); in_ = 0.55 * smoothstep(0.55, 0.9, (ad - 3.4) / 2.6 + 0.8 * (n2 - 0.5)); }
+      if (pw_ < 0.16) {      // stones as big as a fist lying in it, each with its lit and its shaded side: few where the wheels run, many on the ridge between and along the sides (Dec 25: the dry roads looked rolled out of dough)
+        float dens = (0.03 + 0.11 * stony + 0.03 * dryR) * mix(1.0, 0.15, line) * mix(0.8, 1.7, smoothstep(1.6, 3.4, ad)) * smoothstep(0.30, 0.75, 0.6 * n2 + 0.4 * pgNoise(vec2(d * 0.6, s * 0.23) + 21.0)) * 2.6, nearP = 1.0 - smoothstep(0.05, 0.16, pw_);
+        for (int L_ = 0; L_ < 2; L_++) { float sz = L_ == 0 ? 0.30 : 0.13; vec2 q_ = vec2(d, s) / sz + float(L_) * 7.3, id_ = floor(q_); vec3 h_ = fract(sin(vec3(dot(id_, vec2(12.99, 78.23)), dot(id_, vec2(39.35, 11.13)), dot(id_, vec2(73.16, 52.24)))) * 4375.85);
+          float r_ = 0.10 + 0.27 * h_.x * h_.x * h_.y, tu_ = h_.y * 6.28; vec2 o_ = fract(q_) - (0.5 + 0.28 * (h_.xy * 2.0 - 1.0)); vec2 w_ = mat2(cos(tu_), -sin(tu_), sin(tu_), cos(tu_)) * o_ * vec2(1.0, 1.0 + 0.7 * h_.x); w_ += 0.16 * r_ / 0.3 * (vec2(pgNoise(q_ * 4.6), pgNoise(q_ * 4.6 + 5.0)) - 0.5); float far1_ = max(max(abs(w_.x), abs(w_.y)), 0.74 * (abs(w_.x) + abs(w_.y))); float on_ = step(h_.z, dens * (L_ == 0 ? 1.0 : 1.7)) * nearP, k_ = on_ * smoothstep(r_, r_ * 0.82, far1_), sh_ = on_ * smoothstep(r_ * 1.5, r_ * 0.8, far1_);
+          vec3 st_ = mix(vec3(0.115, 0.112, 0.106), vec3(0.360, 0.325, 0.270), h_.x) * (0.75 + 0.5 * fine); earth *= 1.0 - 0.38 * sh_; sandC *= 1.0 - 0.38 * sh_; earth = mix(earth, st_, k_); sandC = mix(sandC, st_, k_); nt.xy = mix(nt.xy, o_ / r_ * 0.42, k_); }
+      }
       vec3 track = mix(mix(earth, vec3(0.17, 0.115, 0.062) * (0.6 + 0.8 * fine), 0.8 * leaf), green, 0.85 * in_); track = mix(track, mix(sandC, green * 1.5, 0.5 * smoothstep(0.75, 1.0, (ad - 3.4) / 3.0 + 0.5 * (n2 - 0.5))), sandy);
       float wash = sandy * smoothstep(0.45, 0.62, (ad - 2.6) / 3.0 + 0.9 * (pgNoise(vec2(d * 0.55, s * 0.28) + 7.0) - 0.5)); track = mix(track, mix(vec3(0.205, 0.175, 0.135), vec3(0.33, 0.29, 0.225), fine) * (0.8 + 0.4 * n2), 0.8 * wash);      // (pebbles come in from the sides in tongues: the sand has no edge)
       alb = mix(track, alb * track * 4.2, 0.35 - 0.2 * sandy - 0.23 * stony); rough = 0.95; paint = 0.0; nt.xy *= mix(1.0, 0.55, max(line, sandy));
