@@ -3,7 +3,7 @@
 import { createCar, steerLock } from '../physics.js'; import { trackStep, standAt, SURFACES } from '../track.js';
 const DT = 1 / 240, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function lineOf(track, P, side = 0.4) {
-  const n = P.length, O = P.map((p) => (p.R === track ? 0 : p.R.K.half * side)); for (let k = 0; k < 60; k++) for (let i = 1; i < n - 1; i++) O[i] = (O[i - 1] + O[i + 1]) / 2;
+  const n = P.length, O = P.map((p) => (p.R === track ? 0 : p.R.K.half * (p.R.kind === 'alley' ? side * 0.4 : side))); for (let k = 0; k < 60; k++) for (let i = 1; i < n - 1; i++) O[i] = (O[i - 1] + O[i + 1]) / 2;
   let W = P.map((p, i) => [p.x - Math.sin(p.yaw) * O[i], p.y + Math.cos(p.yaw) * O[i]]); for (let k = 0; k < 70; k++) W = W.map((p, i) => (i && i < n - 1 ? [(W[i - 1][0] + 2 * p[0] + W[i + 1][0]) / 4, (W[i - 1][1] + 2 * p[1] + W[i + 1][1]) / 4] : p));
   return W;
 }

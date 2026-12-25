@@ -1,6 +1,6 @@
 // The tracks of the wide land (Dec 25): each one is a way from here to there over the roads that lie there, and several share the same road ("only separate the track, like from here
 // to here"). Plain maths (tested in Node, test/routes.mjs); the clock itself is laps.js, which is told how far along its way the car is.
-// A world's list (worlds/<name>/world.js, `routes`): { id, title, sign, from: [road, m], via: [road, ...], to: [road, m] }; the joins between two roads are found here (a via of [road, m]: enter that road by the join nearest to m). 'today' is the lap.
+// A world's list (worlds/<name>/world.js, `routes`): { id, title, sign, from: [road, m], via: [road, ...], to: [road, m] }; the joins between two roads are found here (a via of [road, m]: enter that road by the join nearest to m). 'today' is the lap. whole: once round a ring, on one road.
 import { laneOf } from './track.js';
 export const ROUTE = { back: 30, ahead: 60, wide: 32, high: 4.5, lost: 45, tail: 400, turn: 0.42, say: 260 };
 // back, ahead: points round the last place where the car is looked for (it can't cut across to a later part); wide, high: m beside and over the way that still count as on it; lost: m off it when it says so;
@@ -21,7 +21,7 @@ export function makeRoute(track, def) {
 export function layWay(track, def, legs) {
   const closed = (R) => R === track || R.closed, names = legs.map((l) => (l.R === track ? 'today' : l.R.name));
   const P = [], turns = []; for (const [k, { R, a, b, d: given }] of legs.entries()) {
-    const n = R.points.length; let d = given ?? b - a; if (given == null && closed(R) && Math.abs(d) > n / 2) d -= Math.sign(d) * n; const dir = Math.sign(d) || 1;
+    const n = R.points.length; let d = def.whole && legs.length === 1 ? n + b - a : given ?? b - a; if (!def.whole && given == null && closed(R) && Math.abs(d) > n / 2) d -= Math.sign(d) * n; const dir = Math.sign(d) || 1;
     for (let q = 0; q <= Math.abs(d); q++) { const i = (((a + dir * q) % n) + n) % n, p = R.points[i], o = P.at(-1); if (o && Math.hypot(p.x - o.x, p.y - o.y) < 0.4) continue; P.push({ x: p.x, y: p.y, h: p.h, yaw: p.heading + (dir > 0 ? 0 : Math.PI), R, i, dir, s: o ? o.s + Math.hypot(p.x - o.x, p.y - o.y) : 0 }); }
     if (k < legs.length - 1) turns.push({ p: P.length - 1, to: names[k + 1] }); }
   const n = P.length, len = P[n - 1].s;

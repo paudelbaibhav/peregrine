@@ -40,7 +40,7 @@ const nearest = (track, s) => { let b = 0; track.points.forEach((p, i) => { if (
 export function makeMissions(list, track, finder = createWayfinder(track)) {
   const here = (b) => !b || (b.on ? b.on === 'today' || !!(track.net && track.net.byName[b.on]) : !b.home || !!track.home), spot = (b) => (b.on ? finder.spot(b.on, b.m) : (({ R, i }) => ({ R, i }))(boxAt(track, b)));
   return list.filter((m) => [m.box, ...(m.stops || []), ...[].concat(m.to || [])].every(here)).map((m) => {
-    if (m.loop) { const route = makeRoute(track, { id: `m.${m.id}`, title: m.title, from: [m.box.on, m.box.m], via: m.loop.via, to: m.loop.to }), box = boxAt(track, m.box, finder, route.points[0].yaw); return { ...m, box, route, way: route, stops: [], to: null }; }
+    if (m.loop) { const route = makeRoute(track, { id: `m.${m.id}`, title: m.title, from: [m.box.on, m.box.m], via: m.loop.via, to: m.loop.to, whole: m.loop.whole }), box = boxAt(track, m.box, finder, route.points[0].yaw); return { ...m, box, route, way: route, stops: [], to: null }; }
     const ends = [].concat(m.to || []), places = ends.length ? [m.box, ...(m.stops || []), ends[0]].map(spot) : null, way = places && finder.way(places), at = [];      // (at: which point of the way each place is)
     if (way) for (const [k, q] of places.entries()) { let d = Infinity; at[k] = at[k - 1] || 0; for (let i = at[k]; i < way.points.length; i++) { const p = way.points[i], e = p.R === q.R ? Math.abs(p.i - q.i) : Infinity; if (e < d) { d = e; at[k] = i; if (!e) break; } } }
     const yawAt = (k) => (way ? way.points[at[k]].yaw : null);

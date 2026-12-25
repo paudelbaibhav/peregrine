@@ -20,6 +20,8 @@ export const textHtml = (title, html, foot = '') => `<div class="panel wide"><h2
 // free: pages with no list, where the keys go to on.free(code) and the picture is what matters (the photo stop); { name: the line of help under it }
 export const freeHtml = (help) => `<p class="help">${esc(help)}</p>`;
 
+// a long list (class `long`) scrolls by itself, so that what stands under it stays in sight: it stays where it was, and the row with the cursor is always in it
+export const seeRow = (list, was, room = 34) => { const a = list && list.querySelector('.at'); if (!list) return; let t = was; if (a) { if (a.offsetTop - room < t) t = a.offsetTop - room; if (a.offsetTop + a.offsetHeight + room > t + list.clientHeight) t = a.offsetTop + a.offsetHeight + room - list.clientHeight; } list.scrollTop = Math.max(0, t); };
 export function createMenu({ el, free = {}, pages, titles, credits = '', looks = {}, hot = {}, on = {}, stickPress = 0.55 }) {
   let state = 'drive', page = null, at = 0, trail = [], pad = false, held = 0, wait = 0, shown = null, deaf = false, busy = false, until = 0;      // (deaf, busy, until: a page that opened by itself while the player still held a key, the stick or a button)
   const rows = () => (typeof pages[page] === 'function' ? pages[page]() : []);
@@ -28,7 +30,8 @@ export function createMenu({ el, free = {}, pages, titles, credits = '', looks =
     const kind = state === 'drive' ? '' : page === 'keys' ? 'menu full' : free[page] ? 'menu free' : looks[page] ? `menu own ${page}` : 'menu';
     const fresh = shown !== state + page; shown = state + page; el.className = kind + (kind && fresh ? ' in' : ''); el.style.display = state === 'drive' ? 'none' : 'block'; if (state === 'drive') return;
     const r = rows(); at = Math.max(0, Math.min(at, r.length - 1)); const foot = (o) => footHtml(pad, { back: trail.length > 0, ...o }), only = () => foot({ pick: '' }).replace(/<b>(A|Enter)<\/b> /, '');
-    el.innerHTML = free[page] ? freeHtml(free[page]) : page === 'keys' ? keysHtml(only()) : page === 'credits' ? textHtml('Credits', credits, only()) : looks[page] ? looks[page](r, at, foot, pad) : listHtml(titles[page] || page, r, at, foot());
+    const long = () => (el.querySelector ? el.querySelector('.long') : null), was = !fresh && long() ? long().scrollTop : 0;
+    el.innerHTML = free[page] ? freeHtml(free[page]) : page === 'keys' ? keysHtml(only()) : page === 'credits' ? textHtml('Credits', credits, only()) : looks[page] ? looks[page](r, at, foot, pad) : listHtml(titles[page] || page, r, at, foot()); seeRow(long(), was);
   }
   const turn = (p, was) => { page = p; if (on.page) on.page(p, was); };
   const M = {

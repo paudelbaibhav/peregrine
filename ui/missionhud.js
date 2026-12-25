@@ -20,7 +20,7 @@ export function missionWords(P, { s = 0, me = null, go = 0, result = null, was =
     const k = P.times.findIndex((x) => P.t <= x), left = P.times[2] - P.t, end = endOf(P), close = end && Math.hypot(end.x - me.x, end.y - me.y) < 40;
     return (sign ? `<div class="wrong">${sign}</div>` : go > 0 ? '<div class="count">Go</div>' : '') + `<div class="clock"><div class="cur">${fmtLap(P.t)}</div>`
       + `<div class="row">${k < 0 ? '' : `${dot(k)}${rupees(payOf(P.now, P.cls, k, P.carClass))}${left < 10 ? `<b class="behind">${Math.ceil(left)} s left</b>` : `<b>until ${fmtTarget(P.times[k])}</b>`}`}</div>`
-      + (turn && !close ? turnHtml(turn) : '') + `${P.now.stops.length > 1 ? `<div class="stops">Stop ${P.k + 1} of ${P.now.stops.length + 1}</div>` : ''}<div class="aim">${close ? (P.there ? 'Stand still' : esc(end.near || P.now.near)) : `${esc((end && end.where) || P.now.where)}<b>${far(metresLeft(P, s))}</b>`}</div></div>`;
+      + (turn && !close ? turnHtml(turn) : '') + `${P.now.kind === 'round' ? `<div class="stops">Stop ${P.k + 1} of ${P.now.stops.length + 1}</div>` : ''}<div class="aim">${close ? (P.there ? 'Stand still' : esc(end.near || P.now.near)) : `${esc((end && end.where) || P.now.where)}<b>${far(metresLeft(P, s))}</b>`}</div></div>`;
   }
   if (result) {
     const r = result, m = r.mission, next = r.k > 0 ? r.k - 1 : r.k < 0 ? 2 : -1, less = CLASSES.indexOf(r.carClass) > CLASSES.indexOf(r.cls);

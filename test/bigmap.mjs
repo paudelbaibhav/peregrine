@@ -2,7 +2,7 @@
 // list says what the book says, the picture of the land is the land the game has, and nothing is drawn while nothing moves.
 //   node test/bigmap.mjs     (part of node test/all.mjs)
 import fs from 'node:fs';
-import { VIEW, boxOf, fitView, roomFor, toScreen, toWorld, zoomAt, keepIn, pinAt, scaleBar, runPlaces, mapHtml, createBigMap } from '../ui/bigmap.js';
+import { VIEW, boxOf, fitView, roomFor, toScreen, toWorld, zoomAt, keepIn, pinAt, scaleBar, runPlaces, mapHtml, createBigMap } from '../ui/bigmap.js'; import { seeRow } from '../ui/menu.js';
 import { makeTrack, locate } from '../track.js'; import { makeRuns } from '../runs.js'; import { WORLD } from '../world.js';
 let fails = 0; const check = (name, ok, detail) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}: ${detail}`); };
 const T = makeTrack(), P = T.points, box = boxOf(P), runs = makeRuns(WORLD, T.length), places = runPlaces(runs, P, T.length), SIZES = [[1920, 1080], [1536, 730], [1366, 657], [1280, 600], [1024, 700], [2560, 1300]];
@@ -23,6 +23,10 @@ const T = makeTrack(), P = T.points, box = boxOf(P), runs = makeRuns(WORLD, T.le
   check('the pointer finds each pin and only a pin', !bad.length, bad.join(', ') || `${places.length} pins in ${SIZES.length} windows`);
   const row = (i, best, won) => ({ label: runs[i].title, place: { kind: 'lap', n: i + 1, km: runs[i].line, best, won, medals: runs[i].medals } }), html = mapHtml([row(0, 203.25, 1), row(1, null, -1), { label: 'Stop the time lap', note: 'Drive on.' }], 0, { where: 'A <place>' });
   check('the list: number, length, best, medal and what the medals ask; a row that is no place stands apart', /3:23\.250/.test(html) && (html.match(/class="place/g) || []).length === 2 && /medal silver"/.test(html) && /medal gold open"/.test(html) && /data-i="2"[^>]*><span>Stop the time lap/.test(html) && /Time laps/.test(html) && /A &lt;place&gt;/.test(html), `${html.length} letters`);
+  { // a long list: the row with the cursor is always in sight, all the way down, up again and round the end; what the hand has scrolled stays
+    const n = 24, h = 33, many = mapHtml(Array.from({ length: n }, (_, i) => row(i % 2, null, -1)), 0, { tab: 'C' }), list = { clientHeight: 300, scrollTop: 0, at: 0, querySelector: () => ({ offsetTop: list.at * h, offsetHeight: h }) }, bad = []; const go = (i) => { list.at = i; const was = list.scrollTop; list.scrollTop = 0; seeRow(list, was); const y = i * h - list.scrollTop; if (y < 0 || y + h > list.clientHeight) bad.push(i); };
+    for (let i = 0; i < n; i++) go(i); go(0); go(n - 1); for (let i = n - 1; i >= 0; i--) go(i); go(6); const was = list.scrollTop; go(5); seeRow(null, 0);
+    check('a long list scrolls by itself and keeps the picked row in sight; a short one stays as it is', !bad.length && list.scrollTop === was && /class="rows long"/.test(many) && !/rows long/.test(html), bad.join(', ')); }
   const names = WORLD.names.map(([t, s, left]) => { const p = P[Math.round(s) % P.length], x = p.x - Math.sin(p.heading) * left, y = p.y + Math.cos(p.heading) * left; let d = 1e9; for (const q of P) d = Math.min(d, Math.hypot(q.x - x, q.y - y)); return [t, d]; });
   check('no name lies on the road', names.every(([, d]) => d > 45), names.map(([t, d]) => `${t} ${d.toFixed(0)} m`).join(', '));
 }
