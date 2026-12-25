@@ -133,7 +133,7 @@ export function makeNet(track, data) {
     if (other && !best.off && !other.off && om < 14) {
       const A = best.road || track, B = other.road || track, sub = (R, M, l) => R.isRoad && R.mouths.some((m) => m.to === M && (m.end ? R.points.length - 1 - l.a : l.a) < m.clear + 30);
       if (sub(A, B, best) && other.gap < (cur === B ? 0.6 : -0.3)) return other;                    // (on the bigger road's own paving it is always the bigger road)
-      const big = sub(A, B, best) ? other : sub(B, A, other) ? best : null; if (big && big.gap < 5.2 && (big === other || big.gap > 0)) { const w = 1 - sm(0, 5, big.gap); const k = big === best ? (1 - w) * (other.past > 0 ? 0 : 1 - sm(0, 3, other.gap)) : w; if (k > 0) best.join = { l: other, w: k }; }
+      const big = sub(A, B, best) ? other : sub(B, A, other) ? best : null; if (big && big.gap < 5.2 && (big === other || big.gap > 0)) { const w = 1 - sm(0, 5, big.gap); const k = big === best ? (1 - w) * (other.past > 0 ? 0 : 1 - sm(0, 3, other.gap)) : w; if (k > 0) best.join = { l: other, w: k, flat: big === other && B !== track ? 1 - sm(0.3, 1, best.gap) : 0 }; }      // (flat: on the smaller road's paving the bigger one's lean runs on under it, not the bank beside it: a car sank a metre there where the bank is high)
     }
     return best;
   }

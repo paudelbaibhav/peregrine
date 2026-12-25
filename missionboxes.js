@@ -21,10 +21,10 @@ export function boxShape(b, groundZ, { high = BOX.high } = {}) {
 export function createMissionBoxes({ scene, track, base, list }) {
   const root = new THREE.Group(); root.name = 'fx-missions'; scene.add(root); const all = [];
   const make = (b) => {
-    const i = locate(track, b.x, b.y).i, U = uniforms(), m = new THREE.Mesh(boxShape(b, (x, y) => groundAt(track, locate(track, x, y, i)).height - base), light(U, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+    const i = b.hint ?? locate(track, b.x, b.y).i, U = uniforms(), m = new THREE.Mesh(boxShape(b, (x, y) => groundAt(track, locate(track, x, y, i)).height - base), light(U, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
     U.tint.value.set(...BOX.gold, 1); m.visible = false; m.renderOrder = 958; m.updateMatrix(); m.matrixAutoUpdate = false; root.add(m); const e = { b, m, U }; all.push(e); return e;
   };
-  const starts = list.map((q) => make(q.box)), ends = new Map(); for (const q of list) if (q.to) for (const c of CLASSES) if (!ends.has(q.to[c])) ends.set(q.to[c], make(q.to[c]));
+  const starts = list.map((q) => make(q.box)), ends = new Map(); for (const q of list) for (const b of q.stops || []) ends.set(b, make(b)); for (const q of list) if (q.to) for (const c of CLASSES) if (!ends.has(q.to[c])) ends.set(q.to[c], make(q.to[c]));
   function show(e, on, me, exposure, green, whole) {
     const d = Math.hypot(e.b.x - me.x, e.b.y - me.y), k = on ? (1 - smooth(BOX.far - BOX.fade, BOX.far, d)) * (whole ? 1 : BOX.least + (1 - BOX.least) * smooth(e.b.long / 2, BOX.clear + e.b.long / 2, d)) : 0; e.m.visible = k > 0.01; if (!e.m.visible) return;
     e.U.show.value = k; e.U.gain.value = 1 / exposure; const c = green ? BOX.green : BOX.gold; e.U.tint.value.set(c[0], c[1], c[2], 1);

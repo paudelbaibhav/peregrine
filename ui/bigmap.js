@@ -28,10 +28,11 @@ export function scaleBar(k) { const m = 120 / k, p = 10 ** Math.floor(Math.log10
 // what can be timed (runs.js) as places: the pin on its start line, the road to its finish
 export function runPlaces(runs, points, L) { const n = points.length, at = (s) => points[((Math.round(s * n / L) % n) + n) % n]; return runs.map((r) => { if (r.route) { const P = r.route.points, line = P.filter((_, i) => i % 6 === 0 || i === P.length - 1); return { id: r.id, kind: 'track', title: r.title, x: P[0].x, y: P[0].y, line, end: true }; } const whole = r.len >= L - 1e-6, line = []; for (let m = 0; m < r.len; m += 6) line.push(at(r.from + m)); line.push(at(r.from + r.len)); const p = at(r.from); return { id: r.id, kind: 'lap', title: r.title, x: p.x, y: p.y, line, end: !whole }; }); }
 
-// the missions (missions.js) of a class as places: the pin on the box where one starts, the road to where it ends, the shorter way
+// the missions (missions.js) of a class as places: the pin on the box where one starts, the road to where it ends (wayfind.js), or round the lap
 export function missionPlaces(list, cls, points, L) {
   const n = points.length, at = (s) => points[((Math.round(s * n / L) % n) + n) % n];
   return list.map((m) => {
+    if (m.way) { const P = m.way.points, e = m.to && m.to[cls], line = P.filter((_, i) => i % 6 === 0 || i === P.length - 1); if (m.to) { line[0] = m.box; line.push(e); } return { id: `${m.id}.${cls}`, kind: 'mission', title: m.title, x: m.box.x, y: m.box.y, line, end: true }; }
     const end = m.to && m.to[cls], ahead = end ? (((end.s - m.box.s) % L) + L) % L : L, back = end && ahead > L / 2, far = back ? L - ahead : ahead, line = [m.to ? { x: m.box.x, y: m.box.y } : at(m.start.s)]; for (let q = 6; q < far; q += 6) line.push(at((m.to ? m.box.s : m.start.s) + (back ? -q : q)));
     line.push(end ? { x: end.x, y: end.y } : at(m.start.s)); return { id: `${m.id}.${cls}`, kind: 'mission', title: m.title, x: m.box.x, y: m.box.y, line, end: !!end };
   });

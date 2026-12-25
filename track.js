@@ -398,8 +398,8 @@ export function groundAt(track, loc) {
   // slopes from the road down onto the land, and so does this. (The city's yards carry on at the road's lean.)
   g.land = 0;
   if (loc.off && track.ground) onLand(track, g, loc);                                      // on the hill over a tunnel, on the ground under a bridge
-  else if (track.ground && beyond && !p.tunnel) onLand(track, g, loc);
-  else if (track.ground && g.section !== 'city' && !p.tunnel && !p.deck) {
+  else if (track.ground && beyond && !p.tunnel && !loc.flat) onLand(track, g, loc);
+  else if (track.ground && g.section !== 'city' && !p.tunnel && !p.deck && !loc.flat) {
     const ad = Math.abs(loc.d), in0 = g.width / 2 + 0.6, bare = g.ford ? 1 - fordRoad(track, loc.s, ad, g.width / 2) : 0;
     if (ad > in0 || bare > 0) {
       const hx = Math.cos(p.heading) * (1 - f) + Math.cos(q.heading) * f, hy = Math.sin(p.heading) * (1 - f) + Math.sin(q.heading) * f, hl = Math.hypot(hx, hy);
@@ -435,7 +435,7 @@ export function groundAt(track, loc) {
   // the new city's footpaths (naya.js): twelve centimetres over the paving, up its kerb over a hand's breadth or two
   if (loc.road && !loc.off && (loc.d > 0 ? p.walkL || q.walkL : p.walkR || q.walkR)) { const e = Math.abs(loc.d) - g.width / 2, on = lerp((loc.d > 0 ? p.walkL : p.walkR) || 0, (loc.d > 0 ? q.walkL : q.walkR) || 0, f), u = Math.max(0, Math.min(1, e / 0.4)), v = Math.max(0, Math.min(1, (e - 2.9) / 0.4)), w = on * u * u * (3 - 2 * u) * (1 - v), top = g.h - loc.d * tb + 0.12;
     if (w > 0) { g.height += (top - g.height) * w; g.slopeSide += (-tb + Math.sign(loc.d) * (u < 1 ? 0.12 * 6 * u * (1 - u) / 0.4 : 0) - g.slopeSide) * w; g.slopeAlong += (g.grade - g.slopeAlong) * w; g.rough += (SURFACES.slabs.rough - g.rough) * w; g.bare = 0; } }
-  if (loc.join) { const w = loc.join.w, l = loc.join.l, o = groundAt(track, l.join ? { ...l, join: null } : l), gx = o.slopeAlong * l.tx - o.slopeSide * l.ty, gy = o.slopeAlong * l.ty + o.slopeSide * l.tx;      // (in a mouth: net.js)
+  if (loc.join) { const w = loc.join.w, l = loc.join.l, o = groundAt(track, l.join ? { ...l, join: null } : l), F = loc.join.flat; if (F > 0) { const e = groundAt(track, { ...l, join: null, flat: true }); o.height += (e.height - o.height) * F; o.slopeAlong += (e.slopeAlong - o.slopeAlong) * F; o.slopeSide += (e.slopeSide - o.slopeSide) * F; } const gx = o.slopeAlong * l.tx - o.slopeSide * l.ty, gy = o.slopeAlong * l.ty + o.slopeSide * l.tx;      // (in a mouth: net.js)
     g.height += (o.height - g.height) * w; g.slopeAlong += (gx * loc.tx + gy * loc.ty - g.slopeAlong) * w; g.slopeSide += (-gx * loc.ty + gy * loc.tx - g.slopeSide) * w; }
   // the home's drive and yard (homestead.js): its own brick paving, and the road's edge line stands open there
   if (track.home && !loc.road && loc.d * track.home.side > g.width / 2) {

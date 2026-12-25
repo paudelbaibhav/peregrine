@@ -148,7 +148,7 @@ C=[(-1400,1200,1375),(-1120,640,1432),(-950,650,1428),(-890,870,1436),(-1120,800
 g=[(p[0],p[1],p[2]) for p in TODAY[::30]]+[(x,y,float(old(x,y)[0])) for x in range(-150,900,150) for y in range(120,960,140)]
 A_=np.array(C+g,float); RB=RBFInterpolator(A_[:,:2],A_[:,2],kernel='linear',smoothing=6,neighbors=60)
 B=lambda xy:RB(np.asarray(xy,float))
-BR={'Rajmarg':[(1316,1428,'x',-9999,-600)],'Nadi road':[(1084,1214,'x')],'Karnali bridge':[(-900,-1385,'y',-9999,9999,400),(-845,-1190,'y',1700)],'South bank west':[(-1015,-1385,'y')],'Jhulunge road':[(1928,2195,'x')],'Jharana road':[(2076,2182,'x',-9999,9999,9999,-600)],'Uttar road':[(1984,2042,'x')],'Naya Sahar marg':[(-1052,-580,'x')]}   # decks: straight between their ends
+BR={'Rajmarg':[(1316,1428,'x',-9999,-600)],'Nadi road':[(1084,1214,'x')],'Karnali bridge':[(-900,-1385,'y',-9999,9999,400),(-865,-1190,'y',1700)],'South bank west':[(-1015,-1385,'y')],'Jhulunge road':[(1928,2195,'x')],'Jharana road':[(2076,2182,'x',-9999,9999,9999,-600)],'Uttar road':[(1984,2042,'x')],'Naya Sahar marg':[(-1052,-580,'x')]}   # decks: straight between their ends
 # ---- the dry north (Baluwa Kholsa), after the Kali Gandaki between Jomsom and Kagbeni: a wide flat bed of grey sand and pebbles that a small stream wanders over, ochre hills cut by rain on both sides,
 # and one tall red cliff full of old caves, as at Chhoser. WASH: the bed's middle, its height, half its width; BALU: the stream in it
 WASH=np.array([(1760,2300,1326,60),(1560,2040,1318,70),(1330,1850,1311,90),(1080,1745,1305.5,112),(800,1700,1302,150),(520,1690,1300.6,140),(260,1735,1298.6,100),(60,1880,1296,84),(-70,2060,1293,78),(-130,2300,1289,74)],float)
