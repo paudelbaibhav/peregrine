@@ -23,8 +23,9 @@ import { made } from './engine/made.js';
 
 export const CLOUDS = {
   base: 1700, top: 3300,     // the layer above BASE (m): bases about 3000 m above the sea (November over the mid-hills)
-  coverage: 0.37,            // how much of the weather map holds cloud (fair weather: 2-3 eighths of the sky)
+  coverage: 0.64,            // how much of the weather map holds cloud (fair weather: 2-3 eighths of the sky)
   weather: 36000,            // m, the weather map's tile
+  slope: 0.75, carve: 1.15,  // how gently a cloud thins out to its edge (share of the weather map's range), and how deep the billows cut into it
   shape: 4300, detail: 340,  // m, the two noises' tiles
   density: 0.04,             // extinction per metre in the middle of a cloud
   wind: [25, 9.5],           // m/s, the drift aloft (scene x east, z south): a westerly. (Dec 22: was 10.5, 4: true, but nobody saw it move)
@@ -64,7 +65,7 @@ export function weatherMap(S = 512) {
   // R where cloud stands (even: the share of the map above 1 - c is c, so CLOUDS.coverage means what it says),
   // G how tall it grows, B and A the cirrus' streaks
   const even = (a) => { const o = Array.from(a.keys()).sort((p, q) => a[p] - a[q]), r = new Float32Array(a.length); o.forEach((k, i) => (r[k] = i / (a.length - 1))); return r; };
-  const big = tilingNoise(S, 4, 2, 11), mid = tilingNoise(S, 14, 4, 5), cov = new Float32Array(S * S);
+  const big = tilingNoise(S, 4, 2, 11), mid = tilingNoise(S, 27, 4, 5), cov = new Float32Array(S * S);
   for (let k = 0; k < cov.length; k++) cov[k] = 0.55 * big[k] + 0.75 * mid[k];     // fields of cloud with wide gaps, not an even spread
   const c = even(cov), t = even(tilingNoise(S, 9, 3, 4)), ci = even(tilingNoise(S, 5, 5, 21)), ci2 = even(tilingNoise(S, 3, 2, 8));
   const d = new Uint8Array(S * S * 4);
@@ -141,29 +142,26 @@ float cloudAt( vec3 p, float y, bool fine ) {
   vec4 w = textureLod( nWeather, q / ${fl(CLOUDS.weather)}, 0.0 );
   float c = cCover * ( 1.0 - smoothstep( ${fl(CLOUDS.north[0])}, ${fl(CLOUDS.north[1])}, - p.z ) );
   float away = length( p.xz );                                            // none low down in front of the rest of the range either
-  c *= 1.0 - smoothstep( ${fl(CLOUDS.range[0])}, ${fl(CLOUDS.range[1])}, away ) * smoothstep( - 0.25, - 0.1, - p.z / max( away, 1.0 ) );
-  float cov = rm( w.r, 1.0 - c, 1.0 - c + 0.22 );                         // 0 at a cloud field's edge, 1 well inside
+  c *= 1.0 - smoothstep( ${fl(CLOUDS.range[0])}, ${fl(CLOUDS.range[1])}, away ) * smoothstep( - 0.55, - 0.05, - p.z / max( away, 1.0 ) );
+  float cov = rm( w.r, 1.0 - c, 1.0 - c + ${fl(CLOUDS.slope)} );          // 0 at a cloud's outer edge, 1 in its heart: a long gentle slope, so the billows can carve deep into it
   if ( cov <= 0.0 ) return 0.0;
   // a cumulus: a flat base, a rounded top, taller where the weather map says so and where the cloud is thick
-  float topH = mix( 0.28, 1.0, w.g * w.g ) * ( 0.45 + 0.55 * cov );
-  float prof = smoothstep( 0.0, 0.05, h ) * ( 1.0 - smoothstep( topH * 0.35, topH, h ) );
-  if ( prof <= 0.0 ) return 0.0;
+  float topH = mix( 0.22, 1.0, w.g * w.g ) * ( 0.25 + 0.75 * cov );
+  float prof = smoothstep( 0.0, 0.07, h ) * ( 1.0 - smoothstep( topH * 0.30, topH, h ) );
+  float D = cov * prof; if ( D <= 0.0 ) return 0.0;
   // the billows: they lean with the wind higher up, climb, and slip a little behind the weather, so a cloud keeps changing
   vec3 s = vec3( q.x + cWind.x * cTime * 0.12 - h * 260.0, y - ${fl(CLOUDS.churn)} * cTime, q.y - h * 110.0 );
   vec4 n = textureLod( nShape, s / ${fl(CLOUDS.shape)}, 0.0 );
-  float shape = rm( n.r + ( n.g - 0.55 ) * 0.35, 0.3 + 0.12 * h, 0.95 );
-  float d = rm( shape * prof, 1.0 - cov * 0.9, 1.0 );
-  if ( d <= 0.0 ) return 0.0;
-  d = rm( d, ( 1.0 - n.b ) * 0.62 * ( 1.0 - 0.6 * d ), 1.0 );             // big billows
-  if ( d <= 0.0 || ! fine ) return d;
+  float N = 0.30 * rm( n.r * 0.65 + n.g * 0.35, 0.30, 0.90 ) + 0.16 * n.b;      // heads of 300 m to 1 km
+  if ( ! fine ) return clamp( ( D - ( 1.0 - N - 0.42 ) * ${fl(CLOUDS.carve)} ) * 3.0, 0.0, 1.0 );
+  float up = clamp( 0.35 + h * 5.0, 0.0, 1.0 );                               // wisps hang under the base, cauliflower stands above
   float m = textureLod( nShape, ( s.yzx + vec3( 0.0, 0.0, - 0.9 * cTime ) ) / ${fl(CLOUDS.shape * 0.27)}, 0.0 ).g;   // cauliflower: 80 to 300 m heads
-  d = rm( d, ( 1.0 - m ) * 0.85 * ( 1.0 - 0.7 * d ) * ( 0.45 + 0.55 * clamp( h * 5.0, 0.0, 1.0 ) ), 1.0 );
-  vec3 e = textureLod( nDetail, ( s + vec3( n.a * 60.0, - 1.6 * cTime, n.b * 60.0 ) ) / ${fl(CLOUDS.detail)}, 0.0 ).rgb;
-  float ed = mix( 1.0 - e.r, e.r, clamp( h * 9.0, 0.0, 1.0 ) );           // wisps under the base, cauliflower above
-  float e2 = textureLod( nDetail, ( s.zxy + vec3( 0.0, 0.0, - 2.4 * cTime ) ) / ${fl(CLOUDS.detail * 0.31)}, 0.0 ).r;   // a finer read of the same noise
-  ed = ed * 0.68 + mix( 1.0 - e2, e2, clamp( h * 9.0, 0.0, 1.0 ) ) * 0.32;
-  d = rm( d, ( 1.0 - ed ) * 1.05 * ( 1.0 - 0.62 * d ), 1.0 );
-  return clamp( d * 2.2, 0.0, 1.0 );
+  vec3 e = textureLod( nDetail, ( s + vec3( n.a * 90.0, - 1.6 * cTime, n.b * 90.0 ) ) / ${fl(CLOUDS.detail)}, 0.0 ).rgb;
+  float e2 = textureLod( nDetail, ( s.zxy + vec3( e.g * 30.0, e.b * 30.0, - 2.4 * cTime ) ) / ${fl(CLOUDS.detail * 0.31)}, 0.0 ).r;   // a finer read of the same noise
+  N += 0.22 * m + 0.20 * rm( mix( 1.0 - e.r, e.r, up ), 0.2, 0.8 ) + 0.12 * rm( mix( 1.0 - e2, e2, up ), 0.2, 0.8 );
+  float d = D - ( 1.0 - N ) * ${fl(CLOUDS.carve)};
+  // thin at its ragged rim, thick a hundred metres in
+  return d <= 0.0 ? 0.0 : clamp( d * ( 1.4 + 8.0 * d ), 0.0, 1.0 );
 }
 float overEarth( vec3 p ) { return p.y + dot( p.xz, p.xz ) / 12722600.0; }
 `;
@@ -201,11 +199,11 @@ void main() {
       if ( ! inside ) { inside = true; empty = 0; t -= dt * 0.75; continue; }      // step back in and go finer
       empty = 0;
       float sig = d * ${fl(CLOUDS.density)}, od = toSun( p ), h = clamp( ( y - ${fl(CLOUDS.base)} ) / ${fl(CLOUDS.top - CLOUDS.base)}, 0.0, 1.0 );
-      vec3 oct = vec3( exp( - od ), 0.5 * exp( - od * 0.33 ), 0.2 * exp( - od * 0.08 ) );
+      vec3 oct = vec3( exp( - od ), 0.5 * exp( - od * 0.33 ), 0.17 * exp( - od * 0.10 ) );
       float sunIn = dot( oct, ph );
       // the sky from above and the sunlit land from below, less of each deep inside
       float deep = exp( - d * 1.4 );
-      vec3 amb = cSkyUp * ( 0.45 + 0.55 * h ) * mix( 0.6, 1.0, deep ) + cGround * ( 1.0 - h ) * 0.6;
+      vec3 amb = cSkyUp * ( 0.40 + 0.60 * smoothstep( 0.0, 0.45, h ) ) * mix( 0.55, 1.0, deep ) + cGround * ( 1.0 - h ) * 0.34;
       vec3 S = ( cSunCol * sunIn + amb ) * sig;
       float Ts = exp( - sig * st );
       vec3 add = ( S - S * Ts ) / max( sig, 1e-5 );

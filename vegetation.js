@@ -103,6 +103,9 @@ void pgLeafDirect( const in IncidentLight directLight, const in vec3 geometryPos
   float side = dot( pgSide, directLight.direction );
   IncidentLight l = directLight; l.color *= mix( 1.0, smoothstep( 0.0, 0.55, pgOpen ), ${LEAF.inner.toFixed(2)} );
   vec3 through = l.color * mix( smoothstep( -0.15, 0.85, -side ), 0.38, pgMany ) * ( 1.0 + 0.9 * pow( saturate( - dot( geometryViewDir, l.direction ) ), 4.0 ) );
+  #ifdef PG_CARD
+  through = l.color * mix( smoothstep( -0.15, 0.85, -side ), 0.40, 0.8 ) * ( 1.0 + 2.2 * smoothstep( 0.0, 0.9, - dot( geometryViewDir, l.direction ) ) );      // (a far card is thousands of leaves: against the sun its whole crown glows, not single clumps of it)
+  #endif
   l.color *= mix( mix( 0.38, 1.0, smoothstep( -0.35, 0.25, side ) ), 0.86, pgMany );
   RE_Direct_Physical( l, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   reflectedLight.directDiffuse += through * material.diffuseColor * vec3( 1.06, 1.12, 0.42 ) * ${LEAF.through.toFixed(2)} * RECIPROCAL_PI * PG_WHOLE;
@@ -130,7 +133,7 @@ function addLeafLight(sh, card = false) {
   // measured against the level before it, so a tree keeps its brightness when it turns into a card
   // matte seen flat, a little waxy where the light glances; no sky mirror (it turned the crowns white like frost)
   sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-  reflectedLight.indirectSpecular *= 0.12 * pgOpen; reflectedLight.directSpecular *= ${card ? '0.0' : LEAF.gloss.toFixed(2) + ' * ( 1.0 - 0.88 * pgMany )'} * pgOpen; reflectedLight.indirectDiffuse *= 0.52 + 0.72 * pgOpen; reflectedLight.directDiffuse *= ${card ? '0.86' : '0.45 + 0.75 * smoothstep( 0.08, 0.55, pgOpen )'};`);
+  reflectedLight.indirectSpecular *= 0.12 * pgOpen; reflectedLight.directSpecular *= ${card ? '0.0' : LEAF.gloss.toFixed(2) + ' * ( 1.0 - 0.88 * pgMany )'} * pgOpen; reflectedLight.indirectDiffuse *= 0.52 + 0.72 * pgOpen; reflectedLight.directDiffuse *= ${card ? '0.78' : '0.45 + 0.75 * smoothstep( 0.08, 0.55, pgOpen )'};`);
 }
 // Bark: two pictures made to repeat (trees2/bark.py), the crown's shade (_AO), and what grows on it: moss low down and on the
 // north side, pale lichen in patches, the earth that rain splashes on its foot; every tree a little lighter or darker than the next.
@@ -166,7 +169,7 @@ function imposterMaterial([tex, nrm], views, tint = [1, 1, 1], k, row = 0, rows 
   m.onBeforeCompile = (sh) => {
     THREE.Material.prototype.onBeforeCompile.call(m, sh);     // keeps the haze (light.js) on these cards
     addLeafLight(sh, true);
-    keepLeaves(sh, k, 0.6);
+    keepLeaves(sh, k, 0.9, 0.6); sh.fragmentShader = '#define PG_CARD\n' + sh.fragmentShader;
     addDither(sh, true);
     sh.uniforms.pgViews = { value: views }; sh.uniforms.pgRow = { value: new THREE.Vector2(1 - (row + 1) / rows, 1 / rows) };
     // (a small copy of the picture must not read the row above or below: that far off, one point of it is as tall as the gap)
@@ -237,7 +240,7 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
     leafMat.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(leafMat, sh); addLeafLight(sh); keepLeaves(sh, v.leafK, 1); sh.fragmentShader = '#define PG_FACING\n' + sh.fragmentShader; sh.vertexShader = '#define PG_LEAF\n' + sh.vertexShader; addDither(sh, false); };
     leafMat.customProgramCacheKey = () => 'pg-leaf-dither';
     const bark = tex['bark_' + v.bark], barkMat = new THREE.MeshStandardMaterial({ name: v.id + '_bark', map: bark[0], normalMap: bark[1], roughness: 0.9, metalness: 0 }); barkMat.color.setRGB(...(v.barkTint || [1, 1, 1]));
-    barkMat.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(barkMat, sh); addBark(sh); addDither(sh, false); };
+    barkMat.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(barkMat, sh); addBark(sh); addDither(sh, false); sh.fragmentShader = '#define PG_BARK\n' + sh.fragmentShader; };
     barkMat.customProgramCacheKey = () => 'pg-trunk-dither';
     parts.forEach((o) => {
       const level = +(/_(\d)$/.exec(o.name) || [0, 0])[1], leaf = /leaves/.test(o.name), m = leaf ? leafMat : barkMat, geo = o.geometry;

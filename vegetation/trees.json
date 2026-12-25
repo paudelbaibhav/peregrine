@@ -22,8 +22,8 @@
     "cx": -0.002,
     "cz": -0.011
    },
-   "leafK": 0.2,
-   "cardK": 0.03,
+   "leafK": 0.22,
+   "cardK": 0.06,
    "bark": "broad",
    "barkTint": [
     1.12,
@@ -51,8 +51,8 @@
     "cx": 0.009,
     "cz": -0.017
    },
-   "leafK": 0.13,
-   "cardK": 0.03,
+   "leafK": 0.22,
+   "cardK": 0.06,
    "bark": "broad",
    "barkTint": [
     1.12,
@@ -80,8 +80,8 @@
     "cx": 0.026,
     "cz": 0.037
    },
-   "leafK": 0.3,
-   "cardK": 0.08,
+   "leafK": 0.18,
+   "cardK": 0.07,
    "bark": "broad"
   },
   {
@@ -104,8 +104,8 @@
     "cx": 0.017,
     "cz": -0.004
    },
-   "leafK": 0.3,
-   "cardK": 0.03,
+   "leafK": 0.12,
+   "cardK": 0.07,
    "bark": "broad"
   },
   {
@@ -128,8 +128,8 @@
     "cx": -0.003,
     "cz": -0.012
    },
-   "leafK": 0.1,
-   "cardK": 0.03,
+   "leafK": 0.18,
+   "cardK": 0.06,
    "bark": "pine"
   },
   {
@@ -152,8 +152,8 @@
     "cx": -0.005,
     "cz": -0.01
    },
-   "leafK": 0.1,
-   "cardK": 0.03,
+   "leafK": 0.25,
+   "cardK": 0.06,
    "bark": "pine"
   },
   {
@@ -176,8 +176,8 @@
     "cx": -0.011,
     "cz": -0.005
    },
-   "leafK": 0.1,
-   "cardK": 0.03,
+   "leafK": 0.25,
+   "cardK": 0.06,
    "bark": "pine"
   },
   {
@@ -200,8 +200,8 @@
     "cx": -0.003,
     "cz": -0.012
    },
-   "leafK": 0.2,
-   "cardK": 0.03,
+   "leafK": 0.25,
+   "cardK": 0.06,
    "bark": "sal",
    "barkTint": [
     1.28,

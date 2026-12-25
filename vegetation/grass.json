@@ -1,88 +1,76 @@
 {
- "note": "Grass card tiles (2 wide, 4 high), tile k at column k % 2, row k // 2 from the bottom. tint: colour multiplier pulling each tuft to the terrain grass colour. Tiles 4 to 7: tools/vegetation/make_hillgrass.py, for the land past the lap.",
+ "note": "Grass card tiles (2 wide, 4 high), tile k at column k % 2, row k // 2 from the bottom, drawn by tools/vegetation/make_grass.py. tile_m: the side in the world; tint: a colour multiplier.",
  "tiles": [
   {
-   "factory": "GrassTuftFactory",
-   "seed": 1,
-   "width_m": 0.195,
-   "height_m": 0.207,
-   "tile_m": 0.211,
-   "tint": [
-    4.0,
-    2.724,
-    1.433
-   ]
-  },
-  {
-   "factory": "GrassTuftFactory",
-   "seed": 4,
-   "width_m": 0.177,
-   "height_m": 0.078,
-   "tile_m": 0.18,
-   "tint": [
-    1.038,
-    0.872,
-    0.664
-   ]
-  },
-  {
-   "factory": "TussockMonocotFactory",
-   "seed": 2,
-   "width_m": 1.357,
-   "height_m": 0.928,
-   "tile_m": 1.384,
-   "tint": [
-    3.994,
-    2.148,
-    2.092
-   ]
-  },
-  {
-   "factory": "TussockMonocotFactory",
-   "seed": 5,
-   "width_m": 1.539,
-   "height_m": 1.305,
-   "tile_m": 1.57,
-   "tint": [
-    1.845,
-    1.979,
-    2.281
-   ]
-  },
-  {
-   "factory": "hillgrass khar",
-   "tile_m": 0.62,
-   "tint": [
-    0.72,
-    0.71,
-    0.56
-   ]
-  },
-  {
-   "factory": "hillgrass mixed",
-   "tile_m": 0.52,
-   "tint": [
-    0.72,
-    0.71,
-    0.56
-   ]
-  },
-  {
-   "factory": "hillgrass stems",
-   "tile_m": 0.8,
-   "tint": [
-    0.72,
-    0.71,
-    0.56
-   ]
-  },
-  {
-   "factory": "hillgrass mat",
+   "factory": "meadow",
    "tile_m": 0.6,
    "tint": [
-    0.72,
-    0.71,
-    0.56
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "factory": "dry mat",
+   "tile_m": 0.62,
+   "tint": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "factory": "elephant",
+   "tile_m": 1.0,
+   "tint": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "factory": "elephant, leaning",
+   "tile_m": 1.0,
+   "tint": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "factory": "khar",
+   "tile_m": 0.72,
+   "tint": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "factory": "mixed",
+   "tile_m": 0.6,
+   "tint": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "factory": "stems",
+   "tile_m": 0.86,
+   "tint": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "factory": "weeds",
+   "tile_m": 0.62,
+   "tint": [
+    1,
+    1,
+    1
    ]
   }
  ]

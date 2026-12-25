@@ -27,8 +27,13 @@ const CUT = /* glsl */`
   float lcSolid = diffuseColor.a, lcOn = 0.0;
   #ifdef PG_SPECKS
   { float o = max( 0.0, lcMip ) + PG_SPECKS, o0 = floor( o ), of = o - o0; vec2 c0 = lcT / exp2( o0 );
-    float g = mix( lcGrain( c0, o0 ), lcGrain( c0 * 0.5, o0 + 1.0 ), smoothstep( 0.15, 0.85, of ) ); lcOn = leafSoft * smoothstep( 0.4, 2.2, lcMip );
-    lcSolid = clamp( ( diffuseColor.a - 0.06 - 0.88 * g ) * 2.2 + 0.5, 0.0, 1.0 ) * smoothstep( 0.02, 0.16, diffuseColor.a ); diffuseColor.rgb *= mix( 1.0, 1.42 - 0.84 * g, lcOn ); }
+    float g = mix( lcGrain( c0, o0 ), lcGrain( c0 * 0.5, o0 + 1.0 ), smoothstep( 0.15, 0.85, of ) ); 
+    #ifdef PG_CARD
+    lcOn = leafSoft * smoothstep( 0.0, 0.10, 1.0 - diffuseColor.r / max( diffuseColor.g, 1e-4 ) );      // (a whole tree on one card has no leaf of its own to show at any size; its stem stays whole: wood is redder than it is green)
+    #else
+    lcOn = leafSoft * smoothstep( 0.4, 2.2, lcMip );
+    #endif
+        lcSolid = clamp( ( diffuseColor.a - 0.06 - 0.88 * g ) * 2.2 + 0.5, 0.0, 1.0 ) * smoothstep( 0.02, 0.16, diffuseColor.a ); diffuseColor.rgb *= mix( 1.0, 1.42 - 0.84 * g, lcOn ); }
   #endif
   #ifdef ALPHA_TO_COVERAGE
   { float sharp = clamp( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 1e-4 ) + 0.5, 0.0, 1.0 ); diffuseColor.a = mix( sharp, lcSolid, lcOn ); }

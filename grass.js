@@ -7,7 +7,7 @@
 //   - whether grass grows there at all and how thick (the terrain's ground maps: grass yes; soil a little;
 //     gravel, rock, river and town ground no), with slow patches so the grass is never an even carpet,
 //   - how far it is from the road edge (no grass within ROAD_CLEAR m, thickening over the next metres),
-//   - which of 4 Infinigen tufts it shows, its size, turn, colour, and a little wind.
+//   - which of 8 stands it shows (tools/vegetation/make_grass.py), its size, turn, colour, and a little wind.
 // Clumps that should not be there shrink to nothing, and the grass shrinks away with distance (by FAR m), where the
 // ground texture already shows grass.
 // Each clump is three crossed cards (not single blades: a lone blade is thinner than a pixel at a few metres and
@@ -22,9 +22,6 @@ import { made } from './engine/made.js';
 import { wildAt } from './vegplace.js';
 
 export const ROAD_CLEAR = 1.2, ROAD_FADE = 1.8, FAR = SCENE.grass[SCENE.grass.length - 1].to;   // (Dec 21, his drive: "need more grass": right up to the shoulder, and further out)
-// Infinigen's tufts come out 0.2 m (small tufts) and 1.4-1.6 m (tussocks); dry mid-hill grass in November is mostly
-// 0.3-0.8 m clumps, so tufts are drawn bigger and tussocks smaller.
-const SIZE = [2.8, 3.2, 0.5, 0.45, 1, 1, 1, 1];      // (4 to 7: the stands of hill grass, tools/vegetation/make_hillgrass.py)
 const PATCHES = SCENE.grass;              // n x n clumps, spacing m, size boost, fade in/out by distance (m)
 // blocks: the grid is cut into blocks x blocks pieces, so what lies behind the camera or past the last blade isn't drawn
 
@@ -95,7 +92,7 @@ export async function makeGrass({ renderer = null, scene, camera = null, heightA
     pgSplatA: { value: sTex[0] }, pgSplatB: { value: sTex[1] },
     pgSRect: { value: new THREE.Vector4(S.minX - S.step / 2, S.minY - S.step / 2, S.nx * S.step, S.ny * S.step) },
     pgRoad: { value: R.tex }, pgRRect: { value: R.rect },
-    pgTileM: { value: info.tiles.map((t, k) => t.tile_m * SIZE[k]) },
+    pgTileM: { value: info.tiles.map((t) => t.tile_m) },
     // each tuft's colour pulled to the ground's own grass colour (terrain bake), so grass and ground read as one field
     pgTileTint: { value: info.tiles.map((t) => new THREE.Vector3(...(t.tint || [1, 1, 1]))) },
     ...(W ? { pgWide: { value: W.h }, pgWideRoad: { value: W.t }, pgWRect: { value: new THREE.Vector4(F.minX, F.minY, F.step, 0) } } : {}),
@@ -161,9 +158,12 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   float kp = smoothstep(0.05, 0.45, dens);
   float keep = (kp > 0.001 && pgHash(pgCellW + 3.1) < kp) ? 1.0 : 0.0;
   keep *= step(-1e3, pgY);
-  float tile = floor(pgHash(pgCellW + 7.7) * 4.0); if (pgTall > 0.3) { tile = 2.0 + floor(pgHash(pgCellW + 7.7) * 2.0); keep *= step(pgHash(pgCellW + 5.5), 0.55); }${W ? `
-  else if (!pgIn) { float q = pgHash(pgCellW + 7.7), z = pgNoise(pgG / 14.0 + 2.0); tile = q < 0.30 + 0.5 * z ? 4.0 : q < 0.72 + 0.1 * z ? 5.0 : q < 0.86 ? 7.0 : 6.0; if (q > 0.97) tile = 2.0; }` : ''}
-  float size = pgTileM[int(tile)] * (0.75 + 0.6 * pgHash(pgCellW + 9.9)) * pgPatch.y * mix(0.6, 1.0, dens) * keep * fade * pgCrop;
+  // what stands here: patches of one kind of grass run into the next over ten to forty metres, damp ground greener, crests drier
+  float q = pgHash(pgCellW + 7.7), pgDamp = clamp(1.25 * (0.6 * pgNoise(pgG / 37.0 + 3.0) + 0.4 * pgNoise(pgG / 11.0 + 9.0)) - 0.12 + 0.35 * pgSal, 0.0, 1.0), z = pgNoise(pgG / 14.0 + 2.0), tile;
+  if (pgTall > 0.3) { tile = q < 0.62 ? 2.0 : 3.0; keep *= step(pgHash(pgCellW + 5.5), 0.62); }
+  else if (pgSal > 0.5) tile = q < 0.34 ? 7.0 : q < 0.62 ? 0.0 : q < 0.86 ? 1.0 : 5.0;
+  else tile = q < 0.10 + 0.55 * pgDamp * pgDamp ? 0.0 : q < 0.42 + 0.20 * z ? 5.0 : q < 0.60 + 0.28 * z ? 4.0 : q < 0.90 ? 1.0 : q < 0.985 ? 6.0 : 7.0;
+  float pgBig = pgHash(pgCellW + 9.9); float size = pgTileM[int(tile)] * (0.62 + 0.50 * pgBig + 0.45 * pgBig * pgBig * pgBig) * mix(0.72, 1.22, pgNoise(pgG / 5.5 + 11.0)) * pgPatch.y * mix(0.6, 1.0, dens) * keep * fade * pgCrop;
   float yaw = pgHash(pgCellW + 1.3) * 6.2831853;
   vec3 p = position;
   p.xz = mat2(cos(yaw), sin(yaw), -sin(yaw), cos(yaw)) * p.xz;
@@ -179,9 +179,9 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   p.y *= mix(1.0, mix(0.65, 0.95, pgTall), smoothstep(15.0, 60.0, dist));                   // further out: lower, so it reads as a field, not bushes
   vec3 transformed = vec3(pgXZ.x, pgY - 0.03, pgXZ.y) + p * size;
   vPgH = position.y;
-  float t = pgHash(pgCellW + 4.4);                                        // dry straw to dull green, clump by clump
-  vPgTint = (1.0 + 0.14 * pgGust) * 1.15 * pgTileTint[int(tile)] * mix(vec3(1.12, 0.95, 0.78), vec3(0.95, 1.0, 0.88), t) * (0.85 + 0.3 * pgHash(pgCellW + 6.6));
-  vPgTint = mix(vPgTint, vPgTint * mix(vec3(0.72, 1.16, 0.55), vec3(1.0, 1.05, 0.7), t), 0.85 * pgSal); vPgTint = mix(vPgTint, vPgTint * mix(vec3(0.95, 1.1, 0.68), vec3(1.34, 1.02, 0.66), smoothstep(0.15, 0.8, position.y)), pgTall);
+  float t = clamp(0.65 * pgDamp + 0.35 * pgHash(pgCellW + 4.4), 0.0, 1.0);      // from bleached straw through olive to green, patch by patch and a little clump by clump
+  vPgTint = (1.0 + 0.14 * pgGust) * pgTileTint[int(tile)] * mix(vec3(1.10, 0.95, 0.78), vec3(0.68, 0.90, 0.58), t) * (0.78 + 0.44 * pgHash(pgCellW + 6.6));
+  vPgTint = mix(vPgTint, vPgTint * mix(vec3(0.74, 0.90, 0.56), vec3(1.05, 0.90, 0.66), smoothstep(0.2, 0.9, position.y)), pgTall);
   #ifdef USE_MAP
   vMapUv = (vec2(mod(tile, 2.0), floor(tile / 2.0)) + uv) * vec2(0.5, 0.25);
   #endif`);
@@ -189,7 +189,8 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
         .replace('#include <common>', '#include <common>\nvarying vec3 vPgTint; varying float vPgH;')
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal); nonPerturbedNormal = normal;   // both sides of a card lit alike (no flip for the back face)')
         .replace('#include <color_fragment>', `#include <color_fragment>
-  diffuseColor.rgb *= vPgTint * mix(0.55, 1.0, smoothstep(0.0, 0.5, vPgH));   // darker at the root, where blades shade each other`)
+  diffuseColor.a *= 1.0 - smoothstep(0.935, 0.965, vPgH);      // (nothing is drawn up there: in the picture's small copies the feet of the stand above showed through, as orange lines hanging over the tall grass)
+  diffuseColor.rgb *= vPgTint * mix(0.50, 1.0, smoothstep(0.0, 0.38, vPgH));   // darker at the root, where blades shade each other`)
         // inside a clump the blades hide most of the sky from each other: only part of the sky light reaches them
         // and blades are matte: no mirror of the blue sky (without these, grass in shade glowed pale blue against the ground)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= 1.2;\n  #if defined( USE_ENVMAP )\n  reflectedLight.indirectDiffuse += dot(iblIrradiance, vec3(0.3, 0.5, 0.2)) * vec3(0.05, 0.05, 0.034) * smoothstep(-0.2, 0.6, vPgH);   // (Dec 22: a blade has a dull waxy skin; without it straw in the shade, lit by blue sky alone, went black. Doubled for the deep shade of the jungle)\n  #endif\n  reflectedLight.indirectSpecular *= 0.0; reflectedLight.directSpecular *= 0.3;');
