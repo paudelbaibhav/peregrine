@@ -16,7 +16,7 @@
 // the orbit you drag. Nothing here touches the driving. No Three.js, so test/cameras.mjs drives it in Node.
 // Axes: `x east, y north, z up` for places on the map (z above sea level); the car's own frame is the model's: x forward,
 // y up, z to the right (metres).
-import { clearShare, nextShare, offWalls, solidAt } from './camera.js';
+import { clearShare, landUnder, nextShare, offWalls, solidAt } from './camera.js';
 import { cockpitView, COCKPIT } from './cockpit.js';
 import { createFeel, stepFeel, FEEL } from './camfeel.js';
 import { locate, groundAt, wallOf, CAR_HALF } from './track.js';
@@ -102,7 +102,7 @@ export function createCameras({ spec, look = null, track, heightAt, water = null
 
   // ---------------------------------------------------------------- keeping it out of things
   const floorAt = (x, y, hint) => {                                   // the ground or the water under a point (m above the sea)
-    let h = heightAt ? heightAt(x, y) : -Infinity; const l = locate(track, x, y, hint), g = groundAt(track, l);
+    const l = locate(track, x, y, hint), g = groundAt(track, l); let h = landUnder(track, heightAt, x, y, l);
     if (Math.abs(l.d) < wallOf(g, Math.sign(l.d) || 1)) h = Math.max(h, g.height);
     const w = water && water(x, y); return w != null ? Math.max(h, w) : h;
   };
@@ -230,7 +230,7 @@ export function createCameras({ spec, look = null, track, heightAt, water = null
     }
     const lat = (A.lat ? smoothSide(c.sideNow) * A.lat : 0) + s.lat * A.boom, far = A.lat ? back + (1 - Math.abs(smoothSide(c.sideNow))) * 0.5 : back;   // (a little further back while it crosses behind)
     const p = { x: pose.x - cs * far - sn * lat, y: pose.y - sn * far + cs * lat, z: up0 + A.up };
-    p.z = Math.max(p.z, (heightAt ? heightAt(p.x, p.y) : -Infinity) + (A.id === 'chase' ? 1.0 : 0.7)); return p;   // never sinks into a hill behind the car
+    p.z = Math.max(p.z, landUnder(track, heightAt, p.x, p.y, locate(track, p.x, p.y, hint)) + (A.id === 'chase' ? 1.0 : 0.7)); return p;   // never sinks into a hill behind the car
   }
   const smoothSide = (x) => Math.sign(x) * smooth(Math.abs(x));
   // looking far ahead: the road there may be higher or lower than here

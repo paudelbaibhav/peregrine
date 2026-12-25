@@ -25,6 +25,8 @@ import { S as SCENE, DIRECT } from './scenery.js';
 import { SOLID_FIRST } from './direct.js';
 import { buildRiver, buildFalls, wayOf } from './water.js';
 import { RIVER_FILE, readRiver } from './riverflow.js';
+import { riverStrip } from './rivers.js';
+import { BASE } from './trackmesh.js';
 import { createRiverFoam, FOAM, FOAM_GLSL } from './riverfoam.js';
 
 export const WATER_COLOUR = {
@@ -156,7 +158,7 @@ float wCaustic(vec2 p, float t) {
     strength *= mix(1.0, 0.5, smoothstep(40.0, 300.0, far)) * mix(0.7, 1.0, wMid);
     // the foam: 'cover' of the water, in the order its own pattern says (the middles of the cells open first)
     vec2 net = (wNet(P - came.xy) * w.x + wNet(P - came.zw + 5.1) * w.y) * even;
-    float shore = vWAux.y * (1.0 - smoothstep(0.02, 0.16, vWDepth)) * smoothstep(0.1, 0.8, speed) * (1.0 - still);
+    float shore = min(vWAux.y, 1.0) * (1.0 - smoothstep(0.02, 0.16, vWDepth)) * smoothstep(0.1, 0.8, speed) * (1.0 - still);
     float cover = clamp(1.0 - exp(-1.25 * fresh - 0.34 * old - 0.22 * shore), 0.0, 0.985);
     float un = 1.0 - max(cover, 0.002), z = (pow(un, 0.135) - pow(1.0 - un, 0.135)) / 0.1975;   // (the bell curve's own scale: this share of the water lies above z)
     float edge = 0.16 + 0.5 * smoothstep(0.004, 0.03, wPx), thick = net.x - z;
@@ -170,6 +172,7 @@ float wCaustic(vec2 p, float t) {
     wT = exp(-2.0 * vWDepth * vec3(${C.absorb.map(f).join(', ')}));
     wAlpha = max(${f(C.minAlpha)} + ${f(C.silt)} * smoothstep(0.0, 0.05, vWDepth) * smoothstep(0.2, 1.4, speed) * (1.0 - still), 1.0 - (wT.r + wT.g + wT.b) / 3.0);
     // air beaten into the water makes it pale and milky under and round the foam; the crests let light through
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.036, 0.105, 0.092), clamp(vWAux.y - 1.0, 0.0, 1.0));      // (a great river from the snows: grey-green and milky, rivers.js green)
     float airy = clamp(0.5 * fresh + 0.16 * old, 0.0, 1.0) * smoothstep(0.02, 0.4, vWDepth);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${C.airy.map(f).join(', ')}), airy * 0.75) + vec3(0.012, 0.045, 0.036) * smoothstep(0.0, 0.16, vWWave.z);
     wAlpha = mix(wAlpha, 1.0, airy * 0.6);
@@ -201,7 +204,7 @@ float wCaustic(vec2 p, float t) {
 #endif`);
   };
   if (DIRECT) m.defines.PG_SEE_THROUGH = '';
-  m.customProgramCacheKey = () => 'peregrine-water-5' + (river ? 'r' : '');
+  m.customProgramCacheKey = () => 'peregrine-water-6' + (river ? 'r' : '');
   m.userData.uniforms = uniforms;
   return m;
 }
@@ -300,6 +303,12 @@ function sheetGeometry(s) {
   return g;
 }
 
+// the rivers of the wide land (rivers.js): the same water, with the sky alone in it
+function wideRivers(scene, track, heightAt, tex) {
+  const N = track.net && track.net.rivers; if (!N) return null; const mat = waterMaterial(tex, null), big = N.list[0], meshes = N.list.map((r) => { const m = new THREE.Mesh(geometryOf(riverStrip(r, heightAt, BASE, r === big ? null : (x, y) => { const w = N.at(x, y); return w && w.river === big && w.level - heightAt(x, y) > 0.3 && Math.abs(w.d) < 84; })), mat); m.name = 'water-wide'; m.renderOrder = 2; m.receiveShadow = true; scene.add(m); return m; });
+  return { mat, meshes };
+}
+
 // Adds the river, the pond and the falls to the scene. heightAt: the land (m above sea level) for the water's depth.
 export async function loadWater({ scene, track, heightAt, renderer = null, still = null }) {
   const loader = new THREE.TextureLoader();
@@ -321,6 +330,7 @@ export async function loadWater({ scene, track, heightAt, renderer = null, still
     scene.add(mesh);
     return mesh;
   });
+  const wide = wideRivers(scene, track, heightAt, tex); if (wide) meshes.push(...wide.meshes);
   const falls = buildFalls(track), fallMats = [fallMaterial(0), fallMaterial(1), fallMaterial(2)];
   [falls.sheet, falls.veil].forEach((s, i) => {
     const mesh = new THREE.Mesh(sheetGeometry(s), fallMats[i]);
@@ -334,9 +344,10 @@ export async function loadWater({ scene, track, heightAt, renderer = null, still
     const u = mat.userData.uniforms, near = !eye || Math.hypot(eye.x - mid.x, -eye.z - mid.y) < FOAM.near;
     u.uTime.value = t; u.uTurn.value = t % 60;
     if (foam) { if (near) foam.update(dt); } else u.rvPh.value = (t / FOAM.cycle) % 1;
+    if (wide) { const w = wide.mat.userData.uniforms; w.uTime.value = t; w.uTurn.value = t % 60; w.rvPh.value = (t / FOAM.cycle) % 1; }
     for (const m of fallMats) m.userData.uniforms.uTime.value = t % FALL_CLOCK;
   }
   // the car in the river (main.js, once a frame): east, north, m/s, or nothing when its wheels are dry
   const car = (x, y, speed) => { if (foam) foam.car(x, y, speed); };
-  return { meshes, material: mat, falls, foam, data, update, car };
+  return { meshes, material: mat, wide: wide && wide.mat, falls, foam, data, update, car };
 }

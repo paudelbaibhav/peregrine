@@ -58,6 +58,7 @@ export function makeFillPlan(track, height, river) {
   // is a footprint (centre, radius) clear of every road part (and of the other pieces)? and how much does the land fall across it?
   function fits(x, y, r, spread, { riverMin = R.river, riverMax = Infinity, flood = 1.2, water = true, cityMin = R.city, ring = 0, level = 5, seen = 0 } = {}) {
     for (const k of near(x, y, r + 60)) { const q = P[k], w = Math.max(q.wallL ?? q.wall, q.wallR ?? q.wall); if (Math.hypot(q.x - x, q.y - y) - r < w + R.clear) return null; }
+    if (track.net && (track.net.roadGap(x, y) < r + R.clear + 2.6 || (track.ground && carved(x, y, r)))) return null;      // the roads past the lap (net.js)
     if (track.home && track.home.covers(x, y, r + 8)) return null;      // the first house and its yard (homestead.js)
     for (const q of city) if (Math.abs(q.x - x) < cityMin && Math.hypot(q.x - x, q.y - y) < cityMin) return null;
     const rd = riverD(x, y); if (rd - r < riverMin || rd > riverMax) return null;
@@ -74,6 +75,8 @@ export function makeFillPlan(track, height, river) {
     if (seen && seenFrom(x, y, hc + 5) < seen) return null;
     return { lo, hi, spread: hi - lo };
   }
+  // is the drawn land another than the one the pieces are placed on, anywhere under this footprint?
+  function carved(x, y, r) { for (let a = 0; a < 9; a++) { const e = a ? r : 0, u = x + e * Math.cos(a * 0.785), v = y + e * Math.sin(a * 0.785); if (Math.abs(track.ground.height(u, v) - height(u, v)) > 0.005) return true; } return false; }
   const side = (q, s) => (s > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));
   const at = (q, d) => [q.x - Math.sin(q.heading) * d, q.y + Math.cos(q.heading) * d];
   function add(kind, x, y, yaw, f, extra = {}) { const K = FILL_KINDS[kind]; let lo = f.lo; for (let a = 0; a < 32; a++) for (const e of [0.9, 0.6]) lo = Math.min(lo, height(x + K.r * e * Math.cos(a * Math.PI / 16), y + K.r * e * Math.sin(a * Math.PI / 16)));
@@ -250,7 +253,8 @@ export function makeFillPlan(track, height, river) {
       if (placed) last = i;
     }
   }
-  return pieces;
+  for (const p of pieces) if (p.r && p.kind !== 'gate' && p.kind !== 'bridge') { let lo = Infinity; for (let a = 0; a < 16; a++) lo = Math.min(lo, height(p.x + p.r * 0.9 * Math.cos(a * Math.PI / 8), p.y + p.r * 0.9 * Math.sin(a * Math.PI / 8))); if (lo < p.foot) p.foot = lo - 0.3; }      // (a plinth always reaches the ground)
+  return track.net ? pieces.filter((p) => p.kind === 'gate' || p.kind === 'bridge' || track.net.roadGap(p.x, p.y) > p.r + 1) : pieces;      // (nothing on or against the roads past the lap)
 }
 function within(i, [a, b]) { return i >= a && i <= b; }
 

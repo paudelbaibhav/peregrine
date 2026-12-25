@@ -37,6 +37,8 @@ export const wlUniforms = {
   wlMap: { value: new THREE.Vector4(0, 0, 1, 1) },
   wlAO: { value: null }, wlAOOn: { value: 0 }, wlScreen: { value: new THREE.Vector2(1, 1) }, wlAOTexel: { value: new THREE.Vector2(1, 1) },
   wlSkyScale: { value: 1 },
+  wlTunnel: { value: 0 },       // 1 while a tunnel is near the camera (else nothing asks whether a spot lies in one)
+  wlLamp: { value: new THREE.Vector3(3.3, 3.05, 2.6) },      // the light its lamps throw on what stands in it
   wlAlbedo: { value: null }, wlSunDir: { value: new THREE.Vector3(0, 1, 0) }, wlSunE: { value: new THREE.Vector3() },
   wlDebug: { value: 0 },        // ?ldebug=N: 1 AO, 2 light from around (sky + bounce), 3 bounce source map, 4 sun/sky maps
   wlSunTan: { value: Math.tan(WL.sunAngle / 2 * Math.PI / 180) },
@@ -68,6 +70,14 @@ vec3 wlDbg = vec3( - 1.0 );
 vec2 wlUV( vec2 xz ) { return vec2( ( xz.x - wlMap.x ) * wlMap.z, ( - xz.y - wlMap.y ) * wlMap.w ); }
 bool wlInMap( vec2 uv ) { return all( greaterThan( uv, vec2( 0.002 ) ) ) && all( lessThan( uv, vec2( 0.998 ) ) ); }
 float wlH( vec2 xz ) { return texture( wlHeight, wlUV( xz ) ).r; }
+// is this spot inside a tunnel (0..1)? Marked in the ground map's fourth number, and the land lies over it
+uniform float wlTunnel; uniform vec3 wlLamp;
+float wlUnder( vec3 P ) {
+  if ( wlTunnel < 0.5 ) return 0.0;
+  vec2 uv = wlUV( P.xz ); if ( ! wlInMap( uv ) || textureLod( wlGround, uv, 0.0 ).a > 0.5 ) return 0.0;
+  return smoothstep( 1.5, 6.5, wlH( P.xz ) - P.y );
+}
+vec3 wlLampOn( vec3 N ) { return wlLamp * ( 0.62 + 0.38 * N.y ); }
 float wlIGN( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 vec2 wlDisk( int i, int n, float phi ) {
   float r = sqrt( ( float( i ) + 0.5 ) / float( n ) ), th = float( i ) * 2.399963229728653 + phi;
@@ -126,7 +136,7 @@ vec2 wlDisk( int i, int n, float phi ) {
 			float wFar = smoothstep( lastFar * 0.7, lastFar * 0.95, viewDepth );
 			if ( wFar > 0.0 && wlOn > 0.5 ) {
 				vec2 fuv = wlUV( vSunShadowWorldPosition.xz );
-				if ( wlInMap( fuv ) ) shadow = min( shadow, mix( 1.0, wlVisAt( fuv, viewDepth ).r, wFar ) );
+				if ( wlInMap( fuv ) ) shadow = min( shadow, mix( 1.0, wlVisAt( fuv, viewDepth ).r * ( 1.0 - wlUnder( vSunShadowWorldPosition.xyz ) ), wFar ) );
 			}
 			return shadow;
 		}`);
@@ -263,11 +273,13 @@ float wlSSAO( float viewZ ) {
 ${irr}
 \t\t\t#else
 \t\t\t\tiblIrradiance += wlIndirect( wlWP, wlWN, getIBLIrradiance( geometryNormal ), envMapIntensity, wlDist );
+\t\t\t\tfloat wlIn = wlUnder( wlWP ); iblIrradiance = mix( iblIrradiance, wlLampOn( wlWN ), wlIn );
 \t\t\t\tif ( wlDebug > 1.5 && wlDebug < 2.5 ) wlDbg = iblIrradiance * 0.25;
 \t\t\t\tif ( wlDebug > 2.5 && wlDebug < 3.5 ) wlDbg = texture( wlGround, wlUV( wlWP.xz ) ).rgb * 8.0;
 \t\t\t\tif ( wlDebug > 3.5 ) wlDbg = wlVisAt( wlUV( wlWP.xz ), 0.0 ).rga;
 \t\t\t#endif`).replace(rad, `\t#if ! defined( WL_OWN_ENV ) && defined( ENVMAP_TYPE_PMREM )
 \t\tiblRadiance = wlReflect( wlWP, wlWN, transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix ), iblRadiance, material.roughness, wlDist, envMapIntensity );
+		{ float wlIn2 = wlUnder( wlWP ); iblRadiance = mix( iblRadiance, wlLamp * 0.16, wlIn2 ); }
 \t#endif
 ${rad}`) + `
 #if defined( USE_ENVMAP ) && ! defined( WL_NO_SSAO ) && ! defined( USE_ALPHATEST )
@@ -353,7 +365,7 @@ void main() {
 // the light each 4 m spot throws back (radiance): land lit by the sun and the sky it sees, walls of houses (seen from
 // the street: about a third of the sun on average, the low sky), crowns of trees
 const GROUND_FRAG = MAP_GLSL + `
-uniform sampler2D wlVis; uniform sampler2D wlAlbedo;
+uniform sampler2D wlVis; uniform sampler2D wlAlbedo; uniform vec4 uTun[ 32 ]; uniform int uTuns;
 uniform vec3 uSun; uniform vec3 uSunE; uniform samplerCube wlSkyEnv; uniform float wlSkyLod; uniform float uSkyK;
 vec3 skyIrr( vec3 n ) { return 3.14159265 * textureLod( wlSkyEnv, n, wlSkyLod ).rgb * uSkyK; }
 void main() {
@@ -378,11 +390,15 @@ void main() {
     vec3 wall = 0.15 * ( uSunE * sqrt( max( 0.0, 1.0 - uSun.y * uSun.y ) ) * 0.5 * 0.67 + 0.5 * skyIrr( vec3( 0.0, 1.0, 0.0 ) ) );
     E += wall * ( 1.0 - v.a );
   }
-  gl_FragColor = vec4( a * E / 3.14159265, 1.0 );
+  float tun = 1e4; vec2 g = vec2( xz.x, - xz.y ); for ( int i = 0; i < 32; i ++ ) { if ( i >= uTuns ) break; vec2 A = uTun[ i ].xy, D = uTun[ i ].zw - A; tun = min( tun, length( g - A - D * clamp( dot( g - A, D ) / dot( D, D ), 0.0, 1.0 ) ) ); }
+  gl_FragColor = vec4( a * E / 3.14159265, tun < 14.0 ? 0.0 : 1.0 );      // (the fourth number: a tunnel runs under here)
 }`;
 
 // Uploads the world map (worldmap.js) and keeps the light maps made from it in step with the sun.
-export function createWorldLight({ renderer, light, map }) {
+// tunnels: [[[x, y], ...], ...] their middle lines, m east and north
+export function createWorldLight({ renderer, light, map, tunnels = [] }) {
+  const tun = []; for (const L of tunnels) { const m = Math.min(L.length - 1, Math.floor(32 / tunnels.length)); for (let k = 0; k < m; k++) { const a = L[Math.round(k * (L.length - 1) / m)], b = L[Math.round((k + 1) * (L.length - 1) / m)]; tun.push(new THREE.Vector4(a[0], a[1], b[0], b[1])); } }
+  const uTun = Array.from({ length: 32 }, (_, k) => tun[k] || new THREE.Vector4());
   const floatLinear = renderer.extensions.has('OES_texture_float_linear');
   const hTex = new THREE.DataTexture(map.height, map.nx, map.ny, THREE.RedFormat, THREE.FloatType);
   hTex.minFilter = hTex.magFilter = floatLinear ? THREE.LinearFilter : THREE.NearestFilter;
@@ -403,7 +419,7 @@ export function createWorldLight({ renderer, light, map }) {
     uniforms: { ...common, uSun: { value: new THREE.Vector3() }, uTrees: { value: 1 } } });
   const groundMat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: GROUND_FRAG, depthTest: false, depthWrite: false,
     uniforms: { ...common, wlVis: { value: visRT.texture }, wlAlbedo: { value: aTex }, uSun: { value: new THREE.Vector3() },
-      uSunE: { value: new THREE.Vector3() }, wlSkyEnv: { value: null }, wlSkyLod: { value: 8 }, uSkyK: { value: 1 } } });
+      uSunE: { value: new THREE.Vector3() }, wlSkyEnv: { value: null }, wlSkyLod: { value: 8 }, uSkyK: { value: 1 }, uTun: { value: uTun }, uTuns: { value: tun.length } } });
   // (these two are not scene materials: keep the shared uniforms of light.js' hook out of them)
   visMat.onBeforeCompile = groundMat.onBeforeCompile = () => {};
   visMat.customProgramCacheKey = () => 'wl-vis'; groundMat.customProgramCacheKey = () => 'wl-ground';
@@ -441,18 +457,22 @@ export function createWorldLight({ renderer, light, map }) {
   // eye adaptation, from the world maps rather than from the picture (no read-back of each frame): how walled-in the
   // camera stands (near and far sky open at its spot) opens the exposure up by up to WL.adaptEV stops, as eyes and
   // cameras do walking from open land into a street in shade
-  let visCPU = null, ev = 0;
+  let visCPU = null, ev = 0, inTunnel = false;
   function readVis() {
     visCPU = new Uint8Array(map.cnx * map.cny * 4);
     renderer.readRenderTargetPixels(visRT, 0, 0, map.cnx, map.cny, visCPU);
   }
+  function landAt(x, y) { const i = Math.floor((x - map.minX) / map.step), j = Math.floor((y - map.minY) / map.step); return i < 0 || j < 0 || i >= map.nx || j >= map.ny ? -1e4 : map.height[j * map.nx + i]; }
   function openAt(x, z) {
     const i = Math.floor((x - map.minX) / map.coarse), j = Math.floor((-z - map.minY) / map.coarse);
     if (!visCPU || i < 0 || j < 0 || i >= map.cnx || j >= map.cny) return 1;
     const k = (j * map.cnx + i) * 4;
+    if (inTunnel) return 0.35;
     return (visCPU[k + 3] / 255) * (visCPU[k + 1] / 255) * (0.5 + 0.5 * visCPU[k + 2] / 255);
   }
   function adapt(camera, dt) {
+    const near = (r, over) => tun.some((q) => { const px = camera.position.x, py = -camera.position.z, dx = q.z - q.x, dy = q.w - q.y, t = Math.max(0, Math.min(1, ((px - q.x) * dx + (py - q.y) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - q.x - dx * t, py - q.y - dy * t) < r && (!over || camera.position.y < landAt(px, py) - over); });
+    wlUniforms.wlTunnel.value = tun.length && near(1600, 0) ? 1 : 0; inTunnel = wlUniforms.wlTunnel.value > 0 && near(12, 4);
     const want = WL.adaptEV * Math.min(1, Math.max(0, (0.85 - openAt(camera.position.x, camera.position.z)) / 0.5));
     ev += (want - ev) * (1 - Math.exp(-dt / WL.adaptTime));
     renderer.toneMappingExposure = light.LOOK.exposure * Math.pow(2, ev);
@@ -461,5 +481,5 @@ export function createWorldLight({ renderer, light, map }) {
   refresh();
   readVis();
   const before = light.onTime; light.onTime = () => { if (before) before(); refresh(); readVis(); };
-  return { refresh, adapt, visRT, groundRT, map, textures: { height: hTex, crown: cTex, albedo: aTex } };
+  return { refresh, adapt, get inTunnel() { return inTunnel; }, visRT, groundRT, map, textures: { height: hTex, crown: cTex, albedo: aTex } };
 }

@@ -2,7 +2,7 @@
 // No physics lives here, and nothing that belongs to one world or one car: those are picked by world.js (worlds/) and car.js (cars/).
 import * as THREE from 'three';
 import { START, LEVEL, guard } from './level.js';      // which picture quality this computer gets: settled first, everything after it reads it
-import { S as SCENE } from './scenery.js';
+import { S as SCENE, PAINT_LITE } from './scenery.js';
 import { pack, letGo } from './slim.js';
 import './specaa.js';            // specular anti-aliasing on every standard material (Dec 21: the shimmer fix)
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -76,6 +76,9 @@ import { CELL, FAR_LIMIT, cellTrees } from './vegplace.js';
 import { buildFarWorld } from './farworld.js';
 import { loadFarLand } from './himalaya.js';
 import { planFill, loadFill, fruitTables } from './fillmesh.js';
+import { loadRoadBoards } from './netsigns.js';
+import { planSide, mouthCut, tubesOf } from './netside.js';
+import { rcBlocks } from './netmesh.js';
 import { loadPlants } from './plantkit.js';
 import { riverPath } from './trackmesh.js';
 import { createClouds, CLOUDS } from './clouds.js';
@@ -162,7 +165,7 @@ const track = makeTrack(); track.madeAhead = true;
 const BACK_KEY = 'peregrine.back', backAt = (() => { if (SHOT) return null; try { const o = JSON.parse(sessionStorage.getItem(BACK_KEY)); sessionStorage.removeItem(BACK_KEY); return o && o.world === WORLD.id && Number.isFinite(o.s) ? o : null; } catch (e) { return null; } })();
 const opensAt = SHOT ? track.points[0] : backAt ? (backAt.at && track.home ? backAt.at : track.points[Math.min(track.points.length - 1, Math.max(0, Math.round(backAt.s)))]) : track.home ? track.home.stand : track.points[0];      // (the world round this spot is loaded first)
 // layer 3: the land made in Blender (terrain/, from the Peregrine Terrain add-on); ?terrain=grey shows the old grey hills
-const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain(WORLD.files.land, { renderer, still: squares });
+const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain(WORLD.files.land, { renderer, still: squares, mouths: track.net ? mouthCut(track.net) : null });
 await breathe(); const world = squares ? { parts: [] } : buildTrackMesh(track, { land: !baked });          // (the grey hills only where they show)
 if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
@@ -173,6 +176,8 @@ if (baked) track.ground = baked.ground;
 // steps 7-9 of the whole-map plan: farms, sheds, straw stacks, a tea shop, a mill, a bridge, a chorten and a mani wall
 // past the edges (fill.js places them, fillmesh.js builds them); ?fill=off leaves them out. Planned now: no tree grows in them.
 const fillPlan = baked && params.get('fill') !== 'off' ? planFill(track) : null;
+// what stands beside the roads past the lap, and what the car hits there (netside.js, Dec 25)
+if (track.net && baked) { track.side = planSide(track, fillPlan ? fillPlan.pieces : []); track.net.blocks = track.side.blocks; }
 if (baked) loadStep('hills');
 await breathe(); const farWorld = baked && WORLD.files.far && params.get('far') !== 'old' ? buildFarWorld({ meta: baked.meta, heightAt: baked.heightAt, BASE, ...await loadFarLand(WORLD.files.far, { renderer }) }) : null;
 if (farWorld) scene.add(farWorld.group);
@@ -186,8 +191,9 @@ window.__houses = houses;
 // the water at the crossing (waterway.js): no tree or stone in the water, and the meadow round the pond kept open
 await breathe(); const way = wayOf(track);
 loadStep('trees');
+const sideHolds = track.side ? track.side.holds : null;
 const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, camera, renderer, track, baked, known: knownPlaces(), pieces: fillPlan && fillPlan.pieces, inHouse: (() => { const h = houses ? houseLookup([...houses.plan.houses, ...houses.plan.back]) : null, f = fillPlan ? fillPlan.lookup : null;
-  return (x, y) => (h && h(x, y)) || (f && f(x, y)) || way.wet(x, y, 2) || way.meadow(x, y); })() }) : null;
+  return (x, y) => (h && h(x, y)) || (f && f(x, y)) || (sideHolds && (sideHolds(x, y) || track.net.wet(x, y))) || way.wet(x, y, 2) || way.meadow(x, y); })() }) : null;
 window.__veg = veg;
 // tree trunks and big stones are solid for the car (solids.js: the same placement the trees and stones are drawn from)
 await breathe(); if (veg) { track.solids = makeSolids(veg.world, veg.seed); track.solids.ahead(opensAt.x, opensAt.y, 25); }
@@ -239,6 +245,7 @@ const fill = fillPlan ? await loadFill({ scene, renderer, plan: fillPlan, track,
 window.__fill = fill;
 // step 10: shrubs, ferns and dry branches behind the natural edges (plantkit.js); ?plants=off
 const plants = ROAD5 && baked && params.get('plants') !== 'off' ? await loadPlants({ renderer, scene, camera, track, avoid: (x, y) => (fillPlan && fillPlan.lookup(x, y)) || way.wet(x, y, 1.5), riverPts: riverPath(track).pts }) : null;
+if (track.side) loadRoadBoards(THREE, scene, track.side.boards, PAINT_LITE);      // the boards beside the roads past the lap (netsigns.js)
 // layer 7: the flowing river and the water on the road at the crossing (water.js, watermat.js); the spray from the
 // tyres is now an effect (carfx.js, particles.js); ?water=grey shows the old grey ribbon
 loadStep('river');
@@ -322,9 +329,9 @@ watchShadows(renderer); skipEmpty(renderer);
 const farShade = SHOT || params.get('steady') === 'off' ? null : steadyFarShadow({ renderer, sun: light.sun, size: LOOK.shadow.mapSize, plain: SCENE.light.kind === 'lite' });
 if (params.get('cull') !== 'off') {
   const TILE = { terrain: SCENE.land.tile, 'terrain-far': SCENE.land.farTile, 'road-layer5': SCENE.land.roadTile, 'wall-layer5': SCENE.land.roadTile, rockwall: SCENE.land.roadTile, rim: 9000 };
-  if (SCENE.light.kind !== 'full') pack(scene);
+  if (SCENE.light.kind !== 'full' && params.get('pack') !== 'off') pack(scene);      // (?pack=off: for the picture tools, whose card cannot read half numbers)
   for (const o of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (TILE[o.name] && o.isMesh && !o.userData.sets && (await breathe(), true)) for (const t of splitMesh(o, TILE[o.name])) t.frustumCulled = true;
-  if (SCENE.houses.tile) for (const o of scene.children.filter((o) => /^fill-(?!windows)/.test(o.name) && o.isMesh)) splitMesh(o, SCENE.houses.tile);
+  if (SCENE.houses.tile) for (const o of scene.children.filter((o) => /^fill-(?!windows|net)/.test(o.name) && o.isMesh)) splitMesh(o, SCENE.houses.tile);
   const posts = scene.children.find((o) => o.name === 'wall-posts'); if (posts) alongs.push(alongCopies(posts, SQUARES.reach, { scene, camera }));
 }
 // See-through sheets seen from both sides (glass, water): three.js draws the back, then the front, and looks its shader up again
@@ -344,15 +351,15 @@ if (POLISH) {
   // every tree of the map (the same cell-by-cell placement the trees are drawn from), only in cells near the track:
   // nothing grows further than vegplace.js' FAR_LIMIT from the road
   const near = new Set(), R = Math.ceil((FAR_LIMIT + CELL) / CELL);
-  for (let k = 0; k < track.points.length; k += 24) {
-    const ci = Math.floor(track.points[k].x / CELL), cj = Math.floor(track.points[k].y / CELL);
+  for (const P of [track, ...(track.net ? track.net.roads : [])].map((T) => T.points)) for (let k = 0; k < P.length; k += 24) {
+    const ci = Math.floor(P[k].x / CELL), cj = Math.floor(P[k].y / CELL);
     for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) if ((i - ci) ** 2 + (j - cj) ** 2 <= R * R) near.add(i * 4096 + j);
   }
   if (veg) for (const key of near) { const i = Math.round(key / 4096), j = key - i * 4096; trees.push(...cellTrees(veg.world, i, j, veg.seed)); }
   return buildWorldMap({ bounds: B, BASE, heightAt: baked.heightAt, road: track.points,
-    blocks: [...(houses ? blocksFromHouses(houses.plan, houses.kit, BASE) : []), ...blocksFromHome(track.home, BASE)],
+    blocks: [...(houses ? blocksFromHouses(houses.plan, houses.kit, BASE) : []), ...blocksFromHome(track.home, BASE), ...(track.side ? rcBlocks(track.side.items, BASE) : [])],
     crowns: veg ? crownsFromTrees(trees, veg.world.variants) : [], ground: veg ? veg.world.ground : null }); });
-  await breathe(); worldLight = createWorldLight({ renderer, light, map }); await breathe();
+  await breathe(); worldLight = createWorldLight({ renderer, light, map, tunnels: track.net ? tubesOf(track.net).map(({ R, a, b }) => R.points.slice(a, b + 1).map((p) => [p.x, p.y])) : [] }); await breathe();
   if (ambient) ambient.over = (x, y, z) => shadeAt(map, x, y, z - BASE);          // (no sun flare through houses and trees)
   if (QP.ssao || SCENE.light.kind === 'full') {
   ssao = createSSAO(renderer);
@@ -891,6 +898,13 @@ function drawFrame() {
 const crashWatch = createWatch();
 // what the driver does, step by step, so that it can be watched again (replay.js); `show`: watching it (below, replayshow.js)
 const tape = SHOT ? null : createTape({ car, state: trackState, watch: crashWatch, props: track.props }); let show = null; if (props && tape) props.onBack = (id) => tape.note('pot', { id });
+// the wide land ends somewhere, and its rivers are deep: past either the car is put back on the nearest road, with a word why
+const LAND_END = 24, DEEP = 0.85; let sunk = 0;
+function landGuard(dt) {
+  if (SHOT || show || !baked) return false; const B = baked.meta.bounds, w = track.net.rivers && track.net.rivers.at(car.x, car.y), out = car.x < B.minX + LAND_END || car.x > B.maxX - LAND_END || car.y < B.minY + LAND_END || car.y > B.maxY - LAND_END;
+  sunk = w && w.level - car.z > DEEP ? sunk + dt : 0; if (!out && sunk < 1.4) return false; sunk = 0;
+  postNote.text = out ? 'The land ends here: back on the road' : 'Too deep: back on the road'; postNote.t = 3; return true;
+}
 function resetHere() {
   let sTarget = null;
   if (laps.mode) {
@@ -961,7 +975,7 @@ function lapHud(dt, quiet) {
   justDone = Math.max(0, justDone - real); lapGo -= dt; if (lapResult && (lapResult.show -= real) < 0) lapResult = null;
   if (laps.running) laps.top = Math.max(laps.top, Math.abs(car.vx));
   if (paid && (paid.show -= real) < 0) paid = null;
-  const wrong = laps.running && stepWrongWay(wrongWay, trackState.loc, car, dt), again = padNow.on ? 'Menu, then A' : 'Esc, then Enter';
+  const wrong = laps.running && !trackState.loc.away && stepWrongWay(wrongWay, trackState.loc, car, dt), again = padNow.on ? 'Menu, then A' : 'Esc, then Enter';
   const words = quiet || (bench && bench.on) || laps.mode || lapResult || (justDone > 0 && lastDone === 'run') ? '' : missionWords(missions, { s: trackState.loc.s, me: car, go: lapGo, result: paid && paid.result, was: paid && paid.was, can: paid ? paid.can : '', money: wallet.rs, again });
   lapPaint(words || (quiet || (bench && bench.on) || !(laps.mode || lapResult || (justDone > 0 && lastDone === 'run'))) ? words : lapWords(laps, { go: lapGo, wrong, result: lapResult, run, again }));
 }
@@ -1076,7 +1090,7 @@ if (!SHOT && !params.get('car') && picked.car && picked.car !== CAR.id && CARS.s
 // the big map (ui/bigmap.js): a page of the menu with a picture of its own under it. One row for each time lap: its length, your best, its medals
 // It shows one list at a time (TABS): the missions of a class, or the time laps
 const mapLists = Object.fromEntries(TABS.map((t) => [t.id, t.kind === 'lap' ? runPlaces(runs, track.points, track.length) : missionPlaces(missionList, t.id, track.points, track.length)])), tabNow = () => (settings.get('maplist') === 'laps' || !missionList.length ? 'laps' : clsNow());
-const bigMap = SHOT ? null : createBigMap({ points: track.points, names: WORLD.names, land: WORLD.files.map, places: mapLists[tabNow()] });
+const bigMap = SHOT ? null : createBigMap({ points: track.points, names: WORLD.names, net: track.net, land: WORLD.files.map, places: mapLists[tabNow()] });
 // (a class that is not open yet can be looked at, on the map and in a gold box, but the one you play stays: peek)
 const showTab = () => bigMap.show(mapLists[tabNow()], tabNow() !== 'laps' && !shop.opens(tabNow()));
 function setTab(id) {
@@ -1271,7 +1285,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
 const sent = SHOT ? () => 0 : watchSending(renderer.getContext());
 // ---------- the drive's recorder (recorder.js): every freeze with its cause, and what stopped the game if it stops
 const recorder = createRecorder({ store: SHOT ? null : (() => { try { return localStorage; } catch (e) { return null; } })(),
-  where: () => ({ at: Math.round(trackState.loc ? trackState.loc.s : 0), place: placeAt(trackState.loc ? trackState.loc.s : 0, track.length), kmh: Math.round(Math.hypot(car.vx, car.vy) * 3.6), view: bench && bench.on ? 'benchmark lap' : `${cams.id}${car.spec.race ? ', easy' : ''}` }),
+  where: () => ({ at: Math.round(trackState.loc ? trackState.loc.s : 0), place: trackState.road ? trackState.road.name : placeAt(trackState.loc ? trackState.loc.s : 0, track.length), kmh: Math.round(Math.hypot(car.vx, car.vy) * 3.6), view: bench && bench.on ? 'benchmark lap' : `${cams.id}${car.spec.race ? ', easy' : ''}` }),
   info: () => ({ chip: CHIP, quality: QNAME, drawn: `${Math.round(innerWidth * screenRatio * (POST_ON ? POST.res : 1))} x ${Math.round(innerHeight * screenRatio * (POST_ON ? POST.res : 1))}`, browser: navigator.userAgent.replace(/^Mozilla\/5.0 /, ''), threads: navigator.hardwareConcurrency, memory: navigator.deviceMemory }),
   made: () => ({ shaders: renderer.info.programs.length, pictures: renderer.info.memory.textures, shapes: renderer.info.memory.geometries, size: POST.res, sent: sent() }) });
 window.__recorder = recorder;
@@ -1342,6 +1356,7 @@ function oneFrame(now) {
   keepSettings();
   acc += dt;
   if (pressedOnce.reset) { pressedOnce.reset = false; if (!heldNow()) resetHere(); }
+  if (track.net && landGuard(dt)) resetHere();
   let input = readInput();
   fxInput = input;
   if (bench && bench.drive(dt)) acc = 0;        // the benchmark lap: the car on rails, no physics
@@ -1395,7 +1410,7 @@ function drivePicture(dt, now, part) {
   postNote.t -= dt; if (hello) hello.step(dt, quiet ? 0 : Math.abs(car.vx), padNow.on);
   hud(quiet);
   lapHud(dt, quiet);
-  if (miniMap && !quiet) miniMap.draw(car, trackState.loc.s, dt, { ghost: ghostCar && ghostCar.seen ? ghostCar.at : null, finish: laps.mode && !laps.loop ? (run.from + run.len) % track.length : null, spots: spotsNow() });
+  if (miniMap && !quiet) miniMap.draw(car, trackState.loc.s, dt, { ghost: ghostCar && ghostCar.seen ? ghostCar.at : null, at: trackState.road ? trackState.at : null, finish: laps.mode && !laps.loop ? (run.from + run.len) % track.length : null, spots: spotsNow() });
   drawFrame();
 }
 // ---------- the replay (replay.js the tape, replaycam.js the cameras, replayshow.js the film and its bar): a page of the pause menu, in every mode ----------

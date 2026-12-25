@@ -15,6 +15,8 @@ import { riverPath, BASE } from './trackmesh.js';
 import { windUniforms, WIND_GLSL } from './wind.js';
 import { dressVillage, VILLAGE } from './villagewindows.js';
 import { PAINT_LITE } from './scenery.js';
+import { drawSide, rchouse, kiosk } from './netmesh.js';
+import { NET_LAMP } from './litepaint.js';
 import { farmLite } from './litepaint.js';
 
 // the array: [file, tile m]
@@ -342,7 +344,8 @@ export function fenceRun(b, pts, BASE, seed = 1) {
     }
   }
 }
-const BUILD = { farmhouse, shed, stack, teashop, mill, chorten, maniwall, goatshed, gate, stall, cottage, chautari };
+const BUILD = { farmhouse, shed, stack, teashop, mill, chorten, maniwall, goatshed, gate, stall, cottage, chautari,
+  rchouse: (b, p, down) => rchouse(b, p, down, L, openingAt), kiosk: (b, p, down) => kiosk(b, p, down, L) };      // (the roads past the lap: netmesh.js)
 
 // the suspension bridge, built straight in world space (x east, y up = height above BASE, z south)
 function bridge(b, p) {
@@ -416,7 +419,7 @@ function villageWindows(scene, blocks, houses) {
   const make = (g, name, shadow) => { const m = new THREE.Mesh(g, houses.mat); m.name = name; m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; };
   const near = blocks.map(([k, open], i) => { const m = make(openingGeometry(open, houses.L, false), `fill-windows-${k}`, true); m.userData.block = i; return m; }), all = openingGeometry(blocks.flatMap(([, open]) => open), houses.L, true), parts = [];
   let at = 0; for (const [, open] of blocks) { const n = open.reduce((a, [, p, o]) => a + dressVillage(p, o, houses.L, true).idx.length, 0); parts.push([at, at += n]); }
-  const w = made('fill.windows', () => ({ homes: blocks.map(([, open]) => open.map(([, p]) => [p.x, p.top - BASE + 2.5, -p.y])), parts, all: { a: Object.fromEntries(Object.entries(all.attributes).map(([k, a]) => [k, [a.array, a.itemSize]])), i: Uint16Array.from(all.index.array) } }));
+  const w = made('fill.windows', () => ({ homes: blocks.map(([, open]) => open.map(([, p]) => [p.x, p.top - BASE + 2.5, -p.y])), parts, all: { a: Object.fromEntries(Object.entries(all.attributes).map(([k, a]) => [k, [a.array, a.itemSize]])), i: (all.attributes.position.count > 65535 ? Uint32Array : Uint16Array).from(all.index.array) } }));
   return showWindows(scene, w, houses, null, near);
 }
 function showWindows(scene, w, houses, still, near = []) {
@@ -424,12 +427,12 @@ function showWindows(scene, w, houses, still, near = []) {
   const list = w.homes.map((homes, i) => ({ near: near[i] || null, homes: homes.map((p) => new THREE.Vector3(...p)), part: w.parts[i] }));
   if (still) scene.add(still.use('fill-windows-near', { material: houses.mat, each(m) { m.visible = false; list[m.userData.block].near = m; }, gone(m) { list[m.userData.block].near = null; } }));
   const all = new THREE.BufferGeometry(); for (const [k, [d, n]] of Object.entries(w.all.a)) all.setAttribute(k, new THREE.BufferAttribute(d, n)); all.setIndex(new THREE.BufferAttribute(w.all.i, 1)); all.computeBoundingSphere();
-  const full = all.index.array, some = new THREE.BufferGeometry(), index = new THREE.BufferAttribute(new Uint16Array(full.length), 1);
+  const full = all.index.array, some = new THREE.BufferGeometry(), index = new THREE.BufferAttribute(new full.constructor(full.length), 1);
   for (const n of Object.keys(all.attributes)) some.setAttribute(n, all.attributes[n]); some.setIndex(index); some.boundingSphere = all.boundingSphere;
   const far = make(some, 'fill-windows-far', false), mirror = make(all, 'fill-windows-mirror', false); mirror.visible = false;
   let was = null;
   const update = (camera) => {
-    let now = 0; list.forEach((b, i) => { if (!b.near) return; b.near.visible = b.homes.some((h) => h.distanceToSquared(camera.position) < VILLAGE.near * VILLAGE.near); if (b.near.visible) now |= 1 << i; });
+    let now = ''; list.forEach((b, i) => { if (!b.near) return; b.near.visible = b.homes.some((h) => h.distanceToSquared(camera.position) < VILLAGE.near * VILLAGE.near); if (b.near.visible) now += i + ' '; });
     if (now === was) return; was = now;
     let n = 0; for (const b of list) if (!b.near || !b.near.visible) { index.array.set(full.subarray(...b.part), n); n += b.part[1] - b.part[0]; }
     index.needsUpdate = true; some.setDrawRange(0, n);
@@ -443,15 +446,15 @@ function fillMaterial(tex) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     THREE.Material.prototype.onBeforeCompile.call(m, shader);
-    Object.assign(shader.uniforms, uniforms, windUniforms);
+    Object.assign(shader.uniforms, uniforms, windUniforms, NET_LAMP);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-attribute float aLayer; attribute vec3 aTint; varying vec3 vFkW; varying vec3 vFkN; flat varying float vFkL; varying vec3 vFkT;
+attribute float aLayer; attribute vec3 aTint; varying vec3 vFkW; varying vec3 vFkN; flat varying float vFkL; varying vec3 vFkT; flat varying float vFkG;
 attribute float aFree;
 ${WIND_GLSL}
 // cloth in the shared wind: hanging pieces swing up about what holds them and ripple to their free edge, roof cloths billow
 vec3 fkCloth( vec3 p, inout vec3 n ) {
-  if ( aFree == 0.0 ) return p;
+  if ( aFree == 0.0 || aFree > 50.0 ) return p;
   vec3 w = windAtW( ( modelMatrix * vec4( p, 1.0 ) ).xyz ); float t = uWindBase.w, sp = min( length( w ), 20.0 ), own = dot( p.xz, vec2( 0.37, 0.53 ) );
   if ( aFree < 0.0 ) { p.y -= aFree * ( 0.045 * sin( t * 1.7 + own ) + 0.028 * sin( t * 4.1 + p.x * 1.9 + p.z * 1.3 ) + 0.018 * max( sp - 2.0, 0.0 ) * ( 1.0 + 0.5 * sin( t * 11.0 + p.x * 2.0 ) ) ); return p; }
   float sgn = dot( n, vec3( 0.93, 0.21, 0.37 ) ) < 0.0 ? - 1.0 : 1.0; vec3 d = n * sgn;          // (both faces of the cloth move the same way)
@@ -463,12 +466,12 @@ vec3 fkCloth( vec3 p, inout vec3 n ) {
 }`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( normal ); vec3 fkAt = fkCloth( position, objectNormal );')
       .replace('#include <begin_vertex>', 'vec3 transformed = fkAt;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvFkW = (modelMatrix * vec4(position, 1.0)).xyz; vFkN = normalize(mat3(modelMatrix) * objectNormal); vFkL = aLayer; vFkT = aTint;');
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvFkW = (modelMatrix * vec4(position, 1.0)).xyz; vFkN = normalize(mat3(modelMatrix) * objectNormal); vFkL = aLayer; vFkT = aTint; vFkG = aFree > 150.0 ? 9.0 : aFree > 50.0 ? 1.0 : 0.0;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 ${PAINT_LITE ? 'uniform highp sampler2DArray fkAlb, fkNrm;' + farmLite.common : `${LIB_GLSL}uniform vec2 fkAt[${FILL_TEX.length}];`}
 uniform float fkTile[${FILL_TEX.length}];
-varying vec3 vFkW; varying vec3 vFkN; flat varying float vFkL; varying vec3 vFkT;
+varying vec3 vFkW; varying vec3 vFkN; flat varying float vFkL; varying vec3 vFkT; flat varying float vFkG; uniform float netLamp;
 float fkRough; vec3 fkWorldN;
 vec3 fkLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }`)
       .replace('#include <map_fragment>', PAINT_LITE ? farmLite.map : `
@@ -481,13 +484,16 @@ vec3 fkLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   vec3 tx = vec3(0.0, nx.y, nx.x) * sign(N.x), ty = vec3(ny.x, 0.0, ny.y) * sign(N.y), tz = vec3(nz.x, nz.y, 0.0) * sign(N.z);
   fkWorldN = normalize(N + (tx * w.x + ty * w.y + tz * w.z) * 1.2);
   vec3 alb = fkLinear(a.rgb) * vFkT * mix(1.0, ao, 0.7);
+  if (vFkG > 0.5) alb = mix(alb, vFkT * 0.42, 0.7);      // (the tunnel's lining: painted, only a little of the picture's stains)
   diffuseColor.rgb *= clamp(alb, 0.0, 0.9);
   fkRough = clamp(a.a, 0.3, 1.0);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fkRough;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  normal = normalize((viewMatrix * vec4(fkWorldN, 0.0)).xyz);`);
+  normal = normalize((viewMatrix * vec4(fkWorldN, 0.0)).xyz);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  totalEmissiveRadiance += diffuseColor.rgb * vFkG * netLamp * vec3(1.0, 0.93, 0.80);      // (the tunnel's lamps: its brightness is painted in, netmesh.js)`);
   };
-  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-fill-lite' : 'peregrine-fill-2');
+  m.customProgramCacheKey = () => (PAINT_LITE ? 'peregrine-fill-lite-2' : 'peregrine-fill-3');
   return m;
 }
 
@@ -508,6 +514,7 @@ export function planFill(track) {
 }
 
 // builds the pieces into the scene in blocks of ~250 m, each its own mesh (culled by view as usual)
+const NEAR_ONLY = new Set(['blocks', 'cutwall', 'rail', 'pole', 'kmstone', 'post', 'tube']);
 export async function loadFill({ scene, renderer, plan, track = null, roadPlan = null, houses = null, still = null }) {
   if (!plan) return null;
   // the wooden fences (Dec 21): every stretch the road plan marks 'fence' (the city's ends where the houses thin out,
@@ -532,15 +539,19 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
   }
   const pairs = FILL_TEX.map((f) => [`./${f[0]}_albedo.webp`, `./${f[0]}_normal.webp`, f[1]]), tex = !PAINT_LITE ? { lib: library(renderer), at: library(renderer).take(pairs, { fine: false }) } : await packedArrays(FILL_TEX.map((f) => `./${f[0]}_albedo.webp`), FILL_TEX.map((f) => `./${f[0]}_normal.webp`), 2048, renderer, 'farms and set pieces', true, { hao: !PAINT_LITE });   // (Dec 22: at 1024: never nearer than the fence they stand behind, where that is still finer than the screen; 150 MB less on the card)
   const mat = fillMaterial(tex), blocks = new Map(), meshes = [], windows = [];
+  // rails, poles, wires and stones: thinner than a pixel past `near` metres, so they are left out there
+  const small = new Set(), updateWith = (v) => (camera) => { const c = camera.position; for (const m of small) { const B = m.geometry.boundingSphere, r = m.userData.near + B.radius; m.visible = (B.center.x - c.x) ** 2 + (B.center.z - c.z) ** 2 < r * r; } if (v) v.update(camera); };
   if (still) {      // (built ahead, in the world's squares: engine/squares.js)
-    scene.add(still.use('fill', { material: mat })); const w = made('fill.windows'), village = w && houses ? showWindows(scene, w, houses, still) : null;
-    return { meshes, village, update: village ? village.update : () => {}, pieces: plan.pieces };
+    scene.add(still.use('fill', { material: mat, each(m) { if (m.userData.near) small.add(m); }, gone(m) { small.delete(m); } })); const w = made('fill.windows'), village = w && houses ? showWindows(scene, w, houses, still) : null;
+    return { meshes, village, update: updateWith(village), pieces: plan.pieces };
   }
   for (const p of plan.pieces) { const k = `${Math.floor(p.x / 250)},${Math.floor(p.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(p); }
   fences.forEach((run, fi) => { const p0 = run[Math.floor(run.length / 2)], k = `${Math.floor(p0.x / 250)},${Math.floor(p0.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push({ kind: 'fencerun', run, seed: fi + 1 }); });
+  // what stands beside the roads past the lap (netside.js), a square of the world at a time: what is seen from far, and what is not
+  if (track && track.side) for (const p of track.side.items) { const k = `net-${NEAR_ONLY.has(p.kind) ? 'small-' : ''}${Math.floor(p.x / 256)},${Math.floor(p.y / 256)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(p); }
   for (const [k, list] of blocks) {
     const b = new Builder(), open = [], sink = houses ? (...a) => open.push(a) : null;
-    for (const p of list) { if (p.kind === 'fencerun') fenceRun(b, p.run, BASE, p.seed); else buildPiece(b, p, sink); }
+    for (const p of list) { if (p.kind === 'fencerun') fenceRun(b, p.run, BASE, p.seed); else if (p.R || !BUILD[p.kind] && p.kind !== 'bridge') drawSide(b, p, L); else buildPiece(b, p, sink); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3));
@@ -549,11 +560,11 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
     g.setAttribute('aFree', new THREE.Float32BufferAttribute(b.free, 1));
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, mat); mesh.name = `fill-${k}`; mesh.castShadow = true; mesh.receiveShadow = true;
-    mesh.userData.solid = true;
+    mesh.userData.solid = true; if (k.startsWith('net-small')) { mesh.userData.near = 900; small.add(mesh); }
     scene.add(mesh); meshes.push(mesh);
     if (open.length) windows.push([k, open]);
   }
   const village = windows.length ? villageWindows(scene, windows, houses) : null;
-  return { meshes, village, update: village ? village.update : () => {}, pieces: plan.pieces };
+  return { meshes, village, update: updateWith(village), pieces: plan.pieces };
 }
 export { Builder };

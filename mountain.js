@@ -17,6 +17,7 @@ export function mountainRocks(track, rocks, height) {
   const put = (x, y, H, wide, sink = 0.22) => {
     const [name, r] = boulders[Math.floor(rnd(0, boulders.length - 1e-9))];
     const sz = H / (r.size[2] * (1 - sink)), sx = wide / r.size[0];
+    if (track.net && track.net.roadGap(x, y) < wide * 0.6 + 3) return;      // (never on or beside another road)
     out.push({ model: name, x, y, z: height(x, y) - sink * r.size[2] * sz, yaw: rnd(0, Math.PI * 2), sx, sy: sx * rnd(0.8, 1.2), sz });
   };
   const wallSide = (q) => (q.edgeL === 'rock' ? 1 : q.edgeR === 'rock' ? -1 : 0);

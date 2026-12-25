@@ -1,5 +1,6 @@
 // Layer 4 checks (trees): placement rules, same trees every time, nothing on or by the road, density not a jungle.
 // Reads the terrain bake and the tree list; skips if either is missing.
+import { unpackLand } from '../landgrid.js';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { makeTrack } from '../track.js';
@@ -16,7 +17,7 @@ const meta = JSON.parse(fs.readFileSync(root + 'terrain/terrain.json'));
 const man = JSON.parse(fs.readFileSync(root + 'vegetation/trees.json'));
 const [pa, pb] = await Promise.all(meta.splat.files.map(async (f) => (await readPNG(fs.readFileSync(root + 'terrain/' + f), async (b) => zlib.inflateSync(b))).px));
 const f32 = (f) => new Float32Array(fs.readFileSync(root + 'terrain/' + f).buffer.slice(0));
-const near = f32(meta.near.file), far = f32(meta.far.file);
+const near = f32(meta.near.file), far = meta.far.low === undefined ? f32(meta.far.file) : unpackLand(new Uint8Array(zlib.inflateSync(fs.readFileSync(root + 'terrain/' + meta.far.file))), meta.far.low).H;
 const bil = (G, H, x, y) => {
   const fx = Math.max(0, Math.min(G.nx - 1.001, (x - G.minX) / G.step)), fy = Math.max(0, Math.min(G.ny - 1.001, (y - G.minY) / G.step));
   const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * G.nx + i;
@@ -76,8 +77,9 @@ check('same trees every lap', a === b);
 
 // not a jungle: trees per hectare by part of the lap, counted in the band 15-150 m from the road
 const perHa = {};
+const box = [Math.min(...track.points.map((p) => p.x)) - 160, Math.max(...track.points.map((p) => p.x)) + 160, Math.min(...track.points.map((p) => p.y)) - 160, Math.max(...track.points.map((p) => p.y)) + 160];      // (the same box as the area below)
 for (const sec of ['mountain', 'river', 'city']) {
-  const ts = all.filter((t) => { const r = world.road(t.x, t.y); return !t.under && r.section === sec && r.edge > 15 && r.edge < 150; });   // (trees: the jungle's undergrowth, Dec 21, is counted below)
+  const ts = all.filter((t) => { if (!(t.x > box[0] && t.x < box[1] && t.y > box[2] && t.y < box[3])) return false; const r = world.road(t.x, t.y); return !t.under && r.section === sec && r.edge > 15 && r.edge < 150; });   // (trees: the jungle's undergrowth, Dec 21, is counted below)
   perHa[sec] = ts.length;
 }
 // band area by sampling

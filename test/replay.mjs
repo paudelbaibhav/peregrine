@@ -32,7 +32,7 @@ export function drive(seconds, script = () => null, { s0 = 0, fast = 1 } = {}) {
   }
   return { car, state, watch, tape, all, said };
 }
-const strip = (o) => { const c = copy(o, 'spec'); if (c.car) delete c.car.spec; return JSON.stringify(c, (k, v) => (ArrayBuffer.isView(v) ? [...v].join('') : v)); };
+const strip = (o) => { const c = copy(o, 'spec'); if (c.car) delete c.car.spec; return JSON.stringify(c, (k, v) => (v && v.isRoad ? v.name : ArrayBuffer.isView(v) ? [...v].join('') : v)); };
 export const worldOf = (d) => ({ step(input, held) { if (held) revHeld(d.car, spec, input.throttle, DT); else { trackStep(track, d.car, input, DT, d.state); stepWatch(d.watch, d.car, d.state, DT); } }, event(e) { if (e.kind === 'pot') track.props.restore(e.id); }, damage() {}, away: (s) => Math.hypot(s.car.x - d.car.x, s.car.y - d.car.y) + Math.abs(s.car.rpm - d.car.rpm) + Math.abs((s.car.yaw - d.car.yaw)) });
 
 const T0 = performance.now();
@@ -49,7 +49,7 @@ const T0 = performance.now();
   // a timed lap: from its go to its end, the last one if there were two
   const toy = createTape({ car: { x: 0, y: 0, vx: 0, vy: 0, yaw: 0 }, state: { s: 0 }, watch: {} }), idle = { throttle: 0, brake: 0, steer: 0 }; for (let k = 0; k < 6000; k++) { toy.step(idle); if (k === 500 || k === 3500) toy.note('go'); if (k === 2500 || k === 5000) toy.note('lap', { time: k, best: true }); } const lap = toy.offers()[0];
   const c = crashes[0], w = d.tape.offers(), o = w.find((x) => x.id === 'crash'); check(575, 'it offers the last lap, the last crash with what led to it, and the whole drive', lap.id === 'lap' && lap.time === 5000 && lap.from === 3501 - 360 && lap.to === 5001 + 600 && o && o.at === crashes.at(-1).n && o.from <= o.at - 240 * 3 && o.to > o.at && w.at(-1).id === 'drive' && !w.some((x) => x.id === 'lap') && c.v > TAPE.hard, w.map((x) => `${x.id} ${((x.to - x.from) / 240).toFixed(0)} s`).join(', '));
-  let bytes = 0; for (const s of d.tape.segs) bytes += s.R.length * 8 + s.path.length * 8 + JSON.stringify(s.snap, (k, v) => (ArrayBuffer.isView(v) ? '' : v)).length; check(576, 'the tape is small, and recording costs next to nothing', bytes / 64 * 480 < 12e6, `${(bytes / 64 * 480 / 1e6).toFixed(1)} MB for eight minutes`);
+  let bytes = 0; for (const s of d.tape.segs) bytes += s.R.length * 8 + s.path.length * 8 + JSON.stringify(s.snap, (k, v) => (ArrayBuffer.isView(v) || (v && v.isRoad) ? '' : v)).length; check(576, 'the tape is small, and recording costs next to nothing', bytes / 64 * 480 < 12e6, `${(bytes / 64 * 480 / 1e6).toFixed(1)} MB for eight minutes`);
 }
 export { track, bad, check };
 process.exitCode = bad ? 1 : 0;

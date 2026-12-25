@@ -13,11 +13,11 @@ import { choose, dress, readLook, look, shopOf, setTrades, ROOMS, SHOPS, FLAG } 
 let fails = 0; const check = (n, ok, d) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}: ${d}`); };
 const root = new URL('../', import.meta.url).pathname, kit = JSON.parse(fs.readFileSync(root + 'houses/houses.json')), lay = JSON.parse(fs.readFileSync(root + 'houses/tex/layers.json')), L = [...lay.layers, 'black', 'gold'];
 const track = makeTrack(), plan = housePlan(track, kit), of = Object.fromEntries([...kit.variants, ...kit.temples].map((v) => [v.id, v]));
-const at = crypto.createHash('md5').update(JSON.stringify([plan.houses, plan.back, plan.temples])).digest('hex');
+const was = housePlan(makeTrack({ noNet: true }), kit), at = crypto.createHash('md5').update(JSON.stringify([was.houses, was.back, was.temples])).digest('hex'), spots = new Set(was.houses.map((h) => JSON.stringify([h.id, h.x, h.y, h.wall, h.depth]))), moved = plan.houses.filter((h) => !spots.has(JSON.stringify([h.id, h.x, h.y, h.wall, h.depth]))).length;
 setTrades(plan.houses); const all = [...plan.houses, ...plan.back];
 
 // 380. the houses stand where they stood before their windows were done (in Node and Chrome; houses.js' shuffle can differ in other browsers)
-check('380. The houses did not move', at === '07744444ddc30698add610ce1090acd4', `${plan.houses.length} street houses, ${plan.back.length} behind and ${plan.temples.length} temples, same spots, sizes and walls as on Dec 22`);
+check('380. The houses did not move', at === '07744444ddc30698add610ce1090acd4' && moved === 0 && was.houses.length - plan.houses.length < 16, `${plan.houses.length} street houses (${was.houses.length - plan.houses.length} fewer, where the new roads leave the city), ${plan.back.length} behind and ${plan.temples.length} temples, same spots, sizes and walls as on Dec 22`);
 
 // 381. nothing black is left: every window, door and shop bay of the kit is an opening, and every opening is drawn, near and far
 {

@@ -80,6 +80,7 @@ map: `
   diffuseColor.rgb *= alb; pgRough = clamp( rough * mix( 1.0, 0.6, sb.g ), 0.3, 1.0 ); pgN = normalize( pgUpN + ( nt.x * s + nt.y * u ) * pgLook.x * 0.9 );` });
 
 // ---------------------------------------------------------------- the road (roadmat.js): two sets for each surface instead of three to five
+export const NET_LAMP = { netLamp: { value: 0.75 } };      // how bright the tunnel's lamps are (the picture's own light units)
 // the roads past the lap, from photos of the new Mugling to Pokhara highway and the Prithvi highway (Dec 25): the highway's asphalt is new and dark, its lanes broken white lines, a white line at
 // the outer edge, a yellow one beside the strip in the middle; that strip is short dry grass between kerbs painted in yellow and black blocks half a metre long; a pale concrete drain runs along the outside.
 // A main road is older and greyer: one broken white line, and dust from both sides over its edges
@@ -104,7 +105,7 @@ export const NET_PAINT = `if (kindR > 0.5) {
     }
     if (hwy > 0.5 && ad < 0.76 && markR > 0.02) {
       float block = step(0.5, fract(s)), far_ = smoothstep(0.35, 1.2, pw_);
-      vec3 kerbC = mix(mix(vec3(0.60, 0.36, 0.03), vec3(0.025), block), vec3(0.31, 0.19, 0.03), far_) * (0.75 + 0.35 * bump), strip = mix(vec3(0.085, 0.10, 0.032), vec3(0.20, 0.17, 0.075), pgNoise(vec2(d * 2.0, s * 0.6))) * (0.65 + 0.7 * bump);
+      vec3 kerbC = mix(mix(vec3(0.60, 0.36, 0.03), vec3(0.025), block), vec3(0.31, 0.19, 0.03), far_) * (0.75 + 0.35 * bump), strip = mix(vec3(0.085, 0.10, 0.032), vec3(0.20, 0.17, 0.075), pgNoise(vec2(d * 2.0, s * 0.6))) * (0.65 + 0.7 * bump); if (vRdRoad.y < 100.0) strip = vec3(0.27, 0.262, 0.245) * (0.8 + 0.3 * bump) * (1.0 - 0.5 * pgBand(fract(s / 3.0), 0.0, 0.01));      // (concrete in the tunnel and on the bridges)
       float kb = smoothstep(0.50, 0.53, ad); alb = mix(strip, kerbC, kb); rough = mix(0.97, 0.7, kb); nt.xy *= 0.6; paint = 0.0;
     }
   }`;

@@ -51,7 +51,7 @@ export function placeKit(track, rocks, height, water = null) {
       let rel = track.river ? i - track.river.i : 1e9; if (rel > n / 2) rel -= n; if (rel < -n / 2) rel += n;
       const kind = Math.abs(rel) <= FORD_OPEN.half + 1 ? 'riverbank' : side > 0 ? q.edgeL : q.edgeR, K = KIT[kind];
       if (kind === 'forest' && SETPIECES.some((sp) => sp.noStones && q.s >= sp.from && q.s < sp.to)) continue;   // (Dec 21: the jungle's trees are its edge, no stones)
-      if (!K) { left = 0; continue; }
+      if (!K || (side > 0 ? q.openL : q.openR)) { left = 0; continue; }      // (openL, openR: another road leaves here, net.js)
       const a = B[i], b = B[(i + 1) % n], seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (seg < 1e-6) continue;
       const tx = (b[0] - a[0]) / seg, ty = (b[1] - a[1]) / seg;

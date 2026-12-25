@@ -6,6 +6,7 @@
 // is in the way, put the camera just in front of it, toward the car. When the way is clear again, ease it back
 // out (quick to come in, slow to go out, so it never pops through a wall and never jumps back).
 import { locate, groundAt, wallOf, wallHOf } from './track.js';
+import { TUNNEL } from './net.js';
 
 // Anything else solid (the houses layer can add its boxes here): blocker(x, y, z) -> true if that point is inside it.
 export const cameraBlockers = [];
@@ -13,11 +14,17 @@ export function addCameraBlocker(fn) { cameraBlockers.push(fn); }
 
 export const CAM = { step: 0.25, margin: 0.4, wallTop: 0.3, aboveGround: 0.4, inRate: 20, outRate: 2.5 };
 
+// the ground a camera stands over at a spot: the land, but in a tunnel its road (the hill is overhead there). loc: the spot on its road (locate)
+const inTube = (loc) => !!(loc.road && !loc.off && loc.road.points[loc.a] && loc.road.points[loc.a].tunnel);
+export const landUnder = (track, heightAt, x, y, loc) => (inTube(loc) ? groundAt(track, loc).height : heightAt ? heightAt(x, y) : -Infinity);
 // Is this point inside something solid? hint: a track point index near it (speeds up the search).
 export function solidAt(track, heightAt, x, y, z, hint) {
+  const loc = locate(track, x, y, hint), g = groundAt(track, loc);
+  if (inTube(loc)) {                                                             // in a tunnel: its floor, its walls and its vault
+    const h = z - g.height, a = Math.abs(loc.d), r = TUNNEL.wall, v = Math.max(0, h - TUNNEL.side) / (TUNNEL.rise - TUNNEL.side + 0.01);
+    return h < CAM.aboveGround || h > TUNNEL.rise - 0.45 || a > r * Math.sqrt(Math.max(0, 1 - v * v)) - 0.45;
+  }
   if (heightAt && z < heightAt(x, y) + CAM.aboveGround) return true;           // in the hillside or the ground
-  const loc = locate(track, x, y, hint);
-  const g = groundAt(track, loc);
   const sd = Math.sign(loc.d) || 1;
   if (Math.abs(loc.d) >= wallOf(g, sd) - 0.05 && z < g.height + wallHOf(g, sd) + CAM.wallTop) return true;   // in or behind a wall below its top
   for (const b of cameraBlockers) if (b(x, y, z)) return true;

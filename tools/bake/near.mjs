@@ -38,11 +38,12 @@ export function nearMaker({ ROOT, S, meta, HOUSE, FILL, EDGE, pieces }) {
   HOW['terrain-far'] = HOW.terrain;
   for (const p of pieces || []) mark(p.x, p.y, [edge[2], edge[3]]);
   return {
-    add(kind, a, index) {
+    // only(x, y): spots that count
+    add(kind, a, index, only = null) {
       const how = HOW[kind]; if (!how) return; const P = a.position, at = (k, c) => P.d[3 * k + c], m = index ? index.length : P.d.length / 3; if (P.n) throw new Error('squeezed corners: say how to read them');
       for (let t = 0; t < m; t += 3) { const [i, j, k] = index ? [index[t], index[t + 1], index[t + 2]] : [t, t + 1, t + 2], x0 = at(i, 0), y0 = -at(i, 2), x1 = at(j, 0), y1 = -at(j, 2), x2 = at(k, 0), y2 = -at(k, 2);
-        const far = Math.max(Math.hypot(x1 - x0, y1 - y0), Math.hypot(x2 - x0, y2 - y0), Math.hypot(x2 - x1, y2 - y1)), n = Math.min(60, Math.ceil(far / 1.4)), land = /^terrain/.test(kind); let ids = land ? null : new Set([...how(a, i), ...how(a, j), ...how(a, k)]); if (ids && !ids.size) continue;
-        for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { const p = n ? u / n : 0, q = n ? v / n : 0, x = x0 + (x1 - x0) * p + (x2 - x0) * q, y = y0 + (y1 - y0) * p + (y2 - y0) * q; mark(x, y, land ? how(a, p + q < 0.5 ? i : p > q ? j : k, x, y) : ids); } }
+        const far = Math.max(Math.hypot(x1 - x0, y1 - y0), Math.hypot(x2 - x0, y2 - y0), Math.hypot(x2 - x1, y2 - y1)), n = Math.min(only ? 200 : 60, Math.ceil(far / 1.4)), land = /^terrain/.test(kind); let ids = land ? null : new Set([...how(a, i), ...how(a, j), ...how(a, k)]); if (ids && !ids.size) continue;
+        for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { const p = n ? u / n : 0, q = n ? v / n : 0, x = x0 + (x1 - x0) * p + (x2 - x0) * q, y = y0 + (y1 - y0) * p + (y2 - y0) * q; if (only && !only(x, y)) continue; mark(x, y, land ? how(a, p + q < 0.5 ? i : p > q ? j : k, x, y) : ids); } }
     },
     of: (key) => { const c = cells.get(key); return c ? pack(names, S, c) : null; }, names,
   };

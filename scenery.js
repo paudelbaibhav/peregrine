@@ -45,7 +45,7 @@ export const LITE = over(FULL, {
   stones: { near: 14, far: 150, pebbles: 0, room: [200, 1400, 1] },
   grass: [{ n: 104, step: 0.62, boost: 1.55, from: 0, to: 32, blocks: 4 }],
   plants: { near: 0, far: 60 }, kit: { near: 26, far: 260 },
-  land: { coarse: 4, tile: 220, farTile: 1200, roadTile: 300, rockwall: 2 }, far: { rim: 3, snow: 'small/far/hima.bin' }, houses: { far: 55, block: 120, tile: 70 },
+  land: { coarse: 4, tile: 256, farTile: 1200, roadTile: 420, rockwall: 2 }, far: { rim: 3, snow: 'small/far/hima.bin' }, houses: { far: 55, block: 120, tile: 70 },
   props: { shadow: false, near: 0.6 }, clouds: { steps: 0.5, paint: 12 }, car: { shadow: 'body' }, ambient: false,
 });
 const SETS = { lite: LITE, low: LOW };

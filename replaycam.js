@@ -5,7 +5,7 @@
 // street, a rock corner), the picture rides along with the car for a few seconds. A crash gets its camera first, and the rest of the film is cut round it.
 // Same tape, same film: jumping about in time never changes which camera you get. Axes as in cameras.js: x east, y north, z up.
 import { wallOf, locate, groundAt } from './track.js';
-import { solidAt } from './camera.js';
+import { landUnder, solidAt } from './camera.js';
 
 export const FILM = {
   long: [2.4, 6.5],         // s a roadside shot lasts, at the least and at the most
@@ -35,9 +35,12 @@ export function createCrew({ track, heightAt = null }) {
     return true;
   }
   // a camera beside the road, `u` m along the lap from s: on that side, that high. null: no room there
-  function spot(s, side, up) {
-    const i = idx(((s % L) + L) % L), p = P[i], room = wallOf(p, side) - FILM.wall, d = side * Math.min(room, p.width / 2 + FILM.off); if (room < p.width / 2 - 1.5) return null;
-    const x = p.x - Math.sin(p.heading) * d, y = p.y + Math.cos(p.heading) * d, l = locate(track, x, y, i), g = groundAt(track, l), z = Math.max(g.height, heightAt ? heightAt(x, y) : g.height) + up;
+  // w: a point of the car's way, u: metres on from it (on whatever road the car was there)
+  function spot(w, u, side, up) {
+    const R = w.at && w.at.road, s = w.s + u; let i, p, half, room;
+    if (R) { const n = R.points.length, a = Math.round(w.at.a + u); if (!R.closed && (a < 1 || a > n - 2)) return null; const k = ((a % n) + n) % n; p = R.points[k]; i = R.base + k; half = p.half; room = p.tunnel ? half - 1 : p.deck ? half : half + FILM.off; } else { i = idx(((s % L) + L) % L); p = P[i]; half = p.width / 2; room = wallOf(p, side) - FILM.wall; }
+    const d = side * Math.min(room, half + FILM.off); if (room < half - 1.5) return null;
+    const x = p.x - Math.sin(p.heading) * d, y = p.y + Math.cos(p.heading) * d, l = locate(track, x, y, i), g = groundAt(track, l), z = Math.max(g.height, heightAt ? landUnder(track, heightAt, x, y, l) : g.height) + up;
     if (solidAt(track, heightAt, x, y, z, i) || (track.solids && track.solids(x, y, 0.9).length)) return null;
     if (track.props && track.props.tops) for (const o of track.props.tops(x, y)) if (Math.hypot(o.x - x, o.y - y) < o.r + 0.8 && z < o.top + 0.4) return null;
     for (const o of track.posts || []) if (Math.abs(o.x - x) < 0.6 && Math.abs(o.y - y) < 0.6) return null;
@@ -48,13 +51,13 @@ export function createCrew({ track, heightAt = null }) {
 
   // the film of one stretch without a jump: W the way (replay.js way()), C the crashes in it. A generator: it does a little, then lets the game draw
   function* stretch(W, C, end) {
-    const out = [], fixed = [], sec = (k) => Math.round(k * S / 24), K = W.length - 1; if (K < 1) return out; let last = null, ride = 0;
+    const out = [], fixed = [], sec = (k) => Math.round(k * S / 24), K = W.length - 1; if (K < 1) return out; if (track.net) { let h = -1; for (const w of W) { w.at = locate(track, w.x, w.y, h); h = w.at.i; } } let last = null, ride = 0;
     // the crashes first
     for (const c of C) {
       const at = clamp(Math.round((c.n - W[0].n) / 24), 0, K), a = Math.max(fixed.length ? fixed[fixed.length - 1].kb : 0, at - sec(FILM.crash[0])), b = Math.min(K, Math.round((c.last - W[0].n) / 24) + sec(FILM.crash[1])); if (b - a < sec(1)) continue;
       let best = null, bs = -Infinity;
       for (const u of FILM.spots) for (const side of [1, -1]) for (const up of [0.9, 1.7, 3.2]) {
-        const q = spot(W[at].s + u, side, up); yield; if (!q || near(q, W, a, b) < FILM.clear + 0.6) continue; let ok = 0, n = 0, miss = 0;
+        const q = spot(W[at], u, side, up); yield; if (!q || near(q, W, a, b) < FILM.clear + 0.6) continue; let ok = 0, n = 0, miss = 0;
         for (let k = a; k <= b; k += 4) { n++; const w = W[k], imp = Math.abs(k - at) <= 6 ? 3 : 1; if (Math.hypot(w.x - q.x, w.y - q.y) < 70 && sees(q, car(w), q.i)) ok += imp; else { miss += imp; if (miss > 5) break; } n += imp - 1; yield; }
         const d = Math.hypot(W[at].x - q.x, W[at].y - q.y), front = Math.cos(Math.atan2(q.y - W[at].y, q.x - W[at].x) - W[Math.max(0, at - 3)].yaw), v = miss > 5 ? -1 : ok / n * 6 - Math.abs(d - 10) * 0.08 + front * 0.6 + (up === 1.7 ? 0.2 : 0);
         if (v > bs) { bs = v; best = q; }
@@ -68,10 +71,10 @@ export function createCrew({ track, heightAt = null }) {
       const F = fixed[f]; if (F && k >= F.ka) { put(k, F.kb, F); k = F.kb; last = F; f++; continue; }
       const until = F ? F.ka : K, left = until - k; let best = null, bs = -Infinity;
       if (left >= sec(1.2)) {
-        const stands = W[k].v < FILM.stand && W[Math.min(K, k + 20)].v < FILM.stand, tries = stands ? FILM.still.map((u) => W[k].s + u) : FILM.come.map((t) => W[Math.min(K, k + sec(t))].s);
-        for (const s of tries) for (const side of [1, -1]) for (const up of FILM.up) {
+        const stands = W[k].v < FILM.stand && W[Math.min(K, k + 20)].v < FILM.stand, tries = stands ? FILM.still.map((u) => [W[k], u]) : FILM.come.map((t) => [W[Math.min(K, k + sec(t))], 0]);
+        for (const [w0, u] of tries) for (const side of [1, -1]) for (const up of FILM.up) {
           if (last && last.kind === 'road' && last.up === up && last.side === side) continue;                        // (never the same picture twice running)
-          const q = spot(s, side, up); yield; if (!q) continue; const most = Math.min(until, k + sec(stands ? 9 : FILM.long[1])); let e = k, min = Infinity, far = 0;
+          const q = spot(w0, u, side, up); yield; if (!q) continue; const most = Math.min(until, k + sec(stands ? 9 : FILM.long[1])); let e = k, min = Infinity, far = 0;
           for (let j = k; j <= most; j += sec(FILM.beat)) { const w = W[j], d = Math.hypot(w.x - q.x, w.y - q.y); if (d > FILM.see || (j > k + 5 && d > 55 && d > far) || d < FILM.clear || !sees(q, car(w), q.i)) break; far = d; min = Math.min(min, d); e = j; yield; }
           if (e >= most - 4) e = most; if (near(q, W, k, e) < FILM.clear) continue;
           const v = (e - k) / 10 + (min < 12 ? 1.2 : 0) + (last && last.side !== side ? 0.4 : 0) + (last && last.up !== up ? 0.5 : 0); if (e - k >= Math.min(left, sec(FILM.long[0])) && v > bs) { bs = v; best = { ...q, kind: 'road', ke: e }; }

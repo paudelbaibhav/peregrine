@@ -29,7 +29,7 @@ const fbm = (x, y, z) => 0.5 * n3(x, y, z) + 0.28 * n3(x * 2.03 + 11, y * 2.03, 
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // which points' wall is drawn here (instead of road.js' swept profile): rock on the mountain road
-export const isRockWall = (q, side) => q.section === 'mountain' && q.s >= MOUNTAIN.from && q.s < MOUNTAIN.to && (side > 0 ? q.edgeL : q.edgeR) === 'rock';
+export const isRockWall = (q, side) => q.section === 'mountain' && q.s >= MOUNTAIN.from && q.s < MOUNTAIN.to && (side > 0 ? q.edgeL : q.edgeR) === 'rock' && !(side > 0 ? q.openL : q.openR);
 
 // how far the rock surface stands behind the wall line at a world point on the face (m, >= 0), up = m above the foot
 function recess(x, y, z, up, h) {

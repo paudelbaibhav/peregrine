@@ -5,6 +5,7 @@
 //   KINDS: what sort of thing a place is. The map shows one list at a time, so that it never gets crowded: a class of missions, or the time laps (TABS; left and right, or a click).
 // Plain maths first (test/bigmap.mjs), then the canvas.
 import { esc, rowsHtml } from './menu.js';
+import { netPaths } from '../minimap.js';
 import { MEDALS, fmtTarget } from '../runs.js';
 import { fmtLap } from '../laps.js';
 export const KINDS = [{ id: 'mission', title: 'Missions' }, { id: 'lap', title: 'Time laps' }];
@@ -46,11 +47,12 @@ ${others.length ? rowsHtml(others.map(([x]) => x), others.findIndex(([, i]) => i
 }
 
 // ---------- the picture. points: the road; names: [[words, metres round the lap, metres to the left of the road]]; land: the address of map.webp and map.json without its ending, or null
-export function createBigMap({ points, start = 0, places = [], names = [], land = null }) {
+export function createBigMap({ points, start = 0, places = [], names = [], land = null, net = null }) {
   const canvas = document.createElement('canvas'); canvas.id = 'bigmap'; canvas.style.display = 'none'; document.body.appendChild(canvas); const ctx = canvas.getContext('2d');
-  let ways = []; const box = boxOf(points), n = points.length, road = new Path2D(); for (let i = 0; i < n; i += 3) (i ? road.lineTo(points[i].x, points[i].y) : road.moveTo(points[i].x, points[i].y)); road.closePath();
+  let ways = []; const box = boxOf(net ? [...points, ...net.roads.flatMap((R) => R.points)] : points), others = netPaths(net, 3), n = points.length, road = new Path2D(); for (let i = 0; i < n; i += 3) (i ? road.lineTo(points[i].x, points[i].y) : road.moveTo(points[i].x, points[i].y)); road.closePath();
   const wayOf = (p) => { if (!p.line) return null; const w = new Path2D(); p.line.forEach((q, i) => (i ? w.lineTo(q.x, q.y) : w.moveTo(q.x, q.y))); return w; }; ways = places.map(wayOf);
   const labels = names.map(([text, s, left]) => { const p = points[Math.round(s) % n]; return { text, x: p.x - Math.sin(p.heading) * left, y: p.y + Math.cos(p.heading) * left }; }), wide = points.reduce((t, p) => t + p.width, 0) / n;
+  if (net) for (const l of net.names || []) labels.push(l);
   let W = 0, H = 0, dpr = 1, on = false, moved = true, view = null, want = null, dim = false, least = 1, car = { x: 0, y: 0, yaw: 0 }, pick = 0, picture = null, meta = null;
   async function fetchLand() { if (!land || picture || meta) return; meta = {}; try { meta = await (await fetch(land + '.json')).json(); const im = new Image(); im.onload = () => { picture = im; moved = true; }; im.src = land + '.webp'; } catch (e) { console.warn('no picture of the land', e); } }
   function size() { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); const f = fitView(box, W, H); least = f.k; moved = true; return f; }
@@ -69,6 +71,7 @@ export function createBigMap({ points, start = 0, places = [], names = [], land 
     if (picture && meta.w) { const a = at(meta.minX, meta.minY + meta.h); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(picture, a.x, a.y, meta.w * k, meta.h * k); ctx.fillStyle = 'rgba(20,26,28,.16)'; ctx.fillRect(0, 0, W, H); }
     // the road, then the way of the place that is picked, in metres
     const o = at(0, 0); ctx.save(); ctx.transform(k, 0, 0, -k, o.x, o.y); ctx.lineJoin = ctx.lineCap = 'round'; const line = (path, w, c) => { ctx.lineWidth = w / k; ctx.strokeStyle = c; ctx.stroke(path); }, w = Math.max(5, wide * k);
+    const wideOf = (q) => Math.max(q.big ? 7 : 4.5, q.wide * k); for (const q of others) line(q.path, wideOf(q) + 4, 'rgba(18,18,18,.72)'); for (const q of others) line(q.path, wideOf(q), q.big ? '#f2cd7d' : '#f1ece0');
     line(road, w + 4, 'rgba(18,18,18,.72)'); line(road, w, '#f1ece0'); const way = ways[pick], p = places[pick]; if (way) { line(way, w + 7, 'rgba(20,16,8,.9)'); line(way, w + 2, '#ffc04d'); } ctx.restore();
     if (p && p.line) {      // which way round: small arrows along it
       ctx.fillStyle = '#2a1e06'; const gap = 74; let run = gap * 0.7, a = at(p.line[0].x, p.line[0].y); for (let i = 1; i < p.line.length; i++) { const b = at(p.line[i].x, p.line[i].y), d = Math.hypot(b.x - a.x, b.y - a.y); run += d; if (run >= gap && d > 0) { run = 0; const s = Math.min(6, w * 0.6 + 1.2); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x)); ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * 0.7, -s * 0.8); ctx.lineTo(-s * 0.7, s * 0.8); ctx.closePath(); ctx.fill(); ctx.restore(); } a = b; }

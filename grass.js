@@ -57,8 +57,15 @@ function roadTexture(meta, road, home) {
   t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;   // rows of 905 bytes: no 4-byte padding
   return { tex: t, rect: new THREE.Vector4(N.minX, N.minY, (nx - 1) * step, (ny - 1) * step) };
 }
+// the same past the fine grid, a point every 4 m (the wide land, Dec 25): how high the land lies and how far it is to a road
+function wideTextures(meta, wide, road) {
+  const F = meta.far, d = made('grass.road.wide', () => { const d = new Uint8Array(F.nx * F.ny); for (let j = 0, k = 0; j < F.ny; j++) for (let i = 0; i < F.nx; i++, k++) d[k] = Math.max(0, Math.min(255, Math.round(road(F.minX + i * F.step, F.minY + j * F.step).edge * 10))); return d; });
+  const h = new THREE.DataTexture(wide, F.nx, F.ny, THREE.RedFormat, THREE.FloatType), t = new THREE.DataTexture(d, F.nx, F.ny, THREE.RedFormat, THREE.UnsignedByteType);
+  h.minFilter = h.magFilter = THREE.NearestFilter; h.needsUpdate = true; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  return { h, t };
+}
 
-export async function makeGrass({ renderer = null, scene, camera = null, heightAt = null, meta, near, splatA, splatB, maps = null, road, home = null, ground = null, cover = null, dir = './vegetation/' }) {
+export async function makeGrass({ renderer = null, scene, camera = null, heightAt = null, meta, near, wide = null, splatA, splatB, maps = null, road, home = null, ground = null, cover = null, dir = './vegetation/' }) {
   let info;
   try { const r = await fetch(dir + 'grass.json'); if (!r.ok) return null; info = await r.json(); } catch { return null; }
   let cards = await new THREE.TextureLoader().loadAsync(dir + 'grass_cards.png');
@@ -71,6 +78,7 @@ export async function makeGrass({ renderer = null, scene, camera = null, heightA
   for (let j = 0, k = 0; j < hy; j++) for (let i = 0; i < hx; i++, k++) {
     if (!fine) { hd[2 * k] = near[k]; hd[2 * k + 1] = -1; continue; }
     const x = N.minX + i * hs, y = N.minY + j * hs; hd[2 * k] = ground.height(x, y) - BASE; const g = coverAt(fine, x, y) ? cover(x, y) : null; hd[2 * k + 1] = g ? Math.max(0, g.grass * 1.15 - g.crag) : -1;
+    hd[2 * k] = Math.round(hd[2 * k] * 64) / 64; hd[2 * k + 1] = Math.round(hd[2 * k + 1] * 128) / 128;      // (to 1.5 cm: it packs to half)
   } return hd; });
   const hTex = new THREE.DataTexture(hd, hx, hy, THREE.RGFormat, THREE.FloatType);
   hTex.minFilter = hTex.magFilter = THREE.NearestFilter; hTex.needsUpdate = true;
@@ -79,7 +87,7 @@ export async function makeGrass({ renderer = null, scene, camera = null, heightA
     const t = new THREE.DataTexture(px, S.nx, S.ny, THREE.RGBAFormat, THREE.UnsignedByteType);
     t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
   });
-  const R = roadTexture(meta, road, home);
+  const R = roadTexture(meta, road, home), W = wide ? wideTextures(meta, wide, road) : null, F = meta.far;
   const uniforms = {
     pgTime: { value: 0 },
     pgHeight: { value: hTex }, pgHRect: { value: new THREE.Vector4(N.minX, N.minY, hs, 0) },
@@ -89,6 +97,7 @@ export async function makeGrass({ renderer = null, scene, camera = null, heightA
     pgTileM: { value: info.tiles.map((t, k) => t.tile_m * SIZE[k]) },
     // each tuft's colour pulled to the ground's own grass colour (terrain bake), so grass and ground read as one field
     pgTileTint: { value: info.tiles.map((t) => new THREE.Vector3(...(t.tint || [1, 1, 1]))) },
+    ...(W ? { pgWide: { value: W.h }, pgWideRoad: { value: W.t }, pgWRect: { value: new THREE.Vector4(F.minX, F.minY, F.step, 0) } } : {}),
     pgRoadClear: { value: new THREE.Vector2(ROAD_CLEAR, ROAD_FADE) },
   };
   const meshes = [];
@@ -110,9 +119,17 @@ varying vec3 vPgTint; varying float vPgH;
 float pgHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float pgNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(pgHash(i), pgHash(i + vec2(1, 0)), f.x), mix(pgHash(i + vec2(0, 1)), pgHash(i + vec2(1, 1)), f.x), f.y); }
+${W ? `uniform highp sampler2D pgWide; uniform sampler2D pgWideRoad; uniform vec4 pgWRect;
+bool pgInNear(vec2 g) { vec2 f = (g - pgHRect.xy) / pgHRect.z, s = vec2(textureSize(pgHeight, 0) - 1); return f.x >= 0.0 && f.y >= 0.0 && f.x <= s.x && f.y <= s.y; }
+float pgWideAt(vec2 g) {          // the same on the wide land: the cells are cut corner to corner, turned from one to the next (landgrid.js)
+  vec2 f = (g - pgWRect.xy) / pgWRect.z; ivec2 sz = textureSize(pgWide, 0); if (f.x < 0.0 || f.y < 0.0 || f.x > float(sz.x - 1) || f.y > float(sz.y - 1)) return -1e4;
+  ivec2 i = ivec2(floor(f)); vec2 u = fract(f); float a = texelFetch(pgWide, i, 0).r, b = texelFetch(pgWide, i + ivec2(1, 0), 0).r, c = texelFetch(pgWide, i + ivec2(0, 1), 0).r, d = texelFetch(pgWide, i + ivec2(1, 1), 0).r;
+  if (((i.x + i.y) & 1) == 0) return u.x >= u.y ? a + u.x * (b - a) + u.y * (d - b) : a + u.y * (c - a) + u.x * (d - c);
+  return u.x + u.y <= 1.0 ? a + u.x * (b - a) + u.y * (c - a) : d + (1.0 - u.x) * (c - d) + (1.0 - u.y) * (b - d);
+}` : ''}
 float pgGround(vec2 g) {          // terrain height (scene y) at ground point g = (east, north), bilinear on the fine grid
   vec2 f = (g - pgHRect.xy) / pgHRect.z; ivec2 sz = textureSize(pgHeight, 0);
-  if (f.x < 0.0 || f.y < 0.0 || f.x > float(sz.x - 1) || f.y > float(sz.y - 1)) return -1e4;
+  if (f.x < 0.0 || f.y < 0.0 || f.x > float(sz.x - 1) || f.y > float(sz.y - 1)) return ${W ? 'pgWideAt(g)' : '-1e4'};
   ivec2 i = ivec2(floor(f)); vec2 u = fract(f);
   float a = texelFetch(pgHeight, i, 0).r, b = texelFetch(pgHeight, i + ivec2(1, 0), 0).r;
   float c = texelFetch(pgHeight, i + ivec2(0, 1), 0).r, d = texelFetch(pgHeight, i + ivec2(1, 1), 0).r;
@@ -127,12 +144,12 @@ float pgGround(vec2 g) {          // terrain height (scene y) at ground point g 
   vec2 pgG = vec2(pgXZ.x, -pgXZ.y);                                      // ground: east, north
   float pgY = pgGround(pgG);
   vec4 sa = texture(pgSplatA, (pgG - pgSRect.xy) / pgSRect.zw), sb = texture(pgSplatB, (pgG - pgSRect.xy) / pgSRect.zw);
-  float pgTurf = texelFetch(pgHeight, clamp(ivec2((pgG - pgHRect.xy) / pgHRect.z + 0.5), ivec2(0), textureSize(pgHeight, 0) - 1), 0).g;
+  float pgTurf = texelFetch(pgHeight, clamp(ivec2((pgG - pgHRect.xy) / pgHRect.z + 0.5), ivec2(0), textureSize(pgHeight, 0) - 1), 0).g; ${W ? 'bool pgIn = pgInNear(pgG); if (!pgIn) pgTurf = -1.0;' : ''}
   float dens = clamp(sa.r * 1.15 + sa.g * 0.25 - sa.b * 1.5 - sa.a * 2.0 - sb.r * 2.0 - sb.g * 2.5, 0.0, 1.0);
   if (pgTurf >= 0.0) dens = clamp(pgTurf - sb.r * 2.0, 0.0, 1.0);          // (the carved hills)
   dens *= 1.0 - 0.8 * (1.0 - sb.a);                                       // step 7: few tufts on the harvested fields (field map, 1 - alpha)
   dens *= mix(0.45, 1.0, smoothstep(0.3, 0.7, 0.6 * pgNoise(pgG / 9.0) + 0.4 * pgNoise(pgG / 31.0 + 5.0)));
-  float edge = texture(pgRoad, (pgG - pgRRect.xy) / pgRRect.zw).r * 25.5;
+  float edge = texture(pgRoad, (pgG - pgRRect.xy) / pgRRect.zw).r * 25.5;${W ? ' if (!pgIn) edge = texture(pgWideRoad, ((pgG - pgWRect.xy) / pgWRect.z + 0.5) / vec2(textureSize(pgWideRoad, 0))).r * 25.5;' : ''}
   dens *= smoothstep(pgRoadClear.x, pgRoadClear.x + pgRoadClear.y, edge);
   float dist = length(pgXZ - cameraPosition.xz);
   float fade = smoothstep(pgPatch.z - 4.0, pgPatch.z, dist) * (1.0 - smoothstep(pgPatch.w * 0.75, pgPatch.w, dist));

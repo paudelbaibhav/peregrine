@@ -7,6 +7,7 @@
 import { Builder, hinge, look, rng, FLAG } from './windows.js';
 
 // how often each thing is seen [estimates from photos of mid-hill farms and the villages round Bhaktapur, on a mild afternoon]
+import { rcHalf } from './netmesh.js';
 export const VILLAGE = { frame: 0.075, near: 120,          // m the frames stand out of the wall; m to where the full versions are drawn
   // shut: both board leaves closed; half: one of them open; open: both open, wooden bars and the room behind; glazed: small panes
   farm: { shut: 0.32, half: 0.24, open: 0.44, glazed: 0 }, house: { shut: 0.26, half: 0.2, open: 0.3, glazed: 0.24 },
@@ -15,7 +16,7 @@ export const VILLAGE = { frame: 0.075, near: 120,          // m the frames stand
 const PAINTS = { farm: [0, 0, 6, 7, 7, 6, 2, 1], house: [0, 7, 7, 6, 6, 2, 2, 1, 5, 3] };
 const ROOMS_AT = { farm: [12, 10, 14, 14], house: [14, 10, 12, 8, 14, 11] };      // store, kitchen, old upper room, bedroom, shrine
 const HOUSES = { cottage: 'house', farmhouse: 'farm', teashop: 'house', mill: 'farm' };
-const WALL = (p) => p.kind === 'farmhouse' ? 4.5 : p.kind === 'cottage' && p.variant % 4 !== 3 ? 4 : 3.4;         // m from the middle of the front to its corners (fillmesh.js)
+const WALL = (p) => p.kind === 'rchouse' ? rcHalf(p) : p.kind === 'farmhouse' ? 4.5 : p.kind === 'cottage' && p.variant % 4 !== 3 ? 4 : 3.4;         // m from the middle of the front to its corners (fillmesh.js)
 const seedOf = (p, k) => Math.imul(Math.round(p.x * 20) + 40009, 73856093) ^ Math.imul(Math.round(p.y * 20) + 90001, 19349663) ^ k;
 
 // what is in each opening of piece p (a fill.js piece); `list`: its openings in its own axes, as Builder.at() takes them

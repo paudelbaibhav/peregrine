@@ -175,6 +175,8 @@ export function roadPlan(track, heightAt, houses = null) {
   // the water, so no straight border runs along it)
   if (track.river) for (let rel = -FORD_OPEN.half - 1; rel <= FORD_OPEN.half + 1; rel++) { const i = (track.river.i + rel + n) % n; left[i] = right[i] = 'bridge'; }
   // (Dec 25) where another road leaves the lap nothing stands at the edge
+  // beside an opening the fence runs on a few metres, up to the house that stands next (the plan of the houses counts whole metres)
+  for (const [K, key] of [[left, 'openL'], [right, 'openR']]) for (const d of [1, -1]) for (let i = 0; i < n; i++) { if (!P[i][key] || P[(i + d + n) % n][key]) continue; let j = (i + d + n) % n, c = 0; while (K[j] === 'fence' && c++ < 40) j = (j + d + n) % n; if (c && K[j] === 'none') for (let k = 0; k < 4; k++) if (K[(j + d * k + n) % n] === 'none') K[(j + d * k + n) % n] = 'fence'; }
   for (let i = 0; i < n; i++) { if (P[i].openL) left[i] = 'none'; if (P[i].openR) right[i] = 'none'; }
   return { w, left, right, leftWas: L, rightWas: R };
 }

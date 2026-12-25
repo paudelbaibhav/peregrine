@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { readPNG } from '../pngread.js';
+import { unpackLand } from '../landgrid.js';
 import { roadIndex, splatSampler, vistas } from '../vegplace.js';
 
 export async function loadWorld(track) {
@@ -13,7 +14,7 @@ export async function loadWorld(track) {
   const rocks = JSON.parse(fs.readFileSync(root + 'vegetation/rocks.json')).variants;
   const [pa, pb] = await Promise.all(meta.splat.files.map(async (f) => (await readPNG(fs.readFileSync(root + 'terrain/' + f), async (b) => zlib.inflateSync(b))).px));
   const f32 = (f) => new Float32Array(fs.readFileSync(root + 'terrain/' + f).buffer.slice(0));
-  const near = f32(meta.near.file), far = f32(meta.far.file);
+  const near = f32(meta.near.file), far = meta.far.low === undefined ? f32(meta.far.file) : unpackLand(new Uint8Array(zlib.inflateSync(fs.readFileSync(root + 'terrain/' + meta.far.file))), meta.far.low).H;
   const bil = (G, H, x, y) => {
     const fx = Math.max(0, Math.min(G.nx - 1.001, (x - G.minX) / G.step)), fy = Math.max(0, Math.min(G.ny - 1.001, (y - G.minY) / G.step));
     const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * G.nx + i;

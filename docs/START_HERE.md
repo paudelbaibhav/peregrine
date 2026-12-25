@@ -31,7 +31,8 @@ Himalaya, a descent. Three.js and WebGL 2 in the browser, plain ES modules, **no
 | `claude/first-house-m9didh` | **The first house (Dec 24)**, on top of the row above (`d761c5e`): on the summit, with a drive, a yard and a garage; the game opens there (section 7). Joined into the row below |
 | `claude/car-paint-45c7lo` | **Paint for every car, in the garage (Dec 24)**, on top of the row above (`c987e45`; section 7). Joined into the row below |
 | `claude/first-missions-7nncpn` | **The first missions and money (Dec 24)**, on top of the row above (`3634ef5`): gold boxes on the road, a timed lap, a passenger and parking in classes A, B and C ([MISSIONS_NOTES](../MISSIONS_NOTES.md)). Joined into the row below |
-| `claude/buy-cars-ubhkdv` | **Buying cars with mission money (Dec 24)**, on top of the row above (`1ac8748`): three cars are yours, eighteen are for sale in the garage, classes B and C open with a car of that class ([MISSIONS_NOTES](../MISSIONS_NOTES.md), "Buying cars"). **The one branch with everything; build on this one** |
+| `claude/buy-cars-ubhkdv` | **Buying cars with mission money (Dec 24)**, on top of the row above (`1ac8748`): three cars are yours, eighteen are for sale in the garage, classes B and C open with a car of that class ([MISSIONS_NOTES](../MISSIONS_NOTES.md), "Buying cars"). Joined into the row below |
+| `claude/ten-tracks-mxyrhc` | **One big world (Dec 25)**, on top of the row above (`adfacce`): the land two and a half times as wide, a four-lane highway round it with a tunnel and two bridges, joined to the first lap ([WORLD_ROADS_NOTES](../WORLD_ROADS_NOTES.md)). Step 1 of 5 towards ten more tracks. **The one branch with everything; build on this one** |
 | `claude/eleven-cars-4xxg2m` | **Twenty new cars** ([CARS.md](CARS.md)), on top of the open world and easy driving: joined into the row above. All of them are finished and picked at Esc, Change car, beside the Sabre; only the chosen one is loaded. What every car must pass: [CAR_CHECKLIST.md](CAR_CHECKLIST.md), by machine `node test/cars.mjs` |
 | `claude/simulation-mode-1ib82v` | After version 1: the light level, only driving keys, the start screens and the garage. Joined into the row above |
 | `claude/codriver-and-replay-uavxdv` | From that: the co-driver's voice and the replay. Joined into the first of these |
@@ -86,7 +87,7 @@ Short guides for the files themselves: [NEW_WORLD](NEW_WORLD.md), [NEW_CAR](NEW_
 | | Comes by itself | You give it in a file | You make it new |
 |---|---|---|---|
 | **World** | physics, road paint, edges by the shape of the land, grass, seven trees, farms, wind, birds, leaves, sky, clouds, sun, haze, world sound, effects, menu, laps, cameras | `worlds/<name>/world.js`: place, hour, layout, heights, sections, set pieces, river, jungle, garage spot | the land, the river's current, far mountains; other buildings, plants, birds or shop signs than Nepal's need new models and code (PASSES 22) |
-| **Route** | the same, and place, hour and pictures | a second world folder: **the code has no "second route in the same world"**, one world is one lap | its own land; its city comes out different |
+| **Route** | the same, and place, hour and pictures | a road in the same land: a line in `tools/world/plan.py` ([WORLD_ROADS_NOTES](../WORLD_ROADS_NOTES.md)); a time lap on it is not built yet. Or a second world folder | its own land; its city comes out different |
 | **Car** | gears, grip, crashes, sound of a plain four-cylinder, dirt, wet, six views, garage figures | `cars/<name>.js` with a source for every number, a line in `cars/index.js` | body and cabin (about a day), a driver for its cabin, its damage list and inner parts (`cars/<name>_damage.js`, `DAMAGE_NOTES.md`) |
 
 **Three traps.** Baking land for a new world with `tools/build_terrain.py` as it stands overwrites the first world's land (way round: PASSES 3). The big test suite only looks at the first world; a new one has `tools/worlds/check_world.mjs` and your eyes.
@@ -124,10 +125,16 @@ All of `UPGRADE_MAP.md` section 2, and these, each from a fault Susheel met whil
 | Thin walls that looked new | `node test/citywalls.mjs`, and look at every small filler piece beside the houses |
 | The paint's reflection moved in steps | `node test/carworld.mjs`: it moves in every frame |
 | It crawled on other laptops and took one down (Dec 23) | `node tools/measure/start.mjs` (nine kinds of laptop), `measure.mjs lite lap` against the budget in [LOW_END](LOW_END.md), `solid.mjs lite`, `shaders.mjs lite` and `low` |
+| "It look like multiple maps separated on different places" (Dec 25) | `node test/net.mjs`: a car goes from the lap to the highway, round it and back in one drive; and look at the big map (M) |
+| Mountains hung in the air over a strip of sky (Dec 25, seen before Susheel did) | after the land's edge moves: `tools/far/bake_hills.py`, then a look north along the highway with a long lens |
 | See-through hills on Windows | at most 16 pictures in one material on every level: `play.mjs` checks it |
 | Stopped by nothing | `node test/edges.mjs`, and drive along both sides from the seat |
 
 ## 7. What is open
+
+**One big world, on `claude/ten-tracks-mxyrhc` (Dec 25), step 1 of 5, waiting for Susheel's drive.** The wide land, the highway round it, the tunnel, two bridges, five roads from the lap out to it, on the small map and the big map, in the sound and the replay.
+How it is made, what each thing was built from and what is not there yet: [WORLD_ROADS_NOTES](../WORLD_ROADS_NOTES.md). The first lap drives the same to the last bit with the roads there and without (5,461 places compared).
+**Only a drive can show:** frames a second on the new roads, how the highway feels at full speed, whether the tunnel's echo is right for ears.
 
 **Version 1 is locked (December 23).** It is the branch `claude/project-thread-mqncxt` as pushed that day, its last commit named "Version 1 locked": the game of `60c184d`, crash damage (`f404f8f`),
 the recorded crash sound (`184f705`) and the driver's hands at full lock (`8e5e3d1`), joined with no clashes. Susheel drove the whole map that day and closed the version from their side.

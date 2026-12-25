@@ -95,3 +95,5 @@ through the cut valleys as round mounds; the soil photo has stretched, torn edge
 - **Plants**: `hillGround` in `hills.js` is the same rule for the grass (`grass.js`), the trees and the scrub (`vegplace.js` SCRUB). Bushes 5 to 135 m from the road.
 - **Light**: grass in the shade keeps its own colour (it went black, or glowed blue); under trees on a slope light comes in from the valley side (`worldlight.js`).
 - **shape_land.mjs**: no more spikes, square cliffs or trenches behind the rails, steep cuts slide to a natural slope, and the fine land's rim eases onto the far land.
+
+**Dec 25: the land is wider now.** What this page says holds for the first land, kept in `tools/world/base/`. Around it stands land made by `tools/world/make_land.py`, on a 4 m grid cut to few triangles (`landgrid.js`): [WORLD_ROADS_NOTES](WORLD_ROADS_NOTES.md).

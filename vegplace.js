@@ -115,8 +115,9 @@ export function roadIndex(track, bucket = 32) {
     const at = new Float64Array(2 * L.length); L.forEach((k, n) => { at[2 * n] = P[k].x; at[2 * n + 1] = P[k].y; });
     return { L, at, near };
   }
-  // nearest centreline point within 2 buckets; returns metres from the road EDGE (negative = on the road)
-  return (x, y) => {
+  // the roads past the lap (net.js, Dec 25): the nearest of them, where one is nearer than the lap. A road up on the hills has a hill's woods round it, one low down the valley's
+  const others = track.net ? netIndex(track.net, bucket) : null;
+  const lap = (x, y) => {
     const i0 = Math.floor(x / bucket), j0 = Math.floor(y / bucket), kk = key(i0, j0);
     let c = memo.get(kk); if (!c) memo.set(kk, (c = candidates(i0, j0)));
     let best = -1, bd = Infinity; const at = c.at;
@@ -124,6 +125,26 @@ export function roadIndex(track, bucket = 32) {
     if (!c.near && Math.sqrt(bd) > FAR_LIMIT) return { edge: Infinity, section: null, p: null };
     const p = P[best], side = -(x - p.x) * Math.sin(p.heading) + (y - p.y) * Math.cos(p.heading) >= 0 ? 1 : -1;
     return { edge: Math.sqrt(bd) - p.width / 2, section: p.section, p, side };
+  };
+  // nearest centreline point; returns metres from the road EDGE (negative = on the road)
+  return others ? (x, y) => { const a = lap(x, y), b = others(x, y, a.edge); return b || a; } : lap;
+}
+export const HIGH = 1330;      // m above the sea: from here up it is hill country
+function netIndex(net, bucket) {
+  const map = new Map(), key = (i, j) => i * 100003 + j, L = [];
+  for (const R of net.roads) R.points.forEach((q, i) => { if (i % 3 || (q.tunnel && R.points[i - 12] && R.points[i - 12].tunnel && R.points[i + 12] && R.points[i + 12].tunnel)) return;
+    const n = L.push({ x: q.x, y: q.y, heading: q.heading, width: q.width, wall: q.width / 2 + 2.6, wallL: q.width / 2 + 2.6, wallR: q.width / 2 + 2.6, edgeL: 'none', edgeR: 'none', section: q.h > HIGH ? 'mountain' : 'river', s: 1e7, h: q.h, net: R.name }) - 1, k = key(Math.floor(q.x / bucket), Math.floor(q.y / bucket)); if (!map.has(k)) map.set(k, []); map.get(k).push(n); });
+  const memo = new Map(), rad = bucket * Math.SQRT1_2 + 1e-6, ring = Math.ceil(FAR_LIMIT / bucket);
+  const near = (i0, j0) => {      // every point that can be the nearest to anywhere in this bucket
+    let out = [], least = Infinity; const cx = (i0 + 0.5) * bucket, cy = (j0 + 0.5) * bucket;
+    for (let r = 0; r <= ring && (r - 1) * bucket <= least + 2 * rad; r++) for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j += Math.abs(i - i0) === r ? 1 : Math.max(1, 2 * r)) for (const n of map.get(key(i, j)) || []) { const d = Math.hypot(L[n].x - cx, L[n].y - cy); if (d < least) least = d; out.push([n, d]); }
+    return out.filter((q) => q[1] <= least + 2 * rad).map((q) => q[0]);
+  };
+  return (x, y, less) => {
+    const i0 = Math.floor(x / bucket), j0 = Math.floor(y / bucket), kk = key(i0, j0); let c = memo.get(kk); if (!c) memo.set(kk, (c = near(i0, j0)));
+    let best = null, bd = Infinity; for (const n of c) { const q = L[n], d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < bd) { bd = d; best = q; } }
+    if (!best) return null; const d = Math.sqrt(bd), edge = d - best.width / 2; if (edge >= less || d > FAR_LIMIT) return null;
+    return { edge, section: best.section, p: best, side: -(x - best.x) * Math.sin(best.heading) + (y - best.y) * Math.cos(best.heading) >= 0 ? 1 : -1 };
   };
 }
 

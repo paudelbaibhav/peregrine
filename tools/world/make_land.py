@@ -114,13 +114,14 @@ if __name__ == '__main__':
     soil = np.clip(.10 + .22 * sm(-.2, 1.1, n1 + .5 * n2_) + .55 * sm(.22, .5, slope), 0, 1); gravel = sm(16, 2, dw + 8 * n1) * sm(.5, .3, slope); rock = .5 * sm(.55, .8, slope)
     dust = sm(9.5, 2.5, edge + 1.6 * n4); soil = np.maximum(soil, .85 * dust); gravel = np.maximum(gravel, .35 * dust * sm(-.3, .8, n2_)); grass = np.clip(1 - soil - gravel - rock, 0, 1); wet = sm(9, -3, dw + 3 * n2_) * .9
     # rice and mustard on the gentle ground: the plain by the river, the valley floors and the low slopes
-    want = np.maximum(sm(-.75, .1, n3 + .3 * n1) * south, sm(.1 + .5 * north, .75 + .5 * north, n3 + .35 * n1)); field = want * sm(.30, .20, slope) * sm(14, 22, edge) * sm(12, 30, dw) * (1 - .85 * town); field = sm(.35, .6, field)
+    want = np.maximum(sm(-.75, .1, n3 + .3 * n1) * south, sm(.1 + .5 * north, .75 + .5 * north, n3 + .35 * n1)); field = want * sm(.30, .20, slope) * sm(14, 22, edge) * sm(12, 30, dw) * (1 - .85 * town) * sm(20, 32, np.minimum(near_of(RD[0].p, 60)[0], 60)); field = sm(.35, .6, field)
     A2, B2 = cv2.imread(base + '/splat_a.png', -1)[::-1].astype('f4'), cv2.imread(base + '/splat_b.png', -1)[::-1].astype('f4'); of = dict(json.load(open(base + '/terrain.json'))['splat']); ox, oy = round((of['minX'] - X0) / 2), round((of['minY'] - Y0) / 2)
     q8 = lambda *c: np.stack([fine2(v) for v in c], -1) * 255; NA = q8(rock, soil, grass, gravel); NB = q8(np.clip(.5 + hollow * .12, 0, 1), wet, np.zeros(F.shape), 1 - field)      # (blue, green, red, alpha)
     wn = np.zeros((n2y, n2x), 'f4'); inn = fine2(out); wn[oy:oy + of['ny'], ox:ox + of['nx']] = 1; wn *= sm(60, 0, inn + 14 * fine2(n1)) * (1 - fine2(sm(26, 8, edge + 2 * n4)))
     wn *= 1 - cv2.GaussianBlur(fine2(np.clip(np.abs(F - orig) * 2, 0, 1) * (out < 1) * 1.), (0, 0), 1.2)      # (new ground where it was dug or piled up)
     OA, OB = np.zeros_like(NA), np.zeros_like(NB); OA[oy:oy + of['ny'], ox:ox + of['nx']] = A2; OB[oy:oy + of['ny'], ox:ox + of['nx']] = B2; wn = wn[..., None]; NA = NA * (1 - wn) + OA * wn; NB = NB * (1 - wn) + OB * wn
 
+    for M in (NA, NB): keep = M[oy:oy + of['ny'], ox:ox + of['nx']].copy(); M[:] = np.round(M / 8) * 8; M[oy:oy + of['ny'], ox:ox + of['nx']] = keep      # (the new land's shares in 32 steps: half the download, and nobody sees finer)
     for n_, M in (('a', NA), ('b', NB)): cv2.imwrite(f'{OUT}/splat_{n_}.png', np.round(M).clip(0, 255).astype('u1')[::-1], [cv2.IMWRITE_PNG_COMPRESSION, 9])
     meta['bounds'] = dict(minX=X0, maxX=X0 + (NX - 1) * S, minY=Y0, maxY=Y0 + (NY - 1) * S); meta['far'] = dict(file='height_far.bin', minX=X0, minY=Y0, step=4, nx=NX, ny=NY, low=float(np.floor(F.min() - BASE + 150)))
     meta['splat'].update(minX=X0, minY=Y0, step=2, nx=n2x, ny=n2y); json.dump(meta, open(OUT + '/terrain.json', 'w'), indent=1)

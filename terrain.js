@@ -20,6 +20,8 @@ import { groundLite } from './litepaint.js';
 import { unpackLand, tileTriangles, plainer } from './landgrid.js';
 import { inflateBrowser } from './pngread.js';
 
+// the ground's two maps as numbers, rows from the south: opened once for whoever asks (the plants, and Lite's smaller pictures)
+const opened = new Map(); export const splatPixels = (url) => { if (!opened.has(url)) opened.set(url, openFile(url, 'png').then((q) => q.value.px)); return opened.get(url); }; export const letSplatGo = () => opened.clear();
 export const GROUNDS = ['grass', 'soil', 'rock', 'gravel', 'city', 'field', 'furrows', 'crag', 'dry'];   // field, furrows: step 7 (terraced farmland, splat B alpha)
 // Dec 22, the bare hills: crag = the rock that comes out of the slopes, dry = November's straw-coloured hill grass (both already
 // loaded for the walls, so nothing more to download), and bare soil is now his dry ground with stones. The set it used before
@@ -77,12 +79,22 @@ export function wideLand(F, L, material, { skip, cut = null, near = SCENE.land.w
     const P = (k) => { let v = id.get(k); if (v !== undefined) return v; id.set(k, (v = pos.length / 3)); const i = k % nx, j = (k - i) / nx, gx = (at(i + 1, j) - at(i - 1, j)) / (2 * F.step), gy = (at(i, j + 1) - at(i, j - 1)) / (2 * F.step), q = 1 / Math.hypot(gx, gy, 1), slope = Math.hypot(gx, gy);
       const bend = (at(i + 6, j) + at(i - 6, j) + at(i, j + 6) + at(i, j - 6)) / 4 - H[k];
       pos.push(F.minX + i * F.step, H[k], -(F.minY + j * F.step)); nrm.push(gx * -q, q, gy * q); hill.push(byte(sm(0.95, 1.5, slope) * 0.8), byte(sm(0.8, 5, bend)), byte(sm(0.55, 0.85, slope) * 0.55), byte(sm(0.1, 0.26, slope))); return v; };
-    const idx = sets.map((s) => s.map(P)); if (cut) { const more = cut(gi, gj, { pos, nrm, hill, idx }); if (more) idx.splice(0, 2, ...more); }
+    const idx = sets.map((s) => s.map(P)); const hole = cut && cut(F.minX + gi * g * F.step, F.minY + gj * g * F.step, F.minX + (gi + 1) * g * F.step, F.minY + (gj + 1) * g * F.step); if (hole) { idx[0] = carve({ pos, nrm, hill }, idx[0], hole); idx[1] = idx[0]; }
     const n = pos.length / 3, all = idx[0].concat(idx[1]), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nrm.map((v) => Math.round(v * 127))), 3, true)); geo.setAttribute('pgHill', new THREE.BufferAttribute(new Uint8Array(hill), 4, true));
     geo.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(all) : new Uint16Array(all), 1)); geo.computeBoundingBox(); geo.computeBoundingSphere(); geo.setDrawRange(0, idx[0].length);
     const m = new THREE.Mesh(geo, material); m.name = 'terrain-far'; m.receiveShadow = true; m.castShadow = SCENE.light.landShadow; m.userData.sets = [[0, idx[0].length], [idx[0].length, idx[1].length]]; m.userData.at = [F.minX + gi * g * F.step, F.minY + gj * g * F.step, g * F.step]; meshes.push(m);
   }
   return { meshes, step(x, y) { for (const m of meshes) { const [x0, y0, s] = m.userData.at, d = Math.hypot(Math.max(x0 - x, 0, x - x0 - s), Math.max(y0 - y, 0, y - y0 - s)), k = d > WIDE.far * near ? 1 : 0; if (m.userData.k !== k) { m.userData.k = k; m.geometry.setDrawRange(...m.userData.sets[k]); } } } };
+}
+
+// the land with a hole in it (a tunnel's mouth): every triangle that touches it is cut small, and the small ones inside are left out
+function carve(M, idx, hole) {
+  const { pos, nrm, hill } = M, out = [], mid = new Map(), between = (a, b) => { const k = a < b ? a * 1e6 + b : b * 1e6 + a; let m = mid.get(k); if (m !== undefined) return m; m = pos.length / 3; for (const [A, n] of [[pos, 3], [nrm, 3], [hill, 4]]) for (let c = 0; c < n; c++) A.push((A[a * n + c] + A[b * n + c]) / 2); mid.set(k, m); return m; };
+  const at = (k) => [pos[3 * k], -pos[3 * k + 2], pos[3 * k + 1]], len = (a, b) => { const p = at(a), q = at(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+  const touches = (a, b, c) => { const p = [a, b, c].map(at); for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4 - i; j++) { const u = i / 4, v = j / 4, w = 1 - u - v; if (hole(p[0][0] * u + p[1][0] * v + p[2][0] * w, p[0][1] * u + p[1][1] * v + p[2][1] * w, p[0][2] * u + p[1][2] * v + p[2][2] * w)) return true; } return false; };
+  const cutUp = (a, b, c) => { const L = Math.max(len(a, b), len(b, c), len(c, a)); if (L < 0.45) { const p = [a, b, c].map(at); if (!hole(...[0, 1, 2].map((k) => (p[0][k] + p[1][k] + p[2][k]) / 3))) out.push(a, b, c); return; } if (L < 9 && !touches(a, b, c)) { out.push(a, b, c); return; } const d = between(a, b), e = between(b, c), f = between(c, a); cutUp(a, d, f); cutUp(d, b, e); cutUp(f, e, c); cutUp(d, e, f); };
+  for (let k = 0; k < idx.length; k += 3) { const p = at(idx[k]), q = at(idx[k + 1]), r = at(idx[k + 2]); if (touches(idx[k], idx[k + 1], idx[k + 2]) || (len(idx[k], idx[k + 1]) > 8 && hole.near && hole.near(p, q, r))) cutUp(idx[k], idx[k + 1], idx[k + 2]); else out.push(idx[k], idx[k + 1], idx[k + 2]); }
+  return out;
 }
 
 // ---------------------------------------------------------------- the ground material
@@ -256,7 +268,7 @@ vec3 pgLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
 
 // ---------------------------------------------------------------- load
 // still: the world's squares (engine/squares.js), which hold the land's shape cut and ready; without them it is built here
-export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, renderer = null, still = null } = {}) {
+export async function loadBakedTerrain(dir = './terrain/', { mouths = null, texSize = 2048, renderer = null, still = null } = {}) {
   let meta;
   try { const r = await fetch(dir + 'terrain.json'); if (!r.ok) return null; meta = await r.json(); } catch { return null; }
   const bin = async (f) => new Float32Array(await (await fetch(dir + f)).arrayBuffer());
@@ -264,7 +276,11 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   const [near, farIn, hills] = await Promise.all([bin(meta.near.file), wideRaw ? wideRaw() : bin(meta.far.file), openFile(dir + HILLS_FILE, 'hills', meta.near).then((q) => q.value, () => null)]);
   if (!hills) console.warn('terrain: no carved hills (terrain/hills.png)');
   const tl = new THREE.TextureLoader();
-  const splat = (f) => tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = SCENE.pictures.sharp; return t; });
+  // Lite: the ground's two maps at half their size on the graphics card (40 MB less there); the plants read them in full all the same
+  const half = async (f) => { const { nx, ny } = meta.splat, px = await splatPixels(dir + f), w = nx >> 1, h = ny >> 1, out = new Uint8Array(w * h * 4), kx = nx / w, ky = ny / h;
+    for (let j = 0, o = 0; j < h; j++) { const y = (j + 0.5) * ky - 0.5, y0 = Math.floor(y), v = y - y0, a = y0 * nx, b = Math.min(ny - 1, y0 + 1) * nx; for (let i = 0; i < w; i++) { const x = (i + 0.5) * kx - 0.5, x0 = Math.floor(x), u = x - x0, x1 = Math.min(nx - 1, x0 + 1); for (let c = 0; c < 4; c++) out[o++] = (px[(a + x0) * 4 + c] * (1 - u) + px[(a + x1) * 4 + c] * u) * (1 - v) + (px[(b + x0) * 4 + c] * (1 - u) + px[(b + x1) * 4 + c] * u) * v + 0.5; } }
+    const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat, THREE.UnsignedByteType); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = SCENE.pictures.sharp; t.needsUpdate = true; return t; };
+  const splat = (f) => (PAINT_LITE && wideRaw) ? half(f) : tl.loadAsync(dir + f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = SCENE.pictures.sharp; return t; });
   const shelf = async () => { const lib = library(renderer), at = lib.take(GROUNDS.map((g) => ['albedo', 'normal'].map((k) => (OWN[g] ? './terrain/' + OWN[g][k]  : dir + meta.grounds[g][k])).concat((OWN[g] || meta.grounds[g]).tile_m))); return { lib, at }; };
   // the five grounds at 2048, compressed on the graphics card (texarray.js), as the houses
   const [splatA, splatB, tex] = await Promise.all([splat(meta.splat.files[0]), splat(meta.splat.files[1]),
@@ -275,12 +291,12 @@ export async function loadBakedTerrain(dir = './terrain/', { texSize = 2048, ren
   const N = meta.near;
   const inside = (x, y) => x > N.minX + 20 && x < N.minX + (N.nx - 1) * N.step - 20 && y > N.minY + 20 && y < N.minY + (N.ny - 1) * N.step - 20;
   const far = wideRaw ? farIn.H : farIn, F = meta.far, inNear = (x, y) => x > N.minX && x < N.minX + (N.nx - 1) * N.step && y > N.minY && y < N.minY + (N.ny - 1) * N.step;
-  const wide = wideRaw ? wideLand(F, farIn, material, { skip: inNear }) : null;
-  if (still) { const ground = makeGround(meta, near, far, hills); return { meta, wide, meshes: [still.use('terrain', { material }), ...(wide ? wide.meshes : [still.use('terrain-far', { material })])], material, heightAt: ground.height, ground, hills }; }
+  const wide = wideRaw ? wideLand(F, farIn, material, { skip: inNear, cut: mouths && ((x0, y0, x1, y1) => (mouths.near(x0, y0, x1, y1) ? (x, y, h) => mouths.inside(x, y, h + meta.BASE) : null)) }) : null;
+  if (still) { const ground = makeGround(meta, near, far, hills); return { meta, wide, farGrid: wide ? far : null, meshes: [still.use('terrain', { material }), ...(wide ? wide.meshes : [still.use('terrain-far', { material })])], material, heightAt: ground.height, ground, hills }; }
   const meshes = [new THREE.Mesh(hills ? hillsMesh(meta.near, near, hills) : gridMesh(meta.near, near), material), ...(wide ? wide.meshes : [new THREE.Mesh(gridMesh(meta.far, far, inside), material)])];
   meshes[0].name = 'terrain'; if (!wide) meshes[1].name = 'terrain-far';
   for (const m of meshes) { m.receiveShadow = true; m.castShadow = SCENE.light.landShadow; }      // (Lite: the far sun map has the hills' shade; worldlight.js)
   // (Dec 22) one ground for everyone: what stands on the land is set on the same triangles as the land is drawn with
   const ground = makeGround(meta, near, far, hills);
-  return { meta, wide, meshes, material, heightAt: ground.height, ground, hills };
+  return { meta, wide, farGrid: wide ? far : null, meshes, material, heightAt: ground.height, ground, hills };
 }

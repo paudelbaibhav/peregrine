@@ -39,7 +39,7 @@ const at = (i, side) => { const q = P[((i % n) + n) % n], d = side * wallOf(q, s
 {
   let worst = 0, spot = 0;
   for (const side of [1, -1]) { const K = side > 0 ? kinds.left : kinds.right, H = plan.houses.filter((h) => h.side === side), W = all.filter((w) => w.side === side); let run = 0;
-    for (let i = 0; i < n; i++) { if (P[i].section !== 'city' || P[(i + 1) % n].section !== 'city') continue; const a = at(i, side), b = at(i + 1, side), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let i = 0; i < n; i++) { if (P[i].section !== 'city' || P[(i + 1) % n].section !== 'city') continue; if (side > 0 ? P[i].openL || P[(i + 1) % n].openL : P[i].openR || P[(i + 1) % n].openR) { run = 0; continue; } const a = at(i, side), b = at(i + 1, side), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       for (let u = 0; u < len; u += 0.05) { const x = a[0] + (b[0] - a[0]) * u / len, y = a[1] + (b[1] - a[1]) * u / len;
         const ok = K[i] === 'fence' || K[i] === 'platform' || K[(i - 1 + n) % n] === 'platform' || H.some((h) => { const dx = x - h.x, dy = y - h.y, t = dx * h.nx + dy * h.ny; return t > -0.45 && t < h.depth && Math.abs(-dx * h.ny + dy * h.nx) < h.width / 2; })
           || W.some((w) => w.line.some((q, k) => { if (!k) return false; const p = w.line[k - 1], dx = q[0] - p[0], dy = q[1] - p[1], f = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - p[0] - dx * f, y - p[1] - dy * f) < 0.03; }));

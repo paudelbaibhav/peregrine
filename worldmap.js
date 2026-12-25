@@ -141,6 +141,7 @@ export function buildWorldMap({ bounds, BASE, heightAt, blocks = [], crowns = []
     for (let c = 0; c < 3; c++) albedo[k * 4 + c] = Math.round(Math.sqrt(Math.max(0, col[k * 3 + c])) * 255);
     albedo[k * 4 + 3] = wall[k];
   }
+  for (let k = 0; k < height.length; k++) height[k] = Math.round(height[k] * 32) / 32;      // (to 3 cm: nothing sees finer, and it packs to a third for the download)
   return { minX, minY, step, nx, ny, height, crown, coarse: cs, cnx, cny, albedo };
 }
 

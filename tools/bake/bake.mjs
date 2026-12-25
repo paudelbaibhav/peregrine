@@ -27,7 +27,9 @@ const near = set === 'full' ? nearMaker({ ROOT, S, meta: json('terrain/terrain.j
 const squares = new Map(); let seq = 0, pieces = 0;
 g.scene.updateMatrixWorld(true);
 for (const top of g.scene.children) top.traverse((m) => {
-  if (!m.isMesh || m.isInstancedMesh) return; const kind = kindOf(m.name); if (!kind) return; const G = m.geometry, I = G.index ? G.index.array : null, A = G.attributes, n = A.position.count;
+  if (!m.isMesh || m.isInstancedMesh) return; const kind = kindOf(m.name); if (!kind) return; const G = m.geometry, wide = kind === 'terrain-far' && m.userData.sets;      // (the wide land is opened as the game loads: landgrid.js. Only which pictures lie beside its roads is noted)
+  if (wide && !near) return; if (wide) { near.add(kind, Object.fromEntries(Object.entries(G.attributes).map(([k, q]) => [k, { d: q.array, k: q.itemSize, n: q.normalized }])), G.index.array.subarray(0, m.userData.sets[0][1]), (x, y) => g.track.net.roadGap(x, y) < 24); return; }
+  const I = G.index ? G.index.array : null, A = G.attributes, n = A.position.count;
   const e = m.matrixWorld.elements; if (![1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1].every((v, k) => Math.abs(e[k] - v) < 1e-12)) throw new Error(`${m.name} does not stand at the world's middle: the squares keep no places of their own`);
   // its own corners, in the order they had
   let index = null, own = null; if (I) { const used = new Uint8Array(n); for (const k of I) used[k] = 1; own = []; const to = new Uint32Array(n); for (let k = 0; k < n; k++) if (used[k]) { to[k] = own.length; own.push(k); } index = new (own.length > 65535 ? Uint32Array : Uint16Array)(I.length); for (let k = 0; k < I.length; k++) index[k] = to[I[k]]; index.step = 3; }
@@ -35,7 +37,7 @@ for (const top of g.scene.children) top.traverse((m) => {
   for (const [k, q] of Object.entries(A)) { const s = q.itemSize, d = own ? new q.array.constructor(own.length * s) : q.array.slice(); if (own) for (let i = 0; i < own.length; i++) for (let c = 0; c < s; c++) d[i * s + c] = q.array[own[i] * s + c]; d.step = s; a[k] = { d, k: s, n: q.normalized }; bytes += d.byteLength; }
   if (!G.boundingBox) G.computeBoundingBox(); if (!G.boundingSphere) G.computeBoundingSphere(); const B = G.boundingSphere, x = B.center.x, y = -B.center.z, b = G.boundingBox;
   let key = `${Math.floor(x / S)}_${Math.floor(y / S)}`; if (/^houses-far$/.test(m.name)) key = squares.lastHouse; if (/^houses-near$/.test(m.name)) squares.lastHouse = key;      // (a block's two versions come together)
-  const data = {}; for (const k of ['solid', 'block']) if (m.userData[k] !== undefined) data[k] = m.userData[k];
+  const data = {}; for (const k of ['solid', 'block', 'near']) if (m.userData[k] !== undefined) data[k] = m.userData[k];
   if (near) near.add(kind, a, index); if (!squares.has(key)) squares.set(key, []); pieces++;
   squares.get(key).push({ kind, name: m.name, seq: seq++, a, i: index, ball: [B.center.x, B.center.y, B.center.z, B.radius], box: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], cast: m.castShadow, receive: m.receiveShadow, order: m.renderOrder || orderOf(m.name) || orderOf(top.name), visible: m.visible, culled: m.frustumCulled, data, bytes });
 });
@@ -47,10 +49,10 @@ fs.writeFileSync(path.join(to, 'index.json'), JSON.stringify({ made: fingerprint
 // ---------------------------------------------------------------- what the whole world needs: the same for every set, so one of them writes it
 if (set === 'full') {
   // the trees, stones and pebbles of every cell that can ever be asked for: all cells within reach of the road
-  const { cellTrees, cellRocks, cellPebbles, CELL, FAR_LIMIT } = await import('../../vegplace.js'), W = g.veg.world, seed = g.veg.seed, near = new Set(), R = Math.ceil((FAR_LIMIT + CELL) / CELL), P = g.track.points;
+  const { cellTrees, cellRocks, cellPebbles, CELL, FAR_LIMIT } = await import('../../vegplace.js'), W = g.veg.world, seed = g.veg.seed, near = new Set(), R = Math.ceil((FAR_LIMIT + CELL) / CELL), P = [g.track, ...(g.track.net ? g.track.net.roads : [])].flatMap((R) => R.points);
   REC.known = W.known = keepKnown();
   for (let k = 0; k < P.length; k += 12) { const ci = Math.floor(P[k].x / CELL), cj = Math.floor(P[k].y / CELL); for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) if ((i - ci) ** 2 + (j - cj) ** 2 <= R * R) near.add(i + ',' + j); }
-  let trees = 0; for (const k of near) { const [i, j] = k.split(',').map(Number); trees += cellTrees(W, i, j, seed).length; cellRocks(W, i, j, seed); if (P.some((p) => Math.hypot((i + 0.5) * CELL - p.x, (j + 0.5) * CELL - p.y) < 160)) cellPebbles(W, i, j, seed); }
+  let trees = 0; for (const k of near) { const [i, j] = k.split(',').map(Number); trees += cellTrees(W, i, j, seed).length; cellRocks(W, i, j, seed); if (P.some((p, q) => q % 6 === 0 && Math.hypot((i + 0.5) * CELL - p.x, (j + 0.5) * CELL - p.y) < 160)) cellPebbles(W, i, j, seed); }
   REC.core.known = REC.known.packed(); const core = {}; for (const k of Object.keys(REC.core)) if (REC.core[k] != null) core[k] = REC.core[k];
   const M = core['light.map']; if (M) { M.albedo.step = 4; } core['clouds.weather'].step = 4;
   const f = write(core, zip); fs.writeFileSync(path.join(dir, 'core.bin'), f);

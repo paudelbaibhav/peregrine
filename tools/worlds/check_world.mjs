@@ -9,7 +9,7 @@ const root = new URL('../../', import.meta.url), track = makeTrack(), P = track.
 let near = Infinity, where = ''; for (let i = 0; i < n; i += 4) for (let j = i + 60; j < n; j += 4) { if (n - j + i < 60) continue; const d = Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y) - (P[i].width + P[j].width) / 2; if (d < near) { near = d; where = `${i} m and ${j} m`; } }
 check('no two parts of the lap touch', near > 4, `nearest ${near.toFixed(0)} m apart, at ${where}`);
 const steep = P.reduce((a, q) => (Math.abs(q.grade) > Math.abs(a.grade) ? q : a), P[0]); check('no slope is too steep for a road', Math.abs(steep.grade) < 0.18, `steepest ${(100 * steep.grade).toFixed(0)} % at ${steep.s.toFixed(0)} m`);
-const missing = ['terrain.json', 'height_near.f32', 'height_far.f32', 'splat_a.png', 'splat_b.png'].filter((f) => !fs.existsSync(new URL(WORLD.files.land + f, root)));
+const missing = ['terrain.json', 'height_near.f32', 'splat_a.png', 'splat_b.png'].filter((f) => !fs.existsSync(new URL(WORLD.files.land + f, root)));
 if (missing.length) { check('the land is there', false, `${missing.join(', ')} missing in ${WORLD.files.land}: node tools/worlds/first_land.mjs ${WORLD.id}, then WORLD=${WORLD.id} node tools/edges/make_land.mjs`); process.exit(1); }
 check('the edges were worked out for this lap', track.edgePlan, track.edgePlan ? 'the plan fits' : `out of date: WORLD=${WORLD.id} node tools/edges/make_land.mjs plan`);
 const G = await loadGroundNode(), meta = JSON.parse(fs.readFileSync(new URL(WORLD.files.land + 'terrain.json', root)));

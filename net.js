@@ -5,6 +5,7 @@
 // Each road here looks like a lap to the rest of the game (points, length, the same fields a point of the lap has), so the same code drives on it, draws it and lights it.
 // Indexes: a point of the lap keeps its own number; the points of the other roads follow after it (road.base + i). The same numbers plus `net.over`
 // mean "above it": on the hill over a tunnel or on the ground under a bridge.
+import { makeRivers } from './rivers.js';
 import { SURFACES, OPEN, locateOn } from './track.js';
 import { makeProfile } from './ride.js';
 
@@ -20,7 +21,7 @@ export const ROAD_KIND = {
   dirt: { half: 3.6, bank: 3, flare: 4, mark: 0 },
 };
 export const SHOULDER = 2.6;           // m past the paving where the ground takes over (track.js LAND.shoulder)
-export const TUNNEL = { half: 9.7, wall: 9.7, rise: 7.4, side: 2.6 };      // m: half its width at the road, the top of its vault, how high its white walls go
+export const TUNNEL = { half: 9.7, wall: 9.7, rise: 7.4, side: 2.6, walk: { d: 8.75, h: 0.8 } };      // m: half its width at the road, the top of its vault, how high its white walls go; the raised walk on the left: where it begins, how high
 export const DECK = { wall: 0.55 };     // m from a bridge's paving to its railing
 const CELL = 32, RAD = Math.PI / 180;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -58,7 +59,7 @@ function finish(R) {
   P.forEach((p, i) => { const a = P[go(i - 1)], c = P[go(i + 1)], L = Math.max(0.5, (go(i - 1) === i ? 0 : a.ds) + (go(i + 1) === i ? 0 : p.ds)); p.grade = (c.h - a.h) / L; p.dbank = (c.bank - a.bank) / L; p.vcurv = i && i < n - 1 || R.closed ? (c.h - 2 * p.h + a.h) / (p.ds * p.ds) : 0; });
   const v = smooth(P.map((p) => p.vcurv), 9, R.closed);
   P.forEach((p, i) => { p.vcurv = v[i]; p.width = 2 * (p.half + p.flare); p.wall = p.width / 2 + SHOULDER; const w = p.tunnel ? TUNNEL.wall : p.deck ? p.half + DECK.wall : OPEN, kind = p.tunnel ? 'tunnel' : p.deck ? 'deck' : 'none';
-    p.wallL = p.wallR = w; p.wallH = p.wallHL = p.wallHR = p.tunnel ? 9 : p.deck ? 1.1 : 0; p.edge = p.edgeL = p.edgeR = kind; p.yardL = p.yardR = 0; });
+    p.wallL = p.tunnel ? TUNNEL.walk.d : w; p.wallR = p.tunnel ? w - 0.35 : w; p.wallH = p.wallHL = p.wallHR = p.tunnel ? 9 : p.deck ? 1.1 : 0; p.edge = p.edgeL = p.edgeR = kind; p.yardL = p.yardR = 0; });
 }
 
 export function makeNet(track, data) {
@@ -133,11 +134,12 @@ export function makeNet(track, data) {
   }
   // m from a spot to the nearest paving of the new roads (0 on it; the lap is not counted): what is planted, built or dug beside a road asks this. deep: metres it looks round at the most
   function roadGap(x, y, all2 = false) {
-    let g = Infinity; for (const s of cellAt(x, y)) { if (s.r === 0 && !all2) continue; if (s.far) { g = Math.min(g, s.d - 30); continue; } const R = all[s.r], l = locateOn(R, x, y, s.i, true), p = R.points[l.a], far = Math.hypot(x - l.cx, y - l.cy); g = Math.min(g, l.past > 0.3 ? far : Math.max(0, far - (R === track ? p.width / 2 : p.half + p.flare))); }
+    let g = Infinity; for (const s of cellAt(x, y)) { if (s.r === 0 && !all2) continue; if (s.far) { g = Math.min(g, s.d - 30); continue; } const R = all[s.r], l = locateOn(R, x, y, s.i, true), p = R.points[l.a], far = Math.hypot(x - l.cx, y - l.cy); if (p.tunnel && R.points[l.a - 24] && R.points[l.a - 24].tunnel && R.points[l.a + 24] && R.points[l.a + 24].tunnel) continue; g = Math.min(g, l.past > 0.3 ? far : Math.max(0, far - (R === track ? p.width / 2 : p.half + p.flare))); }
     return g;
   }
   // m from a spot to one road's paving (below 0: on it)
   const near = (R, x, y) => { const s = cellAt(x, y).find((q) => all[q.r] === R && !q.far); if (!s) return Infinity; const l = locateOn(R, x, y, s.i, true), p = R.points[l.a]; if (l.past > 0.3) return Math.hypot(x - l.cx, y - l.cy); return Math.abs(l.d) - (R === track ? p.width / 2 : p.half + p.flare); };
+  const at = (R, i, x, y) => { const n = R.points.length, l = locateOn(R, x, y, R.closed ? ((i % n) + n) % n : clamp(i, 0, n - 1), true), p = R.points[l.a]; return { d: l.d, a: l.a, h: p.h - l.d * Math.tan(p.bank) }; };
   // how high the highway's strip stands under a wheel at (s, d)
   const strip = (p, d) => { const M = ROAD_KIND.highway.median; return M.h * p.median * (1 - sm(M.half - M.ramp, M.half, Math.abs(d))); };
 
@@ -146,5 +148,8 @@ export function makeNet(track, data) {
     let g = Infinity; const w = side > 0 ? p.wallL : p.wallR; for (const d of [p.width / 2 + 0.3, (p.width / 2 + w) / 2, w, w + 1.5]) g = Math.min(g, roadGap(p.x - Math.sin(p.heading) * side * d, p.y + Math.cos(p.heading) * side * d));
     if (g < 1.2) { if (side > 0) p.openL = true; else p.openR = true; }
   }
-  return { roads, byName, all, count, over, locate, roadOf, roadGap, near, strip, cellAt, bounds: null, blocks: null };
+  const rivers = makeRivers(), wet = (x, y, more = 0.4) => { const w = rivers && rivers.at(x, y); return !!w && (track.ground ? w.level - track.ground.height(x, y) > -more : Math.abs(w.d) < w.river.P[w.i].half + 4); };      // (in a river of the wide land, or on its very edge)
+  const mid = (R, f) => R.points[Math.floor((R.points.length - 1) * f)], names = roads.map((R) => { const p = mid(R, 0.5); return { text: R.name, x: p.x, y: p.y + 60 }; }); if (rivers) for (const r of rivers.list) if (r.reach > 40) names.push({ text: r.name, x: r.P[Math.floor(r.P.length * 0.62)].x, y: r.P[Math.floor(r.P.length * 0.62)].y });      // (what the big map writes beside them)
+  for (const R of roads) for (let i = 0; i < R.points.length; i++) if (R.points[i].tunnel && !(R.points[i - 1] || {}).tunnel) { let j = i; while (R.points[j + 1] && R.points[j + 1].tunnel) j++; const p = R.points[(i + j) >> 1]; names.push({ text: 'Tunnel', x: p.x + 90, y: p.y }); }
+  return { roads, byName, all, count, names, over, locate, roadOf, roadGap, near, at, wet, rivers, strip, cellAt, bounds: null, blocks: null };
 }

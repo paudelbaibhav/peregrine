@@ -69,7 +69,7 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
       const env = world(), p = hear(ears, car, state, input || {}, { track, places, around, ...env }, Math.max(1e-3, dt));
       if (!node) return; if (env.away || far) p.away = env.away || null; far = !!env.away; if (env.watching && !seen) (p.events ||= []).push({ type: 'hush' }); seen = !!env.watching;      // (a replay: from the roadside, and nobody reads the road out)
       // the co-driver: only in a drive of your own, not on the lap that measures the game nor while you watch one again
-      if (mate && talk && !env.onRails && !env.watching && state.loc) {
+      if (mate && talk && !env.onRails && !env.watching && state.loc && !state.loc.away) {
         const c = Math.cos(car.yaw), s = Math.sin(car.yaw), words = mate.step(state.loc.s, (car.vx * c - car.vy * s) * state.loc.tx + (car.vx * s + car.vy * c) * state.loc.ty, dt);
         if (words) (p.events ||= []).push({ type: 'say', words });
       }

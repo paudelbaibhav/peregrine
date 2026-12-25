@@ -17,7 +17,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { roadIndex, splatSampler, vistas } from './vegplace.js';
 import { createStream, NEAR, FADE, FAR, ROCK_NEAR, ROCK_FAR, PEBBLE_R, SHADOW_R } from './vegstream.js';
 import { BASE } from './trackmesh.js';
-import { openFile } from './engine/files.js';
+import { letSplatGo, splatPixels } from './terrain.js';
 import { LOOK } from './light.js';
 import { makeGrass } from './grass.js';
 import { keepLeaves } from './leafcut.js';
@@ -87,9 +87,6 @@ function withFade(src, n, fade) {
 // upload only the part of an instance buffer in use (the buffers are sized for the busiest spot)
 function used(attr, count) { attr.clearUpdateRanges(); attr.addUpdateRange(0, Math.max(1, count) * attr.itemSize); attr.needsUpdate = true; }
 
-async function pixelsOf(url) {
-  return (await openFile(url, 'png')).value.px;   // rows from the south
-}
 
 
 // How leaves take light (Dec 22, "make the trees look real close up"). Each leafy branch end is a picture of real, modelled leaves
@@ -207,13 +204,13 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
   let man;
   try { const r = await fetch(dir + 'trees.json'); if (!r.ok) return null; man = await r.json(); } catch { return null; }
   const S = baked.meta.splat;
-  const [pa, pb] = await Promise.all(S.files.map((f) => pixelsOf(WORLD.files.land + f)));
+  const [pa, pb] = await Promise.all(S.files.map((f) => splatPixels(WORLD.files.land + f))); letSplatGo();
   const world = { heightAt: baked.heightAt, road: roadIndex(track), track, ground: splatSampler(baked.meta, pa, pb, baked.ground), vistas: vistas(track), variants: {}, inHouse, known, pieces };
   // layer 4b: grass round the camera (grass.js); ?grass=off hides it
   let grass = null;
   if (new URLSearchParams(globalThis.location?.search || '').get('grass') !== 'off') {
     const near = new Float32Array(await (await fetch(WORLD.files.land + baked.meta.near.file)).arrayBuffer());
-    grass = await makeGrass({ renderer, scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, splatA: pa, splatB: pb, maps: baked.material && baked.material.userData.uniforms, road: world.road, home: track.home, ground: baked.ground, cover: world.ground, dir });
+    grass = await makeGrass({ renderer, scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, wide: baked.farGrid || null, splatA: pa, splatB: pb, maps: baked.material && baked.material.userData.uniforms, road: world.road, home: track.home, ground: baked.ground, cover: world.ground, dir });
   }
   const loader = new GLTFLoader();
   // every tree file at once (they used to load one after another), kept in the list's order

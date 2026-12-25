@@ -42,7 +42,7 @@ export function placePlants(track, height, avoid = null, riverPts = []) {
     const carry = {};   // metres to the next plant of each kind, along the line
     for (let i = 0; i < n; i++) {
       const q = P[i], kind = side > 0 ? q.edgeL : q.edgeR, rules = PLANT_RULES.kinds[kind];
-      if (!rules) { for (const k in carry) carry[k] = 0; continue; }
+      if (!rules || (side > 0 ? q.openL : q.openR)) { for (const k in carry) carry[k] = 0; continue; }
       const wall = side > 0 ? q.wallL : q.wallR, nx = -Math.sin(q.heading) * side, ny = Math.cos(q.heading) * side;
       for (const [plant, every, dmin, dmax, [s0, s1]] of rules) {
         const key = plant + every;
@@ -53,7 +53,7 @@ export function placePlants(track, height, avoid = null, riverPts = []) {
         const x = q.x + nx * d + Math.cos(q.heading) * along, y = q.y + ny * d + Math.sin(q.heading) * along;
         if ((avoid && avoid(x, y)) || (track.home && track.home.covers(x, y, 1.2)) || inVista(V, x, y) || nearRiver(x, y)) continue;
         // never on the near side of another part of the road (a switchback's next leg): past its boundary too
-        if (!pastAll(x, y)) continue;
+        if (!pastAll(x, y) || (track.net && track.net.roadGap(x, y) < 3)) continue;
         const s = s0 + (s1 - s0) * hash(i, 31 + side);
         // the shrub scan is a long low bush (2.6 m by 0.4 m tall): it runs along the line, like the scrub that grows there
         const yaw = plant === 'shrub' ? q.heading + (hash(i, 41 + side) - 0.5) * 0.7 : hash(i, 41 + side) * Math.PI * 2;

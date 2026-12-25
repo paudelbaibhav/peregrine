@@ -89,12 +89,13 @@ export function placeProps(track, plan, kit, seed = 5) {
     if (reach && lane && Math.abs(lane.d) + r > wallOf(lane.q, Math.sign(lane.d) || 1) - 0.03) return false;   // past the house front
     return true;
   };
+  const offNet = (x, y, r) => !track.net || track.net.roadGap(x, y) > r;      // (the roads past the lap: net.js)
   const add = (kind, x, y, z, yaw, s, reach) => {
     const k = K[kind], id = items.length;
     const circles = [];
     if (kind === 'fence') { const tx = Math.cos(yaw), ty = Math.sin(yaw); for (const u of [-0.8, -0.27, 0.27, 0.8]) circles.push({ x: x + tx * u * s, y: y + ty * u * s, r: k.r }); }
     else circles.push({ x, y, r: k.r * s });
-    if (!circles.every((c) => fits(c.x, c.y, c.r, reach))) return;
+    if (!circles.every((c) => fits(c.x, c.y, c.r, reach) && offNet(c.x, c.y, c.r + 0.3))) return;
     items.push({ id, kind, x, y, z, yaw, s, reach, circles, mass: k.mass * s * s * s, e: k.e });
   };
   for (const h of houses) {
@@ -166,7 +167,7 @@ export function placeProps(track, plan, kit, seed = 5) {
   }
   // cables: from each pole to the next on the same side (several, at their own heights and sags), and from the pole
   // down to the houses either side; a few across the street
-  poles.push(...late);
+  poles.push(...late); if (track.net) for (let k = poles.length - 1; k >= 0; k--) if (!offNet(poles[k].x, poles[k].y, 0.9)) poles.splice(k, 1);
   for (const side of [1, -1]) {
     const ps = poles.filter((p) => p.side === side).sort((a, b) => a.u - b.u);
     for (let k = 0; k + 1 < ps.length; k++) {

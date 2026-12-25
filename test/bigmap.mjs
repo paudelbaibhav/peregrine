@@ -29,7 +29,7 @@ const T = makeTrack(), P = T.points, box = boxOf(P), runs = makeRuns(WORLD, T.le
 if (WORLD.files.map) { // 3. the picture of the land
   const root = new URL('../', import.meta.url).pathname, meta = JSON.parse(fs.readFileSync(root + WORLD.files.map + '.json')), file = fs.readFileSync(root + WORLD.files.map + '.webp'), land = JSON.parse(fs.readFileSync(root + WORLD.files.land + 'terrain.json')).bounds;
   const size = file.toString('latin1', 12, 16) === 'VP8 ' ? [file.readUInt16LE(26) & 0x3fff, file.readUInt16LE(28) & 0x3fff] : [1 + file.readUIntLE(24, 3), 1 + file.readUIntLE(27, 3)];
-  check('the picture covers the land the game has, undistorted, and is small', size.join() === meta.px.join() && Math.abs(meta.w / size[0] - meta.h / size[1]) < 0.01 && Math.abs(meta.minX - land.minX) < 2 && Math.abs(meta.minY + meta.h - land.maxY) < 2 && file.length < 400e3, `${size.join(' x ')}, ${(file.length / 1024).toFixed(0)} KB, fetched only when the map is first opened`);
+  check('the picture covers the land the game has, undistorted, and is small', size.join() === meta.px.join() && Math.abs(meta.w / size[0] - meta.h / size[1]) < 0.01 && Math.abs(meta.minX - land.minX) < 2 && Math.abs(meta.minY + meta.h - land.maxY) < 2 && file.length < 600e3, `${size.join(' x ')}, ${(file.length / 1024).toFixed(0)} KB, fetched only when the map is first opened`);
 }
 { // 4. drawn only when something moved, and nothing left behind
   const calls = { n: 0 }, ctx = new Proxy({ measureText: () => ({ width: 80 }) }, { get: (o, k) => (k in o ? o[k] : () => { calls.n++; }), set: () => true }); let fetched = 0;

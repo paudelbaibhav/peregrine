@@ -11,7 +11,7 @@ const asked = (typeof location !== 'undefined' && location.search ? new URLSearc
 // what a world must say, and what it may leave out (null: it has none)
 const MUST = ['name', 'place', 'time', 'base', 'sections', 'layout', 'heights', 'files'];
 const MAY = { adjust: null, ford: null, start: 150, plan: null, alley: null, square: [], noYards: [], hairpins: [], setpieces: [], stretches: {}, mountain: null, puddles: [], river: null, roadWater: null,
-  medals: null, jungle: null, views: [], chautari: null, noFarms: [], spots: null, garage: null, names: [], home: null, roads: null };
+  medals: null, jungle: null, views: [], chautari: null, noFarms: [], spots: null, garage: null, names: [], home: null, roads: null, rivers: null };
 export const LANDS = ['city', 'river', 'mountain'];      // the kinds of land a part of the lap can be
 const SURFACE = ['stone', 'asphalt', 'gravel'];
 

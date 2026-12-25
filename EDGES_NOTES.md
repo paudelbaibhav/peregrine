@@ -123,3 +123,5 @@ shaping never feeds back). Only raised, only from 5.7 m behind the line (check i
   that roll down the fall line at one spot and stop 2.5 m behind the wall. Small houses on the slopes (`fill.js`
   MOUNTAIN_HOUSES).
 - To rebuild after any change: `node tools/edges/make_land.mjs plan`.
+
+**Dec 25: where a road leaves the lap its edge stands open** (`openL`, `openR` on the lap's points, set by `net.js`); past it `netside.js` says what stops the car: [WORLD_ROADS_NOTES](WORLD_ROADS_NOTES.md).

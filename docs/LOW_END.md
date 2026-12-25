@@ -31,6 +31,7 @@ Counted on a machine without a graphics card, chase view, every 80 m, no resolut
 
 **The budget Lite is held to is Peregrine's own choice**, from the makers' figures for an Intel UHD 620 with 8 GB, not from a drive on one: 2 million triangles, 450 draws, 400 MB on the
 chip, 250 MB for the page once it drives, 60 MB to download, 35 pictures a point. `node --expose-gc tools/measure/measure.mjs lite lap` counts it.
+The wide land (Dec 25) keeps to it but for three: 2.2 million triangles and 510 draws at the tunnel's north mouth, 430 MB on the chip and 61 MB to download. The ground's two maps stand at half size there on Lite, and rails, poles and wires are left out past 900 m on every level.
 
 ## What Lite leaves out, and what it never does
 

@@ -65,12 +65,13 @@ const inWater = (x, y) => { const a = way.frame.locate(x, y, 6); return a && a.u
     const ditch = shaped[k] < H[k] - 1e-6;   // the ditches outside the city gate (edges.js DITCH): cut, but only behind the fence
     up++;
     const x = N.minX + i * N.step, y = N.minY + j * N.step;
+    if (track.net && track.net.roadGap(x, y) < 24) continue;      // (another road's own cut or bank, tools/world/make_land.py)
     let worst = Infinity;
     for (let m = 0; m < track.points.length; m += 2) { const q = track.points[m];
       const d = -(x - q.x) * Math.sin(q.heading) + (y - q.y) * Math.cos(q.heading), al = (x - q.x) * Math.cos(q.heading) + (y - q.y) * Math.sin(q.heading);
       if (Math.abs(al) > 2 || Math.abs(d) > 60) continue;
       worst = Math.min(worst, Math.abs(d) - (d >= 0 ? q.wallL : q.wallR)); }
-    if (worst < (ditch ? 0.3 : 0)) { bad++; if (process.env.WHERE) console.log('out of place', x.toFixed(0), y.toFixed(0), (shaped[k] - H[k]).toFixed(2), worst.toFixed(2)); }   // (cut: the ditches and, Dec 21, the mountain road's valley drops)
+    if (worst < (ditch ? 0.3 : 0)) { bad++; if (process.env.WHERE) console.log('out of place', track.net && track.net.roadGap(x, y).toFixed(0), x.toFixed(0), y.toFixed(0), (shaped[k] - H[k]).toFixed(2), worst.toFixed(2)); }   // (cut: the ditches and, Dec 21, the mountain road's valley drops)
   }
   check('shaped land only raised (or cut for the ditches), and only behind a boundary', bad === 0, `${up} points raised, ${bad} out of place`);
 }

@@ -61,12 +61,12 @@ export function lookAround(A, h, car, i, input, env, dt, ev, w, pan) {
   const put = (k, s, g = 1) => { if (s) { L[k] = Math.min(1, s.g * g); L.pans[k] = side(s); } };
   const stalls = many(A.stalls, cam, REACH.stall); put('cloth', stalls); put('crowd', many(A.stalls, cam, REACH.crowd));
   const cloths = near(A.washing, cam, REACH.washing); if (cloths && cloths.g > (L.cloth || 0)) put('cloth', cloths);
-  const home = A.homes[i]; L.home = home * 0.8; if (home > 0.02) L.crowd = Math.max(L.crowd || 0, home * 0.06);
+  const lone = !!(w.off), home = lone ? 0 : A.homes[i]; L.home = home * 0.8; if (home > 0.02) L.crowd = Math.max(L.crowd || 0, home * 0.06);
   const shops = near(A.shops, cam, 9); if (shops && shops.g * 0.42 > (L.crowd || 0)) put('crowd', shops, 0.42);
   put('stove', near(A.stove, cam, REACH.stove)); put('cups', near(A.tea, cam, REACH.cups)); put('clay', near(A.clay, cam, REACH.clay));
   put('farm', near(A.farm, cam, REACH.farm)); put('goats', near(A.goats, cam, REACH.goats)); put('mill', near(A.mill, cam, REACH.mill)); put('shrine', near(A.shrine, cam, REACH.shrine));
   put('rapid', many(A.rapids, cam, REACH.rapid));
-  L.stones = A.stones[i]; L.wood = A.wood[i]; L.jungle = A.wood[i] * (w.place === 'mountain' ? 0.35 : 1) * (1 - w.high);
+  const wood = lone ? 0 : A.wood[i]; L.stones = lone ? 0 : A.stones[i]; L.wood = wood; L.jungle = wood * (w.place === 'mountain' ? 0.35 : 1) * (1 - w.high);
   // the car's own wind on the stalls' cloth: strongest right beside it
   if (stalls) { let d = 99; for (const s of A.stalls) d = Math.min(d, Math.hypot(s.x - car.x, s.y - car.y)); L.gust = smooth(6, 24, v) * smooth(20, 11, d); }
   // the leaves of the resting tree move even in still air (a pipal's do)
@@ -101,7 +101,7 @@ export function lookAround(A, h, car, i, input, env, dt, ev, w, pan) {
     o.vz = up ? f.vz : 0; o.hit = !!f.hit;
   }
   // --- leaves: only where the trees stand over the road, and only when the car itself drives through them
-  if (fx.kicked != null) { const k = fx.kicked - (h.kicked ?? fx.kicked); h.kicked = fx.kicked; if (k > 1 && v > 6 && A.wood[i] > 0.5) ev.push({ type: 'leaves', n: Math.min(8, k), pan: 0 }); }
+  if (fx.kicked != null) { const k = fx.kicked - (h.kicked ?? fx.kicked); h.kicked = fx.kicked; if (k > 1 && v > 6 && wood > 0.5) ev.push({ type: 'leaves', n: Math.min(8, k), pan: 0 }); }
   // --- what stands close beside the road goes by with a rush of air: trunks, poles, the city gates, the posts of a rail
   if (v > 6 && !(car.tip && car.tip.onBody)) {
     const hx = car.vx * Math.cos(car.yaw) - car.vy * Math.sin(car.yaw), hy = car.vx * Math.sin(car.yaw) + car.vy * Math.cos(car.yaw), fxx = hx / v, fyy = hy / v, step = v * dt, loud = Math.min(1, (v / 32) ** 1.6);

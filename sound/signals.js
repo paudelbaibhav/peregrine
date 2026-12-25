@@ -79,7 +79,9 @@ const ratioOf = (spec, gear) => (gear === -1 ? spec.reverse : spec.gears[Math.ma
 export function hear(h, car, st, input, env, dt) {
   const spec = h.spec, ev = [], g = st.ground || {}, track = env.track, P = track.points, i = st.loc ? st.loc.i : 0, q = P[i] || P[0];
   const sig = readSignals(h.sig, car, spec, input, g.grip ?? 1), v = Math.abs(car.vx), speed = sig.speed, L = env.places;
-  h.edge = [edgeOf(q, 1), edgeOf(q, -1)];
+  // on another road than the lap (net.js): what stands there is concrete and brick; tube: how deep in a tunnel (0..1)
+  const off = st.loc && st.loc.away && st.road && st.at ? st.road.points[st.at.a] : null, deep = (d) => { const o = st.road.points[st.at.a + d]; return o && o.tunnel ? 1 : 0; }, tube = off && !st.at.off && off.tunnel ? (deep(-15) + deep(-7) + 1 + deep(7) + deep(15)) / 5 : 0;
+  h.edge = off ? ['wall', 'wall'] : [edgeOf(q, 1), edgeOf(q, -1)];
   // --- the engine
   let load = loadOf(car, input), rpm = car.rpm;
   const shaft = v / spec.wheelRadius / (2 * Math.PI) * spec.finalDrive, road = v / spec.wheelRadius * ratioOf(spec, car.gear || 1) * 60 / (2 * Math.PI);
@@ -114,7 +116,7 @@ export function hear(h, car, st, input, env, dt) {
   h.scrape += (rub - h.scrape) * (1 - Math.exp(-dt / (rub > h.scrape ? 0.03 : 0.09)));
   const bump = h.bump; h.hit = 0; h.touch = 0; h.steps = 0; h.bump = 0; h.rolled = 0; h.props.length = 0;
   // --- the place
-  const cam = env.cam, city = st.section === 'city', W = L.way, pans = {};
+  const cam = env.cam, city = !off && st.section === 'city', W = L.way, pans = {};
   let fall = 0, stream = 0;
   if (L.fall) { const d = Math.hypot(L.fall.x - cam.x, L.fall.y - cam.y); fall = 1.35 / (1 + Math.pow(d / 45, 1.45)); if (fall < 0.012) fall = 0; pans.fall = panTo(cam, L.fall.x, L.fall.y) * Math.min(1, d / 12); }
   if (W) {
@@ -125,23 +127,23 @@ export function hear(h, car, st, input, env, dt) {
   }
   let flag = 0; for (const s of env.strings || []) { const m = s.mid || (s.mid = s.pts[s.pts.length >> 1]), d = Math.hypot(m[0] - cam.x, m[1] - cam.y, (m[2] - cam.z) || 0), f = 1 / (1 + (d / 9) ** 2); if (f > flag) { flag = f; pans.flag = panTo(cam, m[0], m[1]); } }
   let temple = 0, templePan = 0; if (L.temple) { const d = Math.hypot(L.temple.x - cam.x, L.temple.y - cam.y); temple = 0.8 / (1 + d / 30); if (d > 260) temple = 0; templePan = panTo(cam, L.temple.x, L.temple.y); }
-  const trees = L.trees[i], high = L.high[i];
+  const open = 1 - tube, trees = off ? 0.25 * open : L.trees[i], high = off ? smooth(1312, 1356, off.h) * open : L.high[i]; fall *= open; stream *= open; flag *= open;
   const place = city ? 'city' : stream > 0.12 || fall > 0.16 ? 'river' : trees > 0.45 ? 'forest' : st.section === 'river' ? (W ? 'river' : 'forest') : 'mountain';
   (env.pigeons || []).forEach((b, k) => {
     if (b.state === 2 && h.pigeon[k] !== 2 && ev.length < 24) { const d = Math.hypot(b.x - cam.x, b.y - cam.y); if (d < 90) ev.push({ type: 'flap', near: 0.8 / (1 + d / 9), pan: panTo(cam, b.x, b.y), kind: b.kind }); }
     h.pigeon[k] = b.state;
   });
   const controls = readControls(h.controls ||= {}, env.cabin, input, dt, ev);
-  const wl = Math.max(1, wallOf(q, 1) - (st.d || 0)), wr = Math.max(1, wallOf(q, -1) + (st.d || 0)), [el, er] = h.edge.map((k) => (EDGE_SOUND[k] || [0.1])[0]);
+  const wl = Math.max(1, off ? 9.7 - st.d : wallOf(q, 1) - (st.d || 0)), wr = Math.max(1, off ? 9.7 + st.d : wallOf(q, -1) + (st.d || 0)), [el, er] = off ? [0.08 + 0.87 * tube, 0.08 + 0.87 * tube] : h.edge.map((k) => (EDGE_SOUND[k] || [0.1])[0]);
   const back = st.loc && Math.cos(cam.yaw - Math.atan2(st.loc.ty, st.loc.tx)) < 0;   // looking back along the lap: left and right change places
-  const world = { place, wind: env.wind, trees, high, stream, fall, flag, plane: 0, planeRate: 1, pans, temple, templePan, speed };
+  const world = { place, off: !!off, wind: env.wind * (1 - 0.85 * tube), trees, high, stream, fall, flag, plane: 0, planeRate: 1, pans, temple, templePan, speed };
   const life = lookAround(env.around || NOWHERE(track), h, car, i, input, env, dt, ev, world, panTo);
   return {
     rpm: h.rpm, load, shaft, reverse: car.gear === -1 ? 1 : 0, inside: env.inside ? 1 : 0,
     ground: { v: speed * on, surface: Math.max(0, SURFACE_LIST.indexOf(st.surface)), slide: [h.slide[0], h.slide[1]], slideV: sv, press, water, scrape: h.scrape, scrapeV: speed, scrapeOn: car.tip && car.tip.onBody ? 'ground' : h.hitKind, bump: bump * on,
       abs: input.brake > 0.7 && car.gear !== -1 && v > 3 && !car.rearLocked ? 0.6 : 0, gust: env.wind },
     world, life, controls,
-    echo: { left: back ? er : el, right: back ? el : er, wallL: back ? wr : wl, wallR: back ? wl : wr, room: city ? 0.22 : 0.05 + 0.22 * L.room[i] + 0.10 * trees, valley: high * (1 - 0.6 * trees) * 0.10 },
+    echo: { left: back ? er : el, right: back ? el : er, wallL: back ? wr : wl, wallR: back ? wl : wr, room: city ? 0.22 : off ? 0.06 + 0.5 * tube : 0.05 + 0.22 * L.room[i] + 0.10 * trees, valley: high * (1 - 0.6 * trees) * 0.10 },
     steam: env.steam || 0, events: ev,
   };
 }

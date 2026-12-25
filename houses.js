@@ -89,6 +89,7 @@ export function housePlan(track, kit, seed = 7) {
       nx, ny, base: roadH(q, d) + SQUARE.platform, half: kind.half, s: q.s, from: idx[0] - SQUARE.pad, to: idx[idx.length - 1] + SQUARE.pad });
   });
 
+  const onNet = (h) => { if (!track.net) return false; for (const u of [-0.5, -0.25, 0, 0.25, 0.5]) for (const t of [0, 0.5, 1]) if (track.net.roadGap(h.x - h.ny * h.width * u + h.nx * h.depth * t, h.y + h.nx * h.width * u + h.ny * h.depth * t) < 1.6) return true; return false; };
   for (const sgn of [1, -1]) {
     // the wall line on this side, its outward direction (away from the road, into the houses) and length along it
     const W = order.map((i) => { const q = P[i], d = sgn * sideWall(q, sgn); return { i, x: q.x - Math.sin(q.heading) * d, y: q.y + Math.cos(q.heading) * d,
@@ -163,6 +164,7 @@ export function housePlan(track, kit, seed = 7) {
         break;
       }
       if (!placed) { a += 1; continue; }
+      if (onNet(placed)) { a += placed.kitWidth; continue; }      // (another road leaves the street here: net.js)
       for (let k = placed.from; k <= placed.to; k++) cover[sgn][W[k].i] = 1;
       houses.push(placed);
       a += placed.kitWidth;
@@ -180,6 +182,7 @@ export function housePlan(track, kit, seed = 7) {
     return false;
   };
   const roadClear = (x, y) => {
+    if (track.net && track.net.roadGap(x, y) < BACK_CLEAR + 1.5) return false;
     for (const j of near(x, y, 16)) {
       const q = P[j], tx = Math.cos(q.heading), ty = Math.sin(q.heading), dx = x - q.x, dy = y - q.y;
       if (Math.abs(dx * tx + dy * ty) > 0.75) continue;
@@ -214,7 +217,7 @@ export function housePlan(track, kit, seed = 7) {
       off += depth;
     }
   }
-  return { houses, cover, temples, back };
+  return { houses, cover, temples: track.net ? temples.filter((t) => track.net.roadGap(t.x, t.y) > t.half + 2) : temples, back };
 }
 
 // solid(x, y, z): is this point (physics axes, z = metres above sea level) inside a house or a temple? For the chase

@@ -171,7 +171,7 @@ function drive(i, sgn, ang, kmh, secs, input = { throttle: 0.3, brake: 0, steer:
     const rp = roadPlan(track, ground.height), rows = [...edgeRow(track).values()].flat();
     const bad = [];
     for (const side of [1, -1]) for (let i = 0; i < n; i += 2) {
-      const q = P[i]; if (q.section === 'city') continue;
+      const q = P[i]; if (q.section === 'city' || (side > 0 ? q.openL : q.openR)) continue;      // (open: a road leaves the lap there, net.js)
       const drawn = (side > 0 ? rp.left : rp.right)[i], [x, y] = at(q, side * wallOf(q, side));
       const near = (L, r) => L.some((p) => Math.hypot(p.x - x, p.y - y) < r);
       const ok = (PROFILES[drawn] && drawn !== 'bridge') || drawn === 'fence' || isRockWall(q, side)

@@ -3,7 +3,7 @@
 // Everything that is this place and no other stands in this file, in metres round the lap; how a road, an edge, a wood or a river
 // is drawn is in the game's own files. A new world is a folder like this one: docs/NEW_WORLD.md.
 import { EDGE_PLAN } from '../../edges/plan.js';
-import { NET_ROADS } from './roads.js';
+import { NET_ROADS, RIVERS } from './roads.js';
 
 export default {
   name: 'Bhaktapur', place: { name: 'Bhaktapur, Nepal', lat: 27.672, lon: 85.428, tz: 5.75 },
@@ -131,7 +131,7 @@ export default {
   // the first house (Dec 24): its gate on the summit straight, on the right, the Himalaya behind it (homestead.js: everything of it)
   home: { at: 2682.8, side: -1 },
   // every road past the lap: the highway round the land and the roads that join it (net.js; written by tools/world/make_net.py)
-  roads: NET_ROADS,
+  roads: NET_ROADS, rivers: RIVERS,
 
   // the names on the big map: [words, metres round the lap, metres to the left of the road there (- : to the right)]
   names: [['Old city', 4060, 118], ['Market', 690, -92], ['Jungle', 960, 165], ['River crossing', 1300, -128], ['Switchbacks', 2230, -78], ['Your house', 2683, -104], ['Summit', 2830, 66], ['The Drop', 3110, 120]],

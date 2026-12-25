@@ -61,7 +61,7 @@ const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
 // 121. no invisible walls: every metre of the city's wall line is a house front or a barrier
 {
   const plan = roadPlan(track, null, cover), E = buildEdges(track, plan);
-  const gaps = [1, -1].map((s) => city.filter((i) => !cover[s][i] && !E.cover[s][i]).length);
+  const gaps = [1, -1].map((s) => city.filter((i) => !cover[s][i] && !E.cover[s][i] && !(s > 0 ? P[i].openL : P[i].openR)).length)      // (openL, openR: a road leaves the lap there, net.js);
   const kinds = new Set([...plan.left, ...plan.right].filter((k, i) => P[i % n].section === 'city'));
   check('121. No invisible walls in the city', gaps[0] + gaps[1] === 0 && !kinds.has('brickwall'),
     `every city wall-line point is a house or a barrier (left ${gaps[0]}, right ${gaps[1]} uncovered), and the old stand-in walls are gone`);
@@ -72,7 +72,7 @@ const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
 // wall, rock face, terrace, gabions, pen) or a boulder line (its stones checked in test/edges.mjs 339)
 {
   const plan = roadPlan(track, null, cover), E = buildEdges(track, plan);
-  const gaps = [1, -1].map((s) => P.filter((q, i) => !cover[s][i] && !E.cover[s][i]).length);
+  const gaps = [1, -1].map((s) => P.filter((q, i) => !cover[s][i] && !E.cover[s][i] && !(s > 0 ? q.openL : q.openR)).length);
   check('121b. No invisible walls anywhere on the lap', gaps[0] + gaps[1] === 0, `all ${n} points on both sides: a house, a barrier or a boulder line (left ${gaps[0]}, right ${gaps[1]} uncovered)`);
 }
 
@@ -80,7 +80,7 @@ const city = P.map((p, i) => i).filter((i) => P[i].section === 'city');
 //      forward a house can't straddle the step, and a short compound wall closes the gap, road.js)
 {
   const share = (lo, hi) => {
-    const pts = city.filter((i) => { const d = intoCity(track, P[i].s); return d >= lo && d < hi; });
+    const pts = city.filter((i) => { const d = intoCity(track, P[i].s); return d >= lo && d < hi && !P[i].openL && !P[i].openR; });
     return pts.reduce((a, i) => a + (cover[1][i] ? 1 : 0) + (cover[-1][i] ? 1 : 0), 0) / (2 * pts.length || 1);
   };
   const edge0 = share(0, TAPER.none), edge1 = share(TAPER.none, (TAPER.none + TAPER.full) / 2), mid = share((TAPER.none + TAPER.full) / 2, TAPER.full), core = share(TAPER.full, 1e9);

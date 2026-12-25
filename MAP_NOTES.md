@@ -14,6 +14,7 @@ The wish: open the game and be in the world, like GTA; a big map; pick a time la
 - A page of the menu (`looks.map` in `main.js`), so keys, mouse and controller are the menu's own. Under it one 2D canvas, drawn only when something on it moved. The 3D world is not drawn meanwhile, so an open map rests a weak graphics chip.
 - The land is a picture made beforehand: `node tools/worlds/make_map.mjs` (ten seconds, Python with Pillow) paints it from the game's own heights, ground, trees, houses, farms and river, to `worlds/<name>/map.webp` (270 KB) and `map.json`. Fetched when the map is first opened. **Make it again when land, houses or trees move.** It fades out away from the road, so a new track opens more of it.
 - Road, routes, pins and names are drawn over it, sharp at every size. Names: `names` in the world's file.
+- Since the wide land (Dec 25, [WORLD_ROADS_NOTES](WORLD_ROADS_NOTES.md)) the picture holds all of it (2432 x 2176, 498 KB), and every road past the lap is drawn over it by its width, dashed in the tunnel, with its name (`names` in `net.js`).
 
 ## Something new on it
 A place is `{ id, kind, title, x, y, line?, end? }`; a time lap's come from `runPlaces`. A new sort of thing: a line in `KINDS` and in `TABS`, its places in `mapLists` in `main.js`, its rows in `pages.map`.

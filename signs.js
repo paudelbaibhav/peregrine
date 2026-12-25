@@ -48,8 +48,8 @@ export function computeSigns(track) {
     let side = 1;
     for (let back = 0; back <= 60; back++) {
       const pp = P[(i - back + n) % n];
-      if (!isRockWall(pp, 1)) { side = 1; i = (i - back + n) % n; break; }
-      if (!isRockWall(pp, -1)) { side = -1; i = (i - back + n) % n; break; }
+      if (!isRockWall(pp, 1) && !pp.openL) { side = 1; i = (i - back + n) % n; break; }
+      if (!isRockWall(pp, -1) && !pp.openR) { side = -1; i = (i - back + n) % n; break; }
     }
     const p = P[i];
     const d = side * ((side > 0 ? p.wallL ?? p.wall : p.wallR ?? p.wall) + SIGN.outside);   // metres left of the centre line, past the wall

@@ -32,6 +32,17 @@ export function toMap(x, y, cx, cy, yaw, R, range) {
   return { x: -left * k, y: -fwd * k + MAP.carDown * R };
 }
 
+// The same on a road past the lap (net.js): from its point `a`, the way the car faces
+export function wayAhead(R, a, yaw, len = MAP.ahead, step = MAP.every) {
+  const P = R.points, n = P.length, dir = Math.cos(yaw - P[a].heading) >= 0 ? 1 : -1, out = []; let walked = 0, j = a;
+  while (walked <= len) { out.push({ x: P[j].x, y: P[j].y }); const k = j + dir * step; if (!R.closed && (k < 0 || k >= n)) break; const m = ((k % n) + n) % n; walked += Math.hypot(P[m].x - P[j].x, P[m].y - P[j].y); j = m; }
+  return out;
+}
+// every road past the lap as a path of its own: [{ path, wide (metres), big }]
+export function netPaths(net, every = MAP.every) {
+  return net ? net.roads.map((R) => { const path = new Path2D(); for (let i = 0; i < R.points.length; i += every) (i ? path.lineTo(R.points[i].x, R.points[i].y) : path.moveTo(R.points[i].x, R.points[i].y)); if (R.closed) path.closePath(); else path.lineTo(R.points.at(-1).x, R.points.at(-1).y); return { path, wide: R.K.half * 2, big: R.kind === 'highway' }; }) : [];
+}
+
 // Where the compass N sits on the rim: the direction of north, turned like the map. Unit vector from the centre.
 export function northOnRim(yaw) { return { x: -Math.cos(yaw), y: -Math.sin(yaw) }; }
 
@@ -62,6 +73,8 @@ export function createMiniMap(track, startAt) {
   const width = P.reduce((t, p) => t + p.width, 0) / n;      // the road's average width, metres
   const start = P[Math.min(n - 1, Math.round(startAt))];
 
+  const others = netPaths(track.net);
+
   let on = true, range = MAP.near;
   try { on = localStorage.getItem('peregrine.minimap') !== 'off'; } catch { /* storage blocked */ }
   canvas.style.display = on ? '' : 'none';
@@ -87,10 +100,12 @@ export function createMiniMap(track, startAt) {
     };
     ctx.save(); world();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const o of others) { ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)'; ctx.lineWidth = Math.max(o.wide, (o.big ? 8 : 6) / k) + 3 / k; ctx.stroke(o.path); }
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)'; ctx.lineWidth = Math.max(width, 7 / k) + 3 / k; ctx.stroke(loop);
     ctx.strokeStyle = 'rgba(215, 220, 226, 0.95)'; ctx.lineWidth = Math.max(width, 7 / k); ctx.stroke(loop);
+    for (const o of others) { ctx.strokeStyle = o.big ? 'rgba(244, 205, 120, 0.95)' : 'rgba(215, 220, 226, 0.95)'; ctx.lineWidth = Math.max(o.wide, (o.big ? 8 : 6) / k); ctx.stroke(o.path); }
     // the road ahead, lit up
-    const ahead = roadAhead(track, s);
+    const on2 = more && more.at, ahead = on2 ? wayAhead(on2.road, on2.a, yaw) : roadAhead(track, s);
     ctx.beginPath(); ahead.forEach((p, m) => (m ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     ctx.strokeStyle = '#3fb6ff'; ctx.lineWidth = Math.max(width * 0.45, 3.2 / k); ctx.stroke();
     // the start/finish line: a short white bar across the road; on a short run its own finish instead

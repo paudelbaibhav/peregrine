@@ -16,11 +16,15 @@ for (const [o, k, n] of [[g.veg, 'update', 'trees update'], [g.clouds, 'update',
 const cat = (n) => /^tree-grass/.test(n) ? 'grass' : /^tree-rock/.test(n) ? 'stones' : /^tree-.*leaves/.test(n) ? 'tree leaves' : /^tree-.*trunk/.test(n) ? 'tree trunks' : /^tree-/.test(n) ? 'tree cards' : /^plants/.test(n) ? 'plants' : /^(rim|himalaya|far-)/.test(n) ? 'far land' : /^terrain/.test(n) ? 'terrain' : /^houses/.test(n) ? 'houses' : /^prop/.test(n) ? 'props' : /^road/.test(n) ? 'road' : /water|river|pool|fall/.test(n) ? 'water' : /^(edge|kit|rock|wall)/.test(n) ? 'edges and rock' : /^fill/.test(n) ? 'farms' : /^(fx|envfx)/.test(n) ? 'effects' : n;
 const ford = g.track.points.filter((p) => p.ford); AT.ford = ford[Math.floor(ford.length / 2)].s - 20;
 let now = performance.now();
+// a place on a road past the lap is written as its name and the metre along it: Rajmarg@7100, Nadi_road@450
+const { trackStep } = await import(process.env.GAME + "/track.js");
+const onNet = (spot) => { const [name, i] = spot.split('@'), R = g.track.net.byName[name.replace(/_/g, ' ')], p = R.points[+i], d = R.kind === 'highway' ? 4.6 : 2; put(100); Object.assign(g.car, { x: p.x - Math.sin(p.heading) * d, y: p.y + Math.cos(p.heading) * d, z: p.h, yaw: p.heading }); g.trackState.hint = R.base + +i; trackStep(g.track, g.car, { throttle: 0, brake: 1, steer: 0 }, 1 / 240, g.trackState); g.capture(g.car, g.poseA); g.capture(g.car, g.poseB); if (g.cams) g.cams.snap(g.pose); };
 const put = (s) => { const s0 = Math.floor(s), fr = s - s0; Object.assign(g.trackState, g.placeOnGrid(g.track, g.car, g.START_FINISH_AT - s0)); g.car.x += fr * Math.cos(g.car.yaw); g.car.y += fr * Math.sin(g.car.yaw); g.capture(g.car, g.pose); g.capture(g.car, g.poseA); g.capture(g.car, g.poseB); g.camYaw = g.car.yaw; g.camPos.set(g.car.x - 6.8 * Math.cos(g.car.yaw), g.car.z - g.BASE + 2.3, -g.car.y + 6.8 * Math.sin(g.car.yaw)); };
 const tick = () => { now += 16.67; __tick(now); };
 const med = (a) => { const b = [...a].sort((x, y) => x - y); return +(b[b.length >> 1] || 0).toFixed(2); };
+for (let i = 0; i < 1500 && g.ready === false; i++) { tick(); await new Promise((r) => setTimeout(r, 10)); }      // (the game opens its picture only once everything stands)
 for (const spot of SPOTS) {
-  put(AT[spot] ?? +spot); if (g.post) g.post.cut(); for (let k = 0; k < 10; k++) tick(); g.capture(g.car, g.poseA);
+  if (spot.includes('@')) onNet(spot); else put(AT[spot] ?? +spot); if (g.post) g.post.cut(); for (let k = 0; k < 10; k++) tick(); g.capture(g.car, g.poseA);
   S.frame = { draws: [], uploads: 0, uploadBytes: 0, blits: [], clears: 0, switches: 0, reads: 0 }; tick(); const f = S.frame; S.frame = null;
   const r = R.spots[spot] = { draws: f.draws.length, tris: Math.round(f.draws.reduce((a, d) => a + d.tri * d.inst, 0)), uploads: f.uploads, uploadMB: +(f.uploadBytes / 1e6).toFixed(2), switches: f.switches, reads: f.reads, pass: {}, cats: {} };
   for (const d of f.draws) { const p = (r.pass[d.pass || '?'] ||= { draws: 0, tris: 0, verts: 0 }); p.draws++; p.tris += Math.round(d.tri * d.inst); const c = ((r.cats[d.pass] ||= {})[d.pass === 'post' ? 'post' : cat(d.name)] ||= [0, 0]); c[0]++; c[1] += Math.round(d.tri * d.inst); }

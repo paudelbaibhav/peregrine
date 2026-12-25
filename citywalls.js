@@ -44,7 +44,7 @@ export function cityWalls(track, plan, kinds, seed = 31) {
       if (kind === 'compound' || kind === 'platform') last = one(sgn, K, kind, i0, len, last);
       // two houses side by side that don't quite meet: the plan counts whole metres, so 1 to 4 m stood open there, with a wall the car hits and nothing to see
       if (kind === 'none') for (let k = 1; k < len - 1; k++) {
-        const open = (j) => { const a = spot(i0 + j, sgn), b = spot(i0 + j + 1, sgn); let t = 0; for (let f = 0.05; f < 1; f += 0.1) if (!inFront(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)) t++; return t * 0.1 * Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.12; };
+        const open = (j) => { const o = P[(i0 + j) % n], o2 = P[(i0 + j + 1) % n]; if (sgn > 0 ? o.openL || o2.openL : o.openR || o2.openR) return false; const a = spot(i0 + j, sgn), b = spot(i0 + j + 1, sgn); let t = 0; for (let f = 0.05; f < 1; f += 0.1) if (!inFront(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)) t++; return t * 0.1 * Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.12; };
         if (!open(k)) continue;
         let m = 1; while (k + m < len - 1 && open(k + m)) m++;
         if (k + m < len - 1) last = one(sgn, K, 'compound', i0 + k, m, last);

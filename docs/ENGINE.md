@@ -52,7 +52,7 @@ Commit `baked/` once, when a piece of work is finished: it is 60 MB, and every v
 
 ## Limits
 
-- The land's height grid and its light and paint maps are still one set for a whole map: 46 MB here, fine to about four times this land. A much bigger land needs them cut into squares when it is made.
+- The land's height grid and its light and paint maps are still one set for a whole map: 46 MB on the first land; since the wide land (Dec 25, two and a half times) its shape is in squares of 512 m (`landgrid.js`), light and paint maps still one. A much bigger land needs them cut into squares when it is made.
 - A part of the car that a crash has bent is drawn by itself again until it is mended.
 - The cars' models are not squeezed: `node tools/bake/shapes.mjs cars` does it, for about 80 MB more in the repository. Worth it only on a public server.
 - A browser that can't use squeezed pictures (some phones; every PC can) has no sharp places: its surfaces stay at 1024.

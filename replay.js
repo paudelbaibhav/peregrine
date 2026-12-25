@@ -16,6 +16,7 @@ export function copy(v, skip = null) {
   if (v === null || typeof v !== 'object') return v;
   if (Array.isArray(v)) { const o = new Array(v.length); for (let i = 0; i < v.length; i++) o[i] = copy(v[i]); return o; }
   if (ArrayBuffer.isView(v)) return v.slice();
+  if (v.isRoad) return v;      // (a road of the land, net.js: where the car is on it is the car's, the road is not)
   const o = {}; for (const k in v) if (k !== skip && typeof v[k] !== 'function') o[k] = copy(v[k]); return o;
 }
 // makes `to` exactly what `from` was, what it has grown since included (the gearbox remembers its last pedal in a field of its own)

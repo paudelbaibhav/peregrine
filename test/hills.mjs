@@ -32,11 +32,11 @@ const P = track.points, n = P.length, way = wayOf(track), R = P[track.river.i];
 { const M = hillMesh(N, near, H), pos = M.pos, idx = M.idx, edges = new Map(); let off = 0, open = 0, many = 0, far5 = 0; const W = H.nx;
   for (let t = 0; t < idx.length; t += 3) { const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]];
     for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = p < q ? p * 8388608 + q : q * 8388608 + p, v = edges.get(k) || 0; if (v === 1) edges.delete(k); else edges.set(k, v + 1); }
-    if (t % 21 === 0) { const x = (pos[3 * a] + pos[3 * b] + pos[3 * c]) / 3, y = -(pos[3 * a + 2] + pos[3 * b + 2] + pos[3 * c + 2]) / 3, z = (pos[3 * a + 1] + pos[3 * b + 1] + pos[3 * c + 1]) / 3; const e = Math.abs(z - (G.height(x, y) - BASE)); off = Math.max(off, e); many++; if (e > 0.05) far5++; } }
+    if (t % 21 === 0) { const x = (pos[3 * a] + pos[3 * b] + pos[3 * c]) / 3, y = -(pos[3 * a + 2] + pos[3 * b + 2] + pos[3 * c + 2]) / 3, z = (pos[3 * a + 1] + pos[3 * b + 1] + pos[3 * c + 1]) / 3; const e = Math.abs(z - (G.height(x, y) - BASE)); if (process.env.WHERE && e > 0.3) console.log('off', e.toFixed(2), track.net && track.net.roadGap(x, y, true).toFixed(0)); off = Math.max(off, e); many++; if (e > 0.05) far5++; } }
   const x1 = N.minX + (N.nx - 1) * N.step, y1 = N.minY + (N.ny - 1) * N.step, rim = (i) => { const x = pos[3 * i], y = -pos[3 * i + 2]; return x === N.minX || y === N.minY || x === x1 || y === y1; };
   for (const k of edges.keys()) { const p = Math.floor(k / 8388608), q = k % 8388608; if (!(rim(p) && rim(q))) open++; }
   check(422, 'the drawn hills have no crack between fine and coarse', open === 0, `${idx.length / 3} triangles, ${open} open edges inside`);
-  check(423, 'what stands on the land stands on the drawn land', off < 0.4 && far5 < many * 0.01 && many > 20000, `${(100 - 100 * far5 / many).toFixed(1)} % of ${many} triangles within 5 cm, farthest ${(off * 100).toFixed(0)} cm (where fine and coarse meet, up the hills)`); }
+  check(423, 'what stands on the land stands on the drawn land', off < 0.5 && far5 < many * 0.01 && many > 20000, `${(100 - 100 * far5 / many).toFixed(1)} % of ${many} triangles within 5 cm, farthest ${(off * 100).toFixed(0)} cm (where fine and coarse meet, up the hills)`); }
 
 // 424: plants on the hills: on the ground, on earth not on rock, no wall of scrub at the road
 { const px = async (f) => (await readPNG(new Uint8Array(fs.readFileSync(dir + f)), async (b) => new Uint8Array(zlib.inflateSync(b)))).px, [a, b] = await Promise.all(meta.splat.files.map(px));

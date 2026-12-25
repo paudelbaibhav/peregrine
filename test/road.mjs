@@ -22,6 +22,8 @@ const S = buildRoadSurface(track, plan), E = buildEdges(track, plan);
 // points at least 20 m from any change of surface (inside the 15 m grip blend the paint blends too)
 const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].surface !== P[i].surface) return false; return true; };
 
+// (where another road leaves the lap its edge stands open: net.js; what stands there then is looked at in test/net.mjs)
+const open = (i, sgn) => [-1, 0, 1].some((k) => { const q = P[(i + k + n) % n]; return sgn > 0 ? q.openL : q.openR; });
 // 90. the painted surface is the driven surface
 {
   const paint = (i) => { const w = plan.w, v = { asphalt: w.asphalt[i], brick: w.herringbone[i], slabs: w.slabs[i], gravel: w.gravel[i] }; return Object.keys(v).reduce((a, b) => (v[b] > v[a] ? b : a)); };
@@ -54,8 +56,9 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
   const fronts = Object.entries(PROFILES).every(([k, prof]) => (prof[0][0][0] === 0 || k === 'platform') && prof.flat().every(([o, u]) => o >= 0 || u > 1.5));
   let worst = 0;
   for (let i = 0; i < n; i += 3) for (const sgn of [1, -1]) {
-    if (track.home && sgn === track.home.side && Math.abs(i - track.home.i) < 9) continue;      // (the home's gate stands open there: test/home.mjs)
+    if (track.home && sgn === track.home.side && Math.abs(i - track.home.i) < 9) continue; if (open(i, sgn)) continue;      // (the home's gate stands open there: test/home.mjs)
     const f = wallFacePoint(track, i, sgn), loc = locate(track, f.x, f.y, i), g = groundAt(track, loc);
+    if (loc.road) continue;      // (the wedge where another road comes in: past the edge it is that road's ground)
     worst = Math.max(worst, Math.abs(Math.abs(loc.d) - sideWall(g, sgn)));
   }
   check('what you hit is what you see: every edge face is on the wall line', fronts && worst < 0.02,
@@ -63,7 +66,7 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
 }
 // 94. no gaps: something solid to see wherever the wall line runs
 {
-  const gaps = [1, -1].map((s) => E.cover[s].reduce((a, v) => a + (v ? 0 : 1), 0));
+  const gaps = [1, -1].map((s) => E.cover[s].reduce((a, v, i) => a + (v || open(i, s) ? 0 : 1), 0));
   check('no gap in the edges, both sides, whole lap', gaps[0] === 0 && gaps[1] === 0, `left ${gaps[0]}, right ${gaps[1]} points uncovered`);
 }
 // 95. rail posts stand behind the rail, never on the road side
@@ -103,7 +106,7 @@ const steady = (i) => { for (let k = -20; k <= 20; k++) if (P[(i + k + n) % n].s
     if (now[i] === 'banner') banners++;
     const want = sgn > 0 ? P[i].edgeL : P[i].edgeR;
     if (now[i] === 'bridge') { bridgePts++; continue; }   // the old bridge's own railing at the river (waterbridge.js)
-    if (P[i].section !== 'city' && now[i] !== want) wrong++;
+    if (P[i].section !== 'city' && now[i] !== want && !open(i, sgn)) wrong++;
   }
   const kinds = new Set(E.kind);
   check('no banners: each edge outside the city is what the boundary plan puts there (the old bridge\'s railing at the river)', wrong === 0 && banners === 0 && !kinds.has(6) && !kinds.has(8) && kinds.has(0) && kinds.size > 3 && bridgePts === 2 * (2 * (FORD_OPEN.half + 1) + 1),

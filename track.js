@@ -494,6 +494,8 @@ export function envFor(track, car, loc) {
       const dx = fx * c - fy * s, dy = fx * s + fy * c;
       return waterAt(track, loc, dx * loc.tx + dy * loc.ty);
     });
+  } else if (track.net && track.net.rivers) {      // a river of the wide land (rivers.js): how far it stands over the ground under the car (a bridge stands over it)
+    const w = track.net.rivers.at(car.x, car.y), deep = w ? w.level - car.z : 0; if (deep > 0) env.water = [deep, deep, deep, deep].map((q) => Math.min(0.5, q));
   }
   return env;
 }
@@ -534,7 +536,7 @@ export function trackStep(track, car, input, dt, state) {
   // the home's walls, gate, house and garage (homestead.js): only near them
   if (track.home && !loc2.road && loc2.d * track.home.side > g.width / 2 - 4 && Math.abs(loc2.a - track.home.i) < 60) state.hitWall = Math.max(state.hitWall, hitHome(car, track.home, H, ahead, state.hits));
   // houses, walls and barriers past the lap's own edge line (net.js, blocks.js)
-  if (track.net && track.net.blocks) state.hitWall = Math.max(state.hitWall, hitHome(car, track.net.blocks, H, ahead, state.hits));
+  if (track.net && track.net.blocks) { track.net.blocks.z = car.z; state.hitWall = Math.max(state.hitWall, hitHome(car, track.net.blocks, H, ahead, state.hits)); }
   // tree trunks and big stones (track.solids, set by the game once the trees are loaded; see solids.js)
   state.hitSolid = track.solids ? hitSolids(car, track.solids, state.hits) : 0;
   // pots, baskets, crates, firewood and fences in the city's front yards: they break, and take a little speed (props.js)
@@ -584,7 +586,7 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
         const wx = fx * c - fy * s, wy = fx * s + fy * c;         // the corner from the box's centre, world
         if (side * (loc2.d + wx * lx + wy * ly) - wmin[side] < -0.5) continue;   // far from the wall (rough, from the box's centre)
         // near it: measured at the corner itself, so the wall line is right on a bend too
-        const lc = locateOn(T, bx + wx, by + wy, loc2.i - (T.base || 0), true), gc = wallsAt(P, lc);
+        const lc = locateOn(T, bx + wx, by + wy, loc2.i - (T.base || 0), true), gc = !loc2.road && track.home && side === track.home.side && Math.abs(loc2.a - track.home.i) < 60 ? groundAt(track, lc) : wallsAt(P, lc);      // (at the home its gate stands open: groundAt knows)
         // the wall line's slope along the road (d wall / ds): where a front yard starts or ends the line steps back
         // or forward, and that step is the side of a house, met at its own angle (no slope: straight across)
         const pa = P[lc.a], pb = P[go(lc.a + 1)]; if (lineOf(pa, side) >= OPEN || lineOf(pb, side) >= OPEN) continue;

@@ -33,7 +33,7 @@ export function liteMaps(M) {
   vec3 wlWN = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix );
   float wlDist = length( geometryPosition );
 #endif
-` + M.replace(irr, '\t\t\tiblIrradiance += wlIndirect( wlWP, wlWN, envMapIntensity, wlDist );').replace(rad, `
+` + M.replace(irr, '\t\t\tiblIrradiance += wlIndirect( wlWP, wlWN, envMapIntensity, wlDist ); float wlIn = wlUnder( wlWP ); if ( wlIn > 0.0 ) { iblIrradiance = mix( iblIrradiance, wlLampOn( wlWN ), wlIn ); wlHereSky *= 1.0 - 0.9 * wlIn; wlHereL = mix( wlHereL, wlLamp * 0.16, wlIn ); }').replace(rad, `
 #ifdef WL_GLOSS
 ${rad}
 		iblRadiance *= mix( 0.25, 1.0, wlHereSky );
