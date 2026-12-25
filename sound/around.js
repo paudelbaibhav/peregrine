@@ -91,6 +91,13 @@ export function lookAround(A, h, car, i, input, env, dt, ev, w, pan) {
     const old = h.clock - a[0] > d / 343 - 0.2;       // (the first sound of it has reached us)
     w.plane = old ? 0.62 / (1 + (d / 620) ** 1.7) : 0; if (w.plane < 0.02) w.plane = 0; w.pans.plane = pan(cam, a[1], a[2]); w.planeRate = 343 / (343 + clamp(back, -90, 90));
   }
+  // --- the traffic (traffic.js): the nearest car as it comes, goes by and is gone, its pitch falling with it; and its horn
+  w.pass = w.beep = w.passV = 0; w.passRate = 1;
+  for (const c of env.traffic || []) {
+    const dx = c.x - cam.x, dy = c.y - cam.y, d = Math.hypot(dx, dy) || 1; if (d > 130) continue; const V = c.road === 'on' ? c.v : 0, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), Y = Math.cos(car.yaw), Q = Math.sin(car.yaw), away = ((V * cy - car.vx * Y + car.vy * Q) * dx + (V * sy - car.vx * Q - car.vy * Y) * dy) / d, g = (0.12 + V / 20) * 0.95 / (1 + (d / 7) ** 1.7);
+    if (g > w.pass) { w.pass = Math.min(1, g); w.pans.pass = pan(cam, c.x, c.y) * Math.min(1, d / 6); w.passRate = 343 / (343 + clamp(away, -90, 90)); w.passV = V; }
+    if (c.beep > 0) { w.beep = Math.max(w.beep, 0.75 / (1 + (d / 22) ** 1.5)); w.pans.beep = pan(cam, c.x, c.y); }
+  }
   // --- fruit off the market's tables: each piece as it lands, rolls on and meets the car
   const Z = h.fruit ||= []; let falls = 0;
   for (const f of fx.fruit || []) {

@@ -102,7 +102,7 @@ import { createCarView } from './carview.js';
 import { placeLamps, lampUniforms } from './carlamps.js';
 import { press as pressSwitch, HELD, SAYS } from './carlive.js';
 import { splitMesh, watchShadows, skipEmpty, alongCopies, nearShadow, without, inShadow } from './cull.js';
-import { makeSkyline, watchSkyline } from './skyline.js';
+import { makeSkyline, watchSkyline, hillsOf } from './skyline.js';
 import { createSound } from './sound/sound.js';
 import { loadStep } from './ui/loading.js';
 import { createSettings } from './ui/settings.js';
@@ -124,6 +124,7 @@ import { createHello } from './ui/hello.js';
 import { makeMissions, createMissions, stepMissions, startMission, stopMission, onMission, endOf, held as countsDown, classOf, createWallet, rupees } from './missions.js';      // missions and money
 import { missionsOf } from './missions/index.js';
 import { createMissionBoxes } from './missionboxes.js';
+import { createTraffic, MODELS as TRAFFIC_CARS } from './traffic.js'; import { createTrafficCars } from './trafficcars.js';      // the other cars, in the missions
 import { createWayfinder, createGuide } from './wayfind.js';
 import { missionWords, missionHtml, payHtml, firstHtml, lockHtml, RESULT_FOR as PAID_FOR } from './ui/missionhud.js';
 import { raceSpec } from './race.js';      // easy driving
@@ -338,7 +339,7 @@ function stream(dt) {
 }
 watchShadows(renderer); skipEmpty(renderer);
 // what lies behind the houses round the eye is left out of the picture (skyline.js; ?skyline=off draws it all the same)
-const skyline = params.get('skyline') === 'off' ? null : makeSkyline([...(houses ? blocksFromHouses(houses.plan, houses.kit, BASE).map((b) => ({ ...b, top: b.top - 1.5 })) : []), ...(naya ? naya.plan.homes.filter((h) => h.kind !== 'plot' && h.kind !== 'frame').map((h) => ({ ...h, top: h.top - BASE - 1 })) : [])]), hiddenNow = skyline && watchSkyline({ THREE, renderer, camera, line: skyline, shadow: inShadow });
+const skyline = params.get('skyline') === 'off' ? null : makeSkyline([...(houses ? blocksFromHouses(houses.plan, houses.kit, BASE).map((b) => ({ ...b, top: b.top - 1.5 })) : []), ...(naya ? naya.plan.homes.filter((h) => h.kind !== 'plot' && h.kind !== 'frame').map((h) => ({ ...h, top: h.top - BASE - 1 })) : [])]), hiddenNow = skyline && watchSkyline({ THREE, renderer, camera, line: skyline, shadow: inShadow, hills: track.net && track.ground && baked ? hillsOf({ height: (x, y) => track.ground.height(x, y) - BASE, ...baked.meta.bounds, tubes: tubesOf(track.net).map(({ R, a, b }) => R.points.slice(a, b + 1).filter((p, i, L) => i % 8 === 0 || i === L.length - 1).map((p) => [p.x, p.y, p.h - BASE])) }) : null });
 const farShade = SHOT || params.get('steady') === 'off' ? null : steadyFarShadow({ renderer, sun: light.sun, size: LOOK.shadow.mapSize, plain: SCENE.light.kind === 'lite' });
 if (params.get('cull') !== 'off') {
   const TILE = { terrain: SCENE.land.tile, 'terrain-far': SCENE.land.farTile, 'road-layer5': SCENE.land.roadTile, 'wall-layer5': SCENE.land.roadTile, rockwall: SCENE.land.roadTile, rim: 9000 };
@@ -910,7 +911,17 @@ function drawFrame() {
 // Drive at once. In a timed lap it never goes back over the start line (that would restart the clock).
 const crashWatch = createWatch();
 // what the driver does, step by step, so that it can be watched again (replay.js); `show`: watching it (below, replayshow.js)
-const tape = SHOT ? null : createTape({ car, state: trackState, watch: crashWatch, props: track.props }); let show = null; if (props && tape) props.onBack = (id) => tape.note('pot', { id });
+// the other cars (traffic.js; ?traffic=off): they come with a mission and drive on once it is over. Their files are fetched once the game is on the road
+const traffic = SHOT || !track.net || params.get('traffic') === 'off' ? null : createTraffic({ track }), trafficCars = traffic && createTrafficCars({ scene, camera, base: BASE, post, models: Object.keys(TRAFFIC_CARS) });
+let trafficWay = null, trafficFor = null; if (trafficCars && reflections) reflections.leave(trafficCars.root);
+function trafficStep() {      // once a picture
+  if (!traffic || (show && show.on)) return; if (started && !trafficCars.asked) { trafficCars.asked = true; trafficCars.loadAll(); }
+  const m = !laps.mode && !(bench && bench.on) && onMission(missions) && !missions.now.route ? missions.now : null, way = m && guide && guide.way;
+  if (!m) { if (traffic.on) { traffic.stop(); trafficFor = trafficWay = null; tape.cut(); } if (traffic.cars.length && (laps.mode || (bench && bench.on))) { traffic.clear(); tape.cut(); } return; }
+  if (!way || !trafficCars.here.length || way === trafficWay) return; if (trafficFor === missions.runs) traffic.reroute(way, car); else traffic.start(way, missions.cls, car, { salt: (trafficSalt += 17) + performance.now() % 997, models: trafficCars.here, not: CAR.id, parked: m.cars ? { box: m.to[missions.cls], cars: m.cars } : null }); trafficFor = missions.runs; trafficWay = way; tape.cut();
+}
+let trafficSalt = 1;
+const tape = SHOT ? null : createTape({ car, state: trackState, watch: crashWatch, props: track.props, traffic }); let show = null; if (props && tape) props.onBack = (id) => tape.note('pot', { id });
 // the wide land ends somewhere, and its rivers are deep: past either the car is put back on the nearest road, with a word why
 const LAND_END = 24, DEEP = 0.85; let sunk = 0;
 function landGuard(dt) {
@@ -1057,7 +1068,7 @@ await breathe(); sound = SHOT || params.get('sound') === 'off' ? null : createSo
     camera.getWorldDirection(earDir);
     return { cam: { x, y, z, yaw: Math.atan2(-earDir.z, earDir.x) }, inside: cams.inside, wind: Math.min(9, Math.hypot(w[0], w[1])), pigeons: sim.wings, strings: sim.strings, cabin: carView.cabin,
       fx: { birds: sim.allBirds, events: sim.events, fruit: sim.fruit && sim.fruit.free, kicked: sim.counts && sim.counts.kicked, trees: sim.nearTrees, devils: ambient && ambient.devils.list },
-      planes: ambient && ambient.state.on ? [ambient.state] : null, onRails: !!(bench && bench.on), watching: !!(show && show.on), away: show && show.on && show.shot().kind === 'road' ? show.away(pose.x - x, pose.y - y, pose.z - z, Math.atan2(-earDir.z, earDir.x)) : null, broke: damage ? damage.heard : NOTHING, steam: damage && damage.steaming ? 1 : 0 };
+      planes: ambient && ambient.state.on ? [ambient.state] : null, traffic: traffic && traffic.cars, onRails: !!(bench && bench.on), watching: !!(show && show.on), away: show && show.on && show.shot().kind === 'road' ? show.away(pose.x - x, pose.y - y, pose.z - z, Math.atan2(-earDir.z, earDir.x)) : null, broke: damage ? damage.heard : NOTHING, steam: damage && damage.steaming ? 1 : 0 };
   } });
 window.__sound = sound;
 
@@ -1337,7 +1348,7 @@ let last = performance.now(), acc = 0, shotFrames = 0, fxHit = 0, fxSolid = 0, f
 const atDoor = createGarageDoor(track);
 // one step of the physics, and what looks and sounds go by afterwards
 function driveStep(input) {
-  trackStep(track, car, input, PHYSICS_DT, trackState);
+  trackStep(track, car, input, PHYSICS_DT, trackState); if (traffic) traffic.step(car, trackState, PHYSICS_DT);
   stepWatch(crashWatch, car, trackState, PHYSICS_DT); if (damage) damage.step(PHYSICS_DT);
   if (sound) sound.step(PHYSICS_DT);
   frameHit = Math.max(frameHit, trackState.hitWall || 0, trackState.hitSolid || 0);
@@ -1392,7 +1403,7 @@ function oneFrame(now) {
     if (heldNow()) {                        // 3, 2, 1: the car stays on the line (no physics step)
       // held at the line the engine revs freely with the throttle, as in neutral (physics.js' own free-rev), and bounces
       // off the limiter at the redline (RESEARCH-donuts-and-launch.md: the WRX "slams into the 6100-rpm limiter")
-      const hot = revHeld(car, SPEC, input.throttle, PHYSICS_DT);
+      const hot = revHeld(car, SPEC, input.throttle, PHYSICS_DT); if (traffic) traffic.step(car, null, PHYSICS_DT);
       if (countsDown(missions) ? missionStep() === 'go' : stepLaps(laps, runAt(), PHYSICS_DT) === 'go') {
         if (tape) tape.note('go');
         lapGo = 1; if (laps.mode) record(runTape, car);
@@ -1418,7 +1429,7 @@ function drivePicture(dt, now, part) {
   blend(poseA, capture(car, poseB), part, pose);   // the car at this frame's exact moment
   if (damage) damage.place(dt, pose);
   placeModel(dt); if (damage) damage.frame(dt, camera.position);
-  moveCamera(dt); drawGhost(dt, !menu.driving);
+  moveCamera(dt); drawGhost(dt, !menu.driving); if (traffic) { trafficStep(); if (traffic.cars.length) traffic.settle(dt); trafficCars.update(traffic, dt, { back: (1 - part) * PHYSICS_DT, dark: Math.max(light.state.dir[1] < 0.12 ? 1 : 0, 0.8 * shadeNow), me: { yaw: pose.yaw, v: Math.abs(car.vx) } }); }
   carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: cams.inside, shade: shadeNow, screen: carFx.screen });
   if (veg) { track.solids.ahead(pose.x, pose.y); veg.update(camera.position.x, -camera.position.z, false, camera); }
   TREE_WIND.pgWindT.value = now / 1000;
@@ -1447,7 +1458,7 @@ function watchFrame(dt, now) {
 }
 show = SHOT ? null : createShow({ tape, crew: createCrew({ track, heightAt }), el: $('replay'), game: {
   before() { capture(car, poseA); },
-  step(input, countdown, unseen) { if (countdown) revHeld(car, SPEC, input.throttle, PHYSICS_DT); else if (unseen) { trackStep(track, car, input, PHYSICS_DT, trackState); stepWatch(crashWatch, car, trackState, PHYSICS_DT); } else driveStep(input); },
+  step(input, countdown, unseen) { if (countdown) { revHeld(car, SPEC, input.throttle, PHYSICS_DT); if (traffic) traffic.step(car, null, PHYSICS_DT); } else if (unseen) { trackStep(track, car, input, PHYSICS_DT, trackState); if (traffic) traffic.step(car, trackState, PHYSICS_DT); stepWatch(crashWatch, car, trackState, PHYSICS_DT); } else driveStep(input); },
   event(e) { if (e.kind === 'pot') { if (props) props.back(e.id); else track.props.restore(e.id); } else if (!damage) return; else if (e.kind === 'repair') damage.repair(); else if (e.kind === 'hit' || e.kind === 'rub') damage.now(e); },
   damage(hits, n) { if (damage) damage.setTo(hits, n); },
   // the car is somewhere else: the camera cuts, no tyre mark is drawn across the gap; far: the player jumped, so the road is clean again and the smoke is gone

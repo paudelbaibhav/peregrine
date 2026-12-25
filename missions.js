@@ -66,7 +66,7 @@ export const held = (P) => P.phase === 'count';
 // the gold box to drive to now: the next stop, then the one where the work ends (null: at the line, after a lap)
 export const endOf = (P) => (P.now ? P.now.stops[P.k] || (P.now.to ? P.now.to[P.cls] : null) : null);
 export function startMission(P, m, { cls, easy, carClass }) {
-  Object.assign(P, { now: m, cls, easy, carClass, times: timesOf(m, cls, easy), phase: 'count', countdown: RULE.countdown, t: 0, k: 0, left: null, still: 0, there: false, near: null, armed: false, goal: null, result: null });
+  Object.assign(P, { now: m, cls, easy, carClass, times: timesOf(m, cls, easy), phase: 'count', countdown: RULE.countdown, t: 0, k: 0, left: null, still: 0, there: false, near: null, armed: false, goal: null, result: null, runs: (P.runs || 0) + 1 });
   if (m.route) m.route.reset(); else if (!m.to) { setRun(P.lap, { id: 'lap', from: m.start.s, len: P.L }); startLaps(P.lap); P.lap.countdown = 0; P.lap.running = true; }      // (its rule for a whole lap, driven in order, is the time laps' own: laps.js)
 }
 export function stopMission(P) { cancelLaps(P.lap); Object.assign(P, { phase: 'free', now: null, near: null, armed: false, wait: 0, still: 0, there: false, k: 0, left: null }); }

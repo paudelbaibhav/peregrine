@@ -21,7 +21,7 @@ export const MIX = {
 export const DEFAULT_STATE = {
   rpm: 800, load: 0, shaft: 0, reverse: 0, inside: 0, volume: 1, on: 1,
   ground: { v: 0, surface: 0, slide: [0, 0], slideV: 0, press: 1, water: 0, scrape: 0, scrapeV: 0, scrapeOn: 'wall', bump: 0, abs: 0, gust: 0 },
-  world: { place: 'city', wind: 2, trees: 0, high: 0, stream: 0, fall: 0, flag: 0, plane: 0, pans: {}, temple: 0, templePan: 0, speed: 0, planeRate: 1 },
+  world: { place: 'city', wind: 2, trees: 0, high: 0, stream: 0, fall: 0, flag: 0, plane: 0, pass: 0, passRate: 1, passV: 0, beep: 0, pans: {}, temple: 0, templePan: 0, speed: 0, planeRate: 1 },
   controls: { horn: 0, wipe: 0, wet: 0, window: 0, open: 0, pump: 0 },
   life: { pans: {}, wind: 0, gust: 0 },                          // the market, the farms, the jungle ... (life.js, around.js)
   echo: { left: 0, right: 0, wallL: 6, wallR: 6, room: 0, valley: 0 },     // how hard the thing beside the road is (0..1), how far (m), how closed in the place is

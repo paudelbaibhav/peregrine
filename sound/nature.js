@@ -100,8 +100,8 @@ export class Nature {
     this.gulp = Array.from({ length: 5 }, () => ({ e: 0, up: 0, a: 0, d: 0, p: 0 })); this.faB = new Svf(sr, 95, 0.7); this.faAir = two(() => new Pole(sr, 6000)); this.plR = 1;
     this.plP = 0; this.plLp = new Pole(sr, 850);
     this.next = 1.5; this.hush = 0; this.hushT = 25;
-    this.g = {}; for (const k of ['wind', 'trees', 'high', 'stream', 'fall', 'flag', 'plane', 'calm']) this.g[k] = 0;
-    this.pan = { stream: 0, fall: 0, plane: 0, flag: 0 }; this.gust = 0; this.left = 0; this.right = 0;
+    this.g = {}; for (const k of ['wind', 'trees', 'high', 'stream', 'fall', 'flag', 'plane', 'calm', 'pass', 'beep']) this.g[k] = 0;
+    this.pan = { stream: 0, fall: 0, plane: 0, flag: 0, pass: 0, beep: 0 }; this.paP = 0; this.paR = 1; this.paV = 0; this.bpP = 0; this.paN = new Svf(sr, 850, 0.7); this.paLo = new Pole(sr, 420); this.gust = 0; this.left = 0; this.right = 0;
     this.count = {}; this.gulps = 0;
   }
   // e: { place: 'city'|'river'|'forest'|'mountain', wind m/s, trees 0..1, high 0..1, stream 0..1, fall 0..1, flag 0..1,
@@ -132,6 +132,8 @@ export class Nature {
     this.bellWait -= dt;
     if (e.temple > 0.02 && this.bellWait <= 0 && this.turns.ask('temple')) { this.bellWait = q.pick(80, 200); this.ring(e.temple, e.templePan || 0, q.pick(0.5, 1)); }
     this.plR += ((e.planeRate || 1) - this.plR) * kp;
+    // a car of the traffic going by: quick to come and go, so not on the slow ease above
+    { const kq = 1 - Math.exp(-dt / 0.05); G.pass += ((e.pass || 0) - G.pass) * kq; G.beep += ((e.beep || 0) - G.beep) * (1 - Math.exp(-dt / 0.012)); this.paR += ((e.passRate || 1) - this.paR) * kq; this.paV += ((e.passV || 0) - this.paV) * kp; this.paN.set((420 + 38 * this.paV) * this.paR, 0.6); }
     // (the fall from afar is a low roar; close by you hear the spray: G.fall is near 1 there)
     if (G.fall > 0.002) for (const p of this.faAir) p.set(900 + 9000 * Math.min(1, G.fall) ** 1.3);
   }
@@ -198,6 +200,11 @@ export class Nature {
       this.plP += dt * this.plR; let y = 0; for (let h = 1; h <= 8; h++) y += (Math.sin(TAU * 83 * h * this.plP) + Math.sin(TAU * 84.3 * h * this.plP + h)) * PROP[h];
       y = this.plLp.lp(y * 0.085 + r.next() * 0.15) * G.plane; L += y * (1 - 0.6 * P.plane); R += y * (1 + 0.6 * P.plane);
     }
+    if (G.pass > 0.002) {     // tyres on the road, and a small engine under them
+      this.paP += dt * this.paR * (34 + 2.6 * this.paV); const p = TAU * this.paP; let y = Math.sin(p) + 0.7 * Math.sin(2 * p + 0.6) + 0.35 * Math.sin(3 * p) + 0.3 * Math.sin(4 * p + 1.1);
+      y = this.paLo.lp(y) * 0.10 + this.paN.bp(r.next()) * (0.25 + 0.05 * this.paV); y *= G.pass * 0.5; L += y * (1 - 0.75 * P.pass); R += y * (1 + 0.75 * P.pass);
+    }
+    if (G.beep > 0.002) { this.bpP += dt * this.paR; let y = 0; for (const f of [392, 494]) for (let h = 1; h <= 6; h++) y += Math.sin(TAU * f * h * this.bpP + h) / (0.8 + 0.5 * h); y *= 0.045 * G.beep; L += y * (1 - 0.5 * P.beep); R += y * (1 + 0.5 * P.beep); }
     this.left = L; this.right = R;
   }
 }

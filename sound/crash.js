@@ -38,6 +38,7 @@ export const HIT_KINDS = {
   wall:    { body: 1.0, bright: 6200, own: [120, 700, 0.06, 0.02, 0.7], loose: [60, 500, 3800, 0.010, 0.30, 0.9, 1] },            // brick, plaster, rock: dead, then crumbs
   rail:    { body: 0.9, bright: 7600, own: [150, 3400, 0.75, 0.13, 2.1], buzz: 1, loose: [8, 900, 4200, 0.05, 0.12, 0.5, 0.6] },    // a steel beam on posts rings and rattles on its bolts
   barrier: { body: 1.0, bright: 5400, own: [210, 1500, 0.06, 0.03, 1.8], loose: [64, 260, 1900, 0.024, 0.60, 1.2, 0.9] },           // stones knock and roll
+  car:     { body: 1.1, bright: 5600, own: [110, 1300, 0.10, 0.04, 1.3], loose: [46, 700, 5200, 0.014, 0.42, 0.9, 0.7] },              // another car: sheet metal on both sides, then plastic and glass
   trunk:   { body: 1.0, bright: 4600, own: [95, 620, 0.20, 0.06, 3.0], loose: [60, 500, 3400, 0.012, 0.62, 0.7, 1] },             // wood: a deep knock, splinters
   fence:   { body: 0.85, bright: 5000, own: [150, 1100, 0.09, 0.03, 1.6], loose: [80, 260, 2900, 0.020, 0.75, 0.8, 0.9] },         // a wooden fence that holds: planks crack
   ground:  { body: 1.1, bright: 5200, own: [70, 420, 0.10, 0.04, 0.4], loose: [26, 600, 3400, 0.010, 0.14, 0.7, 0.9] },             // onto its side or roof
@@ -198,7 +199,7 @@ export class Hits {
 // screech on steel). Each catch shakes the panel, whose tones drift as it bends. (Before: an even hiss, which is what a waterfall is.)
 export const RUB = {
   // gap m between what it catches on; slip: how fast it sticks and slips, Hz (low, high), and how much of the sound that is; grit: loose noise; top: brightness
-  wall: { gap: 0.11, slip: [70, 190], tone: 0.55, grit: 0.55, top: 1.0 }, rail: { gap: 0.42, slip: [420, 980], tone: 3.2, grit: 0.30, top: 1.5, even: 0.45 }, barrier: { gap: 0.30, slip: [55, 130], tone: 0.5, grit: 0.7, top: 0.8 },
+  wall: { gap: 0.11, slip: [70, 190], tone: 0.55, grit: 0.55, top: 1.0 }, rail: { gap: 0.42, slip: [420, 980], tone: 3.2, grit: 0.30, top: 1.5, even: 0.45 }, car: { gap: 0.30, slip: [260, 620], tone: 1.6, grit: 0.35, top: 1.2 }, barrier: { gap: 0.30, slip: [55, 130], tone: 0.5, grit: 0.7, top: 0.8 },
   trunk: { gap: 0.20, slip: [60, 150], tone: 0.35, grit: 0.6, top: 0.6 }, fence: { gap: 0.16, slip: [80, 210], tone: 0.4, grit: 0.45, top: 0.7 }, ground: { gap: 0.045, slip: [90, 260], tone: 0.6, grit: 0.7, top: 1.0 },
 };
 export const RUBBED = { slip: 3.2, hit: 2.8, noise: 1.5, burst: 0.83, grit: 0.55, spray: 1.56, panel: 0.10, jit: 2.3, press: 0.76, still: 0.49, ring: 0.41, hiss: 0.51 };

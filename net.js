@@ -130,6 +130,7 @@ export function makeNet(track, data) {
     for (const s of list) { const R = all[s.r]; if (inside && R !== cur) continue; const n = R.points.length, gap = Math.abs(s.i - ci), now = R === cur && Math.min(gap, R.closed ? n - gap : gap) < 110; if (now) seen = true; take(R, now ? ci : s.i, now); }
     if (cur && !seen && !list[0].far) take(cur, ci, true);
     // in a mouth both roads are there: their surfaces run into each other over 3 m, so there is never a step from one to the other
+    if (!best) return locate(x, y, -1);      // (jumped here from deep on a bridge, whose own points alone were looked at)
     if (other && !best.off && !other.off && om < 14) {
       const A = best.road || track, B = other.road || track, sub = (R, M, l) => R.isRoad && R.mouths.some((m) => m.to === M && (m.end ? R.points.length - 1 - l.a : l.a) < m.clear + 30);
       if (sub(A, B, best) && other.gap < (cur === B ? 0.6 : -0.3)) return other;                    // (on the bigger road's own paving it is always the bigger road)

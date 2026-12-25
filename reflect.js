@@ -172,5 +172,5 @@ export function createReflections({ renderer, scene, light, track, base }) {
     for (let k = 0; k < 6; k++) { captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(waterRT, k); renderer.render(scene, waterCam.children[k]); renderer.setRenderTarget(prev); }); await breathe(); }
     blurred(waterRT);
   }
-  return { attachCar, lend, firstWater, updateCar, studio, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, setPieces(list) { pieces = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
+  return { attachCar, lend, firstWater, updateCar, studio, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, leave(o) { skip = [...skip, o]; }, setPieces(list) { pieces = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
 }

@@ -198,6 +198,25 @@ export function stepGhost(car, others = []) {
   for (const o of others) if (o !== car && boxesOverlap(car, o)) return;   // stays a ghost until clear
   car.ghost = 0;
 }
+// two cars that touch (Dec 25, the traffic). Where: the way out from b to a, how deep, and the middle of where they meet (world), or null
+const bodyOf = (c) => { const H = c.spec.bodyHalf ?? { length: 1.95, width: 0.87 }, ah = ((c.a || 0) - (c.b || 0)) / 2 + (H.centre ?? 0), co = Math.cos(c.yaw), s = Math.sin(c.yaw); return { x: c.x + co * ah, y: c.y + s * ah, c: co, s, l: H.length, w: H.width }; };
+export function carsTouch(a, b) {
+  const A = bodyOf(a), B = bodyOf(b), dx = A.x - B.x, dy = A.y - B.y; let pen = Infinity, nx = 0, ny = 0;
+  for (const X of [A, B]) for (const [ux, uy] of [[X.c, X.s], [-X.s, X.c]]) { const r = (Q) => Q.l * Math.abs(Q.c * ux + Q.s * uy) + Q.w * Math.abs(-Q.s * ux + Q.c * uy), d = dx * ux + dy * uy, p = r(A) + r(B) - Math.abs(d); if (p <= 0) return null; if (p < pen) { pen = p; const k = Math.sign(d) || 1; nx = ux * k; ny = uy * k; } }
+  let sum = 0, x = 0, y = 0; for (const [P, Q] of [[A, B], [B, A]]) for (const i of [-1, 1]) for (const j of [-1, 1]) { const px = P.x + P.c * P.l * i - P.s * P.w * j, py = P.y + P.s * P.l * i + P.c * P.w * j, ex = px - Q.x, ey = py - Q.y, l = Q.l - Math.abs(ex * Q.c + ey * Q.s), w = Q.w - Math.abs(-ex * Q.s + ey * Q.c); if (l > 0 && w > 0) { const k = Math.min(l, w) + 1e-4; sum += k; x += px * k; y += py * k; } }
+  if (sum > 0) { x /= sum; y /= sum; } else { x = (A.x + B.x) / 2; y = (A.y + B.y) / 2; }
+  return { nx, ny, depth: pen, x, y };
+}
+// ... and the impulse between them, two bodies free to move: j = -(1 + e) v.n / (1/m1 + 1/m2 + (r1 x n)^2 / I1 + (r2 x n)^2 / I2) (myphysicslab), with friction up to mu of it. Applied to both.
+// -> { vn: how fast they closed (m/s), jx, jy: the push on a (world), vt }
+export function carsHit(a, b, t, e = restitution, mu = CRASH.wallFriction) {
+  const V = (c) => { const co = Math.cos(c.yaw), s = Math.sin(c.yaw); return [c.vx * co - c.vy * s, c.vx * s + c.vy * co]; }, [ax, ay] = V(a), [bx, by] = V(b), ra = [t.x - a.x, t.y - a.y], rb = [t.x - b.x, t.y - b.y];
+  const rx = ax - a.r * ra[1] - bx + b.r * rb[1], ry = ay + a.r * ra[0] - by - b.r * rb[0], vn = rx * t.nx + ry * t.ny; if (vn >= 0) return { vn: 0, jx: 0, jy: 0 };
+  const inv = (ux, uy) => { const p = ra[0] * uy - ra[1] * ux, q = rb[0] * uy - rb[1] * ux; return 1 / a.spec.mass + 1 / b.spec.mass + p * p / a.Iz + q * q / b.Iz; }, jn = -(1 + (typeof e === 'function' ? e(-vn) : e)) * vn / inv(t.nx, t.ny);
+  let tx = rx - vn * t.nx, ty = ry - vn * t.ny; const tl = Math.hypot(tx, ty); let jt = 0; if (tl > 1e-6) { tx /= tl; ty /= tl; jt = Math.min(mu * jn, tl / inv(tx, ty)); }
+  const jx = jn * t.nx - jt * tx, jy = jn * t.ny - jt * ty, put = (c, k, r, v) => { const X = v[0] + k * jx / c.spec.mass, Y = v[1] + k * jy / c.spec.mass, co = Math.cos(c.yaw), s = Math.sin(c.yaw); c.vx = X * co + Y * s; c.vy = -X * s + Y * co; c.r += k * (r[0] * jy - r[1] * jx) / c.Iz; };
+  put(a, 1, ra, [ax, ay]); put(b, -1, rb, [bx, by]); return { vn: -vn, jx, jy, vt: jt ? [tx * tl, ty * tl] : null };
+}
 // do two cars' body boxes overlap? (separating axes, flat on the ground)
 export function boxesOverlap(a, b) {
   const box = (c) => {

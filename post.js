@@ -206,7 +206,11 @@ const MASK_VERT = `
 varying float vD; void main() { vec3 transformed = position;     // (the driver's arms move with their bones)
 #include <skinbase_vertex>
 #include <skinning_vertex>
-vec4 v = modelViewMatrix * vec4( transformed, 1.0 ); vD = -v.z; gl_Position = projectionMatrix * v; }`;
+vec4 v = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+v = instanceMatrix * v;      // (the traffic's cars that go your way, trafficcars.js)
+#endif
+v = modelViewMatrix * v; vD = -v.z; gl_Position = projectionMatrix * v; }`;
 // the small things of the cabin and the lamps: whatever has a bigger part of the car close behind it (up to 0.6 m, isCar below) is "car" there already
 const ON_A_PANEL = /^(Needle|Lamp|Button|Meter|Screen|Horn_Pad|Pedal|Stalk)_|^car-\w*_(Stitch|DRL|Indicator|FogBeam|HeadBeam|Reflector)/;
 export const SHELL_MASK_FRAG = 'varying float vD, vWheel; void main() { gl_FragColor = vec4( 1.0, vD, floor( vWheel + 0.5 ), 1.0 ); }';      // (the car as one thing: engine/carshell.js)

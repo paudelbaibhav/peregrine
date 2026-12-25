@@ -50,7 +50,7 @@ export function hearStep(h, car, st, dt) {
     if (v > h.hit) {
       h.hit = v;
       const side = Math.sign(st.loc ? st.loc.d : 0) || 1, p = st.ground || {};
-      h.hitKind = vs > vw ? 'trunk' : (EDGE_SOUND[h.edge ? h.edge[side > 0 ? 0 : 1] : p.section === 'city' ? 'city' : 'rail'] || EDGE_SOUND.wall)[1];
+      h.hitKind = vs > vw ? (st.hits && st.hits.some((t) => t.kind === 'car') ? 'car' : 'trunk') : (EDGE_SOUND[h.edge ? h.edge[side > 0 ? 0 : 1] : p.section === 'city' ? 'city' : 'rail'] || EDGE_SOUND.wall)[1];
       // which side of the car: the wall is on the road's side, the car may point either way
       const along = st.loc ? Math.cos(car.yaw - Math.atan2(st.loc.ty, st.loc.tx)) : 1;
       h.hitPan = vs > vw ? 0 : -side * Math.sign(along || 1) * 0.55;

@@ -22,11 +22,11 @@ export function copy(v, skip = null) {
 // makes `to` exactly what `from` was, what it has grown since included (the gearbox remembers its last pedal in a field of its own)
 export function putBack(to, from, skip = null) { for (const k of Object.keys(to)) if (k !== skip && !(k in from) && typeof to[k] !== 'function') delete to[k]; for (const k in from) to[k] = copy(from[k]); return to; }
 
-// car, state (track.js), watch (crash.js createWatch), props (track.props, or null): what the physics changes
-export function createTape({ car, state, watch, props = null }, T = TAPE) {
+// car, state (track.js), watch (crash.js createWatch), props (track.props, or null), traffic (traffic.js, or null): what the physics changes
+export function createTape({ car, state, watch, props = null, traffic = null }, T = TAPE) {
   const t = { n: 0, segs: [], old: [], on: true }, last = new Float64Array(4); let seg = null, want = true, crash = null;
-  const save = () => ({ car: copy(car, 'spec'), spec: car.spec, state: copy(state), watch: { ...watch }, pots: props && props.save ? props.save() : null });
-  t.load = (s) => { putBack(car, s.car, 'spec'); car.spec = s.spec; putBack(state, s.state); putBack(watch, s.watch); if (s.pots) props.load(s.pots); };
+  const save = () => ({ car: copy(car, 'spec'), spec: car.spec, state: copy(state), watch: { ...watch }, pots: props && props.save ? props.save() : null, traffic: traffic && traffic.save() });
+  t.load = (s) => { putBack(car, s.car, 'spec'); car.spec = s.spec; putBack(state, s.state); putBack(watch, s.watch); if (s.pots) props.load(s.pots); if (s.traffic) traffic.load(s.traffic); };
   t.save = save;
   // the first step after this begins with a whole state of its own: something other than the driver changed the car
   t.cut = () => { want = true; };
