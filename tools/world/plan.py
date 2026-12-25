@@ -1,0 +1,164 @@
+"""The road network of the one big world, in the game's own metres (x east, y north, heights above the sea).
+Roads are laid class by class and a smaller road starts and ends ON a bigger one, so everything joins. This file is the whole plan; make_net.py writes
+the roads that are BUILT so far into worlds/bhaktapur/roads.js, make_land.py makes the land that carries them.
+   node tools/world/loop.mjs /tmp/loop.json     (the lap and the stream, as they are in the game)
+   python3 tools/world/make_net.py && python3 tools/world/make_land.py"""
+import json, os, itertools
+import numpy as np
+from math import *
+from scipy.interpolate import splprep, splev, RBFInterpolator
+from scipy.ndimage import map_coordinates, gaussian_filter
+from scipy.spatial import cKDTree
+HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.join(HERE, '..', '..')
+LOOP = json.load(open('/tmp/loop.json')); LP = np.array(LOOP['points'])      # x y h heading bank width s wallL wallR k grade
+STEP = 5.0
+TODAY = np.vstack([LP[:, :3][::2], LP[:1, :3]])
+
+# the roads that stand in the game so far (step 1: the highway round and the main roads that join it to the first lap)
+BUILT = ['Rajmarg', 'Purano Sahar road', 'Karnali road', 'Purba road', 'Nadi road', 'Summit road']
+
+def arc(xy):
+    s=np.r_[0,np.cumsum(np.hypot(*np.diff(xy,axis=0).T))]; q=np.arange(0,s[-1],STEP); q=np.r_[q,s[-1]] if s[-1]-q[-1]>1 else q; return np.c_[np.interp(q,s,xy[:,0]),np.interp(q,s,xy[:,1])]
+def flow(p,closed=False):
+    p=np.array(p,float)
+    if len(p)==2: return arc(p)
+    if closed: p=np.vstack([p,p[:1]])
+    u=np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T)**.55)]; t,_=splprep(p.T,u=u/u[-1],s=0,k=min(3,len(p)-1),per=closed); return arc(np.array(splev(np.linspace(0,1,4000),t)).T)
+def street(p,r=14):
+    """straights with rounded corners (streets, alleys, hairpins)"""
+    P=[np.array(q[:2],float) for q in p]; R=[(q[2] if len(q)>2 else r) for q in p]; out=[P[0]]
+    for a,b,c,r_ in zip(P[:-2],P[1:-1],P[2:],R[1:-1]):
+        u=(a-b)/np.linalg.norm(a-b);v=(c-b)/np.linalg.norm(c-b);an=acos(np.clip(u@v,-1,1))
+        if an>pi-.02: out.append(b);continue
+        t=min(r_/tan(an/2),.499*np.linalg.norm(a-b),.499*np.linalg.norm(c-b)); r2=t*tan(an/2); C=b+(u+v)/np.linalg.norm(u+v)*r2/sin(an/2); A=b+u*t;B=b+v*t; a0=atan2(*(A-C)[::-1]);d=(atan2(*(B-C)[::-1])-a0+pi)%(2*pi)-pi; m=max(3,int(abs(d)*r2/2)); out+=[C+r2*np.array([cos(a0+d*k/m),sin(a0+d*k/m)]) for k in range(m+1)]
+    out.append(P[-1]); return arc(np.array(out))
+class Road: pass
+ROADS=[]; NAMES={}
+def near(x,y,skip=()):
+    best=(1e9,None,None)
+    for r in ROADS:
+        if r.name in skip: continue
+        i=np.hypot(r.xy[:,0]-x,r.xy[:,1]-y).argmin(); d=hypot(*(r.xy[i]-(x,y)))
+        if d<best[0]: best=(d,r,i)
+    return best
+def road(name,cls,pts,kind=flow,closed=False,join=(True,True),surf='asphalt',zz=None,**kw):
+    pts=list(pts); r=Road(); r.via=pts; r.name=name;r.cls=cls;r.closed=closed;r.surf=surf;r.J=[None,None];r.zz=zz;r.kw=kw
+    if not closed:
+        for e in(0,1):
+            if join[e]:
+                q=pts[-e]; d,o,i=near(q[0],q[1]); 
+                if d>90: print('  far join',name,e,round(d),o.name)
+                pts[-e]=(*o.xy[i],*q[2:]); r.J[e]=(o,i)
+    r.xy=kind(pts,closed) if kind is flow else kind(pts,**({'r':kw['r']} if 'r' in kw else {})); ROADS.append(r); NAMES[name]=r; return r
+
+# ---- today's road is part of it
+r=Road();r.name='today';r.cls='main';r.closed=True;r.surf='mixed';r.J=[None,None];r.zz=None;r.kw={};r.xy=TODAY[:,:2];r.z=TODAY[:,2];ROADS.append(r);NAMES['today']=r
+# ---- the highway: a ring through every part of the land
+road('Rajmarg','highway',[(150,-800),(520,-850),(880,-860),(1230,-740),(1500,-640),(1610,-400),(1760,-140),(1700,160),(1610,430),(1740,720),(1620,1000),(1330,1170),(1000,1310),(650,1230),(250,1340),(-170,1230),(-520,1370),(-880,1300),(-1190,1080),(-1240,750),(-1410,420),(-1390,80),(-1530,-180),(-1450,-520),(-1130,-740),(-780,-860),(-420,-760),(-120,-850)],closed=True,zz=[1287,1287,1286,1290,1296,1312,1334,1343,1340,1346,1346,1340,1328,1320,1318,1322,1330,1342,1350,1347,1338,1322,1310,1302,1294,1288,1287,1287])
+# ---- main roads
+road('Purano Sahar road','main',[(-155,53),(-215,34),(-350,-20),(-720,-60),(-1100,-85),(-1400,-120),(-1520,-150)])
+road('Karnali road','main',[(290,0),(287,-60),(250,-300),(165,-540),(150,-690),(150,-800)])
+road('Karnali bridge','main',[(150,-780),(150,-900),(150,-1120),(150,-1340),(150,-1510)],kind=street,join=(True,False),r=200)
+road('South bank west','main',[(-930,-835),(-900,-1000),(-890,-1200),(-870,-1420),(-660,-1540),(-250,-1470),(150,-1510)])
+road('South bank east','main',[(150,-1510),(600,-1420),(1080,-1500),(1480,-1370),(1770,-1260),(1815,-1100),(1800,-900),(1690,-720),(1530,-620)])
+road('Purba road','main',[(893,731),(1080,830),(1300,690),(1500,560),(1690,500)],zz=[1276.7,1287,1308,1327,1342])
+road('Nadi road','main',[(600,0),(660,-4),(820,-40),(1150,-40),(1420,-60),(1640,-104),(1755,-140)],zz=[1299.9,1299.8,1304.5,1315,1320,1327,1331.4])
+road('Summit road','main',[(61,967),(-70,1070),(30,1180),(10,1300)],zz=[1357,1346.5,1331.5,1320.3])
+road('Jharana road','main',[(1600,1030),(1740,1160),(1880,1210),(2000,1240),(2110,1210),(2270,1080),(2400,860),(2330,560),(2430,250),(2360,-120),(2420,-420),(2260,-680),(2080,-740),(1930,-760),(1790,-850)])
+road('Jhulunge road','lane',[(1735,-60),(1840,70),(1930,118),(2060,120),(2190,120),(2300,140),(2430,240)],surf='gravel')
+road('Khola road','lane',[(2370,700),(2240,740),(2170,600),(2150,420),(2105,240),(2110,60),(2140,-150),(2110,-400),(2060,-560),(2075,-740)],surf='gravel',zz=[1354,1338,1318,1296,1278,1270,1267,1263,1267,1283])
+hp=[];z0=1318;g=39
+import itertools
+x0,y0,ln,n_=-800,225,215,12
+u=np.array([1,.13]);u/=np.linalg.norm(u);v=np.array([-u[1],u[0]])
+hp.append((*(np.array([x0,y0])+u*ln/2),18));s_=1
+for k in range(n_):
+    s_=-s_; e=s_*ln/2*(1+.2*sin(k*2.1)); hp.append((*(np.array([x0,y0])+u*e+v*g*k),18)); 
+    if k<n_-1: hp.append((*(np.array([x0,y0])+u*e+v*g*(k+1)),18))
+road('Nagbeli road','lane',[(-385,583,0),(-470,470,50),(-540,300,60)]+hp+[(-760,740,40),(-900,850,60),(-1050,960,45),(-960,1090,45),(-760,1060,50),(-640,1180,60),(-560,1370,0)],kind=street)
+road('Chiya road','lane',[(-330,1280),(-370,1480),(-610,1670),(-940,1600),(-1180,1740),(-1480,1600),(-1640,1270),(-1570,930),(-1720,520),(-1640,120),(-1500,-110)])
+road('Chiya lane','lane',[(-940,1600),(-830,1480),(-1010,1400),(-1090,1260),(-1190,1085)])
+road('Danda road','lane',[(-890,850),(-1100,790),(-1330,960),(-1570,940)])
+road('Baluwa road','sand',[(-60,1300),(80,1480),(400,1600),(750,1540),(1090,1650),(1390,1530),(1420,1130)],surf='sand')
+road('Baluwa north','sand',[(400,1600),(560,1770),(880,1800),(1090,1650)],surf='sand')
+road('Baluwa cut','sand',[(690,1255),(660,1400),(750,1540)],surf='sand')
+road('Uttar road','lane',[(1400,1510),(1640,1560),(1880,1500),(2010,1480),(2140,1500),(2330,1400),(2460,1160),(2395,880)],surf='gravel')
+road('Khet lane','lane',[(1300,690),(1360,900),(1250,1080),(1300,1255)])
+road('Pahad lane','lane',[(801,890),(1000,960),(930,1110),(900,1262)])
+# ---- the new city
+road('Avenue','street',[(-1465,-400,60),(-1150,-400,60),(-300,-400,200),(-60,-440,200),(165,-460,60)],kind=street)
+road('Second street','street',[(-1390,-610,50),(-300,-600,120),(-120,-690,80),(20,-775,40)],kind=street)
+for x in(-1160,-820,-500): road('Street %d'%x,'street',[(x,-815,30),(x,-70,30)],kind=street)
+road('Foot road','lane',[(-1160,-85,40),(-1150,110,60),(-900,140,80),(-540,300,40)],kind=street)
+road('Tole road','street',[(-500,-40,40),(-480,150,60),(-380,330,60),(-280,440,30)],kind=street)
+road('Dakshin lane','street',[(187,-280,40),(480,-270,60),(640,-300,60),(800,-45,40)],kind=street)
+road('Khet road','lane',[(480,-270),(520,-480),(430,-640),(470,-800)])
+road('Purba lane','lane',[(1150,-40),(1230,-260),(1120,-470),(1200,-690)])
+# ---- alleys of the old city
+A=lambda n,p:road('Galli %d'%n,'alley',p,kind=street,surf='brick',r=9)
+A(1,[(-194,250,9),(-95,255,9),(-62,300,9),(38,312,9),(95,268,9),(188,288,9),(238,215,9),(222,120,9),(250,0,9)]);A(2,[(38,312,9),(28,400,10),(130,425,10),(205,372,9),(188,288,9)]);A(3,[(-190,130,9),(-85,120,9),(-60,182,9),(28,192,9),(95,268,9)]);A(4,[(62,0,9),(66,88,9),(28,192,9)]);A(5,[(66,88,9),(150,108,9),(222,120,9)]);A(6,[(-60,182,9),(-95,255,9)]);A(7,[(150,108,9),(140,200,9),(95,268,9)])
+# ---- south of the river
+road('Jungle road','dirt',[(150,-1500),(210,-1690),(480,-1800),(790,-1690),(1130,-1810),(1500,-1720),(1710,-1520),(1640,-1310)],surf='dirt')
+road('Jungle west','dirt',[(210,-1690),(-120,-1760),(-480,-1690),(-600,-1530)],surf='dirt')
+road('Jungle cut 1','dirt',[(480,-1800),(640,-1610),(700,-1430)],surf='dirt')
+road('Jungle cut 2','dirt',[(1130,-1810),(1180,-1640),(1090,-1500)],surf='dirt')
+road('Bagar road','sand',[(1330,-1420),(1230,-1230),(960,-1275),(700,-1260),(560,-1415)],surf='sand')
+road('Gaun lane','lane',[(-870,-1420),(-1200,-1520),(-1300,-1720),(-900,-1790),(-650,-1700),(-480,-1690)],surf='dirt')
+
+
+# ---------------------------------------------------------------- heights
+def line(p,n=900):
+    p=np.array(p,float);t,_=splprep(p.T,s=0,k=3);return np.array(splev(np.linspace(0,1,n),t)).T
+KAR=line([(2950,-600),(2450,-830),(1950,-1010),(1450,-990),(900,-1110),(400,-1060),(-100,-1120),(-600,-1220),(-1100,-1160),(-1600,-1310),(-2350,-1280)]); KW=1257.
+# the brook that feeds the lap's river: down from the eastern hills, under the Nadi road, to the spring the river began at (waterway.js, u = -235)
+_s=np.array(LOOP['stream'][0:12]); BROOK=line([(1560,-330),(1420,-270),(1300,-150),(1165,-70),(1120,20),(1060,150),(1010,280),(965,385),(_s[0][1],_s[0][2])],500); BROOKz=np.interp(np.linspace(0,1,500),[0,.3,.45,.75,1],[1326,1314,1309.5,1295,1282.2]); BROOKw=np.interp(np.linspace(0,1,500),[0,.5,1],[1.6,3.6,6.5])
+# the khola the highway bridges: out of the farmland south of the old city into the Karnali
+KHOLA=line([(720,-170),(800,-330),(930,-500),(1010,-680),(1052,-840),(1030,-960),(985,-1085)],500); KHOLAz=np.interp(np.linspace(0,1,500),[0,.3,.6,.72,.85,1],[1297,1291,1284.5,1279.5,1266,1257]); KHOLAw=np.interp(np.linspace(0,1,500),[0,.4,1],[1.4,3.2,6.5])
+GO=line([(2000,1225),(2010,1080),(2070,880),(2090,700),(2100,480),(2050,280),(2055,60),(2085,-150),(2055,-400),(2110,-600),(2160,-930)]);GOz=np.interp(np.linspace(0,1,900),[0,.06,.6,1],[1284,1281,1264,1257])
+UP=line([(1960,2300),(2040,2000),(1960,1750),(2015,1480),(2000,1240)],400);UPz=np.linspace(1425,1402,400)
+_m=json.load(open(HERE+'/base/terrain.json')); _N,_F=_m['near'],_m['far']; HN=np.fromfile(HERE+'/base/height_near.f32','f4').reshape(_N['ny'],_N['nx'])+1300; HF=np.fromfile(HERE+'/base/height_far.f32','f4').reshape(_F['ny'],_F['nx'])+1300
+def old(x,y):
+    x=np.atleast_1d(np.asarray(x,float));y=np.atleast_1d(np.asarray(y,float)); i=(x-_N['minX'])/4; j=(y-_N['minY'])/4; ins=(i>=0)&(j>=0)&(i<=_N['nx']-1)&(j<=_N['ny']-1)
+    return np.where(ins,map_coordinates(HN,[j,i],order=1,mode='nearest'),map_coordinates(HF,[(y-_F['minY'])/16,(x-_F['minX'])/16],order=1,mode='nearest'))
+C=[(-1400,1200,1375),(-1120,640,1432),(-950,650,1428),(-890,870,1436),(-1120,800,1440),(-1330,960,1420),(-1560,930,1404),(-1270,500,1408),(-1720,520,1370),(-1640,120,1325),(-1950,900,1390),(-1950,300,1340),(-1950,-300,1318),(-1500,-130,1310),(-1420,-560,1300),(-1100,-400,1304),(-700,-400,1302),(-400,-400,1300),(-900,-60,1306),(-800,170,1316),(-600,250,1312),(-1950,-900,1296),(-1000,-830,1288),(-450,-790,1286),(150,-780,1287),(150,-500,1294),(500,-300,1300),(700,-800,1288),(1200,-690,1292),(1200,-300,1312),(1450,-100,1322),(1570,-520,1300),(1740,-140,1334),(1500,300,1335),(1680,330,1343),(1300,690,1330),(1080,830,1300),(1730,760,1346),(1580,1110,1344),(1350,950,1352),(1000,1000,1352),(1180,1300,1328),(700,1255,1322),(250,1330,1318),(-250,1270,1322),(-650,1330,1336),(-1080,1190,1352),(-450,1000,1362),(-600,800,1372),(-600,600,1345),(-370,1480,1352),(-610,1670,1372),(-940,1600,1392),(-900,1400,1380),(-1180,1740,1398),(-1480,1600,1404),(-1640,1270,1396),(-1300,1420,1412),(-1900,1700,1410),(-800,1950,1395),(0,1850,1345),(100,1480,1306),(400,1600,1301),(750,1540,1299),(1090,1650,1302),(1390,1530,1308),(560,1770,1303),(880,1800,1304),(1700,1800,1390),(1640,1560,1345),(1880,1500,1385),(2140,1500,1408),(2330,1400,1404),(2460,1160,1385),(2700,1500,1430),(2700,900,1400),(1900,1215,1350),(2110,1210,1352),(2270,1080,1358),(2400,860,1360),(2330,560,1346),(2430,250,1346),(1930,118,1348),(2190,120,1348),(2360,-120,1338),(2420,-420,1312),(2260,-680,1284),(1930,-650,1296),(2700,300,1370),(2700,-300,1335),(2700,-1000,1275),(2700,-1700,1272),(1850,600,1362),(1900,-200,1346),(1800,950,1356),(900,-500,1300),(-100,-600,1292),(-250,-200,1301),(300,-150,1300),(-1300,-1500,1272),(-900,-1450,1272),(-300,-1500,1271),(150,-1520,1271),(600,-1420,1270),(1100,-1500,1270),(1500,-1370,1271),(1780,-1260,1266),(300,-1750,1268),(800,-1700,1268),(1150,-1810,1267),(1700,-1500,1270),(-1200,-1720,1270),(0,-2000,1268),(1500,-2000,1268),(-1900,-1800,1271),(2300,-1500,1272),(650,1500,1340) if 0 else (250,1450,1316)]
+g=[(p[0],p[1],p[2]) for p in TODAY[::30]]+[(x,y,float(old(x,y)[0])) for x in range(-150,900,150) for y in range(120,960,140)]
+A_=np.array(C+g,float); RB=RBFInterpolator(A_[:,:2],A_[:,2],kernel='linear',smoothing=6,neighbors=60)
+B=lambda xy:RB(np.asarray(xy,float))
+BR={'Rajmarg':[(1018,1084,'x',-9999,-700)],'Nadi road':[(1128,1184,'x')],'Karnali bridge':[(-900,-1390,'y')],'South bank west':[(-1010,-1390,'y')],'South bank east':[(-790,-1235,'y',1700)],'Jhulunge road':[(1928,2195,'x')]}   # decks: straight between their ends
+def smooth(z,w,cl):
+    w=max(1,int(w/STEP)//2*2+1);k=np.ones(w)/w;p=np.r_[z[-w:],z,z[:w]] if cl else np.r_[2*z[0]-z[w:0:-1],z,2*z[-1]-z[-2:-w-2:-1]] if len(z)>w+2 else None
+    return z if p is None else np.convolve(p,k,'same')[w:w+len(z)]
+LIM={'highway':.065,'main':.10,'lane':.115,'street':.07,'alley':.08,'sand':.09,'dirt':.08}
+for r in ROADS[1:]:
+    n=len(r.xy);z=B(r.xy)
+    if r.zz is not None: k_=[np.hypot(r.xy[:,0]-p[0],r.xy[:,1]-p[1]).argmin() for p in r.via]; o_=np.argsort(k_); k_=np.array(k_)[o_];v_=np.array(r.zz,float)[o_]; z=np.interp(np.arange(n),np.r_[k_[-1]-n,k_,k_[0]+n],np.r_[v_[-1],v_,v_[0]]) if r.closed else np.interp(np.arange(n),k_,v_)
+    if r.name=='Nagbeli road': 
+        s=np.arange(n)*STEP; f=lambda x,y:np.hypot(r.xy[:,0]-x,r.xy[:,1]-y).argmin(); i0=f(-690,240);i1=f(-900,860); z=np.interp(s,[0,s[i0],s[i1],s[i1]+320,s[-1]],[1312,1318,1432,1400,1345])
+    for w in(200,120): z=smooth(z,w,r.closed)
+    e=[None if j is None else j[0].z[j[1]] for j in r.J]
+    for k in(0,1):
+        if e[k] is not None:
+            d=np.arange(n)*STEP; d=d if k==0 else d[::-1]; z=z+(e[k]-z[-k])*np.clip(1-d/(max(60,min(420,n*STEP*.8)) if r.zz is None else 80),0,1)**1.3
+    # hold every slope under the limit, ends kept (nearest curve that is never steeper)
+    g_=LIM[r.cls]*STEP*.93; zz=np.r_[z,z,z] if r.closed else z; lo=zz.copy();up=zz.copy()
+    for i in range(1,len(zz)): lo[i]=min(lo[i],lo[i-1]+g_);up[i]=max(up[i],up[i-1]-g_)
+    for i in range(len(zz)-2,-1,-1): lo[i]=min(lo[i],lo[i+1]+g_);up[i]=max(up[i],up[i+1]-g_)
+    z=(lo+up)/2; z=z[n:2*n] if r.closed else z; q_=np.arange(n)*g_
+    if e[0] is not None: z=np.clip(z,e[0]-q_,e[0]+q_)
+    if e[1] is not None: z=np.clip(z,e[1]-q_[::-1],e[1]+q_[::-1])
+    if e[0] is not None: z[0]=e[0]
+    if not (r.name=='Nagbeli road'): 
+        z=smooth(z,45,r.closed)
+        for k in(0,1):
+            if e[k] is not None: z[-k]=e[k]
+    if r.name=='Galli 7': z=np.linspace(e[0],e[1],n)
+    r.deck=np.zeros(n,bool)
+    for b in BR.get(r.name,[]):
+        c=r.xy[:,1 if b[2]=='y' else 0];m=(c>min(b[:2]))&(c<max(b[:2]))
+        if len(b)>3: m&=r.xy[:,0]>b[3]
+        if len(b)>4: m&=r.xy[:,1]<b[4]
+        i=np.nonzero(m)[0]; r.deck[i]=True; lo_=1266 if r.name not in('Rajmarg','Nadi road') else 0; z[i[0]:i[-1]+1]=np.linspace(max(z[i[0]],lo_),max(z[i[-1]],lo_),i[-1]-i[0]+1)
+    r.z=z
+
+ROADS[0].deck=np.zeros(len(TODAY),bool)
+ring=NAMES['Rajmarg']; ring.tun=(ring.xy[:,0]<-1100)&(ring.xy[:,1]>330)&(ring.xy[:,1]<1010)

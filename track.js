@@ -12,6 +12,7 @@ import { makeProfile, tyreBump, createRide, rideStep } from './ride.js';
 import { unpackPlan } from './edges.js';
 import { WORLD } from './world.js';
 import { makeHome, hitHome } from './homestead.js';
+import { makeNet } from './net.js';
 const EDGE_PLAN = WORLD.plan;
 
 const G = 9.81;
@@ -315,19 +316,23 @@ export function makeTrack(opts = {}) {
   for (let i = 0; i < n; i++) if (P[i].turn && P[(i - 1 + n) % n].turn !== P[i].turn) turns.push({ name: P[i].turn, s: P[i].s, i });
   const track = { points: P, length, segs, turns, edgePlan, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: M ? { s: M.s, i: P.indexOf(M), level: riverLevel, deckLow } : null };
   track.home = WORLD.home && !opts.noHome ? makeHome(track, WORLD.home) : null;      // the first house, its drive and yard (homestead.js)
+  track.net = WORLD.roads && !opts.noNet ? makeNet(track, WORLD.roads) : null;        // every other road of the land (net.js)
   return track;
 }
 
 // ---------------------------------------------------------------- finding the car on the track
 // Nearest centreline point (searching near `hint` first), then the exact spot between it and its neighbour.
-export function locate(track, x, y, hint = -1) {
+export function locate(track, x, y, hint = -1) { return track.net ? track.net.locate(x, y, hint) : locateOn(track, x, y, hint); }
+// the same on one road: the lap, or a road of net.js (T.closed === false: it has two ends; .past = metres beyond one of them). near: only round the hint, however far off
+export function locateOn(track, x, y, hint = -1, near = false) {
   const P = track.points, n = P.length;
+  if (track.closed === false) return locateOpen(track, x, y, hint);
   let best = -1, bestD = Infinity;
   // up in the home's yard the road is further off than 30 m, but it is still the road at its gate
   const atHome = track.home !== null && track.home !== undefined && track.home.holds(x, y); if (atHome && !(Math.abs(hint - track.home.i) < 80)) hint = track.home.i;
   const scan = (i) => { const p = P[(i + n) % n]; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bestD) { bestD = d; best = (i + n) % n; } };
   if (hint >= 0) for (let i = hint - 40; i <= hint + 40; i++) scan(i);
-  if (hint < 0 || (bestD > 900 && !atHome)) { bestD = Infinity; for (let i = 0; i < n; i++) scan(i); }
+  if (hint < 0 || (bestD > 900 && !atHome && !near)) { bestD = Infinity; for (let i = 0; i < n; i++) scan(i); }
   // The exact spot between two centreline points: the place where the car lies on the line square to the
   // road, with the road's direction blended between the two points. (A plain projection onto one point's
   // direction jumps a little on the inside of tight turns, which made the car's height twitch.)
@@ -352,13 +357,28 @@ export function locate(track, x, y, hint = -1) {
   const hl = Math.hypot(hx, hy);
   const cx = p.x + (q.x - p.x) * f, cy = p.y + (q.y - p.y) * f;
   const d = (-(x - cx) * hy + (y - cy) * hx) / hl;   // metres LEFT of the centreline
-  return { i: best, a: i, f, s: (p.s + f * p.ds) % track.length, d, tx: hx / hl, ty: hy / hl, x, y };
+  return { i: best, a: i, f, s: (p.s + f * p.ds) % track.length, d, tx: hx / hl, ty: hy / hl, x, y, cx, cy };
+}
+// (a road with two ends)
+function locateOpen(R, x, y, hint) {
+  const P = R.points, n = P.length; let best = 0, bestD = Infinity; const from = hint < 0 ? 0 : Math.max(0, Math.min(n - 1, hint) - 40), to = hint < 0 ? n - 1 : Math.min(n - 1, hint + 40);
+  for (let i = from; i <= to; i++) { const d = (P[i].x - x) ** 2 + (P[i].y - y) ** 2; if (d < bestD) { bestD = d; best = i; } }
+  let i = Math.min(best, n - 2), f = 0, past = 0;
+  for (let tries = 0; tries < 4; tries++) {
+    const p = P[i], q = P[i + 1], cp = Math.cos(p.heading), sp = Math.sin(p.heading), cq = Math.cos(q.heading), sq = Math.sin(q.heading); f = ((x - p.x) * cp + (y - p.y) * sp) / p.ds;
+    for (let it = 0; it < 4; it++) { const cx = p.x + (q.x - p.x) * f, cy = p.y + (q.y - p.y) * f, tx = cp + (cq - cp) * f, ty = sp + (sq - sp) * f, g = (x - cx) * tx + (y - cy) * ty, dg = -(q.x - p.x) * tx - (q.y - p.y) * ty + (x - cx) * (cq - cp) + (y - cy) * (sq - sp); if (Math.abs(dg) < 1e-9) break; f -= g / dg; }
+    if (f < 0 && i > 0) i--; else if (f > 1 && i < n - 2) i++; else break;
+  }
+  if (f < 0) { past = i === 0 ? -f * P[i].ds : 0; f = 0; } else if (f > 1) { past = i === n - 2 ? (f - 1) * P[i].ds : 0; f = 1; }
+  const p = P[i], q = P[i + 1], hx = Math.cos(p.heading) * (1 - f) + Math.cos(q.heading) * f, hy = Math.sin(p.heading) * (1 - f) + Math.sin(q.heading) * f, hl = Math.hypot(hx, hy), cx = p.x + (q.x - p.x) * f, cy = p.y + (q.y - p.y) * f;
+  if (past > 0) { const e = Math.hypot(x - cx, y - cy); past = Math.min(past, e); }
+  return { i: best, a: i, f, s: p.s + f * p.ds, d: (-(x - cx) * hy + (y - cy) * hx) / hl, tx: hx / hl, ty: hy / hl, x, y, cx, cy, past };
 }
 
 const lerp = (a, b, f) => a + (b - a) * f;
 // Everything about the ground at a located spot.
 export function groundAt(track, loc) {
-  const P = track.points, p = P[loc.a], q = P[(loc.a + 1) % P.length], f = loc.f;
+  const T = loc.road || track, P = T.points, p = P[loc.a], q = P[(loc.a + 1) % P.length], f = loc.f;
   const g = {};
   for (const k of ['h', 'grade', 'vcurv', 'bank', 'dbank', 'grip', 'slip', 'slide', 'roll', 'rough', 'joints', 'ruts', 'width', 'wall', 'wallL', 'wallR', 'wallH', 'wallHL', 'wallHR', 'kSmooth', 'water']) g[k] = lerp(p[k], q[k], f);
   g.surface = f < 0.5 ? p.surface : q.surface;
@@ -368,14 +388,17 @@ export function groundAt(track, loc) {
   g.height = g.h - loc.d * tb;              // the road surface right here (it carries on at the same lean to the wall)
   g.slopeAlong = g.grade - loc.d * g.dbank / (Math.cos(g.bank) ** 2); // dh/ds at this offset
   g.slopeSide = -tb;                        // dh/d(left)
+  if (p.openL || q.openL) g.wallL = OPEN; if (p.openR || q.openR) g.wallR = OPEN;      // (a road leaves the lap here: net.js)
+  const beyond = Math.abs(loc.d) > (loc.d > 0 ? g.wallL : g.wallR) + 0.4;                 // a car on the far side of the edge line (it came round by another road)
   // past the road's verge, outside the city: the real land (track.ground, the baked terrain, ground.js), read on the
   // same triangles it is drawn with. From the verge's outer edge back to 0.6 m past the road edge the drawn shoulder
   // slopes from the road down onto the land, and so does this. (The city's yards carry on at the road's lean.)
   g.land = 0;
-  if (track.ground && g.section !== 'city') {
+  if (loc.off && track.ground) onLand(track, g, loc);                                      // on the hill over a tunnel, on the ground under a bridge
+  else if (track.ground && beyond && !p.tunnel) onLand(track, g, loc);
+  else if (track.ground && g.section !== 'city' && !p.tunnel && !p.deck) {
     const ad = Math.abs(loc.d), in0 = g.width / 2 + 0.6, bare = g.ford ? 1 - fordRoad(track, loc.s, ad, g.width / 2) : 0;
     if (ad > in0 || bare > 0) {
-      const P = track.points, p = P[loc.a], q = P[(loc.a + 1) % P.length];
       const hx = Math.cos(p.heading) * (1 - f) + Math.cos(q.heading) * f, hy = Math.sin(p.heading) * (1 - f) + Math.sin(q.heading) * f, hl = Math.hypot(hx, hy);
       const tx = hx / hl, ty = hy / hl, x = loc.x ?? p.x + (q.x - p.x) * f - ty * loc.d, y = loc.y ?? p.y + (q.y - p.y) * f + tx * loc.d;
       const L = track.ground.sample(x, y);
@@ -403,8 +426,10 @@ export function groundAt(track, loc) {
       g.vcurv *= 1 - t; g.joints *= ad > in0 ? 0 : 1 - bare; g.ruts *= 1 - t; g.rough = g.rough + (LAND.rough - g.rough) * (ad > in0 ? t : 0);
     }
   }
+  if (loc.join) { const w = loc.join.w, l = loc.join.l, o = groundAt(track, l.join ? { ...l, join: null } : l), gx = o.slopeAlong * l.tx - o.slopeSide * l.ty, gy = o.slopeAlong * l.ty + o.slopeSide * l.tx;      // (in a mouth: net.js)
+    g.height += (o.height - g.height) * w; g.slopeAlong += (gx * loc.tx + gy * loc.ty - g.slopeAlong) * w; g.slopeSide += (-gx * loc.ty + gy * loc.tx - g.slopeSide) * w; }
   // the home's drive and yard (homestead.js): its own brick paving, and the road's edge line stands open there
-  if (track.home && loc.d * track.home.side > g.width / 2) {
+  if (track.home && !loc.road && loc.d * track.home.side > g.width / 2) {
     const X = loc.x ?? p.x + (q.x - p.x) * f - Math.sin(p.heading) * loc.d, Y = loc.y ?? p.y + (q.y - p.y) * f + Math.cos(p.heading) * loc.d;
     if (track.home.holds(X, Y)) {
       const hx = Math.cos(p.heading) * (1 - f) + Math.cos(q.heading) * f, hy = Math.sin(p.heading) * (1 - f) + Math.sin(q.heading) * f, hl = Math.hypot(hx, hy), tx = hx / hl, ty = hy / hl;
@@ -416,7 +441,14 @@ export function groundAt(track, loc) {
   }
   return g;
 }
-const OPEN = 1e4;      // m: no edge line there (what stands in the home is hit as itself, homestead.js hitHome)
+// the bare land under a car that is on no road at all
+function onLand(track, g, loc) {
+  const L = track.ground.sample(loc.x, loc.y); g.height = L.h; g.slopeAlong = L.gx * loc.tx + L.gy * loc.ty; g.slopeSide = -L.gx * loc.ty + L.gy * loc.tx;
+  g.land = 1; g.vcurv = 0; g.joints = 0; g.ruts = 0; g.water = 0; g.bare = 1; g.rough = LAND.rough; g.wallL = g.wallR = OPEN;
+}
+export const OPEN = 1e4;      // m: no edge line there (what stands in the home is hit as itself, homestead.js hitHome)
+// the edge line the car meets on one side of a point of the road
+const lineOf = (q, side) => ((side > 0 ? q.openL : q.openR) ? OPEN : wallOf(q, side));
 // the open land past the verge: as rough as a farm track or a grassy field (ISO 8608 class C to D)
 export const LAND = { rough: 400, shoulder: 2.6 };
 // where the drawn shoulder meets the land, metres from the centre line (road.js draws the same): the old verge's edge,
@@ -438,7 +470,8 @@ export function fordRoad(track, s, ad, hw) {
 export function envFor(track, car, loc) {
   const g = groundAt(track, loc);
   // on the road, or on the loose verge past its edge (blended over half a metre)
-  const off = Math.max(0, Math.min(1, (Math.abs(loc.d) - g.width / 2) / 0.5 + 0.5));
+  const T = loc.road || track, strip = loc.road && loc.road.K.median && Math.abs(loc.d) < 1.2 ? loc.road.points[loc.a].median * Math.max(0, Math.min(1, (1 - Math.abs(loc.d)) / 0.4)) : 0;      // (strip: the grass in the middle of the highway)
+  const off = g.bare ? 1 : Math.max(strip, Math.max(0, Math.min(1, (Math.abs(loc.d) - g.width / 2) / 0.5 + 0.5)));
   let grip = lerp(g.grip, VERGE.grip, off);
   let slip = lerp(g.slip, VERGE.slip, off), slide = lerp(g.slide, VERGE.slide, off), roll = lerp(g.roll, VERGE.roll, off);
   if (g.home) { const b = SURFACES.brick, w = g.home; grip = lerp(grip, b.grip, w); slip = lerp(slip, b.slip, w); slide = lerp(slide, b.slide, w); roll = lerp(roll, b.roll, w); }
@@ -456,7 +489,7 @@ export function envFor(track, car, loc) {
   load = Math.max(0.3, Math.min(1.7, load));
   const env = { grip, slip, slide, roll, load, gx: ax * c + ay * s, gy: -ax * s + ay * c, ground: g, off };
   // water under each tyre (FL, FR, RL, RR), m; left out when the car is nowhere near the water
-  if (g.water > 0 || track.points[(loc.a + 12) % track.points.length].water > 0 || track.points[(loc.a - 12 + track.points.length) % track.points.length].water > 0) {
+  if (!loc.road && (g.water > 0 || track.points[(loc.a + 12) % track.points.length].water > 0 || track.points[(loc.a - 12 + track.points.length) % track.points.length].water > 0)) {
     env.water = wheelPos(car).map(([fx, fy]) => {
       const dx = fx * c - fy * s, dy = fx * s + fy * c;
       return waterAt(track, loc, dx * loc.tx + dy * loc.ty);
@@ -499,7 +532,9 @@ export function trackStep(track, car, input, dt, state) {
   const over = wallContacts(track, car, loc2, g, ahead, H, state);
   if (over) { loc2 = locate(track, car.x + Math.cos(car.yaw) * ahead, car.y + Math.sin(car.yaw) * ahead, loc2.i); g = groundAt(track, loc2); }
   // the home's walls, gate, house and garage (homestead.js): only near them
-  if (track.home && loc2.d * track.home.side > g.width / 2 - 4 && Math.abs(loc2.a - track.home.i) < 60) state.hitWall = Math.max(state.hitWall, hitHome(car, track.home, H, ahead, state.hits));
+  if (track.home && !loc2.road && loc2.d * track.home.side > g.width / 2 - 4 && Math.abs(loc2.a - track.home.i) < 60) state.hitWall = Math.max(state.hitWall, hitHome(car, track.home, H, ahead, state.hits));
+  // houses, walls and barriers past the lap's own edge line (net.js, blocks.js)
+  if (track.net && track.net.blocks) state.hitWall = Math.max(state.hitWall, hitHome(car, track.net.blocks, H, ahead, state.hits));
   // tree trunks and big stones (track.solids, set by the game once the trees are loaded; see solids.js)
   state.hitSolid = track.solids ? hitSolids(car, track.solids, state.hits) : 0;
   // pots, baskets, crates, firewood and fences in the city's front yards: they break, and take a little speed (props.js)
@@ -507,11 +542,20 @@ export function trackStep(track, car, input, dt, state) {
   const moved = true;   // (a push off a trunk moves the car too; the walls were found from the box's centre)
   const loc3 = moved ? locate(track, car.x, car.y, loc2.i) : loc2;
   const g3 = moved ? groundAt(track, loc3) : g;
-  state.hint = loc3.i; state.s = loc3.s; state.d = loc3.d;
+  settle(track, state, loc3);
   state.z = g3.height; state.load = env.load; state.surface = Math.abs(loc3.d) > g3.width / 2 ? (g3.home > 0.5 ? 'brick' : 'verge') : g3.surface;
-  state.section = g3.section; state.ground = g3; state.loc = loc3;
+  state.section = g3.section; state.ground = g3;
   car.z = g3.height;
   return state;
+}
+
+// Where the car is, for everything that counts metres round the lap (times, missions, signs, sounds): on the lap its own place; on another road the last place
+// it had on the lap, with the way that road runs. state.at is the true place on whatever road it is on, state.road that road (null on the lap)
+function settle(track, state, loc) {
+  state.hint = loc.i; state.d = loc.d; state.at = loc; state.road = loc.road || null;
+  if (!loc.road) { state.s = loc.s; state.loc = loc; return state; }
+  const was = state.loc && !state.loc.road ? state.loc : (state.loc = locateOn(track, track.points[0].x, track.points[0].y, 0));
+  state.s = was.s; state.loc = { ...was, d: loc.d, tx: loc.tx, ty: loc.ty, x: loc.x, y: loc.y, away: true }; return state;
 }
 
 // Walls, rails and barriers. The body box's four corners, measured across the road from the box's centre spot
@@ -521,14 +565,18 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
   state.hitWall = 0;
   let touched = false;
   const lx = -loc2.ty, ly = loc2.tx;                              // the road's left, world
+  const T = loc2.road || track, P = T.points, n = P.length; if (loc2.off) return false;
   const kindOf = (side) => HIT_KIND[edgeOf(P[loc2.a], side)] || EDGES[g.section]?.kind || 'wall';
   // the nearest the wall line comes within 4 m along the road (a front yard's end may be just ahead of the box)
-  const P = track.points, n = P.length, wmin = { 1: Infinity, [-1]: Infinity };
-  for (let k = -4; k <= 4; k++) { const q = P[(loc2.a + k + n) % n]; wmin[1] = Math.min(wmin[1], wallOf(q, 1)); wmin[-1] = Math.min(wmin[-1], wallOf(q, -1)); }
+  const wmin = { 1: Infinity, [-1]: Infinity }, go = T.closed === false ? (i) => Math.max(0, Math.min(n - 1, i)) : (i) => (i + n) % n;
+  for (let k = -4; k <= 4; k++) { const q = P[go(loc2.a + k)]; wmin[1] = Math.min(wmin[1], lineOf(q, 1)); wmin[-1] = Math.min(wmin[-1], lineOf(q, -1)); }
+  // a car whose middle is past the line came round by another road: what stands there is hit from its own side (track.net.blocks)
+  const out = { 1: loc2.d > (g.wallL ?? 0) + 0.3, [-1]: -loc2.d > (g.wallR ?? 0) + 0.3 };
   for (let pass = 0; pass < 2; pass++) {
     const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
     const bx = car.x + c * ahead, by = car.y + s * ahead;
     for (const side of [1, -1]) {                                 // +1: the wall on the left
+      if (out[side] || wmin[side] >= OPEN) continue;
       // every corner past the wall; the contact lands at their middle, weighted by how deep each is: one corner in
       // is a corner hit, a whole side flat against the wall is a hit at the side's middle (no false spin)
       let best = 0, sum = 0, ax = 0, ay = 0, nx = 0, ny = 0;
@@ -536,10 +584,10 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
         const wx = fx * c - fy * s, wy = fx * s + fy * c;         // the corner from the box's centre, world
         if (side * (loc2.d + wx * lx + wy * ly) - wmin[side] < -0.5) continue;   // far from the wall (rough, from the box's centre)
         // near it: measured at the corner itself, so the wall line is right on a bend too
-        const lc = locate(track, bx + wx, by + wy, loc2.i), gc = groundAt(track, lc);
+        const lc = locateOn(T, bx + wx, by + wy, loc2.i - (T.base || 0), true), gc = wallsAt(P, lc);
         // the wall line's slope along the road (d wall / ds): where a front yard starts or ends the line steps back
         // or forward, and that step is the side of a house, met at its own angle (no slope: straight across)
-        const pa = P[lc.a], pb = P[(lc.a + 1) % n];
+        const pa = P[lc.a], pb = P[go(lc.a + 1)]; if (lineOf(pa, side) >= OPEN || lineOf(pb, side) >= OPEN) continue;
         const slope = (wallOf(pb, side) - wallOf(pa, side)) / (pa.ds || 1), sn = Math.sqrt(1 + slope * slope);
         const over = (side * lc.d - wallOf(gc, side)) / sn;          // how far in, square to the wall's face
         if (over <= 0) continue;
@@ -565,15 +613,16 @@ export function wallContacts(track, car, loc2, g, ahead, H, state) {
 // and a tyre on a sideways slope (a rut's wall) is pushed down it. The body's motion is kept in car.ride.
 const RIDE_DY = 0.03;
 const wheelPos = (car) => { const a = car.a, b = car.b, t = car.spec.track / 2; return [[a, t], [a, -t], [-b, t], [-b, -t]]; };
+const wallsAt = (P, l) => { const p = P[l.a], q = P[Math.min(l.a + 1, P.length - 1) === l.a ? l.a : (l.a + 1) % P.length]; return { wallL: lerp(p.wallL, q.wallL, l.f), wallR: lerp(p.wallR, q.wallR, l.f) }; };
 export function rideOn(track, car, loc, env, dt) {
   car.ride ??= createRide(car.spec);
-  const g = env.ground, prof = track.profile;
+  const g = env.ground, R = loc.road, prof = R ? R.profile : track.profile, strip = R && R.K.median && !loc.off && Math.abs(loc.d) < 4 ? R.points[loc.a] : null;
   const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
   const road = [], slope = [], v = Math.hypot(car.vx, car.vy);
   for (const [fx, fy] of wheelPos(car)) {
     const dx = fx * c - fy * s, dy = fx * s + fy * c;             // the tyre from the car's centre, world
     const ws = loc.s + dx * loc.tx + dy * loc.ty, wd = loc.d - dx * loc.ty + dy * loc.tx;
-    road.push(tyreBump(prof, g, ws, wd, v));
+    road.push(tyreBump(prof, g, ws, wd, v) + (strip ? track.net.strip(strip, wd) : 0));
     slope.push((tyreBump(prof, g, ws, wd + RIDE_DY, v) - tyreBump(prof, g, ws, wd - RIDE_DY, v)) / (2 * RIDE_DY));
   }
   const r = rideStep(car, car.ride, road, slope, dt);
@@ -627,7 +676,7 @@ export function placeOnGrid(track, car, back = 20, side = 0) {
   car.x = p.x - Math.sin(p.heading) * side; car.y = p.y + Math.cos(p.heading) * side; car.yaw = p.heading;
   const loc = locate(track, car.x, car.y, i), g = groundAt(track, loc);
   car.z = g.height; car.ride = null; car.tip = createTip(); car.ghost = 0;   // (on its wheels, whatever it did before; the suspension settles again where the car is put)
-  return { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, loc, hitWall: 0, hitSolid: 0 };
+  return settle(track, { z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, hitWall: 0, hitSolid: 0 }, loc);
 }
 
 export const PAST_GATE = 14;      // m off the road's middle: from here on R stays in the home
@@ -636,7 +685,7 @@ export function standAt(track, car, at) {
   car.x = at.x; car.y = at.y; car.yaw = at.yaw;
   const loc = locate(track, car.x, car.y, track.home ? track.home.i : -1), g = groundAt(track, loc);
   car.z = g.height; car.ride = null; car.tip = createTip(); car.ghost = 0;
-  return { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.home ? 'brick' : g.surface, section: g.section, ground: g, loc, hitWall: 0, hitSolid: 0 };
+  return settle(track, { z: g.height, load: 1, surface: g.home ? 'brick' : g.surface, section: g.section, ground: g, hitWall: 0, hitSolid: 0 }, loc);
 }
 // R: the car back on the road. CRASH.resetBack (10 m) behind where it is along the lap (or at sTarget if given:
 // the game keeps it from going back over the start line during a timed lap), in the middle of the road, facing
@@ -644,6 +693,7 @@ export function standAt(track, car, at) {
 // through it (crash.js carsCollide), walls, trees and stones still stop it. Same inputs, same result on every
 // machine: it depends only on the car's own place on the lap.
 export function resetCar(track, car, state, dt = 1 / 240, sTarget = null) {
+  if (track.net && sTarget == null && state.road) return resetOnRoad(track, car, state, dt);
   const P = track.points, n = P.length, L = track.length;
   const s = (((sTarget ?? (state.s ?? 0) - CRASH.resetBack) % L) + L) % L;
   let i = Math.min(n - 1, Math.max(0, Math.round(s / L * n)));
@@ -656,5 +706,15 @@ export function resetCar(track, car, state, dt = 1 / 240, sTarget = null) {
   car.x = at.x; car.y = at.y; car.yaw = at.yaw;
   const loc = locate(track, car.x, car.y, i), g = groundAt(track, loc);
   car.z = g.height; car.ride = null; car.tip = createTip(); car.ghost = ghostSteps(dt);
-  return Object.assign(state, { hint: loc.i, s: loc.s, d: loc.d, z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, loc, hitWall: 0, hitSolid: 0 });
+  return settle(track, Object.assign(state, { z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, hitWall: 0, hitSolid: 0 }), loc);
+}
+// R away from the lap: back on the nearest road, on its left-hand side as Nepal drives, 10 m behind, facing the way the car was going
+export const laneOf = (R) => (R.K.median ? R.K.half * 0.5 : R.K.half * 0.45);
+function resetOnRoad(track, car, state, dt) {
+  const at = state.at, R = at.road, P = R.points, n = P.length, way = Math.cos(car.yaw - P[at.a].heading) >= 0 ? 1 : -1, back = Math.round(CRASH.resetBack);
+  let i = at.a - way * back; i = R.closed ? ((i % n) + n) % n : Math.max(8, Math.min(n - 9, i)); const p = P[i], keep = { mode: car.mode, dscOff: car.dscOff }, d = way * laneOf(R);
+  Object.assign(car, createCar(car.spec), keep); car.x = p.x - Math.sin(p.heading) * d; car.y = p.y + Math.cos(p.heading) * d; car.yaw = p.heading + (way > 0 ? 0 : Math.PI);
+  const loc = locate(track, car.x, car.y, R.base + i), g = groundAt(track, loc);
+  car.z = g.height; car.ride = null; car.tip = createTip(); car.ghost = ghostSteps(dt);
+  return settle(track, Object.assign(state, { z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, hitWall: 0, hitSolid: 0 }), loc);
 }

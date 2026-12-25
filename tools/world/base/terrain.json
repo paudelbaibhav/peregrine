@@ -1,0 +1,292 @@
+{
+ "note": "Baked by the Peregrine Terrain Blender add-on. Heights in metres above BASE; x east, y north; rows from the south.",
+ "BASE": 1300,
+ "bounds": {
+  "minX": -1296.1245724692603,
+  "maxX": 1808.9414044691575,
+  "minY": -900,
+  "maxY": 1884.2434164417452
+ },
+ "near": {
+  "file": "height_near.f32",
+  "minX": -646.1245724692603,
+  "minY": -250,
+  "step": 4,
+  "nx": 453,
+  "ny": 373,
+  "base": "height_near_base.f32"
+ },
+ "far": {
+  "file": "height_far.f32",
+  "minX": -1296.1245724692603,
+  "minY": -900,
+  "step": 16,
+  "nx": 196,
+  "ny": 176
+ },
+ "splat": {
+  "files": [
+   "splat_a.png",
+   "splat_b.png"
+  ],
+  "minX": -1296.1245724692603,
+  "minY": -900,
+  "step": 2,
+  "nx": 1553,
+  "ny": 1393,
+  "channels": [
+   "grass",
+   "soil",
+   "rock",
+   "gravel",
+   "city",
+   "wet",
+   "cavity"
+  ]
+ },
+ "grounds": {
+  "grass": {
+   "albedo": "grass_albedo.webp",
+   "normal": "grass_normal.webp",
+   "tile_m": 4,
+   "source": "Poly Haven aerial_grass_rock (CC0), 4K pack on claude/textures-raw, packed at 2048 by tools/pack_ground_textures.py",
+   "mean": [
+    0.1696,
+    0.1221,
+    0.0285
+   ]
+  },
+  "soil": {
+   "albedo": "soil_albedo.webp",
+   "normal": "soil_normal.webp",
+   "tile_m": 6,
+   "source": "Poly Haven mountainside (CC0), 4K pack on claude/textures-raw, packed at 2048 by tools/pack_ground_textures.py",
+   "mean": [
+    0.1493,
+    0.1062,
+    0.0632
+   ]
+  },
+  "rock": {
+   "albedo": "rock_albedo.webp",
+   "normal": "rock_normal.webp",
+   "tile_m": 4,
+   "source": "Poly Haven rocky_terrain_03 (CC0), 4K pack on claude/textures-raw, packed at 2048 by tools/pack_ground_textures.py",
+   "mean": [
+    0.0926,
+    0.0556,
+    0.0207
+   ]
+  },
+  "gravel": {
+   "albedo": "gravel_albedo.webp",
+   "normal": "gravel_normal.webp",
+   "tile_m": 2,
+   "source": "Poly Haven ganges_river_pebbles (CC0), 4K pack on claude/textures-raw, packed at 2048 by tools/pack_ground_textures.py",
+   "mean": [
+    0.2313,
+    0.1944,
+    0.1544
+   ]
+  },
+  "city": {
+   "albedo": "city_albedo.webp",
+   "normal": "city_normal.webp",
+   "tile_m": 3,
+   "source": "Poly Haven herringbone_pavement_02 (CC0), 4K pack on claude/textures-raw, packed at 2048 by tools/pack_ground_textures.py",
+   "mean": [
+    0.1807,
+    0.1265,
+    0.0915
+   ]
+  },
+  "field": {
+   "albedo": "field_albedo.webp",
+   "normal": "field_normal.webp",
+   "tile_m": 4,
+   "source": "Poly Haven dry_mud_field_001 (CC0), his 4K zip in 4k/, packed at 2048 by tools/fill/pack_fill_textures.py",
+   "mean": [
+    0.155,
+    0.115,
+    0.07
+   ]
+  },
+  "furrows": {
+   "albedo": "furrows_albedo.webp",
+   "normal": "furrows_normal.webp",
+   "tile_m": 3,
+   "source": "Poly Haven farm_furrows (CC0), his 4K zip in 4k/, packed at 2048 by tools/fill/pack_fill_textures.py",
+   "mean": [
+    0.1195,
+    0.0853,
+    0.0549
+   ]
+  }
+ },
+ "zones": [
+  {
+   "type": "city",
+   "x": 0,
+   "y": 0,
+   "radius": 260,
+   "strength": 1
+  },
+  {
+   "type": "city",
+   "x": 352,
+   "y": 0,
+   "radius": 260,
+   "strength": 1
+  },
+  {
+   "type": "city",
+   "x": -290.5299987792969,
+   "y": 544.0499877929688,
+   "radius": 260,
+   "strength": 1
+  },
+  {
+   "type": "city",
+   "x": -194.47999572753906,
+   "y": 207.3800048828125,
+   "radius": 260,
+   "strength": 1
+  },
+  {
+   "type": "mountain",
+   "x": 889.6099853515625,
+   "y": 732.9099731445312,
+   "radius": 380,
+   "strength": 1
+  },
+  {
+   "type": "mountain",
+   "x": 574.4299926757812,
+   "y": 886.760009765625,
+   "radius": 380,
+   "strength": 1
+  },
+  {
+   "type": "mountain",
+   "x": 238.0800018310547,
+   "y": 984.239990234375,
+   "radius": 380,
+   "strength": 1
+  },
+  {
+   "type": "mountain",
+   "x": -79.98999786376953,
+   "y": 835.7899780273438,
+   "radius": 380,
+   "strength": 1
+  },
+  {
+   "type": "mountain",
+   "x": -338.8999938964844,
+   "y": 600.239990234375,
+   "radius": 380,
+   "strength": 1
+  },
+  {
+   "type": "mountain",
+   "x": -996.1245727539062,
+   "y": 1584.243408203125,
+   "radius": 600,
+   "strength": 0.8
+  },
+  {
+   "type": "mountain",
+   "x": 1508.94140625,
+   "y": 1584.243408203125,
+   "radius": 600,
+   "strength": 0.8
+  },
+  {
+   "type": "mountain",
+   "x": -996.1245727539062,
+   "y": -600,
+   "radius": 600,
+   "strength": 0.8
+  },
+  {
+   "type": "mountain",
+   "x": 1508.94140625,
+   "y": -600,
+   "radius": 600,
+   "strength": 0.8
+  },
+  {
+   "type": "river",
+   "x": 622,
+   "y": 29,
+   "radius": 300,
+   "strength": 1
+  },
+  {
+   "type": "river",
+   "x": 698.6500244140625,
+   "y": 370.989990234375,
+   "radius": 300,
+   "strength": 1
+  },
+  {
+   "type": "river",
+   "x": 880.0900268554688,
+   "y": 670.4500122070312,
+   "radius": 300,
+   "strength": 1
+  }
+ ],
+ "presets": {
+  "city": {
+   "land_m": 9,
+   "ant": {
+    "noise_type": "hetero_terrain",
+    "basis_type": "BLENDER",
+    "noise_size": 0.55,
+    "noise_depth": 6,
+    "dimension": 1,
+    "lacunarity": 2,
+    "offset": 0.7,
+    "height": 0.5,
+    "random_seed": 11,
+    "edge_falloff": "0"
+   },
+   "erode": 0
+  },
+  "river": {
+   "land_m": 24,
+   "ant": {
+    "noise_type": "hybrid_multi_fractal",
+    "basis_type": "PERLIN_NEW",
+    "noise_size": 0.45,
+    "noise_depth": 7,
+    "dimension": 0.9,
+    "lacunarity": 2.1,
+    "offset": 0.8,
+    "gain": 1,
+    "height": 0.5,
+    "random_seed": 23,
+    "edge_falloff": "0"
+   },
+   "erode": 2
+  },
+  "mountain": {
+   "land_m": 80,
+   "ant": {
+    "noise_type": "ridged_multi_fractal",
+    "basis_type": "PERLIN_NEW",
+    "noise_size": 0.38,
+    "noise_depth": 8,
+    "dimension": 0.95,
+    "lacunarity": 2,
+    "offset": 1,
+    "gain": 2.4,
+    "height": 0.5,
+    "random_seed": 37,
+    "edge_falloff": "0"
+   },
+   "erode": 4
+  }
+ }
+}
