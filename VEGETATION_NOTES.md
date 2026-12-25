@@ -272,3 +272,12 @@ less, download 5 MB less, the same 100 shaders and at most 15 pictures in a mate
 the cut-out in the colour picture's own file: a browser's canvas turns empty points black there, so far leaves got dark rims, which the headless tools don't show.
 The cut-out is a file of its own now (`leaves_cut.webp`, `cards_cut.webp`), checked in a real Chromium.
 **Left**: grass tufts in deep shade are near black; that is grass.js.
+
+# Real trees, clouds and grass on every road (Dec 25, 2026)
+
+His yes to doing the trees, the clouds and the grass next, on Low too. Built from photos looked at first (sal forest in Purulia and Bardia, chir pine, hill cumulus over Nepal), none of them in the game.
+- Trees: new branch ends, crowns and barks (`tools/vegetation/trees2/README.md`). As many triangles as before, one bark picture pair more.
+- Far trees: `leafcut.js` breaks a small copy of a leaf picture into specks two pixels wide, fixed on the tree. Moving, a frame changes as much as it did before (measured on the climb and in the jungle).
+- Grass: `tools/vegetation/make_grass.py`, as many clumps as before.
+- Clouds: `clouds.js` cloudAt, as many reads as before.
+- Dirt road: `litepaint.js` NET_PAINT, kind 5.

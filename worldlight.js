@@ -198,6 +198,9 @@ vec3 wlIndirect( vec3 P, vec3 N, vec3 envIrr, float skyK, float viewDist ) {
   float open = 0.5 + 0.5 * N.y;                       // the share of what a surface sees that lies above the horizontal
   // (a leaf up in a crown is not "under the crown": only things near the ground get the crown map's full shade)
   float crownK = mix( vis.b, 1.0, 0.7 * smoothstep( 1.5, 4.0, P.y - wlH( P.xz ) ) );
+  #ifdef PG_BARK
+  crownK = mix( max( vis.b, 0.45 ), 1.0, 0.45 * smoothstep( 0.5, 11.0, P.y - wlH( P.xz ) ) );      // (a stem stands up through that shade: it lightens slowly from its foot to its limbs, no black sock)
+  #endif
   float skyCell = vis.g * vis.a * crownK;
   vec3 cheap = skyN * skyCell + PI * Lhere * ( 1.0 - open * skyCell );
   ${MID ? 'return cheap;' : ''}float near = 1.0 - smoothstep( ${WL.nearGI[0].toFixed(1)}, ${WL.nearGI[1].toFixed(1)}, viewDist );

@@ -1,7 +1,7 @@
 // share of each tree still drawn with distance (full tree and card), with the game's own materials, against its 15 m value
 import { setup, ROOT, writePNG } from './env.mjs';
 import fs from 'node:fs';
-setup({ query: '?grass=off&rocks=off', w: 64, h: 64 });
+setup({ query: '?grass=off&rocks=off&baked=off&pack=off', w: 64, h: 64 });
 if (process.env.LK || process.env.CK) { const f0 = globalThis.fetch; globalThis.fetch = async (u) => { const r = await f0(u); if (!String(u).includes('trees.json')) return r; const j = await r.json(); for (const v of j.variants) { if (process.env.LK) v.leafK = +process.env.LK; if (process.env.CK) v.cardK = +process.env.CK; } return new Response(JSON.stringify(j)); }; }
 const THREE = await import(ROOT + '/vendor/three/three.module.js');
 await import(ROOT + '/specaa.js');

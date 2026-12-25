@@ -1,6 +1,6 @@
 # The trees themselves (Dec 22): trunk, limbs and twigs grown to the crown each tree had before (crowns.json: where the first
 # trees' twigs sat, so every tree keeps its height, spread and place), each twig ending in a leafy branch end (sprays.py).
-#   python grow.py <sprays folder> <out folder> [tree id]        (numpy, scipy, Pillow; about 20 s for all)
+#   python grow.py <sprays folder> <out folder> [tree id]        (numpy, Pillow; about 20 s for all)
 # How: 1 a stem; 2 each twig joined to the wood by the way that is short and still leads back to the foot quickly (Cuntz et al.
 # 2010, "One rule to grow them all"), limbs leaving the stem upward; 3 thickness from what a limb carries (da Vinci's rule);
 # 4 how much open sky each leaf sees through the crown, and from where (its shade and the way it is lit).
@@ -15,10 +15,10 @@ unit = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
 TREES = {
  'broad_3': dict(shade=16.0, spray='broad_a', n=900, stem=.24, top=.74, size=.72, up=.55, rise=.55, bf=.35, clear=2.9, tris=(3500, 640, 200), bark='broad', flare=1.45),
  'broad_7': dict(shade=11.0, spray='broad_b', n=1180, stem=.225, top=.66, size=.69, up=.5, rise=.6, bf=.35, clear=1.4, tris=(3500, 640, 200), bark='broad', flare=1.5),
- 'sal_1': dict(shade=12.0, spray='broad_a', n=880, stem=.17, top=.80, size=.72, up=.55, rise=.75, bf=.35, clear=6.6, tris=(3000, 560, 190), bark='broad', flare=1.7),      # (Dec 25, the jungle: straight as a column, no limb for the first 11 m)
- 'pine_1': dict(shade=13.0, spray='pine', n=1140, stem=.215, top=.90, size=.75, up=.35, rise=.12, bf=.55, clear=1.2, tris=(3900, 640, 190), bark='pine', flare=1.3),
- 'pine_2': dict(shade=15.5, spray='pine', n=1140, stem=.207, top=.90, size=.75, up=.35, rise=.12, bf=.55, clear=1.3, tris=(3900, 640, 190), bark='pine', flare=1.3),
- 'pine_5': dict(shade=13.5, spray='pine', n=1140, stem=.235, top=.90, size=.75, up=.35, rise=.12, bf=.55, clear=1.0, tris=(3900, 640, 190), bark='pine', flare=1.3),
+ 'sal_1': dict(shade=12.0, spray='sal', n=880, stem=.17, top=.80, size=.70, up=.55, rise=.75, bf=.35, clear=6.6, tris=(3000, 560, 190), bark='sal', flare=1.7),      # (Dec 25, the jungle: straight as a column, no limb for the first 11 m)
+ 'pine_1': dict(shade=13.0, spray='pine', n=720, stem=.150, top=.97, size=.72, up=.55, rise=.10, bf=.42, clear=2.5, tris=(3900, 640, 190), bark='pine', flare=1.3),
+ 'pine_2': dict(shade=15.5, spray='pine', n=760, stem=.155, top=.97, size=.72, up=.55, rise=.10, bf=.42, clear=3.2, tris=(3900, 640, 190), bark='pine', flare=1.3),
+ 'pine_5': dict(shade=13.5, spray='pine', n=760, stem=.155, top=.97, size=.72, up=.55, rise=.10, bf=.42, clear=.9, tris=(3900, 640, 190), bark='pine', flare=1.3),
  'bush_1': dict(shade=.65, spray='bush_a', n=170, stem=.03, top=.5, size=.80, up=.6, rise=.5, bf=.7, clear=.0, tris=(420, 90, 0), bark='broad', flare=1.0, stems=6),
  'bush_2': dict(shade=.76, spray='bush_b', n=190, stem=.03, top=.5, size=.80, up=.6, rise=.5, bf=.7, clear=.0, tris=(420, 90, 0), bark='broad', flare=1.0, stems=7),
 }
@@ -116,7 +116,7 @@ def tube(G, P, r, sides, T, foot, rnd, tile, cap):
     if (nn * np.concatenate(nor)).sum() < 0: q = q[:, ::-1]; nn = -nn
     G.add(p, nn, np.concatenate(uvs), q)
 def wood(T, N, par, kids, rad, load, ns, budget, rnd, level):
-    S = strands(N, par, kids, load, rad, ns); lone = near5(N); S.sort(key=lambda s: - .35 * max(0, lone[s[-1]] - np.median(lone) * 1.3) - rad[s[min(1, len(s) - 1)]] - .05 * np.linalg.norm(N[s[-1]] - N[s[0]]) - (9 if s[0] == 0 else 0)); tol = (.010, .035, .08)[level]; sd = ((14, 8, 5, 3), (8, 5, 3, 3), (5, 3, 3, 3))[level]; G = Geo(); used = 0; need = [0]; tile = .42 if T['bark'] == 'broad' else .50
+    S = strands(N, par, kids, load, rad, ns); lone = near5(N); S.sort(key=lambda s: - .35 * max(0, lone[s[-1]] - np.median(lone) * 1.3) - rad[s[min(1, len(s) - 1)]] - .05 * np.linalg.norm(N[s[-1]] - N[s[0]]) - (9 if s[0] == 0 else 0)); tol = (.010, .035, .08)[level]; sd = ((14, 8, 5, 3), (8, 5, 3, 3), (5, 3, 3, 3))[level]; G = Geo(); used = 0; need = [0]; tile = dict(broad=1.15, sal=1.0, pine=1.05)[T['bark']]
     for k, run in enumerate(S):
         if len(run) < 2: continue
         r = rad[run].copy(); main = run[0] == 0 and k == 0 or (T.get('stems') and run[0] == 0)

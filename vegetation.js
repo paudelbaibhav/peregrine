@@ -96,13 +96,16 @@ function used(attr, count) { attr.clearUpdateRanges(); attr.addUpdateRange(0, Ma
 //   _AO is how much open sky that spot of the crown sees through all its other leaves (grow.py): the inside is dark, the rim light;
 //   the crown's round shape stays under it (the bent normal of grow.py), so a tree still has a sunny and a shady side.
 // (whole: a far card is a whole tree, and little light comes through a whole crown, none through its stem: wood is redder than it is green)
-const LEAF = { through: 0.42, round: 0.9, gloss: 0.45, inner: 0.45, whole: '( 1.05 * smoothstep( 0.0, 0.14, 1.0 - material.diffuseColor.r / max( material.diffuseColor.g, 1e-4 ) ) )' };
+const LEAF = { through: 0.34, round: 0.9, gloss: 0.45, inner: 0.45, whole: '( 1.05 * smoothstep( 0.0, 0.14, 1.0 - material.diffuseColor.r / max( material.diffuseColor.g, 1e-4 ) ) )' };
 const LEAF_PARS = /* glsl */`
 varying float vPgAO; vec3 pgSide = vec3( 0.0, 0.0, 1.0 ); float pgOpen = 1.0; float pgMany = 0.0;     // (pgMany: this point of the picture is many leaves, facing both ways: a branch end far off must not light up or go dark as one big leaf)
 void pgLeafDirect( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   float side = dot( pgSide, directLight.direction );
   IncidentLight l = directLight; l.color *= mix( 1.0, smoothstep( 0.0, 0.55, pgOpen ), ${LEAF.inner.toFixed(2)} );
   vec3 through = l.color * mix( smoothstep( -0.15, 0.85, -side ), 0.38, pgMany ) * ( 1.0 + 0.9 * pow( saturate( - dot( geometryViewDir, l.direction ) ), 4.0 ) );
+  #ifdef PG_CARD
+  through = l.color * mix( smoothstep( -0.15, 0.85, -side ), 0.40, 0.8 ) * ( 1.0 + 2.2 * smoothstep( 0.0, 0.9, - dot( geometryViewDir, l.direction ) ) );      // (a far card is thousands of leaves: against the sun its whole crown glows, not single clumps of it)
+  #endif
   l.color *= mix( mix( 0.38, 1.0, smoothstep( -0.35, 0.25, side ) ), 0.86, pgMany );
   RE_Direct_Physical( l, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   reflectedLight.directDiffuse += through * material.diffuseColor * vec3( 1.06, 1.12, 0.42 ) * ${LEAF.through.toFixed(2)} * RECIPROCAL_PI * PG_WHOLE;
@@ -130,10 +133,10 @@ function addLeafLight(sh, card = false) {
   // measured against the level before it, so a tree keeps its brightness when it turns into a card
   // matte seen flat, a little waxy where the light glances; no sky mirror (it turned the crowns white like frost)
   sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-  reflectedLight.indirectSpecular *= 0.12 * pgOpen; reflectedLight.directSpecular *= ${card ? '0.0' : LEAF.gloss.toFixed(2) + ' * ( 1.0 - 0.88 * pgMany )'} * pgOpen; reflectedLight.indirectDiffuse *= 0.52 + 0.72 * pgOpen; reflectedLight.directDiffuse *= ${card ? '0.86' : '0.45 + 0.75 * smoothstep( 0.08, 0.55, pgOpen )'};`);
+  reflectedLight.indirectSpecular *= 0.12 * pgOpen; reflectedLight.directSpecular *= ${card ? '0.0' : LEAF.gloss.toFixed(2) + ' * ( 1.0 - 0.88 * pgMany )'} * pgOpen; reflectedLight.indirectDiffuse *= 0.52 + 0.72 * pgOpen; reflectedLight.directDiffuse *= ${card ? '0.78' : '0.45 + 0.75 * smoothstep( 0.08, 0.55, pgOpen )'};`);
 }
 // Bark: two pictures made to repeat (trees2/bark.py), the crown's shade (_AO), and what grows on it: moss low down and on the
-// north side, pale lichen in patches; every tree a little lighter or darker than the next.
+// north side, pale lichen in patches, the earth that rain splashes on its foot; every tree a little lighter or darker than the next.
 function addBark(sh) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + AO_PARS + '\nvarying vec3 vPgAt; varying vec3 vPgOut; varying float vPgTone;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -148,10 +151,11 @@ float pgN( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2
     .replace('#include <map_fragment>', `#include <map_fragment>
   { float n = pgN( vPgAt * 3.1 ) * 0.65 + pgN( vPgAt * 11.0 ) * 0.35, lum = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
     diffuseColor.rgb *= vPgTone;
-    float moss = smoothstep( 0.42, 0.62, n + 0.20 * clamp( - vPgOut.z, 0.0, 1.0 ) + 0.26 * exp( - max( vPgAt.y, 0.0 ) * 0.9 ) - 0.20 ) * 0.75;
+    float moss = smoothstep( 0.42, 0.62, n + 0.20 * clamp( - vPgOut.z, 0.0, 1.0 ) + 0.14 * exp( - max( vPgAt.y, 0.0 ) * 1.6 ) - 0.20 ) * 0.62, foot = exp( - max( vPgAt.y, 0.0 ) * 2.6 ) * ( 0.35 + 0.65 * n );
     float lichen = smoothstep( 0.62, 0.74, pgN( vPgAt * 6.3 + 7.0 ) * 0.7 + pgN( vPgAt * 23.0 ) * 0.3 ) * 0.32;
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.24, 0.25, 0.20 ) * ( 0.5 + 2.4 * lum ), lichen );
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.052, 0.072, 0.022 ) * ( 0.5 + 4.5 * lum ), moss ); }`)
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.082, 0.100, 0.038 ) * ( 0.5 + 4.5 * lum ), moss );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.200, 0.142, 0.090 ) * ( 0.55 + 2.2 * lum ), 0.6 * foot ); }`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   reflectedLight.indirectDiffuse *= 0.6 + 0.6 * vPgAO; reflectedLight.indirectSpecular *= 0.3 * vPgAO; reflectedLight.directDiffuse *= 0.6 + 0.4 * vPgAO; reflectedLight.directSpecular *= 0.6 * vPgAO;`)
     .replace('#include <normal_fragment_maps>', `{ vec3 mapN; mapN.xy = ( texture2D( normalMap, vNormalMapUv ).xy * 2.0 - 1.0 ) * normalScale; mapN.z = sqrt( max( 0.05, 1.0 - dot( mapN.xy, mapN.xy ) ) ); normal = normalize( tbn * mapN ); }`);
@@ -165,7 +169,7 @@ function imposterMaterial([tex, nrm], views, tint = [1, 1, 1], k, row = 0, rows 
   m.onBeforeCompile = (sh) => {
     THREE.Material.prototype.onBeforeCompile.call(m, sh);     // keeps the haze (light.js) on these cards
     addLeafLight(sh, true);
-    keepLeaves(sh, k, 0.6);
+    keepLeaves(sh, k, 0.9, 0.6); sh.fragmentShader = '#define PG_CARD\n' + sh.fragmentShader;
     addDither(sh, true);
     sh.uniforms.pgViews = { value: views }; sh.uniforms.pgRow = { value: new THREE.Vector2(1 - (row + 1) / rows, 1 / rows) };
     // (a small copy of the picture must not read the row above or below: that far off, one point of it is as tall as the gap)
@@ -236,7 +240,7 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
     leafMat.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(leafMat, sh); addLeafLight(sh); keepLeaves(sh, v.leafK, 1); sh.fragmentShader = '#define PG_FACING\n' + sh.fragmentShader; sh.vertexShader = '#define PG_LEAF\n' + sh.vertexShader; addDither(sh, false); };
     leafMat.customProgramCacheKey = () => 'pg-leaf-dither';
     const bark = tex['bark_' + v.bark], barkMat = new THREE.MeshStandardMaterial({ name: v.id + '_bark', map: bark[0], normalMap: bark[1], roughness: 0.9, metalness: 0 }); barkMat.color.setRGB(...(v.barkTint || [1, 1, 1]));
-    barkMat.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(barkMat, sh); addBark(sh); addDither(sh, false); };
+    barkMat.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(barkMat, sh); addBark(sh); addDither(sh, false); sh.fragmentShader = '#define PG_BARK\n' + sh.fragmentShader; };
     barkMat.customProgramCacheKey = () => 'pg-trunk-dither';
     parts.forEach((o) => {
       const level = +(/_(\d)$/.exec(o.name) || [0, 0])[1], leaf = /leaves/.test(o.name), m = leaf ? leafMat : barkMat, geo = o.geometry;

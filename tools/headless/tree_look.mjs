@@ -2,7 +2,7 @@
 //   GLENV=<folder> OUT=<folder> [ONLY=broad_3,pine_1] [DIST=14] [LOOK=0.4] [AZ=0.6] [LEVEL=0] xvfb-run -a node --expose-gc tools/headless/tree_look.mjs
 //   DIST: metres from the stem; LOOK: height looked at, as a share of the tree; AZ: turns round the tree from the sun's side; LEVEL: 0, 1, 2 or 3 (the far card)
 import { setup, ROOT, writePNG } from './env.mjs'; import fs from 'node:fs';
-const W = +(process.env.W || 700), H = +(process.env.H || 520); setup({ query: '?grass=off&rocks=off&view=x', w: 64, h: 64 });
+const W = +(process.env.W || 700), H = +(process.env.H || 520); setup({ query: '?grass=off&rocks=off&view=x&baked=off&pack=off' + (process.env.Q ? '&q=' + process.env.Q : ''), w: 64, h: 64 });
 const THREE = await import(ROOT + '/vendor/three/three.module.js'); await import(ROOT + '/specaa.js');
 const { createLight } = await import(ROOT + '/light.js'), { loadVegetation } = await import(ROOT + '/vegetation.js'), { useAlphaToCoverage } = await import(ROOT + '/post.js'), { makeTrack } = await import(ROOT + '/track.js'), { sunDirection } = await import(ROOT + '/sun.js');
 const renderer = new THREE.WebGLRenderer({ antialias: false }); renderer.setSize(W, H); const cam = new THREE.PerspectiveCamera(+(process.env.FOV || 50), W / H, 0.1, 800);

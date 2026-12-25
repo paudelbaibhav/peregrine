@@ -179,7 +179,7 @@ ${COMMON}${SHELF_READ}`)
   #define RD_LOOSE_N (pgShelf(1, vec2(d, s) / rdTile[10], rdAt[10], 10.0, k).rg * 2.0 - 1.0)
   ${NET_PAINT}  alb = mix(alb, yellow, paint); rough = mix(rough, 0.62, paint); nt.xy *= 1.0 - paint * 0.8;
   // gravel: two flattened ruts, darker and smoother
-  float rut = (pgBand(d, 0.8, 0.7) + pgBand(d, -0.8, 0.7)) * w.w * onRoad;   // where ride.js has them
+  float rut = (pgBand(d, 0.8, 0.7) + pgBand(d, -0.8, 0.7)) * w.w * onRoad * step(kindR, 3.5);   // where ride.js has them
   alb *= 1.0 - 0.14 * rut; nt.xy *= 1.0 - 0.6 * rut;
   // dust from the shoulders blown onto the last half metre of road (not in the city)
   float dust = (1.0 - smoothstep(0.0, 0.6, hw - ad)) * onRoad * (1.0 - city);
@@ -206,7 +206,7 @@ ${COMMON}${SHELF_READ}`)
     }
   }
   // shoulders a touch darker and rougher than the road (loose, not driven on); yards dusty, darker by the walls
-  alb *= mix(0.82, 1.0, onRoad); rough = mix(min(rough + 0.08, 1.0), rough, onRoad);
+  alb *= mix(0.82, 1.0, max(onRoad, step(3.5, kindR))); rough = mix(min(rough + 0.08, 1.0), rough, onRoad);
   float wallD = vRdRoad.y - ad;                                  // m to the house fronts
   alb *= 1.0 - 0.22 * yardM * (1.0 - smoothstep(0.0, 0.8, wallD)) * (0.6 + 0.4 * pgNoise(vec2(d, s) * 1.3));
   alb = mix(alb, alb * vec3(1.08, 1.0, 0.9), 0.35 * yardM * pgNoise(vec2(d, s) * 0.35 + 2.0));

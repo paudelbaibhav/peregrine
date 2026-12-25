@@ -91,7 +91,7 @@ def main():
     for size in (1024, 512):
         lite = size == 512
         for f in ('albedo', 'normal'): todo.append((size, 'picture', f'driver/{f}.webp', size, size, None, 80))
-        for n in ('leaves', 'cards', 'bark_pine', 'bark_broad'):
+        for n in ('leaves', 'cards', 'bark_pine', 'bark_broad', 'bark_sal'):
             to = {'leaves': 512, 'cards': 1024}.get(n, 256) if lite else {'leaves': 1024, 'cards': 1024}.get(n, 512)
             for part in ('col', 'nrm', 'cut'):
                 if os.path.exists(os.path.join(ROOT, f'vegetation/{n}_{part}.webp')): todo.append((size, 'picture', f'vegetation/{n}_{part}.webp', size, to, None, 86))
@@ -99,11 +99,13 @@ def main():
         for part in ('color', 'shape'): todo += [(size, 'picture', f'far/hima_{part}.webp', size, *a, 86), (size, 'picture', f'far/hills_{part}.webp', size, *b, 86)]
         todo.append((size, 'picture', 'far/hima_sky.webp', size, *((768, 230) if lite else (1280, 384)), 86))
         todo += [(size, 'glb', f'vegetation/boulder_{k}.glb', size, 256 if lite else 512) for k in range(1, 7)] + [(size, 'glb', f'fill/plants/{p}.glb', size, 256 if lite else 512) for p in ('branches', 'fern', 'shrub')]
+    only = sys.argv[1] if len(sys.argv) > 1 else ''      # (a folder: just its pictures, a few seconds: make_small.py vegetation)
+    if only: todo = [t for t in todo if t[2].startswith(only + '/')]
     from multiprocessing import Pool
     total = {512: 0, 1024: 0}
     with Pool() as pool:
         for size, n in pool.imap_unordered(job, todo, 2): total[size] += n
-    print('Himalaya:', himalaya(), 'triangles')
+    if not only: print('Himalaya:', himalaya(), 'triangles')
     have = sorted(os.path.relpath(os.path.join(d, f), OUT).replace(os.sep, '/') for d, _, L in os.walk(OUT) for f in L if f != 'index.js')
     with open(os.path.join(OUT, 'index.js'), 'w') as f: f.write('// what lies in this folder (written by tools/small/make_small.py; smallfiles.js reads it)\nexport const HAVE = new Set(' + json.dumps(have, separators=(',', ':')).replace('",', '",\n') + ');\n')
     print({k: f'{v / 1e6:.1f} MB' for k, v in total.items()}, len(have), 'files')

@@ -87,7 +87,8 @@ export function createStream({ world, seed = 1, variants, base, bufs, rocks = tr
       // each tree a little different in leaf colour (age, light, dust), fixed by its place
       const vr = ((Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1 + 1) % 1;
       const tn = t.tint || [1, 1, 1];
-      c.col.set([(0.82 + 0.3 * vr) * tn[0], (0.86 + 0.22 * vr) * tn[1], (0.8 + 0.3 * ((vr * 7.3) % 1)) * tn[2]], 3 * k);
+      const br = 0.74 + 0.42 * vr, hue = ((vr * 7.3) % 1) - 0.5, old = (vr * 31.7) % 1 > 0.93 ? 1.18 : 1;      // darker or lighter, bluer or yellower, now and then one with dry leaves
+      c.col.set([br * (1 + 0.34 * hue) * old * tn[0], br * (1.02 + 0.10 * hue) * tn[1], br * (1 - 0.30 * hue) * tn[2]], 3 * k);
       c.g[k] = g; c.x[k] = t.x; c.y[k] = t.y;
       c.hc[k] = py + (v.centerZ || 5) * sy; c.r[k] = 0.5 * (v.side || 10) * Math.max(s, sy); c.h[k] = (v.height || 2 * (v.centerZ || 5)) * sy;
     }
