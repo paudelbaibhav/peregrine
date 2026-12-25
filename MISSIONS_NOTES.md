@@ -36,6 +36,8 @@ The times come from `node tools/missions/times.mjs`: made-up beginners in every 
 - A page that opens by itself (`menu.open(page, 'itself')`) ignores what is still held down from driving, or the brake would run down the list.
 - The physics never reads any of it.
 
+The other cars on the road in a mission: [TRAFFIC_NOTES](TRAFFIC_NOTES.md).
+
 ## Buying cars (`shop.js`, Dec 24)
 The plan the player said yes to ("Yes, build it"): a new player owns the Sabre, Khukuri and Kunai; the other 18 are for sale in the garage, about Rs 40,000 for the first ones and Rs 2,000,000 for the Flamberge; B and C missions open with a car of that class; one switch opens every car for trying. The starters and prices were our picks and may change.
 

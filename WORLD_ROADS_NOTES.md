@@ -164,7 +164,7 @@ Test 599 walks every road: where two meet they are level, or one is on a bridge 
 
 ## Not there yet
 
-Missions use the new roads since `claude/project-thread-zto2f3` ([MISSIONS_NOTES](MISSIONS_NOTES.md)); there is no traffic yet. The co-driver is silent there and the replay films from the roadside as on the lap. Never seen on a real graphics card.
+Missions use the new roads since `claude/project-thread-zto2f3` ([MISSIONS_NOTES](MISSIONS_NOTES.md)), and in them there is traffic ([TRAFFIC_NOTES](TRAFFIC_NOTES.md)). The co-driver is silent there and the replay films from the roadside as on the lap. Never seen on a real graphics card.
 
 ## Sixteen pictures
 
