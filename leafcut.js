@@ -30,6 +30,9 @@ const CUT = /* glsl */`
     c0 *= leafGrain; float g = mix( lcGrain( c0, o0 ), lcGrain( c0 * 0.5, o0 + 1.0 ), smoothstep( 0.15, 0.85, of ) ); 
     #ifdef PG_CARD
     lcOn = leafSoft * smoothstep( 0.0, 0.10, 1.0 - diffuseColor.r / max( diffuseColor.g, 1e-4 ) );      // (a whole tree on one card has no leaf of its own to show at any size; its stem stays whole: wood is redder than it is green)
+    #ifndef ALPHA_TO_COVERAGE
+    lcOn *= 0.3;      // (Lite has no half covered points: there, holes a point wide turn a far ridge of trees into a sieve)
+    #endif
     #else
     lcOn = leafSoft * smoothstep( 0.4, 2.2, lcMip );
     #endif

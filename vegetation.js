@@ -174,7 +174,7 @@ function imposterMaterial([tex, nrm], views, tint = [1, 1, 1], k, row = 0, rows 
     addDither(sh, true);
     sh.uniforms.pgViews = { value: views }; sh.uniforms.pgRow = { value: new THREE.Vector2(1 - (row + 1) / rows, 1 / rows) };
     // (a small copy of the picture must not read the row above or below: that far off, one point of it is as tall as the gap)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n  if ( fract( vMapUv.y * ${rows.toFixed(1)} ) > 0.97 ) discard;`);      // (or the foot of the tree above hangs as a dash over this one's top)
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float pgViews; uniform vec2 pgRow;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
