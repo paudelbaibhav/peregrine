@@ -15,8 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: book-medium, plan: "book:medium,booked:medium,booked:medium", nd: "1" }
-          - { name: book-low, plan: "book:low,booked:low,booked:low", nd: "1" }
+          - { name: book-medium, plan: "fresh:medium,start:medium,car:khukuri,fresh:medium:&book=off,start:medium:&book=off", nd: "1" }
+          - { name: book-low, plan: "fresh:low,start:low,car:khukuri,fresh:low:&book=off,start:low:&book=off", nd: "1" }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +32,7 @@ jobs:
         shell: bash
       - name: Measure
         shell: bash
-        env: { ND: "${{ matrix.nd }}", TR: "1", ANGLE: "d3d11-warp", T: "1100000" }
+        env: { ND: "${{ matrix.nd }}", ANGLE: "d3d11-warp", T: "1100000" }
         run: |
           export WEB="$(cd ../web && pwd -W)" CHROME="C:/Program Files/Google/Chrome/Application/chrome.exe"
           python serve.py 8123 & sleep 3
