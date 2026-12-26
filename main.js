@@ -1093,7 +1093,7 @@ function lapHud(dt, quiet) {
   if (laps.running) laps.top = Math.max(laps.top, Math.abs(car.vx));
   if (paid && (paid.show -= real) < 0) paid = null;
   guideStep(dt); const M = missions.phase === 'run' && missions.now.route, R = laps.running ? run.route : M || null, lost = !!R && R.off > ROUTE.lost, wrong = (laps.running || M) && !lost && (R || !trackState.loc.away) && stepWrongWay(wrongWay, R ? R.way() : trackState.loc, car, dt), again = padNow.on ? 'Menu, then A' : 'Esc, then Enter';
-  const words = quiet || (bench && bench.on) || laps.mode || lapResult || (justDone > 0 && lastDone === 'run') ? '' : missionWords(missions, { s: trackState.loc.s, me: car, go: lapGo, result: paid && paid.result, was: paid && paid.was, can: paid ? paid.can : '', money: wallet.rs, again, turn: shownWay() && !lost ? shownWay().next() : null, sign: M ? (lost ? 'Back to the way' : wrong ? 'Wrong way' : '') : '' });
+  const words = quiet || inRoom() || (bench && bench.on) || laps.mode || lapResult || (justDone > 0 && lastDone === 'run') ? '' : missionWords(missions, { s: trackState.loc.s, me: car, go: lapGo, result: paid && paid.result, was: paid && paid.was, can: paid ? paid.can : '', money: wallet.rs, again, turn: shownWay() && !lost ? shownWay().next() : null, sign: M ? (lost ? 'Back to the way' : wrong ? 'Wrong way' : '') : '' });
   lapPaint(words || (quiet || (bench && bench.on) || !(laps.mode || lapResult || (justDone > 0 && lastDone === 'run'))) ? words : lapWords(laps, { go: lapGo, wrong, lost, turn: R && !lost ? R.next() : null, result: lapResult, run, again }));
 }
 
@@ -1608,6 +1608,6 @@ requestAnimationFrame(frame);
 
 // for testing from the console / a headless browser
 window.__car = car; window.__trackPoints = track.points;
-window.__track = trackState; window.__mates = mates; window.__net = track.net; window.__goTo = (at) => freshCar((c) => standAt(track, c, at));      // (at: { x, y, yaw, hint }: tools/friends/pair.mjs)
+window.__track = trackState; window.__mates = mates; window.__net = track.net; window.__goTo = (at) => freshCar((c) => standAt(track, c, at));      // (at: { x, y, yaw, hint }: tools/friends/two.mjs)
 window.__light = light; window.__renderer = renderer;
 window.__miniMap = miniMap;

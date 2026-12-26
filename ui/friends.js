@@ -1,5 +1,5 @@
 // The page 'Play with friends' of the menu, the names over the other cars, and what the two need of the browser (Dec 26). Who is in the room: friends.js.
-export const FAR = 1500, NEAR = 5;      // m: past it, and nearer than this, no name
+export const FAR = 1500, NEAR = 5, ROW = 19;      // m: past it, and nearer than this, no name; px between two names
 export const farText = (d) => (!Number.isFinite(d) ? '' : d < 995 ? `${Math.max(0, Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(1)} km`);
 // the address that brings somebody into the room; more: { q: 'lite' } what else it says
 export const linkTo = (code, at = location, more = {}) => { const q = new URLSearchParams({ ...more, room: code }); return `${at.origin}${at.pathname}?${q}`; };
@@ -29,11 +29,13 @@ export function createNames(spot) {
   return { box,
     // L: friends.js pictures(); on: false hides them all
     draw(L, on) {
-      let n = 0; if (on) for (const C of L) {
-        if (C.z == null || C.show < 0.05) continue; spot(C.x, C.y, C.z + 1.75 + 0.35 * Math.min(1, C.v / 40), at); if (!at.front || at.d > FAR || at.d < NEAR) continue;
-        const t = tags[n] ??= (() => { const e = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); e.append(b, s); box.appendChild(e); return { e, b, s, name: '', far: '', shown: true }; })(), far = C.away ? 'in the menu' : at.d > 40 ? farText(at.d) : ''; n++;
+      let n = 0; const seen = on ? L.filter((C) => C.z != null && C.show >= 0.05).map((C) => { spot(C.x, C.y, C.z + 1.75 + 0.35 * Math.min(1, C.v / 40), at); return { C, ...at }; }).filter((q) => q.front && q.d <= FAR && q.d >= NEAR).sort((a, b) => a.d - b.d) : [], taken = [];
+      for (const q of seen) {
+        const C = q.C, t = tags[n] ??= (() => { const e = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); e.append(b, s); box.appendChild(e); return { e, b, s, name: '', far: '', shown: true }; })(), far = C.away ? 'in the menu' : q.d > 40 ? farText(q.d) : ''; n++;
         if (t.name !== C.name) t.b.textContent = t.name = C.name; if (t.far !== far) t.s.textContent = t.far = far; if (!t.shown) { t.e.style.display = ''; t.shown = true; }
-        t.e.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`; t.e.style.opacity = (C.away || at.d > 400 ? 0.7 : 1).toFixed(2);
+        // several in a row on the road: the nearest one's name at its car, the others' above it
+        const half = 4.6 * C.name.length + 3.7 * far.length + 8; let y = q.y; for (let k = 0; k < 8 && taken.some((o) => Math.abs(o.x - q.x) < o.half + half && Math.abs(o.y - y) < ROW); k++) y = Math.min(...taken.filter((o) => Math.abs(o.x - q.x) < o.half + half && Math.abs(o.y - y) < ROW).map((o) => o.y)) - ROW; taken.push({ x: q.x, y, half });
+        t.e.style.transform = `translate(${q.x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; t.e.style.opacity = (C.away || q.d > 400 ? 0.7 : 1).toFixed(2);
       }
       for (let i = n; i < tags.length; i++) if (tags[i].shown) { tags[i].e.style.display = 'none'; tags[i].shown = false; }
     } };

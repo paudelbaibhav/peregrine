@@ -1,0 +1,38 @@
+# Two windows of the game on one Windows computer, joined in a room of serve.py through the menu, in the installed Chrome and in real time (tools/friends/two.mjs). Everything but the drawing itself is done:
+# there is no graphics chip there. Tests only, puts nothing online. Runs when the parts for driving together change.
+name: Two windows
+on:
+  push:
+    branches: ["claude/multiplayer-lsr9ld"]
+    paths: ["friends.js", "friends/**", "ui/friends.js", "main.js", "serve.py", "tools/friends/two.mjs", "test/friends.mjs", ".github/workflows/two-windows.yml"]
+permissions:
+  contents: read
+jobs:
+  two:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [lite, medium]
+    name: ${{ matrix.level }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/4k/
+            !/mauntaains/
+            !/kaggle/
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node test/friends.mjs serve
+      - run: npm i --prefix ../web puppeteer-core@24
+        shell: bash
+      - shell: bash
+        env: { ND: "1", ANGLE: "d3d11-warp", PY: python }
+        run: |
+          export WEB="$(cd ../web && pwd -W)" CHROME="C:/Program Files/Google/Chrome/Application/chrome.exe"
+          node tools/friends/two.mjs ${{ matrix.level }}
