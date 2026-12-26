@@ -1,0 +1,43 @@
+# How long a start, a car change and a change of picture quality take on Windows, in the installed Chrome through Direct3D 11 (Microsoft's software card: no real
+# graphics chip, but the same shader compiler every Windows laptop uses). Measures only, changes nothing. Runs when this file or tools/measure/win/ changes.
+name: Windows load times
+on:
+  push:
+    branches: ["claude/fast-loading-map-names-y2uxe1"]
+    paths: [".github/workflows/windows-load.yml", "tools/measure/win/**"]
+permissions:
+  contents: read
+jobs:
+  load:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: low, plan: "start:low,start:low,car:khukuri,car:sabre", nd: "0" }
+          - { name: medium, plan: "start:medium,start:medium,car:khukuri", nd: "0" }
+          - { name: low-nodraw, plan: "start:low,start:low,car:khukuri", nd: "1" }
+          - { name: medium-nodraw, plan: "start:medium,start:medium,start:low,start:high", nd: "1" }
+          - { name: serial-medium, plan: "serial:medium", nd: "1" }
+          - { name: serial-low, plan: "serial:low", nd: "1" }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/4k/
+            !/mauntaains/
+            !/kaggle/
+      - run: npm i --prefix ../web puppeteer-core@24
+        shell: bash
+      - name: Measure
+        shell: bash
+        env: { ND: "${{ matrix.nd }}", TR: "1", ANGLE: "d3d11-warp", T: "1100000" }
+        run: |
+          export WEB="$(cd ../web && pwd -W)" CHROME="C:/Program Files/Google/Chrome/Application/chrome.exe"
+          python serve.py 8123 & sleep 3
+          node tools/measure/win/win.mjs ${{ matrix.plan }} 8123
