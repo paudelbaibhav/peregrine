@@ -4,6 +4,7 @@ on:
   push:
     branches: ["claude/online-hosting-0g3l9t"]
     paths: ["**.js", "index.html", "tools/host/**", "test/pack.mjs", ".github/workflows/online-copy.yml"]
+concurrency: { group: "${{ github.workflow }}", cancel-in-progress: true }
 permissions:
   contents: read
 jobs:
