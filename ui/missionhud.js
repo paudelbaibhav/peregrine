@@ -4,6 +4,7 @@ import { esc, rowsHtml } from './menu.js';
 import { fmtLap } from '../laps.js';
 import { fmtTarget, MEDALS } from '../runs.js';
 import { turnHtml } from './racehud.js';
+import { logoHtml } from './missionlogos.js';
 import { CLASSES, inClass, rupees, timesOf, payOf, metresLeft, held, onMission, endOf } from '../missions.js';
 
 export const RESULT_FOR = 9, NEAR = 70;      // s the result stays up; m from a gold box at which its name shows
@@ -15,7 +16,7 @@ const name = (m, cls) => `${esc(m.title)}, class ${cls}`;
 // turn: the next turn of the way that is shown (routes.js next()) or null; sign: 'Wrong way' or 'Back to the way', on a lap over other roads
 // P: the missions; s: metres round the lap; go: s since GO still to show; result: P.result while it stands; money: what is in the wallet
 export function missionWords(P, { s = 0, me = null, go = 0, result = null, was = null, money = 0, again = '', can = '', turn = null, sign = '' } = {}) {
-  if (held(P)) return `<div class="count">${Math.ceil(P.countdown)}</div><div class="what">${name(P.now, P.cls)}<div class="aim">${esc(P.now.said || P.now.line)}</div></div>`;
+  if (held(P)) return `<div class="count">${Math.ceil(P.countdown)}</div><div class="what">${logoHtml(P.now.id)}${name(P.now, P.cls)}<div class="aim">${esc(P.now.said || P.now.line)}</div></div>`;
   if (onMission(P)) {
     const k = P.times.findIndex((x) => P.t <= x), left = P.times[2] - P.t, end = endOf(P), close = end && Math.hypot(end.x - me.x, end.y - me.y) < 40;
     return (sign ? `<div class="wrong">${sign}</div>` : go > 0 ? '<div class="count">Go</div>' : '') + `<div class="clock"><div class="cur">${fmtLap(P.t)}</div>`
@@ -24,7 +25,7 @@ export function missionWords(P, { s = 0, me = null, go = 0, result = null, was =
   }
   if (result) {
     const r = result, m = r.mission, next = r.k > 0 ? r.k - 1 : r.k < 0 ? 2 : -1, less = CLASSES.indexOf(r.carClass) > CLASSES.indexOf(r.cls);
-    return `<div class="result"><div class="head">${r.pay ? `${esc(m.done)}, class ${r.cls}` : 'Out of time'}</div><div class="cur">${r.pay ? `+ ${rupees(r.pay)}` : 'No pay'}</div>`
+    return `<div class="result">${logoHtml(m.id)}<div class="name">${esc(m.title)}</div><div class="head">${r.pay ? `${esc(m.done)}, class ${r.cls}` : 'Out of time'}</div><div class="cur">${r.pay ? `+ ${rupees(r.pay)}` : 'No pay'}</div>`
       + (r.bonus ? `<div class="part"><span>First time, half as much again</span><b class="ahead">+ ${rupees(r.bonus)}</b></div>` : '')
       + (r.pay ? `<div class="part"><span>Time</span><b>${fmtLap(r.time)}</b><span>${was && r.time < was.t ? '<span class="ahead">best</span>' : ''}</span></div>` : '')
       + (next >= 0 ? `<div class="part"><span>For ${rupees(payOf(m, r.cls, next, r.carClass))}</span><b>${fmtTarget(r.times[next])}</b><span></span></div>` : '')
@@ -44,6 +45,6 @@ export const lockHtml = (cls, from) => `<p class="lock">Opens when you own a cla
 // the page over the road, when the car has stopped in a start box. lock: lockHtml for a class that is not open yet
 export function missionHtml(m, cls, rows, at, { easy = true, car = '', carClass = 'A', best = null, money = 0, foot = '', lock = '', first = false } = {}) {
   const r = rows[at];
-  return `<div class="side"><h2>${esc(m.title)}</h2><p class="where">${esc(m.line)}</p><h3${lock ? ' class="shut"' : ''}>Class ${cls}</h3><div class="pays">${payHtml(m, cls, { easy, carClass, best })}</div>
+  return `<div class="side"><div class="named">${logoHtml(m.id)}<h2>${esc(m.title)}</h2></div><p class="where">${esc(m.line)}</p><h3${lock ? ' class="shut"' : ''}>Class ${cls}</h3><div class="pays">${payHtml(m, cls, { easy, carClass, best })}</div>
 <div class="about">${lock || `${first ? firstHtml : ''}<p>${best ? `Your best is ${fmtLap(best.t)}. ` : ''}You drive the ${esc(car)}, class ${carClass}. ${against(cls, carClass)}</p>`}</div>${rowsHtml(rows, at)}<p class="note">${r && r.note ? esc(r.note) : ''}</p><p class="purse">Your money <b>${rupees(money)}</b></p>${foot}</div>`;
 }
