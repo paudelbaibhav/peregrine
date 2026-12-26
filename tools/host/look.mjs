@@ -2,7 +2,7 @@
 //   CHROME=<file> KEY=key.pem CERT=cert.pem node tools/host/look.mjs <lite|low|medium|high|ultra> [look]
 // It needs a screen, a made-up one will do (xvfb-run): Chrome allows no full screen without one.
 // Without `look` nothing is drawn (a computer without a graphics card draws a hundred times slower): files, sound, full screen, controller, menus, map, another car, the replay, what is kept, a second start, an update.
-// With it: pictures of the road, the map and the garage into shots/. Nothing to install: it speaks to Chrome over its own debugging line.
+// With it (Lite and Low only: from Medium up a computer without a graphics card needs more than ten minutes to draw the start): pictures of the road, the map and the garage into shots/. Nothing to install: it speaks to Chrome over its own debugging line.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { spawn } from 'node:child_process'; import { serve } from './standin.mjs';
 const [, , Q = 'lite', LOOK] = process.argv, HOST = 'peregrine.example', PORT = 8443, URL0 = `https://${HOST}:${PORT}/?q=${Q}&adapt=off`, T0 = Date.now(), say = (...a) => console.log(`${((Date.now() - T0) / 1000).toFixed(0)}s`, ...a), W = (ms) => new Promise((r) => setTimeout(r, ms)); let fails = 0;
 const check = (n, ok, d = '') => { if (!ok) fails++; say(`${ok ? 'PASS' : 'FAIL'}  ${Q}: ${n}${d !== '' ? ': ' + d : ''}`); };

@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["lite", "low", "medium", "high", "ultra", "lite look", "medium look"]
+        what: ["lite", "low", "medium", "high", "ultra", "lite look", "low look"]
     name: ${{ matrix.what }}
     steps:
       - uses: actions/checkout@v4
