@@ -2,6 +2,7 @@
 // From photos of Kathmandu's Gwarko flyover, New Road and the streets round Baneshwor: houses of a concrete frame shoulder to shoulder, four to six floors on a plot six to twelve metres wide, no two of a
 // height or a colour; the ground floor all shops behind rolling shutters, their boards one beside the other; the floors over them standing out over the footpath; bare brick between grey posts where nobody
 // looks; steel rods left standing on the roof for the floor that comes next year; black water tanks. Between them the new money: offices in ribbons of glass, a shopping centre, a few towers.
+import { madePlan } from './engine/made.js';
 import { gapField, rng } from './galli.js';
 
 export const NAYA = {
@@ -23,7 +24,7 @@ const corners = (h, g = 0) => { const out = [], tx = -h.ny, ty = h.nx, w = h.wid
 
 const plans = new WeakMap();
 // { homes, walks: [{ R, side, a, b }], lamps, poles, signals, stops } or null where the world has no such streets
-export function nayaPlan(track) { if (!plans.has(track)) plans.set(track, plan(track)); return plans.get(track); }
+export function nayaPlan(track) { if (!plans.has(track)) plans.set(track, track.madeAhead ? madePlan('naya.plan', track, () => plan(track)) : plan(track)); return plans.get(track); }
 function plan(track) {
   const net = track.net; if (!net || !track.ground) return null; const streets = net.roads.filter((R) => R.kind === 'street'); if (!streets.length) return null;
   const H = track.ground.plain || track.ground.height, R0 = rng(4711), homes = [], walks = [], CELL = 24, grid = new Map(), key = (i, j) => i * 4099 + j;

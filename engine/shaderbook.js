@@ -56,7 +56,8 @@ export function createShaderBook(gl) {
       const mine = all.length; for (const [v, f] of list) { const key = 'position\n' + plain(v) + '\n@@\n' + plain(f), n = had.get(key) || 0; if (n) had.set(key, n - 1); else add(plain(v), plain(f), 'position'); } st.book = all.length - mine; st.early = mine; st.asked = performance.now(); let t = st.asked;
       const way = new URLSearchParams(location.search).get('bookway') || 'c', L = all.filter((e) => !e.prog), rest = async () => { if (performance.now() - t > 8) { await new Promise((r) => setTimeout(r)); t = performance.now(); } };
       if (way !== 'a') { for (const e of L) { read(e); await rest(); } gl.flush(); st.read = performance.now(); }
-      if (way === 'd') for (let i = 0; i < L.length; i += 8) { for (const e of L.slice(i, i + 8)) if (!e.prog) build(e); gl.flush(); await new Promise((r) => setTimeout(r, 60)); } else for (const e of L) { if (!e.prog) build(e); await rest(); }
+      if (way === 'f') { let at = 0; const going = new Set(); await new Promise((yes) => { const more = () => { for (const e of going) if (done(e)) going.delete(e); while (at < L.length && going.size < 10) { const e = L[at++]; if (!e.prog) { build(e); going.add(e); } } gl.flush(); if (at < L.length) setTimeout(more, 15); else yes(); }; more(); }); }
+      else if (way === 'd') for (let i = 0; i < L.length; i += 8) { for (const e of L.slice(i, i + 8)) if (!e.prog) build(e); gl.flush(); await new Promise((r) => setTimeout(r, 60)); } else for (const e of L) { if (!e.prog) build(e); await rest(); }
       st.linked = performance.now();
       gl.flush(); const wait = () => { st.left = all.filter((e) => !done(e)).length; if (st.left) setTimeout(wait, 60); else st.ready = performance.now(); }; wait();
     },
@@ -69,9 +70,9 @@ export function createShaderBook(gl) {
 const params = new URLSearchParams(globalThis.location ? location.search : ''), off = params.get('book') === 'off';
 const file = globalThis.document && !off && params.get('book') !== 'new' ? fetch(bookOf(LEVEL)).then((r) => (r.ok ? r.json() : null)).then((b) => b && readBook(b)).catch(() => null) : null;
 export let BOOK = null;
-export const BOOK_THERE = async () => { await file; await new Promise((r) => setTimeout(r, 30)); };
 export function openBook(renderer) {
   if (off) return null; const gl = renderer.getContext(); BOOK = createShaderBook(gl);
+  renderer.capabilities.getMaxAnisotropy();      // (asked for once, and early, for the same reason)
   renderer.debug.checkShaderErrors = params.get('shaders') === 'check';      // (asking whether a shader is in order makes the page wait for it; the tools ask, tools/measure/shaders.mjs)
   if (file) file.then((list) => list && BOOK.open(list)); return BOOK;
 }

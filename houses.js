@@ -6,6 +6,7 @@
 // The collision line does not move: each house's front (its stone step) stands on the city's wall line, the line
 // the car already hits (track.js), so driving is the same as with the old stand-in walls and what you hit is the
 // house you see. Coordinates as track.js: x east, y north (ground plane), heights in metres above sea level.
+import { madePlan } from './engine/made.js';
 import { SECTIONS } from './track.js';
 import { WORLD } from './world.js';
 import { computeSigns } from './signs.js';
@@ -64,7 +65,7 @@ function roadGrid(track, cell = 20) {
 // Returns { houses, cover }: cover[side][i] = 1 where house i's front covers track point i's wall line.
 const planned = new WeakMap();       // (worked out once a world: the drawing, the walls the car meets and the map ask for the same houses)
 export function housePlan(track, kit, seed = 7) {
-  if (seed !== 7 || !track.net) return makePlan(track, kit, seed); if (!planned.has(track)) planned.set(track, makePlan(track, kit, seed)); return planned.get(track);
+  if (seed !== 7 || !track.net) return makePlan(track, kit, seed); if (!planned.has(track)) planned.set(track, track.madeAhead ? madePlan('town.plan', track, () => makePlan(track, kit, seed)) : makePlan(track, kit, seed)); return planned.get(track);
 }
 function makePlan(track, kit, seed) {
   const P = track.points, n = P.length, near = roadGrid(track);

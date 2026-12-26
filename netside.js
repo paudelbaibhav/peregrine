@@ -3,6 +3,7 @@
 // Built from photos (Dec 25, his words "use internet hot reference image"): the new Mugling to Pokhara highway (steel rail, gabion and stone walls, poles with cross arms on one side), the BP Highway
 // (a row of pale concrete blocks with gaps at the drop), the Nagdhunga tunnel (a round concrete tube cut on a slant with a white rim, sticking out of the slope), the orange steel arch at Mugling,
 // and a roadside town and its snack stalls on the Prithvi Highway.
+import { madePlan } from './engine/made.js';
 import { roadBoards } from './netsigns.js';
 import { TUNNEL, DECK, SHOULDER } from './net.js';
 import { dryAt, bedAt } from './drynorth.js';
@@ -48,7 +49,7 @@ export function mouthCut(net) {
   return { ends, near: (x0, y0, x1, y1) => ends.some((e) => e.x > x0 - 45 && e.x < x1 + 45 && e.y > y0 - 45 && e.y < y1 + 45), inside };
 }
 
-export function planSide(track, others = []) {
+function layOut(track, others) {
   const net = track.net, H = track.ground.height, items = [], boxes = [], lamps = [];
   const box = (x, y, yaw, hu, hv, z0, z1, kind = 'wall', chain = false) => boxes.push({ x, y, ax: Math.cos(yaw), ay: Math.sin(yaw), hu, hv, z0, z1, kind, chain });
   const put = (kind, R, i, more) => { const q = R.points[clamp(i, 0, R.points.length - 1)]; items.push({ kind, x: q.x, y: q.y, R, i, ...more }); };
@@ -154,6 +155,11 @@ export function planSide(track, others = []) {
   lapEdges(track, box);
   houses(track, items, box, others, rocks, [...(town ? allHouses(town) : []), ...(naya ? naya.homes : [])]);
   const stones = roadStones(track, boxes, box, rocks, put);
+  return { items, boxes, lamps, boards, rocks, stones };
+}
+// others: what the farms' plan has put down already. The long part of it is worked out ahead of time (engine/made.js)
+export function planSide(track, others = []) {
+  const net = track.net, { items, boxes, lamps, boards, rocks, stones } = track.madeAhead ? madePlan('side.plan', track, () => layOut(track, others)) : layOut(track, others);
   // ---------------------------------------------------------------- found quickly
   const CELL = 16, grid = new Map(), key = (i, j) => i * 100003 + j; for (const B of boxes) { const r = Math.hypot(B.hu, B.hv); for (let i = Math.floor((B.x - r) / CELL); i <= Math.floor((B.x + r) / CELL); i++) for (let j = Math.floor((B.y - r) / CELL); j <= Math.floor((B.y + r) / CELL); j++) { const k = key(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(B); } }
   const NONE = [], blocks = { z: null, all: boxes, nearAny: (x, y, r) => { const L = grid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); return !!L && L.some((B) => { const dx = x - B.x, dy = y - B.y; return Math.abs(dx * B.ax + dy * B.ay) < B.hu + r && Math.abs(-dx * B.ay + dy * B.ax) < B.hv + r; }); }, near(x, y, r) { let out = null; for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((y - r) / CELL); j <= Math.floor((y + r) / CELL); j++) { const L = grid.get(key(i, j)); if (L) for (const B of L) { if (Math.abs(B.x - x) > r + B.hu + B.hv || Math.abs(B.y - y) > r + B.hu + B.hv || (blocks.z !== null && (blocks.z > B.z1 + 0.9 || blocks.z < B.z0 - 0.5))) continue; if (!out) out = [B]; else if (!out.includes(B)) out.push(B); } } return out || NONE; } };

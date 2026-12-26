@@ -11,7 +11,7 @@ import { openMade, made, knownPlaces } from './engine/made.js';      // what is 
 import { createNear } from './engine/near.js';                      // which pictures lie before the eye
 import { library } from './engine/library.js';                     // the picture shelf
 import { createCarShell } from './engine/carshell.js';            // the car's shape as one thing, for shadow, corner shade and mask
-import { openBook, BOOK_THERE } from './engine/shaderbook.js';                // all the shaders, built side by side from the first moment
+import { openBook } from './engine/shaderbook.js';                // all the shaders, built side by side from the first moment
 import { steadyFarShadow } from './engine/shadows.js';            // the sun's far shadow map, every second frame
 import { breathe, due } from './engine/breath.js';                      // long work in pieces
 import { openModel, openBytes } from './engine/shapes.js';                    // the big models, squeezed
@@ -146,7 +146,7 @@ const adapter = makeAdapter(QP, { dpr: devicePixelRatio, w: innerWidth, h: inner
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
 const POST_ON = params.get('post') !== 'off' && !params.get('pass') && !QP.direct; if (QP.direct) installDirect();      // (Lite: straight to the screen, direct.js)
 const renderer = new THREE.WebGLRenderer({ antialias: !POST_ON, preserveDrawingBuffer: !!SHOT, powerPreference: 'high-performance' });      // (a laptop with two graphics chips: the stronger one, where the browser lets a page ask)
-openBook(renderer); if (params.get('bookway') === 'e') await BOOK_THERE();      // every shader of the game is asked for now, all together (engine/shaderbook.js)
+openBook(renderer);      // every shader of the game is asked for now, all together (engine/shaderbook.js)
 // the graphics chip the browser really uses, by name
 const CHIP = (() => { const gl = renderer.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'); return cleanChip(gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); })();
 // the screen's picture is always whole; the scene inside it is drawn at the adaptive share of it (post.js res)

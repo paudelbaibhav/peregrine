@@ -3,12 +3,18 @@
 // The page never needs the files: ?baked=off, a world without them, or an address option that changes the world, and all is worked out here, slower.
 import { openFile } from './files.js';
 import { readKnown } from './known.js';
+import { fold, unfold } from './graph.js';
 
 const REC = globalThis.PEREGRINE_BAKE || null; let core = null;
 export const recording = !!REC;
 export function made(name, make) {
   if (core && Object.hasOwn(core, name)) return core[name];
   const v = make(); if (REC) { if (v && typeof v.then === 'function') throw new Error(`${name}: made() is for answers that are there at once`); REC.core[name] = v; } return v;
+}
+// the same for a plan whose things point at each other, or at the roads and the points of the lap, which are made anew at every start (graph.js)
+export function madePlan(name, track, make) {
+  const roads = track.net ? track.net.roads : []; if (core && Object.hasOwn(core, name)) return unfold(core[name], (w) => { const [r, i] = w; const R = r < 0 ? track : roads[r]; return i < 0 ? R : R.points[i]; });
+  const v = make(); if (REC) { const known = new Map(); [track, ...roads].forEach((R, r) => { known.set(R, [r - 1, -1]); R.points.forEach((p, i) => known.set(p, [r - 1, i])); }); REC.core[name] = fold(v, known); } return v;
 }
 // which places hold a tree, a stone, a pebble (known.js)
 export const knownPlaces = () => (REC ? REC.known : core && core.known ? readKnown(core.known) : null);

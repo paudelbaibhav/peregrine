@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { NAYA, nayaPlan } from './naya.js';
 import { BASE } from './trackmesh.js';
 import { rng } from './galli.js';
+import { made } from './engine/made.js';
 
 export const NAYA_FAR = 330, BLOCK = 128;
 // what a wall is (aDim.x)
@@ -199,14 +200,22 @@ function signShape(list) { const pos = [], nrm = [], uv = [], idx = []; for (con
     else put([[s.x - w, s.y - h, s.z], [s.x + w, s.y - h, s.z], [s.x + w, s.y + h, s.z], [s.x - w, s.y + h, s.z]], [0, 0, 1]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere(); return g; }
 
+// a shape as its lists (`step`: how many numbers make one corner, for pack.js), and back
+const listsOf = (g) => { const a = {}; for (const [k, q] of Object.entries(g.attributes)) { q.array.step = q.itemSize; a[k] = { d: q.array, k: q.itemSize, n: q.normalized }; } g.index.array.step = 3; const B = g.boundingSphere; return { a, i: g.index.array, ball: [B.center.x, B.center.y, B.center.z, B.radius] }; };
+const shapeOf = (q) => { const g = new THREE.BufferGeometry(); for (const k of Object.keys(q.a)) g.setAttribute(k, new THREE.BufferAttribute(q.a[k].d, q.a[k].k, q.a[k].n)); g.setIndex(new THREE.BufferAttribute(q.i, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...q.ball.slice(0, 3)), q.ball[3]); return g; };
+
 // mat: the farms' material with the city's walls worked in (fillmesh.js cityMaterial). breathe: lets the browser take a breath between two blocks
 export async function buildNaya({ scene, track, mat, small = false, breathe = null }) {
   const plan = nayaPlan(track); if (!plan) return null; const blocks = new Map(), get = (x, y) => { const k = `${Math.floor(x / BLOCK)},${Math.floor(y / BLOCK)}`; if (!blocks.has(k)) blocks.set(k, { homes: [], walks: [], k }); return blocks.get(k); };
   for (const h of plan.homes) get(h.x, h.y).homes.push(h); for (const w of plan.walks) for (let i = w.a; i < w.b; i += 60) { const p = w.R.points[i]; get(p.x, p.y).walks.push({ ...w, a: i, b: Math.min(w.b, i + 60) }); }
   for (const p of [...plan.signals.map((q) => ({ R: q.R, i: q.i + (q.dir > 0 ? -5 : 5) })), ...plan.stops.map((q) => ({ R: q.R, i: q.i + 9 }))]) if (p.R.points[p.i] && !p.R.points[p.i].deck) get(p.R.points[p.i].x, p.R.points[p.i].y).walks.push({ ...p, zebra: 1 });
   const group = new THREE.Group(); group.name = 'naya'; const list = [], smat = new THREE.MeshStandardMaterial({ map: artwork(small ? 1024 : 2048), roughness: 0.55, metalness: 0 }); let tris = 0, farTris = 0; smat.name = 'naya-boards';
-  for (const B of blocks.values()) { const near = new Out(), far = new Out(), signs = []; for (const h of B.homes) { near.stand(h); DRAW[h.kind](near, h, false, signs); far.stand(h); DRAW[h.kind](far, h, true, []); } for (const w of B.walks) { if (w.zebra) { near.at = near.way = (x, y, z) => [x, y, z]; zebra(near, w.R, w.i); } else walk(near, track.net, w); }
-    const mesh = (g, m, name) => { const q = new THREE.Mesh(g, m); q.name = name; q.castShadow = q.receiveShadow = true; q.userData.solid = true; group.add(q); return q; }, e = { near: mesh(near.geometry(), mat, 'naya-near'), far: far.n ? mesh(far.geometry(), mat, 'naya-far') : null, signs: signs.length ? mesh(signShape(signs), smat, 'naya-signs') : null }; if (e.signs) e.signs.castShadow = false; if (e.far) e.show = shadowPair(e.near, e.far); tris += near.idx.length / 3; farTris += far.idx.length / 3; const S = e.near.geometry.boundingSphere; e.x = S.center.x; e.z = S.center.z; e.r = S.radius; list.push(e); if (breathe) await breathe(); }
+  // the shapes of the blocks, worked out ahead of time (engine/made.js): kept as their plain lists of numbers
+  const shapes = made('naya.shapes', () => [...blocks.values()].map((B) => { const near = new Out(), far = new Out(), signs = []; for (const h of B.homes) { near.stand(h); DRAW[h.kind](near, h, false, signs); far.stand(h); DRAW[h.kind](far, h, true, []); } for (const w of B.walks) { if (w.zebra) { near.at = near.way = (x, y, z) => [x, y, z]; zebra(near, w.R, w.i); } else walk(near, track.net, w); }
+    return { near: listsOf(near.geometry()), far: far.n ? listsOf(far.geometry()) : null, signs: signs.length ? listsOf(signShape(signs)) : null }; }));
+  for (const q of shapes) {
+    const mesh = (g, m, name) => { const q = new THREE.Mesh(shapeOf(g), m); q.name = name; q.castShadow = q.receiveShadow = true; q.userData.solid = true; group.add(q); return q; }, e = { near: mesh(q.near, mat, 'naya-near'), far: q.far ? mesh(q.far, mat, 'naya-far') : null, signs: q.signs ? mesh(q.signs, smat, 'naya-signs') : null };
+    if (e.signs) e.signs.castShadow = false; if (e.far) e.show = shadowPair(e.near, e.far); tris += q.near.i.length / 3; farTris += q.far ? q.far.i.length / 3 : 0; const S = e.near.geometry.boundingSphere; e.x = S.center.x; e.z = S.center.z; e.r = S.radius; list.push(e); if (breathe) await breathe(); }
   scene.add(group); console.log(`the new city: ${plan.homes.length} buildings in ${list.length} blocks, ${(tris / 1e3).toFixed(0)}k triangles near, ${(farTris / 1e3).toFixed(0)}k far`);
   const update = (camera) => { const c = camera.position; for (const e of list) { const d = Math.hypot(e.x - c.x, e.z - c.z) - BLOCK * 0.62, on = d < (small ? 240 : NAYA_FAR); if (e.signs) e.signs.visible = on; if (e.show) e.show(on); else e.near.visible = on; } };      // (the shadows that fall far off are those of the plain bodies: cull.js)
   return { plan, group, update, list };
