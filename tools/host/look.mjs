@@ -1,12 +1,13 @@
 // The packed game in the real Chrome, at an address that is not localhost, over https (.github/workflows/online-copy.yml runs it).
 //   CHROME=<file> KEY=key.pem CERT=cert.pem node tools/host/look.mjs <lite|low|medium|high|ultra> [look]
+// It needs a screen, a made-up one will do (xvfb-run): Chrome allows no full screen without one.
 // Without `look` nothing is drawn (a computer without a graphics card draws a hundred times slower): files, sound, full screen, controller, menus, map, another car, the replay, what is kept, a second start, an update.
 // With it: pictures of the road, the map and the garage into shots/. Nothing to install: it speaks to Chrome over its own debugging line.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { serve } from './standin.mjs';
 const [, , Q = 'lite', LOOK] = process.argv, HOST = 'peregrine.example', PORT = 8443, URL0 = `https://${HOST}:${PORT}/?q=${Q}&adapt=off`, T0 = Date.now(), say = (...a) => console.log(`${((Date.now() - T0) / 1000).toFixed(0)}s`, ...a), W = (ms) => new Promise((r) => setTimeout(r, ms)); let fails = 0;
 const check = (n, ok, d = '') => { if (!ok) fails++; say(`${ok ? 'PASS' : 'FAIL'}  ${Q}: ${n}${d !== '' ? ': ' + d : ''}`); };
 const site = await serve('dist', PORT, { key: fs.readFileSync(process.env.KEY), cert: fs.readFileSync(process.env.CERT) }), home = fs.mkdtempSync(path.join(os.tmpdir(), 'chr-'));
-const chrome = spawn(process.env.CHROME, ['--headless=new', '--no-sandbox', '--remote-debugging-port=9333', `--user-data-dir=${home}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage', '--no-first-run', '--no-proxy-server', '--ignore-certificate-errors', `--host-resolver-rules=MAP ${HOST} 127.0.0.1`, `--window-size=${LOOK ? '960,540' : '640,360'}`, 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(process.env.CHROME, ['--no-sandbox', '--mute-audio', '--window-position=0,0', '--remote-debugging-port=9333', `--user-data-dir=${home}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage', '--no-first-run', '--no-proxy-server', '--ignore-certificate-errors', `--host-resolver-rules=MAP ${HOST} 127.0.0.1`, `--window-size=${LOOK ? '960,540' : '640,360'}`, 'about:blank'], { stdio: 'ignore' });
 let tab = null; for (let i = 0; i < 100 && !tab; i++) { await W(200); try { tab = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page'); } catch { /* not up yet */ } }
 const ws = new WebSocket(tab.webSocketDebuggerUrl), wait = new Map(), bad = [], notes = []; let id = 0; await new Promise((r) => { ws.onopen = r; });
 ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); return m.error ? w.no(new Error(m.error.message)) : w.yes(m.result); }
