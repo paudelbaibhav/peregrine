@@ -13,6 +13,7 @@ The aim: one car and one loop today, a much bigger land tomorrow, for the same m
    are asked for by place (`engine/spots.js`).
 3. **The picture shelf** (`engine/library.js`, `engine/near.js`). Every surface picture at 1024, and 10 to 16 places at 2048 for those right before the eye. The size of the shelf is fixed, whatever the map. The models' own pictures are squeezed too (`engine/modelpics.js`).
 4. **Draw once.** The car is one shape for its shadow, depth and mask (`engine/carshell.js`), and the far shadow map is drawn every second frame (`engine/shadows.js`).
+   Since Dec 26 there is a fast start on top of all this: next section.
 5. **It grows.** `tools/measure/grow.mjs` sets this world ten times one after another and drives past at 300 km/h.
 
 ## Counted (Medium, 1424 x 695, no graphics card)
@@ -30,13 +31,37 @@ The aim: one car and one loop today, a much bigger land tomorrow, for the same m
 Physics: the same files, the same numbers. The list of everything in the scene, corner by corner, is the same as in `27e85c6` on Medium and Lite.
 **Not known:** frames a second on a real graphics card, and how it looks in a real browser. Only the test lap (Esc, Settings, Checks) shows that.
 
+## The fast start (Dec 26)
+
+The wish: "waiting for 2 min for just game load", every time, the first time worst, and the same again for another car or picture quality. What a start waited for, and what was done:
+
+| It waited for | Now |
+|---|---|
+| Shaders: about 120, a quarter of a second to four seconds each on Windows, one after another, with the other processor threads idle | **The shader book** (`engine/shaderbook.js`, `shaders/*.json`): the whole list goes to the browser in the first second, and it builds them side by side while the page goes on. A shader that is not in the book is built when asked for, as before |
+| 170 to 220 million triangles that nobody saw: everything was drawn once in full, to have it ready | One triangle of each thing, one copy of each set (`warmup.js` `little`). The graphics card gets the same shaders, pictures and shapes ready with it |
+| Another car: that same work for the whole world | Only the car (`onlyOnce`) |
+| Pictures squeezed anew when the browser had not kept them, and small copies never kept | Squeezed 3.5 times as fast, as machine code (`bcfast.js`, made by `tools/bake/bcfast.mjs` from `bcpack.c`; the same bytes), and every finished picture is kept |
+| The plans of the roadsides, the old town and the new city, worked out at every start | Made ahead (`madePlan`, `engine/graph.js`); the biggest answers lie in files of their own (`APART` in `engine/made.js`), so the first ones are there at once |
+| One file after another | Far land, car, driver, squares and models are sent for at once, the engine's own files from the list in the shader book (`engine/files.js` `openEarly`) |
+| Medium, High and Ultra: the page loaded again | The game goes on where it is (`takeLevel` in `main.js`; `resize` in clouds, shadows and reflections, `refit` in the picture shelf). Low and Lite show another world: there it still loads again |
+
+Esc, Settings, Checks, Copy the drive report: every step of the last start in seconds, the starts before it, and how long a car or quality change took (`engine/loadtimes.js`).
+
+**Three things found on the way, each worth knowing:**
+- `carlamps.js` and `worldlight.js` both add to the same piece of three.js, and chance decided at each start which came first: half of all shaders were other ones each time. `carlamps.js` now asks for `worldlight.js` first. Whoever adds to `THREE.ShaderChunk` when a file is read must fix its order in the same way.
+- The crash rehearsal at the start (`damageview.js`) broke parts off into the world, which was being drawn at that moment.
+- From the second start on, the far hills showed the picture of their shapes where that of their brightness in the sun belonged: both were kept under one name (`himalaya.js`).
+
+**Asking the graphics card anything makes the page stand still** until the browser's last shader is built (10 to 18 s here). `createShaderBook` asks for all it will need beforehand. New code asks nothing of `gl` while the game loads, and never `getProgramParameter`, `getError` or `readPixels`.
+
 ## After a change
 
 | Changed | Do |
 |---|---|
-| a world, its land, houses, edges, plants, or a file that builds them (`tools/bake/sources.mjs` lists them) | `node tools/bake/bake.mjs` (about two minutes), commit `baked/` |
+| a world, its land, houses, edges, plants, or a file that builds them (`tools/bake/sources.mjs` lists them) | `node tools/bake/bake.mjs` (about five minutes), commit `baked/` |
 | a model of the world, `far/hima.bin`, `water/river.bin` | `node tools/bake/shapes.mjs` as well |
 | a surface picture | `python3 tools/small/make_small.py` if it is new, so the 512 copy exists |
+| a paint, a light, a material, a new car's paint | `node tools/bake/shaders.mjs lite low full` (about a minute), commit `shaders/`. `node test/shaderbook.mjs` says whether the book still fits. An old one is never wrong, only slower |
 | anything | `node test/engine.mjs` says whether `baked/` still fits |
 
 Without `baked/`, or with `?baked=off`, the game works everything out itself: slower to start, the same world. A new world needs its name in the list in `bake.mjs`.
@@ -60,6 +85,8 @@ Commit `baked/` once, when a piece of work is finished: it is 60 MB, and every v
 
 ## Tools
 
+- `node tools/measure/fingerprint.mjs medium > a.txt` on two versions, then `diff`: every call to the graphics card at ten places and on a drive. No difference: the same picture, bit for bit. `GAME=` another copy of the game, `TO=ultra` changes the quality first.
+- `tools/measure/win/win.mjs`: first start, later start, car and quality change in a real browser; `.github/workflows/windows-load.yml` runs it on Windows, the old game beside the new one.
 - `node test/engine.mjs`: files, squares, shelf, near map, squeezed models, pacing.
 - `node tools/measure/grow.mjs medium 10`: the growth test.
 - `node tools/measure/swap.mjs sabre talwar medium`: after a change of car nothing of the old one is left, and the new one is what a fresh start gives.

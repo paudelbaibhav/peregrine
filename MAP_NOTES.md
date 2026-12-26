@@ -16,6 +16,9 @@ The wish: open the game and be in the world, like GTA; a big map; pick a time la
 - Road, routes, pins and names are drawn over it, sharp at every size. Names: `names` in the world's file.
 - Since the wide land (Dec 25, [WORLD_ROADS_NOTES](WORLD_ROADS_NOTES.md)) the picture holds all of it (2432 x 2176, 498 KB), and every road past the lap is drawn over it by its width, dashed in the tunnel, with its name (`names` in `net.js`).
 
+## The names (Dec 26, `ui/mapnames.js`)
+The wish: "the name on maps are too big ... the name should be visible when we zoom on map like real google map". Small letters (11 to 13 points) that stay the same size at every zoom; far out only the big places and the highways, the smaller roads and rivers as you come closer, a road's name along the road. No name lies on another, on a pin or on the arrow: the more important one stays. When a kind of road or place comes in, and how big: `NAMES` in that file; a place's own number stands beside it in the world's file.
+
 ## Something new on it
 A place is `{ id, kind, title, x, y, line?, end? }`; a time lap's come from `runPlaces`. A new sort of thing: a line in `KINDS` and in `TABS`, its places in `mapLists` in `main.js`, its rows in `pages.map`.
 
