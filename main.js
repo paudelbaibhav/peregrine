@@ -1448,7 +1448,7 @@ function driveStep(input) {
   fxHit = Math.max(fxHit, trackState.hitWall || 0); fxSolid = Math.max(fxSolid, trackState.hitSolid || 0);
 }
 function oneFrame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.1, (now - last) / 1000), late = inRoom() ? Math.max(0, Math.min(0.4, (now - last) / 1000) - dt) : 0;      // (late: in a room a picture that took long is caught up with, or your car would fall back behind where the others see it)
   if (!VIEW) countFrame(now, now - last);
   if (bench) bench.frameStart(now - last);
   last = now;
@@ -1483,7 +1483,7 @@ function oneFrame(now) {
   if (washFor > 0 && (washFor -= dt) <= 0) carSwitch('washer', false);
   for (const [b, code] of Object.entries(PAD_HELD)) { const on = menu.driving && padNow.on && padNow.down[b]; if (on !== !!padHeld[b]) { padHeld[b] = on; key(on ? 'keydown' : 'keyup', code); } }
   keepSettings();
-  acc += dt; if (mates) matesFrame(now, dt);
+  acc += dt + late; if (mates) matesFrame(now, dt);
   if (pressedOnce.reset) { pressedOnce.reset = false; if (!heldNow()) resetHere(); }
   if (track.net && landGuard(dt)) resetHere();
   let input = readInput();

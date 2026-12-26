@@ -45,6 +45,8 @@ Another computer in the same house can join too: it opens `http://<this computer
 
 **The server only passes on.** It knows no cars and keeps nothing. Everything that arrives is a stranger's word: read by its length, and what no car could do is thrown away.
 
+**A picture that takes long is caught up with** (0.4 s at most) in a room. Alone the game slows down for a moment instead, as it always did.
+
 **Two windows on one computer** share one graphics card. While another window of the game is open the game does not learn from slow frames (`guard.js`), or it would start lower the next day.
 
 ## The rooms online (not done; his own yes first)
@@ -54,5 +56,5 @@ A small project of its own beside the game's on Cloudflare: `tools/rooms/room.js
 ## Checks
 
 - `node test/friends.mjs`: two to eight games in one process on made-up lines, and serve.py's own room.
-- `node tools/friends/two.mjs`: two windows in one real browser, in real time, joined through the menu as a player does it.
+- `node tools/friends/two.mjs`: two windows in one real browser, in real time, joined through the menu as a player does it. On a Windows computer without a graphics chip, nothing drawn (`.github/workflows/two-windows.yml`): half of the time 2 to 5 cm off at over 100 km/h; each window makes about half of the pictures a second that one alone makes.
 - The Cloudflare room in Cloudflare's own runtime: `npx wrangler dev` in `tools/rooms`, then `ROOM_AT=localhost:8787 node test/friends.mjs serve`.
