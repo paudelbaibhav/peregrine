@@ -20,7 +20,7 @@
   const words = (t) => { const el = document.getElementById('loadtext'); if (el) el.textContent = t; };
   const show = (el, what) => {
     leaving = false; el.dataset.failed = '1'; keep({ sw: kept().sw });
-    el.innerHTML = '<div class="failed"><b>The game could not finish loading.</b><br>Reload the page. If it comes again, ' + (/^(localhost|[\d.]+|\[.*\])$/.test(location.hostname) ? 'stop the server (Ctrl+C), start it with <b>python serve.py</b> in the game\'s folder and open the address it shows.' : 'check your internet connection and try again in a few minutes.') + '<br><small></small></div>';
+    el.innerHTML = '<div class="failed"><b>The game could not finish loading.</b><br>Reload the page. If it comes again, ' + (/\.[a-z]+$/i.test(location.hostname || '') ? 'check your internet connection and try again in a few minutes.' : 'stop the server (Ctrl+C), start it with <b>python serve.py</b> in the game\'s folder and open the address it shows.') + '<br><small></small></div>';
     el.querySelector('small').textContent = what;
   };
   const say = (e) => {
