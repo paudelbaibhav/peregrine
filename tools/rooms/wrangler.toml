@@ -1,0 +1,12 @@
+# The rooms on Cloudflare (tools/rooms/room.js): a project of its own beside the game's. GAME: the game's address, once it has one
+name = "peregrine-rooms"
+main = "room.js"
+compatibility_date = "2026-04-07"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

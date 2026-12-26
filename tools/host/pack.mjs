@@ -4,7 +4,7 @@
 // It stops with an error, and nothing goes online, if a file the game names is missing or a file is too big for the host.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), OUT = path.resolve(process.argv[2] || path.join(ROOT, 'dist')), HERE = path.dirname(fileURLToPath(import.meta.url));
-const FOLDERS = ['baked', 'cars', 'driver', 'edges', 'engine', 'far', 'fill', 'houses', 'missions', 'road', 'shaders', 'small', 'sound', 'tea', 'terrain', 'ui', 'vegetation', 'vendor', 'water', 'worlds'];
+const FOLDERS = ['baked', 'cars', 'driver', 'edges', 'engine', 'far', 'fill', 'friends', 'houses', 'missions', 'road', 'shaders', 'small', 'sound', 'tea', 'terrain', 'ui', 'vegetation', 'vendor', 'water', 'worlds'];
 const KINDS = /\.(js|json|css|webp|png|glb|bin|f32|wav)$|(^|\/)LICENSE$/;
 const NOT = [/^car_v3\.glb$/, /^sabre_wrs_v1\.glb$/, /^cars\/mx5_/, /^worlds\/meadow\//, /^vegetation\/.*_compare\.png$/, /^vendor\/three\/addons\/(environments|objects)\//, /^package\.json$/];
 const MOST = 20000, BIGGEST = 25 * 1024 * 1024;      // the host's own limits, free plan (Dec 2026)

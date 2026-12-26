@@ -6,10 +6,12 @@
 // The file, deflated: 'PGTC', sizes (3), then a wheel's middles (4 x 3 float), half length, half width, height (float), then for each size: points, triangles (u32), the points (16 bytes: x y z int16 in 0.2 mm,
 // ao u8, kind u8, normal int8 x 3, wheel u8, colour u8 x 3 (a plate: its u and v), spare) and the triangles (u16 x 3).
 import fs from 'node:fs'; import zlib from 'node:zlib'; import { spawnSync } from 'node:child_process';
-const [src, out] = process.argv.slice(2); if (!out) { console.log('make_cars.mjs model.glb out.bin'); process.exit(1); }
+const [src, out, whose = ''] = process.argv.slice(2);      // (whose: `friend`: another player's car keeps its wing, which the plain cars of the traffic go without: tools/friends/all.sh)
+if (!out) { console.log('make_cars.mjs model.glb out.bin [friend]'); process.exit(1); }
 export const KIND = { paint: 0, glass: 1, matte: 2, gloss: 3, metal: 4, rubber: 5, head: 6, tail: 7, brake: 8, left: 9, right: 10, plate: 11 };
-const SIZES = [[21000, 1500], [5200, 420], [900, 90]], TAGS = ['FL', 'FR', 'RL', 'RR'];      // triangles of the body and of a wheel
-const OFF = /^(Cabin|Steer|Horn|Stalk|Meter|Needle|Screen|Pedal|Handbrake|Seat|Button|Lamp_|Gear|Belt|Driver|Roof_Lamp|Window_|Shade)|Badge|Winglet|MirrorGlass_C|Spoiler|Mats|Repeater|Wiper|_Disc|Caliper|DiscHat|FloorPan|Stripe|Decal|Number/i, SHOW = /^Sabre_/;
+const SIZES = [[whose === 'friend' ? 24000 : 21000, 1500], [5200, 420], [900, 90]], TAGS = ['FL', 'FR', 'RL', 'RR'];      // triangles of the body and of a wheel
+const OFF = whose === 'friend' ? /^(Cabin|Steer|Horn|Stalk|Meter|Needle|Screen|Pedal|Handbrake|Seat|Button|Lamp_|Gear|Belt|Driver|Roof_Lamp|Window_|Shade)|Badge|MirrorGlass_C|Mats|Repeater|Wiper|_Disc|Caliper|DiscHat|FloorPan/i
+  : /^(Cabin|Steer|Horn|Stalk|Meter|Needle|Screen|Pedal|Handbrake|Seat|Button|Lamp_|Gear|Belt|Driver|Roof_Lamp|Window_|Shade)|Badge|Winglet|MirrorGlass_C|Spoiler|Mats|Repeater|Wiper|_Disc|Caliper|DiscHat|FloorPan|Stripe|Decal|Number/i, SHOW = /^Sabre_/;
 const MAT = { Paint: 'paint', Stripe: 'paint', Glass: 'glass', BlackPlastic: 'matte', SuedeDark: 'matte', Carbon: 'gloss', GlossBlack: 'gloss', LensClear: null, LensRed: 'tail', Kit: 'kit', HeadBeam: 'head', FogBeam: 'head', DRL: 'head', TailLight: 'tail', BrakeLight: 'brake', Reflector: 'tail', ReverseLight: 'head', Indicator_L: 'left', Indicator_R: 'right', Rim: 'metal', Disc: 'metal', Tyre: 'rubber', Mirror_L: 'gloss', Mirror_R: 'gloss', Mirror_C: 'gloss', Plate: 'plate' };
 const srgb = (c) => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055));
 const file = fs.readFileSync(src), jl = file.readUInt32LE(12), J = JSON.parse(file.subarray(20, 20 + jl)), bin = file.subarray(28 + jl);

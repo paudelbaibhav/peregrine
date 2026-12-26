@@ -17,6 +17,7 @@ export const placeOf = (track, state, car) => ({ s: Math.round(state.loc.s), ...
 // ... and back there. fresh: another car: up at the house it waits in the yard where the game opens, never half in a wall because it is longer
 export function putBack(track, car, place, start, fresh = false) {
   const a = place.at; if (track.home && a && [a.x, a.y, a.yaw].every(Number.isFinite) && track.home.holds(a.x, a.y)) return fresh ? atHome(track, car) : standAt(track, car, a);
+  const b = place.spot; if (b && [b.x, b.y, b.yaw].every(Number.isFinite)) return standAt(track, car, b);      // (driving together: the very spot, main.js)
   return placeOnGrid(track, car, start - place.s);
 }
 

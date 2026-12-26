@@ -661,3 +661,11 @@ model that is really in the game, triangle by triangle, for every car in the lis
 621. **Each car keeps its own**, also when only looked at; a colour that is gone, broken or can't be kept never stops the game
 622. **White and grey stay without a tint** at every angle; the first colours look as before
 623. **The page**: the arrows go through every colour once, the bars stop at their ends and begin with what is on the car, the mouse pulls and picks only there
+
+## Driving together (Dec 26, friends.js, test/friends.mjs)
+624. **What goes over the line comes back the same**, and 40,000 broken or made-up messages neither stop the game nor put in what no car could do
+625. **Another player's car is where it is on their own screen**: within centimetres from one city to Europe, real physics and easy driving
+626. **Two cars that touch are felt by both**, about equally hard, on good lines and bad ones; a few seconds later both see the same
+627. **Soft when it has to be**: after R, in the menu, on a dead line, on arrival inside another car; hard again once they are clear
+628. **One clock for all**; a line that breaks is said, and taken up again by itself
+629. **Eight players and no more**, eight names; nobody comes in from another page; one who floods the room is held back

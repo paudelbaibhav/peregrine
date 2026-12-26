@@ -6,6 +6,7 @@ canvas { display: block; }
 #dash { position: fixed; right: 18px; bottom: 14px; width: 196px; height: 196px; pointer-events: none; }
 #minimap { position: fixed; right: 14px; top: 14px; width: 190px; height: 190px; pointer-events: none; filter: drop-shadow(0 2px 6px #0007); }
 #toast { display: none; position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%); padding: 7px 14px; border-radius: 5px; background: rgba(14,16,19,.55); font-size: 16px; font-weight: 500; pointer-events: none; }
+#names { position: fixed; inset: 0; overflow: hidden; pointer-events: none; } #names div { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 15px; font-weight: 600; text-shadow: 0 1px 2px #000c, 0 0 8px #0009; will-change: transform; } #names span { margin-left: 7px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.85); font-variant-numeric: tabular-nums; } #names span:empty { display: none; }
 #details { display: none; position: fixed; left: 18px; bottom: 16px; font-size: 13px; line-height: 1.55; white-space: pre-line; color: var(--soft); text-shadow: 0 1px 3px #000a; font-variant-numeric: tabular-nums; pointer-events: none; }
 
 /* loading and start */

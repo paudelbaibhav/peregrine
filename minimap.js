@@ -80,7 +80,7 @@ export function createMiniMap(track, startAt) {
   try { on = localStorage.getItem('peregrine.minimap') !== 'off'; } catch { /* storage blocked */ }
   canvas.style.display = on ? '' : 'none';
 
-  // more: { ghost: { x, y } the best lap's car, finish: metres round the lap of a short run's end, spots: [{ x, y, goal }] the missions' gold boxes (goal: the one to drive to, held at the rim while it is further off) } or nothing
+  // more: { ghost: { x, y } the best lap's car, finish: metres round the lap of a short run's end, spots: [{ x, y, goal }] the missions' gold boxes (goal: the one to drive to, held at the rim while it is further off), people: the other players } or nothing
   function draw(car, s, dt, more = null) {
     if (!on) return;
     range += (viewRange(car.vx) - range) * Math.min(1, dt * MAP.zoomRate);
@@ -118,6 +118,9 @@ export function createMiniMap(track, startAt) {
     for (const q of (more && more.spots) || []) {      // gold squares; the goal bigger, and never off the map
       const m = toMap(q.x, q.y, cx, cy, yaw, R, range), d = Math.hypot(m.x, m.y), most = R - 13, f = q.goal && d > most ? most / d : 1, h = q.goal ? 6.5 : 4.5;
       ctx.fillStyle = '#ffc04d'; ctx.strokeStyle = '#17130a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.rect(R + m.x * f - h, R + m.y * f - h, 2 * h, 2 * h); ctx.fill(); ctx.stroke();
+    }
+    for (const q of (more && more.people) || []) {      // the other players (friends.js): a dot in their car's paint, held at the rim while they are further off
+      if (q.z == null) continue; const m = toMap(q.x, q.y, cx, cy, yaw, R, range), d = Math.hypot(m.x, m.y), most = R - 11, f = d > most ? most / d : 1; ctx.beginPath(); ctx.arc(R + m.x * f, R + m.y * f, f < 1 ? 5 : 6, 0, Math.PI * 2); ctx.fillStyle = q.hex || '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.beginPath(); ctx.arc(R + m.x * f, R + m.y * f, f < 1 ? 6.5 : 7.5, 0, Math.PI * 2); ctx.lineWidth = 1; ctx.strokeStyle = '#0b1a2a'; ctx.stroke();
     }
     // the car: an arrow pointing up, a little below the centre
     const ay = R + MAP.carDown * R;

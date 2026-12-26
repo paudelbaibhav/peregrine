@@ -1,6 +1,7 @@
 // The traffic as it is drawn (Dec 25): light copies of our own cars (cars/<id>_traffic.bin, tools/traffic/make_cars.mjs) in three sizes, each model and size one instanced draw, all with one material: every
 // point carries what it is (paint, glass, trim, a lamp, the plate) and how much sky it sees, so there is not a picture among them but the plates. Where they are and what they do is traffic.js.
 // Two small sizes throw the shadows. The files are fetched after the game is on the road, or when the first mission with traffic starts.
+// The other players' cars (friends.js) are drawn by a second one of these: its models are places in the room ('p0' to 'p6'), each with whatever car sits in it (load), in any paint, with the driver's name on its plate, and they may lie on their side.
 import * as THREE from 'three';
 import { inflateBrowser } from './pngread.js';
 import { Copies, shadowCopies } from './cull.js';
@@ -26,8 +27,9 @@ const NONE = { P: new Float32Array(9), N: new Int8Array(12), A: new Uint8Array(1
 // the plates: private cars there wear red ones, white letters, the zone and the lot over the number. Made-up ones
 function plates() {
   const W = 256, H = 64, c = document.createElement('canvas'); c.width = 2 * W; c.height = PLATES / 2 * H; const g = c.getContext('2d'), dev = (n) => String(n).replace(/\d/g, (d) => '०१२३४५६७८९'[d]), kinds = ['च', 'प', 'च', 'ज', 'च', 'प', 'ज', 'च'];
-  for (let k = 0; k < PLATES; k++) { const x = (k % 2) * W, y = Math.floor(k / 2) * H, d = 1; g.fillStyle = '#a3131a'; g.fillRect(x, y, W, H); g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 2; g.strokeRect(x + 5, y + 5, W - 10, H - 10); g.fillStyle = '#f2efe8'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 34px "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Mangal", system-ui, sans-serif'; g.fillText(`बा ${dev(31 + 7 * k)} ${kinds[k]} ${dev(1207 + 1093 * k)}`, x + W / 2, y + H / 2 + d, W - 24); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const plate = (k, words, size = 34) => { const x = (k % 2) * W, y = Math.floor(k / 2) * H, d = 1; g.fillStyle = '#a3131a'; g.fillRect(x, y, W, H); g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 2; g.strokeRect(x + 5, y + 5, W - 10, H - 10); g.fillStyle = '#f2efe8'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 ' + size + 'px "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Mangal", system-ui, sans-serif'; g.fillText(words, x + W / 2, y + H / 2 + d, W - 24); };
+  for (let k = 0; k < PLATES; k++) plate(k, `बा ${dev(31 + 7 * k)} ${kinds[k]} ${dev(1207 + 1093 * k)}`);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData.plate = (k, words) => { plate(k, words, 40); t.needsUpdate = true; }; return t;
 }
 const VERT = `
 attribute vec4 tcWhat, tcCol, tcPaint, tcMove; flat varying vec4 vTcA; varying vec4 vTcC; flat varying vec4 vTcP; flat varying float vTcPlate; uniform vec3 tcMids[ 32 ]; varying vec3 vTcAt;
@@ -67,9 +69,10 @@ vec3 tcLin( vec3 c ) { return mix( c / 12.92, pow( ( c + 0.055 ) / 1.055, vec3( 
   };
   m.customProgramCacheKey = () => 'peregrine-traffic-1'; return m;
 }
-export function createTrafficCars({ scene, camera, base, models, post = null, dir = './cars/' }) {
-  const U = { tcMids: { value: Array.from({ length: 32 }, () => new THREE.Vector3()) }, tcPlates: { value: plates() }, tcGlow: { value: new THREE.Vector4() }, tcMore: { value: new THREE.Vector2(1, 0) } }, mat = paintwork(U), stub = shapeOf(NONE), root = new THREE.Group(); root.name = 'traffic'; scene.add(root);
-  const M = new THREE.Matrix4(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), Z = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3(), n = DRAWN.most, inst = (k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; };
+// name: of what hangs in the scene; most: how many of one model are drawn at once
+export function createTrafficCars({ scene, camera, base, models, post = null, dir = './cars/', name = 'traffic', most = DRAWN.most }) {
+  const U = { tcMids: { value: Array.from({ length: 32 }, () => new THREE.Vector3()) }, tcPlates: { value: plates() }, tcGlow: { value: new THREE.Vector4() }, tcMore: { value: new THREE.Vector2(1, 0) } }, mat = paintwork(U), stub = shapeOf(NONE), root = new THREE.Group(); root.name = name; scene.add(root);
+  const M = new THREE.Matrix4(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), Z = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3(), n = most, inst = (k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; };
   const paint = COLOURS.map(([c]) => new THREE.Color(c)), byHex = new Map(COLOURS.map(([c], i) => [c, paint[i]])), kinds = {}; let time = 0;
   // the patch of dark under each, where the sky doesn't reach (as carlook.js does it for your car): one picture for all of them, stretched to their size
   const under = (() => { const W = 32, H = 64, d = new Uint8Array(4 * W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = Math.abs((j + 0.5) / H * 2 - 1) * 1.16, z = Math.abs((i + 0.5) / W * 2 - 1) * 1.3, bx = Math.max(0, x - 0.8), bz = Math.max(0, z - 0.72), v = 255 * (1 - 0.72 * Math.exp(-((bx / 0.16) ** 2) - ((bz / 0.2) ** 2))); d.set([v, v, v, 255], 4 * (j * W + i)); } const t = new THREE.DataTexture(d, W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -80,17 +83,18 @@ export function createTrafficCars({ scene, camera, base, models, post = null, di
     for (let s = 0; s < (post ? 5 : 3); s++) { const g = shapeOf(NONE), a = { tcPaint: inst(4), tcMove: inst(4) }; for (const q in a) g.setAttribute(q, a[q]); const m = new THREE.InstancedMesh(g, mat, n); m.name = `traffic-${id}-${s}`; m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(m); if (s > 2) post.attachGhost(m); K.meshes.push({ m, a }); }
     K.shades = shadowCopies(K.copies, [[shadeOf(NONE), mat]], { far: [[shadeOf(NONE), mat]], scene, camera, name: 'traffic-shadow', second: 0 });
   });
-  async function load(id) {
-    const K = kinds[id]; if (!K || K.ready) return true; if (K.coming) return K.coming;
+  // file: another one than its own, which may change while the game runs (what sits in a place of the room)
+  async function load(id, file = `${id}_traffic`) {
+    const K = kinds[id]; if (!K || (K.ready && K.file === file)) return true; if (K.coming && K.file === file) return K.coming; K.file = file;
     return K.coming = (async () => { try {
-      const r = await fetch(`${dir}${id}_traffic.bin`); if (!r.ok) throw new Error(r.status); const T = readTraffic(await inflateBrowser(new Uint8Array(await r.arrayBuffer()))); await breathe();
+      const r = await fetch(`${dir}${file}.bin`); if (!r.ok) throw new Error(r.status); const T = readTraffic(await inflateBrowser(new Uint8Array(await r.arrayBuffer()))); await breathe(); if (K.file !== file) return false;
       T.mids.forEach((v, i) => U.tcMids.value[4 * K.k + i].set(...v)); K.half = T.half;
-      for (let s = 0; s < K.meshes.length; s++) { const g = shapeOf(T.sizes[s % 3]), { m, a } = K.meshes[s]; for (const q in a) g.setAttribute(q, a[q]); m.geometry.dispose(); m.geometry = g; await breathe(); }
+      for (let s = 0; s < K.meshes.length; s++) { if (K.file !== file) return false; const g = shapeOf(T.sizes[s % 3]), { m, a } = K.meshes[s]; for (const q in a) g.setAttribute(q, a[q]); m.geometry.dispose(); m.geometry = g; await breathe(); }
       K.shades.forEach((m, i) => { m.geometry.dispose(); m.geometry = shadeOf(T.sizes[i ? 2 : 1]); }); K.ready = true; return true;
-    } catch (e) { console.warn('no traffic car', id, e); K.coming = null; return false; } })();
+    } catch (e) { console.warn('no traffic car', id, e); if (K.file === file) K.coming = null; return false; } })();
   }
   const S = {
-    root, kinds, load, get here() { return models.filter((id) => kinds[id].ready); },
+    root, kinds, load, plate: (k, words) => U.tcPlates.value.userData.plate(k, words), get here() { return models.filter((id) => kinds[id].ready); },
     async loadAll(not = null) { for (const id of models) if (id !== not) { await load(id); await breathe(); } },
     // T: the traffic (traffic.js); back: seconds between its last step and this picture; dark: 0 by day, 1 in the dark
     update(T, dt, { back = 0, dark = 0, me = null } = {}) {
@@ -100,7 +104,9 @@ export function createTrafficCars({ scene, camera, base, models, post = null, di
         const co = Math.cos(c.yaw), si = Math.sin(c.yaw), x = c.x - (c.vx * co - c.vy * si) * back, y = c.y - (c.vx * si + c.vy * co) * back; up.set(c.up[0], 1, -c.up[1]).normalize(); fwd.set(co, 0, -si); fwd.addScaledVector(up, -fwd.dot(up)).normalize(); side.crossVectors(fwd, up);
         M.makeBasis(fwd, up, side); M.setPosition(x, c.z - base, -y); const e = K.half; if (under.count < n) { const A = under.instanceMatrix.array, o = 16 * under.count++, m = M.elements; for (let k = 0; k < 16; k++) A[o + k] = m[k] * (k < 4 ? e[0] * 1.16 : k < 8 ? 1 : k < 12 ? e[1] * 1.3 : 1); A[o + 13] += 0.02; }
         if (Math.abs(c.pitch) > 1e-4) { fwd.addScaledVector(up, c.pitch).normalize(); up.crossVectors(side, fwd); M.makeBasis(fwd, up, side); M.setPosition(x, c.z - base, -y); }
-        const dx = x - eye.x, dz = -y - eye.z, dy = c.z - base - eye.y, d = Math.hypot(dx, dy, dz), behind = dx * look.x + dy * look.y + dz * look.z < -4, size = d < DRAWN.near && !behind ? 0 : d < DRAWN.middle && !(behind && d > DRAWN.near) ? 1 : 2, along = post && me && size < 2 && me.v > 4 && c.v > 0.35 * me.v && Math.cos(c.yaw - me.yaw) > 0.7, { m, a } = K.meshes[along ? size + 3 : size], i = m.count++, lamps = (c.brake ? 1 : 0) + (blink && (c.blink === 1 || c.blink === 2) ? 2 : 0) + (blink && (c.blink === -1 || c.blink === 2) ? 4 : 0) + (c.road === 'parked' ? 8 : 0), p = byHex.get(c.colour) || paint[0];
+        const over = (c.lean || 0) + (c.roll || 0);      // (a player's car leans out of a turn, and may lie on its side or its roof: it turns about its middle of gravity, as main.js places yours)
+        if (over || c.lift) { const Cr = Math.cos(over), Sr = Math.sin(over), cr = Math.cos(c.roll || 0), sr = Math.sin(c.roll || 0), h = c.high || 0, u = h * (1 - cr) + (c.lift || 0), w = -h * sr; M.set(fwd.x, up.x * Cr + side.x * Sr, side.x * Cr - up.x * Sr, x + up.x * u + side.x * w, fwd.y, up.y * Cr + side.y * Sr, side.y * Cr - up.y * Sr, c.z - base + up.y * u + side.y * w, fwd.z, up.z * Cr + side.z * Sr, side.z * Cr - up.z * Sr, -y + up.z * u + side.z * w, 0, 0, 0, 1); }
+        const dx = x - eye.x, dz = -y - eye.z, dy = c.z - base - eye.y, d = Math.hypot(dx, dy, dz), behind = dx * look.x + dy * look.y + dz * look.z < -4, size = d < DRAWN.near && !behind ? 0 : d < DRAWN.middle && !(behind && d > DRAWN.near) ? 1 : 2, along = post && me && size < 2 && me.v > 4 && c.v > 0.35 * me.v && Math.cos(c.yaw - me.yaw) > 0.7, { m, a } = K.meshes[along ? size + 3 : size], i = m.count++, lamps = (c.brake ? 1 : 0) + (blink && (c.blink === 1 || c.blink === 2) ? 2 : 0) + (blink && (c.blink === -1 || c.blink === 2) ? 4 : 0) + (c.road === 'parked' ? 8 : 0), p = c.paint || byHex.get(c.colour) || paint[0];
         M.toArray(m.instanceMatrix.array, 16 * i); a.tcPaint.array.set([p.r, p.g, p.b, c.flake], 4 * i); a.tcMove.array.set([-(c.spin % (2 * Math.PI)), c.steer, K.k + 8 * c.plate, lamps + (c.show > 0.98 ? 0 : Math.max(0.02, c.show))], 4 * i); K.copies.add(M);
       }
       if (any || S.was) { for (const id in kinds) { const K = kinds[id]; K.copies.changed(); for (const { m, a } of K.meshes) if (m.count) { m.instanceMatrix.needsUpdate = a.tcPaint.needsUpdate = a.tcMove.needsUpdate = true; } } under.instanceMatrix.needsUpdate = true; } S.was = any;
