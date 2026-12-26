@@ -1,6 +1,7 @@
 // How long the game takes to open, to change car and to change picture quality, in a real browser.        node win.mjs <plan> [port]
 //   plan, comma separated:  fresh:<level>[:<more for the address>]   a browser that has never seen the game
 //                           start:<level>[:...]   opened again in the same browser        car:<id>   another car, from the garage        quality:<name>   Settings, Picture quality
+//                           shot:<name>   the game's own picture as it stands, to shots/<name>.png
 //                           report:   what the player's drive report says
 //   env: CHROME (the browser's file; else the one of @sparticuz/chromium), ANGLE, ND=1 (everything but the drawing itself: a computer without a graphics card draws a hundred times slower), WEB (where puppeteer-core lies)
 import fs from 'node:fs'; import { createRequire } from 'node:module'; import os from 'node:os'; import path from 'node:path';
@@ -8,9 +9,10 @@ const need = createRequire((process.env.WEB || process.cwd()) + '/x.js'), m0 = a
 const [, , PLAN, PORT = '8123'] = process.argv, HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), inj = fs.readFileSync(HERE + '/inject.js', 'utf8'), T0 = Date.now(), log = (...a) => console.log(`@@${((Date.now() - T0) / 1000).toFixed(0)}`, ...a), sec = (t) => (t / 1000).toFixed(1);
 const exe = process.env.CHROME || await (async () => { const c = await import(need.resolve('@sparticuz/chromium')); return (c.default.default || c.default).executablePath(); })(), T = +(process.env.T || 900000), W = (ms) => new Promise((r) => setTimeout(r, ms));
 const args = ['--no-sandbox', `--use-angle=${process.env.ANGLE || 'swiftshader'}`, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', '--disable-dev-shm-usage', ...(process.env.ANGLE ? [] : ['--use-gl=angle'])]; let b = null, p = null;
-async function fresh() { if (b) await b.close(); p = null; b = await pup.launch({ executablePath: exe, headless: process.env.CHROME ? true : 'shell', userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'chr-')), args, defaultViewport: { width: 640, height: 360 }, protocolTimeout: 1500000 }); }
+async function fresh() { if (b) await b.close(); p = null; b = await pup.launch({ executablePath: exe, headless: process.env.CHROME ? true : 'shell', userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'chr-')), args, defaultViewport: { width: +(process.env.VW || 640), height: +(process.env.VH || 360) }, protocolTimeout: 1500000 }); }
 async function start(name, level, more = '') {
   if (p) await p.close(); p = await b.newPage(); p.on('pageerror', (e) => log('PAGEERROR', String(e).slice(0, 300))); p.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || /warming|could not/.test(t)) log('CONSOLE', t.slice(0, 300)); });
+  await p.evaluateOnNewDocument(() => { const r = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => r((t) => { f(t); if (!window.__want || --window.__want) return; const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0], o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); window.__got = o.toDataURL('image/png'); }); });
   await p.evaluateOnNewDocument(`window.__nodraw=${+(process.env.ND || 0)};` + inj); await p.goto(`http://localhost:${PORT}/?q=${level}&adapt=off${more}`, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => window.__m && window.__m.done, { timeout: T, polling: 200 }).catch(() => log('TIMEOUT', name)); await say(name);
 }
@@ -37,6 +39,9 @@ for (const [i, s] of PLAN.split(',').entries()) {
     await zero(); const open = () => p.evaluate(() => !!document.getElementById('menu').className).catch(() => false); let t = Date.now(); for (let k = 0; k < 6 && (await open()); k++) { t = Date.now(); await p.keyboard.press('Escape').catch(() => {}); await W(120); }
     let gone = false; for (let k = 0; k < 15 && !gone; k++) { gone = (await origin()) !== o; if (!gone && is !== 'Low' && is !== 'Lite') break; if (!gone) await W(200); }
     if (gone) { await p.waitForFunction(() => window.__m && window.__m.done, { timeout: T, polling: 200 }); await say('quality ' + v + ', the page loaded again'); } else { await p.evaluate(() => new Promise((r) => { let n = 0; const f = () => (++n > 5 ? r() : requestAnimationFrame(f)); f(); })); log(`== quality ${v} in place after ${((Date.now() - t) / 1000).toFixed(1)} s`, await read()); }
+  } else if (kind === 'shot') {      // (taken in the frame itself: the browser clears it afterwards)
+    await p.evaluate(() => { window.__got = null; window.__want = 8; }); await p.waitForFunction(() => window.__got, { timeout: T, polling: 200 });
+    fs.mkdirSync('shots', { recursive: true }); fs.writeFileSync(`shots/${v}.png`, Buffer.from((await p.evaluate(() => window.__got)).split(',')[1], 'base64')); log('picture', v);
   } else if (kind === 'report') for (const line of (await p.evaluate(() => window.__recorder.text())).split('\n')) log('  ' + line);
 }
 await b.close();

@@ -45,6 +45,18 @@ The wish: "waiting for 2 min for just game load", every time, the first time wor
 | One file after another | Far land, car, driver, squares and models are sent for at once, the engine's own files from the list in the shader book (`engine/files.js` `openEarly`) |
 | Medium, High and Ultra: the page loaded again | The game goes on where it is (`takeLevel` in `main.js`; `resize` in clouds, shadows and reflections, `refit` in the picture shelf). Low and Lite show another world: there it still loads again |
 
+Measured on GitHub's Windows computer (4 threads, no graphics card), old and new game one after the other. The first four rows leave the drawing itself out:
+
+| | Before | Now |
+|---|---|---|
+| First start, Medium | 57.6 s | 36.9 s |
+| Every later start, Medium | 18.9 s | 10.0 s |
+| First and later start, Low | 50.4 and 13.8 s | 33.3 and 9 s |
+| Another car; Medium, High and Ultra | the whole world drawn again; a new start | 1.5 s; 1 to 2 s |
+| Low, drawn by the processor: first, later, another car | 76.3, 65.1, 32 to 35 s | 56.0, 40.7, 11 s |
+
+**Not known:** the times on a laptop with a graphics chip. The report of a drive says them:
+
 Esc, Settings, Checks, Copy the drive report: every step of the last start in seconds, the starts before it, and how long a car or quality change took (`engine/loadtimes.js`).
 
 **Three things found on the way, each worth knowing:**

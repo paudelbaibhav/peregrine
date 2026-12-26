@@ -8,7 +8,7 @@ export function keepStart(canvas, what, gl, blit = () => {}) {
   try {
     const of = `${what} ${canvas.width}x${canvas.height} ${Math.floor(Date.now() / 6048e5)}`; if (localStorage.getItem(START_KEY + '.of') === of && localStorage.getItem(START_KEY)) return;      // (once a week afresh)
     const W = canvas.width, H = canvas.height, buf = gl.createBuffer(); blit(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, W * H * 4, gl.STREAM_READ); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); let left = 400;
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); let left = 1200;
     const look = () => { try {
       if (gl.isContextLost() || !--left) return; const s = gl.getSyncParameter(fence, gl.SYNC_STATUS); if (s !== gl.SIGNALED) { setTimeout(look, 50); return; }
       let d; try { d = new ImageData(W, H); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, d.data); } finally { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf); gl.deleteSync(fence); }

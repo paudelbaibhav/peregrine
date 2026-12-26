@@ -5,7 +5,7 @@
 import crypto from 'node:crypto'; import { setup } from './env.mjs';
 const Q = process.argv[2] || 'high', extra = process.argv[3] || '';
 let vt = 1000, clock = 1000; const real = performance.now.bind(performance);
-globalThis.history ??= { replaceState() {} }; setup({ query: `?adapt=off&fps=0&q=${Q}${extra ? '&' + extra : ''}`, w: 1424, h: 695 });
+setup({ query: `?adapt=off&fps=0&q=${Q}${extra ? '&' + extra : ''}`, w: 1424, h: 695 });
 process.on('unhandledRejection', (e) => { console.error('REJ', e); process.exit(1); });
 let seed = 1; Math.random = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const md = (...x) => { const h = crypto.createHash('md5'); for (const v of x) h.update(v); return h.digest('hex').slice(0, 12); };
