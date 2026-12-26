@@ -25,12 +25,16 @@ const ASKS = ['useProgram', 'getProgramParameter', 'getProgramInfoLog', 'getActi
 export function createShaderBook(gl) {
   const asks = ASKS.filter((k) => gl[k]), real = Object.fromEntries([...asks, 'createProgram', 'attachShader', 'bindAttribLocation', 'linkProgram', 'deleteProgram', 'shaderSource', 'compileShader', 'createShader'].map((k) => [k, gl[k].bind(gl)]));
   const V = gl.VERTEX_SHADER, F = gl.FRAGMENT_SHADER, DONE = 0x91B1, late = gl.getExtension('KHR_parallel_shader_compile');
+  // what the game will ask the drawing surface for later: asked now, because once the browser has its hands full of shaders the page would stand still until the last of them for each answer
+  for (const x of ['WEBGL_compressed_texture_s3tc', 'WEBGL_compressed_texture_s3tc_srgb', 'EXT_texture_compression_rgtc', 'EXT_texture_filter_anisotropic', 'EXT_disjoint_timer_query_webgl2']) gl.getExtension(x);
   const shelf = new Map(), all = [], asked = new WeakMap(), words = new WeakMap(), st = { book: 0, given: 0, again: 0, own: 0, early: 0, others: [], asked: 0, ready: 0, left: 0 };
   // one shader: { key, v, f, first: the name of its corner list 0, prog, free }
   const add = (v, f, first) => { const key = first + '\n' + v + '\n@@\n' + f, e = { key, v, f, first, prog: null, free: true }; if (!shelf.has(key)) shelf.set(key, []); shelf.get(key).push(e); all.push(e); return e; };
+  // the two halves of a shader; many share one of them, and each half is read by the browser only once
+  const halves = new Map(), half = (type, src) => { const k = type + src; let s = halves.get(k); if (!s) { s = real.createShader(type); real.shaderSource(s, src); real.compileShader(s); halves.set(k, s); } return s; };
+  const read = (e) => { half(V, e.v); half(F, e.f); };
   function build(e, prog = real.createProgram()) {
-    e.prog = prog; for (const [type, src] of [[V, e.v], [F, e.f]]) { const s = real.createShader(type); real.shaderSource(s, src); real.compileShader(s); real.attachShader(prog, s); }
-    if (e.first) real.bindAttribLocation(prog, 0, e.first); real.linkProgram(prog); return e;
+    e.prog = prog; real.attachShader(prog, half(V, e.v)); real.attachShader(prog, half(F, e.f)); if (e.first) real.bindAttribLocation(prog, 0, e.first); real.linkProgram(prog); return e;
   }
   // ---- what three.js sees: the same calls. Nothing is built before the last of them (linkProgram), when it is known which shader is meant
   gl.shaderSource = (s, src) => { words.set(s, src); }; gl.compileShader = () => {};
@@ -50,7 +54,10 @@ export function createShaderBook(gl) {
     async open(list) {
       const had = new Map(); for (const e of all) had.set(e.key, (had.get(e.key) || 0) + 1);      // (three.js has asked for the first few already)
       const mine = all.length; for (const [v, f] of list) { const key = 'position\n' + plain(v) + '\n@@\n' + plain(f), n = had.get(key) || 0; if (n) had.set(key, n - 1); else add(plain(v), plain(f), 'position'); } st.book = all.length - mine; st.early = mine; st.asked = performance.now(); let t = st.asked;
-      for (const e of all.slice()) { if (!e.prog) build(e); if (performance.now() - t > 8) { await new Promise((r) => setTimeout(r)); t = performance.now(); } }
+      const way = new URLSearchParams(location.search).get('bookway') || 'c', L = all.filter((e) => !e.prog), rest = async () => { if (performance.now() - t > 8) { await new Promise((r) => setTimeout(r)); t = performance.now(); } };
+      if (way !== 'a') { for (const e of L) { read(e); await rest(); } gl.flush(); st.read = performance.now(); }
+      if (way === 'd') for (let i = 0; i < L.length; i += 8) { for (const e of L.slice(i, i + 8)) if (!e.prog) build(e); gl.flush(); await new Promise((r) => setTimeout(r, 60)); } else for (const e of L) { if (!e.prog) build(e); await rest(); }
+      st.linked = performance.now();
       gl.flush(); const wait = () => { st.left = all.filter((e) => !done(e)).length; if (st.left) setTimeout(wait, 60); else st.ready = performance.now(); }; wait();
     },
     // which of the book's shaders nobody has asked for yet
@@ -62,6 +69,7 @@ export function createShaderBook(gl) {
 const params = new URLSearchParams(globalThis.location ? location.search : ''), off = params.get('book') === 'off';
 const file = globalThis.document && !off && params.get('book') !== 'new' ? fetch(bookOf(LEVEL)).then((r) => (r.ok ? r.json() : null)).then((b) => b && readBook(b)).catch(() => null) : null;
 export let BOOK = null;
+export const BOOK_THERE = async () => { await file; await new Promise((r) => setTimeout(r, 30)); };
 export function openBook(renderer) {
   if (off) return null; const gl = renderer.getContext(); BOOK = createShaderBook(gl);
   renderer.debug.checkShaderErrors = params.get('shaders') === 'check';      // (asking whether a shader is in order makes the page wait for it; the tools ask, tools/measure/shaders.mjs)

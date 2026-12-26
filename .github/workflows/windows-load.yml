@@ -15,9 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: book-medium, plan: "fresh:medium,start:medium,car:khukuri,fresh:medium:&book=off,start:medium:&book=off", nd: "1" }
-          - { name: book-low, plan: "fresh:low,start:low,car:khukuri,fresh:low:&book=off,start:low:&book=off", nd: "1" }
-          - { name: draw-low, plan: "fresh:low,start:low,car:khukuri", nd: "0" }
+          - { name: ways-1, plan: "fresh:medium:&bookway=a,fresh:medium:&bookway=c,fresh:medium:&bookway=d,fresh:medium:&bookway=e", nd: "1" }
+          - { name: ways-2, plan: "fresh:medium:&bookway=e,fresh:medium:&bookway=d,fresh:medium:&bookway=c,fresh:medium:&bookway=a", nd: "1" }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
