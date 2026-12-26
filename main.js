@@ -94,7 +94,7 @@ import { step as levelStep } from './device.js';
 import { notice } from './ui/notice.js';
 import { createBench, placeAt } from './bench.js';
 import { createRecorder, watchSending, showReport, reportText, cleanChip, slowChip } from './recorder.js';
-import { everythingOnce, bitByBit, steadyShadows } from './warmup.js';
+import { everythingOnce, onlyOnce, bitByBit, steadyShadows } from './warmup.js';
 import { setDrawOrder } from './draworder.js';
 import { joinCar } from './carjoin.js';
 import { loadDriver } from './driverseat.js';
@@ -624,7 +624,7 @@ async function takeCar(pick, bytes = null) {
   if (old.ghostCar) old.ghostCar.dispose(); ghostCar = ghostOf(); if (ghostCar) ghostCar.on = set.ghost; carLook = createCarLook(); carView = createCarView({ car, spec: SPEC, track, light, reflections, params, camera }); asLeft(set); cams = camsOf(set.view); cams.lens = set.lens; window.__cams = cams;
   if (sound) sound.change(SPEC); if (room) room.fit(sizeOf()); garage = createGarage({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }, setups, shop);
   await dress(files, loadDriver({ dir: CAR.look.driver, renderer, params })); await wake();
-  letGoCar(old); scene.add(model); cams.snap(pose); placeModel(1); if (post) post.cut(); coverFor = 5; changing = false; if (sound && sound.ctx) sound.ctx.resume();
+  letGoCar(old); scene.add(model); cams.snap(pose); placeModel(1); if (post) post.cut(); newCar = true; coverFor = 5; changing = false; if (sound && sound.ctx) sound.ctx.resume();
 }
 // what the old car had on the graphics card
 function letGoCar({ model, damage, carView, seat }) {
@@ -865,14 +865,15 @@ function countFrame(now, dtMs) {
 }
 
 // ---------- one frame's drawing: AO first (it needs this frame's depth), then the picture, then the car's reflection
-let lastDraw = performance.now(), drawn = 0, shadeNow = 0, warming = false;
+let lastDraw = performance.now(), drawn = 0, shadeNow = 0, warming = false, newCar = false;      // newCar: another car has just been put together: only it is drawn for the first time, the world is as it was
 // behind the loading text: everything there is, drawn once in every kind of picture the game makes (warmup.js), in two frames: from the
 // driver's seat, with its screens and mirrors and the car as the ghost it is after R; then as usual, both with one photo of every kind for the car's reflection. Then three plain frames, the first of which takes them all
 function warmFrame() {
   const seat = coverFor === 5, was = renderer.getPixelRatio(); warming = true; if (QP.direct) renderer.setPixelRatio(0.12);      // (Lite: everything there is, on a picture the size of a stamp: the shaders and shapes are what counts)
   try {
     if (seat) { steadyShadows(scene); carView.update(0.1, { input: {}, steer: 0, crashed: false, inside: true }); ghostLook(true); }
-    everythingOnce([scene, ...(parts ? [parts.scene] : [])], () => { drawFrame(); if (seat) carView.drawMirrors(camera, true, true, true); });
+    const draw = () => { drawFrame(); if (seat) carView.drawMirrors(camera, true, true, true); };
+    if (newCar) onlyOnce(scene, model, draw); else everythingOnce([scene, ...(parts ? [parts.scene] : [])], draw);
     if (seat) { ghostLook(false); carView.update(0.1, { input: {}, steer: 0, crashed: false, inside: cams.inside }); }
   } catch (e) { console.warn('warming up:', e); }
   warming = false; if (QP.direct) renderer.setPixelRatio(was);
@@ -901,7 +902,7 @@ function drawFrame() {
   carView.drawMirrors(camera, seat, !third);
   if (startPic > 0 && !--startPic) keepStart(renderer.domElement);
   if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); try { sessionStorage.removeItem('peregrine.load'); } catch (e) { /* storage blocked */ } if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving && backAt == null && !started) hello.show();      // (not after another car or picture quality: you were driving already)
-    ready = started = true; if (backAt == null && !SHOT && isHome(track, trackState, car)) startPic = 4; if (shelf) shelf.refining = true;      // (the rest of the pictures in full, now that the drive goes on)
+    ready = started = true; newCar = false; if (backAt == null && !SHOT && isHome(track, trackState, car)) startPic = 4; if (shelf) shelf.refining = true;      // (the rest of the pictures in full, now that the drive goes on)
     if (!SHOT) guard.driving();
     if (!SHOT && (recorder.before || START.fell)) showReport('Last time the game stopped by itself', `${!START.fell ? '' : START.fell.from === START.fell.to ? 'It was on its lightest setting already: close other programs and browser tabs before you drive. ' : `So it starts on ${levelName(START.fell.to)} now, which asks much less of this computer. `}Copy the report and send it: it says where and what was going on.`, recorder.before ? reportText(recorder.before) : `stopped while loading on ${START.fell.from}, ${CHIP}`,
       START.fell && START.fell.from !== START.fell.to ? [[`Go back to ${levelName(START.fell.from)}`, () => { guard.choose(START.pick === 'auto' ? START.fell.from : START.pick, START.chip); startAgain(); }]] : []); }

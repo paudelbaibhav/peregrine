@@ -24,6 +24,13 @@ export function everythingOnce(roots, draw) {
   try { draw(); } finally { WARM.on = false; for (const f of undo.reverse()) f(); }
 }
 
+// The same for one thing alone (another car, once it is put together): the rest of the scene has been drawn before and is left out of these frames. Drawing the whole
+// world again for it was 155 million triangles, seconds on a laptop's own chip (Dec 26)
+export function onlyOnce(scene, thing, draw) {
+  const mine = new Set(), was = new Map(); thing.traverse((o) => mine.add(o)); scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !mine.has(o)) { was.set(o, o.layers.mask); o.layers.mask = 0; } });
+  try { everythingOnce([thing], draw); } finally { for (const [o, m] of was) o.layers.mask = m; }
+}
+
 // The same, a little at a time, before the first frame (engine/breath.js): drawn all at once, everything's first picture was one long stop. only: just this thing's
 // parts (the car's), which need not be in the scene yet. draw(): the scene as it is now, once. Things that are drawn alike go together, about `weight` corners to a picture.
 export async function bitByBit(scene, draw, { only = null, weight = 60000, stop = () => false } = {}) {

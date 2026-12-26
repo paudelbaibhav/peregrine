@@ -6,10 +6,16 @@
 //   cut: a second picture whose brightness is the first one's cut-out. In one file a canvas would turn the colour of every empty point
 //     black (it multiplies colour by alpha), and leaves seen from afar would get dark rims
 //   key: where the finished work is kept in the browser's own store (picstore.js), so the next start only reads it back
-import { encodeBC1, encodeBC3, encodeBC5, halve, halveLight, joinMips, splitMips } from './bcpack.js';
+import * as slow from './bcpack.js';
+import { halveLight, joinMips, splitMips } from './bcpack.js';
+import { fast } from './bcfast.js';
 import { open } from './picstore.js';
 
 export const STORE = 'peregrine-textures-1';     // (a new number when the packing changes; texarray.js deletes the older ones)
+
+// the same squeezing as machine code where the browser runs it (bcfast.js): the same bytes, three times as fast
+const F = fast(), encodeBC1 = F ? (p, w, h) => F.encode(p, w, h, 1) : slow.encodeBC1, encodeBC3 = F ? (p, w, h) => F.encode(p, w, h, 3, 3) : slow.encodeBC3, encodeBC5 = F ? (p, w, h) => F.encode(p, w, h, 5, 0, 1) : slow.encodeBC5;
+const halve = F ? (p, w, h) => ({ data: F.halve(p, w, h), width: Math.max(1, w >> 1), height: Math.max(1, h >> 1) }) : slow.halve;
 
 function pack(rgba, size, enc, less = halve) {
   const mips = []; let m = { data: rgba, width: size, height: size };

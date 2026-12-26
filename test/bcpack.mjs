@@ -1,6 +1,7 @@
 // The house textures' block compression (bcpack.js): what the graphics card decodes is close to what went in.
 //   node test/bcpack.mjs        (part of node test/all.mjs)
-import { encodeBC3, encodeBC5, decodeBC4, decodeColour, halve, joinMips, splitMips } from '../bcpack.js';
+import { encodeBC3, encodeBC5, decodeBC4, decodeColour, halve, joinMips, splitMips, encodeBC1 } from '../bcpack.js';
+import { fast } from '../bcfast.js';
 
 let fails = 0;
 function check(name, ok, detail) { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}: ${detail}`); }
@@ -79,6 +80,16 @@ const W = 256, H = 256, img = picture(W, H);
   encodeBC3(big, 1024, 1024); const t1 = performance.now(); encodeBC5(big, 1024, 1024); const t2 = performance.now();
   const city = 13 * 4 * 1.33 * ((t1 - t0) + (t2 - t1)) / 1000;
   console.log(`      1024x1024: BC3 ${(t1 - t0).toFixed(0)} ms, BC5 ${(t2 - t1).toFixed(0)} ms; the whole city at 2048 about ${city.toFixed(1)} s on one core`);
+}
+// 4b. the machine-code twin (bcfast.js) gives the same bytes: noise, soft shading, flat areas, odd and tiny sizes
+{
+  const F = fast(), same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]); let n = 0, bad = 0, seed = 11;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296), noise = (w, h) => new Uint8Array(w * h * 4).map(() => rnd() * 256), flat = (w, h) => new Uint8Array(w * h * 4).map((_, i) => (Math.floor(i / 4) % w < w / 2 ? 90 : 91 + (i & 3)));
+  const steps = (w, h) => new Uint8Array(w * h * 4).map((_, i) => ((i >> 2) % w) * 3 + (i & 3) * 20 + (rnd() < 0.1 ? 1 : 0));
+  if (F) for (const [w, h] of [[256, 256], [64, 32], [5, 7], [2, 2], [1, 1]]) for (const p of [picture(w, h, 9), noise(w, h), flat(w, h), steps(w, h)])
+    for (const ok of [same(encodeBC1(p, w, h), F.encode(p, w, h, 1)), same(encodeBC3(p, w, h), F.encode(p, w, h, 3, 3)), same(encodeBC5(p, w, h), F.encode(p, w, h, 5, 0, 1)), same(encodeBC5(p, w, h, 2, 3), F.encode(p, w, h, 5, 2, 3)), same(halve(p, w, h).data, F.halve(p, w, h))]) { n++; if (!ok) bad++; }
+  const big = picture(1024, 1024, 7), t0 = performance.now(); if (F) F.encode(big, 1024, 1024, 3, 3); const t1 = performance.now(); encodeBC3(big, 1024, 1024); const t2 = performance.now();
+  check('the machine code squeezes to the same bytes', F && n === 100 && bad === 0, F ? `${n} pictures, ${bad} different; 1024x1024 BC3 in ${(t1 - t0).toFixed(0)} ms, ${(t2 - t1).toFixed(0)} without it` : 'it does not run here');
 }
 // 5. the worker's own way (bcworker.js): fetch, unpack, squeeze, keep; the next start reads the same bytes back from the store,
 //    and a changed file is packed anew
