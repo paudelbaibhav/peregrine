@@ -67,7 +67,7 @@ export async function makeGrass({ renderer = null, scene, camera = null, heightA
   let info;
   try { const r = await fetch(dir + 'grass.json'); if (!r.ok) return null; info = await r.json(); } catch { return null; }
   let cards = await new THREE.TextureLoader().loadAsync(dir + 'grass_cards.png');
-  cards.colorSpace = THREE.SRGBColorSpace; cards.anisotropy = 4; if (renderer) cards = await squeezePicture(renderer, cards);
+  cards.colorSpace = THREE.SRGBColorSpace; cards.anisotropy = 4; if (renderer) cards = await squeezePicture(renderer, cards, dir + 'grass_cards.png');
   const N = meta.near, S = meta.splat;
   // the land's height, and how much grass grows there where the hills were carved (-1: ask the ground maps). (Dec 22: a point
   // every 2 m with the carved hills in it; the 4 m grid alone left the tufts hanging over the gullies)

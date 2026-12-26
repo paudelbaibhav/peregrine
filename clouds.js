@@ -297,7 +297,7 @@ export function createClouds({ renderer, light, params }) {
   const q = params && params.get('clouds');
   if (q === 'off') return null;
   const fixed = q && !isNaN(+q); if (fixed) CLOUDS.coverage = Math.min(1, Math.max(0, +q));
-  const [W, H] = CLOUDS.size, [TX, TY] = CLOUDS.tiles, TILES = TX * TY, SS = CLOUDS.shadowSize;
+  let [W, H] = CLOUDS.size; const [TX, TY] = CLOUDS.tiles, TILES = TX * TY, SS = CLOUDS.shadowSize;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false;
   const qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); qs.add(quad);
   const mat = (frag, uniforms, defines = {}) => { const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false }); m.onBeforeCompile = () => {}; return m; };
@@ -384,5 +384,7 @@ export function createClouds({ renderer, light, params }) {
   Object.assign(sky.uniforms, cloudUniforms);
   sky.fragmentShader = sky.fragmentShader.replace('//CLOUDS_PARS', CLOUDS_READ).replace('//CLOUDS_MAIN', '{ vec4 cl = cloudsIn( d ); col = col * ( 1.0 - cl.a ) + cl.rgb; }');
   sky.needsUpdate = true;
-  return { update, all, maps, uniforms: uT, still(v = true) { frozen = v; }, relight };
+  return { update, all, maps, uniforms: uT, still(v = true) { frozen = v; }, relight,
+    // another picture quality: the same sky, finer or coarser, traced anew before the next picture
+    resize([w, h]) { if (w === W && h === H) return; W = w; H = h; uT.cGrid.value.set(W, H); for (const m of maps) { m.sky.setSize(W, H); m.dist.setSize(W >> 3, H >> 3); } primed = false; } };
 }

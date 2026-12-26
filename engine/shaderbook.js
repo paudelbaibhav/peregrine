@@ -10,11 +10,12 @@
 //   a shader's own name (SHADER_NAME, there for tools that look into a frame) counts for nothing here, else every car would have a set of its own
 //   ?book=off: without all this
 import { LEVEL } from '../level.js';
+import { openEarly } from './files.js';
 
 export const BOOKS = { lite: 'lite', low: 'low', medium: 'full', high: 'full', ultra: 'full' };      // (Medium, High and Ultra paint with the same shaders)
 export const bookOf = (level) => new URL(`../shaders/${BOOKS[level] || 'full'}.json`, import.meta.url);
 
-// ---- the file: pieces of text, and for every shader the numbers of its pieces, its corners' half first (tools/bake/shaders.mjs writes it)
+// ---- the file: `files`: which of the engine's files a start opens, in order (they are fetched and unpacked now, files.js); pieces of text, and for every shader the numbers of its pieces, its corners' half first (tools/bake/shaders.mjs writes it)
 export function readBook({ text, list }) { const put = (L) => { let s = ''; for (const k of L) s += text[k]; return s; }; return list.map(([v, f]) => [put(v), put(f)]); }
 const plain = (src) => src.replace(/#define SHADER_NAME .*/, '#define SHADER_NAME of_the_game');
 
@@ -68,7 +69,7 @@ export function createShaderBook(gl) {
 
 // asked for as soon as this file is there, before the page has a drawing surface
 const params = new URLSearchParams(globalThis.location ? location.search : ''), off = params.get('book') === 'off';
-const file = globalThis.document && !off && params.get('book') !== 'new' ? fetch(bookOf(LEVEL)).then((r) => (r.ok ? r.json() : null)).then((b) => b && readBook(b)).catch(() => null) : null;
+const file = globalThis.document && !off && params.get('book') !== 'new' ? fetch(bookOf(LEVEL)).then((r) => (r.ok ? r.json() : null)).then((b) => { if (b && b.files) openEarly(b.files.map(([u, as]) => [new URL('../' + u, import.meta.url).href, as])); return b && readBook(b); }).catch(() => null) : null;
 export let BOOK = null;
 export function openBook(renderer) {
   if (off) return null; const gl = renderer.getContext(); BOOK = createShaderBook(gl);

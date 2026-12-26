@@ -11,7 +11,7 @@ import { openMade, made, knownPlaces } from './engine/made.js';      // what is 
 import { createNear } from './engine/near.js';                      // which pictures lie before the eye
 import { library } from './engine/library.js';                     // the picture shelf
 import { createCarShell } from './engine/carshell.js';            // the car's shape as one thing, for shadow, corner shade and mask
-import { openBook } from './engine/shaderbook.js';                // all the shaders, built side by side from the first moment
+import { openBook, BOOK } from './engine/shaderbook.js';                // all the shaders, built side by side from the first moment
 import { steadyFarShadow } from './engine/shadows.js';            // the sun's far shadow map, every second frame
 import { breathe, due } from './engine/breath.js';                      // long work in pieces
 import { openModel, openBytes } from './engine/shapes.js';                    // the big models, squeezed
@@ -106,6 +106,7 @@ import { splitMesh, watchShadows, skipEmpty, alongCopies, nearShadow, without, i
 import { makeSkyline, watchSkyline, hillsOf } from './skyline.js';
 import { createSound } from './sound/sound.js';
 import { loadStep } from './ui/loading.js';
+import { loadTimes } from './engine/loadtimes.js';
 import { createSettings } from './ui/settings.js';
 import { fromKeys, together, createPad, createRumble, rumbleOf, IDLE, DRIVE_KEYS, PAD_KEYS, PAD_SWITCHES, PAD_HELD } from './ui/controls.js';
 import { createMenu } from './ui/menu.js';
@@ -139,10 +140,10 @@ const params = new URLSearchParams(location.search);
 const ghostOf = () => (SHOT ? null : createGhostCar({ scene, track, spec: SPEC, base: BASE, url: CAR.look.ghost || null }));
 const SHOT = params.get('view');           // snapshot mode: a fixed spot from views.js, no driving, no on-screen text
 // step 13: the quality setting (quality.js): what is fixed at load comes from it; while driving only the resolution moves
-const QNAME = LEVEL, QP = QUALITY[QNAME];
+let QNAME = LEVEL, QP = QUALITY[QNAME];
 if (!SHOT) { guard.start(QNAME); setInterval(() => guard.beat(), 2000); }      // (the mark that a start leaves, and clears when the page is left: guard.js)
 LOOK.shadow.mapSize = QP.shadow; REFLECT.carSize = QP.carRef; POST.msaa = QP.msaa; if (params.get('taa') === 'off') POST.taa.on = false; CLOUDS.size = [QP.clouds, QP.clouds / 4]; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
-const adapter = makeAdapter(QP, { dpr: devicePixelRatio, w: innerWidth, h: innerHeight, on: !SHOT && params.get('adapt') !== 'off' });
+let adapter = makeAdapter(QP, { dpr: devicePixelRatio, w: innerWidth, h: innerHeight, on: !SHOT && params.get('adapt') !== 'off' });
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
 const POST_ON = params.get('post') !== 'off' && !params.get('pass') && !QP.direct; if (QP.direct) installDirect();      // (Lite: straight to the screen, direct.js)
 const renderer = new THREE.WebGLRenderer({ antialias: !POST_ON, preserveDrawingBuffer: !!SHOT, powerPreference: 'high-performance' });      // (a laptop with two graphics chips: the stronger one, where the browser lets a page ask)
@@ -162,6 +163,12 @@ addEventListener('resize', () => {
   if (QP.pixels && !SHOT) { adapter.fit(innerWidth, innerHeight); screenRatio = adapter.base * QP.scale[1]; renderer.setPixelRatio(POST_ON ? screenRatio : adapter.base * adapter.st.scale); }      // (a bigger window, no more pixels than the setting allows)
   renderer.setSize(innerWidth, innerHeight);
 });
+// What takes its time to come and asks for nothing of the world is sent for now, all at once; whoever needs it further down waits for it there
+const comes = (p) => { p.catch(() => {}); return p; }, farLand = WORLD.files.far && params.get('terrain') !== 'grey' && params.get('far') !== 'old' ? comes(loadFarLand(WORLD.files.far, { renderer })) : null;
+// a car's files: its body and, where it can be hurt, what is behind its skin
+const hurtsOf = (c) => !!c.damage && !SHOT && params.get('damage') !== 'off';
+const filesOf = (c, bytes = null) => ({ gltf: openModel(new GLTFLoader(), c.look.model, bytes), inner: hurtsOf(c) && c.damage.inner ? openModel(new GLTFLoader(), c.damage.inner).then((g) => g.scene, (e) => { console.warn('no inner parts', e); return null; }) : null });
+const carComes = filesOf(CAR), driverSits = comes(loadDriver({ dir: CAR.look.driver, renderer, params })); comes(carComes.gltf);
 const light = createLight(renderer, scene, params.get('hour') ? { time: { ...TIME, hour: +params.get('hour') } } : {});
 // fair-weather cumulus and high cirrus, traced into a map of the sky (clouds.js); ?clouds=off
 const ahead = await openMade({ world: WORLD.id, level: QNAME, params }), squares = ahead ? createSquares({ index: ahead }) : null;
@@ -174,6 +181,7 @@ const track = makeTrack(); track.madeAhead = true;
 // when the game loads again by the player's own choice (another car, another picture quality) it goes on where the car stood (kept for this tab only)
 const BACK_KEY = 'peregrine.back', backAt = (() => { if (SHOT) return null; try { const o = JSON.parse(sessionStorage.getItem(BACK_KEY)); sessionStorage.removeItem(BACK_KEY); return o && o.world === WORLD.id && Number.isFinite(o.s) ? o : null; } catch (e) { return null; } })();
 const opensAt = SHOT ? track.points[0] : backAt ? (backAt.at && track.home ? backAt.at : track.points[Math.min(track.points.length - 1, Math.max(0, Math.round(backAt.s)))]) : track.home ? track.home.stand : track.points[0];      // (the world round this spot is loaded first)
+const squaresCome = squares ? comes(squares.first(opensAt.x, opensAt.y)) : null;
 // layer 3: the land made in Blender (terrain/, from the Peregrine Terrain add-on); ?terrain=grey shows the old grey hills
 const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain(WORLD.files.land, { renderer, still: squares, woods: WORLD.files.map && WORLD.files.map.replace(/map$/, ''), mouths: track.net ? mouthCut(track.net) : null });
 await breathe(); const world = squares ? { parts: [] } : buildTrackMesh(track, { land: !baked });          // (the grey hills only where they show)
@@ -189,7 +197,7 @@ const fillPlan = baked && params.get('fill') !== 'off' ? planFill(track) : null;
 // what stands beside the roads past the lap, and what the car hits there (netside.js, Dec 25)
 if (track.net && baked) { track.side = planSide(track, fillPlan ? fillPlan.pieces : []); track.net.blocks = track.side.blocks; }
 if (baked) loadStep('hills');
-await breathe(); const farWorld = baked && WORLD.files.far && params.get('far') !== 'old' ? buildFarWorld({ meta: baked.meta, heightAt: baked.heightAt, BASE, ...await loadFarLand(WORLD.files.far, { renderer }) }) : null;
+await breathe(); const farWorld = baked && farLand ? buildFarWorld({ meta: baked.meta, heightAt: baked.heightAt, BASE, ...await farLand }) : null;
 if (farWorld) scene.add(farWorld.group);
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
 // layer 6: the city's Newari houses (houses/, made in Blender), standing on the city's wall line; ?houses=off shows the old walls
@@ -329,8 +337,9 @@ loadStep('light');
 const POLISH = baked && params.get('light') !== 'base';
 // big still things in tiles, so each view skips what it can't see (cull.js); ?cull=off draws them whole
 // the world's squares round the car: everything within reach stands before the first picture
-if (squares) { await squares.first(opensAt.x, opensAt.y); while (squares.put(4e6)) await breathe(); squares.put(4e6); squares.added = steadyShadows; }
-const shelf = SCENE.paint === 'lite' ? null : library(renderer); if (shelf) { await shelf.ready(); while (shelf.flush(24e6)) await new Promise((r) => setTimeout(r)); }
+if (squares) { await squaresCome; while (squares.put(4e6)) await breathe(); squares.put(4e6); squares.added = steadyShadows; }
+const shelf = SCENE.paint === 'lite' ? null : library(renderer); // (its pictures may come while the rest goes on: all of them are awaited before the first drawing)
+const shelfFull = shelf ? comes((async () => { await shelf.ready(); while (shelf.flush(24e6)) await new Promise((r) => setTimeout(r)); })()) : null;
 const near = shelf && squares ? createNear({ lib: shelf, squares, size: squares.size }) : null;
 // every frame: what the world needs where the camera is and will be (engine/)
 const alongs = tea ? [(x, y) => tea.step(x, y)] : []; const eye = { x: NaN, y: 0, vx: 0, vy: 0 }, tall = new THREE.Vector2();
@@ -358,7 +367,7 @@ scene.matrixWorldAutoUpdate = false;
 // what never moves keeps its place in the world: three.js worked every one out again, four times a frame
 const STILL = /^(terrain|road|wall|rockwall|rim|himalaya|far|houses|tree|plants|edgekit|props|start|fill|kerb|water|verge|edge)/;
 for (const top of [...scene.children, ...(farWorld ? farWorld.group.children : [])]) if (STILL.test(top.name)) top.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
-let worldLight = null, ssao = null, reflections = null;
+let worldLight = null, ssao = null, reflections = null, waterSees = null;
 if (POLISH) {
   const t0 = performance.now();
   const B = baked.meta.bounds;
@@ -392,7 +401,8 @@ if (POLISH) {
   reflections.setCheap({ hide: named(/^tea-hedges|^tree-(?!rock|grass).*-((trunk|leaves)(-mid|-low)?|card)$|^tree-rock.*pebbles$|^plants-|^fill-windows-(?!mirror)/), show: named(/^tree-.*-mirror$|^fill-windows-mirror$/), far: fl.filter((o) => o !== range), range, ahead: range ? range.userData.az : null });
   if (water) {   // the river's reflection, captured at the middle of the crossing; with its trees when the car comes near (reflect.js updateWater)
     const ford = track.points.filter((p) => p.ford), mid = ford[Math.floor(ford.length / 2)] || track.points[0];
-    await breathe(); reflections.attachWater(water.material, new THREE.Vector3(mid.x, mid.h - BASE + 1.2, -mid.y)); await reflections.firstWater();
+    await breathe(); reflections.attachWater(water.material, new THREE.Vector3(mid.x, mid.h - BASE + 1.2, -mid.y));      // (its first picture is taken below, once every shader is there)
+    waterSees = new Set(scene.children);
   }
   }
   console.log(`polish lighting: world map ${map.nx} x ${map.ny}, ready in ${Math.round(performance.now() - t0)} ms`);
@@ -558,8 +568,7 @@ const wheels = {}; // FL, FR, RL, RR -> { steer, spin }
 
 loadStep('car');
 // what a crash bends and breaks (cardamage.js), and what is behind the skin then; ?damage=off: the car stays whole
-const hurtsOf = (c) => !!c.damage && !VIEW && params.get('damage') !== 'off'; let damage = null;
-const filesOf = (c, bytes = null) => ({ gltf: openModel(new GLTFLoader(), c.look.model, bytes), inner: hurtsOf(c) && c.damage.inner ? openModel(new GLTFLoader(), c.damage.inner).then((g) => g.scene, (e) => { console.warn('no inner parts', e); return null; }) : null });
+let damage = null;
 // what belongs to the car that is driven and to nothing else: gone when another one takes its place (takeCar)
 let own = null;
 // what every car's paints and parts need, whether it is driven or only looked at (the garage): before joinCar, and after it
@@ -608,12 +617,13 @@ async function wake() {
 }
 // (the first frames, which build the rest, stay behind the loading picture)
 lendPaint(CAR.id, params.get('paint'));      // (?paint=: for this car, as long as the page is open)
-dress(filesOf(CAR), loadDriver({ dir: CAR.look.driver, renderer, params })).then(async () => { await wake().catch((e) => console.warn(e)); if (!VIEW || VIEW.carS != null || VIEW.carAt) scene.add(model); coverFor = SHOT && !params.has('warm') ? 3 : 5; }).catch((err) => {
+dress(carComes, driverSits).then(async () => { await wake().catch((e) => console.warn(e)); if (!VIEW || VIEW.carS != null || VIEW.carAt) scene.add(model); coverFor = SHOT && !params.has('warm') ? 3 : 5; }).catch((err) => {
   console.error(err); Promise.reject(/fetch/i.test(String(err)) ? new Error(`Failed to fetch ${CAR.look.model}`) : err);      // (index.html tries again, and says so if it stays away)
 });
 // Another car (the garage): only the car is taken apart and put together again. The world stands as it is, and the drive goes on where the old car stood.
-let changing = false;
+let changing = false, carAt = 0;
 async function takeCar(pick, bytes = null) {
+  carAt = performance.now();
   drawFrame(); const cover = carCover(renderer.domElement, pick.title); menu.drive(); changing = true; ready = false; if (sound && sound.ctx) sound.ctx.suspend();
   const next = await fetchCar(pick.car, pick.setup), files = filesOf(next, bytes); await files.gltf; await cover.shown;
   const old = { model, damage, carView, ghostCar, seat: own.seat }, at = placeOf(track, roadState || trackState, car), set = now(), refill = (o, by) => { for (const k of Object.keys(o)) delete o[k]; return Object.assign(o, by); };
@@ -845,13 +855,31 @@ miniMap = SHOT || params.get('map') === 'off' ? null : createMiniMap(track, STAR
 
 // ---------- frame-rate counter (the menu shows it): frames drawn per second, and the slowest frame in that second ----------
 // the frame limit (quality.js createPacer), and what the frames teach about this computer (guard.js)
-const limitOf = (v) => (v === 'auto' ? QP.fps || 0 : v === 'off' ? 0 : +v), pacer = createPacer(SHOT ? 0 : params.get('fps') != null ? +params.get('fps') : limitOf(kept.limit || 'auto')), lesson = watchFrames(); let limit = kept.limit || 'auto';
+const limitOf = (v) => (v === 'auto' ? QP.fps || 0 : v === 'off' ? 0 : +v), pacer = createPacer(SHOT ? 0 : params.get('fps') != null ? +params.get('fps') : limitOf(kept.limit || 'auto')); let lesson = watchFrames(), limit = kept.limit || 'auto';
 function startAgain() { keepPlace(); const q = new URLSearchParams(location.search); if (!q.has('q')) return location.reload(); q.delete('q'); location.search = q.toString(); }      // (without the level in the address, or it would win again)
+// Medium, High and Ultra show the same world with the same shaders. What sets them apart is how finely it is drawn: the points on the screen, the sun's far shadows, the sky's
+// clouds, the car's own picture of the street, the sun's shafts and the places for sharp pictures. So from one of them to another the game goes on where it is (Dec 26;
+// it used to load again from the start). How finely a sheet folds in a crash comes with the next car. To Low and Lite and back it loads again: they show another world.
+// pick: what the player chose, 'auto' or a level; afresh: with it what a slow drive had taught is forgotten. -> true: done, false: it has to load again
+const ALIKE = ['medium', 'high', 'ultra'];
+function takeLevel(pick, afresh = true) {
+  if (SHOT || !ready || changing || (bench && bench.on)) return false; let to = pick, by = 'hand', why = ['your own choice'];
+  if (afresh) guard.choose(pick, START.chip); if (pick === 'auto') { guard.close(); const d = guard.decide(START.judged); to = d.level; by = d.by; why = d.why; guard.start(QNAME); guard.driving(); }
+  if (to !== QNAME && !(ALIKE.includes(to) && ALIKE.includes(QNAME))) return false; const t0 = performance.now();
+  if (to !== QNAME) {
+    if (QP.shafts) kept.shafts = POST.shafts.on; QNAME = to; QP = QUALITY[to]; POST.shafts.on = QP.shafts && kept.shafts !== false; guard.start(to); guard.driving();
+    adapter = makeAdapter(QP, { dpr: devicePixelRatio, w: innerWidth, h: innerHeight, on: params.get('adapt') !== 'off' }); adapter.aim(pacer.target); screenRatio = adapter.base * QP.scale[1]; renderer.setPixelRatio(screenRatio); setShare(adapter.st.scale);
+    LOOK.shadow.mapSize = QP.shadow; if (farShade) farShade.resize(QP.shadow); CLOUDS.size = [QP.clouds, QP.clouds / 4]; if (clouds) clouds.resize(CLOUDS.size);
+    REFLECT.carSize = QP.carRef; if (reflections) reflections.resize(QP.carRef, [scene, model, guest && guest.car && guest.car.root]); if (shelf) shelf.refit(); if (post) post.cut(); recorder.rest();
+    loadTimes.note(`to ${levelName(to)} without loading`, performance.now() - t0);
+  }
+  Object.assign(START, { pick, by, why, level: to }); PICKED = wantQ = pick; lesson = watchFrames(); recorder.record.info = null; const q = new URLSearchParams(location.search); if (q.has('q')) { q.delete('q'); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '')); } return true;
+}
 function teach(ms) {
   if (coverFor > 0 || !menu || !menu.driving || document.hidden) return lesson.rest();
   const told = lesson.tick(ms, adapter.share, pacer.target); if (!told) return;
   if (told === 'well') return guard.ran(START.chip, QNAME, 30); if (told === 'room') return guard.room(START.chip, QNAME);
-  if (QNAME === ORDER[0]) return; const to = levelStep(QNAME, -1), byHand = START.by === 'hand' || START.by === 'address', go = () => { if (byHand) guard.choose(to, START.chip); else guard.slow(START.chip, QNAME); startAgain(); };
+  if (QNAME === ORDER[0]) return; const to = levelStep(QNAME, -1), byHand = START.by === 'hand' || START.by === 'address', go = () => { if (byHand) guard.choose(to, START.chip); else guard.slow(START.chip, QNAME); if (!takeLevel(byHand ? to : 'auto', false)) startAgain(); };
   if (!byHand) guard.slow(START.chip, QNAME);      // (Auto starts lower next time, whatever is pressed now)
   notice(`${levelName(QNAME)} is too much for this computer`, `The game runs slowly although it already draws as small as it can. ${levelName(to)} shows less beside the road and runs easier; the road, the car and the driving are the same.`, [[`Load it again on ${levelName(to)}`, go], ['Keep driving', null]], told === 'crawl' && !byHand ? { seconds: 12, go } : {});
 }
@@ -904,6 +932,7 @@ function drawFrame() {
   carView.drawMirrors(camera, seat, !third);
   if (startPic > 0 && !--startPic) keepStart(renderer.domElement);
   if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); try { sessionStorage.removeItem('peregrine.load'); } catch (e) { /* storage blocked */ } if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving && backAt == null && !started) hello.show();      // (not after another car or picture quality: you were driving already)
+    if (!started) loadTimes.done({ level: levelName(QNAME), threads: navigator.hardwareConcurrency, book: BOOK && BOOK.st }); else if (newCar) loadTimes.note(`${SPEC.name || CAR.id} in place of the car before`, performance.now() - carAt);
     ready = started = true; newCar = false; if (backAt == null && !SHOT && isHome(track, trackState, car)) startPic = 4; if (shelf) shelf.refining = true;      // (the rest of the pictures in full, now that the drive goes on)
     if (!SHOT) guard.driving();
     if (!SHOT && (recorder.before || START.fell)) showReport('Last time the game stopped by itself', `${!START.fell ? '' : START.fell.from === START.fell.to ? 'It was on its lightest setting already: close other programs and browser tabs before you drive. ' : `So it starts on ${levelName(START.fell.to)} now, which asks much less of this computer. `}Copy the report and send it: it says where and what was going on.`, recorder.before ? reportText(recorder.before) : `stopped while loading on ${START.fell.from}, ${CHIP}`,
@@ -1083,7 +1112,7 @@ const now = () => ({ view: cams.id, lens: cams.lens, blur: POST.blur.mode, grade
   wiper: carView.cabin.wiper, fog: carView.cabin.fog, dome: carView.cabin.dome, windows: carView.cabin.down });
 function keepSettings() { settings.watch(now()); }
 keepSettings();
-const PICKED = START.by === 'address' ? QNAME : START.pick;
+let PICKED = START.by === 'address' ? QNAME : START.pick;
 let still = 0, wantQ = PICKED;                       // still: pictures left to draw while time stands (the smoothing needs a few)
 const cycle = (list, v, by) => list[(list.indexOf(v) + by + list.length) % list.length], onOff = (v) => (v ? 'On' : 'Off');
 const WIPERS = ['Off', 'Now and then', 'Slow', 'Fast'], flip = (name) => () => { pressSwitch(carView.cabin, name); };
@@ -1208,7 +1237,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
       ...(QP.direct ? [] : [{ label: 'Motion blur', value: () => ({ short: 'Short', long: 'Long', off: 'Off' }[POST.blur.mode]), change: (by) => setBlurMode(cycle(['off', 'short', 'long'], POST.blur.mode, by)) },
       { label: 'Smoothing', value: () => onOff(POST.taa.on), change: () => { POST.taa.on = !POST.taa.on; if (post) post.cut(); }, note: 'Calms edges and fine patterns that flicker' },
       { label: 'Light shafts', value: () => onOff(POST.shafts.on), change: () => { POST.shafts.on = !POST.shafts.on; } }]),        // (Lite has none of the three: no picture to work on, quality.js `direct`)
-      { label: 'Picture quality', value: () => (wantQ === 'auto' ? (PICKED === 'auto' ? `Auto (${levelName(QNAME)})` : 'Auto') : levelName(wantQ)), change: (by) => { wantQ = cycle(['auto', ...ORDER], wantQ, by); }, note: wantQ !== PICKED ? 'The game loads again when you leave this menu' : wantQ === 'auto' || START.by === 'crash' ? `Chosen for this computer: ${START.why.join(', ')}` : 'Lower it if the game does not run smoothly. Auto lets the game choose' },
+      { label: 'Picture quality', value: () => (wantQ === 'auto' ? (PICKED === 'auto' ? `Auto (${levelName(QNAME)})` : 'Auto') : levelName(wantQ)), change: (by) => { wantQ = cycle(['auto', ...ORDER], wantQ, by); }, note: wantQ !== PICKED ? (ALIKE.includes(wantQ) && ALIKE.includes(QNAME) ? 'It changes when you leave this menu' : 'The game loads again when you leave this menu') : wantQ === 'auto' || START.by === 'crash' ? `Chosen for this computer: ${START.why.join(', ')}` : 'Lower it if the game does not run smoothly. Auto lets the game choose' },
       ...(START.pick === 'auto' && (START.by === 'crash' || /too slow|room to spare/.test(START.why.join())) ? [{ label: 'Check this computer again', go: () => { guard.choose('auto', START.chip); startAgain(); }, note: 'Forgets what earlier drives taught and looks at the computer afresh' }] : []),
       { label: 'Frame limit', value: () => (limit === 'auto' ? `Auto (${pacer.st.fps || 'none'})` : limit === 'off' ? 'Off' : limit), change: (by) => { limit = cycle(['auto', '30', '60', 'off'], limit, by); pacer.set(limitOf(limit)); }, note: '30 leaves a small computer time for everything else' }],
     sound: () => [
@@ -1238,7 +1267,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
       orbitKeys.clear(); still = 14; if (post) post.cut();
     },
     free(code, repeat) { if (menu.page === 'replay') return show.key(code, repeat); if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') savePhoto = true; else orbitKeys.add(code); },
-    drive() { peek = bought = null; endTrying(); if (show && show.on) show.close(); if (bigMap) bigMap.close(); if (tape) tape.cut(); orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post) post.cut(); if (wantQ !== PICKED) { guard.choose(wantQ, START.chip); startAgain(); } },
+    drive() { peek = bought = null; endTrying(); if (show && show.on) show.close(); if (bigMap) bigMap.close(); if (tape) tape.cut(); orbit = null; showCar(false); keepSettings(); if (sound && sound.ctx) sound.ctx.resume(); if (post) post.cut(); if (wantQ !== PICKED && !takeLevel(wantQ)) startAgain(); },
   } });
 $('menu').addEventListener('click', (e) => { const c = menu.page === 'garage' && e.target.closest && e.target.closest('[data-car]'); if (c) menu.keep(() => garage.choose(c.dataset.car)); const t = menu.page === 'map' && e.target.closest && e.target.closest('[data-tab]'); if (t) menu.keep(() => setTab(t.dataset.tab)); });      // (a card along the foot of the garage: that car)
 wirePaint($('menu'), { on: () => menu.page === 'paint', put: putPaint, mix: (part, share) => putPaint(mixTo(garage.pick.car, part, share, firstPaint())) });
@@ -1329,7 +1358,7 @@ const sent = SHOT ? () => 0 : watchSending(renderer.getContext());
 const recorder = createRecorder({ store: SHOT ? null : (() => { try { return localStorage; } catch (e) { return null; } })(),
   where: () => ({ at: Math.round(trackState.loc ? trackState.loc.s : 0), place: trackState.road ? trackState.road.name : placeAt(trackState.loc ? trackState.loc.s : 0, track.length), kmh: Math.round(Math.hypot(car.vx, car.vy) * 3.6), view: bench && bench.on ? 'benchmark lap' : `${cams.id}${car.spec.race ? ', easy' : ''}` }),
   info: () => ({ chip: CHIP, quality: QNAME, drawn: `${Math.round(innerWidth * screenRatio * (POST_ON ? POST.res : 1))} x ${Math.round(innerHeight * screenRatio * (POST_ON ? POST.res : 1))}`, browser: navigator.userAgent.replace(/^Mozilla\/5.0 /, ''), threads: navigator.hardwareConcurrency, memory: navigator.deviceMemory }),
-  made: () => ({ shaders: renderer.info.programs.length, pictures: renderer.info.memory.textures, shapes: renderer.info.memory.geometries, size: POST.res, sent: sent() }) });
+  made: () => ({ shaders: renderer.info.programs.length, pictures: renderer.info.memory.textures, shapes: renderer.info.memory.geometries, size: POST.res, sent: sent() }), loads: () => loadTimes.text() });
 window.__recorder = recorder;
 addEventListener('pagehide', () => { recorder.close(); guard.close(); });
 addEventListener('pageshow', () => { recorder.open(); guard.open(); });
@@ -1507,12 +1536,14 @@ async function compileFor(what) {
   const all = []; for (const o of what === scene ? scene.children.slice() : [what]) { const was = renderer.getRenderTarget(); if (post) renderer.setRenderTarget(post.hdr); all.push(renderer.compileAsync(o, camera, scene).catch(() => {})); renderer.setRenderTarget(was); await breathe(); }      // (one thing after another: the page goes on in between)
   await Promise.all(all);
 }
-allHere(); if (veg) await veg.first(pose.x, pose.y);
-if (renderer.compileAsync) await compileFor(scene);
-if (near) {      // the pictures that lie round the start, in full (engine/near.js)
-  const spots = VIEW ? [[VIEW.cam.pos[0], -VIEW.cam.pos[2]]] : [0, 3, 6].map((d) => [pose.x - d * Math.cos(pose.yaw), pose.y - d * Math.sin(pose.yaw)]);
+allHere();
+const sharpCome = near ? comes((async () => {      // the pictures that lie round the start, in full (engine/near.js)
+  await shelfFull; const spots = VIEW ? [[VIEW.cam.pos[0], -VIEW.cam.pos[2]]] : [0, 3, 6].map((d) => [pose.x - d * Math.cos(pose.yaw), pose.y - d * Math.sin(pose.yaw)]);
   await shelf.open(...near.open(spots, renderer.getDrawingBufferSize(tall).y * (POST_ON ? POST.res : 1), Math.tan((VIEW ? VIEW.cam.fov : camera.fov) * Math.PI / 360)), async () => { await breathe(); await new Promise((r) => setTimeout(r, 4)); });
-}
+})()) : shelfFull;
+if (veg) await veg.first(pose.x, pose.y);
+if (renderer.compileAsync) await compileFor(scene);
+await sharpCome; if (waterSees) await reflections.firstWater(waterSees);
 if (!VIEW) { steadyShadows(scene); await firstDraws(); } worldHere();
 requestAnimationFrame(frame);
 

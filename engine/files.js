@@ -18,9 +18,17 @@ function worker() {
   }
   return pool.list[pool.next++ % pool.list.length];
 }
+const whole = (url) => new URL(url, globalThis.document && document.baseURI ? document.baseURI : globalThis.location ? location.href : import.meta.url).href;
+// Files that a start is known to ask for (the start's own list: shaders/, engine/shaderbook.js), opened in the workers before anybody asks, in the order they will be
+// asked for. Whoever then asks first gets that one; anything else, and a second asking, is opened as ever. asked: what has been asked for (tools/bake/shaders.mjs writes the list)
+const comes = new Map(); export const asked = [];
+export function openEarly(list) { for (const [url, as] of list) { const u = whole(url), k = u + '|' + (as || ''); if (!comes.has(k)) { const p = open(u, as); p.catch(() => {}); comes.set(k, p); } } }
 // -> { value, bytes (as they came over the wire) }
-export async function openFile(url, as = null, more = null) {
-  url = new URL(url, globalThis.document && document.baseURI ? document.baseURI : globalThis.location ? location.href : import.meta.url).href;
+export function openFile(url, as = null, more = null) {
+  url = whole(url); const k = url + '|' + (as || ''); if (globalThis.PEREGRINE_ASKED && !more) asked.push([url, as]);
+  if (!more && comes.has(k)) { const p = comes.get(k); comes.delete(k); return p; } return open(url, as, more);
+}
+async function open(url, as = null, more = null) {
   if (typeof Worker !== 'function' || pool.off) return openHere(url, as, more);
   try { return await new Promise((yes, no) => { const id = pool.id++, w = worker(); pool.wait.set(id, { yes, no }); w.postMessage({ id, url, as, more }); }); }
   catch (e) { if (/Failed to fetch/.test(String(e))) throw e; pool.off = true; return openHere(url, as, more); }

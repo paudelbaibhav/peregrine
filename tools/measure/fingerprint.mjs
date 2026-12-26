@@ -34,7 +34,7 @@ C.getContext = function (k) {
     const v = o[n]; if (typeof v !== 'function' || typeof n !== 'string') return v; let w = wrap.get(n); if (w) return w;
     w = (...a) => {
       if (n === 'activeTexture') unit = a[0]; else if (n === 'bindTexture') bound['t' + unit + a[0]] = a[1]; else if (n === 'bindBuffer') bound['b' + a[0]] = a[1];
-      else if (n === 'shaderSource') { const src = a[1].replace(/#define SHADER_NAME .*/, '').replace(/(cs(?:At|Wheel))\[ \d+ \]/g, '$1[]'); tags.set(a[0], { h: 's' + md(src) }); shaders.add(md(src)); } else if (n === 'attachShader') grow(a[0], tagOf(a[1]));
+      else if (n === 'shaderSource') { const src = a[1].replace(/#define SHADER_NAME .*/, '').replace(/(cs(?:At|Wheel))\[ \d+ \]/g, '$1[]'); tags.set(a[0], { h: 's' + md(src) }); shaders.add(md(src)); if (process.env.SHADERS_TO) (globalThis.__src ||= {})[md(src)] = src; } else if (n === 'attachShader') grow(a[0], tagOf(a[1]));
       else if (n === 'compressedTexSubImage3D') slice(bound['t' + unit + a[0]], a);
       else if (/^(tex(Sub)?Image|texStorage|compressedTex|texParameter|generateMipmap)/.test(n)) { const t = a[0] >= 0x8515 && a[0] <= 0x851A ? 0x8513 : a[0]; piece(bound['t' + unit + t], n + a.map(tagOf).join()); }
       else if (n === 'bufferData') { if (bound['b' + a[0]]) tags.set(bound['b' + a[0]], { h: 't' + md(a.map(tagOf).join()) }); }      // (what is in it now, not how it came there)
@@ -52,11 +52,11 @@ for (let i = 0; i < 360; i++) await still(1000 / 60); for (let i = 0; i < 4000 &
 const START = g.START_FINISH_AT ?? 150;
 const put = (s) => { const s0 = Math.floor(s); Object.assign(g.trackState, g.placeOnGrid(g.track, g.car, START - s0)); g.car.vx = 0; g.capture(g.car, g.pose); g.capture(g.car, g.poseA); g.capture(g.car, g.poseB); g.camYaw = g.car.yaw; g.camPos.set(g.car.x - 6.8 * Math.cos(g.car.yaw), g.car.z - g.BASE + 2.3, -g.car.y + 6.8 * Math.sin(g.car.yaw)); };
 const tick = () => { vt += 1000 / 60; __tick(vt); };
-seed = 7; for (let k = 0; k < 5; k++) tick();
+seed = 7; globalThis.__turn = 0; for (let k = 0; k < 5; k++) tick();
 const L = g.track.length, list = L > 4000 ? { city: 330, market: 705, jungle: 1010, ford: 1285, climb: 1590, switchback: 1900, summit: 2620, drop: 3090, cityIn: 3750, alley: 4060 } : { a: 5, b: L * 0.3, c: L * 0.7 };
 for (const [name, s] of Object.entries(list)) { put(s); if (g.post) g.post.cut(); for (let k = 0; k < 6; k++) tick(); H = crypto.createHash('md5'); count = 0; tick(); tick(); tick(); log(name.padEnd(12), H.digest('hex').slice(0, 16), count, 'calls'); H = null; if (process.env.BY) { for (const [k, L] of Object.entries(by)) { log('   ', k, L.length, md(L.join('\n'))); (globalThis.LIST ||= {})[name + ' ' + k] = L; delete by[k]; } } }
 if (process.env.BY) (await import('node:fs')).writeFileSync(process.env.BY, JSON.stringify(globalThis.LIST));
 if (!g.menu.driving) g.menu.drive(); put(120); g.held.add('KeyW'); H = crypto.createHash('md5'); count = 0; const car = () => md(JSON.stringify([g.car.x, g.car.y, g.car.z, g.car.yaw, g.car.vx, g.car.rpm, g.car.gear]));
 for (let k = 0; k < 150; k++) { if (k === 60) g.held.add('KeyA'); if (k === 75) g.held.delete('KeyA'); if (k === 120) g.held.add('KeyS'); tick(); } g.held.clear();
 log('driving'.padEnd(12), H.digest('hex').slice(0, 16), count, 'calls, car', car(), Math.round(g.car.vx * 3.6), 'km/h'); H = null;
-log('shaders'.padEnd(12), md([...shaders].sort().join()), shaders.size, '| meshes', md(g.scene.children.map((o) => o.name).join())); console.error(((real() - t0) / 1000).toFixed(0) + ' s'); process.exit(0);
+log('shaders'.padEnd(12), md([...shaders].sort().join()), shaders.size, '| meshes', md(g.scene.children.map((o) => o.name).join())); if (process.env.SHADERS_TO) (await import('node:fs')).writeFileSync(process.env.SHADERS_TO, JSON.stringify(globalThis.__src)); console.error(((real() - t0) / 1000).toFixed(0) + ' s'); process.exit(0);

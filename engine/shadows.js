@@ -7,11 +7,12 @@ const ROOM = 1.02;      // the far map reaches this much further on every side t
 export function steadyFarShadow({ renderer, sun, size, plain = false }) {
   const S = sun.shadow, update = S.updateMatrices, st = { drawn: 0, kept: 0, on: true }, V = new THREE.Vector3(), Q = new THREE.Quaternion(), old = { cam: S._cameras[1].clone(), mat: new THREE.Matrix4(), fr: new THREE.Frustum(), view: new THREE.Vector4(), dir: new THREE.Vector3(9, 9, 9), have: false };
   // three.js gives the shadow map a colour picture that nothing reads, 34 MB of it: a quarter of that is the least it takes
-  const w = size * 2, map = new THREE.WebGLRenderTarget(w, size, { format: THREE.RedFormat, type: THREE.UnsignedByteType, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-  map.depthTexture = new THREE.DepthTexture(w, size, THREE.UnsignedIntType); Object.assign(map.depthTexture, { name: '.shadowMap', format: THREE.DepthFormat, compareFunction: plain ? THREE.LessEqualCompare : null }); map.depthTexture.minFilter = map.depthTexture.magFilter = plain ? THREE.LinearFilter : THREE.NearestFilter;
+  const mapOf = () => { const w = size * 2, map = new THREE.WebGLRenderTarget(w, size, { format: THREE.RedFormat, type: THREE.UnsignedByteType, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  map.depthTexture = new THREE.DepthTexture(w, size, THREE.UnsignedIntType); Object.assign(map.depthTexture, { name: '.shadowMap', format: THREE.DepthFormat, compareFunction: plain ? THREE.LessEqualCompare : null }); map.depthTexture.minFilter = map.depthTexture.magFilter = plain ? THREE.LinearFilter : THREE.NearestFilter; return map; };
+  let map = mapOf(); const letGo = (m) => { if (m.depthTexture) m.depthTexture.dispose(); m.dispose(); };
   // (three.js makes its own map again when the kind of shadow has changed since its last frame: let it notice the kind first, with a light that has nothing to draw)
   renderer.shadowMap.render([{ shadow: { autoUpdate: false, needsUpdate: false } }], new THREE.Scene(), new THREE.PerspectiveCamera());
-  if (renderer.capabilities.reversedDepthBuffer !== true) { if (S.map) { if (S.map.depthTexture) S.map.depthTexture.dispose(); S.map.dispose(); } S.map = map; }
+  if (renderer.capabilities.reversedDepthBuffer !== true) { if (S.map) letGo(S.map); S.map = map; }
   let skip = false, turn = 0, forced = true;
   // does the map of the last time still hold everything that the far part of this view may read? The far part is a slice of the view, eight corners
   function covers(cam) {
@@ -39,5 +40,7 @@ export function steadyFarShadow({ renderer, sun, size, plain = false }) {
     if (skip) { S.updateMatrices(sun, cam); if (skip) { map.scissor.set(0, 0, size, size); map.scissorTest = true; } }
     try { return draw.call(this, lights, scene, cam); } finally { inside = false; map.scissorTest = false; if (skip) st.kept++; else st.drawn++; skip = false; forced = false; }
   };
-  return { st, again() { forced = true; } };
+  return { st, again() { forced = true; },
+    // another picture quality: a finer or coarser map in the old one's place
+    resize(to) { if (to === size) return; size = to; S.mapSize.set(to, to); const mine = S.map === map, was = map; map = mapOf(); if (mine) S.map = map; letGo(was); old.have = false; forced = true; } };
 }

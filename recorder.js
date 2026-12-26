@@ -24,12 +24,13 @@ const row = (f) => `${Math.round(f.ms)} ms at ${f.at} m (${f.place}), ${f.kmh} k
 export function reportText(R) {
   const h = R.info || {}, L = [...(R.freezes || [])].sort((a, b) => b.ms - a.ms);
   return ['Peregrine drive report', `graphics: ${h.chip || 'not told'}${h.chip && slowChip(h.chip) ? ' (the slower chip of a laptop)' : ''}`, `${h.quality || ''} quality, drawn at ${h.drawn || ''}, ${h.browser || ''}`,
-    ...(R.stopped ? [`stopped: ${R.stopped}`] : []), `last seen at ${R.at} m (${R.place}), ${R.kmh} km/h, ${R.view}, ${Math.round(R.t)} s after the start, ${R.fps} fps`, `memory: ${R.memory || 'not told'}`,
+    ...(R.stopped ? [`stopped: ${R.stopped}`] : []), `last seen at ${R.at} m (${R.place}), ${R.kmh} km/h, ${R.view}, ${Math.round(R.t)} s after the start, ${R.fps} fps`, `memory: ${R.memory || 'not told'}`, ...(R.loads || []),
     `freezes: ${R.count || 0}${L.length ? ', the longest first:' : ''}`, ...L.slice(0, 12).map((f) => '  ' + row(f))].join('\n');
 }
 
+// loads(): the lines on how long it took to open (engine/loadtimes.js)
 // where(): { at, place, kmh, view }; info(): { quality, drawn, ... }; made(): what the graphics card holds now, { shaders, pictures, shapes, size }
-export function createRecorder({ where, info, made, store = null, now = () => performance.now() }) {
+export function createRecorder({ where, info, made, loads = () => [], store = null, now = () => performance.now() }) {
   const R = { started: Date.now(), t: 0, at: 0, place: '', kmh: 0, view: '', fps: 0, count: 0, freezes: [], stopped: null, closed: false, info: null, memory: '' }, freeze = createDetector(); let last = null, t0 = now(), saved = 0, n = 0, before = null, heap = 0, skip = 30;
   try { before = JSON.parse(store && store.getItem(FREEZE.key)); } catch (e) { /* storage blocked */ }
   const save = () => { try { if (store) store.setItem(FREEZE.key, JSON.stringify(R)); } catch (e) { /* full or blocked */ } };
@@ -43,11 +44,11 @@ export function createRecorder({ where, info, made, store = null, now = () => pe
       R.count++; R.freezes.push(f); if (R.freezes.length > FREEZE.keep) R.freezes.splice(R.freezes.reduce((a, q, i, L) => (q.ms < L[a].ms ? i : a), 0), 1);
     }
     last = m; heap = h;
-    if (now() - saved > FREEZE.every * 1000) { const s = (now() - saved) / 1000; R.fps = saved ? Math.round(n / s) : 0; n = 0; saved = now(); Object.assign(R, where()); R.info ||= info(); R.memory = `${h ? Math.round(h) + ' MB of script, ' : ''}${m.pictures} pictures, ${m.shapes} shapes, ${m.shaders} shaders`; save(); }
+    if (now() - saved > FREEZE.every * 1000) { const s = (now() - saved) / 1000; R.fps = saved ? Math.round(n / s) : 0; n = 0; saved = now(); Object.assign(R, where()); R.info ||= info(); R.loads = loads(); R.memory = `${h ? Math.round(h) + ' MB of script, ' : ''}${m.pictures} pictures, ${m.shapes} shapes, ${m.shaders} shaders`; save(); }
     return f;
   }
   return { frame, rest() { skip = 30; }, stop(why) { if (R.stopped) return; R.stopped = String(why).slice(0, 500); Object.assign(R, where()); R.info ||= info(); save(); }, close() { R.closed = true; save(); }, open() { R.closed = false; },
-    text: () => { Object.assign(R, where()); R.info ||= info(); return reportText(R); }, record: R, before: before && before.t > 5 && (before.stopped || !before.closed) ? before : null, since: () => now() - t0 };
+    text: () => { Object.assign(R, where()); R.info ||= info(); R.loads = loads(); return reportText(R); }, record: R, before: before && before.t > 5 && (before.stopped || !before.closed) ? before : null, since: () => now() - t0 };
 }
 
 // how much is sent to the graphics card, counted where it is sent (shapes; pictures show as made): () -> bytes so far

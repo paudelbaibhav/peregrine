@@ -101,7 +101,8 @@ const W = 256, H = 256, img = picture(W, H);
   const S = 64, shown = picture(S, S, 5), kept = new Map(), out = []; let fetched = 0;
   const clean = (k) => k.split('?')[0];
   globalThis.self = { postMessage: (m) => out.push(m) }; globalThis.postMessage = () => {};
-  globalThis.caches = { open: async () => ({ match: async (k) => (kept.has(k) ? new Response(kept.get(k)) : undefined), put: async (k, r) => { kept.set(k, new Uint8Array(await r.arrayBuffer())); }, delete: async (k, o) => { for (const x of [...kept.keys()]) if (o && o.ignoreSearch ? clean(x) === clean(k) : x === k) kept.delete(x); return true; } }) };
+  globalThis.caches = { open: async () => ({ match: async (k) => (kept.has(k) ? new Response(kept.get(k)) : undefined), put: async (k, r) => { kept.set(k, new Uint8Array(await r.arrayBuffer())); }, keys: async (k, o) => [...kept.keys()].filter((x) => (o && o.ignoreSearch ? clean(x) === clean(k) : x === k)).map((url) => ({ url })),
+    delete: async (k, o) => { k = k.url || k; for (const x of [...kept.keys()]) if (o && o.ignoreSearch ? clean(x) === clean(k) : x === k) kept.delete(x); return true; } }) };
   globalThis.fetch = async () => { fetched++; return new Response(new Uint8Array(4)); }; globalThis.createImageBitmap = async () => ({ close() {} });
   globalThis.OffscreenCanvas = class { getContext() { return { drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(shown) }) }; } };
   await import('../bcworker.js');
@@ -110,5 +111,12 @@ const W = 256, H = 256, img = picture(W, H);
   const up = new Uint8Array(S * S * 4); for (let y = 0; y < S; y++) up.set(shown.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);
   check('the store gives back the same bytes, a changed file is packed anew', out.map((o) => o.from).join() === 'new,store,new,new' && fetched === 3 && kept.size === 1 && same(out[0].mips, out[1].mips) && same(out[0].half, out[1].half), out.map((o) => o.error || o.from).join(', '));
   check('the worker packs the picture bottom row first, as the main page does', same([out[0].mips[0]], [encodeBC5(up, S, S)]) && out[0].half[0].length === (S / 2) ** 2 && out[0].mips.length === 7 && out[0].half.length === 6, `${out[0].mips.length} levels, ${out[0].half.length} at half size`);
+  // two different ones made from one file lie side by side; the smallest copy's is kept until a better one takes its place
+  kept.clear(); out.length = 0; const say = async (d) => { await self.onmessage({ data: { id: 1, size: S, format: 'bc5', half: true, ...d } }); return out.at(-1); }, names = () => [...kept.keys()].map((k) => k.slice(9)).sort().join(' ');
+  await ask('http://x/a.webp?sheet-one&1'); await ask('http://x/a.webp?sheet-two&1'); await ask('http://x/a.webp?sheet-one&2'); const two = names(); kept.clear();
+  const T = { what: 'first', url: 'http://x/b.webp', small: 'http://x/512/b.webp', tiny: true, key: 'http://x/b.half?n&1', smallKey: 'http://x/1024/b.webp?n&1', tinyKey: 'http://x/512/b.webp?n&1' }, t1 = await say(T), t2 = await say(T), after = names(), t3 = await say({ ...T, tiny: false }), better = names(), t4 = await say(T);
+  await say({ what: 'whole', url: 'http://x/b.webp', key: 'http://x/b.webp?w&1', halfKey: T.key, tinyKey: T.tinyKey }); const t5 = await say(T);
+  check('one file may lie in the store in two kinds', two === 'a.webp?sheet-one&2 a.webp?sheet-two&1', two);
+  check('the smallest copy is squeezed once and stays until a better one is there', [t1, t2, t3, t4, t5].map((r) => r.from + (r.rough ? ' rough' : '') + (r.exact ? ' exact' : '')).join() === 'new rough,store rough,new,store,store exact' && after === '512/b.webp?n&1' && better === '1024/b.webp?n&1', `${after} then ${better}`);
 }
 process.exit(fails ? 1 : 0);

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { S as SCENE } from './scenery.js';
 import { small as smaller } from './smallfiles.js';
 import { canKeep, clearOld } from './picstore.js';
+import { loadTimes } from './engine/loadtimes.js';
 
 // Once a picture is on the graphics card the page's own copy of it is let go (Dec 23). three.js keeps it, and nothing reads it again:
 // on High that was 900 MB held twice, in a browser tab, on a laptop. (After a lost graphics card the game loads again from the start.)
@@ -57,7 +58,7 @@ export function work(job, transfer = job.rgba ? [job.rgba.buffer] : []) {
     const most = Math.max(1, Math.min(SCENE.pictures.workers, (navigator.hardwareConcurrency || 4) - SCENE.pictures.spare));      // (some threads stay free: the page itself, Windows and the player's other programs want one too)
     if (!POOL.idle.length && POOL.workers.length < most) {
       const w = new Worker(new URL('./bcworker.js', import.meta.url), { type: 'module' }); POOL.workers.push(w); POOL.idle.push(w);
-      w.onmessage = (e) => { const q = POOL.wait.get(e.data.id); POOL.wait.delete(e.data.id); POOL.idle.push(w); if (e.data.error) q.reject(new Error(e.data.error)); else q.resolve(e.data); next(); };
+      w.onmessage = (e) => { const q = POOL.wait.get(e.data.id); POOL.wait.delete(e.data.id); POOL.idle.push(w); if (e.data.error) q.reject(new Error(e.data.error)); else { loadTimes.picture(e.data.from); q.resolve(e.data); } next(); };
       w.onerror = (e) => { for (const q of POOL.wait.values()) q.reject(e); POOL.wait.clear(); POOL.jobs.length = 0; stop(); };
     }
     next();

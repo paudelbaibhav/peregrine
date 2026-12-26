@@ -51,9 +51,11 @@ export async function bitByBit(scene, draw, { only = null, weight = 60000, stop 
   const all = [], isDrawn = (o) => o.isMesh || o.isPoints || o.isLine || o.isSprite; const alone = only && only.parent !== scene ? [only] : []; for (const r of [scene, ...alone]) r.traverse((o) => { if (isDrawn(o) && !(o.parent && o.parent.isScene && o.name === 'sky')) all.push(o); });
   const kind = (o) => [].concat(o.material).map((m) => m.id).join(); all.sort((a, b) => (kind(a) < kind(b) ? -1 : kind(a) > kind(b) ? 1 : 0));
   const todo = only ? all.filter((o) => { for (let p = o; p; p = p.parent) if (p === only) return true; return false; }) : all;
+  const there = new Set([...scene.children, ...alone]);      // (what comes into the scene meanwhile has not all it needs yet: the car is being put together. It has its own turn)
   for (let i = 0; i < todo.length && !stop();) {
     const part = new Set(); let n = 0; while (i < todo.length && (n < weight || !part.size)) { const o = todo[i++], g = o.geometry; part.add(o); n += 1500 + (g && !g.userData.sent ? (g.attributes.position ? g.attributes.position.count : 0) + (o.isInstancedMesh ? 16 * o.instanceMatrix.count / 8 : 0) : 0); if (g) g.userData.sent = true; }
     const layers = new Map(), undo = []; for (const o of all) if (!part.has(o)) { layers.set(o, o.layers.mask); o.layers.mask = 0; }
+    for (const c of scene.children) if (c.visible && !there.has(c)) { c.visible = false; undo.push(() => { c.visible = true; }); }
     const seen = new Set(); for (const o of part) for (let p = o; p && p !== scene; p = p.parent) { if (seen.has(p)) break; seen.add(p); if (!p.visible) { p.visible = true; undo.push(() => { p.visible = false; }); } }
     for (const o of part) { if (o.frustumCulled && !o.isCopies) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); } if (o.isInstancedMesh && !o.count) { o.count = 1; undo.push(() => { o.count = 0; }); }
       const g = o.geometry; if (g && g.isInstancedBufferGeometry && !g.instanceCount) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); } if (g && !g.drawRange.count) { g.drawRange.count = 3; undo.push(() => { g.drawRange.count = 0; }); } }

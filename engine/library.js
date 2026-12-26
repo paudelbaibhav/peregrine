@@ -43,9 +43,10 @@ vec4 lbRead(int what, vec2 uv, vec2 at) {                        // (the card wo
 }
 `;
 
+const sharpFor = (renderer) => (SHARP ? SHELF.sharp.find(([tall]) => renderer.domElement.height <= tall)[1] : 0);
 let one = null;
 export function library(renderer) { return (one ??= createLibrary(renderer)); }
-export function createLibrary(renderer, { layers = SHELF.layers, sharp = SHARP ? SHELF.sharp.find(([tall]) => renderer.domElement.height <= tall)[1] : 0, job = work, key = keyOf } = {}) {
+export function createLibrary(renderer, { layers = SHELF.layers, sharp = sharpFor(renderer), job = work, key = keyOf } = {}) {
   const gl = renderer.getContext(), can = renderer.extensions.has('WEBGL_compressed_texture_s3tc') && renderer.extensions.has('EXT_texture_compression_rgtc');
   const F = can ? { alb: THREE.RGBA_S3TC_DXT5_Format, nrm: THREE.RED_GREEN_RGTC2_Format } : { alb: THREE.RGBAFormat, nrm: THREE.RGFormat }, GLF = can ? { alb: 0x83F3, nrm: 0x8DBD } : { alb: 0x1908, nrm: 0x8227 }, bytesOf = { alb: 4, nrm: 2 }, HAO = SHARP ? 1024 : 512;
   const st = { mode: can ? 'squeezed' : 'plain', bytes: 0, sent: 0, first: 0, whole: 0, queue: 0 };
@@ -75,7 +76,7 @@ export function createLibrary(renderer, { layers = SHELF.layers, sharp = SHARP ?
 
   // ---- the pictures
   const abs = (u) => new URL(u, ROOT).href;
-  async function keysOf(p) { return (p.keys ??= (async () => { const k = async (u, what) => key(abs(u), what), half = (x) => (x ? x.replace('?', '.half?') : null), [a, n, sa, sn] = await Promise.all([k(p.alb, 'bc3-2048'), k(p.nrm, 'bc5-2048-h'), k(p.sAlb, 'bc3-1024'), k(p.sNrm, SHARP ? 'bc5-1024-i' : 'bc5-1024-h')]); return { a, n, ha: half(a), hn: half(n), sa, sn }; })()); }
+  async function keysOf(p) { return (p.keys ??= (async () => { const k = async (u, what) => key(abs(u), what), half = (x) => (x ? x.replace('?', '.half?') : null), none = Promise.resolve(null), [a, n, sa, sn, ta, tn] = await Promise.all([k(p.alb, 'bc3-2048'), k(p.nrm, 'bc5-2048-h'), k(p.sAlb, 'bc3-1024'), k(p.sNrm, SHARP ? 'bc5-1024-i' : 'bc5-1024-h'), p.tAlb ? k(p.tAlb, 'bc3-512') : none, p.tNrm ? k(p.tNrm, 'bc5-512') : none]); return { a, n, ha: half(a), hn: half(n), sa, sn, ta, tn }; })()); }
   function place(p, r, kind) { const n = kind === 'nrm'; send(n ? tex.nrm : tex.alb, kind, 1024, p.at.x, r.mips); if (n && r.half) send(tex.hao, 'nrm', HAO, p.at.x, r.half); }
   // a browser whose workers cannot unpack pictures: unpacked here, squeezed there
   async function here(d) {
@@ -86,13 +87,13 @@ export function createLibrary(renderer, { layers = SHELF.layers, sharp = SHARP ?
   async function first(p, tiny = SHARP) {      // at 1024, now; tiny: from the smallest copy
     const inW = inWorkers(), K = can && inW ? await keysOf(p) : {}; tiny &&= can && inW;      // (without squeezing or workers nothing better comes later: at 1024 at once)
     const J = (kind) => { const n = kind === 'nrm', d = { url: abs(n ? p.nrm : p.alb), small: abs((tiny && (n ? p.tNrm : p.tAlb)) || (n ? p.sNrm : p.sAlb)), tiny: tiny && !!(n ? p.tNrm : p.tAlb), size: 1024, haoSize: HAO, format: n ? 'bc5' : 'bc3', half: n };
-      return !inW ? here(d) : !can ? job({ ...d, what: 'plain' }) : SHARP ? job({ ...d, what: 'first', key: n ? K.hn : K.ha, smallKey: n ? K.sn : K.sa }) : job({ ...d, url: d.small, key: n ? K.sn : K.sa }); };
+      return !inW ? here(d) : !can ? job({ ...d, what: 'plain' }) : SHARP ? job({ ...d, what: 'first', key: n ? K.hn : K.ha, smallKey: n ? K.sn : K.sa, tinyKey: n ? K.tn : K.ta }) : job({ ...d, url: d.small, key: n ? K.sn : K.sa }); };
     const [a, n] = await Promise.all([J('alb'), J('nrm')]); place(p, a, 'alb'); place(p, n, 'nrm'); p.exact = !sharp || !!(a.exact && n.exact); p.rough = !!(a.rough || n.rough); st.first++;
   }
   // the ready made copy of 1024, for a picture that is never wanted in full
   const better = (p) => first(p, false);
   async function whole(p) {      // at 2048: its half into the library, and all of it into the sharp set if it has a place there
-    const K = await keysOf(p), [a, n] = await Promise.all([job({ what: 'whole', url: abs(p.alb), size: 2048, format: 'bc3', half: false, key: K.a, halfKey: K.ha }), job({ what: 'whole', url: abs(p.nrm), size: 2048, format: 'bc5', half: true, key: K.n, halfKey: K.hn })]);
+    const K = await keysOf(p), [a, n] = await Promise.all([job({ what: 'whole', url: abs(p.alb), size: 2048, format: 'bc3', half: false, key: K.a, halfKey: K.ha, tinyKey: K.ta }), job({ what: 'whole', url: abs(p.nrm), size: 2048, format: 'bc5', half: true, key: K.n, halfKey: K.hn, tinyKey: K.tn })]);
     if (!p.exact) { p.rough = false; place(p, { mips: a.mips.slice(1) }, 'alb'); place(p, { mips: n.mips.slice(1), half: n.half }, 'nrm'); p.exact = true; } st.whole++; return { a, n };
   }
   // list: [[colour, normal, its size in metres], ...], one kind of thing's pictures in the order its shader counts them -> where each lies: vectors for its `uniform vec2 xxAt[]`
@@ -117,10 +118,16 @@ export function createLibrary(renderer, { layers = SHELF.layers, sharp = SHARP ?
   }
   // the rest of the full pictures, one after another, when nothing nearer wants the workers: the library then holds exactly what the full ones hold
   // (soon: the pictures round the camera, the nearest first)
+  // another picture quality on a finer or coarser screen: more or fewer places. The new ones are empty and fill up again from what is kept, the nearest first
+  function refit(n = sharpFor(renderer)) {
+    if (!can || !sharp || n === sharp) return; const old = [tex.albS, tex.nrmS]; for (let i = queue.length - 1; i >= 0; i--) if (old.includes(queue[i].t)) queue.splice(i, 1);
+    for (const s of slots) if (s.p) { s.p.at.y = -1; s.p.slot = -1; s.p.busy = false; } sharp = n; slots.length = 0; for (let i = 0; i < n; i++) slots.push({ p: null, stamp: 0 });
+    tex.albS = shelf('alb', 2048, n); tex.nrmS = shelf('nrm', 2048, n); uniforms.lbAlbS.value = tex.albS; uniforms.lbNrmS.value = tex.nrmS; for (const t of old) t.dispose(); serve();
+  }
   let calm = false, soon = []; const poor = (q) => q && !q.busy && !(q.failed > 2) && (q.fine && sharp ? !q.exact : q.rough);
   const improve = (p) => { p.busy = true; going++; return (p.fine && sharp ? whole(p).then(() => { p.rough = false; }) : better(p)).then(() => { p.busy = false; }, () => { p.busy = false; p.failed = (p.failed || 0) + 1; }).finally(() => { going--; serve(); }); };
   function refine() { if (!calm || going >= SHELF.whole || queue.length > 60) return; let p = null; for (const id of soon) if (poor(pics[id])) { p = pics[id]; break; } p ||= pics.find(poor); if (p) improve(p); }
-  return { tex, uniforms, pics, byPath, slots, st, can, take, want, flush, sharp, set soon(ids) { soon = ids; }, get refining() { return calm; }, set refining(on) { calm = on; if (on) serve(); },
+  return { tex, uniforms, pics, byPath, slots, st, can, take, want, flush, refit, get sharp() { return sharp; }, set soon(ids) { soon = ids; }, get refining() { return calm; }, set refining(on) { calm = on; if (on) serve(); },
     async ready() { let n = -1; while (n !== pics.length) { n = pics.length; await Promise.all(pics.map((p) => p.first)); } },
     // before the first frame: `sharpest` in full, in their places; `next` at least as good as 1024
     async open(sharpest, next, breath) { want(sharpest); const poorOnes = next.map((id) => pics[id]).filter((p) => poor(p) && !wanted.includes(p.id)); const job = Promise.all(poorOnes.map((p) => { p.busy = true; return better(p).catch(() => {}).then(() => { p.busy = false; }); })); let left = true; job.then(() => { left = false; });

@@ -7,6 +7,7 @@
 // reaches. By day the sun is hundreds of times stronger and nothing shows, as outside; in the jungle's shade and at night it does.
 // What each lamp gives is plain numbers in carlive.js (LAMPS, lampLight; tested in test/carlive.mjs).
 import * as THREE from 'three';
+import './worldlight.js';      // (both add to the same piece of three.js, always in this order: otherwise chance decided at each start which came first, and every shader was another one)
 import { hazeUniforms } from './light.js';
 import { LAMPS, lampLight } from './carlive.js';
 import { onCar } from './car.js';

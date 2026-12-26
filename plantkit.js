@@ -81,7 +81,7 @@ export async function loadPlants({ renderer = null, scene, camera, track, avoid 
   const items = made('plants.items', () => placePlants(track, height, avoid, riverPts).filter((p) => kit[p.plant]));
   const loader = new GLTFLoader(), models = {}, spots = createSpots(items, (p) => [p.x, p.y]);
   for (const name of Object.keys(kit)) {
-    const g = await openModel(loader, small(`${dir}${name}.glb`)); if (renderer) { const L = []; g.scene.traverse((o) => { if (o.isMesh) L.push(o.material); }); await squeezePictures(renderer, L); }
+    const g = await openModel(loader, small(`${dir}${name}.glb`)); if (renderer) { const L = []; g.scene.traverse((o) => { if (o.isMesh) L.push(o.material); }); await squeezePictures(renderer, L, small(`${dir}${name}.glb`)); }
     models[name] = {};
     g.scene.traverse((o) => {
       if (!o.isMesh) return;

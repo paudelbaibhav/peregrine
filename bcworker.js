@@ -1,6 +1,7 @@
 // A worker for texarray.js: block-compresses one texture layer with all its mip levels (bcpack.js), off the main thread,
 // so the textures squeeze on several cores while the rest of the game loads.
 // In, either   { id, rgba (Uint8Array, transferred), size, format: 'bc3' | 'bc5' }              out: { id, mips: [Uint8Array, ...] }
+//   key: kept in the store under that name; { id, what: 'kept', key } asks for it: mips or null
 // or           { id, url, size, format, half, key }: fetches and unpacks the picture here too    out: { id, mips, half: [...] or null, from }
 //   half: also the third and fourth channel (height, AO) at half size, as bc5
 //   cut: a second picture whose brightness is the first one's cut-out. In one file a canvas would turn the colour of every empty point
@@ -49,19 +50,20 @@ async function fromUrl({ url, size, format, half, key, cut = null }) {
 }
 
 // ---- for the picture shelf (engine/library.js), which holds every picture at 1024 and only the few that are close to the eye at 2048
-// 'first': the picture at 1024, as soon as it can be had: the exact half of the full one if it was worked out in an earlier start, else the ready made small copy
+// 'first': the picture at 1024, as soon as it can be had: the exact half of the full one if it was worked out in an earlier start, else the ready made small copy.
+//   That one's squeezed picture is kept too, until a better one takes its place: a start that comes before the drive has fetched them all has nothing to squeeze then
 // 'whole': the full one with all its sizes; its half is kept for the next start's 'first'. half of a normal picture: height and shade, always at 1024
 const inner = (rgba, size) => { const o = new Uint8Array(size * size * 4); for (let i = 0; i < o.length; i += 4) { o[i] = rgba[i + 2]; o[i + 1] = rgba[i + 3]; } return o; };
-async function first({ url, small, tiny = false, size, format, half, key, smallKey }) {
-  let store = null; try { store = key || smallKey ? await open(STORE) : null; for (const [k, exact] of [[key, true], [smallKey, false]]) { const hit = store && k && await store.get(k); if (hit) return { ...splitMips(hit), exact, from: 'store' }; } } catch { store = null; }
+async function first({ url, small, tiny = false, size, format, half, key, smallKey, tinyKey = null }) {
+  let store = null; try { store = key || smallKey ? await open(STORE) : null; for (const [k, exact] of [[key, true], [smallKey, false], ...(tiny ? [[tinyKey, false]] : [])]) { const hit = store && k && await store.get(k); if (hit) return { ...splitMips(hit), exact, rough: k === tinyKey, from: 'store' }; } } catch { store = null; }
   const r = await fetch(small); if (!r.ok) throw new Error(`${small}: ${r.status}`); const rgba = await pixels(await r.blob(), size);
   const out = { half: half ? pack(inner(rgba, size), size, encodeBC5) : null, mips: pack(rgba, size, format === 'bc3' ? encodeBC3 : encodeBC5) };
-  if (store && smallKey && !tiny) try { await store.put(smallKey, joinMips(out)); } catch { /* full: worked out again next time */ }
+  const own = tiny ? tinyKey : smallKey; if (store && own) try { await store.put(own, joinMips(out)); if (!tiny && tinyKey) await store.drop(tinyKey); } catch { /* full: worked out again next time */ }
   return { ...out, exact: false, rough: tiny, from: 'new' };
 }
 async function whole(job) {
   const out = await fromUrl(job);
-  if (job.halfKey) try { const store = await open(STORE); if (store && !(await store.get(job.halfKey))) await store.put(job.halfKey, joinMips({ mips: out.mips.slice(1), half: out.half })); } catch { /* full */ }
+  if (job.halfKey) try { const store = await open(STORE); if (store && !(await store.get(job.halfKey))) await store.put(job.halfKey, joinMips({ mips: out.mips.slice(1), half: out.half })); if (store && job.tinyKey) await store.drop(job.tinyKey); } catch { /* full */ }
   return out;
 }
 // sheets: big single pictures of any shape (the far land's), each in its own size: [{ url, format: 'bc1' | 'bc3' | 'bc5', from: [which channel of which address goes into channel 0, 1, 2, 3] }]
@@ -86,7 +88,8 @@ async function plain({ small, tiny = false, size, half, haoSize = size }) {
 
 if (typeof self !== 'undefined' && typeof postMessage === 'function') self.onmessage = async (e) => {
   const d = e.data;
-  if (d.rgba) { const mips = pack(d.rgba, d.size, { bc1: encodeBC1, bc3: encodeBC3 }[d.format] || encodeBC5, d.light ? halveLight : halve); self.postMessage({ id: d.id, mips }, mips.map((x) => x.buffer)); return; }
+  if (d.what === 'kept') { let hit = null; try { const store = await open(STORE); hit = store && await store.get(d.key); } catch { /* not there */ } const mips = hit ? splitMips(hit).mips : null; self.postMessage({ id: d.id, mips, from: mips ? 'store' : 'none' }); return; }
+  if (d.rgba) { const mips = pack(d.rgba, d.size, { bc1: encodeBC1, bc3: encodeBC3 }[d.format] || encodeBC5, d.light ? halveLight : halve); if (d.key) try { const store = await open(STORE); if (store) await store.put(d.key, joinMips({ mips })); } catch { /* full */ } self.postMessage({ id: d.id, mips }, mips.map((x) => x.buffer)); return; }
   try { const r = await (d.what === 'first' ? first(d) : d.what === 'whole' ? whole(d) : d.what === 'plain' ? plain(d) : d.what === 'sheet' ? sheet(d) : fromUrl(d)), bufs = [...new Set([...r.mips, ...(r.half || [])].map((x) => x.buffer))]; self.postMessage({ id: d.id, ...r }, bufs); }
   catch (err) { self.postMessage({ id: d.id, error: String(err) }); }
 };

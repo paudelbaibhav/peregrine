@@ -18,10 +18,11 @@ const texture = (url, renderer, srgb) => new THREE.TextureLoader().loadAsync(sma
 // sky a slope sees, share one picture. Without squeezing (some phones), or if it fails: the pictures as they are
 async function squeezed(url, name, renderer, sky) {
   const ex = renderer.extensions; if (!inWorkers() || !['WEBGL_compressed_texture_s3tc', 'WEBGL_compressed_texture_s3tc_srgb', 'EXT_texture_compression_rgtc'].every((n) => ex.has(n))) return null;
-  const at = (n) => new URL(small(`${url}${name}_${n}.webp`), location.href).href, job = async (urls, format, from, light) => { const keys = await Promise.all(urls.map((u) => keyOf(u, `sheet-${format}`))); return work({ what: 'sheet', urls, format, from, light, key: keys.every(Boolean) ? keys.join('+') : null }); };
+  const at = (n) => new URL(small(`${url}${name}_${n}.webp`), location.href).href, job = async (what, urls, format, from, light) => { const keys = await Promise.all(urls.map((u) => keyOf(u, `sheet-${format}-${what}`)));      // (what: two different ones are made from the shape's picture. Until Dec 26 both had one name in the store, and from the second start on the hills had the slope's numbers for how much sun they get)
+    return work({ what: 'sheet', urls, format, from, light, key: keys.every(Boolean) ? keys.join('+') : null }); };
   if (/\/small\/512\//.test(at('color'))) return null;      // (the smallest copies are 342 and 230 high, and a squeezed picture's sides must divide by 4; they are small enough as they are)
   try {
-    const [c, s, b] = await Promise.all([job([at('color')], 'bc1', null, true), job([at('shape')], 'bc5', [[0, 0], [0, 1]]), job(sky ? [at('shape'), at('sky')] : [at('shape')], 'bc5', sky ? [[0, 2], [1, 0]] : [[0, 2], [0, 2]])]);
+    const [c, s, b] = await Promise.all([job('color', [at('color')], 'bc1', null, true), job('shape', [at('shape')], 'bc5', [[0, 0], [0, 1]]), job('seen', sky ? [at('shape'), at('sky')] : [at('shape')], 'bc5', sky ? [[0, 2], [1, 0]] : [[0, 2], [0, 2]])]);
     const [color, shape, seen] = [[c, THREE.RGB_S3TC_DXT1_Format], [s, THREE.RED_GREEN_RGTC2_Format], [b, THREE.RED_GREEN_RGTC2_Format]].map(([r, format]) => {
       if (r.w % 4 || r.h % 4) throw new Error('a side is not a multiple of 4'); const t = new THREE.CompressedTexture(r.mips.map((data, l) => ({ data, width: Math.max(1, r.w >> l), height: Math.max(1, r.h >> l) })), r.w, r.h, format);
       t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return letGo(t); });

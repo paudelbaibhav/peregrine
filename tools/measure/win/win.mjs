@@ -1,6 +1,7 @@
 // How long the game takes to open, to change car and to change picture quality, in a real browser.        node win.mjs <plan> [port]
 //   plan, comma separated:  fresh:<level>[:<more for the address>]   a browser that has never seen the game
 //                           start:<level>[:...]   opened again in the same browser        car:<id>   another car, from the garage        quality:<name>   Settings, Picture quality
+//                           report:   what the player's drive report says
 //   env: CHROME (the browser's file; else the one of @sparticuz/chromium), ANGLE, ND=1 (everything but the drawing itself: a computer without a graphics card draws a hundred times slower), WEB (where puppeteer-core lies)
 import fs from 'node:fs'; import { createRequire } from 'node:module'; import os from 'node:os'; import path from 'node:path';
 const need = createRequire((process.env.WEB || process.cwd()) + '/x.js'), m0 = await import('file://' + need.resolve('puppeteer-core')), pup = m0.default || m0;
@@ -29,6 +30,11 @@ for (const [i, s] of PLAN.split(',').entries()) {
     const o = await origin(); await zero(); await p.keyboard.press('Escape'); await shows('Change car'); await press('Change car'); await p.waitForFunction(() => document.querySelector('#menu.garage'), { timeout: T, polling: 50 });
     await p.waitForSelector(`[data-car="${v}"]`, { timeout: T }); await p.evaluate((id) => document.querySelector(`[data-car="${id}"]`).click(), v); await W(600); await p.waitForFunction(() => !document.querySelector('.ring'), { timeout: T, polling: 50 }); log(`${v} stands in the garage`, await read()); await W(1500);
     await zero(); await press('Drive'); await p.waitForFunction(() => document.getElementById('loading'), { timeout: 60000, polling: 20 }).catch(() => log('no loading picture')); await p.waitForFunction(() => !document.getElementById('loading') && window.__m, { timeout: T, polling: 50 }); log(`== car ${v}`, await read(), (await origin()) === o ? 'in place' : 'the page loaded again');
-  }
+  } else if (kind === 'quality') {
+    const o = await origin(); await p.keyboard.press('Escape'); await shows('Settings'); await press('Settings'); await shows('Picture quality'); let is = '';
+    for (let k = 0; k < 9 && is !== v; k++) { await press('Picture quality'); await W(150); is = await p.evaluate(() => { const x = [...document.querySelectorAll('#menu button')].find((q) => q.textContent.includes('Picture quality')); return x.textContent.replace('Picture quality', '').replace(/[^A-Za-z]/g, ''); }); }
+    await zero(); const t = Date.now(); await p.keyboard.press('Escape'); await W(50); const menuLeft = () => p.evaluate(() => document.getElementById('menu').className); if (/in/.test(await menuLeft().catch(() => ''))) await p.keyboard.press('Escape').catch(() => {});
+    await W(400); if ((await origin()) !== o) { await p.waitForFunction(() => window.__m && window.__m.done, { timeout: T, polling: 200 }); await say('quality ' + v + ', the page loaded again'); } else { await p.evaluate(() => new Promise((r) => { let n = 0; const f = () => (++n > 5 ? r() : requestAnimationFrame(f)); f(); })); log(`== quality ${v} in place after ${((Date.now() - t) / 1000).toFixed(1)} s`, await read()); }
+  } else if (kind === 'report') for (const line of (await p.evaluate(() => window.__recorder.text())).split('\n')) log('  ' + line);
 }
 await b.close();

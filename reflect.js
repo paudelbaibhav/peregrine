@@ -165,12 +165,18 @@ export function createReflections({ renderer, scene, light, track, base }) {
     captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => { waterCam.update(renderer, scene); blurred(waterRT); });
   }
   // the same at the start, one side at a time, so that the page goes on in between (engine/breath.js)
-  async function firstWater() {
+  // sees: the things of the world. What has come to the scene since (the car, its loose parts, boxes and marks) stays out of it
+  async function firstWater(sees) {
     if (!waterCam) return; scene.updateMatrixWorld(); if (light.sky) light.sky.position.copy(waterAt), light.sky.updateMatrixWorld();
     if (waterCam.coordinateSystem !== renderer.coordinateSystem) { waterCam.coordinateSystem = renderer.coordinateSystem; waterCam.updateCoordinateSystem(); } waterCam.updateMatrixWorld();
     const water = waterMat ? scene.children.filter(isWater) : [];
-    for (let k = 0; k < 6; k++) { captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip], () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(waterRT, k); renderer.render(scene, waterCam.children[k]); renderer.setRenderTarget(prev); }); await breathe(); }
+    for (let k = 0; k < 6; k++) { captureWith(renderer, scene, light.LOOK.skyLight, [...water, ...(car ? [car] : []), ...skip, ...scene.children.filter((o) => !sees.has(o))], () => { const prev = renderer.getRenderTarget(); renderer.setRenderTarget(waterRT, k); renderer.render(scene, waterCam.children[k]); renderer.setRenderTarget(prev); }); await breathe(); }
     blurred(waterRT);
   }
-  return { attachCar, lend, firstWater, updateCar, studio, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, leave(o) { skip = [...skip, o]; }, setPieces(list) { pieces = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
+  // another picture quality: the car's own picture of the world, finer or coarser. roots: where things may wear it
+  function resize(size, roots) {
+    if (size === carRT.width) return; carRT.setSize(size, size); const was = carRT.soft; carRT.soft = null; if (!was) return; const next = blurred(carRT);
+    for (const root of roots) if (root) root.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.envMap === was.texture) m.envMap = next; }); was.dispose();
+  }
+  return { resize, attachCar, lend, firstWater, updateCar, studio, behind, attachWater, captureWater, updateWater, setSkip(list) { skip = list; }, leave(o) { skip = [...skip, o]; }, setPieces(list) { pieces = list; }, setCheap(c) { cheap = { ...cheap, ...c }; }, leftOut, carRT, ofCar: (rt) => !!rt && (rt === carRT || world.owns(rt)), world, truth };
 }

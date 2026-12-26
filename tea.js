@@ -78,7 +78,7 @@ function raiseFlag(at, z, size) {
 export async function loadTea({ scene, camera, renderer, heightAt, BASE, avoid = null, url = './worlds/bhaktapur/tea.bin', dir = './tea/' }) {
   const raw = new Uint8Array(await (await fetch(url)).arrayBuffer()), T = readTea(raw, await inflateBrowser(raw.subarray(headOf(raw))));
   const L = new THREE.TextureLoader(), pics = await Promise.all([L.loadAsync(dir + 'leaves.webp'), L.loadAsync(dir + 'leaves_n.webp'), L.loadAsync(dir + 'sprigs.webp')]), shoots = pics.pop(); pics[0].colorSpace = shoots.colorSpace = THREE.SRGBColorSpace; shoots.anisotropy = 4; for (const t of pics) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, SCENE.pictures.sharp); }
-  const map = await squeezePicture(renderer, pics[0]), nrm = pics[1], group = new THREE.Group(); group.name = 'tea'; group.matrixAutoUpdate = false;
+  const map = await squeezePicture(renderer, pics[0], dir + 'leaves.webp'), nrm = pics[1], group = new THREE.Group(); group.name = 'tea'; group.matrixAutoUpdate = false;
   const { near, fine, sprig } = SCENE.tea, U = { teMap: { value: map }, teNrm: { value: nrm }, teReach: { value: new THREE.Vector2(near - 12, near) } };
 
   // ---- the hedges

@@ -288,7 +288,7 @@ export async function loadVegetation({ scene, camera, renderer = null, track, ba
   // holds a ~500-triangle stone and a ~100-triangle one; the light one serves far stones and the pebbles.
   const rockKinds = [];
   const rockGltfs = rockFiles ? await rockFiles : [];
-  if (renderer) { const L = []; for (const g of rockGltfs) g.scene.traverse((o) => { if (o.isMesh) L.push(o.material); }); await squeezePictures(renderer, L); }
+  if (renderer) await Promise.all(rockGltfs.map((g, i) => { const L = []; g.scene.traverse((o) => { if (o.isMesh) L.push(o.material); }); return squeezePictures(renderer, L, small(dir + rman.variants[i].glb)); }));
   for (const [ri, v] of (rman ? rman.variants : []).entries()) {
     const gltf = rockGltfs[ri];
     const meshes = {};
