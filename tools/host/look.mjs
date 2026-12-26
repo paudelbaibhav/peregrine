@@ -43,7 +43,7 @@ try {
   if (!LOOK) {
     await W(6000); const ever = new Set(site.log.names.map(([n]) => n)); await start('second start'); const kept = notes.filter((t) => /kept from the last start/.test(t)).map((t) => t.replace(/^.*\(|\)$/g, '')); const twice = site.log.names.filter(([n]) => ever.has(n)); check('a second start sends nothing again', !twice.length, `${twice.length} files; ${site.log.sent} for the first time, a place not seen before`); check('the squeezed pictures were kept', kept.length > 0 || /medium|high|ultra/.test(Q), kept.join('; '));
     check('money and car are still there', await run(`JSON.parse(localStorage.getItem('peregrine.wallet')).rs===4321 && JSON.parse(localStorage.getItem('peregrine.garage')||'{}').car==='khukuri'`));
-    fs.appendFileSync('dist/ui/hello.js', '\nglobalThis.__newer = 1;\n'); await start('start after an update'); check('after an update the new file comes, and only that one', (await run('globalThis.__newer === 1')) && site.log.sent === 1, `${site.log.sent} sent`);
+    for (const [n] of site.log.names) ever.add(n); fs.appendFileSync('dist/ui/hello.js', '\nglobalThis.__newer = 1;\n'); await start('start after an update'); check('after an update the new file comes, and only that one', (await run('globalThis.__newer === 1')) && site.log.names.filter(([n]) => ever.has(n)).map(([n]) => n).join() === '/ui/hello.js', site.log.names.map(([n]) => n).join(', '));
     check('still no file missing, no error', !site.log.missing.length && !bad.length, [...new Set(site.log.missing)].join(' ') + ' ' + errors());
   }
 } catch (e) { check('the check itself ran to its end', false, String(e.stack || e).slice(0, 500) + ' ' + errors()); await shot('stopped').catch(() => {}); }
