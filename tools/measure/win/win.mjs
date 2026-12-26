@@ -33,8 +33,10 @@ for (const [i, s] of PLAN.split(',').entries()) {
   } else if (kind === 'quality') {
     const o = await origin(); await p.keyboard.press('Escape'); await shows('Settings'); await press('Settings'); await shows('Picture'); await press('Picture'); await shows('Picture quality'); let is = '';
     for (let k = 0; k < 9 && is !== v; k++) { await press('Picture quality'); await W(150); is = await p.evaluate(() => { const x = [...document.querySelectorAll('#menu button')].find((q) => q.textContent.includes('Picture quality')); return x.textContent.replace('Picture quality', '').replace(/[^A-Za-z]/g, ''); }); }
-    await zero(); const t = Date.now(); await p.keyboard.press('Escape'); await W(50); const menuLeft = () => p.evaluate(() => document.getElementById('menu').className); if (/in/.test(await menuLeft().catch(() => ''))) await p.keyboard.press('Escape').catch(() => {});
-    await W(400); if ((await origin()) !== o) { await p.waitForFunction(() => window.__m && window.__m.done, { timeout: T, polling: 200 }); await say('quality ' + v + ', the page loaded again'); } else { await p.evaluate(() => new Promise((r) => { let n = 0; const f = () => (++n > 5 ? r() : requestAnimationFrame(f)); f(); })); log(`== quality ${v} in place after ${((Date.now() - t) / 1000).toFixed(1)} s`, await read()); }
+    // back through the pages of the menu to the road: the last of them makes the change
+    await zero(); const open = () => p.evaluate(() => !!document.getElementById('menu').className).catch(() => false); let t = Date.now(); for (let k = 0; k < 6 && (await open()); k++) { t = Date.now(); await p.keyboard.press('Escape').catch(() => {}); await W(120); }
+    let gone = false; for (let k = 0; k < 15 && !gone; k++) { gone = (await origin()) !== o; if (!gone && is !== 'Low' && is !== 'Lite') break; if (!gone) await W(200); }
+    if (gone) { await p.waitForFunction(() => window.__m && window.__m.done, { timeout: T, polling: 200 }); await say('quality ' + v + ', the page loaded again'); } else { await p.evaluate(() => new Promise((r) => { let n = 0; const f = () => (++n > 5 ? r() : requestAnimationFrame(f)); f(); })); log(`== quality ${v} in place after ${((Date.now() - t) / 1000).toFixed(1)} s`, await read()); }
   } else if (kind === 'report') for (const line of (await p.evaluate(() => window.__recorder.text())).split('\n')) log('  ' + line);
 }
 await b.close();

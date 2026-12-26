@@ -16,6 +16,7 @@ jobs:
       matrix:
         include:
           - { name: medium, before: "fresh:medium,start:medium", plan: "fresh:medium,start:medium,start:medium,car:khukuri,quality:Ultra,quality:High,quality:Medium,quality:Low,report", nd: "1" }
+          - { name: draw-low, before: "fresh:low,start:low", plan: "fresh:low,start:low,car:khukuri", nd: "" }
           - { name: low, before: "fresh:low,start:low", plan: "fresh:low,start:low,start:low,car:khukuri,quality:Lite,report", nd: "1" }
     name: ${{ matrix.name }}
     steps:
