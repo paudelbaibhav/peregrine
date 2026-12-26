@@ -42,6 +42,7 @@ for (const [i, s] of PLAN.split(',').entries()) {
   } else if (kind === 'shot') {      // (taken in the frame itself: the browser clears it afterwards)
     await p.evaluate(() => { window.__got = null; window.__want = 8; }); await p.waitForFunction(() => window.__got, { timeout: T, polling: 200 });
     fs.mkdirSync('shots', { recursive: true }); fs.writeFileSync(`shots/${v}.png`, Buffer.from((await p.evaluate(() => window.__got)).split(',')[1], 'base64')); log('picture', v);
+    if (process.env.PICLOG) { const small = await p.evaluate(async () => { const i = new Image(); i.src = window.__got; await i.decode(); const c = document.createElement('canvas'), k = Math.min(1, 960 / i.width); c.width = i.width * k; c.height = i.height * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/webp', 0.85).split(',')[1]; }); for (let i = 0, n = 0; i < small.length; i += 6000, n++) console.log(`@@PIC ${v} ${n} ${small.slice(i, i + 6000)}`); }      // (into the log as well, for whoever can read only that)
   } else if (kind === 'report') for (const line of (await p.evaluate(() => window.__recorder.text())).split('\n')) log('  ' + line);
 }
 await b.close();
