@@ -1,0 +1,23 @@
+PEREGRINE: WHAT IT IS MADE WITH
+
+Far hills and Himalaya
+  Produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS
+  by the European Union and ESA; all rights reserved. Those organisations accept no liability for this use of the data.
+
+Drawing
+  three.js, (c) 2010-2026 three.js authors, MIT License. The licence: vendor/three/LICENSE
+
+Surface pictures (ground, road, rock, brick, wood, bark) and boulders
+  Made from Poly Haven sets (polyhaven.com), CC0 1.0. No credit is asked for; thank you all the same.
+
+Crash sounds
+  Mixed from recordings on freesound.org by PauliusI, squareal, magnuswaker, craigsmith, LPA134, Sanderboah and others, all CC0 1.0.
+  The whole list: sound/files/crash/SOURCES.txt
+
+Co-driver's voice
+  Spoken by Kokoro-82M by hexgrad, Apache License 2.0. No real person was recorded. More: sound/files/codriver/SOURCES.txt
+
+Driver
+  Body and suit cut from MakeHuman's base mesh, CC0 1.0.
+
+Everything else (cars, houses, plants, engine and world sounds, the driving, the code) was made for this game.

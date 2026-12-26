@@ -19,7 +19,7 @@
   const words = (t) => { const el = document.getElementById('loadtext'); if (el) el.textContent = t; };
   const show = (el, what) => {
     leaving = false; el.dataset.failed = '1'; keep({ sw: kept().sw });
-    el.innerHTML = '<div class="failed"><b>The game could not finish loading.</b><br>Reload the page. If it comes again, stop the server (Ctrl+C), start it with <b>python serve.py</b> in the game\'s folder and open the address it shows.<br><small></small></div>';
+    el.innerHTML = '<div class="failed"><b>The game could not finish loading.</b><br>Reload the page. If it comes again, ' + (/^(localhost|[\d.]+|\[.*\])$/.test(location.hostname) ? 'stop the server (Ctrl+C), start it with <b>python serve.py</b> in the game\'s folder and open the address it shows.' : 'check your internet connection and try again in a few minutes.') + '<br><small></small></div>';
     el.querySelector('small').textContent = what;
   };
   const say = (e) => {
@@ -57,7 +57,7 @@
 <div id="details"></div>
 <template id="credits">
 <p>Far hills and Himalaya produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Those organisations accept no liability for this use of the data.</p>
-<p>Drawn with three.js. The pictures, models and sounds used, with their licences, are listed in the notes that come with the game.</p>
+<p>Drawn with three.js. The pictures, models and sounds used, with their licences: <a href="./CREDITS.txt" target="_blank" rel="noopener">the whole list</a>.</p>
 </template>
 <!-- main.js is started by the script above -->
 </body>

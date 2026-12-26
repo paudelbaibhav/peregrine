@@ -1,0 +1,41 @@
+# The copy that goes online (tools/host/pack.mjs), opened in the real Chrome at an address that is not localhost, over https, on every quality level. Changes nothing and puts nothing online.
+name: Online copy
+on:
+  push:
+    branches: ["claude/online-hosting-0g3l9t"]
+    paths: ["**.js", "index.html", "tools/host/**", "test/pack.mjs", ".github/workflows/online-copy.yml"]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ["lite", "low", "medium", "high", "ultra", "lite look", "medium look"]
+    name: ${{ matrix.what }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/4k/
+            !/mauntaains/
+            !/kaggle/
+      - run: node tools/host/pack.mjs
+      - run: openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj /CN=peregrine.example
+      - run: KEY=key.pem CERT=cert.pem CHROME="$(which google-chrome)" node tools/host/look.mjs ${{ matrix.what }}
+      - uses: actions/upload-artifact@v4
+        if: always() && endsWith(matrix.what, 'look')
+        with: { name: "pictures ${{ matrix.what }}", path: shots/ }
+  whole-clone:
+    # what the host does at each update: the newest commit with everything in it, then the packing
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: |
+          time git clone --depth 1 --branch "$GITHUB_REF_NAME" https://github.com/$GITHUB_REPOSITORY whole
+          cd whole && du -sh . && time node tools/host/pack.mjs && node test/pack.mjs

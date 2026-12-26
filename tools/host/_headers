@@ -1,0 +1,9 @@
+# How the host sends the files (Cloudflare Pages reads this; made part of the site by tools/host/pack.mjs).
+# Every file is kept by the browser and asked about at the next start: unchanged, it isn't sent again; changed, the new one comes. So an update never mixes with old files.
+/*
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+
+/vendor/three/LICENSE
+  Content-Type: text/plain; charset=utf-8

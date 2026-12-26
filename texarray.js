@@ -88,7 +88,7 @@ function canStore() {
 }
 export async function keyOf(url, what) {
   if (!(await canStore())) return null;
-  try { const r = await fetch(url, { method: 'HEAD' }), tag = r.headers.get('etag') || r.headers.get('last-modified'); return r.ok && tag ? `${new URL(url, location.href).href.split('?')[0]}?${what}&${encodeURIComponent(tag)}&${r.headers.get('content-length')}` : null; } catch { return null; }
+  try { const r = await fetch(url, { method: 'HEAD' }), own = (r.headers.get('etag') || '').replace(/^W\//, ''), tag = own || r.headers.get('last-modified'); return r.ok && tag ? `${new URL(url, location.href).href.split('?')[0]}?${what}&${encodeURIComponent(tag)}&${own ? '' : r.headers.get('content-length')}` : null; } catch { return null; }
 }
 export const inWorkers = () => typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function';
 async function layersFrom(urls, size, format, half) {
