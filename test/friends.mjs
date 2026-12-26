@@ -19,7 +19,7 @@ const part = async (name, f) => { if (!only || name.includes(only)) await f(); }
 const med = (A, p = 0.5) => (A.length ? [...A].sort((a, b) => a - b)[Math.floor((A.length - 1) * p)] : NaN), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 let seed = 5; const rnd = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
 const NETS = { 'one city': [20, 10, 0], 'Nepal and India': [50, 20, 0.005], 'Nepal and Europe': [110, 30, 0.01], 'bad mobile': [150, 80, 0.03] };      // ms one way, ms more by chance, part of the messages lost (sent again, which holds up all behind them)
-const T = await realTrack(true), FILES = { sabre: await import('../cars/sabre_wrs.js'), khukuri: await import('../cars/khukuri_rally.js') }, CARS = Object.keys(FILES), specFor = (id, setup, easy) => (easy ? raceSpec(specOf(FILES[id])) : specOf(FILES[id]));
+const T = only === 'serve' ? { net: { byName: { Rajmarg: { points: [] } } } } : await realTrack(true), FILES = { sabre: await import('../cars/sabre_wrs.js'), khukuri: await import('../cars/khukuri_rally.js') }, CARS = Object.keys(FILES), specFor = (id, setup, easy) => (easy ? raceSpec(specOf(FILES[id])) : specOf(FILES[id]));
 
 // the made-up world: a clock (ms), what is to happen when, and a room that passes on
 function world(net = NETS['one city']) {
