@@ -15,12 +15,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: ways-1, plan: "fresh:medium:&bookway=c,fresh:medium:&bookway=d,fresh:medium:&bookway=f", nd: "1" }
-          - { name: ways-2, plan: "fresh:medium:&bookway=f,fresh:medium:&bookway=d,fresh:medium:&bookway=c", nd: "1" }
+          - { name: medium, before: "fresh:medium,start:medium", plan: "fresh:medium,start:medium,start:medium,car:khukuri,quality:Ultra,quality:High,quality:Medium,quality:Low,report", nd: "1" }
+          - { name: low, before: "fresh:low,start:low", plan: "fresh:low,start:low,start:low,car:khukuri,quality:Lite,report", nd: "1" }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
         with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/4k/
+            !/mauntaains/
+            !/kaggle/
+      - uses: actions/checkout@v4      # the game before this work, on the same computer
+        with:
+          ref: e73ac3336cd71a29bd452c6fca00d8aab93719b9
+          path: before
           filter: blob:none
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -36,4 +47,6 @@ jobs:
         run: |
           export WEB="$(cd ../web && pwd -W)" CHROME="C:/Program Files/Google/Chrome/Application/chrome.exe"
           python serve.py 8123 & sleep 3
-          node tools/measure/win/win.mjs "${{ matrix.plan }}" 8123
+          (cd before && python serve.py 8124) & sleep 3
+          echo "@@0 ---- before"; node tools/measure/win/win.mjs "${{ matrix.before }}" 8124
+          echo "@@0 ---- now"; node tools/measure/win/win.mjs "${{ matrix.plan }}" 8123

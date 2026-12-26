@@ -43,7 +43,7 @@ export function createShaderBook(gl) {
   gl.bindAttribLocation = (p, i, name) => { const a = asked.get(p) || {}; asked.set(p, a); if (i === 0) a.first = name; };
   gl.linkProgram = (p) => {
     const a = asked.get(p), [v, f] = a.src.map(plain), first = a.first || '', key = first + '\n' + v + '\n@@\n' + f, e = (shelf.get(key) || []).find((q) => q.free);
-    if (e) { if (!e.prog) build(e); st[e.used ? 'again' : 'given']++; a.e = e; } else { a.e = build(add(v, f, first), p); st.own++; if (st.others.length < 8) st.others.push((/#define SHADER_NAME (\S+)/.exec(a.src[0]) || /#define SHADER_TYPE (\S+)/.exec(a.src[0]) || [0, 'unnamed'])[1]); }
+    if (e) { if (!e.prog) build(e); st[e.used ? 'again' : 'given']++; a.e = e; } else { a.e = build(add(v, f, first), p); st.own++; if (st.book && st.others.length < 8) st.others.push((/#define SHADER_NAME (\S+)/.exec(a.src[0]) || /#define SHADER_TYPE (\S+)/.exec(a.src[0]) || [0, 'unnamed'])[1]); }
     a.e.free = false; a.e.used = true; a.src = null;
   };
   gl.deleteProgram = (p) => { const a = asked.get(p); if (!a || !a.e) return real.deleteProgram(p); a.e.free = true; if (a.e.prog !== p) real.deleteProgram(p); asked.delete(p); };
@@ -55,10 +55,10 @@ export function createShaderBook(gl) {
     async open(list) {
       const had = new Map(); for (const e of all) had.set(e.key, (had.get(e.key) || 0) + 1);      // (three.js has asked for the first few already)
       const mine = all.length; for (const [v, f] of list) { const key = 'position\n' + plain(v) + '\n@@\n' + plain(f), n = had.get(key) || 0; if (n) had.set(key, n - 1); else add(plain(v), plain(f), 'position'); } st.book = all.length - mine; st.early = mine; st.asked = performance.now(); let t = st.asked;
-      const way = new URLSearchParams(location.search).get('bookway') || 'c', L = all.filter((e) => !e.prog), rest = async () => { if (performance.now() - t > 8) { await new Promise((r) => setTimeout(r)); t = performance.now(); } };
-      if (way !== 'a') { for (const e of L) { read(e); await rest(); } gl.flush(); st.read = performance.now(); }
-      if (way === 'f') { let at = 0; const going = new Set(); await new Promise((yes) => { const more = () => { for (const e of going) if (done(e)) going.delete(e); while (at < L.length && going.size < 10) { const e = L[at++]; if (!e.prog) { build(e); going.add(e); } } gl.flush(); if (at < L.length) setTimeout(more, 15); else yes(); }; more(); }); }
-      else if (way === 'd') for (let i = 0; i < L.length; i += 8) { for (const e of L.slice(i, i + 8)) if (!e.prog) build(e); gl.flush(); await new Promise((r) => setTimeout(r, 60)); } else for (const e of L) { if (!e.prog) build(e); await rest(); }
+      // all the halves first: the browser hands them out to its other threads, and each is read once however many shaders it belongs to; then the shaders themselves. (Tried on Windows
+      // against eight at a time, ten under way at any time, and shader by shader: no difference that was larger than from one run to the next)
+      const L = all.filter((e) => !e.prog), rest = async () => { if (performance.now() - t > 8) { await new Promise((r) => setTimeout(r)); t = performance.now(); } };
+      for (const e of L) { read(e); await rest(); } gl.flush(); st.read = performance.now(); for (const e of L) { if (!e.prog) build(e); await rest(); }
       st.linked = performance.now();
       gl.flush(); const wait = () => { st.left = all.filter((e) => !done(e)).length; if (st.left) setTimeout(wait, 60); else st.ready = performance.now(); }; wait();
     },
