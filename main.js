@@ -7,7 +7,7 @@ import { pack, letGo } from './slim.js';
 import './specaa.js';            // specular anti-aliasing on every standard material (Dec 21: the shimmer fix)
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CAR, SPEC, fetchCar, setCar } from './car.js';     // which car and setup this is (cars/): ?car= ?setup=
-import { openMade, made, knownPlaces } from './engine/made.js';      // what is worked out ahead of time (tools/bake)
+import { openMade, made, need, knownPlaces } from './engine/made.js';      // what is worked out ahead of time (tools/bake)
 import { createNear } from './engine/near.js';                      // which pictures lie before the eye
 import { library } from './engine/library.js';                     // the picture shelf
 import { createCarShell } from './engine/carshell.js';            // the car's shape as one thing, for shadow, corner shade and mask
@@ -371,7 +371,7 @@ let worldLight = null, ssao = null, reflections = null, waterSees = null;
 if (POLISH) {
   const t0 = performance.now();
   const B = baked.meta.bounds;
-  const map = made('light.map', () => {
+  await need('light.map'); const map = made('light.map', () => {
   const trees = [];
   // every tree of the map (the same cell-by-cell placement the trees are drawn from), only in cells near the track:
   // nothing grows further than vegplace.js' FAR_LIMIT from the road
@@ -621,7 +621,7 @@ dress(carComes, driverSits).then(async () => { await wake().catch((e) => console
   console.error(err); Promise.reject(/fetch/i.test(String(err)) ? new Error(`Failed to fetch ${CAR.look.model}`) : err);      // (index.html tries again, and says so if it stays away)
 });
 // Another car (the garage): only the car is taken apart and put together again. The world stands as it is, and the drive goes on where the old car stood.
-let changing = false, carAt = 0;
+let changing = false, carAt = 0, levelAt = null;      // when the change of car, or of picture quality, began
 async function takeCar(pick, bytes = null) {
   carAt = performance.now();
   drawFrame(); const cover = carCover(renderer.domElement, pick.title); menu.drive(); changing = true; ready = false; if (sound && sound.ctx) sound.ctx.suspend();
@@ -871,7 +871,7 @@ function takeLevel(pick, afresh = true) {
     adapter = makeAdapter(QP, { dpr: devicePixelRatio, w: innerWidth, h: innerHeight, on: params.get('adapt') !== 'off' }); adapter.aim(pacer.target); screenRatio = adapter.base * QP.scale[1]; renderer.setPixelRatio(screenRatio); setShare(adapter.st.scale);
     LOOK.shadow.mapSize = QP.shadow; if (farShade) farShade.resize(QP.shadow); CLOUDS.size = [QP.clouds, QP.clouds / 4]; if (clouds) clouds.resize(CLOUDS.size);
     REFLECT.carSize = QP.carRef; if (reflections) reflections.resize(QP.carRef, [scene, model, guest && guest.car && guest.car.root]); if (shelf) shelf.refit(); if (post) post.cut(); recorder.rest();
-    loadTimes.note(`to ${levelName(to)} without loading`, performance.now() - t0);
+    levelAt = [t0, 4];
   }
   Object.assign(START, { pick, by, why, level: to }); PICKED = wantQ = pick; lesson = watchFrames(); recorder.record.info = null; const q = new URLSearchParams(location.search); if (q.has('q')) { q.delete('q'); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '')); } return true;
 }
@@ -930,7 +930,8 @@ function drawFrame() {
   const seat = !orbit && (cams.inside || !!(VIEW && VIEW.inside)) && !!model && model.parent === scene, third = drawn++ % 3 === 0;
   if (reflections && !roadState) { if ((orbit || seat || cams.carSeen || third) && (warming || drawn % SCENE.car.paint === 0)) reflections.updateCar(!seat || third, warming); reflections.updateWater(camera); }
   carView.drawMirrors(camera, seat, !third);
-  if (startPic > 0 && !--startPic) keepStart(renderer.domElement);
+  if (levelAt && !--levelAt[1]) { loadTimes.note(`to ${levelName(QNAME)} without loading`, performance.now() - levelAt[0]); levelAt = null; }
+  if (startPic > 0 && !--startPic) { const gl = renderer.getContext(); keepStart(renderer.domElement, `${CAR.id} ${QNAME}`, gl, () => { renderer.setRenderTarget(null); renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); }); }
   if (coverFor > 0 && --coverFor === 0) { loadStep('done'); if (SCENE.light.kind !== 'full') letGo(scene); document.getElementById('loading').remove(); try { sessionStorage.removeItem('peregrine.load'); } catch (e) { /* storage blocked */ } if (!SHOT && !(bench && bench.on) && params.get('bench') !== '1' && menu.driving && backAt == null && !started) hello.show();      // (not after another car or picture quality: you were driving already)
     if (!started) loadTimes.done({ level: levelName(QNAME), threads: navigator.hardwareConcurrency, book: BOOK && BOOK.st }); else if (newCar) loadTimes.note(`${SPEC.name || CAR.id} in place of the car before`, performance.now() - carAt);
     ready = started = true; newCar = false; if (backAt == null && !SHOT && isHome(track, trackState, car)) startPic = 4; if (shelf) shelf.refining = true;      // (the rest of the pictures in full, now that the drive goes on)

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { NAYA, nayaPlan } from './naya.js';
 import { BASE } from './trackmesh.js';
 import { rng } from './galli.js';
-import { made } from './engine/made.js';
+import { made, need } from './engine/made.js';
 
 export const NAYA_FAR = 330, BLOCK = 128;
 // what a wall is (aDim.x)
@@ -211,7 +211,7 @@ export async function buildNaya({ scene, track, mat, small = false, breathe = nu
   for (const p of [...plan.signals.map((q) => ({ R: q.R, i: q.i + (q.dir > 0 ? -5 : 5) })), ...plan.stops.map((q) => ({ R: q.R, i: q.i + 9 }))]) if (p.R.points[p.i] && !p.R.points[p.i].deck) get(p.R.points[p.i].x, p.R.points[p.i].y).walks.push({ ...p, zebra: 1 });
   const group = new THREE.Group(); group.name = 'naya'; const list = [], smat = new THREE.MeshStandardMaterial({ map: artwork(small ? 1024 : 2048), roughness: 0.55, metalness: 0 }); let tris = 0, farTris = 0; smat.name = 'naya-boards';
   // the shapes of the blocks, worked out ahead of time (engine/made.js): kept as their plain lists of numbers
-  const shapes = made('naya.shapes', () => [...blocks.values()].map((B) => { const near = new Out(), far = new Out(), signs = []; for (const h of B.homes) { near.stand(h); DRAW[h.kind](near, h, false, signs); far.stand(h); DRAW[h.kind](far, h, true, []); } for (const w of B.walks) { if (w.zebra) { near.at = near.way = (x, y, z) => [x, y, z]; zebra(near, w.R, w.i); } else walk(near, track.net, w); }
+  await need('naya.shapes'); const shapes = made('naya.shapes', () => [...blocks.values()].map((B) => { const near = new Out(), far = new Out(), signs = []; for (const h of B.homes) { near.stand(h); DRAW[h.kind](near, h, false, signs); far.stand(h); DRAW[h.kind](far, h, true, []); } for (const w of B.walks) { if (w.zebra) { near.at = near.way = (x, y, z) => [x, y, z]; zebra(near, w.R, w.i); } else walk(near, track.net, w); }
     return { near: listsOf(near.geometry()), far: far.n ? listsOf(far.geometry()) : null, signs: signs.length ? listsOf(signShape(signs)) : null }; }));
   for (const q of shapes) {
     const mesh = (g, m, name) => { const q = new THREE.Mesh(shapeOf(g), m); q.name = name; q.castShadow = q.receiveShadow = true; q.userData.solid = true; group.add(q); return q; }, e = { near: mesh(q.near, mat, 'naya-near'), far: q.far ? mesh(q.far, mat, 'naya-far') : null, signs: q.signs ? mesh(q.signs, smat, 'naya-signs') : null };

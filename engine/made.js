@@ -6,6 +6,11 @@ import { readKnown } from './known.js';
 import { fold, unfold } from './graph.js';
 
 const REC = globalThis.PEREGRINE_BAKE || null; let core = null;
+// the biggest answers lie in files of their own, so that the first ones, which the page waits for, are there at once. Whoever asks for one of these waits for it: await need(name)
+export const APART = { 'naya.shapes': 'city.bin', 'light.map': 'light.bin' }; const later = new Map();
+export async function need(name) {
+  if (!core || !later.has(name)) return; try { core[name] = (await later.get(name)).value; } catch (e) { console.warn(`engine: ${name} is not there, it is worked out now`, e); } later.delete(name);
+}
 export const recording = !!REC;
 export function made(name, make) {
   if (core && Object.hasOwn(core, name)) return core[name];
@@ -27,7 +32,8 @@ export const folder = (world) => `./baked/${world}/`;
 export async function openMade({ world, level, params }) {
   if (REC || changed(params)) return null; const dir = folder(world);
   try {
-    const [c, index] = await Promise.all([openFile(dir + 'core.bin'), fetch(`${dir}${setOf(level)}/index.json`).then((r) => (r.ok ? r.json() : null))]);
+    const first = openFile(dir + 'core.bin'); for (const k in APART) { const p = openFile(dir + APART[k]); p.catch(() => {}); later.set(k, p); }
+    const [c, index] = await Promise.all([first, fetch(`${dir}${setOf(level)}/index.json`).then((r) => (r.ok ? r.json() : null))]);
     if (!index) return null; core = c.value; return { ...index, dir: `${dir}${setOf(level)}/` };
   } catch (e) { console.warn('engine: nothing made ahead for this world, it is worked out now', e); core = null; return null; }
 }

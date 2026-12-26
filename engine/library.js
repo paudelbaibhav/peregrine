@@ -76,7 +76,7 @@ export function createLibrary(renderer, { layers = SHELF.layers, sharp = sharpFo
 
   // ---- the pictures
   const abs = (u) => new URL(u, ROOT).href;
-  async function keysOf(p) { return (p.keys ??= (async () => { const k = async (u, what) => key(abs(u), what), half = (x) => (x ? x.replace('?', '.half?') : null), none = Promise.resolve(null), [a, n, sa, sn, ta, tn] = await Promise.all([k(p.alb, 'bc3-2048'), k(p.nrm, 'bc5-2048-h'), k(p.sAlb, 'bc3-1024'), k(p.sNrm, SHARP ? 'bc5-1024-i' : 'bc5-1024-h'), p.tAlb ? k(p.tAlb, 'bc3-512') : none, p.tNrm ? k(p.tNrm, 'bc5-512') : none]); return { a, n, ha: half(a), hn: half(n), sa, sn, ta, tn }; })()); }
+  async function keysOf(p) { return (p.keys ??= (async () => { const k = async (u, what) => key(abs(u), what), half = (x) => (x ? x.replace('?', '.half?') : null), none = Promise.resolve(null), [a, n, sa, sn, ta, tn] = await Promise.all([k(p.alb, 'bc3-2048'), k(p.nrm, 'bc5-2048-h'), k(p.sAlb, 'bc3-1024'), k(p.sNrm, SHARP ? 'bc5-1024-i' : 'bc5-1024-h'), p.tAlb ? k(p.tAlb, 'bc3-tiny') : none, p.tNrm ? k(p.tNrm, 'bc5-tiny') : none]); return { a, n, ha: half(a), hn: half(n), sa, sn, ta, tn }; })()); }
   function place(p, r, kind) { const n = kind === 'nrm'; send(n ? tex.nrm : tex.alb, kind, 1024, p.at.x, r.mips); if (n && r.half) send(tex.hao, 'nrm', HAO, p.at.x, r.half); }
   // a browser whose workers cannot unpack pictures: unpacked here, squeezed there
   async function here(d) {

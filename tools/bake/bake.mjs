@@ -2,7 +2,7 @@
 // the long way, and keeps the answers. Run it again after any change to a world, or to the files that build it: test/engine.mjs says when it is due.
 //   node tools/bake/bake.mjs                 every world that has a folder of its own for it, all three sets       (about a minute)
 //   node tools/bake/bake.mjs bhaktapur full  one world, one set: full (Medium, High, Ultra), low or lite
-// Writes baked/<world>/core.bin (what the whole world needs), baked/<world>/<set>/<i>_<j>.bin (the squares) and index.json (their list).
+// Writes baked/<world>/core.bin (what the whole world needs; the biggest of it lies in files of its own: APART in engine/made.js), baked/<world>/<set>/<i>_<j>.bin (the squares) and index.json (their list).
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { spawn } from 'node:child_process';
 import { write } from '../../engine/pack.js'; import { fingerprint } from './sources.mjs';
 const ROOT = path.resolve(import.meta.dirname, '../..'), [, , world, set] = process.argv, zip = (b, level = 6) => zlib.deflateSync(b, { level });
@@ -16,7 +16,7 @@ const level = { full: 'medium', low: 'low', lite: 'lite' }[set], t0 = Date.now()
 const { setup } = await import('../measure/env.mjs'), { keepKnown } = await import('../../engine/known.js'), REC = (globalThis.PEREGRINE_BAKE = { core: {}, known: keepKnown() });
 setup({ query: `?adapt=off&fps=0&sound=off&q=${level}&world=${world}`, w: 640, h: 360 }); const log = console.log; console.log = () => {};
 await import('../../main.js'); const g = globalThis.__g; for (let i = 0; i < 3000 && !g.model; i++) await new Promise((r) => setTimeout(r, 20)); console.log = log;
-const { SQUARES } = await import('../../engine/squares.js'), { orderOf } = await import('../../draworder.js'), S = SQUARES.size;
+const { APART } = await import('../../engine/made.js'), { SQUARES } = await import('../../engine/squares.js'), { orderOf } = await import('../../draworder.js'), S = SQUARES.size;
 
 // ---------------------------------------------------------------- the squares: every piece of the still world, with its own corners and nobody else's
 const KIND = [[/^terrain$/, 'terrain'], [/^terrain-far$/, 'terrain-far'], [/^road-layer5$/, 'road-layer5'], [/^wall-layer5$/, 'wall-layer5'], [/^rockwall$/, 'rockwall'], [/^houses-near$/, 'houses-near'], [/^houses-far$/, 'houses-far'],
@@ -55,6 +55,7 @@ if (set === 'full') {
   let trees = 0; for (const k of near) { const [i, j] = k.split(',').map(Number); trees += cellTrees(W, i, j, seed).length; cellRocks(W, i, j, seed); if (P.some((p, q) => q % 6 === 0 && Math.hypot((i + 0.5) * CELL - p.x, (j + 0.5) * CELL - p.y) < 160)) cellPebbles(W, i, j, seed); }
   REC.core.known = REC.known.packed(); const core = {}; for (const k of Object.keys(REC.core)) if (REC.core[k] != null) core[k] = REC.core[k];
   const M = core['light.map']; if (M) { M.albedo.step = 4; } core['clouds.weather'].step = 4;
+  for (const k in APART) if (core[k]) { fs.writeFileSync(path.join(dir, APART[k]), write(core[k], zip)); delete core[k]; }
   const f = write(core, zip); fs.writeFileSync(path.join(dir, 'core.bin'), f);
   log(`${world}: core.bin ${(f.length / 1e6).toFixed(2)} MB (${trees} trees in ${near.size} cells); ` + Object.entries(core).map(([k, v]) => `${k} ${(write(v, zip).length / 1e3).toFixed(0)}k`).join(', '));
 }

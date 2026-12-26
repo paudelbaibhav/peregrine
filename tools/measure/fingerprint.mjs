@@ -1,10 +1,11 @@
 // The game's whole drawing, as fingerprints: every call the game makes to the graphics card at fixed places and while driving, with
 // every number, picture and shader in it. Two versions with the same fingerprints draw the same picture, bit for bit.
+//   TO=ultra: starts on the quality named first and changes to this one without loading
 //   node tools/measure/fingerprint.mjs [quality] [options as in the address] > a.txt      then diff two of them
 import crypto from 'node:crypto'; import { setup } from './env.mjs';
 const Q = process.argv[2] || 'high', extra = process.argv[3] || '';
 let vt = 1000, clock = 1000; const real = performance.now.bind(performance);
-setup({ query: `?adapt=off&fps=0&q=${Q}${extra ? '&' + extra : ''}`, w: 1424, h: 695 });
+globalThis.history ??= { replaceState() {} }; setup({ query: `?adapt=off&fps=0&q=${Q}${extra ? '&' + extra : ''}`, w: 1424, h: 695 });
 process.on('unhandledRejection', (e) => { console.error('REJ', e); process.exit(1); });
 let seed = 1; Math.random = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const md = (...x) => { const h = crypto.createHash('md5'); for (const v of x) h.update(v); return h.digest('hex').slice(0, 12); };
@@ -47,7 +48,7 @@ C.getContext = function (k) {
 };
 const log = console.log; console.log = () => {}; const t0 = real(); let loading = true; let ticking = false; performance.now = () => (!loading ? vt : ticking ? clock : real()); await import(process.env.GAME + '/main.js'); const g = globalThis.__g; // The pictures' clock stands while it loads, however many of them that takes here (the rest of the game reads the real one); then a fixed number of pictures in which all that is still on its way comes
 const still = async (step) => { clock += step; ticking = true; __tick(clock); ticking = false; await new Promise((r) => setTimeout(r, step ? 6 : 2)); }; g.lastDraw = clock;
-for (let i = 0; i < 30000 && !g.ready; i++) await still(0); if (!g.ready) throw new Error('it never came'); g.drawn = 0; seed = 5;
+for (let i = 0; i < 30000 && !g.ready; i++) await still(0); if (!g.ready) throw new Error('it never came'); if (process.env.TO) { log('to', process.env.TO, g.takeLevel(process.env.TO)); performance.now = () => (!loading ? vt : ticking ? clock : real()); } g.drawn = 0; seed = 5;
 for (let i = 0; i < 360; i++) await still(1000 / 60); for (let i = 0; i < 4000 && g.shelf && !g.shelf.done; i++) await still(0); if (g.shelf && !g.shelf.done) console.error('the pictures are not all there'); loading = false; vt = clock; console.log = log;
 const START = g.START_FINISH_AT ?? 150;
 const put = (s) => { const s0 = Math.floor(s); Object.assign(g.trackState, g.placeOnGrid(g.track, g.car, START - s0)); g.car.vx = 0; g.capture(g.car, g.pose); g.capture(g.car, g.poseA); g.capture(g.car, g.poseB); g.camYaw = g.car.yaw; g.camPos.set(g.car.x - 6.8 * Math.cos(g.car.yaw), g.car.z - g.BASE + 2.3, -g.car.y + 6.8 * Math.sin(g.car.yaw)); };

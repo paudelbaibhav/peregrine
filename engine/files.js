@@ -8,7 +8,7 @@ export async function openHere(url, as = null, more = null) {
   if (as && as !== 'whole') { const { readPNG, inflateBrowser } = await import('../pngread.js'), p = await readPNG(bytes, inflateBrowser); return { value: as === 'hills' ? (await import('../hills.js')).unpackHills(p, more) : p, bytes: bytes.length }; }
   const value = read(await unzip(bytes)); return { value: as === 'whole' ? (await import('./shapes.js')).whole(value) : value, bytes: bytes.length };
 }
-const pool = { list: [], next: 0, id: 0, wait: new Map(), off: false, most: 2 };
+const pool = { list: [], next: 0, id: 0, wait: new Map(), off: false, most: Math.max(2, Math.min(4, Math.floor(((globalThis.navigator && navigator.hardwareConcurrency) || 4) / 3))) };
 function worker() {
   if (pool.list.length < pool.most) {
     const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); pool.list.push(w);
