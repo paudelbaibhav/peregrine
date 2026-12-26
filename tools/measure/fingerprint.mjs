@@ -19,7 +19,10 @@ const tagOf = (o) => {
 const grow = (o, s) => { if (!o) return; const t = tags.get(o) || { h: 'n' }; t.h = 't' + md(t.h + s); tags.set(o, t); };
 // a picture comes in pieces whose order is chance (the picture shelf): what is in it at the end counts, each piece once
 const piece = (o, s) => { if (!o) return; let t = tags.get(o); if (!t || !t.set) { t = { set: new Set(), old: t ? t.h : 'n', get h() { return this.now ??= 't' + md(this.old + [...this.set].sort().join()); } }; tags.set(o, t); } t.set.add(md(s)); t.now = null; };
-const part = (o, a) => { if (!o) return; let t = tags.get(o); if (!t || !t.parts) { t = { parts: new Map(), old: t ? t.h : 'n', get h() { return this.now ??= 't' + md(this.old + [...this.parts].sort((p, q) => p[0] - q[0]).join()); } }; tags.set(o, t); } t.parts.set(a[1], tagOf(a[2]) + ',' + (a[3] || 0) + ',' + (a[4] || 0)); t.now = null; };
+// of a list that is sent in part only that part counts (what lies past it is left over from earlier and never drawn)
+const sent = (a) => { const d = a[2]; if (!ArrayBuffer.isView(d) || (!a[3] && !a[4])) return tagOf(d); const from = a[3] || 0; return tagOf(d.subarray(from, a[4] ? from + a[4] : undefined)); };
+const less = (d) => { let n = d.length; while (n && !d[n - 1]) n--; return n === d.length ? d : d.slice(0, n); };      // (a longer list with nothing in the rest of it is the same list)
+const part = (o, a) => { if (!o) return; let t = tags.get(o); if (!t || !t.parts) { t = { parts: new Map(), old: a[1] ? (t ? t.h : 'n') : '', get h() { return this.now ??= 't' + md(this.old + [...this.parts].sort((p, q) => p[0] - q[0]).join()); } }; tags.set(o, t); } t.parts.set(a[1], sent(a)); t.now = null; };
 // the squeezed pictures' rows come in slices of any size: their bytes counted by where they lie (one in 16)
 const slice = (o, a) => { if (!o) return; let t = tags.get(o); if (!t || !t.sums) { t = { sums: new Map(), old: t ? t.h : 'n', get h() { return this.now ??= 't' + md(this.old + [...this.sums].sort().join()); } }; tags.set(o, t); } const [, l, , y, z, w, h, , , d] = a, k = l + '/' + z, row = Math.ceil(w / 4) * 16; let q = t.sums.get(k) || [0, 0]; const at = y / 4 * row; let sum = q[1]; for (let i = 0; i < d.length; i += 16) sum = (sum + (d[i] + 1) * ((at + i) % 65521 + 1)) % 2147483647; t.sums.set(k, [q[0] + h, sum]); t.now = null; };
 const by = {};      // each kind of call by itself, so that a difference says where it is
@@ -31,12 +34,12 @@ C.getContext = function (k) {
     const v = o[n]; if (typeof v !== 'function' || typeof n !== 'string') return v; let w = wrap.get(n); if (w) return w;
     w = (...a) => {
       if (n === 'activeTexture') unit = a[0]; else if (n === 'bindTexture') bound['t' + unit + a[0]] = a[1]; else if (n === 'bindBuffer') bound['b' + a[0]] = a[1];
-      else if (n === 'shaderSource') { tags.set(a[0], { h: 's' + md(a[1]) }); shaders.add(md(a[1])); } else if (n === 'attachShader') grow(a[0], tagOf(a[1]));
+      else if (n === 'shaderSource') { const src = a[1].replace(/#define SHADER_NAME .*/, '').replace(/(cs(?:At|Wheel))\[ \d+ \]/g, '$1[]'); tags.set(a[0], { h: 's' + md(src) }); shaders.add(md(src)); } else if (n === 'attachShader') grow(a[0], tagOf(a[1]));
       else if (n === 'compressedTexSubImage3D') slice(bound['t' + unit + a[0]], a);
       else if (/^(tex(Sub)?Image|texStorage|compressedTex|texParameter|generateMipmap)/.test(n)) { const t = a[0] >= 0x8515 && a[0] <= 0x851A ? 0x8513 : a[0]; piece(bound['t' + unit + t], n + a.map(tagOf).join()); }
       else if (n === 'bufferData') { if (bound['b' + a[0]]) tags.set(bound['b' + a[0]], { h: 't' + md(a.map(tagOf).join()) }); }      // (what is in it now, not how it came there)
       else if (n === 'bufferSubData') part(bound['b' + a[0]], a);
-      if (H && !/^(get|is|check|create|delete|finish|flush)/.test(n)) { count++; const c = n + '(' + a.map(tagOf).join() + ')'; H.update(c); if (process.env.BY) (by[n] ||= []).push(c); }
+      if (H && !/^(get|is|check|create|delete|finish|flush)/.test(n)) { count++; const c = n + '(' + (n === 'bufferSubData' ? [a[0], a[1], sent(a)] : /^uniform\dfv$/.test(n) ? [a[0], less(a[1])] : a).map(tagOf).join() + ')'; H.update(c); if (process.env.BY) (by[n] ||= []).push(c); }
       return v.apply(o, a);
     };
     wrap.set(n, w); return w;
