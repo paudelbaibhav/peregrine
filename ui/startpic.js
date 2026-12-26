@@ -11,7 +11,7 @@ export function keepStart(canvas, what, gl, blit = () => {}) {
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); let left = 400;
     const look = () => { try {
       if (gl.isContextLost() || !--left) return; const s = gl.getSyncParameter(fence, gl.SYNC_STATUS); if (s !== gl.SIGNALED) { setTimeout(look, 50); return; }
-      const d = new ImageData(W, H); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, d.data); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf); gl.deleteSync(fence);
+      let d; try { d = new ImageData(W, H); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, d.data); } finally { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf); gl.deleteSync(fence); }
       createImageBitmap(d, { imageOrientation: 'flipY', resizeWidth: Math.min(1280, W), resizeHeight: Math.round(Math.min(1280, W) * H / W), premultiplyAlpha: 'none' }).then((pic) => {
         const c = document.createElement('canvas'); c.width = pic.width; c.height = pic.height; const g = c.getContext('2d', { alpha: false }); g.drawImage(pic, 0, 0);
         c.toBlob((b) => { if (!b) return; const r = new FileReader(); r.onload = () => { try { if (r.result.length < 7e5) { localStorage.setItem(START_KEY, r.result); localStorage.setItem(START_KEY + '.of', of); } } catch { /* full or blocked: the ready made one */ } }; r.readAsDataURL(b); }, 'image/webp', 0.8);
