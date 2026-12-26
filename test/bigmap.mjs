@@ -2,7 +2,7 @@
 // list says what the book says, the picture of the land is the land the game has, and nothing is drawn while nothing moves.
 //   node test/bigmap.mjs     (part of node test/all.mjs)
 import fs from 'node:fs';
-import { VIEW, boxOf, fitView, roomFor, toScreen, toWorld, zoomAt, keepIn, pinAt, scaleBar, runPlaces, mapHtml, createBigMap } from '../ui/bigmap.js'; import { seeRow } from '../ui/menu.js';
+import { VIEW, boxOf, fitView, roomFor, toScreen, toWorld, zoomAt, keepIn, pinAt, scaleBar, runPlaces, mapHtml, createBigMap } from '../ui/bigmap.js'; import { meet } from '../ui/mapnames.js'; import { seeRow } from '../ui/menu.js';
 import { makeTrack, locate } from '../track.js'; import { makeRuns } from '../runs.js'; import { WORLD } from '../world.js';
 let fails = 0; const check = (name, ok, detail) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}: ${detail}`); };
 const T = makeTrack(), P = T.points, box = boxOf(P), runs = makeRuns(WORLD, T.length), places = runPlaces(runs, P, T.length), SIZES = [[1920, 1080], [1536, 730], [1366, 657], [1280, 600], [1024, 700], [2560, 1300]];
@@ -27,8 +27,20 @@ const T = makeTrack(), P = T.points, box = boxOf(P), runs = makeRuns(WORLD, T.le
     const n = 24, h = 33, many = mapHtml(Array.from({ length: n }, (_, i) => row(i % 2, null, -1)), 0, { tab: 'C' }), list = { clientHeight: 300, scrollTop: 0, at: 0, querySelector: () => ({ offsetTop: list.at * h, offsetHeight: h }) }, bad = []; const go = (i) => { list.at = i; const was = list.scrollTop; list.scrollTop = 0; seeRow(list, was); const y = i * h - list.scrollTop; if (y < 0 || y + h > list.clientHeight) bad.push(i); };
     for (let i = 0; i < n; i++) go(i); go(0); go(n - 1); for (let i = n - 1; i >= 0; i--) go(i); go(6); const was = list.scrollTop; go(5); seeRow(null, 0);
     check('a long list scrolls by itself and keeps the picked row in sight; a short one stays as it is', !bad.length && list.scrollTop === was && /class="rows long"/.test(many) && !/rows long/.test(html), bad.join(', ')); }
-  const names = WORLD.names.map(([t, s, left]) => { const p = P[Math.round(s) % P.length], x = p.x - Math.sin(p.heading) * left, y = p.y + Math.cos(p.heading) * left; let d = 1e9; for (const q of P) d = Math.min(d, Math.hypot(q.x - x, q.y - y)); return [t, d]; });
+  const names = WORLD.names.filter(([, s]) => !Array.isArray(s)).map(([t, s, left]) => { const p = P[Math.round(s) % P.length], x = p.x - Math.sin(p.heading) * left, y = p.y + Math.cos(p.heading) * left; let d = 1e9; for (const q of P) d = Math.min(d, Math.hypot(q.x - x, q.y - y)); return [t, d]; });
   check('no name lies on the road', names.every(([, d]) => d > 45), names.map(([t, d]) => `${t} ${d.toFixed(0)} m`).join(', '));
+}
+if (T.net) { // 2b. the names (ui/mapnames.js): few and small from afar, more as one zooms in, each with room of its own
+  const real = (t, px) => String(t).length * px * 0.56, S = { font: '' }, text = [], ctx = new Proxy({ measureText: (t) => ({ width: real(t, +(/(\d+(\.\d+)?)px/.exec(S.font) || [0, 12])[1]) }) }, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { if (k === 'font') S.font = v; return true; } });
+  Object.assign(globalThis, { devicePixelRatio: 1, Path2D: class { moveTo() {} lineTo() {} closePath() {} }, document: { createElement: () => ({ style: {}, getContext: () => ctx }), body: { appendChild() {} } } });
+  const bad = [], few = [], shown = new Map(), counts = [], sizes = new Set(); let looked = 0;
+  for (const [w, h] of [[1920, 950], [1536, 730], [1280, 600]]) { Object.assign(globalThis, { innerWidth: w, innerHeight: h }); const m = createBigMap({ points: P, places: runPlaces(makeRuns(WORLD, T.length, T), P, T.length).filter((p) => p.kind === 'track'), names: WORLD.names, net: T.net }), r = roomFor(w, h);
+    const look = (x, y, by) => { m.close(); m.open({ x: P[0].x, y: P[0].y, yaw: 0 }); if (by > 1) { m.pan(-(x - m.view.x) * m.view.k, (y - m.view.y) * m.view.k); m.zoom(r.x + r.w / 2, r.h / 2, by); } for (let i = 0; i < 9 && m.frame(5); i++); looked++;
+      const L = m.names.laid; for (const l of L) { shown.set(l.name.text, Math.min(by, shown.get(l.name.text) || 99)); sizes.add(l.name.px); } const B = L.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.name.px, a: l.a })); for (let i = 0; i < B.length; i++) for (let j = 0; j < i; j++) if (meet(B[i], B[j])) bad.push(`${w}, ${by} times: ${L[i].name.text} on ${L[j].name.text}`); return L; };
+    const all = look(0, 0, 1); few.push(all.length); for (const by of [1, 1.6, 2.2, 3.2, 5.5, 9]) counts.push(look(-60, 220, by).length); for (const R of T.net.roads) for (const by of [2, 4, 8, 14]) { const q = R.points[R.points.length >> 1]; look(q.x, q.y, by); } }
+  const never = [...T.net.roads.map((R) => R.name), ...WORLD.names.map((q) => q[0])].filter((t) => !shown.has(t)), early = T.net.roads.filter((R) => /street|alley/.test(R.kind) && shown.get(R.name) < 3);
+  check('names on the map: a handful for the whole of it, and none ever lies on another', Math.max(...few) <= 11 && Math.min(...few) >= 5 && !bad.length, bad.slice(0, 4).join('; ') || `${few.join(', ')} at first, ${looked} views`);
+  check('zoomed in, every road and place has its name; streets and alleys only then', !never.length && !early.length && Math.max(...sizes) <= 13, never.join(', ') || early.map((R) => R.name).join(', ') || `${shown.size} names, ${[...sizes].sort((a, b) => a - b).join(', ')} px`);
 }
 if (WORLD.files.map) { // 3. the picture of the land
   const root = new URL('../', import.meta.url).pathname, meta = JSON.parse(fs.readFileSync(root + WORLD.files.map + '.json')), file = fs.readFileSync(root + WORLD.files.map + '.webp'), land = JSON.parse(fs.readFileSync(root + WORLD.files.land + 'terrain.json')).bounds;

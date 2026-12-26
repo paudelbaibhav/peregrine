@@ -6,6 +6,7 @@
 // Plain maths first (test/bigmap.mjs), then the canvas.
 import { esc, rowsHtml } from './menu.js';
 import { netPaths } from '../minimap.js';
+import { createNames, roadGrid, meet } from './mapnames.js';
 import { MEDALS, fmtTarget } from '../runs.js';
 import { fmtLap } from '../laps.js';
 export const KINDS = [{ id: 'mission', title: 'Missions' }, { id: 'lap', title: 'Time laps' }, { id: 'track', title: 'Tracks' }];
@@ -47,26 +48,31 @@ export function mapHtml(rows, at, { where = '', foot = '', tab = '', tabs = TABS
 ${others.length ? rowsHtml(others.map(([x]) => x), others.findIndex(([, i]) => i === at)).replace(/data-i="(\d+)"/g, (_, i) => `data-i="${others[+i][1]}"`) : ''}${foot}</div>`;
 }
 
-// ---------- the picture. points: the road; names: [[words, metres round the lap, metres to the left of the road]]; land: the address of map.webp and map.json without its ending, or null
+// ---------- the picture. points: the road; names: [[words, metres round the lap (or [road, share of its length]), metres to the left of the road, what it is worth: 1 always there, 2, 3 (ui/mapnames.js)]]; land: the address of map.webp and map.json without its ending, or null
 export function createBigMap({ points, start = 0, places = [], names = [], land = null, net = null }) {
   const canvas = document.createElement('canvas'); canvas.id = 'bigmap'; canvas.style.display = 'none'; document.body.appendChild(canvas); const ctx = canvas.getContext('2d');
   let ways = []; const box = boxOf(net ? [...points, ...net.roads.flatMap((R) => R.points)] : points), others = netPaths(net, 3), n = points.length, road = new Path2D(); for (let i = 0; i < n; i += 3) (i ? road.lineTo(points[i].x, points[i].y) : road.moveTo(points[i].x, points[i].y)); road.closePath();
   const wayOf = (p) => { if (!p.line) return null; const w = new Path2D(); p.line.forEach((q, i) => (i ? w.lineTo(q.x, q.y) : w.moveTo(q.x, q.y))); return w; }; ways = places.map(wayOf);
-  const labels = names.map(([text, s, left]) => { const p = points[Math.round(s) % n]; return { text, x: p.x - Math.sin(p.heading) * left, y: p.y + Math.cos(p.heading) * left }; }), wide = points.reduce((t, p) => t + p.width, 0) / n;
-  if (net) for (const l of net.names || []) labels.push(l);
-  let W = 0, H = 0, dpr = 1, on = false, moved = true, view = null, want = null, dim = false, least = 1, car = { x: 0, y: 0, yaw: 0 }, pick = 0, picture = null, meta = null;
+  const wide = points.reduce((t, p) => t + p.width, 0) / n, roadsOf = net ? net.roads : [], spot = (s) => { if (!Array.isArray(s)) return points[Math.round(s) % n]; const R = roadsOf.find((r) => r.name === s[0]); return R && R.points[Math.round((R.points.length - 1) * s[1])]; };
+  const thinned = (P) => P.filter((_, i) => i % 3 === 0 || i === P.length - 1), streets = roadsOf.map((R) => ({ text: R.name, kind: R.kind, length: R.length, wide: R.K.half * 2, points: thinned(R.points) })), all = [{ P: thinned(points) }, ...streets.map((r) => ({ P: r.points, r }))];
+  const words = createNames({ places: [...names.flatMap(([text, s, left, rank]) => { const p = spot(s); return p ? [{ text, x: p.x - Math.sin(p.heading) * left, y: p.y + Math.cos(p.heading) * left, rank }] : []; }), ...(net && net.names ? net.names.filter((l) => !roadsOf.some((R) => R.name === l.text)).map((l) => ({ ...l, rank: l.river ? 1 : 3, water: !!l.river })) : [])], roads: streets });
+  let W = 0, H = 0, dpr = 1, on = false, moved = true, view = null, want = null, dim = false, least = 1, coming = false, car = { x: 0, y: 0, yaw: 0 }, pick = 0, picture = null, meta = null;
   async function fetchLand() { if (!land || picture || meta) return; meta = {}; try { meta = await (await fetch(land + '.json')).json(); const im = new Image(); im.onload = () => { picture = im; moved = true; }; im.src = land + '.webp'; } catch (e) { console.warn('no picture of the land', e); } }
   function size() { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); const f = fitView(box, W, H); least = f.k; moved = true; return f; }
   const at = (x, y) => toScreen(view, W, H, x, y);
+  // where the words beside the picked pin stand
+  const TITLE = '700 14px system-ui, "Segoe UI", sans-serif'; let youAt = null;
+  function titleBox(p) { const s = at(p.x, p.y), r = VIEW.pin + 3; ctx.font = TITLE; const w = ctx.measureText(p.title).width; return { x: s.x + r + 12 + w < W - 12 ? s.x + r + 8 : s.x - r - 8 - w, y: s.y - r - 9, w }; }
   function pin(p, i, lit) {
     const s = at(p.x, p.y), r = lit ? VIEW.pin + 3 : VIEW.pin, cy = s.y - r - 9; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - r * 0.62, cy + r * 0.78); ctx.arc(s.x, cy, r, Math.PI * 0.72, Math.PI * 0.28); ctx.closePath();
     ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2; ctx.fillStyle = lit ? '#ffc04d' : dim ? '#a9adad' : '#f4f1ea'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.lineWidth = 1.5; ctx.strokeStyle = '#17130a'; ctx.stroke();
     ctx.fillStyle = '#17130a'; ctx.font = `700 ${lit ? 18 : 15}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), s.x, cy + 1);
-    if (lit) { ctx.font = '700 17px system-ui, sans-serif'; ctx.textAlign = 'left'; const tw = ctx.measureText(p.title).width, right = s.x + r + 12 + tw < W - 12, x = right ? s.x + r + 8 : s.x - r - 8 - tw; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(16,20,22,.88)'; ctx.strokeText(p.title, x, cy); ctx.fillStyle = '#ffc04d'; ctx.fillText(p.title, x, cy); }
+    if (lit) { const { x } = titleBox(p); ctx.font = TITLE; ctx.textAlign = 'left'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(16,20,22,.88)'; ctx.strokeText(p.title, x, cy); ctx.fillStyle = '#ffc04d'; ctx.fillText(p.title, x, cy); }
   }
   function flag(q, before) {      // the finish: a chequered bar across the road
     const s = at(q.x, q.y), b = at(before.x, before.y), a = Math.atan2(s.y - b.y, s.x - b.x), c = 5; ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a); ctx.fillStyle = '#17130a'; ctx.fillRect(-c - 1.5, -3 * c - 1.5, 2 * c + 3, 6 * c + 3); ctx.fillStyle = '#fff'; for (let j = 0; j < 6; j++) ctx.fillRect(j % 2 ? 0 : -c, -3 * c + j * c, c, c); ctx.restore();
   }
+  let late = 0;      // s since the picture before: names come and go softly
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = VIEW.page; ctx.fillRect(0, 0, W, H); const k = view.k;
     if (picture && meta.w) { const a = at(meta.minX, meta.minY + meta.h); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(picture, a.x, a.y, meta.w * k, meta.h * k); ctx.fillStyle = 'rgba(20,26,28,.16)'; ctx.fillRect(0, 0, W, H); }
@@ -78,20 +84,27 @@ export function createBigMap({ points, start = 0, places = [], names = [], land 
       ctx.fillStyle = '#2a1e06'; const gap = 74; let run = gap * 0.7, a = at(p.line[0].x, p.line[0].y); for (let i = 1; i < p.line.length; i++) { const b = at(p.line[i].x, p.line[i].y), d = Math.hypot(b.x - a.x, b.y - a.y); run += d; if (run >= gap && d > 0) { run = 0; const s = Math.min(6, w * 0.6 + 1.2); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x)); ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * 0.7, -s * 0.8); ctx.lineTo(-s * 0.7, s * 0.8); ctx.closePath(); ctx.fill(); ctx.restore(); } a = b; }
       if (p.end) flag(p.line.at(-1), p.line.at(-3) || p.line[0]);
     }
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; for (const l of labels) { const s = at(l.x, l.y); ctx.font = 'italic 600 15px Georgia, "Times New Roman", serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,24,24,.62)'; ctx.strokeText(l.text, s.x, s.y); ctx.fillStyle = '#fbf6e9'; ctx.fillText(l.text, s.x, s.y); }
+    // the names, where the pins, the car, the picked one's title and the roads leave room (mapnames.js)
+    const box4 = (x0, y0, x1, y1) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0, a: 0 }), taken = [box4(W - 72, 0, W, 72), box4(W - 180, H - 66, W, H)], me = at(car.x, car.y), grid = roadGrid(), r = roomFor(W, H);
+    places.forEach((q, i) => { const s = at(q.x, q.y), R = (i === pick ? VIEW.pin + 3 : VIEW.pin) + 2; taken.push(box4(s.x - R, s.y - 2 * R - 9, s.x + R, s.y + 1)); }); taken.push(box4(me.x - 22, me.y - 22, me.x + 22, me.y + 22));
+    if (p) { const t = titleBox(p); taken.push(box4(t.x - 3, t.y - 11, t.x + t.w + 3, t.y + 11)); if (p.end) { const e = at(p.line.at(-1).x, p.line.at(-1).y); taken.push(box4(e.x - 16, e.y - 16, e.x + 16, e.y + 16)); } }
+    youAt = [[0, 32], [0, -31], [-37, 0], [37, 0]].map(([dx, dy]) => box4(me.x + dx - 14, me.y + dy - 8, me.x + dx + 14, me.y + dy + 8)).find((b) => !taken.some((q, i) => i !== 2 + places.length && meet(b, q))); if (youAt) taken.push(youAt);
+    for (const q of all) { const half = (q.r ? Math.max(q.r.kind === 'highway' ? 7 : 4.5, q.r.wide * k) : w) / 2 + 1.5; let a = null; for (const m of q.P) { const s = at(m.x, m.y); if (a) { const d = Math.hypot(s.x - a.x, s.y - a.y), n = Math.ceil(d / 7); if (Math.max(s.x, a.x) > r.x - 40 && Math.min(s.x, a.x) < W + 40 && Math.max(s.y, a.y) > -40 && Math.min(s.y, a.y) < H + 40) for (let i = 1; i <= n; i++) grid.add(a.x + (s.x - a.x) * i / n, a.y + (s.y - a.y) * i / n, half); } a = s; } }
+    if (way) for (let i = 1, a = at(p.line[0].x, p.line[0].y); i < p.line.length; i++) { const b = at(p.line[i].x, p.line[i].y), m = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 7); if (b.x > r.x - 40 && b.x < W + 40 && b.y > -40 && b.y < H + 40) for (let j = 1; j <= m; j++) grid.add(a.x + (b.x - a.x) * j / m, a.y + (b.y - a.y) * j / m, thin / 2 + 3); a = b; }
+    coming = words.draw(ctx, { zoom: k / least + 1e-6, at, room: { x0: r.x + 6, y0: 8, x1: W - 8, y1: H - 8 }, taken, roads: grid, wideOf: (q) => Math.max(q.big ? 7 : 4.5, q.wide * k) + 4 }, late);
     places.forEach((q, i) => { if (i !== pick) pin(q, i, false); }); 
     // you: the car's own arrow, as on the small map
     { const s = at(car.x, car.y); ctx.save(); ctx.translate(s.x, s.y); ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.fillStyle = 'rgba(63,182,255,.3)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(170,222,255,.9)'; ctx.stroke(); ctx.rotate(Math.PI / 2 - car.yaw); ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(10, 11); ctx.lineTo(0, 5.5); ctx.lineTo(-10, 11); ctx.closePath(); ctx.fillStyle = '#3fb6ff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.restore();
-      ctx.font = '700 13px system-ui, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(12,20,28,.85)'; ctx.strokeText('You', s.x, s.y + 32); ctx.fillStyle = '#d6efff'; ctx.fillText('You', s.x, s.y + 32); }
+      if (youAt) { ctx.font = '700 12.5px system-ui, "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(12,20,28,.85)'; ctx.strokeText('You', youAt.x, youAt.y); ctx.fillStyle = '#d6efff'; ctx.fillText('You', youAt.x, youAt.y); } }
     if (p) pin(p, pick, true);
     // north and the scale
     const b = scaleBar(k), x = W - 28 - b.px, y = H - 30; ctx.fillStyle = 'rgba(16,20,22,.62)'; ctx.fillRect(x - 14, y - 26, b.px + 28, 42); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 1); ctx.lineTo(x, y + 5); ctx.lineTo(x + b.px, y + 5); ctx.lineTo(x + b.px, y - 1); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '600 13px system-ui, sans-serif'; ctx.fillText(b.text, x + b.px / 2, y - 11);
     const nx = W - 42, ny = 44; ctx.beginPath(); ctx.arc(nx, ny, 20, 0, Math.PI * 2); ctx.fillStyle = 'rgba(16,20,22,.62)'; ctx.fill(); ctx.beginPath(); ctx.moveTo(nx, ny - 15); ctx.lineTo(nx + 5, ny - 4); ctx.lineTo(nx - 5, ny - 4); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.font = '700 14px system-ui, sans-serif'; ctx.fillText('N', nx, ny + 6);
   }
   const M = {
-    canvas, get places() { return places; }, get on() { return on; }, get view() { return view; }, get drawn() { return M.count; }, count: 0,
+    canvas, get places() { return places; }, get on() { return on; }, get view() { return view; }, names: words, get drawn() { return M.count; }, count: 0,
     // c: the car { x, y, yaw }
-    open(c) { on = true; car = { x: c.x, y: c.y, yaw: c.yaw }; canvas.style.display = 'block'; view = want = size(); fetchLand(); },
+    open(c) { on = true; car = { x: c.x, y: c.y, yaw: c.yaw }; canvas.style.display = 'block'; words.fresh(); view = want = size(); fetchLand(); },
     close() { if (!on) return; on = false; canvas.style.display = 'none'; canvas.width = canvas.height = 1; },      // (and its memory goes back)
     // another list of places. grey: they are not open yet
     show(list, grey = false) { if (grey !== dim) { dim = grey; moved = true; } if (list === places) return; places = list; ways = list.map(wayOf); pick = Math.min(pick, Math.max(0, list.length - 1)); moved = true; },
@@ -100,7 +113,7 @@ export function createBigMap({ points, start = 0, places = [], names = [], land 
     pinAt: (px, py) => (on ? pinAt(places, view, W, H, px, py) : -1),
     frame(dt) {
       if (!on) return false; const d = Math.abs(want.x - view.x) * view.k + Math.abs(want.y - view.y) * view.k + Math.abs(Math.log(want.k / view.k)) * 400; if (d > 0.3) { const f = Math.min(1, dt * VIEW.ease); view = { x: view.x + (want.x - view.x) * f, y: view.y + (want.y - view.y) * f, k: view.k * (want.k / view.k) ** f }; moved = true; } else if (d > 0) { view = want; moved = true; }
-      if (!moved) return false; moved = false; M.count++; draw(); return true;
+      if (!moved && !coming) return false; moved = false; late = dt; M.count++; draw(); return true;
     },
   };
   return M;

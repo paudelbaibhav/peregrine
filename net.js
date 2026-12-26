@@ -155,7 +155,7 @@ export function makeNet(track, data) {
     if (g < 1.2) { if (side > 0) p.openL = true; else p.openR = true; }
   }
   const rivers = makeRivers(), wet = (x, y, more = 0.4) => { const w = rivers && rivers.at(x, y); return !!w && (track.ground ? w.level - track.ground.height(x, y) > -more : Math.abs(w.d) < w.river.P[w.i].half + 4); };      // (in a river of the wide land, or on its very edge)
-  const mid = (R, f) => R.points[Math.floor((R.points.length - 1) * f)], names = roads.map((R) => { const p = mid(R, 0.5); return { text: R.name, x: p.x, y: p.y + 60 }; }); if (rivers) for (const r of rivers.list) if (r.reach > 40) names.push({ text: r.name, x: r.P[Math.floor(r.P.length * 0.62)].x, y: r.P[Math.floor(r.P.length * 0.62)].y });      // (what the big map writes beside them)
+  const mid = (R, f) => R.points[Math.floor((R.points.length - 1) * f)], names = roads.map((R) => { const p = mid(R, 0.5); return { text: R.name, x: p.x, y: p.y + 60 }; }); if (rivers) for (const r of rivers.list) if (r.reach > 40) names.push({ text: r.name, x: r.P[Math.floor(r.P.length * 0.62)].x, y: r.P[Math.floor(r.P.length * 0.62)].y, river: true });      // (what the big map writes beside them)
   for (const R of roads) for (let i = 0; i < R.points.length; i++) if (R.points[i].tunnel && !(R.points[i - 1] || {}).tunnel) { let j = i; while (R.points[j + 1] && R.points[j + 1].tunnel) j++; const p = R.points[(i + j) >> 1]; names.push({ text: 'Tunnel', x: p.x + 90, y: p.y }); }
   return { roads, byName, all, count, names, over, locate, roadOf, roadGap, near, at, wet, rivers, strip, cellAt, bounds: null, blocks: null };
 }

@@ -151,8 +151,8 @@ export default {
   // every road past the lap: the highway round the land and the roads that join it (net.js; written by tools/world/make_net.py)
   roads: NET_ROADS, rivers: RIVERS, wild: WILD, cliffs: CLIFFS, falls: FALLS, dry: DRY,
 
-  // the names on the big map: [words, metres round the lap, metres to the left of the road there (- : to the right)]
-  names: [['Old city', 4060, 118], ['Market', 690, -92], ['Jungle', 960, 165], ['River crossing', 1300, -128], ['Switchbacks', 2230, -78], ['Your house', 2683, -104], ['Summit', 2830, 66], ['The Drop', 3110, 120]],
+  // the names on the big map: [words, metres round the lap (or [a road past the lap, the share of its length]), metres to the left of the road there (- : to the right), 1 always there, 2 and 3 as one zooms in]
+  names: [['Your house', 2683, -104, 1], ['Old city', 4060, 118, 1], ['Naya Sahar', ['Naya Sahar marg', 0.5], -70, 1], ['Jungle', 960, 165, 1], ['Summit', 2830, 66, 2], ['River crossing', 1300, -128, 2], ['Switchbacks', 2230, -78, 2], ['Market', 690, -92, 3], ['The Drop', 3110, 120, 3]],
 
   // names for the benchmark lap's places (the last one that starts at or before the car)
   spots: [[0, 'city'], [601, 'gate and market'], [850, 'jungle'], [1130, 'river crossing'], [1450, 'climb'], [2364, 'summit'],
