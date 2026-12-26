@@ -25,8 +25,9 @@ if (!THREE.ShaderChunk.opaque_fragment.includes('pgFinite')) THREE.ShaderChunk.o
 export const REFLECT = { carSize: 128, carNear: 0.25, carFar: 3000, carLift: 0.9, waterSize: 256, waterFrom: 420 };
 
 // materials that bring their own reflection: no height-map light on them (worldlight.js WL_OWN_ENV)
+const owned = new WeakSet();      // (once for a material, however many parts of a car wear it: the lines below went in once for each part, and so every car had shaders of its own)
 function ownEnv(m, env, extra = {}) {
-  m.envMap = env; m.envMapIntensity = 1;
+  m.envMap = env; m.envMapIntensity = 1; if (owned.has(m)) return; owned.add(m);
   m.defines = { ...(m.defines || {}), WL_OWN_ENV: '', ...extra };
   // a single bad value (not a number, or past half-float range) anywhere in the captured world would spread through
   // the whole prefiltered reflection and paint the car black: drop such a value and keep the rest of the light

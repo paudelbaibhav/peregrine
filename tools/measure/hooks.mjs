@@ -17,6 +17,9 @@ export async function load(url, c, n) {
     let src = fs.readFileSync(fileURLToPath(url), 'utf8'); const key = "const keyOfIt = ( a ) => a.keyOfIt = ( a.object.name || '' ) + '|' + ( a.object.parent ? a.object.parent.name : '' ) + '|' + ( a.material.name || a.material.type ) + '|' + ( a.geometry.attributes.position ? a.geometry.attributes.position.count : 0 );\n";
     src = src.replace('} else if ( a.material.id !== b.material.id ) {', '} else if ( keyOfIt( a ) !== keyOfIt( b ) ) {').replace('return a.material.id - b.material.id;', 'return a.keyOfIt < b.keyOfIt ? -1 : 1;'); return { format: 'module', source: src + key, shortCircuit: true };
   }
+  // the clouds are traced one tile a picture: the measuring tool waits for the first one
+  if (url.startsWith('file:') && fileURLToPath(url) === ROOT + '/clouds.js') return { format: 'module', source: fs.readFileSync(fileURLToPath(url), 'utf8').replace('const cam = new THREE.Vector3();\n', 'const cam = new THREE.Vector3(); globalThis.__cloudTile = () => tile;\n'), shortCircuit: true };
+  if (url.startsWith('file:') && fileURLToPath(url) === ROOT + '/post.js') return { format: 'module', source: fs.readFileSync(fileURLToPath(url), 'utf8').replace('let car = null, frame = 0,', 'let car = null, frame = 0; globalThis.__firstPicture = () => { frame = 0; jitIdx = 0; }; let'), shortCircuit: true };      // (and the fine grain and the smoothing count their pictures)
   // the far shadows are drawn in every second picture: the measuring tool says which one, not how many pictures the start happened to take
   if (url.startsWith('file:') && fileURLToPath(url) === ROOT + '/engine/shadows.js') return { format: 'module', source: fs.readFileSync(fileURLToPath(url), 'utf8').replace('turn++ % 2', '(globalThis.__turn = (globalThis.__turn || 0) + 1) % 2'), shortCircuit: true };
   return n(url, c);

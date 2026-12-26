@@ -16,7 +16,8 @@ function little(things, undo) {
   const seen = new Set(), several = new Set(); for (const o of things) if (Array.isArray(o.material) && o.geometry) several.add(o.geometry);
   for (const o of things) {
     const g = o.geometry; if (!g || !(o.isMesh || o.isPoints || o.isLine)) continue;
-    if (o.isInstancedMesh && !o.isCopies && o.count > 1) { const n = o.count; o.count = 1; undo.push(() => { o.count = n; }); }
+    if (o.isInstancedMesh && !o.isCopies && o.count > 1) { if (!o.boundingSphere) o.computeBoundingSphere(); const n = o.count;      // (how far its copies reach is worked out once and kept: from all of them, not from the one that is drawn here)
+      o.count = 1; undo.push(() => { o.count = n; }); }
     if (seen.has(g)) continue; seen.add(g);
     if (g.isInstancedBufferGeometry && g.instanceCount > 1 && Number.isFinite(g.instanceCount)) { const n = g.instanceCount; g.instanceCount = 1; undo.push(() => { g.instanceCount = n; }); }
     if (several.has(g)) { const was = g.groups; g.groups = was.map((q) => ({ ...q, count: Math.min(3, q.count) })); undo.push(() => { g.groups = was; }); }
