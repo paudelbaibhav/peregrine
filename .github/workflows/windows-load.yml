@@ -17,6 +17,7 @@ jobs:
         include:
           - { name: book-medium, plan: "fresh:medium,start:medium,car:khukuri,fresh:medium:&book=off,start:medium:&book=off", nd: "1" }
           - { name: book-low, plan: "fresh:low,start:low,car:khukuri,fresh:low:&book=off,start:low:&book=off", nd: "1" }
+          - { name: draw-low, plan: "fresh:low,start:low,car:khukuri", nd: "0" }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -36,4 +37,4 @@ jobs:
         run: |
           export WEB="$(cd ../web && pwd -W)" CHROME="C:/Program Files/Google/Chrome/Application/chrome.exe"
           python serve.py 8123 & sleep 3
-          node tools/measure/win/win.mjs ${{ matrix.plan }} 8123
+          node tools/measure/win/win.mjs "${{ matrix.plan }}" 8123

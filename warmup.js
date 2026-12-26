@@ -10,17 +10,31 @@ import * as THREE from 'three';
 import { WARM } from './cull.js';
 import { breathe } from './engine/breath.js';
 
+// And only a corner of it (Dec 26): a graphics card gets a thing's shader, pictures and whole shape ready with the first triangle that it draws of it. So each thing
+// draws one triangle here, and each set of copies one copy. Before, a start drew 170 to 220 million triangles that nobody saw: seconds on a laptop's own chip.
+function little(things, undo) {
+  const seen = new Set(), several = new Set(); for (const o of things) if (Array.isArray(o.material) && o.geometry) several.add(o.geometry);
+  for (const o of things) {
+    const g = o.geometry; if (!g || !(o.isMesh || o.isPoints || o.isLine)) continue;
+    if (o.isInstancedMesh && !o.isCopies && o.count > 1) { const n = o.count; o.count = 1; undo.push(() => { o.count = n; }); }
+    if (seen.has(g)) continue; seen.add(g);
+    if (g.isInstancedBufferGeometry && g.instanceCount > 1 && Number.isFinite(g.instanceCount)) { const n = g.instanceCount; g.instanceCount = 1; undo.push(() => { g.instanceCount = n; }); }
+    if (several.has(g)) { const was = g.groups; g.groups = was.map((q) => ({ ...q, count: Math.min(3, q.count) })); undo.push(() => { g.groups = was; }); }
+    else if (g.drawRange.count > 3) { const r = g.drawRange, n = r.count; r.count = 3; undo.push(() => { r.count = n; }); }
+  }
+}
+
 // roots: the scenes; draw(): one whole frame of the game
 export function everythingOnce(roots, draw) {
-  const undo = [];
-  for (const root of roots) root.traverse((o) => {
+  const undo = [], all = [];
+  for (const root of roots) root.traverse((o) => { all.push(o);
     if (!o.visible) { undo.push(() => { o.visible = false; }); o.visible = true; }
     if (o.frustumCulled && !o.isCopies) { undo.push(() => { o.frustumCulled = true; }); o.frustumCulled = false; }
     if (o.isInstancedMesh && o.count === 0) { undo.push(() => { o.count = 0; }); o.count = 1; }
     const g = o.geometry; if (g && g.isInstancedBufferGeometry && g.instanceCount === 0) { undo.push(() => { g.instanceCount = 0; }); g.instanceCount = 1; }
     if (g && g.drawRange.count === 0) { undo.push(() => { g.drawRange.count = 0; }); g.drawRange.count = 3; }
   });
-  WARM.on = true;
+  little(all, undo); WARM.on = true;
   try { draw(); } finally { WARM.on = false; for (const f of undo.reverse()) f(); }
 }
 
@@ -43,7 +57,7 @@ export async function bitByBit(scene, draw, { only = null, weight = 60000, stop 
     const seen = new Set(); for (const o of part) for (let p = o; p && p !== scene; p = p.parent) { if (seen.has(p)) break; seen.add(p); if (!p.visible) { p.visible = true; undo.push(() => { p.visible = false; }); } }
     for (const o of part) { if (o.frustumCulled && !o.isCopies) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); } if (o.isInstancedMesh && !o.count) { o.count = 1; undo.push(() => { o.count = 0; }); }
       const g = o.geometry; if (g && g.isInstancedBufferGeometry && !g.instanceCount) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); } if (g && !g.drawRange.count) { g.drawRange.count = 3; undo.push(() => { g.drawRange.count = 0; }); } }
-    for (const r of alone) scene.add(r); WARM.on = true;
+    little(part, undo); for (const r of alone) scene.add(r); WARM.on = true;
     try { draw(); } catch (e) { console.warn('warming up:', e); } finally { WARM.on = false; for (const r of alone) scene.remove(r); for (const f of undo.reverse()) f(); for (const [o, m] of layers) o.layers.mask = m; }
     await breathe();
   }

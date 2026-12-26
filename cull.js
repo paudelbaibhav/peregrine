@@ -101,7 +101,7 @@ export class Copies {
       const m = slot.mat.array, o = 16 * i, d = 16 * n; for (let k = 0; k < 16; k++) m[d + k] = mat[o + k];
       if (slot.col) { const c = slot.col.array; c[3 * n] = col[3 * i]; c[3 * n + 1] = col[3 * i + 1]; c[3 * n + 2] = col[3 * i + 2]; }
       if (slot.fade) { const f = slot.fade.array; f[2 * n] = fade[2 * i]; f[2 * n + 1] = fade[2 * i + 1]; }
-      n++;
+      n++; if (WARM.on) break;      // (one is enough to get everything ready: warmup.js)
     }
     if (WARM.on && !n) { slot.mat.array.fill(0, 0, 16); n = 1; }
     slot.n = n; for (const a of [slot.mat, slot.col, slot.fade]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, n) * a.itemSize); a.needsUpdate = true; }
@@ -112,7 +112,7 @@ export class Copies {
   view(frustum) {
     const key = keyOf(frustum); let s = this.slots.find((q) => q.key === key && q.version === this.version); if (s) return s;
     if (this.slots.length < 3) this.slots.push(this.makeSlot(this.mat.length / 16)); s = this.slots.shift(); this.slots.push(s);      // (the three views of a frame: the corner shade's, the camera's and the reflection's)
-    s.key = key; s.version = this.version; return this.into(s, frustum);
+    s.key = WARM.on ? NaN : key; s.version = this.version; return this.into(s, frustum);
   }
 }
 // meshes: InstancedMeshes that show these copies (a tree's leaves and trunk). A mesh's own arrays are no longer used.
@@ -156,7 +156,7 @@ export function shadowCopies(copies, parts, { scene, camera, name, second = SECO
       const m = new THREE.InstancedMesh(geometry, material, 1); m.instanceMatrix = slot.mat; m.count = 0; m.name = name; m.castShadow = true; m.receiveShadow = false; m.boundingSphere = FAR_AWAY; m.matrixAutoUpdate = false; m.isCopies = true;
       m.intersectsFrustum = function (f) {
         if (!NOW.shadow || (!copies.count && !WARM.on)) return false; const key = keyOf(f); if (mapOf(key) !== map && !WARM.on) return false;
-        if (stamp !== key || slot.version !== copies.version) { stamp = key; slot.version = copies.version; copies.into(slot, f, map ? second : 0, camera.position, reach); }
+        if (stamp !== key || slot.version !== copies.version) { stamp = WARM.on ? NaN : key; slot.version = copies.version; copies.into(slot, f, map ? second : 0, camera.position, reach); }
         this.count = slot.n; return slot.n > 0;
       };
       scene.add(m); out.push(m);

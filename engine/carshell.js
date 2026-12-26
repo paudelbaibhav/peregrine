@@ -4,7 +4,7 @@
 //
 // A part that a crash has bent is drawn by itself again until it is mended (its corners change; the list here stays as it was made).
 import * as THREE from 'three';
-import { nearShadow } from '../cull.js';
+import { nearShadow, WARM } from '../cull.js';
 
 export const SHELL = { shadow: 7, corner: 8, mask: 9 };      // layers: each view sees only its own
 const ROWS = 3;      // of a part's 4 x 4 numbers (the last row is always 0 0 0 1)
@@ -53,5 +53,5 @@ export function createCarShell({ renderer, model, skip = [], wheelOf = () => 0, 
     hide(on) { for (const p of parts) if (p.in && p.shade && !p.see) { if (on) { p.was = p.o.visible; p.o.visible = false; } else p.o.visible = p.was; } },
     // every frame, once all is in its place: which parts show, which are bent
     step() { st.own = 0; ball.center.setFromMatrixPosition(model.matrixWorld);
-      for (const p of parts) { const r = p.o.geometry.drawRange, whole = r.start === p.start && r.count === p.count; if (whole !== p.in) give(p, whole); if (!p.in) st.own++; let q = p.o, v = true; while (q && q !== model) { if (!q.visible) { v = false; break; } q = q.parent; } p.seen = v; } } };
+      for (const p of parts) { const r = p.o.geometry.drawRange, whole = WARM.on ? p.in : r.start === p.start && r.count === p.count; if (whole !== p.in) give(p, whole); if (!p.in) st.own++; let q = p.o, v = true; while (q && q !== model) { if (!q.visible) { v = false; break; } q = q.parent; } p.seen = v; } } };
 }

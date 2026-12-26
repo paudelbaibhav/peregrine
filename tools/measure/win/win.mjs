@@ -15,7 +15,7 @@ async function start(name, level, more = '') {
 }
 async function say(name) {
   const m = await p.evaluate(async () => { const g = window.__renderer && __renderer.getContext(), d = g && g.getExtension('WEBGL_debug_renderer_info'); __m.chip = g && g.getParameter(d.UNMASKED_RENDERER_WEBGL); try { const { BOOK } = await import('/engine/shaderbook.js'); if (BOOK) __m.book = { ...BOOK.st, unused: BOOK.unused().length }; } catch { /* an older game */ } return __m; });
-  log(`== ${name}: ${sec(m.done || 0)} s, ${m.prog} shaders built, page busy ${sec(m.long.reduce((a, x) => a + x[1], 0))} s, ${(m.texBytes / 1e6).toFixed(0)} MB sent to the card`); log('steps', m.steps.map(([n, t]) => `${n} @${sec(t)}`).join(' | '));
+  log(`== ${name}: ${sec(m.done || 0)} s, ${m.prog} shaders built, page busy ${sec(m.long.reduce((a, x) => a + x[1], 0))} s, ${(m.texBytes / 1e6).toFixed(0)} MB sent to the card, ${((m.tri || 0) / 1e6).toFixed(0)} million triangles in ${m.draws || 0} draws`); log('steps', m.steps.map(([n, t]) => `${n} @${sec(t)}`).join(' | '));
   log('gl', Object.entries(m.gl).sort((a, b) => b[1][1] - a[1][1]).slice(0, 7).map(([k, v]) => `${k} ${v[0]}x ${(v[1] / 1000).toFixed(2)}s`).join(', ')); if (m.book) log('book', JSON.stringify(m.book)); log('chip', m.chip);
 }
 const zero = () => p.evaluate(() => { const m = __m; m.long = []; m.gl = {}; m.prog = 0; m.texBytes = 0; m.t0 = performance.now(); }), read = async () => { const r = await p.evaluate(() => { const m = __m; return { s: (performance.now() - m.t0) / 1000, shaders: m.prog, busy: m.long.reduce((a, x) => a + x[1], 0) / 1000, MB: m.texBytes / 1e6 }; }); for (const k in r) r[k] = +r[k].toFixed(1); return JSON.stringify(r); };
