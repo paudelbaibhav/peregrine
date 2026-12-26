@@ -1172,7 +1172,7 @@ function setTab(id) {
 const turnTab = (by) => setTab(tabs[(tabs.findIndex((t) => t.id === tabNow()) + by + tabs.length) % tabs.length].id);
 // a mission on the map: picked, the small map leads you to its gold box, and there you stop in it
 const lockOf = (cls) => { if (shop.opens(cls)) return ''; const id = shop.cheapest(cls); return lockHtml(cls, id ? rupees(shop.price(id)) : ''); };
-const missionRow = (m, i) => { const cls = clsNow(), best = wallet.best(m.id, cls, easy), lock = lockOf(cls); return { label: m.title, now: missions.goal === m, change: turnTab, go: () => { if (lock) return seeCars(cls); driveFreely(); missions.goal = m; missions.armed = true; }, place: { kind: 'mission', n: i + 1, best: best ? rupees(best.rs) : null, won: -1, shut: !!lock, about: `${lock}${payHtml(m, cls, { easy, carClass: classNow(), best })}<p>${m.line}.</p>${!lock && wallet.never(m.id, cls) ? firstHtml : ''}` } }; };
+const missionRow = (m, i) => { const cls = clsNow(), best = wallet.best(m.id, cls, easy), lock = lockOf(cls); return { label: m.title, now: missions.goal === m, change: turnTab, go: () => { if (lock) return seeCars(cls); driveFreely(); missions.goal = m; missions.armed = true; }, place: { kind: 'mission', n: i + 1, logo: m.id, best: best ? rupees(best.rs) : null, won: -1, shut: !!lock, about: `${lock}${payHtml(m, cls, { easy, carClass: classNow(), best })}<p>${m.line}.</p>${!lock && wallet.never(m.id, cls) ? firstHtml : ''}` } }; };
 // the page that opens when the car stops in a gold box
 let offer = null;
 function offerMission(m) { offer = m; peek = null; menu.open('mission', 'itself'); }

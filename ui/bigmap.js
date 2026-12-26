@@ -9,6 +9,7 @@ import { netPaths } from '../minimap.js';
 import { createNames, roadGrid, meet } from './mapnames.js';
 import { MEDALS, fmtTarget } from '../runs.js';
 import { fmtLap } from '../laps.js';
+import { logoHtml, createPinLogos } from './missionlogos.js';
 export const KINDS = [{ id: 'mission', title: 'Missions' }, { id: 'lap', title: 'Time laps' }, { id: 'track', title: 'Tracks' }];
 export const TABS = [{ id: 'A', title: 'A', kind: 'mission' }, { id: 'B', title: 'B', kind: 'mission' }, { id: 'C', title: 'C', kind: 'mission' }, { id: 'laps', title: 'Time laps', kind: 'lap' }, { id: 'tracks', title: 'Tracks', kind: 'track' }];
 export const VIEW = { panel: 440, edge: 70, closest: 2.4, furthest: 0.7, wheel: 0.0014, pin: 15, reach: 22, page: '#1b2326', ease: 9 };      // closest: px a metre; furthest: of the zoom that shows everything; reach: px round a pin that still count as on it
@@ -33,15 +34,15 @@ export function runPlaces(runs, points, L) { const n = points.length, at = (s) =
 export function missionPlaces(list, cls, points, L) {
   const n = points.length, at = (s) => points[((Math.round(s * n / L) % n) + n) % n];
   return list.map((m) => {
-    if (m.way) { const P = m.way.points, e = m.to && m.to[cls], line = P.filter((_, i) => i % 6 === 0 || i === P.length - 1); if (m.to) { line[0] = m.box; line.push(e); } return { id: `${m.id}.${cls}`, kind: 'mission', title: m.title, x: m.box.x, y: m.box.y, line, end: true }; }
+    if (m.way) { const P = m.way.points, e = m.to && m.to[cls], line = P.filter((_, i) => i % 6 === 0 || i === P.length - 1); if (m.to) { line[0] = m.box; line.push(e); } return { id: `${m.id}.${cls}`, kind: 'mission', logo: m.id, title: m.title, x: m.box.x, y: m.box.y, line, end: true }; }
     const end = m.to && m.to[cls], ahead = end ? (((end.s - m.box.s) % L) + L) % L : L, back = end && ahead > L / 2, far = back ? L - ahead : ahead, line = [m.to ? { x: m.box.x, y: m.box.y } : at(m.start.s)]; for (let q = 6; q < far; q += 6) line.push(at((m.to ? m.box.s : m.start.s) + (back ? -q : q)));
-    line.push(end ? { x: end.x, y: end.y } : at(m.start.s)); return { id: `${m.id}.${cls}`, kind: 'mission', title: m.title, x: m.box.x, y: m.box.y, line, end: !!end };
+    line.push(end ? { x: end.x, y: end.y } : at(m.start.s)); return { id: `${m.id}.${cls}`, kind: 'mission', logo: m.id, title: m.title, x: m.box.x, y: m.box.y, line, end: !!end };
   });
 }
 
-// ---------- the list beside it. rows: as every page's; a row of a place has `place` { n, km, best (s or null), won (its medal, -1 none), medals ([s, s, s] or null) }; a mission's `place`: { kind, n, best ('Rs 7,000' or null), won, about (html) }. tab: the list that shows (TABS); shut: the tabs of classes that are not open yet
+// ---------- the list beside it. rows: as every page's; a row of a place has `place` { n, km, best (s or null), won (its medal, -1 none), medals ([s, s, s] or null) }; a mission's `place`: { kind, n, logo (its id, ui/missionlogos.js), best ('Rs 7,000' or null), won, about (html) }. tab: the list that shows (TABS); shut: the tabs of classes that are not open yet
 export function mapHtml(rows, at, { where = '', foot = '', tab = '', tabs = TABS, shut = [] } = {}) {
-  const r = rows[at], p = r && r.place, dot = (k, more = '') => `<i class="medal ${MEDALS[k]}${more}"></i>`, item = (x, i) => `<button role="menuitem" data-i="${i}"${i === at ? ' aria-current="true"' : ''} class="place${i === at ? ' at' : ''}"><i class="n">${x.place.n}</i><span>${esc(x.label)}${x.place.km ? `<small>${esc(x.place.km)}</small>` : ''}</span><span class="v">${x.place.won >= 0 ? dot(x.place.won) : ''}<em>${x.place.best == null ? '' : typeof x.place.best === 'string' ? esc(x.place.best) : fmtLap(x.place.best)}</em></span></button>`;
+  const r = rows[at], p = r && r.place, dot = (k, more = '') => `<i class="medal ${MEDALS[k]}${more}"></i>`, item = (x, i) => `<button role="menuitem" data-i="${i}"${i === at ? ' aria-current="true"' : ''} class="place${i === at ? ' at' : ''}">${(x.place.logo && logoHtml(x.place.logo, true)) || `<i class="n">${x.place.n}</i>`}<span>${esc(x.label)}${x.place.km ? `<small>${esc(x.place.km)}</small>` : ''}</span><span class="v">${x.place.won >= 0 ? dot(x.place.won) : ''}<em>${x.place.best == null ? '' : typeof x.place.best === 'string' ? esc(x.place.best) : fmtLap(x.place.best)}</em></span></button>`;
   const others = rows.map((x, i) => [x, i]).filter(([x]) => !x.place);
   return `<div class="side"><h2>Map</h2><p class="where">${esc(where)}</p>${tab ? `<div class="tabs">${tabs.some((x) => x.kind === 'mission') ? '<span>Missions</span>' : ''}${tabs.map((x) => `<button data-tab="${x.id}" class="${[x.id === tab ? 'on' : '', shut.includes(x.id) ? 'shut' : ''].filter(Boolean).join(' ')}"${x.id === tab ? ' aria-current="true"' : ''}>${esc(x.title)}</button>`).join('')}</div>` : ''}${KINDS.map((k) => { const mine = rows.map((x, i) => [x, i]).filter(([x]) => x.place && x.place.kind === k.id); return mine.length ? `${tab ? '' : `<h3>${esc(k.title)}</h3>`}<div class="rows${mine.length > 10 ? ' long' : ''}" role="menu">${mine.map(([x, i]) => item(x, i)).join('')}</div>` : ''; }).join('')}
 <div class="about">${p && p.about ? p.about : p ? `${p.medals ? `<p class="aims">${p.medals.map((t, k) => `<span>${dot(k, k <= p.won ? '' : ' open')}${fmtTarget(t)}</span>`).join('')}</p>` : ''}${p.line ? `<p>${esc(p.line)}</p>` : ''}<p>The car goes to the start line, then 3, 2, 1. After the finish you drive on freely.</p>` : `<p>${esc((r && r.note) || '')}</p>`}</div>
@@ -63,10 +64,12 @@ export function createBigMap({ points, start = 0, places = [], names = [], land 
   // where the words beside the picked pin stand
   const TITLE = '700 14px system-ui, "Segoe UI", sans-serif'; let youAt = null;
   function titleBox(p) { const s = at(p.x, p.y), r = VIEW.pin + 3; ctx.font = TITLE; const w = ctx.measureText(p.title).width; return { x: s.x + r + 12 + w < W - 12 ? s.x + r + 8 : s.x - r - 8 - w, y: s.y - r - 9, w }; }
+  const logos = createPinLogos(() => { moved = true; });
   function pin(p, i, lit) {
     const s = at(p.x, p.y), r = lit ? VIEW.pin + 3 : VIEW.pin, cy = s.y - r - 9; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - r * 0.62, cy + r * 0.78); ctx.arc(s.x, cy, r, Math.PI * 0.72, Math.PI * 0.28); ctx.closePath();
     ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2; ctx.fillStyle = lit ? '#ffc04d' : dim ? '#a9adad' : '#f4f1ea'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.lineWidth = 1.5; ctx.strokeStyle = '#17130a'; ctx.stroke();
-    ctx.fillStyle = '#17130a'; ctx.font = `700 ${lit ? 18 : 15}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), s.x, cy + 1);
+    const badge = p.logo && logos.get(p.logo, 2 * r * dpr); if (badge) { ctx.globalAlpha = dim && !lit ? 0.45 : 1; const e = lit ? 3 : 1.5; ctx.drawImage(badge, s.x - r + e, cy - r + e, 2 * (r - e), 2 * (r - e)); ctx.globalAlpha = 1; }
+    else { ctx.fillStyle = '#17130a'; ctx.font = `700 ${lit ? 18 : 15}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), s.x, cy + 1); }
     if (lit) { const { x } = titleBox(p); ctx.font = TITLE; ctx.textAlign = 'left'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(16,20,22,.88)'; ctx.strokeText(p.title, x, cy); ctx.fillStyle = '#ffc04d'; ctx.fillText(p.title, x, cy); }
   }
   function flag(q, before) {      // the finish: a chequered bar across the road

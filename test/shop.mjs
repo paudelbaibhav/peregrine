@@ -35,7 +35,7 @@ const mine = CARS.filter((c) => !c.hidden).map((c) => c.id), sale = mine.filter(
   const L = createGarage({ ...now, car: 'dirk' }, {}, rich(0).shop); check('a car that came by the address is never taken away under you', L.rows(() => {}).at(-1).label === 'Drive on');
 }
 { // what a class says that is not open yet
-  const list = await missionsOf('bhaktapur'), lock = lockHtml('B', 'Rs 90,000'), m = missionHtml(list[1], 'B', [{ label: 'See the cars' }], 0, { lock }), t = mapHtml([{ label: 'Passenger', place: { kind: 'mission', n: 1, best: null, won: -1, about: lock } }], 0, { tab: 'B', shut: ['B', 'C'] });
+  const list = await missionsOf('bhaktapur'), lock = lockHtml('B', 'Rs 90,000'), m = missionHtml(list[1], 'B', [{ label: 'See the cars' }], 0, { lock }), t = mapHtml([{ label: 'Room for One', place: { kind: 'mission', n: 1, best: null, won: -1, about: lock } }], 0, { tab: 'B', shut: ['B', 'C'] });
   check('a class that is not open yet says what opens it, in the gold box and on the map', /Opens when you own a class B car\. The first one costs Rs 90,000/.test(m) && /class="shut"/.test(m) && (t.match(/shut"/g) || []).length === 2 && /Rs 21,000/.test(m) && !/You drive/.test(m), lock.replace(/<[^>]*>/g, ''));
   const w = missionWords({ phase: 'free', list: [], near: null }, { result: { mission: list[0], cls: 'A', carClass: 'A', k: 0, pay: 10000, time: 170, times: [172, 185, 205] }, money: 44000, can: 'Bodkin S' }); check('a result says which car the money reaches now', /You can buy the Bodkin S now/.test(w));
 }

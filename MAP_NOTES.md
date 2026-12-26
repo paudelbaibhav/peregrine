@@ -4,7 +4,7 @@ The wish: open the game and be in the world, like GTA; a big map; pick a time la
 
 ## What the player gets
 - **M** (view button) opens it from the road and shuts it; also Esc, Map. Time stands still.
-- The whole world from above, a blue arrow where you are, a pin on the start line of every time lap, numbered as in the list. The one under the cursor lights its road up in gold, with small arrows the way round and a chequered finish.
+- The whole world from above, a blue arrow where you are, a pin on the start line of every time lap, numbered as in the list; a mission's pin carries its logo instead (`ui/missionlogos.js`, Dec 26). The one under the cursor lights its road up in gold, with small arrows the way round and a chequered finish.
 - Enter or a click starts it: the car stands on the line, 3, 2, 1. After the finish you drive on freely. In a time lap the map also has "Stop the time lap".
 - Wheel zooms, dragging moves (right stick and triggers).
 
