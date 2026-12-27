@@ -4,7 +4,7 @@
   "call-1": {
    "voices": {
     "Maya": "Achernar",
-    "Kaji": "Zubenelgenubi"
+    "Kaji": "Umbriel"
    },
    "turns": [
     {
@@ -34,7 +34,7 @@
     },
     {
      "who": "Kaji",
-     "text": "<breath> कसैलाई होइन, मै आउँछु। <short pause> फोन नकाट है।",
+     "text": "कसैलाई होइन, मै आउँछु। <short pause> फोन नकाट है।",
      "style": "quiet, calm, casual"
     }
    ]
@@ -108,86 +108,8 @@
      "text": "कसैलाई होइन, मै आउँछु। फोन नकाट है।"
     }
    ]
-  },
-  "call-1b": {
-   "voices": {
-    "Maya": "Achernar",
-    "Kaji": "Zubenelgenubi"
-   },
-   "turns": [
-    {
-     "who": "Maya",
-     "text": "<breath> सुन्नु न… आऽऽ… <short pause> छिटो आउनु न… पेट साह्रै दुख्यो, म सक्दिनँ।",
-     "style": "quiet, tired, casual"
-    },
-    {
-     "who": "Kaji",
-     "text": "के भयो? <short pause> ए, के भयो तिमीलाई?",
-     "style": "quiet, casual, a little worried"
-    },
-    {
-     "who": "Maya",
-     "text": "<exhales> पानी फुट्यो… अहिले नै हुन्छ जस्तो छ।",
-     "style": "quiet, tired, casual"
-    },
-    {
-     "who": "Kaji",
-     "text": "डाक्टरले त अझै तीन हप्ता भनेको थियो नि।",
-     "style": "quiet, casual, a little worried"
-    },
-    {
-     "who": "Maya",
-     "text": "घरमा कोही छैन… <breath> कसैलाई पठाइदिनु न… डर लाग्यो मलाई।",
-     "style": "quiet, tired, casual"
-    },
-    {
-     "who": "Kaji",
-     "text": "<breath> कसैलाई होइन, मै आउँछु। <short pause> फोन नकाट है।",
-     "style": "quiet, calm, casual"
-    }
-   ]
-  },
-  "call-1c": {
-   "voices": {
-    "Maya": "Achernar",
-    "Kaji": "Umbriel"
-   },
-   "turns": [
-    {
-     "who": "Maya",
-     "text": "<breath> सुन्नु न… आऽऽ… <short pause> छिटो आउनु न… पेट साह्रै दुख्यो, म सक्दिनँ।",
-     "style": "quiet, tired, casual"
-    },
-    {
-     "who": "Kaji",
-     "text": "के भयो? <short pause> ए, के भयो तिमीलाई?",
-     "style": "quiet, casual, a little worried"
-    },
-    {
-     "who": "Maya",
-     "text": "<exhales> पानी फुट्यो… अहिले नै हुन्छ जस्तो छ।",
-     "style": "quiet, tired, casual"
-    },
-    {
-     "who": "Kaji",
-     "text": "डाक्टरले त अझै तीन हप्ता भनेको थियो नि।",
-     "style": "quiet, casual, a little worried"
-    },
-    {
-     "who": "Maya",
-     "text": "घरमा कोही छैन… <breath> कसैलाई पठाइदिनु न… डर लाग्यो मलाई।",
-     "style": "quiet, tired, casual"
-    },
-    {
-     "who": "Kaji",
-     "text": "कसैलाई होइन, मै आउँछु। <short pause> फोन नकाट है।",
-     "style": "quiet, calm, casual"
-    }
-   ]
   }
  },
- "speak_now": [
-  "call-1c"
- ],
+ "speak_now": [],
  "listen_again": []
 }
