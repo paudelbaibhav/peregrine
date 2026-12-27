@@ -17,7 +17,7 @@ export const listHtml = (title, rows, at, foot = '') => `<div class="panel"><h2>
 export const keysHtml = (foot = '') => `<div class="panel wide two"><h2>Keys and controller</h2><div class="keys">${LIST.map(([head, rows]) => `<section><h3>${esc(head)}</h3>${rows.map(([w, k, p]) => `<div><span>${esc(w)}</span><b>${esc(k)}</b><span>${esc(p)}</span></div>`).join('')}</section>`).join('')}</div>${foot}</div>`;
 export const textHtml = (title, html, foot = '') => `<div class="panel wide"><h2>${esc(title)}</h2><div class="text">${html}</div>${foot}</div>`;
 
-// free: pages with no list, where the keys go to on.free(code) and the picture is what matters (the photo stop); { name: the line of help under it }
+// free: pages with no list, where the keys go to on.free(code) and the picture is what matters (the photo stop); { name: the line of help under it, or none }
 export const freeHtml = (help) => `<p class="help">${esc(help)}</p>`;
 
 // a long list (class `long`) scrolls by itself, so that what stands under it stays in sight: it stays where it was, and the row with the cursor is always in it
@@ -27,11 +27,11 @@ export function createMenu({ el, free = {}, pages, titles, credits = '', looks =
   const rows = () => (typeof pages[page] === 'function' ? pages[page]() : []);
   const first = () => Math.max(0, rows().findIndex((x) => x.now));      // where the cursor stands when a page opens
   function show() {
-    const kind = state === 'drive' ? '' : page === 'keys' ? 'menu full' : free[page] ? 'menu free' : looks[page] ? `menu own ${page}` : 'menu';
+    const kind = state === 'drive' ? '' : page === 'keys' ? 'menu full' : page in free ? 'menu free' : looks[page] ? `menu own ${page}` : 'menu';
     const fresh = shown !== state + page; shown = state + page; el.className = kind + (kind && fresh ? ' in' : ''); el.style.display = state === 'drive' ? 'none' : 'block'; if (state === 'drive') return;
     const r = rows(); at = Math.max(0, Math.min(at, r.length - 1)); const foot = (o) => footHtml(pad, { back: trail.length > 0, ...o }), only = () => foot({ pick: '' }).replace(/<b>(A|Enter)<\/b> /, '');
     const long = () => (el.querySelector ? el.querySelector('.long') : null), was = !fresh && long() ? long().scrollTop : 0;
-    el.innerHTML = free[page] ? freeHtml(free[page]) : page === 'keys' ? keysHtml(only()) : page === 'credits' ? textHtml('Credits', credits, only()) : looks[page] ? looks[page](r, at, foot, pad) : listHtml(titles[page] || page, r, at, foot()); seeRow(long(), was);
+    el.innerHTML = page in free ? (free[page] ? freeHtml(free[page]) : '') : page === 'keys' ? keysHtml(only()) : page === 'credits' ? textHtml('Credits', credits, only()) : looks[page] ? looks[page](r, at, foot, pad) : listHtml(titles[page] || page, r, at, foot()); seeRow(long(), was);
   }
   const turn = (p, was) => { page = p; if (on.page) on.page(p, was); };
   const M = {
@@ -52,7 +52,7 @@ export function createMenu({ el, free = {}, pages, titles, credits = '', looks =
       if (state === 'drive') { if (repeat) return false; if (code === 'Escape') { M.open(); return true; } if (hot[code]) { M.open(hot[code]); return true; } return false; }
       if (/^F\d/.test(code)) return false;                      // (F5, F11: the browser's own)
       if ((repeat && deaf) || performance.now() < until) return true; deaf = false;
-      if (free[page]) { if (code === 'Escape' || code === 'Backspace') M.back(); else if (on.free) on.free(code, repeat); return true; }
+      if (page in free) { if (code === 'Escape' || code === 'Backspace') M.back(); else if (on.free) on.free(code, repeat); return true; }
       if (hot[code]) { if (!repeat) { if (page === hot[code]) M.drive(); else if (page === 'pause') M.to(hot[code]); } return true; }
       if (code === 'ArrowUp' || code === 'KeyW') M.move(-1); else if (code === 'ArrowDown' || code === 'KeyS') M.move(1);
       else if (code === 'ArrowLeft' || code === 'KeyA') M.change(-1); else if (code === 'ArrowRight' || code === 'KeyD') M.change(1);
@@ -63,7 +63,7 @@ export function createMenu({ el, free = {}, pages, titles, credits = '', looks =
     padStep(p, dt) {
       if (state === 'drive') return; const go = () => M.drive();
       if (busy) { const n = p.nav || { x: 0, y: 0 }; if (Math.abs(n.x) > stickPress || Math.abs(n.y) > stickPress) return; busy = false; }
-      if (free[page]) { for (const b of p.pressed) { if (b === 1) return M.back(); if (b === 9) return go(); if (b === 0 && on.free) on.free('Enter', false); } return; }
+      if (page in free) { for (const b of p.pressed) { if (b === 1) return M.back(); if (b === 9) return go(); if (b === 0 && on.free) on.free('Enter', false); } return; }
       for (const b of p.pressed) { if (b === 12) M.move(-1); else if (b === 13) M.move(1); else if (b === 14) M.change(-1); else if (b === 15) M.change(1); else if (b === 0) M.pick(); else if (b === 1) M.back(); else if (b === 9) go(); else if (b === 8 && hot.KeyM) M.key('KeyM'); if (state === 'drive') return; }
       const n = p.nav || { x: 0, y: 0 }, dir = Math.abs(n.y) > stickPress ? (n.y > 0 ? 1 : -1) : Math.abs(n.x) > stickPress ? (n.x > 0 ? 2 : -2) : 0; wait -= dt;
       if (dir && (dir !== held || wait <= 0)) { wait = dir === held ? 0.12 : 0.4; if (Math.abs(dir) === 1) M.move(dir); else M.change(dir / 2); } held = dir;

@@ -63,7 +63,7 @@ export function createGhostCar({ scene, track, spec, base, url, wheelRadius = sp
     hide() { root.visible = false; S.seen = false; hint = -1; },
     // tape: the best lap (ghost.js) or null; t: seconds since GO; me: your car as it is drawn; eye: the camera's place
     update(tape, t, me, eye, exposure, dt) {
-      if (!S.on || !body || !tape || !(tape.pose ? tape.pose(t, at) : ghostAt(tape, t, at))) return S.hide();      // (pose: one that goes by its own rule, story/companion.js; hintAt: which road it is on, so that it stands on a bridge and not on the ground under it)
+      if (!S.on || !body || !tape || !(tape.pose ? tape.pose(t, at) : ghostAt(tape, t, at))) return S.hide();      // (pose: one that goes by its own rule, story/race.js; hintAt: which road it is on, so that it stands on a bridge and not on the ground under it)
       if (tape.hintAt) hint = tape.hintAt(); const loc = locate(track, at.x, at.y, hint), g = groundAt(track, loc); hint = loc.i;
       const x = at.x + Math.cos(at.yaw) * mid, y = at.y + Math.sin(at.yaw) * mid, show = shows(Math.hypot(at.x - me.x, at.y - me.y), Math.hypot(x - eye.x, -y - eye.z), tape.near, tape.clear); S.seen = true;
       U.turn.value.x -= at.speed / wheelRadius * dt; if (Math.abs(U.turn.value.x) > 1e3) U.turn.value.x %= 2 * Math.PI; U.turn.value.y = at.steer;

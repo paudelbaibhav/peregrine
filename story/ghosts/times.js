@@ -1,2 +1,0 @@
-// How long Kirti's drives in story/ghosts took (s), for the book, which shows them before any of those files is fetched. Written by tools/story/times.mjs
-export default { "baluwa": 161.12, "chiyabari": 125.67, "city": 62.02, "fourminutes": 188.5, "galli": 155.87, "jharana": 182.94, "jhulunge": 217.61, "karnali": 163.73, "lap": 202.5, "lastpage": 463.3, "mountain": 98.45, "nagbeli": 230.39, "nayasahar": 147.37, "river": 41.8, "safari": 196.92, "surung": 166.54 };

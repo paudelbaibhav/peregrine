@@ -70,13 +70,14 @@ export const onMission = (P) => P.phase !== 'free';
 export const held = (P) => P.phase === 'count';
 // the gold box to drive to now: the next stop, then the one where the work ends (null: at the line, after a lap)
 export const endOf = (P) => (P.now ? P.now.stops[P.k] || (P.now.to ? P.now.to[P.cls] : null) : null);
-// patient: it is never too late (the story); back: the class that is played again after it
-export function startMission(P, m, { cls, easy, carClass, patient = false, back = null }) {
-  Object.assign(P, { now: m, patient, back, cls, easy, carClass, times: timesOf(m, cls, easy), phase: 'count', countdown: RULE.countdown, t: 0, k: 0, left: null, still: 0, there: false, near: null, armed: false, goal: null, result: null, runs: (P.runs || 0) + 1 });
+// patient: it is never too late (the story); back: the class that is played again after it; the story's own: times: other ones than the mission's, judged: they are only asked at the end, and may be too few then (a race day),
+// grade(k): what it is worth instead of its time (somebody who wants to be driven gently)
+export function startMission(P, m, { cls, easy, carClass, patient = false, back = null, times = null, judged = false, grade = null }) {
+  Object.assign(P, { now: m, patient, back, cls, easy, carClass, judged, grade, race: null, felt: null, times: times || timesOf(m, cls, easy), phase: 'count', countdown: RULE.countdown, t: 0, k: 0, left: null, still: 0, there: false, near: null, armed: false, goal: null, result: null, runs: (P.runs || 0) + 1 });
   if (m.route) m.route.reset(); else if (!m.to) { setRun(P.lap, { id: 'lap', from: m.start.s, len: P.L }); startLaps(P.lap); P.lap.countdown = 0; P.lap.running = true; }      // (its rule for a whole lap, driven in order, is the time laps' own: laps.js)
 }
 export function stopMission(P) { cancelLaps(P.lap); Object.assign(P, { phase: 'free', now: null, near: null, armed: false, wait: 0, still: 0, there: false, k: 0, left: null, patient: false }); if (P.back) { P.cls = P.back; P.back = null; } }
-const over = (P, k) => { if (P.patient && k < 0) k = 2; P.result = { patient: P.patient, mission: P.now, cls: P.cls, easy: P.easy, carClass: P.carClass, time: P.t, k, pay: payOf(P.now, P.cls, k, P.carClass), times: P.times }; stopMission(P); return P.result.pay ? 'done' : 'late'; };
+const over = (P, k) => { if (P.patient && !P.judged && k < 0) k = 2; if (P.grade) k = P.grade(k); P.result = { patient: P.patient, mission: P.now, cls: P.cls, easy: P.easy, carClass: P.carClass, time: P.t, k, pay: payOf(P.now, P.cls, k, P.carClass), times: P.times }; stopMission(P); return P.result.pay ? 'done' : 'late'; };
 
 // one step of the physics. me: { x, y, z, yaw, speed, s (m round the lap), half }
 // -> 'offer' (the car stands in a start box: P.near), 'go', 'stop' (at a stop on the way: P.k counts them), 'done' or 'late' (P.result), or null

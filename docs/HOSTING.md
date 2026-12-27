@@ -9,7 +9,7 @@ Nothing is online until the account's owner has made the project there (last sec
 | Try it here first | `node tools/host/pack.mjs`, then `node tools/host/standin.mjs`, then http://localhost:8123 |
 | The host's settings | `tools/host/_headers`; a missing file gives `404.html` (without that page the host would send the game's page for any missing file, and the game would take it for the file) |
 | Checks | `node test/pack.mjs` (in `test/all.mjs`). On GitHub, `.github/workflows/online-copy.yml`: the packed game in the real Chrome over https, on all five levels |
-| Limits | 20,000 files, 25 MB a file, 500 builds a month, 20 minutes a build. What people download is free and not counted |
+| Limits | 20,000 files, 25 MB a file (the films of the story, `story/films/*.mp4`, have to stay below it), 500 builds a month, 20 minutes a build. What people download is free and not counted |
 
 **Storing.** Every file is kept by the browser and asked about at the next start; unchanged, it is not sent again. So an update never mixes old and new files, and there is no version number to raise by hand.
 **A new version online:** join the finished branch into `claude/online-hosting-0g3l9t` and push. Ask the owner first. **Back to an older one:** in Cloudflare, the project, Deployments, the older one, Rollback.

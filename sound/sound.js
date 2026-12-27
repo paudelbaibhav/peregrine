@@ -12,7 +12,7 @@ export const voiceOf = (spec) => ({ idle: spec.idleRpm, redline: spec.redline, .
 export function createSound({ car, spec, track, state, way = null, land = {}, world, note = () => {}, params = new URLSearchParams() }) {
   const places = makePlaces(track, way), around = makeAround(track, way, land), seed = Math.floor(Math.random() * 1e6); let ears = makeHearing(spec), voice = { ...voiceOf(spec), seed };      // (seed: other birds, other voices, every time you play)
   const rumble = () => { if (params.get('rumble') === 'on' && voice.rumble) voice.cylinders = voice.cylinders.map((c, i) => ({ ...c, pipe: voice.rumble[i] })); }; rumble();
-  let volume = 0.9, muted = false, talk = true, mate = null, quiet = 0;             // (talk: the co-driver speaks; mate: which words, and when, codriver.js)
+  let volume = 0.9, muted = false, talk = true, mate = null, quiet = 0, low = 1;             // (talk: the co-driver speaks; mate: which words, and when, codriver.js)
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { volume = Math.max(0, Math.min(1, +s.volume)); muted = !!s.muted; talk = s.coDriver !== false; } } catch (e) { /* storage blocked */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ volume, muted, coDriver: talk })); } catch (e) { /* storage blocked */ } };
   let ctx = null, node = null, tried = false, far = false, seen = false;
@@ -73,7 +73,7 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
         const c = Math.cos(car.yaw), s = Math.sin(car.yaw), words = mate.step(state.loc.s, (car.vx * c - car.vy * s) * state.loc.tx + (car.vx * s + car.vy * c) * state.loc.ty, dt);
         if (words) (p.events ||= []).push({ type: 'say', words });
       }
-      p.volume = volume * volume; p.on = muted ? 0 : 1;
+      low += ((performance.now() < quiet ? 0.42 : 1) - low) * Math.min(1, dt * 5); if (low > 0.995) low = 1; p.volume = volume * volume * low; p.on = muted ? 0 : 1;      // (somebody speaks: the engine steps back)
       node.port.postMessage(p);
     },
     louder(by) { volume = Math.max(0, Math.min(1, Math.round((volume + by) * 10) / 10)); if (by > 0) muted = false; save(); note(`sound ${Math.round(volume * 100)}%${muted ? ' (off)' : ''}`); },
@@ -87,7 +87,7 @@ export function createSound({ car, spec, track, state, way = null, land = {}, wo
       if (!ctx || ctx.state !== 'running' || muted) return; const notes = { aboard: [[659, 0], [880, 0.13]], paid: [[659, 0], [880, 0.11], [1109, 0.22], [1319, 0.33]], late: [[440, 0], [330, 0.2]], phone: [0, 0.09, 0.18, 0.27, 0.36, 0.45, 1.1, 1.19, 1.28, 1.37, 1.46, 1.55].map((t, i) => [i % 2 ? 1397 : 1175, t]), tape: [[196, 0], [147, 0.05]], radio: [[988, 0], [784, 0.12], [988, 0.24]] }[kind] || [], t0 = ctx.currentTime + 0.02;
       for (const [f, at] of notes) for (const [k, a] of [[1, 0.075], [2, 0.022]]) { const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + at; o.frequency.value = f * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * volume * volume, t + 0.012); g.gain.exponentialRampToValueAtTime(1e-4, t + 0.55); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.6); }
     },
-    // somebody else speaks for s seconds (his voice on a tape, story/play.js): the co-driver is quiet meanwhile
+    // somebody else speaks for s seconds (his voice on a tape, story/play.js): the co-driver is quiet meanwhile, and the car softer
     rest(s) { quiet = performance.now() + 1000 * s; if (mate) mate.hush(); if (node) node.port.postMessage({ events: [{ type: 'hush' }] }); },
     get ears() { return ears; }, get ctx() { return ctx; }, get muted() { return muted; }, get volume() { return volume; },
   };

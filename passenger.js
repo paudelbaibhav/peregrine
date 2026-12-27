@@ -7,7 +7,9 @@ import { seated } from './carlive.js';
 // who comes along on which job: their file, and from which stop on (0: from the start)
 export const RIDERS = {
   passenger: 'granny', lap: 'kancha', parking: 'kancha', milkround: 'uncle', safariguests: 'mangal', villagetemple: 'granny', late: 'bikram', tealeaves: 'sister', marigold: 'sister', mechanic: 'kancha', groomscar: 'dawa', towerguests: 'guest',
-  sharedjeep: 'uncle', caveparking: 'binu', behindfalls: 'guest', appleharvest: 'pema', doctor: 'nirmala', grandtour: 'binu', highwaylap: 'bikram', bikramseat: 'bikram', lastguest: 'pema', kanchasaw: 'kancha', aamahome: 'aama',
+  sharedjeep: 'uncle', caveparking: 'binu', behindfalls: 'guest', appleharvest: 'pema', doctor: 'nirmala', grandtour: 'binu', highwaylap: 'bikram',
+  // the story's own drives (story/drives.js)
+  eggs: 'aama', samundra: 'guest', siddharth: 'mangal', purnika: 'sister', karuna: 'dawa', tararide: 'binu', bridge: 'pema', photo: 'aama', bikram: 'bikram', pema: 'pema', nirmala: 'nirmala', awake: 'mangal', garlands: 'sister', truth: 'aama',
 };
 export const NAMES = [...new Set(Object.values(RIDERS))];
 export const RIDE = { beside: 0.37, stay: 2.6, lean: 0.10, nod: 0.06, stiff: 38, soft: 7.5, turn: 3.2, glance: [6, 15], look: [1.2, 2.6] };

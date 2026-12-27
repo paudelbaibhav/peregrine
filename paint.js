@@ -36,7 +36,10 @@ export function paintLook(p) { const o = ownOf(p); if (!o) return COLOURS.find((
 const KEY = 'peregrine.paint', kept = (() => { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } })();
 const lent = {};      // (from the address: not kept)
 export function lendPaint(car, p) { if (known(p)) lent[car] = p; }
+export function unlendPaint(car) { delete lent[car]; }
 const of = (car) => (kept[car] && typeof kept[car] === 'object' ? kept[car] : {});
+// the colour somebody chose for it, whatever it is lent just now; null: its first one
+export const ownOfCar = (car) => (known(of(car).now) ? of(car).now : null);
 export const paintOf = (car) => lent[car] || (known(of(car).now) ? of(car).now : null), mixOf = (car) => (ownOf(of(car).own) ? of(car).own : null);
 export function keepPaint(car, p) {
   delete lent[car]; const o = { ...of(car), now: known(p) ? p : null }; if (ownOf(p)) o.own = p; if (o.now || o.own) kept[car] = o; else delete kept[car];

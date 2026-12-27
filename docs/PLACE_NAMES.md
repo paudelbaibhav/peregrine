@@ -26,19 +26,6 @@ The names a driver gets in a room with friends: the nineteen that were real lake
 
 Kept, because they are ordinary words and no names: Old city (Purano Sahar), Summit (Shikhar), Jungle, Galli (alley), Bazar marg, Mandir road (temple), Purba and Pashchim road (east, west), Nadi (river), Khola (stream), Khet lane (field), Danda (hill), Gaun (village). The credits still name the Himalaya: the makers of the height data ask for that sentence.
 
-## Still said aloud with the old name
-
-Four of the grandfather's recordings, until the voices are made anew after the story is rewritten. The words on the screen are the new ones already.
-
-| Recording | What is heard |
-|---|---|
-| `nayasahar` | नयाँ सहर (Naya Sahar) |
-| `karnali` | कर्णाली पुल (the Karnali bridge) |
-| `nagbeli` | नागबेली (Nagbeli) |
-| `baluwa` | बालुवा खोल्सा (Baluwa Kholsa) |
-
-`surung`, `jharana`, `jhulunge` and `chiyabari` say only the ordinary words for a tunnel, a waterfall, a hanging bridge and a tea garden.
-
 ## Where they stand
 
 What is shown for a road: `called` in `worlds/bhaktapur/world.js` (the road's own name in `roads.js` is what the files find it by, and stays). The tracks: `routes` there. The boards beside the roads: `netsigns.js`. The shops: `propsmat.js`, `nayamesh.js`. `node test/names.mjs` fails when an old name comes back where a player could read it.

@@ -3,7 +3,7 @@
 // the two files, add its id here.
 const DRAWN = new Set(['lap', 'passenger', 'parking', 'safariguests', 'villagetemple', 'late', 'bazaarparking', 'citylap', 'karnalilap', 'kingcurd', 'milkround', 'tealeaves', 'marigold', 'sharedjeep', 'groomscar', 'towerguests',
   'mechanic', 'caveparking', 'appleharvest', 'grandtour', 'behindfalls', 'doctor', 'alleyparking', 'highwaylap',
-  'signit', 'bikramseat', 'lastguest', 'fourminutes', 'kanchasaw', 'aamahome', 'lastpage', 'page']);      // (the story's own drives, and the pages of the book: plum)
+  'kajirace', 'kajihome', 'firstdrive', 'eggs', 'momo', 'samundra', 'siddharth', 'purnika', 'karuna', 'radil', 'usukta', 'tararide', 'first', 'milk', 'curd', 'tea', 'garlands', 'bridge', 'second', 'third', 'workshop', 'photo', 'bikram', 'pema', 'tape', 'angry', 'nirmala', 'home', 'awake', 'truth', 'signin', 'one', 'two', 'three', 'final']);      // (the story's own drives: plum)
 // (Dec 27: shown from two sheets of pictures, ui/pins.webp and ui/badges.webp, made from the drawings by tools/ui/logos.mjs. As drawings each kind of line and curve in them made the browser build a small program for the
 // graphics card first, a dozen of them, and the map's list waited for that.)
 export const LOGOS = [...DRAWN], SHEET = { cols: 8, rows: Math.ceil(LOGOS.length / 8) }, sheetFile = (small = false) => `ui/${small ? 'pins' : 'badges'}.webp`;
