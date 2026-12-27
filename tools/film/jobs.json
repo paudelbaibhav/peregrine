@@ -1,5 +1,5 @@
 {
- "opt": "w=1920 h=1080 q=ultra every=1 crf=16",
+ "opt": "w=1920 h=1080 q=ultra every=1 crf=15",
  "jobs": [
   "f_hospital:9.8:16.4 w=1600 h=900 spp=24",
   "f_hospital:0:6 w=1600 h=900 spp=24",
