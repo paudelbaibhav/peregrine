@@ -2,7 +2,7 @@
 import { speech, shots, held, between, busy, walk, phone, paper, rope, strings, pole, horn, banner, word, lookTo, POSES, mix, ease, key, wob, clamp } from '../kit.mjs';
 const R = 'Karnali bridge', M0 = 640;      // f: metres towards the bridge from here; it begins at about f = 70
 export default async function (S) {
-  S.number('7'); await S.loadOthers(['sabre', 'khukuri', 'kunai', 'kaiken', 'kodachi', 'tanto']);
+  S.paint('gurans'); S.number('7'); await S.loadOthers(['sabre', 'khukuri', 'kunai', 'kaiken', 'kodachi', 'tanto']);
   const P = (f, l = 0, turn = 0) => { const q = S.on(R, M0 - f, -l, true); return { ...q, yaw: q.yaw + turn * Math.PI / 180 }; }, X = (f, l, h) => { const q = P(f, l); return [q.x, q.y, q.z + h]; };
   const said = speech({ f_bridge_1: 1.0, f_bridge_2: 11.0, f_bridge_3: 14.8, f_bridge_4: 21.6, f_bridge_5: 26.2, f_bridge_6: 27.6, f_bridge_7: 30.0, f_bridge_8: 34.4 });
   const T0 = 7.0, STOP = 26;      // the brakes at T0

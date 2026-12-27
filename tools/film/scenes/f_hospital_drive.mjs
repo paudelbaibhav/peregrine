@@ -2,7 +2,7 @@
 import { speech, shots, held, between, busy, walk, strings, pole, word, lookTo, POSES, mix, ease, key, wob, clamp, THREE } from '../kit.mjs';
 const A = 'today', A0 = 3990, B = 'Jharana road', B0 = 1330, C = 'Naya Sahar marg', C0 = 300;
 export default async function (S) {
-  S.number('7'); const said = speech({ f_hospital_drive_1: 1.4, f_hospital_drive_2: 6.0, f_hospital_drive_3: 11.6, f_hospital_drive_4: 14.9, f_hospital_drive_5: 17.2, f_hospital_drive_6: 21.0, f_hospital_drive_7: 24.4, f_hospital_drive_8: 26.6 });
+  S.paint('gurans'); S.number('7'); const said = speech({ f_hospital_drive_1: 1.4, f_hospital_drive_2: 6.0, f_hospital_drive_3: 11.6, f_hospital_drive_4: 14.9, f_hospital_drive_5: 17.2, f_hospital_drive_6: 21.0, f_hospital_drive_7: 24.4, f_hospital_drive_8: 26.6 });
   const car = (t) => { if (t < 5.4) return S.on(A, A0 + 8 + t * 11.5, key(t, [[0, .3], [1.6, -1.1, 1.2], [3.6, .7, 1.3]])); if (t < 26.2) { const q = S.on(B, B0 + (t - 5.4) * 23, -1.5 + .5 * Math.sin(t * .5)); return { ...q, yaw: q.yaw + .012 * Math.sin(t * .9) }; } const u = Math.min(5, t - 26.2), q = S.on(C, C0 + 6 + 15 * u - 1.5 * u * u, -1.4 + 3.6 * ease((u - .6) / 3.4)), w = (u - .6) / 3.4; return { ...q, yaw: q.yaw + (w > 0 && w < 1 ? .16 * Math.sin(Math.PI * w) ** 2 : 0) }; };
   const P = (f, l = 0, turn = 0) => { const q = S.on(A, A0 + f, l); return { ...q, yaw: q.yaw + turn * Math.PI / 180 }; }, X = (f, l, h) => { const q = P(f, l); return [q.x, q.y, q.z + h]; }, Q = (f, l, turn = 0) => { const q = S.on(C, C0 + f, l); return { ...q, yaw: q.yaw + turn * Math.PI / 180 }; };
   const rel = (t, f, l, h) => S.at(S.off(car(t), f, l, h));

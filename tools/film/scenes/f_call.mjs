@@ -2,7 +2,7 @@
 import { speech, shots, held, between, busy, walk, phone, rope, strings, pole, lookTo, POSES, mix, ease, key, wob, clamp } from '../kit.mjs';
 const R = 'Baluwa road', M0 = 742;
 export default async function (S) {
-  S.number('7'); const P = (f, l = 0, turn = 0) => { const q = S.on(R, M0 + f, l); return { ...q, yaw: q.yaw + turn * Math.PI / 180 }; }, X = (f, l, h) => { const q = P(f, l); return [q.x, q.y, q.z + h]; };
+  S.paint('gurans'); S.number('7'); const P = (f, l = 0, turn = 0) => { const q = S.on(R, M0 + f, l); return { ...q, yaw: q.yaw + turn * Math.PI / 180 }; }, X = (f, l, h) => { const q = P(f, l); return [q.x, q.y, q.z + h]; };
   const said = speech({ f_call_1: 1.6, f_call_2: 4.3, f_call_3: 11.4 }), V = 31, PASS = 9.0;      // the car goes past the people at 9 s
   const where = (t) => (t < 14.4 ? (t - PASS) * V : (t - 14.4) * V + 170), slide = (t) => key(t, [[0, 0], [7.2, .17, .7], [8.6, -.10, .7], [9.6, .05, .5], [10.3, 0, .5]]);
   const carAt = (t) => { const f = where(t), l = key(t, [[0, 1.2], [6.6, -1.4, 1.4], [8.4, .9, 1.4]]); return P(f, l, slide(t) * 57.3); };

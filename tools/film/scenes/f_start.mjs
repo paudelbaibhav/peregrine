@@ -2,7 +2,7 @@
 import { speech, shots, held, between, busy, walk, phone, cup, paper, tray, clip, wear, holdHelmet, helmet, banner, pole, rope, horn, table, stall, strings, word, flagged, lookTo, POSES, mix, ease, key, wob, clamp, chair } from '../kit.mjs';
 const R = 'Summit road', M0 = 200;
 export default async function (S) {
-  await S.loadOthers(['sabre', 'khukuri', 'kunai', 'kaiken', 'kodachi', 'tanto']); S.number('7');
+  await S.loadOthers(['sabre', 'khukuri', 'kunai', 'kaiken', 'kodachi', 'tanto']); S.paint('gurans'); S.number('7');
   const P = (f, l = 0, turn = 0) => { const q = S.on(R, M0 + f, l); return { ...q, yaw: q.yaw + turn * Math.PI / 180 }; }, X = (f, l, h) => { const q = P(f, l); return [q.x, q.y, q.z + h]; };
   const said = speech({ f_start_1: 7.2, f_start_2: 8.3, f_start_3: 9.7, f_start_4: 12.9, f_start_5: 14.6, f_start_6: 17.6, f_start_7: 20.4, f_start_8: 22.5, f_start_9: 26.0, f_start_10: 31.4, f_start_11: 34.6, f_start_12: 36.4, f_start_13: 42.0 }), talk = (w, t) => ({ talk: said.talk(w, t), t });
   // the crowd: [who, along, across (left +), turned, what they do]
