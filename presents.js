@@ -119,9 +119,9 @@ function riverBoard(track, material, base, casts) {
 
 // scene, home, material: the farms' (fill.material); story; note(words, s). -> { update(quiet): looks whether there is a new one, count }
 export function createPresents({ scene, track, home = track.home, material, base, story, note = () => {}, casts = true }) {
-  const there = new Map(), NEAR = 420; let turn = -1, board = null;      // (m: past it they are not drawn)
+  const there = new Map(), NEAR = 420; let turn = -1, board = null, say = '';      // (m: past it they are not drawn)
   const seen = (o, x, y, eye) => { o.visible = (eye.x - x) ** 2 + (eye.z + y) ** 2 < NEAR * NEAR; };
   const put = (p) => { const mesh = new THREE.Mesh(builderGeometry(buildPresent(p, home, base)), material); mesh.name = `present-${p.id}`; mesh.castShadow = casts; mesh.receiveShadow = true; mesh.userData.solid = true; mesh.matrixAutoUpdate = false; scene.add(mesh); there.set(p.id, mesh); home.put(p.id, boxesOf(p)); };
   return { get count() { return there.size; }, meshes: there,
-    update(eye = null) { if (eye) { for (const m of there.values()) seen(m, home.x, home.y, eye); if (board) seen(board, board.position.x, -board.position.z, eye); } if (turn === story.turn) return; const first = turn < 0; turn = story.turn; const L = PRESENTS.filter((p) => !there.has(p.id) && isThere(p, story)); L.forEach(put); if (!board && story.ended && track) { board = riverBoard(track, material, base, casts); if (board) scene.add(board); } if (!first && L.length === 1) note(L[0].words, 9); } };
+    update(eye = null) { if (eye) { for (const m of there.values()) seen(m, home.x, home.y, eye); if (board) seen(board, board.position.x, -board.position.z, eye); } if (say && !story.ringing) { note(say, 9); say = ''; } if (turn === story.turn) return; const first = turn < 0; turn = story.turn; const L = PRESENTS.filter((p) => !there.has(p.id) && isThere(p, story)); L.forEach(put); if (!board && story.ended && track) { board = riverBoard(track, material, base, casts); if (board) scene.add(board); } if (!first && L.length === 1) say = L[0].words; } };
 }

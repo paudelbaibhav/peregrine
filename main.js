@@ -832,7 +832,7 @@ function roadside(shot, dt) {
 const SURFACE_NAMES = { asphalt: 'asphalt', brick: 'brick paving', slabs: 'stone slabs', gravel: 'gravel', dirt: 'earth track', sand: 'sand', verge: 'off the road (loose verge)' };
 const SECTION_NAMES = Object.fromEntries(WORLD.sections.map((x) => [x.name, x.label || x.name]));
 const $ = (id) => document.getElementById(id);
-const hello = SHOT ? null : createHello($('hello'), WORLD.place.name), dash = SHOT ? null : createDash(), lapPaint = createLapHud($('laps')), placesPaint = createLapHud($('places')); let toast = null, words = null;
+const hello = SHOT ? null : createHello($('hello'), WORLD.place.name, storyHere), dash = SHOT ? null : createDash(), lapPaint = createLapHud($('laps')), placesPaint = createLapHud($('places')); let toast = null, words = null;
 const say = (id, text, was) => { if (text !== was) { $(id).textContent = text; $(id).style.display = text ? 'block' : 'none'; } return text; };
 function hud(quiet) {        // quiet: nothing on the picture (the start screen, the photo stop)
   const inside = cams.inside, W = carView.cabin.warn;
@@ -1237,7 +1237,7 @@ const taleMe = { v: 0, pose, eye: camera.position, exposure: 1 }, taleClock = { 
 if (storyHere && missionList.length) {
   tale = createPlay({ missions, list: missionList, runs, wallet, shop, el: $('tale'), menu: () => menu, sound: () => sound, inRoom, car, where: () => trackState.loc.s, standing: () => !missions.near || !missions.armed, spot: (on, m) => finder.spot(on, m), run: () => run.id,
     clock: () => Object.assign(taleClock, { running: laps.running, t: Math.max(0, laps.t - PHYSICS_DT + acc), n: runNumber, mode: laps.mode }), carId: () => CAR.id, carTitle: () => CAR.title, carClass: classNow, easy: () => easy, titleOf, pad: () => padNow.on, note(t, s) { postNote.text = t; postNote.t = s; },
-    start: (m) => startOn(m), offer: (m) => offerAny(m), timeLap, lead(m) { missions.goal = m; missions.armed = true; }, free: driveFreely, change(m) { carFor = m; menu.to('garage'); }, again() { if (missions.goal && !missions.shows(missions.goal)) missions.goal = null; if (menu.page === 'map') showTab(); },
+    start: (m) => startOn(m), offer: (m) => offerAny(m), timeLap, lead(m, now) { missions.goal = m; if (now) missions.armed = true; }, free: driveFreely, change(m) { carFor = m; menu.to('garage'); }, again() { if (missions.goal && !missions.shows(missions.goal)) missions.goal = null; if (menu.page === 'map') showTab(); },
     road(id) { const r = runs.find((q) => q.id === id); return r && (taleJobs[`p.${id}`] ||= pagePlace(r)).line; },
     async ghostCar(id) { const c = id === CAR.id ? CAR : await fetchCar(id, 'stock'), g = createGhostCar({ scene, track, spec: c.stock || c.spec, base: BASE, url: c.look.ghost || null }), m = await g.ready; if (m && post) post.attachGhost(m); return g; } });
   missions.shows = tale.shows; missions.asks = tale.asks; if (newHere) keepPick({ car: CAR.id, setup: CAR.setupId, world: WORLD.id });

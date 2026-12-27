@@ -39,6 +39,7 @@ and then he was not there. The five chapters find out why. In the last race his 
 | Kirti's drives | `story/ghosts/`, made by a test driver (`tools/story/ghosts.mjs`) until real laps stand in |
 | Voices | `story/voice/`; `hi_<name>` is a hello on the telephone |
 | The person beside you | `passenger.js`, the people in `story/people/`, their maker `tools/passenger/` |
+| The whole story played in the whole game, from the first call to the last page | `node tools/measure/story.mjs lite` (about eight minutes) |
 | Presents in the yard, the board at the ford | `presents.js`, tested by `test/presents.mjs` |
 
 `?story=off`, `?rider=off` leave the story, the passenger out (the tests and tools that drive missions use the first).

@@ -15,7 +15,7 @@ export const clockHtml = (h = 2, m = 15) => { const hand = (a, l, w) => { const 
 
 // ---------- over the road. The phone: q: { who, via }
 const RINGS = { phone: 'calls', tape: 'left a tape', radio: 'on the radio', here: 'wants to talk to you' };
-export const ringHtml = (q, pad = false) => `<div class="ring">${faceHtml(q.who)}<p><b>${esc(nameOf(q.who))}</b> ${RINGS[q.via] || RINGS.phone}<small>${pad ? 'Stop, and you hear it' : 'Stop, or press <i>Enter</i>'}</small></p></div>`;
+export const ringHtml = (q, pad = false) => `<div class="rings">${faceHtml(q.who)}<p><b>${esc(nameOf(q.who))}</b> ${RINGS[q.via] || RINGS.phone}<small>${pad ? 'Stop, and you hear it' : 'Stop, or press <i>Enter</i>'}</small></p></div>`;
 export const lineHtml = (l) => (l ? `<div class="line${l.over ? ' tape' : ''}">${faceHtml(l.who)}<div>${l.who ? `<b>${esc(nameOf(l.who))}</b>` : ''}${wordsHtml(l)}</div></div>` : '');
 // under the pay, when a job for somebody is done
 export const byeHtml = (l) => (l && l.words ? `<div class="bye">${faceHtml(l.who)}<p>${l.who ? `<b>${esc(nameOf(l.who))}</b>` : ''}${esc(l.words)}</p></div>` : '');

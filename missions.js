@@ -31,7 +31,7 @@ function boxAt(track, b, finder = null, yaw = null) {
     return { ...b, ...q, s: lap ? p.s : null, d, hint: (lap ? 0 : q.R.base) + q.i, x: p.x - Math.sin(h) * d, y: p.y + Math.cos(h) * d, yaw: h + (b.turn || 0) * Math.PI / 180, long, wide };
   }
   const P = track.points, n = P.length, p = P[((Math.round(b.s || 0) % n) + n) % n];      // (as placeOnGrid counts)
-  if (b.home) { const H = track.home, [x, y] = H.toWorld(b.home[0], b.home[1]); return { ...b, s: H.s, R: track, i: nearest(track, H.s), x, y, yaw: Math.atan2(H.axes.uy, H.axes.ux) + (b.home[2] || 0) * Math.PI / 180 }; }
+  if (b.home) { const H = track.home, [x, y] = H.toWorld(b.home[0], b.home[1]); return { ...b, hint: H.i, s: H.s, R: track, i: nearest(track, H.s), x, y, yaw: Math.atan2(H.axes.uy, H.axes.ux) + (b.home[2] || 0) * Math.PI / 180 }; }
   return { ...b, R: track, i: ((Math.round(b.s || 0) % n) + n) % n, x: p.x - Math.sin(p.heading) * b.d, y: p.y + Math.cos(p.heading) * b.d, yaw: p.heading + (b.turn || 0) * Math.PI / 180 };
 }
 const nearest = (track, s) => { let b = 0; track.points.forEach((p, i) => { if (Math.abs(p.s - s) < Math.abs(track.points[b].s - s)) b = i; }); return b; };
@@ -82,7 +82,8 @@ const over = (P, k) => { if (P.patient && k < 0) k = 2; P.result = { patient: P.
 // -> 'offer' (the car stands in a start box: P.near), 'go', 'stop' (at a stop on the way: P.k counts them), 'done' or 'late' (P.result), or null
 export function stepMissions(P, me, dt) {
   if (P.phase === 'free') {
-    P.near = P.list.find((m) => P.shows(m) && holds(m.box, me)) || null; if (!P.near) { P.armed = true; P.wait = 0; return null; }
+    P.near = null; for (const m of P.list) if (holds(m.box, me) && P.shows(m) && (!P.near || m === P.goal || (P.near !== P.goal && P.asks(m) && !P.asks(P.near)))) P.near = m;      // (two boxes on one spot: the one you are led to, then the one that the story asks for)
+    if (!P.near) { P.armed = true; P.wait = 0; return null; }
     if (P.goal === P.near) P.goal = null; P.wait = P.armed && me.speed < RULE.slow ? P.wait + dt : 0; if (P.wait < RULE.stay) return null;
     P.armed = false; P.wait = 0; return 'offer';                       // (once: it asks again when the car has been out of the box)
   }

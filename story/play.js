@@ -79,8 +79,8 @@ export function createPlay(game) {
 
   // ---------- the page of a job, and the book
   const asked = (m) => { const w = WORK[m.id]; return w ? linesOf([w.ask], it())[0] : { who: '', words: m.said || m.line }; };
-  const jobRows = () => [{ label: 'Start', go: () => { game.menu().drive(); game.start(job); }, now: true, big: true, note: '3, 2, 1, and off you go. Crashes cost nothing' }, { label: 'Change car', go: () => game.change(job), note: `You drive the ${game.carTitle()}` }, { label: 'Not now', go: () => game.menu().drive(), note: 'You drive on freely' }];
-  const toBox = (m) => { game.free(); game.lead(m); };
+  const jobRows = () => [{ label: 'Start', go: () => { const m = job; game.menu().drive(); game.start(m); }, now: true, big: true, note: '3, 2, 1, and off you go. Crashes cost nothing' }, { label: 'Change car', go: () => game.change(job), note: `You drive the ${game.carTitle()}` }, { label: 'Not now', go: () => game.menu().drive(), note: 'You drive on freely' }];
+  const toBox = (m) => { game.free(); game.lead(m, true); };      // (true: its page may open even if the car stands in its box already)
   const jobRow = (m) => ({ label: m.title, value: () => (S.time(m.id) != null ? 'again' : S.on && !S.ended && CHAPTERS[S.chapter].last.includes(m.id) ? 'the big drive' : ''), go: () => toBox(m), note: 'The small map leads you to its gold box', right: { kind: 'job', m, w: asked(m) } });
   const pageOf = (id) => { const r = runs.get(id), shut = !(S.asks(`p.${id}`) || S.free(`p.${id}`)), k = KIRTI[id]; return { kind: 'page', title: r.title, line: `${r.line}${r.about ? `. ${r.about}` : ''}`, shut, over: k && k[0], words: k ? k[1] : '', board: boardOf(id, S.time(`p.${id}`)), road: game.road(id) }; };
   const pageRow = (id, i, book) => { const p = pageOf(id), t = S.time(`p.${id}`); return { label: book ? `His page: ${p.title}` : `${i + 1}. ${p.title}`, value: () => (p.shut ? 'later' : t != null ? fmtLap(t) : 'open'), go: p.shut ? null : () => { himFor = id; game.timeLap(id); }, note: p.shut ? 'His book opens page by page' : t != null ? 'Drive it with him again' : 'The car goes to its start line. He drives ahead of you', right: p }; };
@@ -132,7 +132,7 @@ export function createPlay(game) {
     // the game is ready: whoever is new is in the story at once, whoever has played before is asked, once
     begin() { if (S.asked) { if (S.on) { voice.load(); lead(); } return; } if (newHere || askedFor === 'on') { S.on = true; voice.load(); game.again(); } else asking = true; },
     frame(dt, me, quiet) {
-      if (asking && !quiet && (wait -= dt) <= 1) { asking = false; wait = WAIT.next; game.menu().open('begin', 'itself'); return; }
+      if (asking && !quiet && !game.inRoom() && (wait -= dt) <= 1) { asking = false; wait = WAIT.next; game.menu().open('begin', 'itself'); return; }
       if (quiet !== held) { held = quiet; if (!call && !job) voice.hold(quiet); } if (resting()) { if (strip) { strip = null; voice.stop(); } if (ghost && ghost.seen) ghost.hide(); return paint(); }
       if (!quiet) { ringStep(dt, me); talkStep(dt, me); } ghostStep(dt, me, quiet); paint();
     },

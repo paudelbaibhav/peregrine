@@ -28,7 +28,7 @@ export function readStory(raw) {
 
 // has: is this job, drive or page there in this world (a world without it goes on without it)
 export function createStory({ store = () => localStorage, has = () => true } = {}) {
-  let K = fresh(); const read = () => { try { const raw = store().getItem(STORY); if (raw) K = readStory(raw); } catch { /* storage blocked: it lasts until the page is closed */ } }, save = () => { S.turn++; try { store().setItem(STORY, JSON.stringify(K)); } catch { /* the same */ } }; read();
+  let K = fresh(), list = [], listAt = -1; const read = () => { try { const raw = store().getItem(STORY); if (raw) K = readStory(raw); } catch { /* storage blocked: it lasts until the page is closed */ } }, save = () => { S.turn++; try { store().setItem(STORY, JSON.stringify(K)); } catch { /* the same */ } }; read();
   const did = (id) => id in K.done || !has(id), jobsOf = (c) => [...c.first, ...c.jobs].filter((id) => !isPage(id) && !isDrive(id)), pagesOf = (c) => [...c.first, ...c.pages].filter(isPage);
   const count = (L) => L.filter(did).length, enough = (c) => c.first.every(did) && count(jobsOf(c)) >= Math.min(c.need.jobs, jobsOf(c).length) && count(pagesOf(c)) >= Math.min(c.need.pages, pagesOf(c).length), over = (c) => enough(c) && c.last.every(did);
   const trigger = (key, out) => { if (SCENES[key] && !K.heard.includes(key) && !K.wait.includes(key) && !K.later.includes(key)) { K.wait.push(key); out.scenes.push(key); const g = SCENES[key].gives; if (g && !K.gifts[g]) { K.gifts[g] = 'car'; out.gifts.push(g); } } };
@@ -42,7 +42,8 @@ export function createStory({ store = () => localStorage, has = () => true } = {
     // how far the chapter is: { jobs, needJobs, pages, needPages, big }
     progress(k = S.chapter) { const c = CHAPTERS[k]; if (!c) return null; return { jobs: count(jobsOf(c)), needJobs: Math.min(c.need.jobs, jobsOf(c).length), pages: count(pagesOf(c)), needPages: Math.min(c.need.pages, pagesOf(c).length), big: enough(c) }; },
     // what the story asks for now, the most pressing first
-    open() {
+    open() { if (listAt !== S.turn) { list = S.look(); listAt = S.turn; } return list; },      // (asked many times a second, and new only when something changed)
+    look() {
       const c = CHAPTERS[S.chapter]; if (!S.on || !c) return []; const next = c.first.find((id) => !did(id)); if (next) return [next]; const big = enough(c), L = big ? [c.last.find((id) => !did(id))] : [];
       return [...L, ...c.jobs.filter((id) => !did(id)).slice(0, big ? OPEN.late : OPEN.jobs), ...c.pages.filter((id) => !did(id)).slice(0, OPEN.pages)];
     },
@@ -51,7 +52,7 @@ export function createStory({ store = () => localStorage, has = () => true } = {
     free(id) { const k = chapterOf(id); if (isDrive(id)) return id in K.done && (S.ended || !S.on); if (!S.on || S.ended || k < 0) return true; return id in K.done || k < S.chapter; },
     // a job, a drive or a page is done: t (s). -> { scenes, gifts, back: a lent car that is yours now, chapter: a new one has begun, ended }, or null when it changes nothing of the story
     finish(id, t = 1, { stopped = false } = {}) {
-      if (!S.on || !KNOWN.has(id)) return null; read(); const was = S.chapter, first = !(id in K.done), out = { id, first, scenes: [], gifts: [], back: null, chapter: null, ended: false }; if (!first) { if (t < K.done[id] || K.done[id] === 1) { K.done[id] = +t.toFixed(3); save(); } return out; }
+      if (!S.on || !KNOWN.has(id)) return null; read(); listAt = -1; const was = S.chapter, first = !(id in K.done), out = { id, first, scenes: [], gifts: [], back: null, chapter: null, ended: false }; if (!first) { if (t < K.done[id] || K.done[id] === 1) { K.done[id] = +t.toFixed(3); save(); } return out; }
       if (!S.asks(id) && !S.free(id)) return null; const c = CHAPTERS[was], had = c ? enough(c) : true; K.done[id] = +t.toFixed(3); if (id === 'lastpage') K.stopped = stopped;
       trigger(id, out); if (c && !had && enough(c)) trigger(`ready${was + 1}`, out); if (S.chapter !== was) { trigger(`end${was + 1}`, out); if (S.chapter < N) { out.chapter = S.chapter; trigger(`begin${S.chapter + 1}`, out); } else out.ended = true; }
       for (const [car, g] of Object.entries(GIFTS)) if (g.until === id && K.gifts[car] === 'car') out.back = car; save(); return out;
