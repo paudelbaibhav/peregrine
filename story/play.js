@@ -42,7 +42,6 @@ export function createPlay(game) {
   const raceOf = (m) => { const r = createRace(m, tapes[m.id] || null, m.route, { easy: game.easy(), carClass: game.carClass(), lost: S.lost(m.id) }); return r; };
   const level = () => (scares <= CALM.upTo[0] ? 0 : scares <= CALM.upTo[1] ? 1 : 2);
   const takes = (m) => { if (!m.tale || resting()) return null; const q = { cls: 'A', carClass: 'A', patient: true }; if (m.race) Object.assign(q, { times: raceOf(m).judge, judged: true }); if (m.slow) q.grade = level; return q; };
-  const lead = () => { const m = jobs()[0]; if (m && S.open().length === 1 && !missions.goal && free()) game.lead(m); };
 
   // ---------- Tara's light: only made when a race comes
   async function tapeOf(m) { if (!m || !m.race || m.id in tapes) return; tapes[m.id] = null; try { const r = await fetch(`story/ghosts/${m.id}.json`); if (r.ok) { tapes[m.id] = unpackTape(await r.text()); if (race && race.id === m.id && missions.now === m) race = { ...raceOf(m), id: m.id }; } } catch { /* the others are times alone, then */ } }
@@ -80,12 +79,12 @@ export function createPlay(game) {
   // ---------- what comes next, while you drive freely
   function flow(dt) {
     if (call) { if (call.ring > 0) { call.ring -= dt; if (call.ring > 0) return; } if (!talk) { const id = call.id; speak(linesOf(id), { face: true, then() { call = null; if (id === 'call_helmet') game.paint('khukuri', 'gurans'); S.finish(id, 1); game.again(); wait = WAIT.next; told = ''; } }); } return; }
-    if ((wait -= dt) > 0 || stay || talk) return; if (after) { const a = after; after = null; game.clear(); game.stand(a.m, true); return begin(a.id, () => { wait = WAIT.next; lead(); }); }
+    if ((wait -= dt) > 0 || stay || talk) return; if (after) { const a = after; after = null; game.clear(); game.stand(a.m, true); return begin(a.id, () => { wait = WAIT.next; }); }
     const s = S.step; if (!s) return; if (s.film) return openFilm(s.film);
     if (s.call) { call = { id: s.call, who: linesOf(s.call).find((l) => l.who !== 'kriti').who, ring: WAIT.ring }; if (game.sound()) game.sound().chime('phone'); return; }
     if (s.buy) { if (rich()) return finishBuy(); if (told !== 'buy') { told = 'buy'; game.again(); } return; }
     const m = byId.get(s.drive); if (m && m.auto) { if (wasAuto === m.id) { stay = true; wasAuto = ''; game.note('The story waits for you in the book (B)', 6); game.again(); return; } if (m.car && game.carId() !== m.car) return fetchCar(m.car); wasAuto = m.id; return game.start(m); }
-    if (m) tapeOf(m); if (told !== S.turn) { told = S.turn; lead(); }
+    if (m) tapeOf(m); if (told !== S.turn) told = S.turn;
   }
   let told = ''; const rich = () => shop.count > shop.free || game.carId() !== 'khukuri', finishBuy = () => { S.finish('buy', 1); game.again(); wait = 1; told = ''; };
   function fetchCar(id, then = null) { if (coming) return; coming = id; Promise.resolve(game.need(id)).then(() => { coming = ''; if (then) then(); }, () => { coming = ''; if (then) then(); }); }
@@ -124,6 +123,7 @@ export function createPlay(game) {
   function closed(p) { if (p === 'film' && film) { const f = film; if (films) films.stop(); if (f.again) { film = null; films.hide(); } else filmDone(); } if (p === 'job') { job = null; if (!scene && !onMission(missions)) hush(); } }
 
   const met = () => { const L = new Set(); if (S.did('f_gift')) L.add('kaji').add('kriti'); const add = (id) => { for (const l of linesOf(id)) if (hasFace(l.who)) L.add(l.who); }; for (const s of STEPS_ALL) { if (s.call && S.did(s.call)) add(s.call); for (const d of [s.drive, ...(s.jobs || [])]) if (d && S.did(d)) { for (const k of ['first', 'then']) if (s[k]) add(s[k]); const w = SAID[d]; if (w) for (const x of [w.ask, w.bye, ...w.road.map((q) => [q[1]])]) if (x) add(x[0]); } } return Object.keys(PEOPLE).filter((p) => L.has(p)); };
+  const nextUp = (L) => `${L.length === 1 ? L[0].title : `${L.length} are waiting`}|on the map${game.pad() ? '' : ', M'}`;
   const toBox = (m) => { stay = false; game.free(); game.lead(m, true); game.again(); };      // (true: its page may open even if the car stands in its box already)
   const jobRow = (m) => ({ label: m.title, value: () => (m.race ? 'race' : ''), go: () => toBox(m), note: 'The small map leads you to its gold box', right: { kind: 'job', m, lines: asked(m) } });
   const lost = () => [{ label: 'Drive on', go: () => game.menu().drive(), now: true, note: 'With friends in one world the story rests. It goes on when you drive alone' }];
@@ -143,10 +143,10 @@ export function createPlay(game) {
   const T = {
     story: S, shows, takes, films, voice, paint, asks: (m) => T.on && S.asks(m.id), asked, toBox, jobRow, answer, offer, done, closed, shot, look, openJobs: () => (stay ? [] : jobs()),
     get on() { return S.on && !game.inRoom(); }, get alone() { return alone(); }, get turn() { return `${S.turn}${stay ? 'w' : ''}`; }, get holds() { return !!scene; }, get ghost() { return ghost; }, get ghostAt() { return ghost && ghost.seen ? ghost.at : null; }, get race() { return race; }, get scene() { return scene; }, get call() { return call; }, get job() { return job; }, get film() { return film; }, get talk() { return talk; }, get stay() { return stay; },
-    // what stands at the top of the screen when nothing leads anywhere
-    get aim() { const s = S.step; return !T.on || !free() || call || scene ? '' : stay ? 'The story waits|in the book, B' : s && s.buy && told === 'buy' ? 'Another car|in the garage, or buy one' : ''; },
+    // what stands at the top of the screen when nothing leads anywhere. No way is shown by itself (Dec 27, "a yellow line that drives me to the highway without any reason"): only to a job picked on the map or in the book
+    get aim() { const s = S.step; return !T.on || !free() || call || scene ? '' : stay ? 'The story waits|in the book, B' : s && s.buy && told === 'buy' ? 'Another car|in the garage, or buy one' : jobs().length ? nextUp(jobs()) : ''; },
     // the game is ready. The story asks once, and at every new start of the page: a browser gives a film its sound only after a key
-    begin() { if (askedFor === 'off') return; const s = S.step; if (!S.asked || (S.on && s && (s.film || (s.drive && byId.get(s.drive) && byId.get(s.drive).auto)))) asking = true; if (S.on) { voice.load(); lead(); } },
+    begin() { if (askedFor === 'off') return; const s = S.step; if (!S.asked || (S.on && s && (s.film || (s.drive && byId.get(s.drive) && byId.get(s.drive).auto)))) asking = true; if (S.on) voice.load(); },
     frame(dt, me, quiet) {
       if (asking && !quiet && !game.inRoom() && (wait -= dt) <= 0) { asking = false; wait = WAIT.film; const s = S.step; if (s && s.film && films) films.soon(s.film); game.menu().open('begin', 'itself'); return; }
       if (quiet !== held) { held = quiet; if (!job) voice.hold(quiet); } if (resting()) { if (talk || call || scene) { hush(); call = scene = null; } if (ghost && ghost.seen) ghost.hide(); look(); return paint(); } if (asking) return paint();

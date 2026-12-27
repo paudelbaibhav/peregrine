@@ -7,11 +7,11 @@ export default async function (S) {
   const f0 = (t) => (t < STOP - 2.6 ? -13 - (STOP - 2.6 - t) * 13 : -13 + 13 * Math.min(2.6, t - STOP + 2.6) - .5 * 5 * Math.min(2.6, t - STOP + 2.6) ** 2 - 0), carAt = (t) => P(f0(t) + 13 - 16.9, key(t, [[0, .2], [2.6, 1.3, 2.4]]), 4 * Math.sin(Math.PI * clamp((t - 3) / 2.6, 0, 1)));
   const end = f0(9) + 13 - 16.9, G = [['riya', end + 4.6, 3.7, 'phone'], ['man2', end + 5.7, 4.3, 'chat'], ['girl2', end + 6.5, 3.8, 'chat'], ['man1', end + 7.6, 4.5, 'film'], ['girl1', end + 8.3, 3.9, 'cup']];
   const film = shots([
-    [0, (t, u, k) => held(t, { ...between({ p: X(end + 11.4, 2.0, 1.45), at: X(end + 5.2, 3.7, 1.35), fov: 30 }, { p: X(end + 10.6, 1.6, 1.45), at: X(end + 4, 3.0, 1.25), fov: 34 }, k), focus: X(end + 6, 3.9, 1.4), f: .016, soft: .011, expo: 1.35 }, .7, 1)],
-    [4.0, (t, u, k) => held(t, { ...between({ p: X(end + 7.0, -.9, .75), at: X(end - 6, .8, .9), fov: 32 }, { p: X(end + 6.4, -1.2, .85), at: X(end, 1.6, .95), fov: 36 }, k), expo: 1.3 }, 1.0, 2)],
-    [8.2, (t, u, k) => held(t, { ...between({ p: X(end + 3.9, -1.9, 1.5), at: X(end + .8, 2.1, 1.25), fov: 34 }, { p: X(end + 3.2, -2.3, 1.5), at: X(end + .4, 2.1, 1.25), fov: 31 }, k), focus: X(end + .6, 2.4, 1.4), f: .016, soft: .011, expo: 1.35 }, .7, 3)],
-    [13.2, (t, u, k) => held(t, { ...between({ p: X(end - 1.3, 1.25, 1.55), at: X(end + 1.5, 3.1, 1.42), fov: 27 }, { p: X(end - 1.1, 1.35, 1.55), at: X(end + 1.5, 3.1, 1.44), fov: 24 }, k), focus: X(end + 1.4, 3.05, 1.5), f: .022, soft: .012, expo: 1.35 }, .6, 4)],
-    [17.0, (t, u, k) => held(t, { ...between({ p: X(end + 5.5, -2.6, 2.6), at: X(end - .5, 2.2, 1.4), fov: 38 }, { p: X(end + 7.5, -3.2, 5.4), at: X(end - 4, 1.8, 2.4), fov: 42 }, k), expo: 1.3 }, .3, 5)],
+    [0, (t, u, k) => held(t, { ...between({ p: X(end + 11.4, 2.0, 1.45), at: X(end + 5.2, 3.7, 1.35), fov: 30 }, { p: X(end + 10.6, 1.6, 1.45), at: X(end + 4, 3.0, 1.25), fov: 34 }, k), focus: X(end + 6, 3.9, 1.4), f: .016, soft: .011, expo: 1.55 }, .7, 1)],
+    [4.0, (t, u, k) => held(t, { ...between({ p: X(end + 7.0, -.9, .75), at: X(end - 6, .8, .9), fov: 32 }, { p: X(end + 6.4, -1.2, .85), at: X(end, 1.6, .95), fov: 36 }, k), expo: 1.55 }, 1.0, 2)],
+    [8.2, (t, u, k) => held(t, { ...between({ p: X(end + 3.9, -1.9, 1.5), at: X(end + .8, 2.1, 1.25), fov: 34 }, { p: X(end + 3.2, -2.3, 1.5), at: X(end + .4, 2.1, 1.25), fov: 31 }, k), focus: X(end + .6, 2.4, 1.4), f: .016, soft: .011, expo: 1.55 }, .7, 3)],
+    [13.2, (t, u, k) => held(t, { ...between({ p: X(end - 1.3, 1.25, 1.55), at: X(end + 1.5, 3.1, 1.42), fov: 27 }, { p: X(end - 1.1, 1.35, 1.55), at: X(end + 1.5, 3.1, 1.44), fov: 24 }, k), focus: X(end + 1.4, 3.05, 1.5), f: .022, soft: .012, expo: 1.55 }, .6, 4)],
+    [17.0, (t, u, k) => held(t, { ...between({ p: X(end + 5.5, -2.6, 2.6), at: X(end - .5, 2.2, 1.4), fov: 38 }, { p: X(end + 7.5, -3.2, 5.4), at: X(end - 4, 1.8, 2.4), fov: 42 }, k), expo: 1.55 }, .3, 5)],
   ], 20.6);
   const at = (t) => {
     const me = carAt(t), v = t < STOP - 2.6 ? 13 : t < STOP ? 13 - 5 * (t - STOP + 2.6) : 0; S.drive(me, v, 0, { ax: t > 3 && t < STOP ? -5 : 0, brake: t > 3 && t < 8 ? .7 : 0, gear: 2, rpm: v ? 3600 : 950 }); S.showDriver(false); if (t < 8.2) { S.seat('kriti', 'kriti', -1, { ...POSES.wheel, look: t > 5.4 ? [40, 0, 0] : [6, 0, 0] }, { t, dx: -.03 }); }

@@ -19,7 +19,7 @@ everybody who needs a driver. On Saturdays you race, as somebody called Maya. Un
 
 ## The rules
 
-- **It goes on by itself.** A film, then the drive after it. The telephone rings while you drive and is answered by itself; nothing asks you to stop. Whatever is asked for has a gold box and the way there. Up to three things are open at a time.
+- **It goes on by itself.** A film, then the drive after it. The telephone rings while you drive and is answered by itself; nothing asks you to stop. Whatever is asked for has a gold box with its logo on the maps. No way leads there by itself (his word, Dec 27: "a yellow line that drives me to the highway without any reason"): it shows only after you pick the job on the map or in the book, and while a mission runs. Up to three things are open at a time.
 - **It is alone while it runs** (his rule of Dec 27): no other job has a box, a logo or a row on the map. Settings, Gameplay, Story: Off opens everything at once and keeps your place. In a room with friends it rests.
 - **It asks once** at every new start of the page when a film comes next, because a browser gives a film its sound only after a key.
 - **Jobs are never too late.** Quicker pays more. With somebody who minds (`slow` in `story/drives.js`) the clock does not count but how often they were frightened: more than 4.8 m/s2 sideways or 5.2 under the brakes, or a knock (`CALM` in `story/play.js`). Up to 2 is a smooth ride, up to 6 a few bumps.
