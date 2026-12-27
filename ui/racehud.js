@@ -26,7 +26,7 @@ export function lapWords(laps, { go = 0, wrong = false, lost = false, turn = nul
     + (won >= 0 ? `<div class="won">${medal(won)}${cap(MEDALS[won])}${won > had ? ', new' : ''}</div>` : '')
     + (result.delta == null ? '' : `<div class="row">${gap(result.delta)} to your best, ${fmtLap(result.best)}</div>`)
     + result.sectors.map((t, i) => `<div class="part"><span>Part ${i + 1}</span><b>${fmtLap(t)}</b>${gap(result.was ? t - result.was[i] : null) || '<span></span>'}</div>`).join('')
-    + `<div class="part"><span>Top speed</span><b>${Math.round(result.top * 3.6)} km/h</b><span></span></div>${next ? `<div class="part"><span>Next, ${next.name}</span><b>${fmtTarget(next.time)}</b><span></span></div>` : ''}${again ? `<button class="again">${again}: start again</button>` : ''}</div>`;
+    + `<div class="part"><span>Top speed</span><b>${Math.round(result.top * 3.6)} km/h</b><span></span></div>${next ? `<div class="part"><span>Next, ${next.name}</span><b>${fmtTarget(next.time)}</b><span></span></div>` : ''}${result.bye || ''}${again ? `<button class="again">${again}: start again</button>` : ''}</div>`;
   }
   return laps.best != null ? `<div class="best">${short ? run.title : 'Best'}<b>${fmtLap(laps.best)}</b></div>` : '';                 // driving freely: the best time, and nothing else
 }

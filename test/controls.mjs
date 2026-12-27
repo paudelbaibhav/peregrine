@@ -66,12 +66,12 @@ const pad = (o = {}) => ({ index: 0, connected: true, axes: o.axes || [0, 0, 0, 
 }
 { // 6. only driving has keys (Dec 23): the game's keys are exactly these, all on the menu's page, and every setting is a row of the menu
   const src = fs.readFileSync(new URL('../main.js', import.meta.url), 'utf8'), acts = [...src.matchAll(/e\.code === '(\w+)'/g)].map((m) => m[1]), look = [...src.matchAll(/held\.has\('(\w+)'\)/g)].map((m) => m[1]);
-  const switches = [...src.match(/SWITCH_KEYS = \{([^}]*)\}/)[1].matchAll(/(\w+): '(\w+)'/g)].map((m) => [m[1], m[2]]), codes = [...new Set([...acts, ...look, ...switches.map((x) => x[0])])].sort(), page = keysHtml(), hot = [...src.match(/hot: bigMap \? \{([^}]*)\}/)[1].matchAll(/(Key\w+): /g)].map((m) => m[1]);
+  const switches = [...src.match(/SWITCH_KEYS = \{([^}]*)\}/)[1].matchAll(/(\w+): '(\w+)'/g)].map((m) => [m[1], m[2]]), codes = [...new Set([...acts, ...look, ...switches.map((x) => x[0])])].sort(), page = keysHtml(), hot = [...src.match(/hot: bigMap \? \{(.*?)\} : \{\},/)[1].matchAll(/(Key\w+): /g)].map((m) => m[1]);
   const ALLOWED = ['Comma', 'KeyE', 'KeyI', 'KeyJ', 'KeyQ', 'KeyR', 'KeyV', 'KeyX', 'KeyY', 'KeyZ', 'Period', 'Slash'];
-  check('no key but the driving ones and the map\'s does anything', codes.join() === ALLOWED.join() && hot.join() === 'KeyM' && /<b>M</.test(page), [...codes, ...hot].join(' '));
+  check('no key but the driving ones, the map\'s and the book\'s does anything, and Enter only when somebody calls', codes.join() === ALLOWED.join() && hot.join() === 'KeyM,KeyB' && /<b>M</.test(page) && /<b>B</.test(page) && /ANSWER = \['Enter', 'NumpadEnter'\]/.test(src) && /<b>Enter, or just stop</.test(page), [...codes, ...hot].join(' '));
   const name = (c) => c.replace('Key', '').replace('Comma', ',').replace('Period', '\\.').replace('Slash', '/'), shown = (c) => new RegExp(`<b>([^<]*[ ,])?${name(c)}[ ,<]`).test(page), missing = codes.filter((c) => !shown(c));
   check('every key is on the menu\'s page', !missing.length, missing.join() || `${codes.length} keys beside the pedals and the wheel`);
-  const old = ['C', 'N', 'F', 'U', '0', 'L', 'P', ';', '1, 2, 3', 'T', 'G', 'B', 'H', 'K', 'O'].filter((k) => page.includes(`<b>${k}<`) || page.includes(`<b>${k},`));
+  const old = ['C', 'N', 'F', 'U', '0', 'L', 'P', ';', '1, 2, 3', 'T', 'G', 'H', 'K', 'O'].filter((k) => page.includes(`<b>${k}<`) || page.includes(`<b>${k},`));
   check('no key that is gone is still named there', !old.length, old.join() || 'none');
   const pages = src.slice(src.indexOf('    settings: () => ['), src.indexOf('Copy the drive report')), rows = ['Easy driving', 'Gears', 'Stability control', 'Controller shaking', 'Camera', 'Camera lens', 'Mini map', 'Full screen', 'Colours', 'Motion blur', 'Smoothing', 'Light shafts', 'Picture quality', 'Sound', 'Volume', 'Wipers', 'Wash the windscreen', 'Hazard lights', 'Fog lamps', 'Cabin light', 'Windows', 'Frame rate and details', 'Test lap'];
   const lost = rows.filter((r) => !new RegExp(`label: '${r}'`).test(pages)), leads = [...pages.matchAll(/page: '(\w+)'/g)].map((m) => m[1]), dead = leads.filter((p) => !src.includes(`    ${p}: () => [`));

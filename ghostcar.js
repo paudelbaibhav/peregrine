@@ -12,7 +12,7 @@ import { ghostAt } from './ghost.js';
 export const SEEN = { near: 2.2, clear: 7, far: 450, fade: 80 };      // m from your own car: gone at `near` (it would fill the picture), whole from `clear` on; from the camera: thinner over the last `fade` before `far`
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // how much of the ghost shows. toCar: metres to your car; toEye: to the camera
-export const shows = (toCar, toEye) => smooth(SEEN.near, SEEN.clear, toCar) * smooth(1, 4, toEye) * (1 - smooth(SEEN.far - SEEN.fade, SEEN.far, toEye));
+export const shows = (toCar, toEye, near = SEEN.near, clear = SEEN.clear) => smooth(near, clear, toCar) * smooth(1, 4, toEye) * (1 - smooth(SEEN.far - SEEN.fade, SEEN.far, toEye));
 
 const END = '\n  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n}';      // (Lite draws straight to the screen: the film look comes from here, direct.js)
 // One shader for all of them, so the ghost, the finish and the missions' boxes add a single one to the game (a point that belongs to the finish has wheel 9)
@@ -63,9 +63,9 @@ export function createGhostCar({ scene, track, spec, base, url, wheelRadius = sp
     hide() { root.visible = false; S.seen = false; hint = -1; },
     // tape: the best lap (ghost.js) or null; t: seconds since GO; me: your car as it is drawn; eye: the camera's place
     update(tape, t, me, eye, exposure, dt) {
-      if (!S.on || !body || !ghostAt(tape, t, at)) return S.hide();
-      const loc = locate(track, at.x, at.y, hint), g = groundAt(track, loc); hint = loc.i;
-      const x = at.x + Math.cos(at.yaw) * mid, y = at.y + Math.sin(at.yaw) * mid, show = shows(Math.hypot(at.x - me.x, at.y - me.y), Math.hypot(x - eye.x, -y - eye.z)); S.seen = true;
+      if (!S.on || !body || !tape || !(tape.pose ? tape.pose(t, at) : ghostAt(tape, t, at))) return S.hide();      // (pose: one that goes by its own rule, story/companion.js; hintAt: which road it is on, so that it stands on a bridge and not on the ground under it)
+      if (tape.hintAt) hint = tape.hintAt(); const loc = locate(track, at.x, at.y, hint), g = groundAt(track, loc); hint = loc.i;
+      const x = at.x + Math.cos(at.yaw) * mid, y = at.y + Math.sin(at.yaw) * mid, show = shows(Math.hypot(at.x - me.x, at.y - me.y), Math.hypot(x - eye.x, -y - eye.z), tape.near, tape.clear); S.seen = true;
       U.turn.value.x -= at.speed / wheelRadius * dt; if (Math.abs(U.turn.value.x) > 1e3) U.turn.value.x %= 2 * Math.PI; U.turn.value.y = at.steer;
       root.visible = show > 0.01; if (!root.visible) return; U.show.value = show; U.gain.value = 1 / exposure;
       // on the road as the car stands on it (main.js placeModel): the ground's slope, the heading laid on it, then the roll about the centre of gravity

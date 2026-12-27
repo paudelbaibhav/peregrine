@@ -10,30 +10,30 @@ import { CLASSES, inClass, rupees, timesOf, payOf, metresLeft, held, onMission, 
 export const RESULT_FOR = 9, NEAR = 70;      // s the result stays up; m from a gold box at which its name shows
 const dot = (k, more = '') => `<i class="medal ${MEDALS[2 - k]}${more}"></i>`;      // (gold for the best pay)
 export const far = (m) => (m == null ? '' : m >= 995 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
-const name = (m, cls) => `${esc(m.title)}, class ${cls}`;
+const name = (m, cls, plain = false) => `${esc(m.title)}${plain ? '' : `, class ${cls}`}`;      // (plain: the story asks for it, and there are no classes in it)
 
 // can: a car the money reaches now ('Bodkin S'), under a result
 // turn: the next turn of the way that is shown (routes.js next()) or null; sign: 'Wrong way' or 'Back to the way', on a lap over other roads
 // P: the missions; s: metres round the lap; go: s since GO still to show; result: P.result while it stands; money: what is in the wallet
-export function missionWords(P, { s = 0, me = null, go = 0, result = null, was = null, money = 0, again = '', can = '', turn = null, sign = '' } = {}) {
-  if (held(P)) return `<div class="count">${Math.ceil(P.countdown)}</div><div class="what">${logoHtml(P.now.id)}${name(P.now, P.cls)}<div class="aim">${esc(P.now.said || P.now.line)}</div></div>`;
+export function missionWords(P, { s = 0, me = null, go = 0, result = null, was = null, money = 0, again = '', bye = '', can = '', turn = null, sign = '' } = {}) {
+  if (held(P)) return `<div class="count">${Math.ceil(P.countdown)}</div><div class="what">${logoHtml(P.now.id)}${name(P.now, P.cls, P.patient)}<div class="aim">${esc(P.now.said || P.now.line)}</div></div>`;
   if (onMission(P)) {
-    const k = P.times.findIndex((x) => P.t <= x), left = P.times[2] - P.t, end = endOf(P), close = end && Math.hypot(end.x - me.x, end.y - me.y) < 40;
+    const late = P.times.findIndex((x) => P.t <= x), k = late < 0 && P.patient ? 2 : late, left = P.patient ? Infinity : P.times[2] - P.t, end = endOf(P), close = end && Math.hypot(end.x - me.x, end.y - me.y) < 40;
     return (sign ? `<div class="wrong">${sign}</div>` : go > 0 ? '<div class="count">Go</div>' : '') + `<div class="clock"><div class="cur">${fmtLap(P.t)}</div>`
-      + `<div class="row">${k < 0 ? '' : `${dot(k)}${rupees(payOf(P.now, P.cls, k, P.carClass))}${left < 10 ? `<b class="behind">${Math.ceil(left)} s left</b>` : `<b>until ${fmtTarget(P.times[k])}</b>`}`}</div>`
+      + `<div class="row">${k < 0 ? '' : `${dot(k)}${rupees(payOf(P.now, P.cls, k, P.carClass))}${left < 10 ? `<b class="behind">${Math.ceil(left)} s left</b>` : P.patient && k === 2 ? '' : `<b>until ${fmtTarget(P.times[k])}</b>`}`}</div>`
       + (turn && !close ? turnHtml(turn) : '') + `${P.now.kind === 'round' ? `<div class="stops">Stop ${P.k + 1} of ${P.now.stops.length + 1}</div>` : ''}<div class="aim">${close ? (P.there ? 'Stand still' : esc(end.near || P.now.near)) : `${esc((end && end.where) || P.now.where)}<b>${far(metresLeft(P, s))}</b>`}</div></div>`;
   }
   if (result) {
     const r = result, m = r.mission, next = r.k > 0 ? r.k - 1 : r.k < 0 ? 2 : -1, less = CLASSES.indexOf(r.carClass) > CLASSES.indexOf(r.cls);
-    return `<div class="result">${logoHtml(m.id)}<div class="name">${esc(m.title)}</div><div class="head">${r.pay ? `${esc(m.done)}, class ${r.cls}` : 'Out of time'}</div><div class="cur">${r.pay ? `+ ${rupees(r.pay)}` : 'No pay'}</div>`
+    return `<div class="result">${logoHtml(m.id)}<div class="name">${esc(m.title)}</div><div class="head">${r.pay ? `${esc(m.done)}${r.patient ? '' : `, class ${r.cls}`}` : 'Out of time'}</div><div class="cur">${r.pay ? `+ ${rupees(r.pay)}` : 'No pay'}</div>`
       + (r.bonus ? `<div class="part"><span>First time, half as much again</span><b class="ahead">+ ${rupees(r.bonus)}</b></div>` : '')
       + (r.pay ? `<div class="part"><span>Time</span><b>${fmtLap(r.time)}</b><span>${was && r.time < was.t ? '<span class="ahead">best</span>' : ''}</span></div>` : '')
       + (next >= 0 ? `<div class="part"><span>For ${rupees(payOf(m, r.cls, next, r.carClass))}</span><b>${fmtTarget(r.times[next])}</b><span></span></div>` : '')
-      + `<div class="part"><span>Your money</span><b class="sum">${rupees(money)}</b></div>${less && r.pay ? `<div class="aim">A class ${r.carClass} car earns a tenth in class ${r.cls}</div>` : ''}${can ? `<div class="aim can">You can buy the ${esc(can)} now</div>` : ''}${again ? `<button class="again">${again}: start again</button>` : ''}</div>`;
+      + `<div class="part"><span>Your money</span><b class="sum">${rupees(money)}</b></div>${bye}${less && r.pay ? `<div class="aim">A class ${r.carClass} car earns a tenth in class ${r.cls}</div>` : ''}${can ? `<div class="aim can">You can buy the ${esc(can)} now</div>` : ''}${again ? `<button class="again">${again}: start again</button>` : ''}</div>`;
   }
-  if (P.near) return P.armed ? `<div class="best">${name(P.near, P.cls)}<b>Stop in the box</b></div>` : '';      // (after 'Not now': quiet until the car has been out of it)
-  const close = (m) => Math.hypot(m.box.x - me.x, m.box.y - me.y) < NEAR, by = me && (P.goal ? close(P.goal) && P.goal : P.list.find((m) => inClass(m, P.cls) && close(m))); if (by) return `<div class="best">${name(by, P.cls)}<b>Stop in the gold box</b></div>`;
-  if (!P.goal) return ''; const m = metresLeft(P, s); return `<div class="best">${name(P.goal, P.cls)}<b>${far(m)}</b></div>${turn ? turnHtml(turn) : ''}`;
+  if (P.near) return P.armed ? `<div class="best">${name(P.near, P.cls, P.asks(P.near))}<b>Stop in the box</b></div>` : '';      // (after 'Not now': quiet until the car has been out of it)
+  const close = (m) => Math.hypot(m.box.x - me.x, m.box.y - me.y) < NEAR, by = me && (P.goal ? close(P.goal) && P.goal : P.list.find((m) => P.shows(m) && close(m))); if (by) return `<div class="best">${name(by, P.cls, P.asks(by))}<b>Stop in the gold box</b></div>`;
+  if (!P.goal) return ''; const m = metresLeft(P, s); return `<div class="best">${name(P.goal, P.cls, P.asks(P.goal))}<b>${far(m)}</b></div>${turn ? turnHtml(turn) : ''}`;
 }
 
 // the three times of a mission and what each pays, as lines. best: { t, rs } or null

@@ -2,7 +2,8 @@
 // and the result; <id>_pin.svg is the same without its inner ring, for a pin on the map and a row in its list. Our own drawings. A mission with no logo yet keeps its number: draw
 // the two files, add its id here.
 const DRAWN = new Set(['lap', 'passenger', 'parking', 'safariguests', 'villagetemple', 'late', 'bazaarparking', 'citylap', 'karnalilap', 'kingcurd', 'milkround', 'tealeaves', 'marigold', 'sharedjeep', 'groomscar', 'towerguests',
-  'mechanic', 'caveparking', 'appleharvest', 'grandtour', 'behindfalls', 'doctor', 'alleyparking', 'highwaylap']);
+  'mechanic', 'caveparking', 'appleharvest', 'grandtour', 'behindfalls', 'doctor', 'alleyparking', 'highwaylap',
+  'signit', 'bikramseat', 'lastguest', 'fourminutes', 'kanchasaw', 'aamahome', 'lastpage', 'page']);      // (the story's own drives, and the pages of the book: plum)
 export const hasLogo = (id) => DRAWN.has(id), logoFile = (id, small = false) => `ui/logos/${id}${small ? '_pin' : ''}.svg`;
 export const logoHtml = (id, small = false) => (hasLogo(id) ? `<img class="logo" src="${logoFile(id, small)}" alt="" decoding="sync" draggable="false">` : '');
 

@@ -97,8 +97,9 @@ export function makeHome(track, at) {
   box('house', H0.u0, H0.u1, H0.v0, H0.v1, up - 1.4, up + 9.6); box('step', H0.u0 - 0.25, H0.u1 + 0.25, H0.v0 - H0.porch, H0.v0, up - 0.4, up + H0.step, 'barrier');
   const g = G.wall; box('garage', G.u0, G.u1, G.v0, G.v0 + g, up - 1.4, up + G.eave); box('garage', G.u0, G.u1, G.v1 - g, G.v1, up - 1.4, up + G.eave); box('garage', G.u0, G.u0 + g, G.v0 + g, G.v1 - g, up - 1.4, up + G.eave);
   box('garage', G.u1 - g, G.u1 + 0.09, G.v0, G.door[0], up - 0.5, up + G.eave); box('garage', G.u1 - g, G.u1 + 0.09, G.door[1], G.v1, up - 0.5, up + G.eave);
-  const base = Math.atan2(uy, ux);
-  for (const b of B) { [b.x, b.y] = toWorld(b.u, b.v); const a = b.ang + base; b.ax = Math.cos(a); b.ay = Math.sin(a); b.r = Math.hypot(b.hu, b.hv); }
+  const base = Math.atan2(uy, ux), settle = (b) => { [b.x, b.y] = toWorld(b.u, b.v); const a = b.ang + base; b.ax = Math.cos(a); b.ay = Math.sin(a); b.r = Math.hypot(b.hu, b.hv); return b; };
+  for (const b of B) settle(b);
+  home.put = (id, list) => { if (!B.some((b) => b.id === id)) for (const b of list) B.push(settle({ ...b, id })); };      // something new that stands in the yard (presents.js)
   home.boxes = B; home.overhead = [{ u0: G.u0, u1: G.u1, v0: G.v0, v1: G.v1, lo: up + G.doorH, hi: up + G.eave + 1.9 }];      // the garage's lintel and roof: nothing the car meets, but the camera does
   // the camera's question: does this point lie inside something of the home's? (z: m above the sea)
   home.solid = (x, y, z) => { const dx = x - q.x, dy = y - q.y; if (dx * dx + dy * dy > 6400) return false; const h = z - z0, M = 0.18;

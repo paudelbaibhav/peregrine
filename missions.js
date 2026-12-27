@@ -8,8 +8,8 @@ import { createWayfinder } from './wayfind.js';
 import { laneOf } from './track.js';
 
 export const CLASSES = ['A', 'B', 'C'];
-// is a mission there in a class? (from: the class it comes with; a later class has all of the ones before)
-export const inClass = (m, cls) => CLASSES.indexOf(cls) >= CLASSES.indexOf(m.from || 'A');
+// is a mission there in a class? (from: the class it comes with; a later class has all of the ones before; tale: a drive that only the story has, story/drives.js, in none)
+export const inClass = (m, cls) => !m.tale && CLASSES.indexOf(cls) >= CLASSES.indexOf(m.from || 'A');
 export const RULE = {
   from: { B: 350, C: 600 },                        // hp at which a class begins (A: everything below)
   pay: { A: 10000, B: 30000, C: 80000 },           // Rs, the most a mission of a class pays; a mission's own share of it stands in the world's file
@@ -36,11 +36,11 @@ function boxAt(track, b, finder = null, yaw = null) {
 }
 const nearest = (track, s) => { let b = 0; track.points.forEach((p, i) => { if (Math.abs(p.s - s) < Math.abs(track.points[b].s - s)) b = i; }); return b; };
 // the world's list -> missions with their boxes in the world. to: the box where the work ends (a list of three: one for each class); stops: boxes on the way there, in their order (pass: driving through is
-// enough; none pass: a round); loop: a lap over other roads, a way like a track's (routes.js: via, to) -> route; none of them: a lap of the world's own. way: the road from box to box as it is shown (wayfind.js)
+// enough; none pass: a round); loop: a lap over other roads, a way like a track's (routes.js: via, to; or places: spots it goes through) -> route; none of them: a lap of the world's own. way: the road from box to box as it is shown (wayfind.js)
 export function makeMissions(list, track, finder = createWayfinder(track)) {
   const here = (b) => !b || (b.on ? b.on === 'today' || !!(track.net && track.net.byName[b.on]) : !b.home || !!track.home), spot = (b) => (b.on ? finder.spot(b.on, b.m) : (({ R, i }) => ({ R, i }))(boxAt(track, b)));
   return list.filter((m) => [m.box, ...(m.stops || []), ...[].concat(m.to || [])].every(here)).map((m) => {
-    if (m.loop) { const route = makeRoute(track, { id: `m.${m.id}`, title: m.title, from: [m.box.on, m.box.m], via: m.loop.via, to: m.loop.to, whole: m.loop.whole }), box = boxAt(track, m.box, finder, route.points[0].yaw); return { ...m, box, route, way: route, stops: [], to: null }; }
+    if (m.loop) { const route = m.loop.places ? finder.way(m.loop.places.map(([on, q]) => finder.spot(on, q)), { id: `m.${m.id}`, title: m.title }) : makeRoute(track, { id: `m.${m.id}`, title: m.title, from: [m.box.on, m.box.m], via: m.loop.via, to: m.loop.to, whole: m.loop.whole }), box = boxAt(track, m.box, finder, route.points[0].yaw); return { ...m, box, route, way: route, stops: [], to: null }; }
     const ends = [].concat(m.to || []), places = ends.length ? [m.box, ...(m.stops || []), ends[0]].map(spot) : null, way = places && finder.way(places), at = [];      // (at: which point of the way each place is)
     if (way) for (const [k, q] of places.entries()) { let d = Infinity; at[k] = at[k - 1] || 0; for (let i = at[k]; i < way.points.length; i++) { const p = way.points[i], e = p.R === q.R ? Math.abs(p.i - q.i) : Infinity; if (e < d) { d = e; at[k] = i; if (!e) break; } } }
     const yawAt = (k) => (way ? way.points[at[k]].yaw : null);
@@ -62,25 +62,27 @@ export const payOf = (m, cls, k, carClass = cls) => (k < 0 ? 0 : Math.round(RULE
 export const placeOfTime = (times, t) => times.findIndex((x) => t <= x);      // 0 the best pay, 2 the least; -1 too late
 
 // ---------- the drive. phase: 'free' (boxes wait on the road), 'count' (3, 2, 1, the car held), 'run' (the clock runs)
+// shows(m): is its gold box there now (the story opens a few at a time, story/play.js); asks(m): does the story ask for it, so that it is no matter of classes
 export function createMissions({ list, L, start }) {
-  return { list, L, phase: 'free', now: null, cls: 'A', times: null, easy: true, carClass: 'A', t: 0, countdown: 0, k: 0, left: null, near: null, armed: false, wait: 0, still: 0, there: false, goal: null, lap: createLaps(L, start), result: null };
+  const P = { list, L, shows: (m) => inClass(m, P.cls), asks: () => false, patient: false, back: null, phase: 'free', now: null, cls: 'A', times: null, easy: true, carClass: 'A', t: 0, countdown: 0, k: 0, left: null, near: null, armed: false, wait: 0, still: 0, there: false, goal: null, lap: createLaps(L, start), result: null }; return P;
 }
 export const onMission = (P) => P.phase !== 'free';
 export const held = (P) => P.phase === 'count';
 // the gold box to drive to now: the next stop, then the one where the work ends (null: at the line, after a lap)
 export const endOf = (P) => (P.now ? P.now.stops[P.k] || (P.now.to ? P.now.to[P.cls] : null) : null);
-export function startMission(P, m, { cls, easy, carClass }) {
-  Object.assign(P, { now: m, cls, easy, carClass, times: timesOf(m, cls, easy), phase: 'count', countdown: RULE.countdown, t: 0, k: 0, left: null, still: 0, there: false, near: null, armed: false, goal: null, result: null, runs: (P.runs || 0) + 1 });
+// patient: it is never too late (the story); back: the class that is played again after it
+export function startMission(P, m, { cls, easy, carClass, patient = false, back = null }) {
+  Object.assign(P, { now: m, patient, back, cls, easy, carClass, times: timesOf(m, cls, easy), phase: 'count', countdown: RULE.countdown, t: 0, k: 0, left: null, still: 0, there: false, near: null, armed: false, goal: null, result: null, runs: (P.runs || 0) + 1 });
   if (m.route) m.route.reset(); else if (!m.to) { setRun(P.lap, { id: 'lap', from: m.start.s, len: P.L }); startLaps(P.lap); P.lap.countdown = 0; P.lap.running = true; }      // (its rule for a whole lap, driven in order, is the time laps' own: laps.js)
 }
-export function stopMission(P) { cancelLaps(P.lap); Object.assign(P, { phase: 'free', now: null, near: null, armed: false, wait: 0, still: 0, there: false, k: 0, left: null }); }
-const over = (P, k) => { P.result = { mission: P.now, cls: P.cls, easy: P.easy, carClass: P.carClass, time: P.t, k, pay: payOf(P.now, P.cls, k, P.carClass), times: P.times }; stopMission(P); return P.result.pay ? 'done' : 'late'; };
+export function stopMission(P) { cancelLaps(P.lap); Object.assign(P, { phase: 'free', now: null, near: null, armed: false, wait: 0, still: 0, there: false, k: 0, left: null, patient: false }); if (P.back) { P.cls = P.back; P.back = null; } }
+const over = (P, k) => { if (P.patient && k < 0) k = 2; P.result = { patient: P.patient, mission: P.now, cls: P.cls, easy: P.easy, carClass: P.carClass, time: P.t, k, pay: payOf(P.now, P.cls, k, P.carClass), times: P.times }; stopMission(P); return P.result.pay ? 'done' : 'late'; };
 
 // one step of the physics. me: { x, y, z, yaw, speed, s (m round the lap), half }
 // -> 'offer' (the car stands in a start box: P.near), 'go', 'stop' (at a stop on the way: P.k counts them), 'done' or 'late' (P.result), or null
 export function stepMissions(P, me, dt) {
   if (P.phase === 'free') {
-    P.near = P.list.find((m) => inClass(m, P.cls) && holds(m.box, me)) || null; if (!P.near) { P.armed = true; P.wait = 0; return null; }
+    P.near = P.list.find((m) => P.shows(m) && holds(m.box, me)) || null; if (!P.near) { P.armed = true; P.wait = 0; return null; }
     if (P.goal === P.near) P.goal = null; P.wait = P.armed && me.speed < RULE.slow ? P.wait + dt : 0; if (P.wait < RULE.stay) return null;
     P.armed = false; P.wait = 0; return 'offer';                       // (once: it asks again when the car has been out of the box)
   }
@@ -93,7 +95,7 @@ export function stepMissions(P, me, dt) {
     if (!last && P.still >= (b.pass ? dt / 2 : RULE.still)) { P.k++; P.still = 0; P.there = false; P.left = null; return 'stop'; }
     if (P.still >= RULE.still) return over(P, placeOfTime(P.times, P.t));
   }
-  return P.t > P.times[2] ? over(P, -1) : null;
+  return P.t > P.times[2] && !P.patient ? over(P, -1) : null;
 }
 // metres to the next box by the way that is shown (P.left: main.js writes it, wayfind.js finds it), or round the lap, the shorter way; a lap: what is left of it
 export function metresLeft(P, s) {
@@ -118,6 +120,8 @@ export function createWallet(store = () => localStorage) {
       read(); const k = key(r.mission.id, r.cls, r.easy), was = W.best[k] || null; r.bonus = r.pay && never(r.mission.id, r.cls) ? Math.round(r.pay * RULE.first / RULE.round) * RULE.round : 0; W.rs += r.pay + r.bonus; if (r.pay) W.best[k] = { t: +Math.min(r.time, was ? was.t : Infinity).toFixed(3), rs: Math.max(r.pay, was ? was.rs : 0) };
       save(); return was;
     },
+    // money that is given (the story: a car you have already)
+    give(rs) { read(); if (!whole(rs)) return; W.rs += rs; save(); },
     // money for something: all of it or nothing (shop.js). -> was there enough
     pay(rs) { read(); if (!whole(rs) || W.rs < rs) return false; W.rs -= rs; save(); return true; },
   };

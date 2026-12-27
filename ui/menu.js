@@ -36,7 +36,7 @@ export function createMenu({ el, free = {}, pages, titles, credits = '', looks =
   const turn = (p, was) => { page = p; if (on.page) on.page(p, was); };
   const M = {
     get state() { return state; }, get page() { return page; }, get at() { return at; }, get paused() { return state === 'menu'; }, get driving() { return state === 'drive'; },
-    drive() { if (state === 'drive') return; const was = state; state = 'drive'; page = null; trail = []; show(); if (on.drive) on.drive(was); },
+    drive() { if (state === 'drive') return; const was = state, from = page; state = 'drive'; page = null; trail = []; show(); if (on.drive) on.drive(was, from); },
     // by: 'itself' when no key asked for it: what is still held down from driving does nothing until it is let go and pressed again
     open(p = 'pause', by = '') { if (state === 'menu') return; deaf = busy = by === 'itself'; until = deaf ? performance.now() + 400 : 0; state = 'menu'; page = p; trail = []; at = first(); show(); if (on.pause) on.pause(); if (p !== 'pause' && on.page) on.page(p, null); },
     to(p) { trail.push([page, at]); turn(p, page); at = first(); show(); },

@@ -34,6 +34,8 @@ export function createShop({ store = () => localStorage, list = CARS_AT } = {}) 
     buy(id, wallet) {
       read(); if (!list[id]) return 'none'; if (owns(id)) return 'yours'; if (!wallet.pay(list[id][1])) return 'short'; W.cars.push(id); save(); return 'bought';
     },
+    // one that is given, for nothing (the story: story/play.js). -> was it new
+    give(id) { read(); if (!list[id] || owns(id)) return false; W.cars.push(id); save(); return true; },
     // the switch in Settings, Gameplay: every car and class open, for trying. What you bought and your money stay as they are
     get all() { return W.all; }, set all(on) { read(); W.all = !!on; save(); },
     // the car of your own you drove last: the one you get back when a car that is not yours goes

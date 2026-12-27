@@ -26,6 +26,8 @@ export const LIST = [
   ]],
   ['The game', [
     ['Map, and the time laps on it', 'M', 'view button'],
+    ['The book of the story', 'B', 'in the menu'],
+    ['Hear who calls', 'Enter, or just stop', 'just stop'],
     ['Pause, settings, change car', 'Esc', 'menu button'],
     ['Start a time lap again', 'Esc, then Start again', 'menu button, then the row'],
     ['In a menu: choose, go back', 'Enter, Esc', 'A, B'],

@@ -12,6 +12,7 @@ export function createRunBook({ runs, key, store = () => localStorage }) {
     best: (id) => pages[id].best, kept: (id) => pages[id].text,
     // the recording to drive against: { time, n, data } or null (read when it is first wanted)
     ghost(id) { const p = pages[id]; if (p.ghost === undefined) { const t = read(p.ghostAt); p.ghost = t ? unpackTape(t) : null; } return p.ghost; },
+    tape: (id) => (pages[id] ? read(pages[id].ghostAt) : null),      // ... and as it is kept, in letters
     // a run has just ended (laps.js stepLaps said 'lap'): its time, and its recording. Says what was kept
     done(lp, tape) {
       const p = pages[lp.id], out = { best: false, ghost: false };

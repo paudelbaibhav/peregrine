@@ -236,6 +236,7 @@ export function boxesOverlap(a, b) {
 // ---------------------------------------------------------------- is the car crashed? (for the "R to reset" hint)
 // Never a penalty: only a hint on the screen. Crashed = on its side or roof; or stuck for 3 s (under 1 m/s, off
 // the road or facing the wrong way); or a hard hit (over 4 m/s into something) left it nearly stopped.
+// (in your own yard a car may stand as it likes)
 export function createWatch() { return { slow: 0, sinceHit: 99, crashed: false }; }
 export function stepWatch(wt, car, st, dt) {
   const v = Math.hypot(car.vx, car.vy), hit = Math.max(st.hitWall || 0, st.hitSolid || 0);
@@ -244,6 +245,6 @@ export function stepWatch(wt, car, st, dt) {
   const wrongWay = st.loc ? Math.cos(car.yaw - Math.atan2(st.loc.ty, st.loc.tx)) < 0 : false;
   wt.slow = v < 1 ? wt.slow + dt : 0;
   const rolled = car.tip && Math.abs(car.tip.phi) > 1.2;
-  wt.crashed = rolled || (wt.slow > 3 && (off || wrongWay)) || (wt.sinceHit < 3 && v < 2);
+  wt.crashed = rolled || (wt.slow > 3 && (off || wrongWay) && !(g && g.home > 0.5)) || (wt.sinceHit < 3 && v < 2);
   return wt.crashed;
 }

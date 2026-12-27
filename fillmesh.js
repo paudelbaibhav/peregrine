@@ -618,7 +618,7 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
   const small = new Set(), reachOf = (m) => { const n = m.userData.near ? Math.min(m.userData.near, SCENE.houses.small) : SCENE.houses.farms; if (n) { m.userData.near = n; small.add(m); } }, updateWith = (v) => (camera) => { const c = camera.position; for (const m of small) { const B = m.geometry.boundingSphere, r = m.userData.near + B.radius; m.visible = (B.center.x - c.x) ** 2 + (B.center.z - c.z) ** 2 < r * r; } if (v) v.update(camera); };
   if (still) {      // (built ahead, in the world's squares: engine/squares.js)
     scene.add(still.use('fill', { material: mat, each(m) { reachOf(m); }, gone(m) { small.delete(m); } })); const w = made('fill.windows'), village = w && houses ? showWindows(scene, w, houses, still) : null;
-    return { meshes, village, update: updateWith(village), pieces: plan.pieces, cityMaterial: () => fillMaterial(tex, true) };
+    return { meshes, village, update: updateWith(village), pieces: plan.pieces, material: mat, cityMaterial: () => fillMaterial(tex, true) };
   }
   for (const p of plan.pieces) { const k = `${Math.floor(p.x / 250)},${Math.floor(p.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(p); }
   fences.forEach((run, fi) => { const p0 = run[Math.floor(run.length / 2)], k = `${Math.floor(p0.x / 250)},${Math.floor(p0.y / 250)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push({ kind: 'fencerun', run, seed: fi + 1 }); });
@@ -627,19 +627,17 @@ export async function loadFill({ scene, renderer, plan, track = null, roadPlan =
   for (const [k, list] of blocks) {
     const b = new Builder(), open = [], sink = houses ? (...a) => open.push(a) : null;
     for (const p of list) { if (p.kind === 'fencerun') fenceRun(b, p.run, BASE, p.seed); else if (p.R || !BUILD[p.kind] && p.kind !== 'bridge') drawSide(b, p, L); else buildPiece(b, p, sink); }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3));
-    g.setAttribute('aLayer', new THREE.Float32BufferAttribute(b.lay, 1));
-    g.setAttribute('aTint', new THREE.Float32BufferAttribute(b.tint, 3));
-    g.setAttribute('aFree', new THREE.Float32BufferAttribute(b.free, 1));
-    g.computeBoundingSphere();
+    const g = builderGeometry(b);
     const mesh = new THREE.Mesh(g, mat); mesh.name = `fill-${k}`; mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.userData.solid = true; if (k.startsWith('net-small')) mesh.userData.near = 900;
     reachOf(mesh); scene.add(mesh); meshes.push(mesh);
     if (open.length) windows.push([k, open]);
   }
   const village = windows.length ? villageWindows(scene, windows, houses) : null;
-  return { meshes, village, update: updateWith(village), pieces: plan.pieces, cityMaterial: () => fillMaterial(tex, true) };
+  return { meshes, village, update: updateWith(village), pieces: plan.pieces, material: mat, cityMaterial: () => fillMaterial(tex, true) };
 }
-export { Builder };
+// what a Builder has gathered, as a mesh's shape for this material
+export function builderGeometry(b) {
+  const g = new THREE.BufferGeometry(), set = (n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); set('position', b.pos, 3); set('normal', b.nrm, 3); set('aLayer', b.lay, 1); set('aTint', b.tint, 3); set('aFree', b.free, 1); g.computeBoundingSphere(); return g;
+}
+export { Builder, L as LAYERS };
