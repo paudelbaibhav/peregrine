@@ -14,7 +14,7 @@ export const place = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 
 export const ringHtml = (who, pad = false) => `<div class="rings">${faceHtml(who)}<p><b>${esc(nameOf(who))}</b> calls<small>${pad ? '' : '<i>Enter</i> answers, or drive on'}</small></p></div>`;
 export const lineHtml = (l, { face = true, spoken = true } = {}) => (l ? `<div class="line">${face ? faceHtml(l.who) : ''}<div><b>${esc(nameOf(l.who))}</b>${spoken ? '' : `<p class="over" lang="ne">${esc(l.ne)}</p>`}<p class="said">${esc(l.en)}</p></div></div>` : '');
 // a scene: the car stands, two black bars, the words between them
-export const sceneHtml = (l, { spoken = true, pad = false, hint = true } = {}) => `<i class="bar top"></i><i class="bar low"></i>${l ? `<div class="sub"><b>${esc(nameOf(l.who))}</b>${spoken ? '' : `<p class="over" lang="ne">${esc(l.ne)}</p>`}<p>${esc(l.en)}</p></div>` : ''}${hint ? `<small>${pad ? '' : 'Enter: next'}</small>` : ''}`;
+export const sceneHtml = (l, { spoken = true, pad = false, hint = true } = {}) => `<i class="bar top"></i><i class="bar low"></i>${l ? `<div class="sub"><b>${esc(nameOf(l.who))}</b>${spoken ? '' : `<p class="over" lang="ne">${esc(l.ne)}</p>`}<p>${esc(l.en)}</p></div>` : ''}${hint ? `<small>${pad ? 'A' : 'Enter'}: next</small>` : ''}`;
 // under the pay, when a job for somebody is done
 export const byeHtml = (l) => (l ? `<div class="bye">${faceHtml(l.who)}<p><b>${esc(nameOf(l.who))}</b>${esc(l.en || l.words)}</p></div>` : '');
 

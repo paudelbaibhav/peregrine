@@ -222,7 +222,9 @@ Add one entry when yours is pushed and checked, newest first. Five lines at most
 and how to avoid it; what it costs (update the table in section 2); what Susheel said after driving it. If a lesson changes a rule above,
 change the rule instead of adding to it, so this page stays short enough to read whole. The long version goes in the system's notes file.
 
-- **Dec 27, the story** (`claude/story-mode-4cmmbt`, [STORY_NOTES](../STORY_NOTES.md)). Reuse: `story.js` for any order in which things open; a drive with its own way is a line in `story/drives.js`; `story/companion.js` for a ghost that keeps your pace; `tools/passenger/` makes a clothed
+- **Dec 27, the new story** (`claude/new-story-mode-scb5ic`, [STORY_NOTES](../STORY_NOTES.md)). Reuse: `story.js` and `PARTS` for any order in which things come; a drive is a line in `story/drives.js`; `story/film.js` plays any video over the game with words under it; `numberOn()` paints on a car's own skin; `story/race.js`
+  makes places out of times, without a robot driver; the scene camera (`SHOTS` in `story/play.js`) shows any standing car like a film. Lessons: play the pages in a real browser, the stand-in did not notice that Enter could not skip a film and that a film's words had lost their style; a route may end on the lap, which is no road of the net. Not driven yet.
+- **Dec 27, the first story** (`claude/story-mode-4cmmbt`; its story is replaced). Reuse: `tools/passenger/` makes a clothed
   person out of numbers in 50 s; `home.put()` and `presents.js` for anything new that stands in the yard; the voice job for any Nepali line. Lessons: a model that looks right in Blender can be inside out, because Blender draws both sides and the game one, so look at it in the game from close by;
   a page over a moving world must stop its voice by itself; try the hardest moment first (the ghost that stops on the bridge). Not driven yet.
 - **Dec 24, the first missions and money** (`claude/first-missions-7nncpn`, [MISSIONS_NOTES](../MISSIONS_NOTES.md)). Reuse: a mission is a line in `missions/<world>.js`; `TABS` in `ui/bigmap.js` for another list on the map; `tint` in `ghostcar.js` for anything of light

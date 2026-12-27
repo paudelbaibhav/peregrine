@@ -1544,7 +1544,7 @@ function oneFrame(now) {
   if (show && show.on && menu.page === 'replay') { watchFrame(dt, now); requestAnimationFrame(frame); return; }
   if (menu.paused || (orbit && !menu.driving)) { pausedFrame(dt); requestAnimationFrame(frame); return; }
   if (padNow.lost && menu.driving) menu.open();                                          // the controller went away: wait for the player
-  if (wasDriving && menu.driving) for (const b of padNow.pressed) { if (PAD_KEYS[b]) press(PAD_KEYS[b]); else if (PAD_SWITCHES[b]) carSwitch(PAD_SWITCHES[b]); }  // a button does what its key does, or works a switch of the car
+  if (wasDriving && menu.driving) for (const b of padNow.pressed) { if (tale && tale.holds && b < 8) { if (b === 0) tale.answer(); } else if (PAD_KEYS[b]) press(PAD_KEYS[b]); else if (PAD_SWITCHES[b]) carSwitch(PAD_SWITCHES[b]); }  // a button does what its key does, or works a switch of the car
   if (washFor > 0 && (washFor -= dt) <= 0) carSwitch('washer', false);
   for (const [b, code] of Object.entries(PAD_HELD)) { const on = menu.driving && padNow.on && padNow.down[b]; if (on !== !!padHeld[b]) { padHeld[b] = on; key(on ? 'keydown' : 'keyup', code); } }
   keepSettings();

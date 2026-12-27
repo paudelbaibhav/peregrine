@@ -1,72 +1,78 @@
 # The story
 
-Built Dec 27, 2026. His words: "Build all the chapters of story mode", then "Build everything and provide me the command of final version". The plan he said yes to: five chapters, twelve people, a grandfather's book of roads, one last race.
+Built Dec 27, 2026, in the place of the first story (the grandfather's book). Its plot, its people and every line were worked out with the player; the words stand in `story/script.js` and nowhere else.
 
 ## What it is, in short
 
-You come home to sell your grandfather Kirti's house. Under the seat of his old Khukuri lie a book, with one page for every road of the valley and his time on it, and a box of tapes. Twenty-four years ago he was far ahead in the valley race
-and then he was not there. The five chapters find out why. In the last race his ghost stops on the tall Karnali bridge, and he speaks to you there.
+You are Kriti (कृति). Your father Kaji drove number seven once and was eight seconds ahead when his telephone rang on the bridge. That is the beginning: a day of films with three drives between them. Eighteen years later he gives you a car. On weekdays you drive slowly, for
+everybody who needs a driver. On Saturdays you race, as somebody called Maya. Under the paint of your car there is a number, and nobody wants to talk about it.
 
-| | Chapter | What is in it | It ends with |
+| | Part | What is in it | It ends with |
 |---|---|---|---|
-| 1 | The stopped clock | Sign It and Go, Room for One, the first pages | the whole lap |
-| 2 | Everybody's driver | jobs for Prakash, Mangal, Nirmala, Bikram, Tara | Bikram's Seat |
-| 3 | Wedding month | Dawa's wedding in the tea hills | The Last Guest |
-| 4 | The bridge that isn't there | the north, the radio, Tara's four minutes | Four Minutes, What Kancha Saw |
-| 5 | The blank page | the nurse's papers, the grand tour | Aama Comes Home, The Last Page |
+| 1 | The bridge | eight films, three drives that begin by themselves, then the first jobs: eggs, momo, four of six passengers | a drive with Tara |
+| 2 | Saturdays | the first three races, milk, curd, tea, the far bridge between them, another car | the workshop |
+| 3 | Number seven | a photo, Bikram, Pema; an old tape; a race driven angry | Sister Nirmala |
+| 4 | Home | he waits in the yard; two quiet jobs; the tea shop | the table where you sign |
+| 5 | This time, don't stop | two qualifying races, a third, and the Ghumti Cup with your father on the radio | the last film |
 
-24 jobs in all (17 of the missions that were there, 7 drives of the story's own) and 14 pages (the timed tracks).
+35 drives of its own, 9 films, calls and scenes: 56 steps in all. After the end every job of the world is open, and its races and films wait in the book.
 
 ## The rules
 
-- Two to four things are open at a time. Any three jobs and one page bring on a chapter's big drive. In the story nobody is ever too late and class and car do not matter; medals and money are as everywhere.
-- **While the story runs it is alone** (Dec 27, "the story mode should be completely story mode ... should not be able to accept another mission"): only the jobs it asks for have a gold box, a logo on the mini map and a row on the map; the tabs of the classes are gone, and a job that is done is not there again. Time laps and Tracks stay on the map: they are no missions, and his pages are driven there. **Settings, Gameplay, Story: Off** opens every job at once, as before the story, and keeps your place in it; so does the end of the story.
-- Whoever starts new is in the story at once, in the Khukuri. Whoever has played before is asked once. The story has a save of its own (`peregrine.story`); cars, money and best times are not touched.
-- The phone rings while you drive. Stand still, or press Enter, and you hear it. Esc puts it into the book (B).
-- Bikram gives the Bowie at the end of chapter 2. Tara lends the Talwar in chapter 4, and it is yours after the last race. Who has the car already gets its price.
-- In a room with friends the story rests.
-
-- The places have made-up names since Dec 27 ([docs/PLACE_NAMES.md](docs/PLACE_NAMES.md)); four of Kirti's recordings still say the old ones.
-- The story itself, its cutscenes and all voices are to be made anew with the player (Dec 27): spend nothing on the present words.
+- **It goes on by itself.** A film, then the drive after it. The telephone rings while you drive and is answered by itself; nothing asks you to stop. Whatever is asked for has a gold box and the way there. Up to three things are open at a time.
+- **It is alone while it runs** (his rule of Dec 27): no other job has a box, a logo or a row on the map. Settings, Gameplay, Story: Off opens everything at once and keeps your place. In a room with friends it rests.
+- **It asks once** at every new start of the page when a film comes next, because a browser gives a film its sound only after a key.
+- **Jobs are never too late.** Quicker pays more. With somebody who minds (`slow` in `story/drives.js`) the clock does not count but how often they were frightened: more than 4.8 m/s2 sideways or 5.2 under the brakes, or a knock (`CALM` in `story/play.js`). Up to 2 is a smooth ride, up to 6 a few bumps.
+- **Race days.** The others are times, no cars: there are no robot drivers in this game. One of them, Tara, drives ahead as a car of light. Your place and the gap stand on the screen all the way. The place that is enough is `pass` in `story/drives.js`. Not enough: it says so, and Enter drives it
+  again. Each try makes the others 3 % slower, 18 % at the most, and a car of class B or C and hard driving move their times too (`RACE` in `story/race.js`). **The car's physics is never touched.** No traffic in a race.
+- Enter (A on a controller, in a film or a scene) goes to the next line, or past a film.
+- The save is `peregrine.story2`. Money, cars, paint and best times are not touched. The first story's save is left alone and not read.
 
 ## Where things are
 
 | | |
 |---|---|
-| The rules, no drawing in it | `story.js`, tested by `test/story.mjs` (300 random ways through it all reach the end) |
-| **Every word that is said** | `story/words.js`; Kirti's lines in Nepali and English: `story/kirti.js` |
-| The seven drives: way, times, pay | `story/drives.js`; times measured by `tools/missions/times.mjs` with `STORY=1` |
+| **Every word that is said** | `story/script.js`: scene, then who, Nepali, English. The films' words stand there too |
+| The order of everything | `PARTS` in `story/plot.js`; there too who the people are and which lines a job uses (`SAID`) |
+| The drives: way, times, pay, races | `story/drives.js` |
+| The rules, no drawing in it | `story.js` (`createStory`: step, open, finish, fail, skipTo) |
+| Places and gaps in a race | `story/race.js` |
 | What ties it to the game | `story/play.js`; the hooks in `main.js` are named `tale` |
-| How it looks | `ui/story.js`, the end of `ui/ui.css`; the pictures of the people `story/faces/` (cut from his sheet by `tools/story/faces.py`) |
-| The ghost that keeps a few car lengths ahead and stops | `story/companion.js` |
-| Kirti's drives | `story/ghosts/`, made by a test driver (`tools/story/ghosts.mjs`) until real laps stand in |
-| Voices | `story/voice/`; `hi_<name>` is a hello on the telephone |
-| The person beside you | `passenger.js`, the people in `story/people/`, their maker `tools/passenger/` |
-| The whole story played in the whole game, from the first call to the last page | `node tools/measure/story.mjs lite` (about eight minutes) |
-| Presents in the yard, the board at the ford | `presents.js`, tested by `test/presents.mjs` |
+| The films' player | `story/film.js`, the element `#film` in `index.html` |
+| How it looks | `ui/story.js`, the story's part of `ui/ui.css`; the faces in `story/faces/` are cut by `tools/story/faces.py` |
+| The number on the car | `story/number.js`: `numberOn(model, '7', { strength })`, painted on the car's own skin, so it bends with it; faint for the one under the paint |
+| What Tara drives, and the pace of every race | `story/ghosts/`, driven by a test driver: `node tools/story/ghosts.mjs [ids]`. It prints the seconds for `pace` in `story/drives.js` |
+| The logos | `ui/logos/<id>.svg` and `<id>_pin.svg`, then `node tools/ui/logos.mjs` |
+| The person beside you | `passenger.js`, `story/people/`, `tools/passenger/` |
+| Presents in the yard | `presents.js` |
 
-`?story=off`, `?rider=off` leave the story, the passenger out (the tests and tools that drive missions use the first).
+`?story=off` and `?rider=off` leave the story, the passenger out.
 
-## Your own laps as Kirti's
+## A film
 
-1. Drive his pages, and Four Minutes and The Last Page, as well as you can, all in one car. Your best of each is kept by itself.
-2. Esc, Settings, Checks, **Save my laps as Kirti's**. The browser saves `kirti-laps.json`.
-3. `node tools/story/laps.mjs "$HOME\Downloads\kirti-laps.json"` puts them in the place of the test driver's, and their times into the book.
+`story/films/<id>.mp4` (H.264, 1280 x 720 or more, less than 25 MB, made with `-movflags +faststart`) and `story/films/<id>.json`:
+
+    { "length": 41.5, "cues": [[1.2, 3.4, "kaji", "English words", "Nepali words"], ...] }
+
+From and to in seconds, in their order. The English is shown, the Nepali is heard. The names: `f_start`, `f_call`, `f_bridge`, `f_hospital_drive`, `f_hospital`, `f_secret`, `f_gift`, `f_arrive`, `f_end`. A film that is not there, or that the browser cannot play, is gone past: nobody is ever stuck.
+How they are filmed: `tools/film/film.mjs`.
 
 ## The voices
 
-A free GitHub computer speaks them (`.github/workflows/kirti-voice.yml`, his "Yes, start it"): it fetches the model `nepalgetonline/ngo-nepali-tts-v1` (Apache 2.0, trained on AI4Bharat's Rasa, CC BY 4.0), speaks what stands in
-`tools/story/voice/lines.json`, makes it older and puts it on tape or on the telephone (`finish.py`), and saves the mp3 files in the branch. It runs only when `lines.json` changes. Whoever wants a real voice instead: an mp3 with the same name, and its length in
-`story/voice/lengths.json`.
+`story/voice/<scene>_<n>.mp3` (n from 1) and `story/voice/lengths.json`: `{ "<scene>_<n>": seconds }`. A line that is not in `lengths.json` stands on the screen in both languages for as long as it takes to read. While somebody speaks the engine is a little softer. How they are made: `tools/story/voice/`
+and `.github/workflows/story-voices.yml` (it runs only when `ask.json` changes).
 
 ## The people in the seat
 
-Twelve people, each about 7,600 triangles and one picture of 1024 x 1024, 230 to 280 KB. Built from soft shapes in numbers (`tools/passenger/body.py`), dressed in `people.py`, made light in Blender. Our own models: no scans, no asset packs.
-They sit where the driver's seat is, mirrored across the car, lean in bends, look into them, and look at you now and then. They get out a moment after the job is done. The Claymore has its driver in the middle, so nobody sits there.
-A new one: a row in `people.py`, `python tools/passenger/build.py <name>`, `python tools/passenger/see.py <name>` for a picture, and its name in `RIDERS` (`passenger.js`).
+Twelve people, each about 7,600 triangles and one picture of 1024 x 1024, 230 to 280 KB, built from soft shapes in numbers (`tools/passenger/body.py`), dressed in `people.py`, made light in Blender. Our own models: no scans, no asset packs. A new one: a row in `people.py`, `python tools/passenger/build.py <name>`,
+`python tools/passenger/see.py <name>` for a picture, and its name in `RIDERS` (`passenger.js`).
 
-## Different from the plan
+## Checks
 
-- **Aama is picked up in the south village**, not beside the bridge: there is no room to turn a car on the tall bridge. The drive goes over it once.
-- **He stands in the middle of the tall bridge**, where the road is straight and you see him in time.
-- The presents and the seated passenger were offers in the plan; "Build everything" made them part of it.
+- `node test/story.mjs`: the plan, every line used, 200 random ways to the end, the races, the whole flow with a pretend game.
+- `node tools/measure/story.mjs lite 1 1`, `2 3`, `4 5`: the whole story in the whole game, about two minutes each.
+- `STORY=1 node tools/missions/times.mjs khukuri`: how long made-up drivers take for its jobs.
+
+## Not built, on purpose
+
+Ideas that were spoken of and wait for a yes: R without repair, pay that shrinks with damage, a passenger whose fear ends the job, walking about on foot.
