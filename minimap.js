@@ -89,7 +89,7 @@ export function createMiniMap(track, startAt) {
     for (const o of others) { ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)'; ctx.lineWidth = Math.max(o.wide, (o.big ? 8 : 6) / k) + 3 / k; ctx.stroke(o.path); }
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)'; ctx.lineWidth = Math.max(width, 7 / k) + 3 / k; ctx.stroke(loop);
     ctx.strokeStyle = 'rgba(215, 220, 226, 0.95)'; ctx.lineWidth = Math.max(width, 7 / k); ctx.stroke(loop);
-    for (const o of others) { ctx.strokeStyle = o.big ? 'rgba(244, 205, 120, 0.95)' : 'rgba(215, 220, 226, 0.95)'; ctx.lineWidth = Math.max(o.wide, (o.big ? 8 : 6) / k); ctx.stroke(o.path); }
+    for (const o of others) { ctx.strokeStyle = 'rgba(215, 220, 226, 0.95)'; ctx.lineWidth = Math.max(o.wide, (o.big ? 8 : 6) / k); ctx.stroke(o.path); }
     // the way you are led (to a job, along one, over a track): in gold, as on the big map
     const way = more && more.route; if (way) { ctx.beginPath(); routeAhead(way, 900).forEach((p, m) => (m ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = Math.max(width * 0.45, 3.2 / k); ctx.stroke(); }
     // the start/finish line: a short white bar across the road; on a short run its own finish instead
