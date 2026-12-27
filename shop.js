@@ -19,7 +19,7 @@ export function createShop({ store = () => localStorage, list = CARS_AT } = {}) 
   const save = () => { try { store().setItem(KEY, JSON.stringify(W)); } catch { /* storage blocked: it lasts until the page is closed */ } };
   read(); const ids = Object.keys(list), owns = (id) => !!list[id] && (list[id][1] === 0 || W.cars.includes(id));
   const S = {
-    owns, price: (id) => (list[id] ? list[id][1] : 0), classOf: (id) => (list[id] ? list[id][0] : null), get count() { return ids.filter(owns).length; },
+    owns, price: (id) => (list[id] ? list[id][1] : 0), classOf: (id) => (list[id] ? list[id][0] : null), get count() { return ids.filter(owns).length; }, free: ids.filter((id) => list[id][1] === 0).length,
     // may this car be driven? (one that is not in the list is a car for trying, reached by the address alone)
     open: (id) => W.all || !list[id] || owns(id),
     // is a class of missions open? A from the start, B and C with a car of that class; a car above it opens it too

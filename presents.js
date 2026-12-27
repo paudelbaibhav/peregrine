@@ -1,20 +1,19 @@
-// The presents in your yard (Dec 27, his yes: "Build everything", the plan's "presents in the yard"): the four empty places of the first house (homestead.js PLAN.places) fill with something from the people you helped.
-//   Kancha: a bench with his tools beside the garage; Phulmaya: a table with tea and her marigolds beside the door; Pema: a young apple tree, and a crate that got here without a bruise; Bikram: the cup of the old race, in the open.
+// The presents in your yard: the four empty places of the first house (homestead.js PLAN.places) fill with something from the people of the story you drove for (story/plot.js).
+//   Hari: a bench with his tools beside the garage; Phulmaya: a table with tea and her marigolds beside the door; Pema: a young apple tree, and a crate that got here without a bruise; and the cup of the last race, in the open.
 // Built from plain shapes in the farms' own material (fillmesh.js), one small mesh each, only once it is there. The car meets them like the yard's walls (home.put).
-// after: the job that brings it; chapter: or this chapter is over (0 = the first), whatever you did in it.
+// after: the drive of the story that brings it.
 import * as THREE from 'three';
 import { Builder, LAYERS as L, builderGeometry } from './fillmesh.js';
 import { PLAN } from './homestead.js';
-import { SIGN } from './story/words.js';
 
 export const PRESENTS = [
-  { id: 'bench', who: 'Kancha', place: 2, turn: 180, after: 'lap', chapter: 0, words: 'Kancha has put a bench beside your garage. He says it was in his way', box: [[-1.0, 1.0, -0.72, 0.02, 0.95], [-1.12, -0.42, 0.28, 0.98, 0.5]] },
-  { id: 'tea', who: 'Phulmaya', place: 3, turn: 0, after: 'marigold', chapter: 2, words: 'Phulmaya has set a table beside your door. The marigolds are for those who sit down', box: [[-0.95, 0.95, -0.95, -0.5, 0.5], [-0.42, 0.42, -0.3, 0.28, 0.6], [-1.1, -0.6, 0.35, 0.95, 0.5], [0.6, 1.1, 0.35, 0.95, 0.5]] },
-  { id: 'tree', who: 'Pema', place: 0, turn: 20, after: 'appleharvest', chapter: 3, words: 'Pema has planted an apple tree in your yard. In three years you can pick from it, she says, if you are home', box: [[-0.14, 0.14, -0.44, -0.16, 2.2], [0.42, 1.02, 0.42, 0.88, 0.4]] },
-  { id: 'cup', who: 'Bikram', place: 1, turn: 180, after: 'lastpage', chapter: 4, words: 'The cup of the old race stands in your yard. Bikram carried it here himself', box: [[-0.55, 0.55, -0.55, 0.55, 0.5]] },      // [x0, x1, z0, z1, height]: x along its front, z out of the front
+  { id: 'bench', who: 'Hari', place: 2, turn: 180, after: 'workshop', words: 'Hari has put a bench beside your garage. He says it was in his way', box: [[-1.0, 1.0, -0.72, 0.02, 0.95], [-1.12, -0.42, 0.28, 0.98, 0.5]] },
+  { id: 'tree', who: 'Pema', place: 0, turn: 20, after: 'pema', words: 'Pema has planted an apple tree in your yard. In three years you can pick from it, she says', box: [[-0.14, 0.14, -0.44, -0.16, 2.2], [0.42, 1.02, 0.42, 0.88, 0.4]] },
+  { id: 'tea', who: 'Phulmaya', place: 3, turn: 0, after: 'truth', words: 'Phulmaya has set a table beside your door, with two cups', box: [[-0.95, 0.95, -0.95, -0.5, 0.5], [-0.42, 0.42, -0.3, 0.28, 0.6], [-1.1, -0.6, 0.35, 0.95, 0.5], [0.6, 1.1, 0.35, 0.95, 0.5]] },
+  { id: 'cup', who: 'Bikram', place: 1, turn: 180, after: 'final', words: 'The Ghumti Cup stands in your yard', box: [[-0.55, 0.55, -0.55, 0.55, 0.5]] },      // [x0, x1, z0, z1, height]: x along its front, z out of the front
 ];
 // is it there? story: story.js's
-export const isThere = (p, story) => story.time(p.after) != null || story.chapter > p.chapter;
+export const isThere = (p, story) => story.time(p.after) != null;
 
 const C = { wood: [0.72, 0.6, 0.48], dark: [0.42, 0.34, 0.28], steel: [0.42, 0.44, 0.47], rubber: [0.035, 0.035, 0.038], red: [0.62, 0.07, 0.05], pot: [0.5, 0.17, 0.08], tin: [0.85, 0.86, 0.88], glass: [0.62, 0.3, 0.1], soil: [0.42, 0.34, 0.27], bark: [0.55, 0.48, 0.42], leaf: [0.13, 0.27, 0.06], stem: [0.2, 0.33, 0.1], apple: [0.72, 0.06, 0.04], slate: [0.62, 0.64, 0.67], gold: [1.15, 0.85, 0.32] };
 const rng = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -97,31 +96,11 @@ export function buildPresent(p, home, base) {
 // what the car meets of it: in the yard's own directions, for home.put
 export const boxesOf = (p) => { const at = PLAN.places[p.place], a = p.turn * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return p.box.map(([x0, x1, z0, z1, h]) => { const x = (x0 + x1) / 2, z = (z0 + z1) / 2; return { what: 'present', u: at.u + x * c + z * s, v: at.v - (z * c - x * s), hu: (x1 - x0) / 2, hv: (z1 - z0) / 2, ang: a, lo: PLAN.yard.up - 0.3, hi: PLAN.yard.up + h, kind: 'barrier' }; }); };
 
-// ---------- and the board at the ford, once the last page is full: the bridge that was promised
-export const BOARD = { before: 26, w: 3.2, h: 1.6, foot: 1.35, out: 1.3 };      // m: before the middle of the river; its size; its lower edge over the ground; behind the road's edge
-export function boardAt(track) {
-  const P = track.points, n = P.length; if (!track.river || !P.some((p) => p.section === 'river')) return null; const i = (track.river.i - BOARD.before + n) % n;
-  const p = P[i], d = -((p.wallR ?? p.wall) + BOARD.out), x = p.x - Math.sin(p.heading) * d, y = p.y + Math.cos(p.heading) * d, road = p.h - d * Math.tan(p.bank), land = track.ground && track.ground.height ? track.ground.height(x, y) : road; return { i, x, y, z: Math.min(road, land), top: road, heading: p.heading };
-}
-function boardPicture() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'), F = '"Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Mangal", system-ui, sans-serif', text = (t, y, px, col, bold = '700') => { g.font = `${bold} ${px}px ${F}`; g.fillStyle = col; g.fillText(t, 512, y, 940); };
-  g.fillStyle = '#e9e4d3'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#1f4f7a'; g.fillRect(16, 16, 992, 480); g.strokeStyle = '#e9e4d3'; g.lineWidth = 6; g.strokeRect(30, 30, 964, 452); g.textAlign = 'center'; g.textBaseline = 'middle'; text(SIGN[0], 140, 128, '#f6f1e2'); text(SIGN[1], 270, 104, '#f6f1e2');
-  g.fillStyle = '#e0a526'; g.fillRect(30, 352, 964, 130); text(SIGN[2], 418, 60, '#1c2a36', '600'); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
-function riverBoard(track, material, base, casts) {
-  const at = boardAt(track); if (!at) return null; const G = new THREE.Group(); G.name = 'present-board'; const b = new Builder(), W = BOARD.w / 2, lift = Math.max(0, at.top - at.z), foot = BOARD.foot + lift, top = foot + BOARD.h;
-  for (const x of [-W + 0.35, W - 0.45]) { b.box(x, -0.8, -0.14, x + 0.1, top + 0.08, -0.04, L.wood, C.dark); b.quad([x, 0, -1.0], [x + 0.08, 0, -1.0], [x + 0.08, foot + 0.6, -0.12], [x, foot + 0.6, -0.12], L.wood, C.dark); b.quad([x + 0.08, 0, -1.0], [x, 0, -1.0], [x, foot + 0.6, -0.12], [x + 0.08, foot + 0.6, -0.12], L.wood, C.dark); } b.box(-W, foot, -0.04, W, top, -0.012, L.planks, C.wood, { bottom: true });
-  // what has come already: squared stones, and timber for the frames
-  for (let k = 0; k < 3; k++) for (let i = 0; i < 4 - k; i++) b.box(W + 0.35 + i * 0.52 + k * 0.26, -0.5 * (k === 0) + 0.34 * k, -0.7 + 0.03 * (i % 2), W + 0.83 + i * 0.52 + k * 0.26, 0.32 + 0.34 * k, 0.1 + 0.03 * (i % 2), L.stone, mul(C.slate, 1.1 + 0.15 * ((i + k) % 3))); for (let k = 0; k < 9; k++) b.box(-W + 0.35 + 0.02 * (k % 2), -0.2 * (k < 3) + 0.13 * Math.floor(k / 3), -2.2 + 0.24 * (k % 3), -W + 3.1 - 0.05 * (k % 3), 0.11 + 0.13 * Math.floor(k / 3), -2.03 + 0.24 * (k % 3), L.wood, C.wood);
-  const m = new THREE.Mesh(builderGeometry(b), material), face = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w, BOARD.h), new THREE.MeshStandardMaterial({ map: boardPicture(), roughness: 0.6 })); face.position.set(0, foot + BOARD.h / 2, 0.002); for (const o of [m, face]) { o.castShadow = casts; o.receiveShadow = true; G.add(o); }
-  G.position.set(at.x, at.z - base, -at.y); G.rotation.y = at.heading - Math.PI / 2 - 0.16; return G;      // (turned a little toward the road)
-}
-
 // scene, home, material: the farms' (fill.material); story; note(words, s). -> { update(quiet): looks whether there is a new one, count }
 export function createPresents({ scene, track, home = track.home, material, base, story, note = () => {}, casts = true }) {
-  const there = new Map(), NEAR = 420; let turn = -1, board = null, say = '';      // (m: past it they are not drawn)
+  const there = new Map(), NEAR = 420; let turn = -1, say = '';      // (m: past it they are not drawn)
   const seen = (o, x, y, eye) => { o.visible = (eye.x - x) ** 2 + (eye.z + y) ** 2 < NEAR * NEAR; };
   const put = (p) => { const mesh = new THREE.Mesh(builderGeometry(buildPresent(p, home, base)), material); mesh.name = `present-${p.id}`; mesh.castShadow = casts; mesh.receiveShadow = true; mesh.userData.solid = true; mesh.matrixAutoUpdate = false; scene.add(mesh); there.set(p.id, mesh); home.put(p.id, boxesOf(p)); };
   return { get count() { return there.size; }, meshes: there,
-    update(eye = null) { if (eye) { for (const m of there.values()) seen(m, home.x, home.y, eye); if (board) seen(board, board.position.x, -board.position.z, eye); } if (say && !story.ringing) { note(say, 9); say = ''; } if (turn === story.turn) return; const first = turn < 0; turn = story.turn; const L = PRESENTS.filter((p) => !there.has(p.id) && isThere(p, story)); L.forEach(put); if (!board && story.ended && track) { board = riverBoard(track, material, base, casts); if (board) scene.add(board); } if (!first && L.length === 1) say = L[0].words; } };
+    update(eye = null) { if (eye) { for (const m of there.values()) seen(m, home.x, home.y, eye); } if (say) { note(say, 9); say = ''; } if (turn === story.turn) return; const first = turn < 0; turn = story.turn; const L = PRESENTS.filter((p) => !there.has(p.id) && isThere(p, story)); L.forEach(put); if (!first && L.length === 1) say = L[0].words; } };
 }
