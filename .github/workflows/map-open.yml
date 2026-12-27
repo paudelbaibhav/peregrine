@@ -1,0 +1,38 @@
+# How long the big map takes to open on Windows, in the installed Chrome through Direct3D 11 (Microsoft's software card), on several levels. Measures only, puts nothing online. Runs when this file or tools/measure/win/map.mjs changes.
+name: Map opening time
+on:
+  push:
+    branches: ["claude/story-mode-4cmmbt"]
+    paths: [".github/workflows/map-open.yml", "tools/measure/win/map.mjs"]
+permissions:
+  contents: read
+jobs:
+  map:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [medium, high]
+    name: ${{ matrix.level }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/4k/
+            !/mauntaains/
+            !/kaggle/
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --prefix ../web puppeteer-core@24
+        shell: bash
+      - name: Measure
+        shell: bash
+        env: { ND: "1", ANGLE: "d3d11-warp", TRACE: "1", T: "1100000" }
+        run: |
+          export WEB="$(cd ../web && pwd -W)" CHROME="C:/Program Files/Google/Chrome/Application/chrome.exe"
+          python serve.py 8123 & sleep 3
+          node tools/measure/win/map.mjs ${{ matrix.level }} 8123
