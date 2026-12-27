@@ -669,3 +669,11 @@ model that is really in the game, triangle by triangle, for every car in the lis
 627. **Soft when it has to be**: after R, in the menu, on a dead line, on arrival inside another car; hard again once they are clear
 628. **One clock for all**; a line that breaks is said, and taken up again by itself
 629. **Eight players and no more**, eight names; nobody comes in from another page; one who floods the room is held back
+
+## A race between friends (Dec 27, friends/race.js, test/friendsrace.mjs)
+630. **The 14 tracks as they are raced** are as long as alone; eight cars stand on the road behind each start line, a car length apart, none at the edge, in a wall or in another
+631. **What is said about a race** is checked like everything from outside: only a track, a car and numbers of ours; 20,000 broken messages are harmless
+632. **One moment for GO**: all cars held to the last step before it, and off in the step after it, also over a bad line; GO, the places, the gaps and the times are the same on every screen
+633. **Nobody is in the way**: a car that isn't in the race and one that is drive through each other; those in it touch as always
+634. **Which cars may**: the same class, the same car, or any; another car or another way of driving on the way ends the race for whoever changes. No car's physics is touched
+635. **Trouble**: a line that breaks and comes back, a menu that is open at the start, somebody who leaves, comes in the middle, never gets there, two who ask at the same moment

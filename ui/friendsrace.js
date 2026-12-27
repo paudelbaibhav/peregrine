@@ -29,6 +29,9 @@ export function raceRow(F, act, titleOf) {
   return R.in ? [{ label: 'Leave the race', go: act.leave, note: 'You drive on freely from here. The others go on' }] : [{ label: 'A race is on', value: () => N.run.title, note: 'You can join the next one. The cars in it drive through you' }];
 }
 
+// what stands for racing on the pause page and on the friends page: the race there is, or the way to a new one
+export function raceMenu(F, act, titleOf) { const r = raceRow(F, act, titleOf); return r.length || !F.list().length ? r : [{ label: 'Race each other', page: 'race', note: 'One of the 14 tracks, the same start for all, and who is where all the way' }]; }
+
 // ---------- over the road. key: what joins or starts, in words ('Enter', or 'Menu, then A')
 export function raceWords(F, { go = 0, wrong = false, titleOf, key = 'Enter' } = {}) {
   const R = F.race, N = R && R.now; if (!N || !R.showing) return '';

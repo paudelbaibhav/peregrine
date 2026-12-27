@@ -128,7 +128,7 @@ import { missionsOf } from './missions/index.js';
 import { createMissionBoxes } from './missionboxes.js';
 import { createTraffic, MODELS as TRAFFIC_CARS } from './traffic.js'; import { createTrafficCars } from './trafficcars.js';      // the other cars, in the missions
 import { createWayfinder, createGuide } from './wayfind.js';
-import { createFriends, behind, ROOM as ROOM_NAME } from './friends.js'; import { friendRows, mateRows, linkTo, copyText, createNames, watchTwins } from './ui/friends.js'; import { raceRows, raceRow, raceWords, placesWords } from './ui/friendsrace.js';      // driving together
+import { createFriends, behind, ROOM as ROOM_NAME } from './friends.js'; import { friendRows, mateRows, linkTo, copyText, createNames, watchTwins } from './ui/friends.js'; import { raceRows, raceRow, raceMenu, raceWords, placesWords } from './ui/friendsrace.js';      // driving together
 import { missionWords, missionHtml, payHtml, firstHtml, lockHtml, RESULT_FOR as PAID_FOR } from './ui/missionhud.js';
 import { raceSpec } from './race.js';      // easy driving
 import { applySetup } from './setup.js';
@@ -974,7 +974,7 @@ const mates = SHOT || !track.net ? null : createFriends({ track, car, state: tra
     mateCars.load(`p${slot}`, `${id}_friend`);
   },
   race: { runs, clsOf: (id) => (id === CAR.id ? classNow() : shop.classOf(id)),
-    put(at, soft) { menu.drive(); if (soft !== easy) { ownEasy = easy; setEasy(soft, false); } toGrid = true; freshCar((c) => standAt(track, c, at)); toGrid = false; lapGo = 0; wrongWay.t = 0; if (sound) sound.chime('aboard'); }, back() { if (ownEasy != null && easy !== ownEasy) setEasy(ownEasy, false); ownEasy = null; } },
+    put(at, soft) { menu.drive(); if (soft !== easy) { ownEasy = easy; setEasy(soft, false); } toGrid = true; freshCar((c) => standAt(track, c, at)); toGrid = false; lapGo = 0; wrongWay.t = 0; carView.cabin.crash = 0; if (sound) sound.chime('aboard'); }, back() { if (ownEasy != null && easy !== ownEasy) setEasy(ownEasy, false); ownEasy = null; } },
   changed() { if (menu && menu.paused && ['friends', 'map', 'race', 'pause'].includes(menu.page)) menu.keep(() => {}); } });
 if (mates) mates.race.onask = () => { if (sound) sound.chime('aboard'); };
 function enterRoom(code = null) {
@@ -1251,7 +1251,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
   pages: {
     pause: () => [
       { label: 'Drive on', go: () => menu.drive(), now: !justDone },
-      ...(inRoom() ? raceRow(mates, raceAct, titleOf) : []),
+      ...(inRoom() ? raceMenu(mates, raceAct, titleOf) : []),
       ...(onMission(missions) || (justDone > 0 && lastDone === 'mission' && lastMission) ? [{ label: 'Start again', go: () => { menu.drive(); startOn(lastMission); }, now: justDone > 0, note: `${lastMission.title}, class ${missions.cls}, from its start, at once` }] : []),
       ...(onMission(missions) ? [{ label: 'Stop the mission', go: driveFreely, note: 'You drive on freely from here' }] : []),
       ...(laps.mode || (justDone > 0 && lastDone === 'run') ? [{ label: 'Start again', go: () => timeLap(run.id), now: justDone > 0, note: `${run.id === 'lap' ? 'The lap' : run.title} from its start line, at once${laps.best != null ? `. Your best is ${fmtLap(laps.best)}` : ''}` }] : []),
@@ -1270,7 +1270,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
       { label: 'Change car', go: () => { carFor = offer; menu.to('garage'); }, note: `You drive the ${CAR.title}, class ${classNow()}` },
       { label: 'Not now', go: () => menu.drive(), note: 'You drive on freely' }],
     race: () => { const M = { car: CAR.id, cls: classNow(), easy }, asked = raceRow(mates, raceAct, titleOf); return asked.length ? asked : raceRows(mates, raceSet, runs, M, raceAct, titleOf, (o) => { Object.assign(raceSet, o); settings.set('friendsrun', raceSet.run); settings.set('friendslaps', raceSet.laps); settings.set('friendsrule', raceSet.rule); }); },
-    friends: () => friendRows(mates, { race: () => raceRow(mates, raceAct, titleOf), start: () => { enterRoom(); menu.show(); }, leave: () => { leaveRoom(); menu.keep(() => {}); }, go: goToMate, copy: async () => { const u = linkTo(mates.code); if (await copyText(u)) { linkSaid = 'The link is copied'; menu.show(); setTimeout(() => { linkSaid = ''; if (menu.page === 'friends') menu.show(); }, 2500); } else notice('The link to this room', u, [['Close', () => {}]]); },
+    friends: () => friendRows(mates, { race: () => raceMenu(mates, raceAct, titleOf), start: () => { enterRoom(); menu.show(); }, leave: () => { leaveRoom(); menu.keep(() => {}); }, go: goToMate, copy: async () => { const u = linkTo(mates.code); if (await copyText(u)) { linkSaid = 'The link is copied'; menu.show(); setTimeout(() => { linkSaid = ''; if (menu.page === 'friends') menu.show(); }, 2500); } else notice('The link to this room', u, [['Close', () => {}]]); },
       second: () => { open(linkTo(mates.code, location, { q: 'lite' }), '_blank', `popup,noopener,width=${Math.min(960, Math.round(screen.availWidth / 2))},height=${Math.min(720, screen.availHeight - 80)},left=${Math.round(screen.availWidth / 2)},top=40`); } }, titleOf).map((r) => (r.label === 'Copy the link' && linkSaid ? { ...r, value: () => linkSaid } : r)),
     map: () => (inRoom() ? [...mateRows(mates, { go: goToMate }, titleOf), { label: 'The room', page: 'friends', note: 'The link to send, your name, and out of it again' }] : [...(isLaps(tabNow()) ? (tabNow() === 'laps' ? lapRuns : trackRuns).map(runRow) : missionList.filter((m) => inClass(m, clsNow())).map(missionRow)), ...(onMission(missions) ? [{ label: 'Stop the mission', go: driveFreely, note: 'You drive on freely from where you are.' }] : missions.goal ? [{ label: 'No more way to it', go: () => { missions.goal = null; menu.show(); bigMap.pick(menu.at); }, note: 'The small map stops leading you' }] : []), ...(laps.mode ? [{ label: 'Stop the time lap', go: driveFreely, note: 'You drive on freely from where you are.' }] : [])]),
     replays: () => tape.offers().map((o) => offerWords(o, fmtLap)).map((w, i) => ({ label: w.label, value: () => w.value, note: w.note, go: () => { if (show.open(tape.offers()[i].id)) menu.to('replay'); } })),
