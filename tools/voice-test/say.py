@@ -17,20 +17,20 @@ def call(path, body=None, timeout=170):
     except Exception as e: return 0, clean(repr(e))
 
 def free_plan():
-    """Asks for things that can't succeed (a saved text far too short, a picture count of zero), so nothing can be charged;
-    the refusal names the plan."""
-    models = call("models?pageSize=1000")[1]["models"]
-    print("models:", " ".join(m["name"][7:] for m in models))
+    """Sends a text too long for any model (about two million tokens), which Google always refuses, and a refused request
+    costs nothing; the refusal names the limit it hit, and that name says free plan or paid plan."""
+    big = {"contents": [{"role": "user", "parts": [{"text": "8315604297" * 200000}]}]}
     yes = False
-    cache = [m["name"] for m in models if "createCachedContent" in m.get("supportedGenerationMethods", [])]
-    for name in [n for n in cache if "pro" in n][:2] + [n for n in cache if "flash" in n][:1]:
-        code, r = call("cachedContents", {"model": name, "ttl": "60s", "contents": [{"role": "user", "parts": [{"text": "hi"}]}]})
-        t = r if isinstance(r, str) else json.dumps(r)
-        print("PLAN cache", name, code, " ".join(clean(t).split())[:900]); yes |= bool(re.search(r"free.?tier", t, re.I))
-    for m in [m["name"] for m in models if "predict" in m.get("supportedGenerationMethods", [])][:2]:
-        code, r = call(m + ":predict", {"instances": [{"prompt": "a"}], "parameters": {"sampleCount": 0, "aspectRatio": "0:0"}})
-        t = r if isinstance(r, str) else json.dumps(r)
-        print("PLAN picture", m, code, " ".join(clean(t).split())[:500]); yes |= bool(re.search(r"free.?tier|billed users|paid plan", t, re.I))
+    for m in ("gemini-3.8-flash", "gemini-3.1-pro-preview"):
+        code, r = call(f"models/{m}:countTokens", big)
+        n = r.get("totalTokens", 0) if isinstance(r, dict) else 0
+        print("PLAN count", m, code, n or " ".join(str(r).split())[:200])
+        if n < 1200000: continue
+        code, r = call(f"models/{m}:generateContent", big)
+        t = r if isinstance(r, str) else "answered"
+        print("PLAN", m, code, re.findall(r'"(?:quotaId|quotaValue)": "([^"]*)"', t), " ".join(t.split())[:400])
+        yes |= bool(re.search(r"free.?tier", t, re.I))
+        if re.search(r"paid.?tier", t, re.I) and not re.search(r"free.?tier", t, re.I): return False
     return yes
 
 VOICE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "call.json"), encoding="utf8"))
