@@ -1,0 +1,113 @@
+{
+ "model": "gemini-3.8-flash-tts",
+ "versions": {
+  "call-1": {
+   "voices": {
+    "Maya": "Achernar",
+    "Kaji": "Zubenelgenubi"
+   },
+   "turns": [
+    {
+     "who": "Maya",
+     "text": "<breath> सुन्नु न… आऽऽ… <short pause> छिटो आउनु न… पेट साह्रै दुख्यो, म सक्दिनँ।",
+     "style": "quiet, tired, casual"
+    },
+    {
+     "who": "Kaji",
+     "text": "के भयो? <short pause> ए, के भयो तिमीलाई?",
+     "style": "quiet, casual, a little worried"
+    },
+    {
+     "who": "Maya",
+     "text": "<exhales> पानी फुट्यो… अहिले नै हुन्छ जस्तो छ।",
+     "style": "quiet, tired, casual"
+    },
+    {
+     "who": "Kaji",
+     "text": "डाक्टरले त अझै तीन हप्ता भनेको थियो नि।",
+     "style": "quiet, casual, a little worried"
+    },
+    {
+     "who": "Maya",
+     "text": "घरमा कोही छैन… <breath> कसैलाई पठाइदिनु न… डर लाग्यो मलाई।",
+     "style": "quiet, tired, casual"
+    },
+    {
+     "who": "Kaji",
+     "text": "<breath> कसैलाई होइन, मै आउँछु। <short pause> फोन नकाट है।",
+     "style": "quiet, calm, casual"
+    }
+   ]
+  },
+  "call-2": {
+   "voices": {
+    "Maya": "Leda",
+    "Kaji": "Umbriel"
+   },
+   "turns": [
+    {
+     "who": "Maya",
+     "text": "सुन्नु न… आऽऽ… छिटो आउनु न… पेट साह्रै दुख्यो, म सक्दिनँ।",
+     "style": "low volume, flat, short of breath"
+    },
+    {
+     "who": "Kaji",
+     "text": "के भयो? ए, के भयो तिमीलाई?",
+     "style": "low volume, flat, matter-of-fact"
+    },
+    {
+     "who": "Maya",
+     "text": "पानी फुट्यो… अहिले नै हुन्छ जस्तो छ।",
+     "style": "low volume, flat, short of breath"
+    },
+    {
+     "who": "Kaji",
+     "text": "डाक्टरले त अझै तीन हप्ता भनेको थियो नि।",
+     "style": "low volume, flat, matter-of-fact"
+    },
+    {
+     "who": "Maya",
+     "text": "घरमा कोही छैन… कसैलाई पठाइदिनु न… डर लाग्यो मलाई।",
+     "style": "low volume, flat, short of breath"
+    },
+    {
+     "who": "Kaji",
+     "text": "कसैलाई होइन, मै आउँछु। फोन नकाट है।",
+     "style": "low volume, flat, matter-of-fact"
+    }
+   ]
+  },
+  "call-3": {
+   "voices": {
+    "Maya": "Vindemiatrix",
+    "Kaji": "Achird"
+   },
+   "turns": [
+    {
+     "who": "Maya",
+     "text": "सुन्नु न… आऽऽ… छिटो आउनु न… पेट साह्रै दुख्यो, म सक्दिनँ!"
+    },
+    {
+     "who": "Kaji",
+     "text": "के भयो? ए, के भयो तिमीलाई?"
+    },
+    {
+     "who": "Maya",
+     "text": "पानी फुट्यो… अहिले नै हुन्छ जस्तो छ।"
+    },
+    {
+     "who": "Kaji",
+     "text": "डाक्टरले त अझै तीन हप्ता भनेको थियो नि!"
+    },
+    {
+     "who": "Maya",
+     "text": "घरमा कोही छैन… कसैलाई पठाइदिनु न… डर लाग्यो मलाई।"
+    },
+    {
+     "who": "Kaji",
+     "text": "कसैलाई होइन, मै आउँछु। फोन नकाट है।"
+    }
+   ]
+  }
+ }
+}

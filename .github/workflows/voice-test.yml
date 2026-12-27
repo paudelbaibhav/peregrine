@@ -16,8 +16,13 @@ jobs:
         with:
           sparse-checkout: tools/voice-test
           persist-credentials: false
-      - name: Is the key there
+      - name: Speak the call, only on the free plan
         env:
           GEMINI_1: ${{ secrets.GEMINI_1 }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python3 tools/voice-test/check.py
+        run: python3 tools/voice-test/say.py takes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: takes
+          path: takes
+          if-no-files-found: ignore
+          retention-days: 3
