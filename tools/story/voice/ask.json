@@ -1,12 +1,600 @@
 {
- "model": "gemini-3.8-flash-tts",
- "now": [],
- "hear": [
-  "t1",
-  "t2",
-  "t3",
-  "t4",
-  "t5"
+ "models": [
+  "gemini-3.8-flash-tts",
+  "gemini-3.8-flash-lite-tts",
+  "gemini-3.1-flash-tts-preview"
  ],
- "takes": {}
+ "now": [
+  "t6",
+  "t7",
+  "t8",
+  "t9",
+  "t10",
+  "t11"
+ ],
+ "hear": [],
+ "takes": {
+  "t6": {
+   "voices": {
+    "tara": "Kore",
+    "kaji": "Umbriel"
+   },
+   "turns": [
+    {
+     "id": "ask_tararide_1",
+     "who": "tara",
+     "style": "calm, casual",
+     "text": "छिटो जान मिल्छ? ढिला भइसक्यो।"
+    },
+    {
+     "id": "ask_tararide_3",
+     "who": "tara",
+     "style": "dry",
+     "text": "एप यहाँ छैन नि।"
+    },
+    {
+     "id": "talk_tararide_1",
+     "who": "tara",
+     "style": "plain",
+     "text": "तीन मिनेट बयालीस।"
+    },
+    {
+     "id": "talk_tararide_3",
+     "who": "tara",
+     "style": "plain",
+     "text": "तिम्रो। यही बाटोमा मलाई चार मिनेट लाग्छ।"
+    },
+    {
+     "id": "talk_tararide_5",
+     "who": "tara",
+     "style": "plain, a small smile",
+     "text": "शनिबार ट्र्याकमा आऊ न। थाहा हुन्छ।"
+    },
+    {
+     "id": "talk_gate_6",
+     "who": "tara",
+     "style": "dry",
+     "text": "माया, हँ?"
+    },
+    {
+     "id": "race_first_1",
+     "who": "tara",
+     "style": "calm, casual",
+     "text": "पहिलो दिन हो। जित्नु पर्दैन, सिक्नु पर्छ।"
+    },
+    {
+     "id": "race_first_2",
+     "who": "tara",
+     "style": "on a race radio, calm",
+     "text": "ब्रेक चाँडो नगर। अलि पर्ख।"
+    },
+    {
+     "id": "race_first_3",
+     "who": "tara",
+     "style": "dry, pleased",
+     "text": "पहिलो दिनमै यस्तो? नराम्रो छैन।"
+    },
+    {
+     "id": "race_first_4",
+     "who": "tara",
+     "style": "calm",
+     "text": "फेरि गर। म पर्खिन्छु।"
+    },
+    {
+     "id": "call_second_1",
+     "who": "tara",
+     "style": "calm, casual",
+     "text": "त्यो गाडी राम्रो छ। तर सबैले चिन्छन्। अर्को ल्याऊ।"
+    },
+    {
+     "id": "call_second_3",
+     "who": "tara",
+     "style": "dry",
+     "text": "दिनभरि गाडी चलाउने को हो? म हो?"
+    },
+    {
+     "id": "race_second_2",
+     "who": "tara",
+     "style": "on a race radio, calm",
+     "text": "आज घुम्ती धेरै छ। हतार नगर।"
+    },
+    {
+     "id": "race_angry_1",
+     "who": "tara",
+     "style": "on a race radio, calm",
+     "text": "आज तिमी रिसाएकी छौ। गाडीले थाहा पाउँछ।"
+    },
+    {
+     "id": "race_angry_2",
+     "who": "tara",
+     "style": "calm, kind",
+     "text": "जित्यौ। तर बोल्दिनौ।"
+    },
+    {
+     "id": "call_cup_1",
+     "who": "tara",
+     "style": "calm, casual",
+     "text": "सुन्यौ? घुम्ती कप फेरि हुने भयो। अठार वर्षपछि।"
+    },
+    {
+     "id": "call_cup_3",
+     "who": "tara",
+     "style": "quiet",
+     "text": "म पनि त्यही भन्थेँ। …बाटो त्यही हो। पुल पनि।"
+    },
+    {
+     "id": "race_two_1",
+     "who": "tara",
+     "style": "dry",
+     "text": "आज म तिम्रो दिदी हैन है। ट्र्याकमा त हैन।"
+    },
+    {
+     "id": "race_two_3",
+     "who": "tara",
+     "style": "dry, kind",
+     "text": "राम्रो गर्‍यौ। भोलि पनि त्यस्तै गर।"
+    },
+    {
+     "id": "ride_final_9",
+     "who": "kaji",
+     "style": "on a race radio, calm",
+     "text": "अब दायाँ, कडा। त्यसपछि सिधा, तान्।"
+    },
+    {
+     "id": "ride_final_10",
+     "who": "kaji",
+     "style": "on a race radio, quiet",
+     "text": "कृति। अब पुल।"
+    },
+    {
+     "id": "ride_final_11",
+     "who": "kaji",
+     "style": "on a race radio, very quiet",
+     "text": "यसपालि नरोक्।"
+    },
+    {
+     "id": "f_end_5",
+     "who": "kaji",
+     "style": "very quiet, warm",
+     "text": "…ठिक समयमा आइस्।"
+    },
+    {
+     "id": "f_end_6",
+     "who": "kaji",
+     "style": "quiet, warm",
+     "text": "घर जाऔँ। म चलाउँछु।"
+    }
+   ]
+  },
+  "t7": {
+   "voices": {
+    "nirmala": "Vindemiatrix",
+    "purnika": "Sulafat"
+   },
+   "turns": [
+    {
+     "id": "f_call_2",
+     "who": "purnika",
+     "style": "a mother, calling out",
+     "text": "ए बाबु, यता आइज, धुलो आउँछ।"
+    },
+    {
+     "id": "f_hospital_3",
+     "who": "nirmala",
+     "style": "quiet, careful",
+     "text": "छोरी भयो। नानीलाई ठिक छ।"
+    },
+    {
+     "id": "f_gift_3",
+     "who": "purnika",
+     "style": "neighbours calling out, happy",
+     "text": "ओहोऽऽ। कृतिले त गाडी पाई।"
+    },
+    {
+     "id": "f_arrive_1",
+     "who": "purnika",
+     "style": "young friends calling out, happy",
+     "text": "ओऽऽऽ। हेर् हेर्, कृति हो। एकचोटि राउन्ड लगा न।"
+    },
+    {
+     "id": "ask_purnika_1",
+     "who": "purnika",
+     "style": "friendly, busy",
+     "text": "केक सग्लो पुग्यो भने तपाईंलाई पनि एक टुक्रा।"
+    },
+    {
+     "id": "ride_purnika_2",
+     "who": "purnika",
+     "style": "warm",
+     "text": "छोराको। सात वर्ष पुग्यो।"
+    },
+    {
+     "id": "ride_purnika_3",
+     "who": "purnika",
+     "style": "quick",
+     "text": "ए, अगाडि खाल्डो छ, खाल्डो।"
+    },
+    {
+     "id": "bye_purnika_1",
+     "who": "purnika",
+     "style": "pleased",
+     "text": "सग्लो रहेछ। ल, यो टुक्रा तपाईंलाई।"
+    },
+    {
+     "id": "ask_curd_1",
+     "who": "purnika",
+     "style": "friendly, busy",
+     "text": "राजाको दही हो रे। पोखियो भने राजै रिसाउँछन्।"
+    },
+    {
+     "id": "ride_curd_2",
+     "who": "purnika",
+     "style": "friendly, dry",
+     "text": "त्यसो भए म रिसाउँछु।"
+    },
+    {
+     "id": "bye_curd_1",
+     "who": "purnika",
+     "style": "pleased",
+     "text": "एक थोपा पनि पोखिएन।"
+    },
+    {
+     "id": "ask_nirmala_1",
+     "who": "nirmala",
+     "style": "soft, surprised",
+     "text": "माथि अस्पतालसम्म जानु छ। …कृति? तिमी यति ठूली भइसक्यौ?"
+    },
+    {
+     "id": "ride_nirmala_2",
+     "who": "nirmala",
+     "style": "soft",
+     "text": "थिएँ। मैले नै तिमीलाई बाबाको हातमा राखिदिएकी।"
+    },
+    {
+     "id": "ride_nirmala_4",
+     "who": "nirmala",
+     "style": "very soft",
+     "text": "…रेसको लुगा। धुलैधुलो।"
+    },
+    {
+     "id": "ride_nirmala_6",
+     "who": "nirmala",
+     "style": "very soft",
+     "text": "बाबालाई सोध नानी। उहाँले नै भन्नुपर्छ।"
+    },
+    {
+     "id": "bye_nirmala_1",
+     "who": "nirmala",
+     "style": "very soft",
+     "text": "तिमी दोषी हैनौ है। कहिल्यै होइनौ।"
+    },
+    {
+     "id": "ask_garlands_1",
+     "who": "purnika",
+     "style": "kind",
+     "text": "माला हो, हतार छैन। …तपाईं ठिक हुनुहुन्छ?"
+    },
+    {
+     "id": "ride_garlands_2",
+     "who": "purnika",
+     "style": "kind",
+     "text": "मालाको कुरा गरेकी हैन मैले।"
+    },
+    {
+     "id": "bye_garlands_1",
+     "who": "purnika",
+     "style": "kind",
+     "text": "एउटा माला तपाईंलाई। झुन्ड्याउनु है।"
+    },
+    {
+     "id": "crowd_5",
+     "who": "purnika",
+     "style": "a woman in a crowd, watching a race",
+     "text": "ओहोऽऽ। …हेर न हेर न। …अरे बाफ रे।"
+    },
+    {
+     "id": "crowd_6",
+     "who": "nirmala",
+     "style": "a woman in a crowd, casual, half heard",
+     "text": "यता बस न। …बदाम खान्छौ? …धुलो कति।"
+    }
+   ]
+  },
+  "t8": {
+   "voices": {
+    "prashant": "Achird",
+    "pema": "Pulcherrima"
+   },
+   "turns": [
+    {
+     "id": "f_hospital_2",
+     "who": "pema",
+     "style": "an old woman, soft, tired",
+     "text": "बस न बाबु, उभिएर के हुन्छ र।"
+    },
+    {
+     "id": "call_rules_1",
+     "who": "prashant",
+     "style": "friendly, busy, casual",
+     "text": "बहिनी, नियम दुइटा मात्रै हो। मान्छे बोक्दा बिस्तारै, सामान बोक्दा छिटो। उल्टो नगर्नू है।"
+    },
+    {
+     "id": "call_rules_3",
+     "who": "prashant",
+     "style": "friendly, busy, casual",
+     "text": "एउटा भाइले गरेको थियो। अहिले माइक्रो चढ्छ।"
+    },
+    {
+     "id": "ask_momo_1",
+     "who": "prashant",
+     "style": "friendly, busy, casual",
+     "text": "बहिनी, आठ मिनेट छ। मःमः चिसो भयो भने ग्राहक कराउँछ।"
+    },
+    {
+     "id": "bye_momo_1",
+     "who": "prashant",
+     "style": "friendly, busy, casual",
+     "text": "पाँच स्टार आयो नि। त्यो गाडी चलाउने बहिनी को हो भनेर सोध्दै थियो।"
+    },
+    {
+     "id": "bye_momo_2",
+     "who": "prashant",
+     "style": "friendly, busy, casual",
+     "text": "मःमः चिसो रे। ग्राहक कराइराछ। अर्को चोटि छिटो है।"
+    },
+    {
+     "id": "call_temple_1",
+     "who": "prashant",
+     "style": "friendly, busy, casual",
+     "text": "बहिनी, शनिबार कता हराउँछ्यौ? एप बन्द।"
+    },
+    {
+     "id": "call_temple_3",
+     "who": "prashant",
+     "style": "friendly, busy, casual",
+     "text": "हरेक शनिबार? कति पाप गरेकी?"
+    },
+    {
+     "id": "ask_first_1",
+     "who": "pema",
+     "style": "an old woman, dry, slow",
+     "text": "पहिलो चोटि त्यो ठूलो पुल तर्न लागेको। आँखा चिम्लूँ?"
+    },
+    {
+     "id": "ride_first_1",
+     "who": "pema",
+     "style": "an old woman, eyes shut",
+     "text": "सकियो?"
+    },
+    {
+     "id": "bye_first_1",
+     "who": "pema",
+     "style": "an old woman, pleased",
+     "text": "राम्रो रहेछ। आँखा चिम्लेरै भए नि।"
+    },
+    {
+     "id": "ask_pema_1",
+     "who": "pema",
+     "style": "an old woman, dry, slow",
+     "text": "स्याउ हो। पुल पारिबाट ल्याएकी, शहर पुर्‍याइदेऊ।"
+    },
+    {
+     "id": "ride_pema_2",
+     "who": "pema",
+     "style": "an old woman, slow, remembering",
+     "text": "हुन्थ्यो नि। सात नम्बर मेरै आँगनमा मोडेर गयो।"
+    },
+    {
+     "id": "ride_pema_4",
+     "who": "pema",
+     "style": "an old woman, slow, remembering",
+     "text": "फोन थियो कानमा। डराएको मान्छे जस्तो।"
+    },
+    {
+     "id": "bye_pema_1",
+     "who": "pema",
+     "style": "an old woman, dry, kind",
+     "text": "एउटा स्याउ तिमीलाई। खाऊ, दुब्ली छ्यौ।"
+    }
+   ]
+  },
+  "t9": {
+   "voices": {
+    "karuna": "Despina",
+    "samundra": "Zubenelgenubi"
+   },
+   "turns": [
+    {
+     "id": "ask_samundra_1",
+     "who": "samundra",
+     "style": "nervous, polite",
+     "text": "बहिनी, अन्तर्वार्ता छ मेरो। छिटो, तर टाई नबिगारी है।"
+    },
+    {
+     "id": "ride_samundra_2",
+     "who": "samundra",
+     "style": "casual",
+     "text": "टिभीमा। पुराना भिडियो मिलाउने काम।"
+    },
+    {
+     "id": "ride_samundra_4",
+     "who": "samundra",
+     "style": "casual",
+     "text": "कहिलेकाहीँ त कसैलाई चाहिन्छ नि।"
+    },
+    {
+     "id": "bye_samundra_1",
+     "who": "samundra",
+     "style": "nervous",
+     "text": "टाई ठिक छ? …ल, गएँ।"
+    },
+    {
+     "id": "ask_karuna_1",
+     "who": "karuna",
+     "style": "worried, quick",
+     "text": "बस छुट्यो भने अर्को भोलि मात्रै छ दिदी।"
+    },
+    {
+     "id": "ride_karuna_1",
+     "who": "karuna",
+     "style": "casual",
+     "text": "आमाकहाँ जान लागेको। दुई वर्ष भयो नगएको।"
+    },
+    {
+     "id": "bye_karuna_1",
+     "who": "karuna",
+     "style": "relieved, quick",
+     "text": "त्यही बस हो। भेटियो भेटियो।"
+    },
+    {
+     "id": "ask_tea_1",
+     "who": "karuna",
+     "style": "cheerful",
+     "text": "आमाले चिया पठाउनुभयो। शहरसम्म लगिदिनुस् न दिदी।"
+    },
+    {
+     "id": "ride_tea_2",
+     "who": "karuna",
+     "style": "quiet, happy",
+     "text": "राम्रो। मलाई देखेर रुनुभयो।"
+    },
+    {
+     "id": "bye_tea_1",
+     "who": "karuna",
+     "style": "cheerful",
+     "text": "तपाईंलाई पनि एक पोका राखेकी छु।"
+    },
+    {
+     "id": "call_job_1",
+     "who": "samundra",
+     "style": "happy",
+     "text": "बहिनी। जागिर पाएँ नि, टिभीमा।"
+    },
+    {
+     "id": "call_job_3",
+     "who": "samundra",
+     "style": "casual",
+     "text": "कुन साल?"
+    },
+    {
+     "id": "call_job_5",
+     "who": "samundra",
+     "style": "casual",
+     "text": "म खोज्छु। आउनु न।"
+    },
+    {
+     "id": "talk_tape_1",
+     "who": "samundra",
+     "style": "quiet, looking at a screen",
+     "text": "भेटियो। हेर, सात नम्बर पुलसम्म अगाडि छ। अनि…"
+    },
+    {
+     "id": "talk_tape_3",
+     "who": "samundra",
+     "style": "quiet",
+     "text": "भिडियोमा मिति पनि छ, तल।"
+    }
+   ]
+  },
+  "t10": {
+   "voices": {
+    "usukta": "Erinome",
+    "siddharth": "Enceladus"
+   },
+   "turns": [
+    {
+     "id": "ask_siddharth_1",
+     "who": "siddharth",
+     "style": "very sleepy",
+     "text": "पुगेपछि उठाइदिनु है। ब्रेकले हैन, बोलाएर।"
+    },
+    {
+     "id": "ride_siddharth_2",
+     "who": "siddharth",
+     "style": "very sleepy",
+     "text": "ह्वाँ… पुगियो?"
+    },
+    {
+     "id": "ride_siddharth_4",
+     "who": "siddharth",
+     "style": "very sleepy",
+     "text": "ल… पाँच मिनेट सुत्छु।"
+    },
+    {
+     "id": "bye_siddharth_1",
+     "who": "siddharth",
+     "style": "sleepy, pleased",
+     "text": "ब्रेकले उठाएनौ। पाँच स्टार।"
+    },
+    {
+     "id": "ask_usukta_1",
+     "who": "usukta",
+     "style": "dry, used to it",
+     "text": "भाइले खाजा बिर्स्यो। सधैँ बिर्सन्छ।"
+    },
+    {
+     "id": "ride_usukta_1",
+     "who": "usukta",
+     "style": "on the phone, dry",
+     "text": "दस मिनेटमा घण्टी बज्छ। त्यसपछि अरूको खाजा खान्छ त्यो।"
+    },
+    {
+     "id": "bye_usukta_1",
+     "who": "usukta",
+     "style": "dry",
+     "text": "पुग्यो रे। फेरि दालभात? भन्छ।"
+    },
+    {
+     "id": "ask_awake_1",
+     "who": "siddharth",
+     "style": "sleepy",
+     "text": "आज पनि सुत्छु है।"
+    },
+    {
+     "id": "ride_awake_1",
+     "who": "siddharth",
+     "style": "awake, puzzled",
+     "text": "बहिनी… अलि छिटो जान मिल्दैन?"
+    },
+    {
+     "id": "bye_awake_1",
+     "who": "siddharth",
+     "style": "dry",
+     "text": "सुत्नै सकिनँ। यति बिस्तारै त कोही मरेको बेला जान्छन्।"
+    }
+   ]
+  },
+  "t11": {
+   "voices": {
+    "radil": "Puck",
+    "maya": "Achernar"
+   },
+   "turns": [
+    {
+     "id": "ride_home_2",
+     "who": "maya",
+     "style": "very tired, quiet",
+     "text": "…सुन्दै छु।"
+    },
+    {
+     "id": "ask_radil_1",
+     "who": "radil",
+     "style": "worried, funny",
+     "text": "गितार हो, आलुको बोरा हैन है।"
+    },
+    {
+     "id": "ride_radil_1",
+     "who": "radil",
+     "style": "on the phone, nervous",
+     "text": "आज साँझ पहिलो कन्सर्ट हो मेरो। हात काँपिराछ।"
+    },
+    {
+     "id": "bye_radil_1",
+     "who": "radil",
+     "style": "pleased",
+     "text": "एउटा तार पनि चुँडिएको छैन। आउनु है साँझ।"
+    }
+   ]
+  }
+ }
 }

@@ -1,0 +1,28 @@
+// The film camera (Dec 27). Loads the whole game without a browser, once, then films.
+//   GLENV=<folder with gl> xvfb-run -a node --expose-gc tools/film/film.mjs [scene:from:to ...] [w=1920 h=1080 q=ultra out=<folder>]      films these stretches (s) of these scenes, 24 pictures a second, each into <out>/<scene>_<from>.mp4, and ends
+//   DIR=/tmp/fv ...      without scenes: waits, and runs every NAME.js dropped into DIR (F: still(scene, t, file), film(scene, from, to, file), stage) and writes NAME.js.out: for making the scenes
+process.env.FILM = '1'; const { setup, ROOT, savePNG } = await import('../headless/env.mjs'); import fs from 'node:fs'; import { spawn } from 'node:child_process';
+const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.includes('=')).map((a) => a.split('='))), jobs = args.filter((a) => /^\w+:[\d.]*:[\d.]*$/.test(a)).map((a) => { const [s, f, t] = a.split(':'); return { s, f: +f || 0, t: t === '' ? null : +t }; });
+const W = +(opt.w || 1920), H = +(opt.h || 1080), FPS = 24, DIR = process.env.DIR, real = performance.now.bind(performance); let vt = 1000; performance.now = () => vt;
+setup({ query: `?adapt=off&map=off&story=off&sound=off&blur=long&car=khukuri&q=${opt.q || 'ultra'}&paint=${opt.paint || 'gurans'}`, w: W, h: H }); process.on('unhandledRejection', (e) => console.error('REJ', e));
+await import(ROOT + '/main.js'); const g = globalThis.__g; for (let i = 0; i < 1200 && !g.model; i++) await new Promise((r) => setTimeout(r, 50));
+const gl = g.renderer.getContext(), { createStage } = await import('./stage.mjs'), S = await createStage(g), note = (...a) => console.log(((real()) / 1000).toFixed(0) + 's', ...a);
+if (globalThis.gc) { gc(); await new Promise((r) => setTimeout(r, 50)); gc(); }
+let scene = null, now = null; const load = async (name) => { const f = `${import.meta.dirname}/scenes/${name}.mjs`, m = await import(`${f}?v=${fs.statSync(f).mtimeMs}`); return m.default(S); };
+globalThis.__filmcar = () => { S.begin(); scene.at(now.t, S); S.end(); }; globalThis.__film = () => { g.cams.inside = !!scene.inside; g.cams.carSeen = !scene.inside; S.look(scene.cam(now.t, S)); };
+const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 5)); };
+// one step of the film's time; draw: with its picture
+async function step(t, draw, dt = 1 / FPS) { const cut = !now || Math.abs(t - now.t) > 0.2 || scene.shot(t) !== scene.shot(now.t); now = { t }; if (cut) { S.env.hint = null; S.begin(); scene.at(t, S); S.look(scene.cam(t, S)); if (g.veg) { g.veg.update(g.camera.position.x, -g.camera.position.z, true, g.camera); await settle(); } if (g.post) g.post.cut(); } vt += dt * 1000; globalThis.__noDraw = !draw; __tick(vt); if (draw) S.finish(); return cut; }
+export async function still(name, t, file, pre = 4) { scene = await load(name); now = null; for (let i = pre; i >= 0; i--) await step(t - i / FPS * (scene.shot(t - i / FPS) === scene.shot(t) ? 1 : 0), i < 3); savePNG(gl, file); }
+export async function film(name, from, to, file, { crf = 15, every = 1 } = {}) {
+  scene = await load(name); to = Math.min(to ?? scene.length, scene.length); now = null; fs.mkdirSync(file.replace(/[^/]*$/, ''), { recursive: true });
+  const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(FPS / every), '-i', '-', '-vf', 'vflip', '-c:v', 'libx264', '-preset', 'medium', '-crf', String(crf), '-pix_fmt', 'yuv420p', file], { stdio: ['pipe', 'inherit', 'inherit'] }), b = new Uint8Array(W * H * 4), n0 = Math.round(from * FPS), n1 = Math.round(to * FPS); let t0 = real();
+  // dust, birds and the smoothing need a run-up: two seconds without a picture, then a few with one
+  for (let i = -Math.min(48, n0 ? 48 : 36); i < 0; i++) { const t = (n0 + i) / FPS; if (t >= 0 && scene.shot(t) === scene.shot(n0 / FPS)) await step(t, i >= -5); else await step(n0 / FPS, i >= -5); now.t = n0 / FPS - 1e-3; }
+  for (let i = n0; i < n1; i += every) { for (let k = 1; k < every; k++) await step((i - every + k) / FPS, false); const cut = await step(i / FPS, true); if (cut) { for (let k = 0; k < 3; k++) { vt += 1; __tick(vt); } S.finish(); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); if (!ff.stdin.write(Buffer.from(b))) await new Promise((r) => ff.stdin.once('drain', r)); if (i % 24 === 0) note(name, (i / FPS).toFixed(1), `${((real() - t0) / 1000 / Math.max(1, (i - n0) / every + 1)).toFixed(1)} s a picture`); }
+  ff.stdin.end(); await new Promise((r) => ff.on('close', r)); note(name, 'done', file);
+}
+note('ready');
+if (jobs.length) { for (const j of jobs) await film(j.s, j.f, j.t, `${opt.out || '/tmp/film/out'}/${j.s}_${String(Math.round(j.f * 10)).padStart(4, '0')}.mp4`, { every: +(opt.every || 1) }); process.exit(0); }
+fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(DIR + '/ready', ''); const AF = Object.getPrototypeOf(async () => {}).constructor;
+for (;;) { for (const f of fs.readdirSync(DIR).filter((f) => f.endsWith('.js')).sort()) { const src = fs.readFileSync(`${DIR}/${f}`, 'utf8'), out = [], log = (...a) => out.push(a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); fs.unlinkSync(`${DIR}/${f}`); const t0 = real(); try { await new AF('F', 'g', 'S', 'log', 'fs', src)({ still, film, step, load }, g, S, log, fs); } catch (e) { log('ERR', e.stack); } log(((real() - t0) / 1000).toFixed(1) + ' s'); fs.writeFileSync(`${DIR}/${f}.out`, out.join('\n') + '\n'); } if (fs.existsSync(DIR + '/quit')) process.exit(0); await new Promise((r) => setTimeout(r, 150)); }

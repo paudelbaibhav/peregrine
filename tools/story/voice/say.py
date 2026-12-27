@@ -17,9 +17,9 @@ def free_plan():      # a text far too long is always refused, costs nothing, an
     return yes
 ASK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ask.json"), encoding="utf8"))
 find = lambda r, kind: [c for s in r.get("steps", []) if s.get("type") == "model_output" for c in s.get("content", []) if c.get("type") == kind]
-def speak(v):
+def speak(v, model):
     content = [{"type": "text", "text": t["text"] + " <long pause>", "annotations": [{"type": "speech_metadata", "speaker": t["who"], "style": t["style"]}]} for t in v["turns"]]
-    return call("interactions", {"model": ASK["model"], "input": [{"type": "user_input", "content": content}], "response_format": {"type": "audio"}, "generation_config": {"speech_config": {"speakers": [{"speaker": k, "voice": n} for k, n in v["voices"].items()]}}})
+    return call("interactions", {"model": model, "input": [{"type": "user_input", "content": content}], "response_format": {"type": "audio"}, "generation_config": {"speech_config": {"speakers": [{"speaker": k, "voice": n} for k, n in v["voices"].items()]}}})
 def listen(b64):      # with the time of every word: cut.py goes by it
     return call("interactions", {"model": "gemini-3.5-transcribe", "input": [{"type": "audio", "data": b64, "mime_type": "audio/wav"}], "generation_config": {"transcription_config": {"language_codes": ["ne-NP"], "mode": {"type": "verbatim", "timestamp_granularities": ["word"]}}}})
 heard_at = 0
@@ -37,12 +37,14 @@ if not ASK["now"] and not ASK.get("hear"): print("nothing asked"); sys.exit(0)
 if not free_plan(): print("STOP: Google did not say free plan; nothing spoken"); sys.exit(0)
 last = 0
 for name in ASK["now"]:
-    for go in range(2):
-        time.sleep(max(0, 25 - (time.time() - last))); last = time.time(); code, r = speak(ASK["takes"][name])
-        if code == 200: break
-        print("SPEAK", name, code, " ".join(str(r).split())[:900])
-        if code not in (0, 500, 503): break
-    if code == 429: print("the day's share is used up"); break
+    for go in range(6):
+        if not ASK["models"]: break
+        time.sleep(max(0, 25 - (time.time() - last))); last = time.time(); code, r = speak(ASK["takes"][name], ASK["models"][0])
+        if code == 200: print("BY", ASK["models"][0]); break
+        print("SPEAK", name, ASK["models"][0], code, " ".join(str(r).split())[:900])
+        if code == 429 or code == 404 or code == 400: ASK["models"].pop(0)      # each model has its own share of the day
+        elif code not in (0, 500, 503): break
+    if not ASK["models"]: print("the day's share is used up"); break
     if code != 200: continue
     a = find(r, "audio")
     if not a: print("SPEAK", name, "no sound came", clean(json.dumps(r))[:600]); continue
