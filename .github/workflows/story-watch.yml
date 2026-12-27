@@ -1,0 +1,22 @@
+# The story opened in a real browser (Google Chrome): do its films play, with sound and words? Runs only when tools/film/watch.json changes.
+name: Story in a browser
+on:
+  push:
+    branches: ["claude/new-story-mode-scb5ic"]
+    paths: ["tools/film/watch.json"]
+permissions:
+  contents: write
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: (python3 serve.py > /tmp/serve.log 2>&1 &) ; sleep 2; node tools/film/watch.mjs $PWD/tools/film/out/watch
+      - name: Save it in this branch
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp -r tools/film/out/watch /tmp/watch
+          for i in $(seq 1 40); do git fetch -q --depth=1 origin "$GITHUB_REF_NAME" && git checkout -q -f -B save FETCH_HEAD && mkdir -p tools/film/out && cp -r /tmp/watch tools/film/out/ && git add -f tools/film/out && git commit -qm "Story in a browser: pictures [skip ci]" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((RANDOM % 20 + 3)); done; exit 1
