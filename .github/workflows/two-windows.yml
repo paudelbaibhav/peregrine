@@ -3,8 +3,8 @@
 name: Two windows
 on:
   push:
-    branches: ["claude/multiplayer-lsr9ld"]
-    paths: ["friends.js", "friends/**", "ui/friends.js", "main.js", "serve.py", "tools/friends/two.mjs", "test/friends.mjs", ".github/workflows/two-windows.yml"]
+    branches: ["claude/multiplayer-lsr9ld", "claude/racing-friends-38083", "claude/story-mode-4cmmbt"]
+    paths: ["friends.js", "friends/**", "ui/friends.js", "ui/friendsrace.js", "main.js", "serve.py", "tools/friends/two.mjs", "test/friends.mjs", ".github/workflows/two-windows.yml"]
 permissions:
   contents: read
 jobs:

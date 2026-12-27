@@ -30,6 +30,7 @@ export const LIST = [
     ['Hear who calls', 'Enter, or just stop', 'just stop'],
     ['Pause, settings, change car', 'Esc', 'menu button'],
     ['Start a time lap again', 'Esc, then Start again', 'menu button, then the row'],
+    ['Join a friend\'s race, go to its start', 'Enter', 'menu button, then the row'],
     ['In a menu: choose, go back', 'Enter, Esc', 'A, B'],
   ]],
 ];

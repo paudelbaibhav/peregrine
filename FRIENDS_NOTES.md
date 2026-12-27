@@ -1,6 +1,6 @@
 # Driving together
 
-Dec 26, his "Both" (drive together and race a friend) and "Build it". This is the first step: **up to eight players in the one open world, joined by a link**. No account, no chat, names from a list. Racing comes after he has driven this. Nothing is online yet.
+Dec 26, his "Both" (drive together and race a friend) and "Build it". This is the first step: **up to eight players in the one open world, joined by a link**. No account, no chat, names from a list. Racing each other came on Dec 27, after his "Build everything" (below). Nothing is online yet.
 
 ## How to play it on one computer
 
@@ -9,6 +9,19 @@ python serve.py
 ```
 Open http://localhost:8123, press Esc, **Play with friends**, **Start a room**, **Open a second window**. The second window is a second player, on the lightest picture. Put the two side by side: a window that is fully covered counts as out of sight, and its driver as being in the menu.
 Another computer in the same house can join too: it opens `http://<this computer's address>:8123/?room=<the letters in the link>`, if Windows lets it through. From outside it needs the rooms online (below).
+
+## A race
+
+In a room: Esc, **Play with friends**, **Race each other**. Pick the track, the cars, **Ask everybody**. The others see it over the road and press **Enter** to join; whoever asked presses **Enter** to go to the start line. Then 3, 2, 1.
+
+- **The 14 tracks** are the time laps: the whole lap (1, 2, 3 or 5 times round), City, River, Mountain and the ten of the wide land.
+- **Which cars**: the same class (whoever asks sets it with their own car), the same car, or any car. All drive the same way, easy or real, as whoever asked does; yours comes back afterwards.
+- **The grid**: places drawn by lot, two rows, 7 m from one to the next. All are held until the same moment.
+- **On the screen**: your place, the time, turns, the finish; at the left everybody with how many seconds they are ahead or behind; the place stands at each name over the road.
+- **The time** runs on the room's clock. R costs what it costs, and so does an open menu.
+- **The end**: when all are in or out, or 60 to 120 seconds after the first (half of the winner's time). The result stands for 20 seconds.
+- **Out of it**: Leave the race, Back to base, going to somebody, another car, or another way of driving. The others go on.
+- No money, no best times, no ghost: a race changes nothing that is kept.
 
 ## What is shared, and what rests
 
@@ -26,8 +39,10 @@ Another computer in the same house can join too: it opens `http://<this computer
 | `friends/friend.js` | one other car: driven on from the last news to this moment, crashes with it, when it is soft |
 | `friends/wire.js` | what goes over the line, about 60 bytes, and the check of everything that comes in |
 | `friends/link.js` | the line, the shared clock, taking a broken line up again |
+| `friends/race.js` | a race: the way, the grid, the start, places, gaps, the result |
 | `friends/names.js` | the names and the rooms' letters |
 | `ui/friends.js` | the page in the menu, the names over the cars |
+| `ui/friendsrace.js` | the words of a race: rows in the menu, the question, the clock, the list, the result |
 | `trafficcars.js` | draws them, with the traffic's own material: no new shader |
 | `cars/<id>_friend.bin` | the light copy of each car with its wing, three sizes, about 0.5 MB, fetched when somebody comes with it. Made by `bash tools/friends/all.sh` **after any change to a car's model** |
 | `serve.py`, `/room` | the room on this computer: Python alone, nothing to install |
@@ -43,7 +58,15 @@ Another computer in the same house can join too: it opens `http://<this computer
 
 **When a car is soft** (seen through, driven through): two seconds after R, while its driver is in the menu, when no news comes, and for somebody who arrives; and then until the two are clear of each other, so nobody is ever thrown.
 
+**News that is late.** On a full computer the browser passes news on up to a second late (seen on the Windows test computer, about 3 s after both windows drive off). Past 0.6 s the other car turns soft, and it drives on with its keys for 0.8 s more before it stands still; then it is put right.
+
 **The server only passes on.** It knows no cars and keeps nothing. Everything that arrives is a stranger's word: read by its length, and what no car could do is thrown away.
+
+**A race is the players' own.** The server knows nothing of it. Whoever asks says what is raced; they draw the places by lot; every game puts its car there and says when its picture runs (a new place takes some computers seconds to load); then one moment is sent, 4 s ahead, on the clock all share. Nobody is waited for longer than 12 s. Each game holds its own car until that moment and times its own finish to a step of the physics. How far along each car is comes with its news (4 bytes), so a race costs the line next to nothing and Cloudflare no more messages.
+
+**Whoever isn't in it is air to it.** A car in the race and one that isn't drive through each other, or anybody could park on the line. Those in it crash as always.
+
+**A racer has a number of their own**, not their place in the room: a line that breaks and comes back finds its racer again. Without a word for 20 s they count as out, until they are heard again.
 
 **A picture that takes long is caught up with** (0.4 s at most) in a room. Alone the game slows down for a moment instead, as it always did.
 
@@ -56,5 +79,6 @@ A small project of its own beside the game's on Cloudflare: `tools/rooms/room.js
 ## Checks
 
 - `node test/friends.mjs`: two to eight games in one process on made-up lines, and serve.py's own room.
+- `node test/friendsrace.mjs`: whole races between two to four of them.
 - `node tools/friends/two.mjs`: two windows in one real browser, in real time, joined through the menu as a player does it. On a Windows computer without a graphics chip, nothing drawn (`.github/workflows/two-windows.yml`): half of the time 2 to 5 cm off at over 100 km/h; each window makes about half of the pictures a second that one alone makes.
 - The Cloudflare room in Cloudflare's own runtime: `npx wrangler dev` in `tools/rooms`, then `ROOM_AT=localhost:8787 node test/friends.mjs serve`.
