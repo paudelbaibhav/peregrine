@@ -13,15 +13,21 @@ class Old:
         def rot(q, v): t = 2 * np.cross(q[:3], v); return v + q[3] * t + np.cross(q[:3], t)
         for i in range(1, 17): O[i] = O[s.PAR[i]] + rot(Q[s.PAR[i]], s.R[i] - s.R[s.PAR[i]])
         return s.pts(np.concatenate([O, Q], 1))
+class New:
+    def __init__(s):
+        from bench_act import Kaji; s.K = K = Kaji(); m = np.full(len(K.f.V), -1); m[K.keep] = np.arange(len(K.keep)); s.F = m[K.F]; s.k = K.keep; h = K.f.J[K.f.id['left_hand']]; s.wrist, s.wz = h[1], h[2]; s.poses = range(K.n)
+    def stand(s): return s.K.stand()[s.k]
+    def at(s, i): return s.K.at(i)[s.k]
+    def way(s, u): return s.K.way(u)[s.k]
 sm = lambda x, a, b: (lambda k: k * k * (3 - 2 * k))(np.clip((x - a) / (b - a), 0, 1))
 def plane(p, n, test=lambda c: True): p, n = np.array(p), np.array(n, float); return lambda c: ((c - p) @ n > 0) & test(c)
-def jacket(B, vox=.0068):
+def jacket(B, vox=.0066):
     """a field jacket: wide in the body, a high collar open at the front, cuffs drawn in"""
-    V = B.stand(); w = B.wrist; ay = lambda c: np.abs(c[:, 1]); keep = lambda P: (P[:, 2] > .80) & (P[:, 2] < 1.60) & (ay(P) < w + .05) & ~((ay(P) < .27) & (P[:, 2] < .82)); lo, G, D = field(V, B.F, keep, vox, 1.4); g = G.reshape(-1, 3); y = np.abs(g[:, 1])
-    ease = .015 + .012 * sm(g[:, 2], 1.30, 1.10) * (y < .24) + .010 * sm(y, .20, .30) * (1 - sm(y, .38, .45)) + .016 * sm(g[:, 2], 1.47, 1.54); P, F = nets(lo, D - ease.reshape(D.shape), vox)
-    return cut(P, F, [plane((0, 0, .86), (0, 0, -1), lambda c: ay(c) < .27), plane((0, 0, 1.560), (-.25, 0, 1), lambda c: ay(c) < .14), plane((0, w, 1.0), (0, .56, -.83), lambda c: c[:, 1] > .3), plane((0, -w, 1.0), (0, -.56, -.83), lambda c: c[:, 1] < -.3), lambda c: (ay(c) < .0045) & (c[:, 0] > 0) & (c[:, 2] > 1.36)])
+    V = B.stand(); w, wz = B.wrist, B.wz; ay = lambda c: np.abs(c[:, 1]); neck = 1.462; keep = lambda P: (P[:, 2] > .78) & (P[:, 2] < neck + .02 - .10 * np.clip(P[:, 0], 0, .2)) & (ay(P) < w + .05) & ~((ay(P) < .27) & (P[:, 2] < .80)); lo, G, D = field(V, B.F, keep, vox, 1.4); g = G.reshape(-1, 3); y = np.abs(g[:, 1])
+    ease = .011 + .012 * sm(g[:, 2], 1.28, 1.05) * (y < .24) + .010 * sm(y, .18, .30) * (1 - sm(y, .42, .50)) + .014 * sm(g[:, 2], 1.39, 1.45) * (y < .12); P, F = nets(lo, D - ease.reshape(D.shape), vox); dn = np.array([0, .72, -.69])
+    return cut(P, F, [plane((0, 0, .82), (0, 0, -1), lambda c: ay(c) < .30), plane((0, 0, neck), (.22, 0, 1), lambda c: ay(c) < .14), plane((0, w, wz), dn, lambda c: c[:, 1] > .3), plane((0, -w, wz), dn * [1, -1, 1], lambda c: c[:, 1] < -.3), lambda c: (ay(c) < .0045) & (c[:, 0] > 0) & (c[:, 2] > 1.27)])
 def trousers(B, vox=.0080):
-    V = B.stand(); keep = lambda P: (P[:, 2] > .05) & (P[:, 2] < 1.06) & (np.abs(P[:, 1]) < .30) & ~((np.abs(P[:, 1]) > .24) & (P[:, 2] > .75)); lo, G, D = field(V, B.F, keep, vox, 1.4); g = G.reshape(-1, 3); ease = .010 + .012 * sm(g[:, 2], .75, .30); P, F = nets(lo, D - ease.reshape(D.shape), vox); return cut(P, F, [plane((0, 0, 1.0), (0, 0, 1)), plane((0, 0, .10), (0, 0, -1))])
+    V = B.stand(); keep = lambda P: (P[:, 2] > .05) & (P[:, 2] < 1.02) & (np.abs(P[:, 1]) < .24); lo, G, D = field(V, B.F, keep, vox, 1.4); g = G.reshape(-1, 3); ease = .010 + .012 * sm(g[:, 2], .75, .30); P, F = nets(lo, D - ease.reshape(D.shape), vox); return cut(P, F, [plane((0, 0, .97), (0, 0, 1)), plane((0, 0, .10), (0, 0, -1))])
 def follow(P0, B, V0):      # a piece of clothing pinned where it is worn: its points kept to the body's nearest ones
     from scipy.spatial import cKDTree; i = cKDTree(V0).query(P0, k=1)[1]; return i, P0 - V0[i]
 def run(B, piece, name, frames, loose, bend, thick, under=(), t_in=1.1, settle=.7, sub=7, pin=None, **k):
@@ -38,7 +44,7 @@ def run(B, piece, name, frames, loose, bend, thick, under=(), t_in=1.1, settle=.
         last = A; track.append(c.P.astype(np.float32).copy())
     print(name, len(P), 'points', round(time.time() - t0, 1), 's', flush=True); return track, F, edge, into + calm
 if __name__ == '__main__':
-    B = Old(); fr = int(sys.argv[2]) if len(sys.argv) > 2 else 24; out = {}
-    tr, tf, te, skip = run(B, trousers(B), 'trousers', fr, 1.03, .16, .005, pin=lambda P: P[:, 2] > .97, gap=.004, rub=.25, its=10)
-    cuffs = lambda P: np.where(np.abs(P[:, 1]) > B.wrist - .045, .86, np.where((P[:, 2] < .90) & (np.abs(P[:, 1]) < .25), .97, 1.05)); jk, jf, je, _ = run(B, jacket(B), 'jacket', fr, cuffs, .20, .005, under=[(tr, tf)], gap=.0035, rub=.22, its=11)
-    np.savez(sys.argv[1], body=np.array([B.at(i) for i in range(fr)], np.float32), bf=B.F, jacket=np.array(jk[skip:]), jf=jf, je=je, jr=jacket(B)[0], trousers=np.array(tr[skip:]), tf=tf)
+    B = Old() if os.environ.get('BODY') == 'old' else New(); fr = int(sys.argv[2]) if len(sys.argv) > 2 else len(B.poses); out = {}
+    tr, tf, te, skip = run(B, trousers(B), 'trousers', fr, 1.03, .16, .005, pin=lambda P: P[:, 2] > .945, gap=.004, rub=.25, its=10)
+    cuffs = lambda P: np.where(np.abs(P[:, 1]) > B.wrist - .045, .86, np.where((P[:, 2] < .85) & (np.abs(P[:, 1]) < .28), .97, 1.05)); jk, jf, je, _ = run(B, jacket(B), 'jacket', fr, cuffs, .20, .005, under=[(tr, tf)], gap=.0035, rub=.22, its=11)
+    np.savez(sys.argv[1], jacket=np.array(jk[skip:]), jf=jf, je=je, jr=jacket(B)[0], trousers=np.array(tr[skip:]), tf=tf)
