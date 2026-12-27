@@ -1,0 +1,23 @@
+# A small voice test (his yes, Dec 27): one phone call in Nepali, spoken by Google's speech model. Nothing in the game changes.
+# The key stays inside the one step that uses it: it is never printed, saved or put in an address.
+name: Voice test
+on:
+  push:
+    branches: ["claude/voice-test-call-itxqb3"]
+    paths: ["tools/voice-test/**", ".github/workflows/voice-test.yml"]
+permissions:
+  contents: read
+jobs:
+  say:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/voice-test
+          persist-credentials: false
+      - name: Is the key there
+        env:
+          GEMINI_1: ${{ secrets.GEMINI_1 }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 tools/voice-test/check.py
