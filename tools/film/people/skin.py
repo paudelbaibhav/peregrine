@@ -33,3 +33,9 @@ def settle(p, bones, rounds=70, keep=.0):
     k *= sm(np.abs(Q[:, 1]), .055, .105) * np.clip(W[:, [2, 5, 8]].sum(1) * 1.2, 0, 1) * (deg[:, 0] > 1); start = Q.copy()
     for _ in range(rounds): s = np.zeros_like(Q); np.add.at(s, e[:, 0], Q[e[:, 1]]); np.add.at(s, e[:, 1], Q[e[:, 0]]); Q += (s / deg - Q) * (.6 * k)[:, None]
     Q += (start - Q) * keep; p.P = np.einsum('vij,vj->vi', np.linalg.inv(G), Q[same] - t).astype(np.float32); return p
+def neck(p, rounds=24):
+    """The skin between chin and collar follows neck and head without a tear: their shares are smoothed over it."""
+    n = len(p.P); W = np.zeros((n, 17), np.float32); np.add.at(W, (np.repeat(np.arange(n), 4), p.B.ravel()), p.W.ravel()); _, ix, same = np.unique(np.round(p.P * 4000).astype(int), axis=0, return_index=True, return_inverse=True); same = same.ravel(); E = np.unique(np.sort(np.concatenate([p.T[:, [0, 1]], p.T[:, [1, 2]], p.T[:, [0, 2]]]), 1), axis=0); e = np.unique(np.sort(same[E], 1), axis=0); e = e[e[:, 0] != e[:, 1]]; m = len(ix); V = W[ix].copy(); Q = p.P[ix]; deg = np.bincount(e.ravel(), minlength=m)[:, None] + 1e-6
+    k = np.clip((Q[:, 2] - 1.49) / .02, 0, 1) * np.clip((1.635 - Q[:, 2]) / .05, 0, 1) * (V[:, [3, 4]].sum(1) > .5) * (deg[:, 0] > 1)
+    for _ in range(rounds): s = np.zeros_like(V); np.add.at(s, e[:, 0], V[e[:, 1]]); np.add.at(s, e[:, 1], V[e[:, 0]]); V += (s / deg - V) * (.6 * k)[:, None]
+    W = V[same]; p.B = np.argsort(-W, 1)[:, :4]; p.W = np.take_along_axis(W, p.B, 1); p.W /= p.W.sum(1, keepdims=True); return p

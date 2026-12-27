@@ -1,11 +1,9 @@
 {
  "opt": "w=1600 h=900 spp=24 every=1 crf=15",
  "jobs": [
-  "f_hospital:26.4:27.4",
-  "f_hospital:27.4:28.4",
-  "f_hospital:28.4:29.4",
-  "f_hospital:29.4:30.4",
-  "f_hospital:30.4:31.4",
-  "f_hospital:31.4:32.4"
+  "f_hospital:18.6:19.6",
+  "f_hospital:19.6:20.6",
+  "f_hospital:20.6:21.4",
+  "f_hospital:32.4:33"
  ]
 }
