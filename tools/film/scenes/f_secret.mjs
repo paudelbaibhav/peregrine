@@ -29,7 +29,7 @@ export default async function (S) {
     S.drive(S.on('today', 1000, 0), 0); S.showCar(false);
     if (t < CUT) {
       S.thing('bench', bench, P(5.0, -6.75, 0));
-      const k = P(5.0, -6.68, 88), kr = { ...k, z: k.z + .02 }, b = t < 20.2 ? P(3.72, -5.95, -28) : null; S.put('kaji', 'kaji3', kr, { ...POSES.sit, ...{ hL: [.24, -.09, .92], hR: [.27, .13, .90], eL: [0, 1, -.8], eR: [0, -1, -.8], tL: 80, tR: 80 }, bend: 12 + 3 * wob(t * .4, 3), side: 2 * Math.sin(t * 1.1), look: key(t, [[0, [6, 40, 0]], [6.6, [34, 14, 0], .9], [8.6, [4, 36, 0], 1.0], [13.6, [36, 4, 0], .9], [15.9, [6, 34, 0], 1.0], [20.6, [48, 6, 0], 1.0], [21.4, [4, 40, 0], .8]]) }, { t, talk: said.talk('kaji', t), calm: .7 }); baby('kaji');
+      const k = P(5.0, -6.68, 88), kr = { ...k, z: k.z + .02 }, b = t < 20.2 ? P(3.72, -5.95, -28) : null; S.put('kaji', 'kaji3', kr, { ...POSES.sit, ...{ hL: [.25, -.10, .68], hR: [.28, .13, .70], eL: [0, 1, -.8], eR: [0, -1, -.8], tL: 80, tR: 80 }, bend: 12 + 3 * wob(t * .4, 3), side: 2 * Math.sin(t * 1.1), look: key(t, [[0, [6, 40, 0]], [6.6, [34, 14, 0], .9], [8.6, [4, 36, 0], 1.0], [13.6, [36, 4, 0], .9], [15.9, [6, 34, 0], 1.0], [20.6, [48, 6, 0], 1.0], [21.4, [4, 40, 0], .8]]) }, { t, talk: said.talk('kaji', t), calm: .7 }); baby('kaji');
       if (b) { const kp = [k.x, k.y, k.z + 1.15]; S.put('bikram', 'bikram', b, { ...key(t, [[0, ['easy2', { hL: [.06, .14, .95], hR: [.02, -.16, .95] }]], [4.0, ['easy2', { hR: [.26, -.20, 1.12], tR: 70, eR: [-.4, -1, -.7] }], .6], [6.0, 'easy2', .7], [9.0, ['easy', { hR: [.24, -.12, 1.10], tR: 60, eR: [-.4, -1, -.7] }], .6], [11.0, ['easy', { hR: [.40, -.38, 1.22], tR: 30, twist: -10 }], .7], [12.9, ['easy2', { hR: [.12, -.06, 1.60], eR: [.2, -1, -.5], tR: 20, bend: 8 }], .9], [16.8, ['easy2', { hR: [.24, -.20, 1.10], tR: 80 }], .7], [18.2, 'easy', .7]]), look: key(t, [[0, lookTo(b, [k.x, k.y, k.z + .9])], [3.8, lookTo(b, kp), .6], [10.8, [-40, 2, 0], .7], [13.0, [4, 30, 0], .9], [16.6, lookTo(b, kp), .6], [18.0, lookTo(b, [k.x, k.y, k.z + .8]), .8]]) }, { t, talk: said.talk('bikram', t) }); }
       else walk(S, 'bikram', 'bikram', P(3.72, -5.95, -28), P(-9, -2.2), t, 20.2, 1.1);
       [['auntie', -14, 3.2, 'chat'], ['uncle', -15.2, 3.4, 'chat'], ['man2', 22, -3, 'phone']].forEach(([who, f, l, a], i) => busy(S, 'f' + i, who, P(f, l, 180 * (i % 2)), a, t, null)); walk(S, 'pass', 'girl1', P(26, 1.5), P(-20, 1.2), t, -3, 1.2, { ...POSES.easy, hR: [.10, -.30, 1.0] });
@@ -49,5 +49,5 @@ export default async function (S) {
       [['man2', 9.4, 4.3, 'chat'], ['girl2', 10.6, 4.4, 'chat'], ['mother', -7, 4.4, 'watch'], ['man3', 14, -4.4, 'phone'], ['oldwoman', 17, 4.4, 'watch'], ['girl1', -10, -4, 'chat'], ['uncle', -11, -4.2, 'chat']].forEach(([who, f, l, a], i) => busy(S, 'b' + i, who, C(f, l, i % 2 ? 170 : 10), a, t, a === 'chat' ? Z(f + (i % 2 ? -1 : 1), l, 1.5) : null)); walk(S, 'p1', 'man3', C(-14, -1.6), C(30, -2.0), t, 21, 1.25); walk(S, 'p2', 'girl1', C(28, .2), C(-16, -.4), t, 24, 1.2); walk(S, 'p3', 'boy', C(-12, .8), C(30, -.6), t, 30, 2.6);
     }
   };
-  return { ...film, at, said };
+  return { ...film, at, said, quiet: () => false };
 }

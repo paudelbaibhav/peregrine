@@ -34,5 +34,5 @@ export default async function (S) {
     S.put('utsav', 'utsav', u, { ...key(t, [[0, 'clapA'], [8.0, 'hips', .6], [26.0, ['hips', { hR: [.28, -.22, 1.16], tR: 70, eR: [-.4, -1, -.7] }], .4], [27.6, 'hips', .5], [30.0, ['easy', { hR: [.10, -.12, 1.70], eR: [.2, -1, -.2], tR: 30 }], .6], [31.2, ['easy', { hR: [.42, -.22, 1.28], tR: 80, eR: [-.2, -1, -.8] }], .6]]), look: key(t, [[0, lookTo(u, car)], [21, lookTo(u, gone), .6], [26.0, lookTo(u, eye(s)), .5], [27.8, lookTo(u, gone), .5], [30, lookTo(u, eye(s)), .5]]) }, { t, talk: said.talk('utsav', t) }); paper(S, 'utsav');
     if (t > 33) { const u8 = t - 35.6; S.rival(1, P(46 + u8 * 30, .5), { v: 30, paint: '#e9e6dc', spin: 90 * t }); }
   };
-  return { ...film, at, said };
+  return { ...film, at, said, motors: [{ file: 'kaiken_s3', from: 33.4, to: 38.6, at: (t) => S.at(P(46 + (t - 35.6) * 30, .5)), v: () => 30, gas: () => .9, gain: .8 }] };
 }

@@ -1,0 +1,40 @@
+// The corridor: a red lamp, a radio, an old woman on the bench. Nobody says it. Drawn in Blender (tools/film/blender/hospital.py), because its light comes round corners; acted here like the others.
+// The room's own metres: x along the corridor (the doors at 15), y to the left (the windows at 1.35), z up.
+import { speech, shots, held, between, busy, walk, lookTo, POSES, mix, ease, key, wob, clamp } from '../kit.mjs';
+export default async function (S) {
+  const P = (x, y, turn = 0) => ({ x, y, z: 0, yaw: turn * Math.PI / 180, hint: 0 }), said = speech({ f_hospital_1: 2.6, f_hospital_2: 11.4, f_hospital_3: 29.4, f_hospital_4: 33.4 }), OFF = 25.2;
+  const film = shots([
+    [0, (t, u, k) => held(t, between({ p: [.7, .35, 1.55], at: [9, -.1, 1.25], fov: 38 }, { p: [1.7, .3, 1.5], at: [9.5, -.1, 1.25], fov: 36 }, k), .25, 1)],
+    [6.0, (t, u, k) => held(t, { ...between({ p: [4.9, -.05, 1.16], at: [6.55, 1.1, 1.12], fov: 30 }, { p: [5.05, .0, 1.16], at: [6.55, 1.1, 1.12], fov: 28 }, k), focus: [6.5, 1.12, 1.1], f: 2.0 }, .4, 2)],
+    [9.8, (t, u, k) => held(t, { ...between({ p: [6.7, .75, 1.3], at: [9.2, -.85, .98], fov: 34 }, { p: [6.9, .7, 1.25], at: [9.2, -.85, .95], fov: 31 }, k), focus: [t < 14.4 ? 8.5 : 9.35, -.95, 1.1], f: 2.0 }, .45, 3)],
+    // the light goes across the floor
+    [16.4, (t, u, k) => held(t, { ...between({ p: [11.4, .95, .42], at: [8.6, -.75, .72], fov: 32 }, { p: [11.2, .95, .44], at: [8.7, -.75, .74], fov: 29 }, k), focus: [9.35, -.8, .8], f: 2.4 }, .2, 4)],
+    [21.4, (t, u, k) => held(t, { ...between({ p: [12.0, -.45, 1.45], at: [15, .0, 2.25], fov: 27 }, { p: [12.4, -.4, 1.5], at: [15, .0, 2.15], fov: 27 }, k), focus: [15, 0, 2.3], f: 2.4 }, .3, 5)],
+    [26.4, (t, u, k) => held(t, { ...between({ p: [10.3, .72, 1.52], at: [13.4, -.15, 1.32], fov: 30 }, { p: [10.45, .70, 1.52], at: [13.2, -.15, 1.36], fov: 27 }, k), focus: [12.7, -.1, 1.4], f: 2.0 }, .4, 6)],
+    [32.4, (t, u, k) => held(t, { ...between({ p: [13.35, .55, 1.5], at: [11.5, -.25, 1.48], fov: 27 }, { p: [13.2, .5, 1.5], at: [11.5, -.25, 1.48], fov: 22 }, k), focus: [11.55, -.2, 1.5], f: 1.8 }, .3, 7)],
+    [36.8, (t, u, k) => held(t, { ...between({ p: [12.35, -1.12, 1.45], at: [12.05, .2, 1.3], fov: 46 }, { p: [12.2, -1.12, 1.42], at: [12.0, .2, 1.22], fov: 42 }, k), focus: [12.0, -.1, 1.3], f: 2.2 }, .3, 8)],
+    [42.6, (t, u, k) => held(t, { ...between({ p: [5.6, .25, 1.05], at: [11, -.45, .62], fov: 30 }, { p: [3.4, .25, 1.35], at: [11, -.35, .85], fov: 30 }, k), focus: [10.4, -.9, .6], f: 4, dark: ease((t - 48.6) / 2.2) }, .1, 9)],
+  ], 51);
+  const at = (t) => {
+    S.state = { lamp: t < OFF ? 1 : 0, door: t < 26.9 ? 0 : t < 40 ? ease((t - 26.9) / .8) - ease((t - 31) / 1.6) : 0, sun: key(t, [[0, 0], [16.4, .25, .1], [16.5, 1, 5.0]]), radio: t < 8.3 ? 1 : 0, clock: t < 16.4 ? t : t < 21.4 ? 16.4 + (t - 16.4) * 900 : 4600 + t };
+    // Kaji: up and down; then the bench; then the doors
+    const pace = (q) => { const W = 5.4, v = 1.25, L = 2 * W / v, m = ((q % L) + L) % L; return m < L / 2 ? { x: 7.0 + m * v, d: 1, near: Math.min(m, L / 2 - m) } : { x: 7.0 + W - (m - L / 2) * v, d: -1, near: Math.min(m - L / 2, L - m) }; };
+    if (t < 9.8) { const a = pace(t + 1.2), turn = ease(clamp(.5 - a.near, 0, 1) * 1.0); S.put('kaji', 'kaji', P(a.x, .12, a.d > 0 ? turn * 90 * (((t + 1.2) % 8.64) < 4.32 ? 0 : 0) : 180), S.walkPose(a.x * a.d + 40, 1.25 * clamp(a.near / .4, .15, 1), { ...POSES.easy, hL: [.06, .20, 1.02], hR: [.12, -.08, 1.62], eR: [.1, -1, -.6], look: [0, 16, 0] }), { t }); }
+    else if (t < 16.4) { const sit = ease((t - 14.2) / 1.5), at_ = P(9.3, -.55 - .33 * sit, 90 + 35 * (1 - sit)); S.put('kaji', 'kaji', at_, mix({ ...POSES.easy, hL: [.05, .22, .92], hR: [.10, -.10, 1.60], eR: [.1, -1, -.6], look: key(t, [[0, [-14, 14, 0]], [11.9, [62, 22, 0], .7], [13.6, [10, 24, 0], .8]]) }, { ...POSES.slump, look: [0, 30, 0] }, sit), { t }); }
+    else if (t < 28.0) { const jig = t < 21.4 ? .018 * Math.abs(Math.sin(t * 16)) : 0, up = ease((t - 26.9) / 1.0); S.put('kaji', 'kaji', P(9.3 + 0, -.88 + .33 * up, 90 - 80 * up), mix({ ...POSES.slump, fR: [.42, -.14, .088 + jig, 10, 14], look: key(t, [[0, [0, 34, 0]], [18.4, [-62, 0, 0], .7], [20.2, [0, 38, 0], .8], [25.5, [-66, -6, 0], .5]]) }, { ...POSES.stand, look: [0, 0, 0] }, up), { t, calm: 2 }); }
+    else if (t < 41.6) { const q = walk(S, 'kaji', 'kaji', P(9.4, -.5, 10), P(11.55, -.22, 5), t, 28.0, 1.6, null, 'stand', { look: () => [0, 2, 0] }); if (t > 30.2) { const cr = ease((t - 39.4) / 1.4); S.put('kaji', 'kaji', q, { ...mix(POSES.stand, POSES.cradle, cr), look: key(t, [[0, [0, 6, 0]], [31.0, [2, 22, 0], .8], [32.6, [0, -2, 0], .6], [34.9, [6, 4, 0], .8], [36.4, [2, 24, 0], 1.6], [39.6, [8, 36, 0], .9]]), bend: 3 + 9 * ease((t - 35.0) / 2.2) }, { t, talk: said.talk('kaji', t), calm: .5 }); if (t > 40.3) S.give('kaji', 'chest', 'baby'); } }
+    else { S.put('kaji', 'kaji', P(10.4, -1.17, 90), { ...POSES.floor, hL: [.23, -.10, .30], hR: [.26, .13, .32], eL: [0, 1, -.8], eR: [0, -1, -.8], tL: 80, tR: 80, bend: 24, look: [8, 44 + 2 * Math.sin(t * .8), 0], side: 1.5 * Math.sin(t * .9) }, { t, calm: .8 }); S.give('kaji', 'chest', 'baby'); }
+    // the bench: the old woman, a mother and her boy, a man asleep; later only the old woman, and in the end nobody
+    if (t < 41.6) S.put('oldwoman', 'oldwoman', P(8.5, -.90, 90), { ...POSES.sit, hL: [.30, .05, .66], hR: [.30, -.05, .68], bend: 16, look: key(t, [[0, [0, 14, 0]], [2, [40, 8, 0], 1], [5, [-30, 10, 0], 1], [10.4, [-58, -10, 0], .7], [13.6, [-10, 12, 0], .9], [16.5, [0, 24, 0], .8], [25.6, [-50, 4, 0], .7], [33.8, [-50, 16, 0], .9]]) }, { t, talk: said.talk('oldwoman', t) });
+    if (t < 16.4) { S.put('mother', 'mother', P(4.6, -.90, 90), { ...POSES.sit, hL: [.24, .20, .80], look: [38, 16, 0] }, { t }); S.put('boy', 'boy', P(5.15, -.93, 90), { ...POSES.sit, hips: [0, 0, .62], fL: [.34, .10, .30 + .05 * Math.sin(t * 5), 0, 20], fR: [.34, -.10, .30 - .05 * Math.sin(t * 5), 0, 20], look: [-20 + 20 * Math.sin(t * .7), 10, 0] }, { t }); S.put('man', 'man2', P(5.95, -.88, 90), { ...POSES.sit, hp: -14, bend: 4, hL: [.12, -.10, .92], hR: [.14, .10, .94], look: [20, 34, 18] }, { t, calm: .3 }); }
+    // the man at the window turns the radio off
+    if (t < 21.4) { const reach = key(t, [[0, 0], [7.2, 1, .8], [8.9, 0, .9]]); S.put('uncle', 'uncle', P(6.0, .72, t < 9.8 ? 40 : 24), mix({ ...POSES.easy, hL: [.06, .24, .92], look: [30, 12, 0] }, { ...POSES.easy, hR: [.50, .0, 1.12], eR: [0, -.8, -.8], look: [6, 24, 0] }, reach), { t }); }
+    if (t < 9.8) walk(S, 'girl', 'girl1', P(13.5, -.2), P(-3, .5), t, -4.6, 1.2, { ...POSES.easy, hL: [.20, .10, 1.10] });
+    // out of the doors: the doctor, the nurse with a bundle
+    if (t > 26.4 && t < 42.6) {
+      const n = walk(S, 'nirmala', 'nurse', P(15.6, -.25, 180), P(12.75, -.05, 182), t, 27.3, 1.05, POSES.cradle, 'cradle', {}); const give = ease((t - 39.0) / 1.2); if (t > 30.4) { const q = P(12.75 - .34 * give, -.05 - .06 * give, 182); S.put('nirmala', 'nurse', q, { ...mix(POSES.cradle, { ...POSES.easy, hL: [.36, .10, 1.10], hR: [.36, -.10, 1.10], bend: 10 }, ease((t - 40.0) / 1.0)), look: key(t, [[0, lookTo(q, [11.55, -.2, 1.55], .93)], [31.6, [8, 32, 0], 1.0], [33.2, lookTo(q, [11.55, -.2, 1.55], .93), .5], [34.7, [16, 34, 2], .9], [39.0, [4, 30, 0], .6]]) }, { t, talk: said.talk('nirmala', t), calm: .6 }); } if (t < 40.3) S.give('nirmala', 'chest', 'baby');
+      const d = walk(S, 'doctor', 'doctor', P(15.7, .3, 180), P(13.5, .62, 190), t, 28.2, .95, null, 'easy', { look: (q) => lookTo(q, [11.5, -.2, 1.5]) }); if (t > 31.5) { const g = ease((t - 34.6) / 1.4), q = P(13.5 - 1.42 * g, .62 - .22 * g, 190 + 28 * g); S.put('doctor', 'doctor', q, { ...mix(POSES.easy, { ...POSES.easy, hL: [.50, -.02, 1.40], eL: [0, 1, -.5], tL: -40 }, ease((t - 35.6) / .9)), look: key(t, [[0, lookTo(q, [11.5, -.2, 1.5])], [34.0, [10, 20, 0], .7], [36.0, lookTo(q, [11.5, -.2, 1.5]), .7], [38.4, [-10, 28, 0], .9]]) }, { t, calm: .6 }); }
+    }
+  };
+  return { ...film, at, said };
+}

@@ -61,5 +61,5 @@ export default async function (S) {
     if (t > 46.5) { const f = P(8.3, 3.1, 192); S.put('flag', 'man2', f, { ...key(t, [[0, ['up1', { hR: [.34, -.30, 1.70] }]], [48.6, ['up1', { hR: [.10, -.30, 1.92] }], .5], [49.75, ['easy', { hR: [.42, -.20, .80], twist: 16 }], .28], [51.5, 'easy', 1]]), look: lookTo(f, [me.x, me.y, me.z + 1]) }, { t }); flagged(S, 'flag'); }
     S.put('clerk', 'uncle', P(4.2, -8.2, 80), { ...POSES.sit, look: [0, 26, 0] }, { t });
   };
-  return { ...film, at, said };
+  return { ...film, at, said, motors: [{ file: 'sabre_wrs', from: 0, to: 11, at: (t) => S.at(P(4.2 + run(t - gone))), v: (t) => Math.min(42, 5.6 * Math.max(0, t - gone)), rpm: (t) => (t < gone ? 1200 + 3800 * Math.max(0, Math.sin(t * 5)) * (t > .4 ? 1 : 0) : 0), gas: (t) => (t < gone ? .5 : 1), gain: .8 }] };
 }
