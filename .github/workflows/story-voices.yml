@@ -1,0 +1,26 @@
+# The story's voices in Nepali, spoken by Google's speech model on its free plan (Baibhav's key, the repo secret GEMINI_1; it stays inside the one step that uses it).
+# Runs only when tools/story/voice/ask.json changes. The takes are saved in this branch under tools/story/voice/takes, and taken out again once cut.py has made the game's files of them.
+name: Story voices
+on:
+  push:
+    branches: ["claude/new-story-mode-scb5ic"]
+    paths: ["tools/story/voice/ask.json"]
+permissions:
+  contents: write
+jobs:
+  say:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/story/voice }
+      - name: Speak the takes, only on the free plan
+        env: { GEMINI_1: "${{ secrets.GEMINI_1 }}" }
+        run: python3 tools/story/voice/say.py takes
+      - name: Save the takes in this branch
+        run: |
+          sudo apt-get install -y -qq flac >/dev/null; flac -8 --silent --delete-input-file takes/*.wav; mkdir -p tools/story/voice/takes; mv takes/* tools/story/voice/takes/
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/story/voice/takes; git diff --cached --quiet && exit 0
+          git commit -qm "Story voices: new takes, as they came [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 5; done

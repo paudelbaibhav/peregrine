@@ -1,17 +1,41 @@
-"""Kirti's voice, made by a machine on GitHub's own computer (.github/workflows/kirti-voice.yml), never on the player's. Words: story/kirti.js, given here as lines.json.
-Model: nepalgetonline/ngo-nepali-tts-v1 (Apache 2.0), speaker nepal_male. The takes go out as a download of the run; tools/story/voice/finish.py ages the best ones and gives them the sound of an old cassette."""
-import json, os, sys, time
-import soundfile as sf, torch
-from qwen_tts.inference.qwen3_tts_model import Qwen3TTSModel
-job = json.load(open('tools/story/voice/lines.json', encoding='utf8')); os.makedirs('takes', exist_ok=True); torch.set_num_threads(os.cpu_count())
-t0 = time.time(); model = Qwen3TTSModel.from_pretrained('nepalgetonline/ngo-nepali-tts-v1', device_map='cpu', dtype=torch.float32); print('ready', round(time.time() - t0), 's', flush=True)
-known = [str(s) for s in (model.get_supported_speakers() or [])] if hasattr(model, 'get_supported_speakers') else []; print('voices:', known, flush=True)
-for name, line in job['say'].items():
-    text, who = (line, 'nepal_male') if isinstance(line, str) else (line['text'], line['who'])      # (a line of its own words is Kirti's; the others say hello on the telephone, each with a voice)
-    for k in range(job['takes']):
-        torch.manual_seed(100 * k + 7); t = time.time()
-        try:
-            wavs, sr = model.generate_custom_voice(text=text, speaker=who, language='Auto', temperature=0.7, top_p=0.9, top_k=50, repetition_penalty=1.05, max_new_tokens=400)
-            sf.write(f'takes/{name}_{k}.wav', wavs[0], sr); print(name, k, round(len(wavs[0]) / sr, 2), 's of sound in', round(time.time() - t), 's', flush=True)
-        except Exception as e: print(name, k, 'failed:', repr(e)[:300], flush=True)
-    if time.time() - t0 > 60 * job.get('minutes', 100): print('time is up'); break
+"""Speaks the takes of ask.json with Google's speech model, and has a listening model write them down again as a check. Only inside the GitHub job (the key is the repo secret GEMINI_1), only when Google itself says that
+the key is on the free plan. Never prints the key. One take is one request: the free plan allows only a few a day, so a take is long and is cut into its lines afterwards (cut.py)."""
+import base64, json, os, re, sys, time, urllib.request, urllib.error
+KEY = os.environ["GEMINI_1"].strip(); API = "https://generativelanguage.googleapis.com/v1beta/"; OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
+clean = lambda s: re.sub(r"\d{6,}", "#", s.replace(KEY, "***"))
+def call(path, body=None, timeout=600):
+    req = urllib.request.Request(API + path, data=None if body is None else json.dumps(body).encode(), headers={"x-goog-api-key": KEY, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r: return r.status, json.load(r)
+    except urllib.error.HTTPError as e: return e.code, clean(e.read().decode("utf8", "replace"))
+    except Exception as e: return 0, clean(repr(e))
+def free_plan():      # a text far too long is always refused, costs nothing, and the refusal names the plan
+    big = {"contents": [{"role": "user", "parts": [{"text": "8315604297" * 200000}]}]}; yes = False
+    for m in ("gemini-3.8-flash", "gemini-3.1-pro-preview"):
+        code, r = call(f"models/{m}:generateContent", big, 170); t = r if isinstance(r, str) else "answered"; print("PLAN", m, code, re.findall(r'"(?:quotaId|quotaValue)": "([^"]*)"', t)); yes |= bool(re.search(r"free.?tier", t, re.I))
+        if re.search(r"paid.?tier", t, re.I) and not re.search(r"free.?tier", t, re.I): return False
+    return yes
+ASK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ask.json"), encoding="utf8"))
+find = lambda r, kind: [c for s in r.get("steps", []) if s.get("type") == "model_output" for c in s.get("content", []) if c.get("type") == kind]
+def speak(v):
+    content = [{"type": "text", "text": t["text"] + " <long pause>", "annotations": [{"type": "speech_metadata", "speaker": t["who"], "style": t["style"]}]} for t in v["turns"]]
+    return call("interactions", {"model": ASK["model"], "input": [{"type": "user_input", "content": content}], "response_format": {"type": "audio"}, "generation_config": {"speech_config": {"speakers": [{"speaker": k, "voice": n} for k, n in v["voices"].items()]}}})
+def listen(b64):
+    return call("interactions", {"model": "gemini-3.5-transcribe", "input": [{"type": "audio", "data": b64, "mime_type": "audio/wav"}], "generation_config": {"transcription_config": {"language_codes": ["ne-NP"]}}})
+if not ASK["now"]: print("nothing asked"); sys.exit(0)
+if not free_plan(): print("STOP: Google did not say free plan; nothing spoken"); sys.exit(0)
+last = 0
+for name in ASK["now"]:
+    for go in range(2):
+        time.sleep(max(0, 25 - (time.time() - last))); last = time.time(); code, r = speak(ASK["takes"][name])
+        if code == 200: break
+        print("SPEAK", name, code, " ".join(str(r).split())[:900])
+        if code not in (0, 500, 503): break
+    if code == 429: print("the day's share is used up"); break
+    if code != 200: continue
+    a = find(r, "audio")
+    if not a: print("SPEAK", name, "no sound came", clean(json.dumps(r))[:600]); continue
+    for i, p in enumerate(a): open(f"{OUT}/{name}{'' if len(a) == 1 else f'-{i + 1}'}.wav", "wb").write(base64.b64decode(p["data"]))
+    print("SPEAK", name, "ok", len(a), "part(s)", a[-1].get("mime_type"), json.dumps(r.get("usage")))
+    code, h = listen(a[-1]["data"]); t = h if isinstance(h, str) else h.get("output_text") or " ".join(c.get("text", "") for c in find(h, "text")) or clean(json.dumps(h, ensure_ascii=False))[:600]
+    open(f"{OUT}/{name}.txt", "w", encoding="utf8").write(t); print("HEARD", name, code, t[:3000])
