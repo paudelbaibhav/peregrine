@@ -35,5 +35,5 @@ export default async function (S) {
   };
   // somebody in the way: they look round, and jump aside
   function busyWalk(i, who, q, go, run, t, target) { const k = 'w' + i, o = S.person(k, who); S.put(k, who, q, run ? { ...POSES.easy, bend: 10, hL: [.16, .34, 1.25], hR: [.20, -.34, 1.28], fL: [.18 * Math.sin(t * 12), .12, .09 + .05 * Math.max(0, Math.cos(t * 12)), 0, 0], fR: [-.18 * Math.sin(t * 12), -.12, .09 + .05 * Math.max(0, -Math.cos(t * 12)), 0, 0], look: lookTo(q, target, o.size) } : { ...POSES[go > .5 ? 'hips' : 'easy'], look: go > .5 ? lookTo(q, target, o.size) : [8, 6, 0] }, { t }); }
-  return { ...film, at, said };
+  return { ...film, at, said, corner: .6 };
 }

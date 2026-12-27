@@ -8,8 +8,9 @@ setup({ query: `?adapt=off&map=off&story=off&sound=off&blur=long&car=khukuri&q=$
 await import(ROOT + '/main.js'); const g = globalThis.__g; for (let i = 0; i < 1200 && !g.model; i++) await new Promise((r) => setTimeout(r, 50));
 const gl = g.renderer.getContext(), { createStage } = await import('./stage.mjs'), S = await createStage(g), note = (...a) => console.log(((real()) / 1000).toFixed(0) + 's', ...a);
 if (globalThis.gc) { gc(); await new Promise((r) => setTimeout(r, 50)); gc(); }
+const { AO } = await import('../../ssao.js'), corners = (k = .3) => { AO.intensity = k; AO.power = k < .5 ? 1 : 1.25; };      // (the game's corner shading is made for the size of a road: close to a person it went to black; inside the car it stays stronger: a scene's `corner`)
 const LOAD = +(opt.load || (jobs.length ? 400 : 120));      // (ms of real time for every step in which the game loads a new place)
-let scene = null, now = null; const load = async (name) => { const f = `${import.meta.dirname}/scenes/${name}.mjs`, m = await import(`${f}?v=${fs.statSync(f).mtimeMs}`); return m.default(S); };
+let scene = null, now = null; const load = async (name) => { const f = `${import.meta.dirname}/scenes/${name}.mjs`, m = await import(`${f}?v=${fs.statSync(f).mtimeMs}`); const q = await m.default(S); corners(q.corner); return q; };
 globalThis.__filmcar = () => { S.begin(); scene.at(now.t, S); S.end(); }; globalThis.__film = () => { g.cams.inside = !!scene.inside; g.cams.carSeen = !scene.inside; S.look(scene.cam(now.t, S)); };
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 5)); };
 // one step of the film's time; draw: with its picture

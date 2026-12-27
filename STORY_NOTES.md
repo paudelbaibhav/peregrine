@@ -55,7 +55,15 @@ everybody who needs a driver. On Saturdays you race, as somebody called Maya. Un
     { "length": 41.5, "cues": [[1.2, 3.4, "kaji", "English words", "Nepali words"], ...] }
 
 From and to in seconds, in their order. The English is shown, the Nepali is heard. The names: `f_start`, `f_call`, `f_bridge`, `f_hospital_drive`, `f_hospital`, `f_secret`, `f_gift`, `f_arrive`, `f_end`. A film that is not there, or that the browser cannot play, is gone past: nobody is ever stuck.
-How they are filmed: `tools/film/film.mjs`.
+
+How they are made, all of it our own (`tools/film/`):
+
+1. **The people:** `people/make.py` builds them into `people/bin/` (not kept in the repository: `OUT=tools/film/people/bin python3 tools/film/people/make.py`, about ten minutes).
+2. **The scenes:** `scenes/<id>.mjs`: where everybody stands, what they do, every shot of the camera, by the second. `stage.mjs` puts them into the game's own world, `rig.mjs` moves their bones, `kit.mjs` has the small things. `lines.mjs` writes how long each spoken line is into `lines.json`.
+3. **Filming:** `film.mjs` draws the game's world in Ultra, 1920 x 1080, 24 pictures a second, without a browser. `f_hospital` is drawn by Blender (`blender/`). One picture takes about 25 s without a graphics card, so GitHub's computers do it, twenty at a time: a change of `jobs.json` starts `.github/workflows/story-films.yml` (name your branch in it).
+4. **Sound:** `sound:<id>` in `jobs.json` gives the world and the engines, `mix.py` adds the voices, the crowd and the small noises, and writes the words with their seconds.
+5. **Cutting:** `cut.py` joins the stretches, gives them their colours and the fades, and writes `story/films/`.
+6. **Looking:** `watch.mjs` opens the story in Google Chrome and lets every film run (`.github/workflows/story-watch.yml`, a change of `watch.json`).
 
 ## The voices
 
