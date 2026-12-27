@@ -1,27 +1,29 @@
-# Brings the spoken takes of an earlier run into this test branch. Speaks nothing and uses no key.
+# A small voice test (his yes, Dec 27): one phone call in Nepali, spoken by Google's speech model. Nothing in the game changes.
+# The key stays inside the one step that uses it: it is never printed, saved or put in an address.
 name: Voice test
 on:
   push:
     branches: ["claude/voice-test-call-itxqb3"]
-    paths: [".github/workflows/voice-test.yml"]
+    paths: ["tools/voice-test/call.json"]
 permissions:
   contents: write
-  actions: read
 jobs:
-  save:
+  say:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
         with:
-          name: takes
-          path: tools/voice-test/takes
-          run-id: 52091849358
-          github-token: ${{ github.token }}
-      - run: |
+          sparse-checkout: tools/voice-test
+      - name: Speak the call, only on the free plan
+        env:
+          GEMINI_1: ${{ secrets.GEMINI_1 }}
+        run: python3 tools/voice-test/say.py tools/voice-test/takes
+      - name: Save the takes in this test branch
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add tools/voice-test/takes
-          git commit -m "Voice test: the three takes, as they came"
+          git diff --cached --quiet && exit 0
+          git commit -m "Voice test: new takes, as they came"
           git push origin "HEAD:$GITHUB_REF_NAME"

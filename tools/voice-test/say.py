@@ -52,8 +52,14 @@ def find(r, kind):
 if not free_plan() and os.environ.get("ALLOW") != "yes":
     print("STOP: Google did not say free plan; nothing spoken"); sys.exit(0)
 print("FREE PLAN: go")
+# listens again to takes that are already here
+for f in VOICE.get("listen_again", []):
+    b = base64.b64encode(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "takes", f), "rb").read()).decode()
+    for go in (1, 2):
+        code, h = listen(b); print("AGAIN", f, code, h if isinstance(h, str) else h.get("output_text") or " ".join(c.get("text", "") for c in find(h, "text")))
 last = 0
 for name, v in VOICE["versions"].items():
+    if name not in VOICE["speak_now"]: continue
     for go in range(2):
         time.sleep(max(0, 21 - (time.time() - last))); last = time.time()
         code, r = speak(v)
