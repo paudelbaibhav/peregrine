@@ -7,10 +7,10 @@
 //   - Who races and who doesn't drive through each other: nobody can stand in the way of a race. Those in it touch, as always. Nothing about any car is changed, and nobody drives for anybody.
 import { layWay, ROUTE } from '../routes.js';
 import { groundAt, locate } from '../track.js';
-export const RACE = { lead: 60, gap: 7, front: 3, side: 2.6, edge: 1.7, ready: 7, say: 3, quiet: 20, wait: [60, 120, 0.5], show: 20, laps: [1, 2, 3, 5], most: 8, swap: 0.5, mark: 5, big: 300 };
+export const RACE = { lead: 60, gap: 7, front: 3, side: 2.6, edge: 1.7, ready: 7, say: 3, quiet: 20, wait: [60, 120, 0.5], show: 20, laps: [1, 2, 3, 5], most: 8, swap: 0.5, settle: 0.7, mark: 5, big: 300 };
 // lead: m of road behind the start line that belong to the way; gap: m from one car on the grid to the next, left and right of the middle in turn; front: m from the line to the first; side, edge: m to the middle, and at least to the road's edge;
 // ready: s from 'start' to GO; say: s between two words about yourself; quiet: s without news until somebody counts as out; wait: when the first is in, the others have this many s more: at least, at most, this share of the winner's time;
-// show: s the result stays up; swap: m somebody has to be past you before the places change (side by side they would flicker); mark: m between two notes of the time
+// show: s the result stays up; swap: m somebody has to be past you before the places change (side by side they would flicker), settle: s after which less will do; mark: m between two notes of the time
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const RULES = ['class', 'car', 'any'];
 
@@ -47,7 +47,7 @@ export const fits = (N, car, clsOf) => N.rule === 'any' || (N.rule === 'car' ? c
 
 // ---------- the race of this room, as one player's game knows it. F: friends.js; mine(): { car, cls, easy }; clsOf(car id); put(spot, easy): the car onto the grid, in this way of driving; back(): the race is over for you: your own way of driving again
 export function createRace({ F, track, runs, cars, car, mine, clsOf, put = () => {}, back = () => {}, say = () => {}, changed = () => {}, rnd = Math.random }) {
-  const pid = 1 + Math.floor(rnd() * 999999998), ids = runs.map((r) => r.id); let N = null, meIn = false, was = null, saidAt = -Infinity, order = [], shown = 0, hid = false, early = [];      // (early: said before this computer knows the room's clock)
+  const pid = 1 + Math.floor(rnd() * 999999998), ids = runs.map((r) => r.id); let N = null, meIn = false, was = null, saidAt = -Infinity, order = [], shown = 0, hid = false, early = [], close = new Map();      // (early: said before this computer knows the room's clock)
   // N: { id, p (who asked), owner (their place in the room), run, laps, rule, car, cls, easy, at (s, the room's clock) or null, grid, phase: 'ask' | 'grid' | 'run' | 'over', W (the way), R: Map p -> racer }
   // a racer: { p, n (place in the room), name, s: 'in' | 'run' | 'done' | 'out', time, m, v, t (what m and v are of), marks: [m, t, ...], heard }
   const tell = (o) => F.tell(JSON.stringify({ r: o })), now = () => F.link.now(), racer = (p) => { let q = N.R.get(p); if (!q) { q = { p, n: -1, name: '', s: 'in', time: null, m: NaN, v: 0, t: 0, marks: [], heard: F.link.now() }; N.R.set(p, q); } return q; };
@@ -56,7 +56,7 @@ export function createRace({ F, track, runs, cars, car, mine, clsOf, put = () =>
   const mark = (q, m, t) => { const M = q.marks; if (!M.length || m > M.at(-2) + RACE.mark) M.push(m, t); };
   // when was somebody at m? s on the room's clock, or null
   const whenAt = (q, m) => { const M = q.marks; if (!M.length || m < M[0]) return null; if (m >= M.at(-2)) { const by = q.m - M.at(-2); return by > 0.01 ? M.at(-1) + (Math.min(m, q.m) - M.at(-2)) / by * (q.t - M.at(-1)) : M.at(-1); } let a = 0, b = M.length / 2 - 1; while (b - a > 1) { const c = (a + b) >> 1; if (M[2 * c] <= m) a = c; else b = c; } const f = (m - M[2 * a]) / (M[2 * b] - M[2 * a] || 1); return M[2 * a + 1] + f * (M[2 * b + 1] - M[2 * a + 1]); };
-  function begin(r, n) { N = { id: r.id, p: r.p, owner: n, run: runs.find((x) => x.id === r.run), laps: r.run === 'lap' ? r.laps : 1, rule: r.rule, car: r.car, cls: r.cls, easy: r.easy, at: null, grid: null, phase: 'ask', W: null, R: new Map(), first: null }; meIn = false; was = null; order = []; hid = false; }
+  function begin(r, n) { N = { id: r.id, p: r.p, owner: n, run: runs.find((x) => x.id === r.run), laps: r.run === 'lap' ? r.laps : 1, rule: r.rule, car: r.car, cls: r.cls, easy: r.easy, at: null, grid: null, phase: 'ask', W: null, R: new Map(), first: null }; meIn = false; was = null; order = []; hid = false; close.clear(); }
   function drop(words = '') { if (!N) return; const had = meIn && N.phase !== 'ask' && N.phase !== 'over'; N = null; meIn = false; if (words) say(words); if (had) back(); changed(); }
   function line(r) {      // the start is said: everybody in it onto their place
     N.at = r.at; N.grid = r.grid; N.phase = 'grid'; for (const p of r.grid) { const q = racer(p); if (q.s === 'in') q.s = 'run'; } for (const q of [...N.R.values()]) if (!r.grid.includes(q.p)) N.R.delete(q.p); N.W = courseOf(track, N.run, N.laps);
@@ -64,6 +64,8 @@ export function createRace({ F, track, runs, cars, car, mine, clsOf, put = () =>
     const k = r.grid.indexOf(pid); if (meIn && k >= 0 && F.link.now() < r.at + 5) { was = mine(); put(S[k], N.easy); N.W.hint = Math.max(0, N.W.points.findIndex((p) => p.s - N.W.lead >= S[k].m)); N.W.u = S[k].m + N.W.lead; N.W.off = 0; racer(pid).m = S[k].m; saidAt = -Infinity; } else if (meIn) { meIn = false; say('The race started without you'); } if (N.phase === 'grid' && F.link.now() > r.at) N.phase = 'run'; changed();
   }
   function over() { if (!N || N.phase === 'over') return; const in_ = meIn; N.phase = 'over'; shown = RACE.show; if (in_) back(); changed(); }
+  // is a, who is listed behind b, past b? By more than `swap` m at once, by less after a moment: so side by side the places don't flicker, and still every screen comes to the same ones
+  function past(a, b, t) { const k = `${a.q.p}.${b.q.p}`, by = a.m - b.m; if (by > RACE.swap) return true; if (by < 0.05) { close.delete(k); return false; } if (!close.has(k)) close.set(k, t); return t - close.get(k) > RACE.settle; }
   const active = (q) => q && q.s === 'run' && N.phase !== 'ask' && N.phase !== 'over', R = {
     pid, get now() { return N; }, get phase() { return N ? N.phase : ''; }, get in() { return meIn; }, get mine() { return !!N && N.p === pid; }, get way() { return N && N.W && meIn && N.phase !== 'over' && N.R.get(pid).s === 'run' ? N.W : null; },
     // the car must not move yet
@@ -118,7 +120,7 @@ export function createRace({ F, track, runs, cars, car, mine, clsOf, put = () =>
     list() {
       if (!N) return []; if (N.phase === 'ask') return [...N.R.values()].filter((q) => q.s === 'in').map((q) => ({ p: q.p, n: q.n, name: nameOf(q), you: q.p === pid, s: q.s }));
       const own = N.R.get(pid), t = meIn && own.s === 'run' && now() - own.t < 0.5 ? own.t : now(), on = (q) => (q.p === pid || q.s !== 'run' ? q.m : q.m + q.v * clamp(t - q.t, 0, 1)), A = [...N.R.values()].map((q) => ({ q, m: on(q) })), rank = (a) => (a.q.s === 'done' ? 0 : a.q.s === 'out' ? 2 : 1);
-      A.sort((a, b) => order.indexOf(a.q.p) - order.indexOf(b.q.p)); const less = (a, b) => (rank(a) !== rank(b) ? rank(a) < rank(b) : rank(a) === 0 ? a.q.time < b.q.time : a.m > b.m + RACE.swap); for (let k = 0; k < A.length; k++) for (let i = A.length - 1; i > 0; i--) if (less(A[i], A[i - 1])) [A[i], A[i - 1]] = [A[i - 1], A[i]];
+      A.sort((a, b) => order.indexOf(a.q.p) - order.indexOf(b.q.p)); const less = (a, b) => (rank(a) !== rank(b) ? rank(a) < rank(b) : rank(a) === 0 ? a.q.time < b.q.time : past(a, b, t)); for (let k = 0; k < A.length; k++) for (let i = A.length - 1; i > 0; i--) if (less(A[i], A[i - 1])) [A[i], A[i - 1]] = [A[i - 1], A[i]];
       order = A.map((a) => a.q.p); const me = A.find((a) => a.q.p === pid); return A.map(({ q, m }) => { let gap = null; if (me && q !== me.q && q.s !== 'out') { if (q.s === 'done' && me.q.s === 'done') gap = q.time - me.q.time; else if (q.s === 'run' && me.q.s === 'run') { const at = m > me.m ? whenAt(q, me.m) : whenAt(me.q, m); if (at != null) gap = m > me.m ? at - t : t - at; } } return { p: q.p, n: q.n, name: nameOf(q), you: q.p === pid, s: q.s, time: q.time, m, gap, lap: N.W ? clamp(Math.floor(m / N.W.lap) + 1, 1, N.laps) : 1 }; });
     },
     // s until the race is closed, once somebody is in; null before
