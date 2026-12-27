@@ -49,16 +49,20 @@ export function mapHtml(rows, at, { where = '', foot = '', tab = '', tabs = TABS
 ${others.length ? rowsHtml(others.map(([x]) => x), others.findIndex(([, i]) => i === at)).replace(/data-i="(\d+)"/g, (_, i) => `data-i="${others[+i][1]}"`) : ''}${foot}</div>`;
 }
 
+// The map is drawn by the processor, not by the graphics card (Dec 27, "when I open the map, it's taking a lot of time"): for a first picture on the card the browser has to build some twenty small programs of its own
+// (shapes, shadows, words, the land), and M waited for them. The processor draws the whole map in a hundredth of a second, and the card stays with the 3D world. tools/measure/win/map.mjs measures it
+const PLAIN = { willReadFrequently: true, alpha: false };
 // ---------- the picture. points: the road; names: [[words, metres round the lap (or [road, share of its length]), metres to the left of the road, what it is worth: 1 always there, 2, 3 (ui/mapnames.js)]]; land: the address of map.webp and map.json without its ending, or null
 export function createBigMap({ points, start = 0, places = [], names = [], land = null, net = null }) {
-  const canvas = document.createElement('canvas'); canvas.id = 'bigmap'; canvas.style.display = 'none'; document.body.appendChild(canvas); const ctx = canvas.getContext('2d');
+  const canvas = document.createElement('canvas'); canvas.id = 'bigmap'; canvas.style.display = 'none'; document.body.appendChild(canvas); const ctx = canvas.getContext('2d', PLAIN);
   let ways = []; const box = boxOf(net ? [...points, ...net.roads.flatMap((R) => R.points)] : points), others = netPaths(net, 3), n = points.length, road = new Path2D(); for (let i = 0; i < n; i += 3) (i ? road.lineTo(points[i].x, points[i].y) : road.moveTo(points[i].x, points[i].y)); road.closePath();
   const wayOf = (p) => { if (!p.line) return null; const w = new Path2D(); p.line.forEach((q, i) => (i ? w.lineTo(q.x, q.y) : w.moveTo(q.x, q.y))); return w; }; ways = places.map(wayOf);
   const wide = points.reduce((t, p) => t + p.width, 0) / n, roadsOf = net ? net.roads : [], spot = (s) => { if (!Array.isArray(s)) return points[Math.round(s) % n]; const R = roadsOf.find((r) => r.name === s[0]); return R && R.points[Math.round((R.points.length - 1) * s[1])]; };
-  const thinned = (P) => P.filter((_, i) => i % 3 === 0 || i === P.length - 1), streets = roadsOf.map((R) => ({ text: R.name, kind: R.kind, length: R.length, wide: R.K.half * 2, points: thinned(R.points) })), all = [{ P: thinned(points) }, ...streets.map((r) => ({ P: r.points, r }))];
-  const words = createNames({ places: [...names.flatMap(([text, s, left, rank]) => { const p = spot(s); return p ? [{ text, x: p.x - Math.sin(p.heading) * left, y: p.y + Math.cos(p.heading) * left, rank }] : []; }), ...(net && net.names ? net.names.filter((l) => !roadsOf.some((R) => R.name === l.text)).map((l) => ({ ...l, rank: l.river ? 1 : 3, water: !!l.river })) : [])], roads: streets });
+  const thinned = (P) => P.filter((_, i) => i % 3 === 0 || i === P.length - 1), streets = roadsOf.map((R) => ({ text: R.title || R.name, kind: R.kind, length: R.length, wide: R.K.half * 2, points: thinned(R.points) })), all = [{ P: thinned(points) }, ...streets.map((r) => ({ P: r.points, r }))];
+  const words = createNames({ places: [...names.flatMap(([text, s, left, rank]) => { const p = spot(s); return p ? [{ text, x: p.x - Math.sin(p.heading) * left, y: p.y + Math.cos(p.heading) * left, rank }] : []; }), ...(net && net.names ? net.names.filter((l) => !roadsOf.some((R) => (R.title || R.name) === l.text)).map((l) => ({ ...l, rank: l.river ? 1 : 3, water: !!l.river })) : [])], roads: streets });
   let W = 0, H = 0, dpr = 1, on = false, moved = true, view = null, want = null, dim = false, least = 1, coming = false, car = { x: 0, y: 0, yaw: 0 }, pick = 0, picture = null, meta = null, people = [], peopleAt = '';
-  async function fetchLand() { if (!land || picture || meta) return; meta = {}; try { meta = await (await fetch(land + '.json')).json(); const im = new Image(); im.onload = () => { picture = im; moved = true; }; im.src = land + '.webp'; } catch (e) { console.warn('no picture of the land', e); } }
+  // (unpacked beside the page, not in the picture that first shows it)
+  async function fetchLand() { if (!land || picture || meta) return; meta = {}; try { const [m, b] = await Promise.all([fetch(land + '.json').then((r) => r.json()), fetch(land + '.webp').then((r) => r.blob())]); picture = await createImageBitmap(b); meta = m; moved = true; } catch (e) { console.warn('no picture of the land', e); } }
   function size() { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); const f = fitView(box, W, H); least = f.k; moved = true; return f; }
   const at = (x, y) => toScreen(view, W, H, x, y);
   // where the words beside the picked pin stand
@@ -108,6 +112,8 @@ export function createBigMap({ points, start = 0, places = [], names = [], land 
   }
   const M = {
     canvas, get places() { return places; }, get on() { return on; }, get view() { return view; }, names: words, get drawn() { return M.count; }, count: 0,
+    // before it is asked for: the land and the logos are on their way while you drive, so that M shows all of it at once
+    warm() { fetchLand(); logos.warm(); },
     // c: the car { x, y, yaw }
     open(c) { on = true; car = { x: c.x, y: c.y, yaw: c.yaw }; canvas.style.display = 'block'; words.fresh(); view = want = size(); fetchLand(); },
     close() { if (!on) return; on = false; people = []; peopleAt = ''; canvas.style.display = 'none'; canvas.width = canvas.height = 1; },      // (and its memory goes back)

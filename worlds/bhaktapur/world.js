@@ -6,7 +6,7 @@ import { EDGE_PLAN } from '../../edges/plan.js';
 import { NET_ROADS, RIVERS, WILD, CLIFFS, FALLS, DRY } from './roads.js';
 
 export default {
-  name: 'Bhaktapur', place: { name: 'Bhaktapur, Nepal', lat: 27.672, lon: 85.428, tz: 5.75 },
+  name: 'Bhaktarpur', place: { name: 'Bhaktarpur', lat: 27.672, lon: 85.428, tz: 5.75 },
   // the time the world is lit at (chosen by a sweep of times, LIGHT_NOTES.md): 2:15 PM, the sun 31 degrees up in the south-west
   time: { year: 2026, month: 11, day: 20, hour: 14.25 },
   base: 1300,                                      // m above the sea that is 0 in the scene (the city's height)
@@ -27,18 +27,23 @@ export default {
     baluwa: [178, 164, 150], jharana: [206, 187, 166], jhulunge: [240, 219, 198],
     galli: [178, 158, 141], nayasahar: [168, 149, 133] },
 
+  // What the player reads (Dec 27: "Karnali, Rajmarg, those are like real names, so we cannot use it. We are referencing it and not directly using it"): every place has a made-up name that only sounds like
+  // the valley. A road's own name (roads.js) is what the files find it by and stays; here is what is shown for it. The ids of the tracks stay too, or best times would be lost. The whole table: docs/PLACE_NAMES.md
+  called: { Rajmarg: 'Rajbato', Karnali: 'Karnavi', 'Karnali road': 'Karnavi road', 'Karnali bridge': 'Karnavi bridge', 'Nagbeli road': 'Nagveli road', 'Chiya road': 'Chiyali road', 'Chiya lane': 'Chiyali lane', 'Jharana road': 'Jharani road',
+    'Jhulunge road': 'Jhulunti road', 'Baluwa road': 'Baluri road', 'Baluwa north': 'Baluri north', 'Baluwa cut': 'Baluri cut', 'Naya Sahar marg': 'Nayasari marg', 'Tudal road': 'Tulari road', 'Tudal road south': 'Tulari road south' },
+
   // the tracks of the wide land (routes.js): from [road, m along it], over which roads, to [road, m]. 'today' is the lap. sign: what its gate says; their medal times stand above, by id
   routes: [
-    { id: 'nagbeli', title: 'Nagbeli', sign: '\u0928\u093e\u0917\u092c\u0947\u0932\u0940', about: 'Twelve hairpins up one hill, over the top, and down to the highway.', from: ['today', 3400], via: ['Nagbeli road'], to: ['Rajmarg', 5000], gate: ['Nagbeli road', 46] },
-    { id: 'chiyabari', title: 'Chiya Bari', sign: '\u091a\u093f\u092f\u093e \u092c\u093e\u0930\u0940', about: 'Through the tea gardens, past the hill with the flag, and along the ridge over the tunnel.', from: ['Chiya road', 40], via: ['Danda road'], to: ['Nagbeli road', 3780], gate: ['Chiya road', 70] },
-    { id: 'surung', title: 'Surung', sign: '\u0938\u0941\u0930\u0941\u0919', about: 'Out of the old city, down the highway through the long tunnel, then up to the summit.', from: ['today', 4150], via: ['Purano Sahar road', 'Rajmarg', 'Summit road'], to: ['today', 3150], gate: ['Purano Sahar road', 60] },
-    { id: 'karnali', title: 'Karnali Pul', sign: '\u0915\u0930\u094d\u0923\u093e\u0932\u0940 \u092a\u0941\u0932', about: 'One fast lap of the river: over the tall Karnali bridge, along the far bank, and back through the steel one.', from: ['Rajmarg', 330], via: ['Karnali bridge'], to: ['Rajmarg', 352], gate: ['Rajmarg', 262] },
+    { id: 'nagbeli', title: 'Nagveli', sign: '\u0928\u093e\u0917\u0935\u0947\u0932\u0940', about: 'Twelve hairpins up one hill, over the top, and down to the highway.', from: ['today', 3400], via: ['Nagbeli road'], to: ['Rajmarg', 5000], gate: ['Nagbeli road', 46] },
+    { id: 'chiyabari', title: 'Chiyali Bari', sign: '\u091a\u093f\u092f\u093e\u0932\u0940 \u092c\u093e\u0930\u0940', about: 'Through the tea gardens, past the hill with the flag, and along the ridge over the tunnel.', from: ['Chiya road', 40], via: ['Danda road'], to: ['Nagbeli road', 3780], gate: ['Chiya road', 70] },
+    { id: 'surung', title: 'Suranti', sign: '\u0938\u0941\u0930\u0928\u094d\u0924\u0940', about: 'Out of the old city, down the highway through the long tunnel, then up to the summit.', from: ['today', 4150], via: ['Purano Sahar road', 'Rajmarg', 'Summit road'], to: ['today', 3150], gate: ['Purano Sahar road', 60] },
+    { id: 'karnali', title: 'Karnavi Pul', sign: '\u0915\u0930\u094d\u0923\u0935\u0940 \u092a\u0941\u0932', about: 'One fast lap of the river: over the tall Karnavi bridge, along the far bank, and back through the steel one.', from: ['Rajmarg', 330], via: ['Karnali bridge'], to: ['Rajmarg', 352], gate: ['Rajmarg', 262] },
     { id: 'safari', title: 'Jungle Safari', sign: '\u091c\u0919\u094d\u0917\u0932 \u0938\u092b\u093e\u0930\u0940', about: 'Earth and sand: through the sal forest, past the watch tower in the high grass, and along the river.', from: ['South bank west', 900], via: ['Jungle west', 'Jungle road', 'Jungle cut 2', 'Karnali bridge', ['Bagar road', 1020]], to: ['Karnali bridge', 2385], gate: ['Jungle west', 900] },
-    { id: 'baluwa', title: 'Baluwa Kholsa', sign: '\u092c\u093e\u0932\u0941\u0935\u093e \u0916\u094b\u0932\u094d\u0938\u093e', about: 'Down from the summit and out over the wide grey river bed, close under the cliff with the old caves.', from: ['Summit road', 30], via: ['Rajmarg', 'Baluwa road', 'Baluwa north', 'Baluwa road'], to: ['Rajmarg', 3200], gate: ['Baluwa road', 70] },
-    { id: 'jharana', title: 'Jharana', sign: '\u091d\u0930\u0928\u093e', about: 'Up from the river along the edge of the gorge, behind the falling water, and into the dry north to the village of mud houses.', from: ['Jharana road', 3150], via: ['Rajmarg'], to: ['Baluwa road', 1540], gate: ['Jharana road', 3096] },
-    { id: 'jhulunge', title: 'Jhulunge Pul', sign: '\u091d\u0941\u0932\u0941\u0919\u094d\u0917\u0947 \u092a\u0941\u0932', about: 'Out from the old city, over the hanging bridge, then down the gorge and back under it.', from: ['Nadi road', 240], via: ['Rajmarg', 'Jhulunge road', 'Jharana road', 'Khola road'], to: ['Jharana road', 3130], gate: ['Jhulunge road', 70] },
+    { id: 'baluwa', title: 'Baluri Kholsa', sign: '\u092c\u093e\u0932\u0941\u0930\u0940 \u0916\u094b\u0932\u094d\u0938\u093e', about: 'Down from the summit and out over the wide grey river bed, close under the cliff with the old caves.', from: ['Summit road', 30], via: ['Rajmarg', 'Baluwa road', 'Baluwa north', 'Baluwa road'], to: ['Rajmarg', 3200], gate: ['Baluwa road', 70] },
+    { id: 'jharana', title: 'Jharani', sign: '\u091d\u0930\u0928\u0940', about: 'Up from the river along the edge of the gorge, behind the falling water, and into the dry north to the village of mud houses.', from: ['Jharana road', 3150], via: ['Rajmarg'], to: ['Baluwa road', 1540], gate: ['Jharana road', 3096] },
+    { id: 'jhulunge', title: 'Jhulunti Pul', sign: '\u091d\u0941\u0932\u0941\u0928\u094d\u0924\u0940 \u092a\u0941\u0932', about: 'Out from the old city, over the hanging bridge, then down the gorge and back under it.', from: ['Nadi road', 240], via: ['Rajmarg', 'Jhulunge road', 'Jharana road', 'Khola road'], to: ['Jharana road', 3130], gate: ['Jhulunge road', 70] },
     { id: 'galli', title: 'Galli', sign: '\u0917\u0932\u094d\u0932\u0940', about: 'Through every brick alley of the old city, round the house where one alley splits in two, to the far side.', from: ['today', 6], via: ['Galli 4', 'Galli 9', 'Galli 3', 'Galli 6', 'Galli 1', 'Galli 3', 'Galli 4', ['Galli 8', 80], 'Galli 4', 'Galli 5', 'Galli 7', 'Galli 1', ['Galli 2', 0], 'Galli 1'], to: ['today', 320], gate: ['Galli 4', 16] },
-    { id: 'nayasahar', title: 'Naya Sahar', sign: '\u0928\u092f\u093e\u0901 \u0938\u0939\u0930', about: 'A lap of the new city on wide asphalt: over the flyover, round by the bazaar, and back under it.', from: ['Naya Sahar marg', 40], via: ['Tudal road', 'Bazar marg', 'Mandir road', 'Purano Sahar road', 'Pashchim road north'], to: ['Naya Sahar marg', 520], gate: ['Naya Sahar marg', 60] },
+    { id: 'nayasahar', title: 'Nayasari', sign: '\u0928\u092f\u093e\u0938\u0930\u0940', about: 'A lap of the new city on wide asphalt: over the flyover, round by the bazaar, and back under it.', from: ['Naya Sahar marg', 40], via: ['Tudal road', 'Bazar marg', 'Mandir road', 'Purano Sahar road', 'Pashchim road north'], to: ['Naya Sahar marg', 520], gate: ['Naya Sahar marg', 60] },
   ],
 
   // ---------------------------------------------------------------- the lap (track.js)
@@ -152,7 +157,7 @@ export default {
   roads: NET_ROADS, rivers: RIVERS, wild: WILD, cliffs: CLIFFS, falls: FALLS, dry: DRY,
 
   // the names on the big map: [words, metres round the lap (or [a road past the lap, the share of its length]), metres to the left of the road there (- : to the right), 1 always there, 2 and 3 as one zooms in]
-  names: [['Your house', 2683, -104, 1], ['Old city', 4060, 118, 1], ['Naya Sahar', ['Naya Sahar marg', 0.5], -70, 1], ['Jungle', 960, 165, 1], ['Summit', 2830, 66, 2], ['River crossing', 1300, -128, 2], ['Switchbacks', 2230, -78, 2], ['Market', 690, -92, 3], ['The Drop', 3110, 120, 3]],
+  names: [['Your house', 2683, -104, 1], ['Old city', 4060, 118, 1], ['Nayasari', ['Naya Sahar marg', 0.5], -70, 1], ['Jungle', 960, 165, 1], ['Summit', 2830, 66, 2], ['River crossing', 1300, -128, 2], ['Switchbacks', 2230, -78, 2], ['Market', 690, -92, 3], ['The Drop', 3110, 120, 3]],
 
   // names for the benchmark lap's places (the last one that starts at or before the car)
   spots: [[0, 'city'], [601, 'gate and market'], [850, 'jungle'], [1130, 'river crossing'], [1450, 'climb'], [2364, 'summit'],

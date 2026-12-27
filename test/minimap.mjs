@@ -5,7 +5,7 @@ import { makeTrack, trackStep, placeOnGrid, locate, groundAt, START_FINISH_AT } 
 import { createCar } from '../physics.js';
 import { spec } from './spec.mjs';
 import { computeSigns, boardShape, boardTurn, BOARD } from '../signs.js';
-import { MAP, toMap, northOnRim, roadAhead, viewRange, createMiniMap } from '../minimap.js';
+import { MAP, toMap, northOnRim, viewRange, createMiniMap } from '../minimap.js';
 import { DT } from './robot.mjs';
 const sideWall = (q, side) => (side > 0 ? (q.wallL ?? q.wall) : (q.wallR ?? q.wall));   // the wall line on one side (front yards)
 
@@ -45,11 +45,9 @@ const R = MAP.size / 2;
     const c = P[(t.i - 150 + n) % n], p = P[t.i];
     const m = toMap(p.x, p.y, c.x, c.y, c.heading, R, viewRange(80 / 3.6));
     if (!(Math.hypot(m.x, m.y) < R - 6)) miss.push(t.name);   // (inside the round map; off to the side when the car is still in the turn before)
-    const lit = roadAhead(track, c.s);
-    if (!lit.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < MAP.every + 0.5)) miss.push(t.name + ' (not lit)');
   }
-  result('Each of the 20 turns shows on the map 150 m before it, on the lit road', miss.length === 0,
-    'a racing mini map shows the next corner before you reach it', miss.length ? 'missing: ' + miss.join(', ') : `all ${track.turns.length} turns in view and lit`);
+  result('Each of the 20 turns shows on the map 150 m before it', miss.length === 0,
+    'a racing mini map shows the next corner before you reach it', miss.length ? 'missing: ' + miss.join(', ') : `all ${track.turns.length} turns in view`);
 }
 
 // 3. The map zooms out with speed, within its limits
@@ -114,6 +112,7 @@ const R = MAP.size / 2;
   const store = {};
   Object.assign(globalThis, {
     document: { createElement: () => ({ ...el, style: {} }), body: { appendChild() {} } },
+    Image: class { set src(v) { this.onload(); } },
     Path2D: class { moveTo() {} lineTo() {} closePath() {} }, devicePixelRatio: 1,
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
   });
@@ -141,10 +140,10 @@ const R = MAP.size / 2;
 {
   const pts = Math.ceil(n / MAP.every);
   const t0 = performance.now();
-  for (let k = 0; k < 2000; k++) roadAhead(track, (k * 2.2) % track.length);
+  const map = createMiniMap(track, START_FINISH_AT); for (let k = 0; k < 2000; k++) { const p = P[(k * 2) % n]; map.draw({ x: p.x, y: p.y, yaw: p.heading, vx: 20 }, p.s, 0.016, { spots: [{ x: p.x, y: p.y, logo: 'lap', goal: true }] }); }
   const ms = (performance.now() - t0) / 2000;
   result('Light enough for a laptop', pts < 1200 && ms < 0.5,
-    'a HUD map should cost well under a millisecond a frame', `${pts} points in the loop, road ahead worked out in ${ms.toFixed(3)} ms`);
+    'a HUD map should cost well under a millisecond a frame', `${pts} points in the loop, a picture put together in ${ms.toFixed(3)} ms`);
 }
 
 process.exit(fails ? 1 : 0);

@@ -319,7 +319,7 @@ export function makeTrack(opts = {}) {
   for (let i = 0; i < n; i++) if (P[i].turn && P[(i - 1 + n) % n].turn !== P[i].turn) turns.push({ name: P[i].turn, s: P[i].s, i });
   const track = { points: P, length, segs, turns, edgePlan, startIndex: START_FINISH_AT - 20, profile: makeProfile(length), river: M ? { s: M.s, i: P.indexOf(M), level: riverLevel, deckLow } : null };
   track.home = WORLD.home && !opts.noHome ? makeHome(track, WORLD.home) : null;      // the first house, its drive and yard (homestead.js)
-  track.wild = WORLD.wild || null; track.net = WORLD.roads && !opts.noNet ? makeNet(track, WORLD.roads) : null; if (track.net) track.net.gates = (WORLD.routes || []).filter((r) => r.gate).map((r) => ({ road: r.gate[0], m: r.gate[1], sign: r.sign, title: r.title }));        // every other road of the land (net.js)
+  track.wild = WORLD.wild || null; track.net = WORLD.roads && !opts.noNet ? makeNet(track, WORLD.roads, WORLD.called) : null; if (track.net) track.net.gates = (WORLD.routes || []).filter((r) => r.gate).map((r) => ({ road: r.gate[0], m: r.gate[1], sign: r.sign, title: r.title }));        // every other road of the land (net.js)
   return track;
 }
 

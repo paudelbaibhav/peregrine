@@ -20,11 +20,14 @@ and then he was not there. The five chapters find out why. In the last race his 
 ## The rules
 
 - Two to four things are open at a time. Any three jobs and one page bring on a chapter's big drive. In the story nobody is ever too late and class and car do not matter; medals and money are as everywhere.
-- What was done stays open for good. **Settings, Gameplay, Story: Off** opens every job at once, as before the story, and keeps your place in it.
+- **While the story runs it is alone** (Dec 27, "the story mode should be completely story mode ... should not be able to accept another mission"): only the jobs it asks for have a gold box, a logo on the mini map and a row on the map; the tabs of the classes are gone, and a job that is done is not there again. Time laps and Tracks stay on the map: they are no missions, and his pages are driven there. **Settings, Gameplay, Story: Off** opens every job at once, as before the story, and keeps your place in it; so does the end of the story.
 - Whoever starts new is in the story at once, in the Khukuri. Whoever has played before is asked once. The story has a save of its own (`peregrine.story`); cars, money and best times are not touched.
 - The phone rings while you drive. Stand still, or press Enter, and you hear it. Esc puts it into the book (B).
 - Bikram gives the Bowie at the end of chapter 2. Tara lends the Talwar in chapter 4, and it is yours after the last race. Who has the car already gets its price.
 - In a room with friends the story rests.
+
+- The places have made-up names since Dec 27 ([docs/PLACE_NAMES.md](docs/PLACE_NAMES.md)); four of Kirti's recordings still say the old ones.
+- The story itself, its cutscenes and all voices are to be made anew with the player (Dec 27): spend nothing on the present words.
 
 ## Where things are
 

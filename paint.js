@@ -10,7 +10,7 @@ export const COLOURS = [
   { id: 'charcoal', title: 'Charcoal', hex: '#3a3e44', metal: 0.6, rough: 0.26 }, { id: 'night', title: 'Night black', hex: '#0a0b0d', metal: 0.1, rough: 0.2 },
   { id: 'gurans', title: 'Gurans red', hex: '#8c030d', metal: 0.3, rough: 0.22 }, { id: 'wine', title: 'Wine red', hex: '#560a18', metal: 0.5, rough: 0.22 }, { id: 'lotus', title: 'Lotus pink', hex: '#bd2f66', metal: 0.1, rough: 0.24 },
   { id: 'plum', title: 'Plum', hex: '#4a1870', metal: 0.5, rough: 0.22 }, { id: 'midnight', title: 'Midnight', hex: '#0d1c4c', metal: 0.5, rough: 0.22 },
-  { id: 'phewa', title: 'Phewa blue', hex: '#0850b0', metal: 0.4, rough: 0.22 }, { id: 'air', title: 'Mountain sky', hex: '#66a6d0', metal: 0, rough: 0.24 }, { id: 'tilicho', title: 'Tilicho turquoise', hex: '#088f94', metal: 0.3, rough: 0.24 },
+  { id: 'phewa', title: 'Lake blue', hex: '#0850b0', metal: 0.4, rough: 0.22 }, { id: 'air', title: 'Mountain sky', hex: '#66a6d0', metal: 0, rough: 0.24 }, { id: 'tilicho', title: 'Glacier turquoise', hex: '#088f94', metal: 0.3, rough: 0.24 },
   { id: 'danphe', title: 'Danphe green', hex: '#03614e', metal: 0.5, rough: 0.22 }, { id: 'tea', title: 'Tea garden', hex: '#1d4526', metal: 0.4, rough: 0.22 }, { id: 'rice', title: 'Young rice', hex: '#5f9e08', metal: 0.25, rough: 0.22 },
   { id: 'mustard', title: 'Mustard field', hex: '#d99a00', metal: 0, rough: 0.24 }, { id: 'marigold', title: 'Marigold', hex: '#bd4700', metal: 0.25, rough: 0.24 }, { id: 'bronze', title: 'Bronze', hex: '#8f6440', metal: 0.7, rough: 0.26 }, { id: 'sand', title: 'Sand', hex: '#ab9566', metal: 0, rough: 0.26 }];
 

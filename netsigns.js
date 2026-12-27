@@ -4,12 +4,12 @@
 import { TUNNEL, SHOULDER } from './net.js';
 import { BASE } from './trackmesh.js';
 export const BOARD = { w: 3.4, h: 1.7, foot: 2.1, cols: 5, px: [320, 160] };
-const NAMES = { Rajmarg: ['राजमार्ग', 'Rajmarg'], 'Purano Sahar road': ['पुरानो सहर', 'Purano Sahar'], 'Karnali road': ['पुरानो सहर', 'Purano Sahar'], 'Purba road': ['नदी घाट', 'Nadi Ghat'], 'Nadi road': ['सहर बजार', 'Sahar Bazar'], 'Summit road': ['शिखर', 'Shikhar'],
-  'Nagbeli road': ['नागबेली', 'Nagbeli'], 'Chiya road': ['चिया बारी', 'Chiya Bari'], 'Chiya lane': ['झण्डा डाँडा', 'Jhanda Danda'], 'Danda road': ['डाँडा गाउँ', 'Danda Gaun'],
-  'Karnali bridge': ['कर्णाली पुल', 'Karnali Pul'], 'South bank west': ['पारि गाउँ', 'Pari Gaun'], 'Jungle road': ['जङ्गल', 'Jungle'], 'Jungle west': ['पश्चिम जङ्गल', 'Jungle West'], 'Jungle cut 1': ['मयूर बाटो', 'Mayur Bato'], 'Jungle cut 2': ['हरिण बाटो', 'Harin Bato'],
+const NAMES = { Rajmarg: ['राजबाटो', 'Rajbato'], 'Purano Sahar road': ['पुरानो सहर', 'Purano Sahar'], 'Karnali road': ['पुरानो सहर', 'Purano Sahar'], 'Purba road': ['नदी घाट', 'Nadi Ghat'], 'Nadi road': ['सहर बजार', 'Sahar Bazar'], 'Summit road': ['शिखर', 'Shikhar'],
+  'Nagbeli road': ['नागवेली', 'Nagveli'], 'Chiya road': ['चियाली बारी', 'Chiyali Bari'], 'Chiya lane': ['झण्डा डाँडा', 'Jhanda Danda'], 'Danda road': ['डाँडा गाउँ', 'Danda Gaun'],
+  'Karnali bridge': ['कर्णवी पुल', 'Karnavi Pul'], 'South bank west': ['पारि गाउँ', 'Pari Gaun'], 'Jungle road': ['जङ्गल', 'Jungle'], 'Jungle west': ['पश्चिम जङ्गल', 'Jungle West'], 'Jungle cut 1': ['मयूर बाटो', 'Mayur Bato'], 'Jungle cut 2': ['हरिण बाटो', 'Harin Bato'],
   'Bagar road': ['नदी बगर', 'Nadi Bagar'], 'Gaun lane': ['थारु गाउँ', 'Tharu Gaun'],
-  'Jharana road': ['झरना', 'Jharana'], 'Jhulunge road': ['झुलुङ्गे पुल', 'Jhulunge Pul'], 'Khola road': ['खोला बाटो', 'Khola Bato'], 'Baluwa road': ['बालुवा खोल्सा', 'Baluwa Kholsa'], 'Baluwa north': ['पुराना गुफा', 'Purana Gufa'], 'Baluwa cut': ['बालुवा खोल्सा', 'Baluwa Kholsa'], 'Uttar road': ['उत्तर गाउँ', 'Uttar Gaun'], 'Khet lane': ['खेत गाउँ', 'Khet Gaun'], 'Pahad lane': ['पहाड गाउँ', 'Pahad Gaun'] };
-const nameOf = (R) => NAMES[R.name] || [R.name, ''];
+  'Jharana road': ['झरनी', 'Jharani'], 'Jhulunge road': ['झुलुन्ती पुल', 'Jhulunti Pul'], 'Khola road': ['खोला बाटो', 'Khola Bato'], 'Baluwa road': ['बालुरी खोल्सा', 'Baluri Kholsa'], 'Baluwa north': ['पुराना गुफा', 'Purana Gufa'], 'Baluwa cut': ['बालुरी खोल्सा', 'Baluri Kholsa'], 'Uttar road': ['उत्तर गाउँ', 'Uttar Gaun'], 'Khet lane': ['खेत गाउँ', 'Khet Gaun'], 'Pahad lane': ['पहाड गाउँ', 'Pahad Gaun'] };
+const nameOf = (R) => NAMES[R.name] || [R.title || R.name, ''];
 // -> [{ x, y, z (the ground at its foot), yaw (the way its face looks), w, h, up (its lower edge over the ground), kind: 'way' | 'tunnel' | 'lamps' | 'gate', text: [nepali, english], arrow: 'left' | 'right' | 'ahead' | 'both' | null, posts }]
 export function roadBoards(net) {
   const out = [], put = (R, i, dir, more) => {      // dir: the way of the traffic it is for (+1: along the road's points)

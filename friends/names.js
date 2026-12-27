@@ -1,5 +1,5 @@
-// The drivers' names (Dec 26): picked from a list, never typed, so nobody can write something to a stranger and nobody gives away who they are. Lakes, peaks, rivers, birds and places of Nepal.
-export const NAMES = ['Himal', 'Danphe', 'Gurans', 'Koshi', 'Tilicho', 'Phewa', 'Rara', 'Trishuli', 'Mustang', 'Manang', 'Dolpa', 'Langtang', 'Ilam', 'Chitwan', 'Gokyo', 'Bandipur', 'Nagarkot', 'Jomsom', 'Pokhara', 'Bardia', 'Dhading', 'Machhapuchhre', 'Sagar', 'Toofan'];
+// The drivers' names (Dec 26): picked from a list, never typed, so nobody can write something to a stranger and nobody gives away who they are. Birds, beasts, trees and weather, in Nepali; no real place (Dec 27). A browser keeps its name by the number, so the list keeps its length.
+export const NAMES = ['Himal', 'Danphe', 'Gurans', 'Chituwa', 'Baaz', 'Bijuli', 'Badal', 'Hiun', 'Kasturi', 'Mayur', 'Putali', 'Junkiri', 'Arna', 'Ghoral', 'Kafal', 'Lokharke', 'Bagh', 'Kalij', 'Simal', 'Dhukur', 'Garud', 'Chyakhura', 'Sagar', 'Toofan'];
 const KEY = 'peregrine.name';
 export const nameOf = (i) => NAMES[i] || NAMES[0];
 export const isName = (i) => Number.isInteger(i) && i >= 0 && i < NAMES.length;

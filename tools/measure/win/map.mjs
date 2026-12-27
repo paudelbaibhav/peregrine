@@ -1,5 +1,5 @@
 // How long the big map takes to open (M), in a real browser: the first time, and again.        node tools/measure/win/map.mjs <level> [port]
-//   env: as win.mjs; TRACE=1 also lists what the browser itself was busy with
+//   env: as win.mjs; TRACE=1 also lists what the browser itself was busy with; MORE: more for the address (without it the story is off)
 // 'stands' is the first picture after the key; 'whole' the last one that still brought something new (the land, the logos); 'still' when the browser keeps its pace again.
 import fs from 'node:fs'; import { createRequire } from 'node:module'; import os from 'node:os'; import path from 'node:path';
 const need = createRequire((process.env.WEB || process.cwd()) + '/x.js'), m0 = await import('file://' + need.resolve('puppeteer-core')), pup = m0.default || m0, [, , LEVEL = 'medium', PORT = '8123'] = process.argv, W = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -10,7 +10,7 @@ const p = await b.newPage(); p.on('pageerror', (e) => log('PAGEERROR', String(e)
 await p.evaluateOnNewDocument(`window.__nodraw=${+(process.env.ND || 0)};` + inj);
 // every picture of the page: when, and whether the map drew itself in it (its canvas is cleared to the page's colour each time)
 await p.evaluateOnNewDocument(() => { const R = (window.__pics = []), F = CanvasRenderingContext2D.prototype.fillRect; let drew = 0; CanvasRenderingContext2D.prototype.fillRect = function (x, y, w, h) { if (this.canvas.id === 'bigmap' && x === 0 && y === 0 && w > 600) drew++; return F.call(this, x, y, w, h); }; const go = () => { R.push([performance.now(), drew]); drew = 0; if (R.length > 5000) R.splice(0, 2000); requestAnimationFrame(go); }; requestAnimationFrame(go); });
-await p.goto(`http://localhost:${PORT}/?q=${LEVEL}&adapt=off&story=off`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__m && window.__m.done, { timeout: T, polling: 200 }); await W(8000); log(LEVEL, 'drives');
+await p.goto(`http://localhost:${PORT}/?q=${LEVEL}&adapt=off${process.env.MORE ?? '&story=off'}`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__m && window.__m.done, { timeout: T, polling: 200 }); await W(8000); log(LEVEL, 'drives');
 const work = async () => { const s = await p.evaluate(() => { const R = window.__pics.map((x) => x[0]).slice(-60); return (R.at(-1) - R[0]) / (R.length - 1); }); return s; };
 for (const n of ['first', 'again', 'third']) {
   const pace = await work(); if (process.env.TRACE) await p.tracing.start({ path: 'map-trace.json', categories: ['toplevel', 'blink', 'cc', 'gpu', 'viz', 'skia', 'ipc', 'v8', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-skia.shaders', 'disabled-by-default-gpu.service'] });

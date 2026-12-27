@@ -257,7 +257,7 @@ export function createProps({ scene, houses, placed, hits, BASE, spawnDust = nul
 // Shop names are made up in the way Bhaktapur's own signs read (Nepali, with English under it); none is a real shop.
 const SIGNS = [
   ['श्री गणेश किराना पसल', 'SHREE GANESH KIRANA PASAL', '#b81d1d', '#fff6e0'],
-  ['भक्तपुर मिठाई भण्डार', 'BHAKTAPUR SWEETS', '#1f4f9c', '#fff'],
+  ['भक्तारपुर मिठाई भण्डार', 'BHAKTARPUR SWEETS', '#1f4f9c', '#fff'],
   ['चिया तथा खाजा घर', 'TEA & SNACKS', '#f2c230', '#5a1a0a'],
   ['नेवाः भोजन', 'NEWA KITCHEN', '#2c6a35', '#fff8e8'],
   ['माटोका भाँडा पसल', 'POTTERY SHOP', '#7a3b1c', '#ffe9c8'],

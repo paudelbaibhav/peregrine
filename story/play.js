@@ -41,7 +41,8 @@ export function createPlay(game) {
 
   // ---------- which gold boxes are there, and as what a mission is driven
   const takes = (m) => (!resting() && S.asks(m.id) ? { cls: m.from || 'A', patient: true } : null);
-  const shows = (m) => (S.on ? S.asks(m.id) || S.free(m.id) && inClass(m, missions.cls) || !!m.tale && S.free(m.id) : inClass(m, missions.cls) || !!m.tale && S.free(m.id));
+  // (Dec 27, "while on story mode ... should not be able to accept another mission": as long as the story runs only what it asks for is there. After its last race, or switched off, all is there)
+  const alone = () => S.on && !S.ended, shows = (m) => (alone() ? S.asks(m.id) : inClass(m, missions.cls) || !!m.tale && S.free(m.id));
   const openJobs = () => S.open().filter((id) => !isPage(id)).map((id) => byId.get(id)), openPages = () => S.open().filter(isPage).map((id) => runs.get(runOf(id)));
   const lead = () => { const m = openJobs()[0]; if (m && S.open()[0] === m.id && !missions.goal && !onMission(missions)) game.lead(m); };
 
@@ -127,7 +128,7 @@ export function createPlay(game) {
   const stopOf = (m, [road, at]) => { const q = game.spot(road, at), P = m.route.points; let b = 0; for (let i = 0; i < P.length; i++) if (P[i].R === q.R && Math.abs(P[i].i - q.i) < Math.abs(P[b].R === q.R ? P[b].i - q.i : 1e9)) b = i; return P[b].s; };
 
   const T = {
-    story: S, shows, takes, withHim, get on() { return S.on && !game.inRoom(); }, get turn() { return S.turn; }, get ghostAt() { return ghost && ghost.seen ? ghost.at : null; }, get ghost() { return ghost; }, get company() { return company; }, voice, paint,
+    story: S, shows, takes, withHim, get on() { return S.on && !game.inRoom(); }, get alone() { return alone(); }, get turn() { return S.turn; }, get ghostAt() { return ghost && ghost.seen ? ghost.at : null; }, get ghost() { return ghost; }, get company() { return company; }, voice, paint,
     asks: (m) => T.on && S.asks(m.id), openJobs, openPages, open: (id) => open(id), toBox, jobRow, pageRow, asked,
     // the game is ready: whoever is new is in the story at once, whoever has played before is asked, once
     begin() { if (S.asked) { if (S.on) { voice.load(); lead(); } return; } if (newHere || askedFor === 'on') { S.on = true; voice.load(); game.again(); } else asking = true; },
@@ -153,7 +154,7 @@ export function createPlay(game) {
     // your own drives of the two races with company: kept, the best of each, for whoever wants to be Kirti (Settings, Checks)
     drives: [...PAGES, ...DRIVES.filter((d) => d.company).map((d) => d.id)], tape(id) { try { return localStorage.getItem(TAPE_AT + id); } catch { return null; } },
     keepTape(id, tape, time) { const was = unpackTape(T.tape(id) || ''); if (was && was.time <= time) return; const t = packTape(tape, time); if (t) try { localStorage.setItem(TAPE_AT + id, t); } catch { /* the store is full or blocked */ } },
-    settings: () => [{ label: 'Story', value: () => (S.on ? 'On' : 'Off'), change: () => { S.on = !S.on; if (S.on) { voice.load(); wait = WAIT.next; } game.again(); }, note: S.on ? `Jobs open a few at a time. Off: every job is open, and the story waits where you left it (${S.count} of ${S.total} done)` : 'Every job is open. On: the story goes on where you left it' }],
+    settings: () => [{ label: 'Story', value: () => (S.on ? 'On' : 'Off'), change: () => { S.on = !S.on; if (S.on) { voice.load(); wait = WAIT.next; } game.again(); }, note: S.on ? `Only the jobs of the story are there, a few at a time. Off: every job is open, and the story waits where you left it (${S.count} of ${S.total} done)` : 'Every job is open. On: the story goes on where you left it' }],
   };
   return T;
 }

@@ -1091,10 +1091,10 @@ function drawGhost(dt, quiet) {
 }
 let lapSeen = 0;
 // the gold boxes on the small map: all of them while you drive freely, the one you are led to at its rim; in a mission only the end of it
-const missionSpots = missionList.map((m) => ({ m, x: m.box.x, y: m.box.y, goal: false })), endSpot = [{ x: 0, y: 0, goal: true }]; let spotsFor = '', spotsHere = missionSpots;
+const missionSpots = missionList.map((m) => ({ m, logo: m.id, x: m.box.x, y: m.box.y, goal: false })), endSpot = [{ logo: null, x: 0, y: 0, goal: true }]; let spotsFor = '', spotsHere = missionSpots;
 function spotsNow() {
   if (inRoom() || laps.mode || (bench && bench.on)) return null; if (!onMission(missions)) { const f = missions.cls + (tale ? tale.turn : ''); if (spotsFor !== f) { spotsFor = f; spotsHere = missionSpots.filter((q) => missions.shows(q.m)); } for (const q of spotsHere) q.goal = q.m === missions.goal; return spotsHere; }
-  const e = endOf(missions); if (!e) return null; endSpot[0].x = e.x; endSpot[0].y = e.y; return endSpot;
+  const e = endOf(missions); if (!e) return null; endSpot[0].logo = missions.now.id; endSpot[0].x = e.x; endSpot[0].y = e.y; return endSpot;
 }
 // the way that is shown: to the box you picked, or to the next one of the mission that runs. By the shortest road, made anew when you leave it (wayfind.js)
 const guide = finder && createGuide(finder), guideMe = { x: 0, y: 0, z: 0, R: track, i: 0 };
@@ -1220,7 +1220,7 @@ function payCar() {
     bought = { id, at: performance.now(), words: `It is yours${opens.length ? `, and the class ${opens.join(' and ')} missions are open` : ''}` }; if (sound) sound.chime('paid', true);
   } menu.back();
 }
-const toEarn = () => { carFor = null; setTab(missions.cls); menu.to('map'); };
+const toEarn = () => { carFor = null; setTab(tale && tale.alone ? 'story' : missions.cls); menu.to('map'); };
 // from a mission whose class is not open yet: the garage, with the first car on the ring that opens it. m: the mission to come back to
 function seeCars(cls, m = null) { menu.to('garage'); carFor = m; const id = shop.cheapest(cls); if (id) menu.keep(() => garage.choose(id)); }
 // Settings, Gameplay, Every car open: for trying. Off again: a car that isn't yours goes when you leave the page, and the one of your own you drove last comes
@@ -1250,14 +1250,14 @@ const lapsForKirti = () => Object.fromEntries(tale.drives.map((id) => [id, tale.
 function saveForKirti() { const laps = lapsForKirti(), n = Object.keys(laps).length; if (!n) { postNote.text = 'Drive one of his pages to its end first'; postNote.t = 5; menu.drive(); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, car: CAR.id, laps })], { type: 'application/json' })); a.download = 'kirti-laps.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
 // the big map (ui/bigmap.js): a page of the menu with a picture of its own under it. One row for each time lap: its length, your best, its medals
 // It shows one list at a time (TABS): the missions of a class, or the time laps
-const lapRuns = runs.filter((r) => !r.route), trackRuns = runs.filter((r) => r.route), allTabs = TABS.filter((t) => t.kind === 'lap' || (t.kind === 'track' ? trackRuns.length : t.kind === 'story' ? storyHere : missionList.length)), tabs = () => allTabs.filter((t) => t.kind !== 'story' || (tale && tale.on)), isLaps = (id) => id === 'laps' || id === 'tracks';
+const lapRuns = runs.filter((r) => !r.route), trackRuns = runs.filter((r) => r.route), allTabs = TABS.filter((t) => t.kind === 'lap' || (t.kind === 'track' ? trackRuns.length : t.kind === 'story' ? storyHere : missionList.length)), tabs = () => allTabs.filter((t) => (t.kind === 'story' ? tale && tale.on : t.kind !== 'mission' || !(tale && tale.alone))), isLaps = (id) => id === 'laps' || id === 'tracks';
 const mapLists = {}, classPlaces = (cls) => (mapLists[cls] ||= missionPlaces(missionList.filter((m) => inClass(m, cls)), cls, track.points, track.length)), taleJobs = {}, pagePlace = (r) => ({ ...runPlaces([r], track.points, track.length)[0], logo: 'page' });
-// (the story opens a few at a time: its own list shows what it asks for, those of the classes what is open for good)
-const openIn = (cls) => missionList.filter((m) => inClass(m, cls) && (!tale || !tale.on || tale.story.free(m.id))), placesNow = (id) => (id === 'story' ? [...tale.openJobs().map((m) => (taleJobs[m.id] ||= missionPlaces([m], m.from || 'A', track.points, track.length)[0])), ...tale.openPages().map((r) => (taleJobs[`p.${r.id}`] ||= pagePlace(r)))] : isLaps(id) ? (mapLists[id] ||= runPlaces(id === 'laps' ? lapRuns : trackRuns, track.points, track.length)) : !tale || !tale.on ? classPlaces(id) : classPlaces(id).filter((p) => tale.story.free(p.logo)));
-const tabNow = () => (tale && tale.on && settings.get('maplist', 'story') === 'story' ? 'story' : settings.get('maplist') === 'tracks' && trackRuns.length ? 'tracks' : settings.get('maplist') === 'laps' || !missionList.length ? 'laps' : clsNow());
-const bigMap = SHOT ? null : createBigMap({ points: track.points, names: WORLD.names, net: track.net, land: WORLD.files.map, places: classPlaces('A') });
+// (while the story runs its own list is the only one with missions: no tab of a class, nothing in its list)
+const openIn = (cls) => (tale && tale.alone ? [] : missionList.filter((m) => inClass(m, cls))), placesNow = (id) => (id === 'story' ? [...tale.openJobs().map((m) => (taleJobs[m.id] ||= missionPlaces([m], m.from || 'A', track.points, track.length)[0])), ...tale.openPages().map((r) => (taleJobs[`p.${r.id}`] ||= pagePlace(r)))] : isLaps(id) ? (mapLists[id] ||= runPlaces(id === 'laps' ? lapRuns : trackRuns, track.points, track.length)) : tale && tale.alone ? NOBODY : classPlaces(id)), NOBODY = [];
+const tabNow = () => (tale && tale.on && (settings.get('maplist', 'story') === 'story' || (tale.alone && settings.get('maplist') === 'missions')) ? 'story' : settings.get('maplist') === 'tracks' && trackRuns.length ? 'tracks' : settings.get('maplist') === 'laps' || !missionList.length ? 'laps' : clsNow());
+const bigMap = SHOT ? null : createBigMap({ points: track.points, names: WORLD.names, net: track.net, land: WORLD.files.map, places: classPlaces('A') }); if (bigMap) bigMap.warm();
 // (a class that is not open yet can be looked at, on the map and in a gold box, but the one you play stays: peek)
-const NOBODY = [], showTab = () => (inRoom() ? bigMap.show(NOBODY) : bigMap.show(placesNow(tabNow()), !isLaps(tabNow()) && tabNow() !== 'story' && !shop.opens(tabNow())));
+const showTab = () => (inRoom() ? bigMap.show(NOBODY) : bigMap.show(placesNow(tabNow()), !isLaps(tabNow()) && tabNow() !== 'story' && !shop.opens(tabNow())));
 function setTab(id) {
   if (isLaps(id) || id === 'story') { settings.set('maplist', id); peek = null; } else { settings.set('maplist', 'missions'); if (shop.opens(id)) { if (onMission(missions) && id !== missions.cls) stopMission(missions); peek = null; settings.set('klass', id); missions.cls = id; if (missions.goal && !inClass(missions.goal, id)) missions.goal = null; } else peek = id; }
   showTab();
@@ -1266,7 +1266,7 @@ const turnTab = (by) => { const L = tabs(); setTab(L[(L.findIndex((t) => t.id ==
 // a mission on the map: picked, the small map leads you to its gold box, and there you stop in it
 const lockOf = (cls) => { if (shop.opens(cls)) return ''; const id = shop.cheapest(cls); return lockHtml(cls, id ? rupees(shop.price(id)) : ''); };
 const missionRow = (m, i) => { const cls = clsNow(), best = wallet.best(m.id, cls, easy), lock = lockOf(cls); return { label: m.title, now: missions.goal === m, change: turnTab, go: () => { if (lock) return seeCars(cls); driveFreely(); missions.goal = m; missions.armed = true; }, place: { kind: 'mission', n: i + 1, logo: m.id, best: best ? rupees(best.rs) : null, won: -1, shut: !!lock, about: `${lock}${payHtml(m, cls, { easy, carClass: classNow(), best })}<p>${m.line}.</p>${!lock && wallet.never(m.id, cls) ? firstHtml : ''}` } }; };
-const classRows = () => { const L = openIn(clsNow()); return L.length ? L.map(missionRow) : [{ label: 'Nothing here yet', change: turnTab, note: 'What you do for the story is open here afterwards, as often as you like.' }]; };
+const classRows = () => openIn(clsNow()).map(missionRow);
 // the story's own list: the jobs it asks for, and the pages of the book that are open
 const storyRows = () => [...tale.openJobs().map((m) => { const cls = m.from || 'A', w = tale.asked(m); return { label: m.title, now: missions.goal === m, change: turnTab, go: () => { driveFreely(); missions.goal = m; missions.armed = true; }, place: { kind: 'mission', n: 1, logo: m.id, best: null, won: -1, about: `<p>${m.line}.</p>${byeHtml(w)}` } }; }),
   ...tale.openPages().map((r) => { const p = tale.pageRow(r.id); return { label: p.right.title, change: turnTab, go: p.go, place: { kind: 'mission', n: 1, logo: 'page', km: r.line, best: null, won: -1, page: true, about: `<p>A page of his book. He drives ahead, and you try to stay with him.</p>${byeHtml({ who: 'kirti', words: p.right.words })}` } }; }),
@@ -1288,7 +1288,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay'
     pause: () => [
       { label: 'Drive on', go: () => menu.drive(), now: !justDone },
       ...(inRoom() ? raceMenu(mates, raceAct, titleOf) : []),
-      ...(onMission(missions) || (justDone > 0 && lastDone === 'mission' && lastMission) ? [{ label: 'Start again', go: () => { menu.drive(); startOn(lastMission, lastHow); }, now: justDone > 0, note: `${lastMission.title}${lastHow && lastHow.patient ? '' : `, class ${missions.cls}`}, from its start, at once` }] : []),
+      ...(onMission(missions) || (justDone > 0 && lastDone === 'mission' && lastMission && !(tale && tale.alone && !(lastHow && lastHow.patient))) ? [{ label: 'Start again', go: () => { menu.drive(); startOn(lastMission, lastHow); }, now: justDone > 0, note: `${lastMission.title}${lastHow && lastHow.patient ? '' : `, class ${missions.cls}`}, from its start, at once` }] : []),
       ...(onMission(missions) ? [{ label: 'Stop the mission', go: driveFreely, note: 'You drive on freely from here' }] : []),
       ...(laps.mode || (justDone > 0 && lastDone === 'run') ? [{ label: 'Start again', go: () => timeLap(run.id), now: justDone > 0, note: `${run.id === 'lap' ? 'The lap' : run.title} from its start line, at once${laps.best != null ? `. Your best is ${fmtLap(laps.best)}` : ''}` }] : []),
       ...(laps.mode ? [{ label: 'Stop the time lap', go: driveFreely, note: 'You drive on freely from here' }] : []),
@@ -1469,7 +1469,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
 const sent = SHOT ? () => 0 : watchSending(renderer.getContext());
 // ---------- the drive's recorder (recorder.js): every freeze with its cause, and what stopped the game if it stops
 const recorder = createRecorder({ store: SHOT ? null : (() => { try { return localStorage; } catch (e) { return null; } })(),
-  where: () => ({ at: Math.round(trackState.loc ? trackState.loc.s : 0), place: trackState.road ? trackState.road.name : placeAt(trackState.loc ? trackState.loc.s : 0, track.length), kmh: Math.round(Math.hypot(car.vx, car.vy) * 3.6), view: bench && bench.on ? 'benchmark lap' : `${cams.id}${car.spec.race ? ', easy' : ''}` }),
+  where: () => ({ at: Math.round(trackState.loc ? trackState.loc.s : 0), place: trackState.road ? trackState.road.title : placeAt(trackState.loc ? trackState.loc.s : 0, track.length), kmh: Math.round(Math.hypot(car.vx, car.vy) * 3.6), view: bench && bench.on ? 'benchmark lap' : `${cams.id}${car.spec.race ? ', easy' : ''}` }),
   info: () => ({ chip: CHIP, quality: QNAME, drawn: `${Math.round(innerWidth * screenRatio * (POST_ON ? POST.res : 1))} x ${Math.round(innerHeight * screenRatio * (POST_ON ? POST.res : 1))}`, browser: navigator.userAgent.replace(/^Mozilla\/5.0 /, ''), threads: navigator.hardwareConcurrency, memory: navigator.deviceMemory }),
   made: () => ({ shaders: renderer.info.programs.length, pictures: renderer.info.memory.textures, shapes: renderer.info.memory.geometries, size: POST.res, sent: sent() }), loads: () => loadTimes.text() });
 window.__recorder = recorder;
@@ -1597,7 +1597,7 @@ function drivePicture(dt, now, part) {
   postNote.t -= dt; if (hello) hello.step(dt, quiet ? 0 : Math.abs(car.vx), padNow.on);
   hud(quiet);
   lapHud(dt, quiet);
-  if (miniMap && !quiet) miniMap.draw(car, trackState.loc.s, dt, { ghost: ghostCar && ghostCar.seen ? ghostCar.at : tale ? tale.ghostAt : null, at: trackState.road ? trackState.at : null, finish: laps.mode && !laps.loop && !run.route ? (run.from + run.len) % track.length : null, route: racing('way') || (laps.mode ? run.route : shownWay()), spots: spotsNow(), people: inRoom() ? mates.shown : null });
+  if (miniMap && !quiet) miniMap.draw(car, trackState.loc.s, dt, { ghost: ghostCar && ghostCar.seen ? ghostCar.at : tale ? tale.ghostAt : null, finish: laps.mode && !laps.loop && !run.route ? (run.from + run.len) % track.length : null, route: racing('way') || (laps.mode ? run.route : shownWay()), spots: spotsNow(), people: inRoom() ? mates.shown : null });
   drawFrame();
 }
 // ---------- the replay (replay.js the tape, replaycam.js the cameras, replayshow.js the film and its bar): a page of the pause menu, in every mode ----------

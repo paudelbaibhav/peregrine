@@ -65,7 +65,8 @@ function finish(R) {
     p.wallL = p.tunnel ? TUNNEL.walk.d : w; p.wallR = p.tunnel ? w - 0.35 : w; p.wallH = p.wallHL = p.wallHR = p.tunnel ? 9 : p.deck ? 1.1 : 0; p.edge = p.edgeL = p.edgeR = kind; p.yardL = p.yardR = 0; });
 }
 
-export function makeNet(track, data) {
+// called: what is shown to the player for a road's (or a river's) name, if it is not the name itself
+export function makeNet(track, data, called = {}) {
   const lapN = track.points.length, roads = []; let count = lapN;
   for (const d of data) { const R = makeRoad(d, count); count += R.points.length; roads.push(R); }
   const byName = Object.fromEntries(roads.map((r) => [r.name, r])), all = [track, ...roads];
@@ -155,7 +156,7 @@ export function makeNet(track, data) {
     if (g < 1.2) { if (side > 0) p.openL = true; else p.openR = true; }
   }
   const rivers = makeRivers(), wet = (x, y, more = 0.4) => { const w = rivers && rivers.at(x, y); return !!w && (track.ground ? w.level - track.ground.height(x, y) > -more : Math.abs(w.d) < w.river.P[w.i].half + 4); };      // (in a river of the wide land, or on its very edge)
-  const mid = (R, f) => R.points[Math.floor((R.points.length - 1) * f)], names = roads.map((R) => { const p = mid(R, 0.5); return { text: R.name, x: p.x, y: p.y + 60 }; }); if (rivers) for (const r of rivers.list) if (r.reach > 40) names.push({ text: r.name, x: r.P[Math.floor(r.P.length * 0.62)].x, y: r.P[Math.floor(r.P.length * 0.62)].y, river: true });      // (what the big map writes beside them)
+  const mid = (R, f) => R.points[Math.floor((R.points.length - 1) * f)], names = roads.map((R) => { const p = mid(R, 0.5); R.title = called[R.name] || R.name; return { text: R.title, x: p.x, y: p.y + 60 }; }); if (rivers) for (const r of rivers.list) if (r.reach > 40) names.push({ text: called[r.name] || r.name, x: r.P[Math.floor(r.P.length * 0.62)].x, y: r.P[Math.floor(r.P.length * 0.62)].y, river: true });      // (what the big map writes beside them)
   for (const R of roads) for (let i = 0; i < R.points.length; i++) if (R.points[i].tunnel && !(R.points[i - 1] || {}).tunnel) { let j = i; while (R.points[j + 1] && R.points[j + 1].tunnel) j++; const p = R.points[(i + j) >> 1]; names.push({ text: 'Tunnel', x: p.x + 90, y: p.y }); }
   return { roads, byName, all, count, names, over, locate, roadOf, roadGap, near, at, wet, rivers, strip, cellAt, bounds: null, blocks: null };
 }
