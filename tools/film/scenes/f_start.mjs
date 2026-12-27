@@ -21,7 +21,7 @@ export default async function (S) {
     // down from above, over the crowd, as number six goes
     [0, (t, u, k) => held(t, between({ p: X(-13, 3.2, 6.8), at: X(9, -.5, 1.2), fov: 38 }, { p: X(-8.2, 4.1, 2.5), at: X(12, -.6, 1.1), fov: 34 }, k), .3)],
     // the two with their papers; the race is a blur behind them
-    [6.6, (t, u, k) => held(t, { ...between({ p: X(1.9, 3.25, 1.60), at: X(-.85, 6.25, 1.44), fov: 25 }, { p: X(1.35, 3.0, 1.58), at: X(-.75, 6.2, 1.45), fov: 24 }, k), focus: X(-.75, 6.2, 1.5), f: .024, soft: .011 }, .7, 3)],
+    [6.6, (t, u, k) => held(t, { ...between({ p: X(1.9, 3.25, 1.60), at: X(-.85, 6.25, 1.44), fov: 25 }, { p: X(1.35, 3.0, 1.58), at: X(-.75, 6.2, 1.45), fov: 24 }, k), focus: X(-.75, 6.2, 1.5), f: .024, soft: .011, expo: 1.35 }, .7, 3)],
     // Hari at the wheel, Kaji over him
     [16.9, (t, u, k) => held(t, { ...between({ p: X(2.9, 3.3, 1.02), at: X(.35, .95, 1.02), fov: 31 }, { p: X(2.7, 3.05, 1.12), at: X(.35, 1.0, 1.12), fov: 28 }, k), focus: t < 20.0 || t > 22.3 ? X(1.62, 1.35, 1.1) : X(.55, 1.62, 1.6), f: .020, soft: .011 }, .7, 5)],
     // the man who paid for the tyres

@@ -4,7 +4,7 @@ const R = 'Karnali bridge', M0 = 92;      // f: metres on from the bridge's end 
 export default async function (S) {
   S.paint('gurans'); S.number('7'); await S.loadOthers(['sabre', 'khukuri', 'kunai', 'kaiken', 'kodachi', 'tanto']);
   const P = (f, l = 0, turn = 0) => { const q = S.on(R, M0 - f, -l, true); return { ...q, yaw: q.yaw + turn * Math.PI / 180 }; }, X = (f, l, h) => { const q = P(f, l); return [q.x, q.y, q.z + h]; };
-  const said = speech({ f_end_1: 6.8, f_end_2: 9.9, f_end_3: 11.4, f_end_4: 24.6, f_end_5: 29.2, f_end_6: 37.6, f_end_7: 42.2 }), LINE = 2.4, STOP = 8.2, GO = 45.4;
+  const said = speech({ f_end_1: 6.8, f_end_2: 9.9, f_end_3: 11.4, f_end_4: 24.6, f_end_5: 29.2, f_end_6: 37.6, f_end_7: 42.2 }), LINE = 2.4, STOP = 8.2, GO = 44.6;
   // she comes over the line at 2.4 s and rolls out; at the end they drive home, back over the bridge
   const f0 = (t) => (t < LINE ? (t - LINE) * 34 : Math.min(1e9, 34 * Math.min(STOP - LINE, t - LINE) - .5 * (34 / (STOP - LINE)) * Math.min(STOP - LINE, t - LINE) ** 2)) - 71, E = f0(99), S0 = { f: 4.2, l: 1.2 };      // (where it stands in the talk: nearer the bridge, so that the bridge is behind them)
   const carAt = (t) => { if (t < 14) return P(f0(t), key(t, [[0, -.4], [3, .5, 3]])); if (t < GO) return P(S0.f, S0.l, 14); const u = t - GO, d = .5 * 2.6 * Math.min(u, 6) ** 2; const q = S.on(R, M0 - 6 + d, 1.4 - .4 * ease(u / 4), false); return q; };

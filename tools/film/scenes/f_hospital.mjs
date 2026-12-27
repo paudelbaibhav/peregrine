@@ -5,7 +5,7 @@ export default async function (S) {
   const P = (x, y, turn = 0) => ({ x, y, z: 0, yaw: turn * Math.PI / 180, hint: 0 }), said = speech({ f_hospital_1: 2.6, f_hospital_2: 11.4, f_hospital_3: 29.4, f_hospital_4: 33.4 }), OFF = 25.2;
   const film = shots([
     [0, (t, u, k) => held(t, between({ p: [.7, .35, 1.55], at: [9, -.1, 1.25], fov: 38 }, { p: [1.7, .3, 1.5], at: [9.5, -.1, 1.25], fov: 36 }, k), .25, 1)],
-    [6.0, (t, u, k) => held(t, { ...between({ p: [7.95, .86, 1.30], at: [6.35, 1.0, 1.16], fov: 32 }, { p: [7.75, .84, 1.27], at: [6.35, 1.0, 1.15], fov: 29 }, k), focus: [6.5, 1.12, 1.1], f: 2.2 }, .4, 2)],
+    [6.0, (t, u, k) => held(t, { ...between({ p: [7.95, .86, 1.30], at: [6.35, 1.0, 1.27], fov: 38 }, { p: [7.75, .84, 1.28], at: [6.35, 1.0, 1.25], fov: 34 }, k), focus: [6.5, 1.12, 1.1], f: 2.2 }, .4, 2)],
     [9.8, (t, u, k) => held(t, { ...between({ p: [6.7, .75, 1.3], at: [9.2, -.85, .98], fov: 34 }, { p: [6.9, .7, 1.25], at: [9.2, -.85, .95], fov: 31 }, k), focus: [t < 14.4 ? 8.5 : 9.35, -.95, 1.1], f: 2.0 }, .45, 3)],
     // the light goes across the floor
     [16.4, (t, u, k) => held(t, { ...between({ p: [11.4, .95, .42], at: [8.6, -.75, .72], fov: 32 }, { p: [11.2, .95, .44], at: [8.7, -.75, .74], fov: 29 }, k), focus: [9.35, -.8, .8], f: 2.4 }, .2, 4)],
@@ -30,11 +30,11 @@ export default async function (S) {
     if (t < 16.4) { S.put('mother', 'mother', P(4.6, -.90, 90), { ...POSES.sit, hL: [.24, .20, .80], look: [38, 16, 0] }, { t }); S.put('boy', 'boy', P(5.15, -.93, 90), { ...POSES.sit, hips: [0, 0, .62], fL: [.34, .10, .30 + .05 * Math.sin(t * 5), 0, 20], fR: [.34, -.10, .30 - .05 * Math.sin(t * 5), 0, 20], look: [-20 + 20 * Math.sin(t * .7), 10, 0] }, { t }); S.put('man', 'man2', P(5.95, -.88, 90), { ...POSES.sit, hp: -14, bend: 4, hL: [.12, -.10, .92], hR: [.14, .10, .94], look: [20, 34, 18] }, { t, calm: .3 }); }
     // the man at the window turns the radio off
     if (t < 21.4) { const reach = key(t, [[0, 0], [7.2, 1, .8], [8.9, 0, .9]]); S.put('uncle', 'uncle', P(6.12, .84, t < 9.8 ? 50 : 24), mix({ ...POSES.easy, hL: [.06, .24, .92], look: [30, 12, 0] }, { ...POSES.easy, hR: [.50, .02, 1.10], eR: [0, -.8, -.8], look: [6, 24, 0] }, reach), { t }); }
-    if (t < 9.8) walk(S, 'girl', 'girl1', P(13.5, -.2), P(-3, .5), t, -4.6, 1.2, { ...POSES.easy, hL: [.20, .10, 1.10] });
+    if (t < 9.8) walk(S, 'girl', 'girl1', P(13.5, .15), P(-3, -.62), t, -4.6, 1.2, { ...POSES.easy, hL: [.20, .10, 1.10] });
     // out of the doors: the doctor, the nurse with a bundle
     if (t > 26.4 && t < 42.6) {
       const n = walk(S, 'nirmala', 'nurse', P(15.6, -.25, 180), P(12.75, -.05, 182), t, 27.3, 1.05, POSES.cradle, 'cradle', {}); const give = ease((t - 39.0) / 1.2); if (t > 30.4) { const q = P(12.75 - .34 * give, -.05 - .06 * give, 182); S.put('nirmala', 'nurse', q, { ...mix(POSES.cradle, { ...POSES.easy, hL: [.36, .10, 1.10], hR: [.36, -.10, 1.10], bend: 10 }, ease((t - 40.0) / 1.0)), look: key(t, [[0, lookTo(q, [11.55, -.2, 1.55], .93)], [31.6, [8, 32, 0], 1.0], [33.2, lookTo(q, [11.55, -.2, 1.55], .93), .5], [34.7, [16, 34, 2], .9], [39.0, [4, 30, 0], .6]]) }, { t, talk: said.talk('nirmala', t), calm: .6 }); } if (t < 40.3) S.give('nirmala', 'chest', 'baby');
-      const d = walk(S, 'doctor', 'doctor', P(15.7, .3, 180), P(13.5, .62, 190), t, 28.2, .95, null, 'easy', { look: (q) => lookTo(q, [11.5, -.2, 1.5]) }); if (t > 31.5) { const g = ease((t - 34.6) / 1.4), q = P(13.5 - 1.52 * g, .62 - .32 * g, 190 + 32 * g); S.put('doctor', 'doctor', q, { ...mix(POSES.easy, { ...POSES.easy, hL: [.42, .02, 1.42], eL: [0, 1, -.9], tL: -40 }, ease((t - 35.6) / .9)), look: key(t, [[0, lookTo(q, [11.5, -.2, 1.5])], [34.0, [10, 20, 0], .7], [36.0, lookTo(q, [11.5, -.2, 1.5]), .7], [38.4, [-10, 28, 0], .9]]) }, { t, calm: .6 }); }
+      const d = walk(S, 'doctor', 'doctor', P(15.7, .3, 180), P(13.5, 1.0, 196), t, 28.2, .95, null, 'easy', { look: (q) => lookTo(q, [11.5, -.2, 1.5]) }); if (t > 31.5) { const g = ease((t - 34.6) / 1.4), q = P(13.5 - 1.52 * g, 1.0 - .70 * ease((g - .45) / .55), 196 + 26 * g); S.put('doctor', 'doctor', q, { ...mix(POSES.easy, { ...POSES.easy, hL: [.42, .02, 1.42], eL: [0, 1, -.9], tL: -40 }, ease((t - 35.6) / .9)), look: key(t, [[0, lookTo(q, [11.5, -.2, 1.5])], [34.0, [10, 20, 0], .7], [36.0, lookTo(q, [11.5, -.2, 1.5]), .7], [38.4, [-10, 28, 0], .9]]) }, { t, calm: .6 }); }
     }
   };
   return { ...film, at, said };

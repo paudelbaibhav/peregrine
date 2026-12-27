@@ -62,6 +62,7 @@ room = mat('room', '#dfe8e6', .7); box('back', (X1 + 2.9, -Y - .5, 0), (X1 + 3, 
 def area(name, p, size, power, col, rot=(0, 0, 0)):
     l = bpy.data.lights.new(name, 'AREA'); l.energy = power; l.color = lin(col)[:3]; l.shape = 'RECTANGLE'; l.size, l.size_y = size; o = bpy.data.objects.new(name, l); sc.collection.objects.link(o); o.location = p; o.rotation_euler = rot; o.visible_camera = False; return l
 area('inside', (X1 + 1.6, 0, Z - .1), (1.6, 1.6), 60, '#e8f4ff'); tubeM = mat('tube', '#eaf6f2', .4, emit=3.2)
+area('fill', (11.6, .5, Z - .16), (1.6, .9), 22, '#ffe8cc')
 for x in (-1.5, 3.2, 7.4, 11.6): box('fit', (x - .62, .28, Z - .07), (x + .62, .36, Z), white); tube('tl', (x - .58, .32, Z - .09), (x + .58, .32, Z - .09), .014, tubeM, 12)
 # the red lamp and the sign over the doors
 red = mat('red', '#ff2010', .3, emit=0, vary=0); redB = red.node_tree.nodes['Principled BSDF']; redB.inputs['Emission Color'].default_value = (1, .035, .012, 1); box('lampbox', (X1 - .14, -.20, 2.42), (X1, .20, 2.62), dark, .01); box('lamp', (X1 - .19, -.17, 2.445), (X1 - .13, .17, 2.595), red, .02); redL = area('redL', (X1 - .24, 0, 2.52), (.34, .16), 0, '#ff2a14', (0, math.radians(-90 + 8), 0)); redL.color = (1, .05, .02)
