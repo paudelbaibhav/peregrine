@@ -1,8 +1,8 @@
 """The finished films: the stretches in their order, the colours, the sound, one file each, less than 24 MB. python3 tools/film/cut.py <folder of stretches> <folder of mix.py> <story/films> [names]"""
 import glob, json, os, subprocess, sys
 SRC, MIX, OUT = sys.argv[1:4]; os.makedirs(OUT, exist_ok=True)
-GRADE = "eq=contrast=1.09:saturation=1.10:gamma=1.03,curves=r='0/0 .25/.235 .5/.515 .75/.775 1/1':g='0/0 .25/.24 .5/.505 .75/.765 1/1':b='0/.012 .25/.25 .5/.49 .75/.735 1/.965',vignette=PI/6.2,unsharp=5:5:.35:5:5:0,noise=c0s=3:c0f=t"
-SOFT = "scale=1920:1080:flags=lanczos,eq=contrast=1.02:saturation=1.02,vignette=PI/6.5,noise=c0s=3:c0f=t"      # (the corridor has its colours already)
+GRADE = "eq=contrast=1.06:saturation=1.10:gamma=1.16,curves=r='0/0 0.25/0.245 0.5/0.515 0.75/0.775 1/1':g='0/0 0.25/0.248 0.5/0.505 0.75/0.765 1/1':b='0/0.012 0.25/0.255 0.5/0.495 0.75/0.74 1/0.97',vignette=PI/9,unsharp=5:5:0.35:5:5:0,noise=c0s=3:c0f=t"
+SOFT = "scale=1920:1080:flags=lanczos,eq=contrast=1.02:saturation=1.02:gamma=1.08,vignette=PI/9,noise=c0s=3:c0f=t"      # (the corridor has its colours already)
 for w in sorted(glob.glob(f'{MIX}/*.wav')):
     n = os.path.basename(w)[:-4]; parts = sorted(glob.glob(f'{SRC}/{n}_[0-9][0-9][0-9][0-9].mp4')); J = json.load(open(f'{MIX}/{n}.json'))
     if (len(sys.argv) > 4 and n not in sys.argv[4:]) or not parts: continue

@@ -31,4 +31,11 @@ for (const [name, o, top] of [['put back to the start of the drive', { from: 100
   check('reflection: the shader\'s brackets close', src.every((t) => (t.match(/\{/g) || []).length === (t.match(/\}/g) || []).length && (t.match(/\(/g) || []).length === (t.match(/\)/g) || []).length));
   check('reflection: one photo is a piece of road the strips can hold', C.slots >= C.ahead + C.behind + 3 && C.slots * C.px <= 4096);
 }
+// Dec 27: every road of the world past the lap: the photos lie where the car is, no piece past a road's end, and at a crossing the change to another road is made with few of them
+{ const N = track.net; let target = null, views = 0, worst = 0, far = 0, lost = 0, frames = 0; const renderer = { coordinateSystem: THREE.WebGLCoordinateSystem, autoClear: true, getRenderTarget: () => target, setRenderTarget: (t) => { target = t; }, render() {} };
+  const w = createCarWorld({ renderer, track, base: 0, far: 3000, draw: () => { views++; } }), rt = {}, pos = new THREE.Vector3(), u = w.material.uniforms;
+  for (const R of N.roads) for (let i = 0; i < R.points.length; i += 2) { const p = R.points[i]; pos.set(p.x, p.h + 0.9, -p.y); clock += 1 / 30; const had = views; w.update(pos, rt, faces, true); if (i > 4) worst = Math.max(worst, views - had); frames++; const own = u.which.value.y, a = u.place.value[own], q = u.lie.value[own], along = -a.x * q.x + a.z * q.y, side = a.x * q.y + a.z * q.x; if (Math.abs(along) > q.w / 2 + 4) far++; if (Math.abs(side) > 30) lost++; }
+  check('reflection: on every road past the lap the street that is mirrored is the one under the car', far < frames * 0.002 && lost === 0 && worst <= 3, `${N.roads.length} roads, ${frames} places, ${far + lost} beside it, at most ${worst} photos in one frame`);
+  const h = track.home, P0 = track.points[h.i]; pos.set(P0.x - 60 * Math.sin(P0.heading) * 1, P0.h, -(P0.y + 60 * Math.cos(P0.heading))); w.update(pos, rt, faces, true); check('reflection: far off the road only the far land is mirrored', u.which.value.x === 1 && u.lie.value[0].w < 0);
+}
 process.exit(bad ? 1 : 0);

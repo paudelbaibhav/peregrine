@@ -10,10 +10,12 @@
 // own reflection, houses near the road rush by and hills hardly move, and the world itself is drawn about once in three frames, a small
 // piece at a time, instead of in every one.
 //
-// It needs only the lap's centre line (track.points: x, y, h, heading, grade), so every world has it.
+// It needs only a road's centre line (points: x, y, h, heading, grade), so every world has it.
+// Dec 27: it only knew the lap. On the roads past it (net.js) the photos were still those of the lap, more than a kilometre off, and seen from there every direction
+// ended in the same spot: the whole car took one tint that changed every few metres. Now it lies along the road the car is on; off every road only sky and far land are mirrored.
 import * as THREE from 'three';
 
-export const CARWORLD = { seg: 32, px: 128, high: 32, low: 2, wide: 16, reach: 220, slots: 12, ahead: 4, behind: 2, farNear: 150, farSize: 128, farEvery: 30, farProxy: 400, sill: 0.4, fade: 0.45, idle: 0.5 };
+export const CARWORLD = { seg: 32, px: 128, high: 32, low: 2, wide: 16, reach: 220, slots: 12, ahead: 4, behind: 2, farNear: 150, farSize: 128, farEvery: 30, farProxy: 400, sill: 0.4, fade: 0.45, idle: 0.5, off: 15 };      // (off: m from the middle of the road where the photos no longer fit)
 const C = CARWORLD, MOST = C.ahead + C.behind + 3;
 
 // one shader does both jobs (one program): mode 0 lays a photo into the ring of strips, mode 1 paints what a direction sees
@@ -57,7 +59,9 @@ void main() {
 // draw(camera, target, side, near): the world into a target, as the car's reflection wants it (reflect.js: without the car, grass and sparks, trees as cards;
 // near: the far land is not needed). lift: how high over the car's floor the picture is taken
 export function createCarWorld({ renderer, track, base, draw, lift, far }) {
-  const P = track.points, n = P.length, L = track.length, count = Math.max(1, Math.floor(L / C.seg)), seg = L / count;      // (the lap in whole pieces)
+  let way = track, P, n, L, count, seg, open;      // (the road under the car, in whole pieces; open: it has two ends)
+  function lieOn(R) { way = R; P = R.points; n = P.length; L = R.length; count = Math.max(1, Math.floor(L / C.seg)); seg = L / count; open = R.closed === false; }
+  lieOn(track);
   const type = THREE.HalfFloatType, photo = new THREE.WebGLRenderTarget(C.px, C.px, { type, generateMipmaps: false }); photo.depthTexture = new THREE.DepthTexture(C.px, C.px);
   const ring = new THREE.WebGLRenderTarget(C.px * C.slots, C.px * 3, { type, generateMipmaps: false, depthBuffer: false }); ring.texture.wrapS = THREE.RepeatWrapping;
   const cubes = [0, 1, 2].map(() => { const rt = new THREE.WebGLCubeRenderTarget(C.farSize, { type, generateMipmaps: false }); return { rt, at: new THREE.Vector3() }; });
@@ -69,19 +73,28 @@ export function createCarWorld({ renderer, track, base, draw, lift, far }) {
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lay), box = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), paint); sheet.frustumCulled = box.frustumCulled = false; flat.add(sheet); room.add(box);
   const cam = new THREE.OrthographicCamera(-seg / 2, seg / 2, C.high - C.low, -C.low, 0, C.reach), top = new THREE.OrthographicCamera(-C.wide, C.wide, seg / 2, -seg / 2, 0, 9);
   const slots = Array.from({ length: C.slots }, () => ({ id: -1, done: 0, when: 0 })), at = new THREE.Vector3(), aim = new THREE.Vector3(), now = () => performance.now() / 1000;
-  const wrap = (s) => ((s % L) + L) % L, point = (s) => P[Math.min(n - 1, Math.floor(wrap(s) / L * n))];
+  const wrap = (s) => (open ? Math.max(0, Math.min(L, s)) : ((s % L) + L) % L), point = (s) => P[Math.min(n - 1, Math.floor(wrap(s) / L * n))];
   // piece k lies in slot k mod slots; over the start line the numbers run on, turn after turn
   let near = 0, piece = 0, turn = 0, dir = 1, nextFar = 0, side = 0, fade = 1, last = now(), started = false, rest = 0, lastPiece = 0;
 
   function find(x, y) {
-    const d2 = (i) => { const p = P[(i + n) % n]; return (p.x - x) ** 2 + (p.y - y) ** 2; }; let b = near, m = d2(near);
+    const d2 = (i) => { if (open && (i < 0 || i >= n)) return Infinity; const p = P[(i + n) % n]; return (p.x - x) ** 2 + (p.y - y) ** 2; }; let b = near, m = d2(near);
     for (let i = near - 25; i <= near + 25; i++) { const d = d2(i); if (d < m) { m = d; b = i; } }
     if (m > 900) for (let i = 0; i < n; i += 4) { const d = d2(i); if (d < m) { m = d; b = i; } }
-    if (Math.abs(b - near) > n / 2 || b < 0 || b >= n) turn += b < 0 || b - near > n / 2 ? -1 : 1;
+    if (!open && (Math.abs(b - near) > n / 2 || b < 0 || b >= n)) turn += b < 0 || b - near > n / 2 ? -1 : 1;
     near = ((b % n) + n) % n; return P[near];
   }
+  // the road under the car: the same one as long as the car is on it, else whichever the ground is of (net.js)
+  let hint = -1;
+  function follow(x, y) {
+    if (!track.net) return false; const p = P[near], half = p.half || (p.width || 10) / 2, q = Math.hypot(p.x - x, p.y - y); if (started && q < half + 1) return false;
+    const l = track.net.locate(x, y, hint), R = track.net.roadOf(l.i); hint = l.i; if (R === way) return false;
+    lieOn(R); near = Math.max(0, Math.min(n - 1, (l.i >= track.net.over ? l.i - track.net.over : l.i) - (R.base || 0))); turn = 0; for (const sl of slots) { sl.id = -1; sl.done = 0; }
+    cam.left = -seg / 2; cam.right = seg / 2; cam.updateProjectionMatrix(); top.top = seg / 2; top.bottom = -seg / 2; top.updateProjectionMatrix(); return true;
+  }
+  const real = (id) => !open || (id >= 0 && id < count);
   const slotOf = (id) => slots[((id % C.slots) + C.slots) % C.slots];
-  const has = (id) => { const sl = slotOf(id); return sl.id === id && sl.done === 7; };
+  const has = (id) => { const sl = slotOf(id); return real(id) && sl.id === id && sl.done === 7; };
   function photograph(id, kind) {
     const s = (((id % count) + count) % count + 0.5) * seg, p = point(s), c = Math.cos(p.heading), sn = Math.sin(p.heading), view = kind === 2 ? top : cam, sl = slotOf(id);
     at.set(p.x, p.h - base, -p.y);
@@ -101,7 +114,7 @@ export function createCarWorld({ renderer, track, base, draw, lift, far }) {
   }
   // the most wanted piece of work: a missing photo near the car, then the far cube, then, now and then, a photo taken anew
   function wanted() {
-    for (const q of [0, 1, -1, 2, 3, -2, 4]) { const id = piece + q * dir; if (q > C.ahead || -q > C.behind) continue; const sl = slotOf(id); if (sl.id !== id) return [id, 0]; for (let k = 0; k < 3; k++) if (!(sl.done & (1 << k))) return [id, k]; }
+    for (const q of [0, 1, -1, 2, 3, -2, 4]) { const id = piece + q * dir; if (q > C.ahead || -q > C.behind || !real(id)) continue; const sl = slotOf(id); if (sl.id !== id) return [id, 0]; for (let k = 0; k < 3; k++) if (!(sl.done & (1 << k))) return [id, k]; }
     return null;
   }
   const flatMove = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -116,18 +129,18 @@ export function createCarWorld({ renderer, track, base, draw, lift, far }) {
     // pos: the middle of the picture; allowed: a piece of the world may be drawn in this frame. warm: behind the loading
     // text (warmup.js). Paints all six sides of rt
     update(pos, rt, faces, allowed, warm = false) {
-      const p = find(pos.x, -pos.z), s = p.s + (pos.x - p.x) * Math.cos(p.heading) + (-pos.z - p.y) * Math.sin(p.heading) + turn * L, id = Math.floor(s / seg); if (id !== piece) { dir = id > piece ? 1 : -1; piece = id; }
-      const jumped = Math.abs(id - lastPiece) > 3; lastPiece = id;
+      const other = follow(pos.x, -pos.z), p = find(pos.x, -pos.z), s = p.s + (pos.x - p.x) * Math.cos(p.heading) + (-pos.z - p.y) * Math.sin(p.heading) + turn * L, id = open ? Math.max(0, Math.min(count - 1, Math.floor(s / seg))) : Math.floor(s / seg); if (id !== piece) { dir = id > piece ? 1 : -1; piece = id; }
+      const jumped = !other && Math.abs(id - lastPiece) > 3; lastPiece = id;
       if (warm) { for (let k = 0; k < 3; k++) photograph(piece, k); side = 0; farSide(pos); started = false; for (const sl of slots) sl.id = -1; }      // (one of every kind, so that all is built; none of it is kept)
       else if (!started) { started = true; for (let w = wanted(), k = 0; w && k < 30; w = wanted(), k++) photograph(...w); side = 0; for (let k = 0; k < 2; k++) do farSide(pos); while (side > 0); fade = 1; }      // (behind the loading text: all at once)
-      else if (jumped) { side = 0; dir = 1; for (const q of [0, dir]) for (let k = 0; k < 3; k++) if (!has(piece + q)) photograph(piece + q, k); }      // (put back at the start: what is beside the car now, the rest in the next frames)
+      else if (jumped) { side = 0; dir = 1; for (const q of [0, dir]) for (let k = 0; k < 3; k++) if (real(piece + q) && !has(piece + q)) photograph(piece + q, k); }      // (put back at the start: what is beside the car now, the rest in the next frames)
       else if (!has(piece)) { for (let k = 0; k < 3; k++) if (slotOf(piece).id !== piece || !(slotOf(piece).done & (1 << k))) photograph(piece, k); }      // (a very slow computer fell behind: only what is under the car)
-      else if (allowed || !has(piece + dir)) work(pos);
+      else if (allowed || (real(piece + dir) && !has(piece + dir))) work(pos);
       const t = now(); fade = Math.min(1, fade + Math.min(0.1, t - last) / C.fade); last = t;
       const u = paint.uniforms; let lo = 0, hi = 0; while (lo > -C.behind - 1 && has(piece + lo - 1)) lo--; while (hi < C.ahead + 1 && hi - lo < MOST - 1 && has(piece + hi + 1)) hi++;
       for (let k = lo; k <= hi; k++) { const o = point((((piece + k) % count) + count) % count * seg + seg / 2), sl = (((piece + k) % C.slots) + C.slots) % C.slots;
         u.place.value[k - lo].set(o.x - pos.x, o.h - base - pos.y, -o.y - pos.z, sl); u.lie.value[k - lo].set(Math.cos(o.heading), Math.sin(o.heading), o.grade || 0, seg); }
-      u.which.value.set(hi - lo + 1, -lo);
+      u.which.value.set(hi - lo + 1, -lo); if (Math.hypot(p.x - pos.x, p.y + pos.z) > (p.half || 0) + C.off) { u.which.value.set(1, 0); u.lie.value[0].w = -1e3; }      // (off the road: only what is far)
       u.farA.value = cubes[0].rt.texture; u.farB.value = cubes[1].rt.texture; u.fromA.value.subVectors(pos, cubes[0].at); u.fromB.value.subVectors(pos, cubes[1].at); u.blend.value = fade * fade * (3 - 2 * fade);
       box.position.copy(pos); box.updateMatrixWorld(true); const prev = renderer.getRenderTarget(); for (let k = 0; k < 6; k++) { renderer.setRenderTarget(rt, k); renderer.render(room, faces[k]); } renderer.setRenderTarget(prev);
     },
