@@ -1,9 +1,7 @@
 {
- "opt": "w=1600 h=900 spp=24 every=1 crf=15",
+ "opt": "w=1920 h=1080 q=ultra every=1 crf=15",
  "jobs": [
-  "f_hospital:18.6:19.6",
-  "f_hospital:19.6:20.6",
-  "f_hospital:20.6:21.4",
-  "f_hospital:32.4:33"
+  "f_gift:11.9:15",
+  "f_gift:15:18.2"
  ]
 }

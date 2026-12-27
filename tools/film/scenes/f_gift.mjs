@@ -50,7 +50,7 @@ export default async function (S) {
     [48.6, (t, u, k) => held(t, { ...between({ p: X(-2.9, 57.1, 1.42), at: X(-5.2, 55.0, 1.2), fov: 27 }, { p: X(-3.1, 57.0, 1.42), at: X(-5.2, 55.0, 1.22), fov: 25 }, k), focus: X(-5.2, 55, 1.2), f: .018, soft: .012 }, .5, 11)],
     [56.0, (t, u, k) => held(t, { ...between({ p: X(1.2, 50.0, 1.5), at: X(-5.4, 54.2, 1.2), fov: 36 }, { p: X(4.6, 47.4, 3.4), at: X(-6, 54.4, 1.9), fov: 42 }, k) }, .3, 12)],
   ], 61);
-  const at = (t) => {
+  const at = (t) => { S.showCar(t > 18.15);      // (the sheet alone is seen before: a mirror came through it)
     S.drive(car, 0, .12); S.showDriver(false); const off = t < PULL ? 0 : 5.4 * ease((t - PULL) / 1.7) ** 1.3; if (t < 32) { sheet(off, t); const m = S.thing('sheet', () => new THREE.Mesh(S.sheetGeo, S.plain('#8d8f86', .9, { side: THREE.DoubleSide })), car); m.frustumCulled = false; m.receiveShadow = false; }
     S.thing('scooter', scooter, Y(W[0], W[1], 178)); S.thing('tools', tools, Y(3.3, 57.0, 30)); chair(S, 'ch', Y(C0[0], C0[1] + .05, -118), '#2f5f8a'); table(S, 'tb', Y(-7.6, 60.6, 0), 1.6, .7); strings(S, 'st', X(-8.8, 61.6, 3.6), X(-13, 58.4, 3.3), 12); 
     const v3 = (q, h) => [q.x, q.y, q.z + h], carP = X(CU, CV, .9);
