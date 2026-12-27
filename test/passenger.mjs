@@ -1,5 +1,5 @@
 // The person beside you (passenger.js, story/people): the files are whole and light, they fit the free seat of every car, and they move as somebody who is driven, not as a spring.      node test/passenger.mjs
-import fs from 'node:fs'; import { register } from 'node:module'; import { CARS } from '../cars/index.js'; import { missionsOf } from '../missions/index.js'; import { DRIVES } from '../story/drives.js'; import { WORK } from '../story/words.js';
+import fs from 'node:fs'; import { register } from 'node:module'; import { CARS } from '../cars/index.js'; import { missionsOf } from '../missions/index.js'; import { DRIVES } from '../story/drives.js';
 const root = new URL('../', import.meta.url); register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { if (s === 'three') return { url: ${JSON.stringify(new URL('vendor/three/three.module.js', root).href)}, shortCircuit: true }; return n(s, c); }`));
 const { readPerson, createSway, freeSeat, placeBeside, RIDERS, NAMES } = await import('../passenger.js');
 let fails = 0; const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}: ${detail}`); };

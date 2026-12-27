@@ -1,7 +1,7 @@
 // The story in the game: what ties its rules (story.js), its plan (plot.js) and its words (script.js) to the drive. main.js gives it the few things of the game it needs (`game`) and calls its hooks: frame() once a picture,
 // takes(m) before a mission starts, done() when one is over, shows(m) for every gold box. It writes nothing into the physics, and in a room with friends it rests.
 // It goes on by itself: a film, then the drive after it; the telephone rings while you drive and is answered without a stop; whatever is asked for has a gold box; people talk on the way. Enter: the next line.
-import { createStory, createTalk, createPlaceOnWay, STEPS_ALL } from '../story.js';
+import { SCRIPT } from './script.js'; import { createStory, createTalk, createPlaceOnWay, STEPS_ALL } from '../story.js';
 import { PARTS, SAID, PEOPLE, lineOf, linesOf, hasFace } from './plot.js';
 import { FILMS, createFilms } from './film.js';
 import { createRace } from './race.js';
@@ -48,7 +48,7 @@ export function createPlay(game) {
   async function tapeOf(m) { if (!m || !m.race || m.id in tapes) return; tapes[m.id] = null; try { const r = await fetch(`story/ghosts/${m.id}.json`); if (r.ok) { tapes[m.id] = unpackTape(await r.text()); if (race && race.id === m.id && missions.now === m) race = { ...raceOf(m), id: m.id }; } } catch { /* the others are times alone, then */ } }
   function bring(car) { if (ghostOf === car) return; ghostOf = car; game.ghostCar(car).then((g) => { ghost = g; }).catch((e) => console.warn('no car of light', e)); }
 
-  // ---------- who speaks. h: { face: with their drawing, as on the telephone }, then: what comes after the last line
+  // ---------- who speaks. h: { face: with their drawing, as on the telephone; card: the words stand under the pay already; then: what comes after the last line }
   function speak(lines, h = {}) { if (talk) hush(); talk = createTalk(lines, voice.long); how = h; }
   function hush() { talk = null; how = null; voice.stop(); }
   function talkStep(dt) { if (!talk) return; const l = talk.step(dt); if (l) voice.say(l.id); if (talk.over) { const f = how.then; hush(); if (f) f(); } }
@@ -56,7 +56,7 @@ export function createPlay(game) {
   function answer() { if (resting()) return false; if (call && call.ring > 0) { call.ring = 0; return true; } if (talk) { voice.stop(); talk.skip(); return true; } return false; }
   const paint = () => {
     const quiet = !game.menu().driving, now = talk && talk.now, spoken = !now || voice.long(now.id) > 0; let h = '', c = '';
-    if (!quiet && !resting()) { if (scene) { h = sceneHtml(now, { spoken, pad: game.pad(), hint: scene.t < 6 }); c = 'on film'; } else if (call && call.ring > 0) { h = ringHtml(call.who, game.pad()); c = 'on'; } else if (now) { h = lineHtml(now, { face: !!how.face, spoken }); c = 'on'; } }
+    if (!quiet && !resting()) { if (scene) { h = sceneHtml(now, { spoken, pad: game.pad(), hint: scene.t < 6 }); c = 'on film'; } else if (call && call.ring > 0) { h = ringHtml(call.who, game.pad()); c = 'on'; } else if (now && !how.card) { h = lineHtml(now, { face: !!how.face, spoken }); c = 'on'; } }
     if (h === shown) return; shown = h; game.el.innerHTML = h; game.el.className = c; if (typeof document !== 'undefined' && document.body && document.body.classList) document.body.classList.toggle('scene', !!scene && !quiet);
   };
 
@@ -117,7 +117,7 @@ export function createPlay(game) {
   // main.js, when one is over. r: its result (missions.js). -> what stands under the pay
   function done(id, r) {
     const m = byId.get(id), w = SAID[id]; missions.race = missions.felt = null; if (!w || resting()) return ''; hush(); queue = []; wasAuto = ''; const asks = S.asks(id), ok = !m.race || r.k >= 0; if (m.race) { r.place = race ? race.placeOf(r.time) : 0; r.of = race ? race.of : 0; r.pass = m.race.pass; } if (m.slow) r.felt = SMOOTH[r.k];
-    if (!ok) S.fail(id); const s = S.step, f = ok && asks ? S.finish(id, r.time) : null; const bad = m.race ? !ok : m.slow || id === 'momo' ? r.k > 1 : false, line = (m.race ? (ok ? w.won : w.lost) : bad && w.sad ? w.sad : w.bye) || null, L = line && lineOf(...line); if (L && (asks || m.race)) speak([L]);
+    if (!ok) S.fail(id); const s = S.step, f = ok && asks ? S.finish(id, r.time) : null; const bad = m.race ? !ok : m.slow || id === 'momo' ? r.k > 1 : false, line = (m.race ? (ok ? w.won : w.lost) : bad && w.sad ? w.sad : w.bye) || null, L = line && lineOf(...line); if (L && (asks || m.race)) speak([L], { card: !m.auto });
     wait = m.auto ? WAIT.film : WAIT.after; told = ''; if (f && f.first && s && s.drive === id && s.then) after = { id: s.then, m }; game.again(); return L && (asks || m.race) && !m.auto ? byeHtml(L) : '';
   }
   // the menu was left, by whatever way
@@ -132,11 +132,11 @@ export function createPlay(game) {
   const bookRows = () => {
     if (game.inRoom()) return lost(); if (!S.on) return [{ label: 'Start the story', go: begins, now: true, note: 'Five parts. Your cars and your money stay as they are' }, { label: 'Drive on', go: () => game.menu().drive() }];
     const s = S.step, open = stay ? [] : jobs(), races = S.ended ? [...byId.values()].filter((m) => m.tale && m.race) : [];
-    return [...(stay || (s && (s.film || (s.drive && byId.get(s.drive).auto))) ? [{ label: 'Go on with the story', go: goOn, now: true, right: { kind: 'words', title: PARTS[S.part].title, words: PARTS[S.part].about } }] : []), ...open.map(jobRow), ...(s && s.buy ? [{ label: 'Another car', go: () => game.garage(), now: true, note: 'Buy one, or come in any other car of yours', right: { kind: 'words', title: 'A car nobody knows', words: 'Everybody at the track knows the Khukuri by its sound. Buy another car in the garage, or drive up in another one that is yours.' } }] : []),
+    return [...(stay || (s && (s.film || (s.drive && byId.get(s.drive).auto))) ? [{ label: 'Go on with the story', go: goOn, now: true, right: { kind: 'words', title: PARTS[S.part].title, words: PARTS[S.part].about, who: PARTS[S.part].who } }] : []), ...open.map(jobRow), ...(s && s.buy ? [{ label: 'Another car', go: () => game.garage(), now: true, note: 'Buy one, or come in any other car of yours', right: { kind: 'words', title: 'A car nobody knows', who: ['hari'], words: 'Everybody at the track knows the Khukuri by its sound. Buy another car in the garage, or drive up in another one that is yours.' } }] : []),
       ...races.map((m) => ({ label: m.title, value: () => 'race', go: () => go(m), note: 'Drive it again, from its start line', right: { kind: 'job', m, lines: [] } })),
-      ...(Object.keys(FILMS).some((f) => S.did(f)) ? [{ label: 'The films', page: 'films', right: { kind: 'words', title: 'The films', words: 'Every film you have seen, to see again.' } }] : []), { label: 'The people', value: () => `${met().length} of ${Object.keys(PEOPLE).filter(hasFace).length}`, right: { kind: 'people', met: met() } }, { label: 'Drive on', go: () => game.menu().drive(), right: { kind: 'words', title: S.ended ? 'Every road is open' : PARTS[S.part].title, words: S.ended ? 'So is every job of the valley, in every class you have a car for.' : PARTS[S.part].about } }];
+      ...(Object.keys(FILMS).some((f) => S.did(f)) ? [{ label: 'The films', page: 'films', right: { kind: 'words', title: 'The films', words: 'Every film you have seen, to see again.', who: ['kaji', 'kriti'] } }] : []), { label: 'The people', value: () => `${met().length} of ${Object.keys(PEOPLE).filter(hasFace).length}`, right: { kind: 'people', met: met() } }, { label: 'Drive on', go: () => game.menu().drive(), right: { kind: 'words', who: S.ended ? ['kriti', 'kaji'] : PARTS[S.part].who, title: S.ended ? 'Every road is open' : PARTS[S.part].title, words: S.ended ? 'So is every job of the valley, in every class you have a car for.' : PARTS[S.part].about } }];
   };
-  const filmRows = () => [...Object.entries(FILMS).filter(([id]) => S.did(id)).map(([id, t]) => ({ label: t, go: () => openFilm(id, true), right: { kind: 'words', title: t, words: PARTS[STEPS_ALL.find((s) => s.film === id).part].title } })), { label: 'Back to the book', go: () => game.menu().back() }];
+  const filmRows = () => [...Object.entries(FILMS).filter(([id]) => S.did(id)).map(([id, t]) => ({ label: t, go: () => openFilm(id, true), right: { kind: 'words', title: t, words: PARTS[STEPS_ALL.find((s) => s.film === id).part].title, who: [...new Set((SCRIPT[id] || []).map((l) => l[0]))] } })), { label: 'Back to the book', go: () => game.menu().back() }];
   const head = () => (!S.on ? { part: 'The story', title: 'Number seven', about: 'A father, a daughter, and a number under the paint of an old car.', far: null } : S.ended ? { part: 'The end', title: 'Number seven', about: 'Every road is open, and every job, in every class you have a car for.', far: null } : { part: `Part ${S.part + 1} of ${PARTS.length}`, title: PARTS[S.part].title, about: PARTS[S.part].about, far: S.progress() });
   const book = (rows, at, foot) => bookHtml({ ...head(), right: rows[at] && rows[at].right }, rows, at, foot()), stepWords = () => (S.begun ? 'Go on with the story' : 'Start the story');
 
@@ -157,7 +157,7 @@ export function createPlay(game) {
     pages: { job: () => (job ? jobRows() : []), book: bookRows, films: filmRows,
       begin: () => [{ label: stepWords(), go: begins, now: true, big: true, note: S.begun ? 'From where you left it' : 'With films, and the sound on. Your cars, your money and your best times stay as they are' }, { label: 'Just drive', go: () => { if (S.on) stay = true; else S.on = false; game.again(); game.menu().drive(); }, note: 'The story can begin at any time: Settings, Gameplay, or the book (B)' }],
       anew: () => [{ label: 'No, leave it', go: () => game.menu().back(), now: true }, { label: 'Yes, from the beginning', go: () => { S.again(); after = null; begins(); }, note: 'The money and the cars stay as they are' }] },
-    looks: { job: (rows, at, foot) => (job ? jobHtml(job, asked(job), rows, at, { easy: game.easy(), car: job.car ? game.titleOf(job.car) : game.carTitle(), first: wallet.never(job.id, 'A'), money: wallet.rs, lost: S.lost(job.id), foot: foot() }) : ''), book, films: book, begin: (rows, at, foot) => bookHtml({ ...head(), right: { kind: 'words', title: S.begun ? PARTS[S.part].title : 'A story in the valley', words: S.begun ? PARTS[S.part].about : 'Five parts, with films in between. All roads are open from the first minute; the jobs open one after the other.' } }, rows, at, '') },
+    looks: { job: (rows, at, foot) => (job ? jobHtml(job, asked(job), rows, at, { easy: game.easy(), car: job.car ? game.titleOf(job.car) : game.carTitle(), first: wallet.never(job.id, 'A'), money: wallet.rs, lost: S.lost(job.id), foot: foot() }) : ''), book, films: book, begin: (rows, at, foot) => bookHtml({ ...head(), right: { kind: 'words', who: PARTS[S.part].who, title: S.begun ? PARTS[S.part].title : 'A story in the valley', words: S.begun ? PARTS[S.part].about : 'Five parts, with films in between. All roads are open from the first minute; the jobs open one after the other.' } }, rows, at, '') },
     settings: () => [{ label: 'Story', value: () => (S.on ? 'On' : 'Off'), change: () => { S.on = !S.on; if (S.on) { voice.load(); wait = WAIT.next; stay = false; } game.again(); }, note: S.on ? `Only what the story asks for is there. Off: every job is open, and the story waits where you left it (${S.count} of ${S.total})` : 'Every job is open. On: the story goes on where you left it' }, ...(S.begun ? [{ label: 'The story from the beginning', page: 'anew', note: 'It asks first' }] : [])],
   };
   return T;

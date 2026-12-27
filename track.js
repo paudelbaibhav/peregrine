@@ -728,7 +728,7 @@ export function resetCar(track, car, state, dt = 1 / 240, sTarget = null) {
   return settle(track, Object.assign(state, { z: g.height, load: 1, surface: g.surface, section: g.section, ground: g, hitWall: 0, hitSolid: 0 }), loc);
 }
 // R away from the lap: back on the nearest road, on its left-hand side as Nepal drives, 10 m behind, facing the way the car was going
-export const laneOf = (R) => (R.K.median ? R.K.half * 0.5 : R.K.half * 0.45);
+export const laneOf = (R) => (!R.K ? 2.4 : R.K.median ? R.K.half * 0.5 : R.K.half * 0.45);
 function resetOnRoad(track, car, state, dt) {
   const at = state.at, R = at.road, P = R.points, n = P.length, way = Math.cos(car.yaw - P[at.a].heading) >= 0 ? 1 : -1, back = Math.round(CRASH.resetBack);
   let i = at.a - way * back; i = R.closed ? ((i % n) + n) % n : Math.max(8, Math.min(n - 9, i)); const p = P[i], keep = { mode: car.mode, dscOff: car.dscOff }, d = way * laneOf(R);

@@ -13,10 +13,10 @@ export function createFilms({ el, volume = () => 1, page = typeof document === '
     if (ready.has(id)) return ready.get(id); const v = page.createElement('video'), q = { id, video: v, cues: [], bad: false }; v.preload = 'auto'; v.playsInline = true; v.disablePictureInPicture = true; v.muted = true; v.src = fileOf(id); v.addEventListener('error', () => { q.bad = true; }); ready.set(id, q);
     fetch(fileOf(id, 'json')).then((r) => (r.ok ? r.json() : null)).then((o) => { if (o && Array.isArray(o.cues)) q.cues = o.cues; }).catch(() => {}); return q;
   }
-  const words = (c) => { const h = c ? c[3] : ''; if (now.said === h) return; now.said = h; now.sub.textContent = h; now.sub.className = h ? 'on' : ''; };
+  const words = (c) => { const h = c ? c[3] : ''; if (now.said === h) return; now.said = h; now.sub.textContent = h; now.sub.className = h ? 'sub on' : 'sub'; };
   function end(how) { if (!now) return; const q = now; now = null; try { q.video.pause(); } catch { /* gone */ } ready.delete(q.id); q.video.removeAttribute('src'); try { q.video.load(); } catch { /* gone */ } q.done(how); }
   function look() {
-    if (!now) return; const v = now.video, t = clock(); v.volume = Math.max(0, Math.min(1, volume())); v.muted = v.volume === 0; words(cueAt(now.q.cues, v.currentTime)); now.hint.className = t - now.from < FILM.hint ? 'on' : '';
+    if (!now) return; const v = now.video, t = clock(); v.volume = Math.max(0, Math.min(1, volume())); v.muted = v.volume === 0; words(cueAt(now.q.cues, v.currentTime)); now.hint.className = t - now.from < FILM.hint ? 'skip on' : 'skip';
     if (v.currentTime !== now.at) { now.at = v.currentTime; now.moved = t; } if (now.q.bad || v.ended) return end(v.ended ? 'end' : 'missing'); if (!page.hidden && t - now.moved > (now.at > 0 ? FILM.stuck : FILM.wait)) return end('stuck');
     if (page.hidden) { now.moved = t; if (!v.paused) v.pause(); } else if (v.paused && !v.ended && now.plays) v.play().catch(() => {}); requestAnimationFrame(look);
   }

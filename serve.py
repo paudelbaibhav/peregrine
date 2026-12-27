@@ -64,7 +64,7 @@ class Files(SimpleHTTPRequestHandler):
     wbufsize = 65536  # the head and the file leave together (apart, each file on an open connection waits 40 ms)
     disable_nagle_algorithm = True
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
-                      ".css": "text/css", ".wasm": "application/wasm", ".glb": "model/gltf-binary", ".webp": "image/webp"}
+                      ".css": "text/css", ".wasm": "application/wasm", ".glb": "model/gltf-binary", ".webp": "image/webp", ".mp3": "audio/mpeg", ".mp4": "video/mp4"}
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")  # after a git pull the new files are taken, the unchanged ones are not sent again

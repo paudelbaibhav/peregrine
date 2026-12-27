@@ -23,16 +23,18 @@ export const SMOOTH = ['a smooth ride', 'a few bumps', 'badly shaken'];
 const paysHtml = (m) => { const row = (k, w) => `<p class="pay"><i class="medal ${['gold', 'silver', 'bronze'][k]} open"></i><span>${w}</span><b>${rupees(payOf(m, 'A', k))}</b></p>`;
   if (m.race) { const p = m.race.pass; return p < 2 ? row(0, 'first') : `${row(0, 'first')}${row(1, p > 3 ? 'second or third' : `second${p > 2 ? ' or third' : ''}`)}${p > 3 ? row(2, `up to ${place(p)}`) : ''}`; }
   if (m.slow) return SMOOTH.map((w, k) => row(k, w)).join(''); return timesOf(m, 'A', true).map((t, k) => row(k, k === 2 ? 'later, too' : `${k ? 'up to' : 'within'} ${fmtTarget(t)}`)).join(''); };
+const racersOf = (m) => `${m.race.rivals.length + 1} drivers. ${m.race.pass === 1 ? 'Only the first place counts.' : `Up to ${place(m.race.pass)} place you are through.`}`;
 export const asksHtml = (lines, all = false) => (lines && lines.length ? `<div class="asks">${faceHtml(lines[0].who)}<div>${(all ? lines : lines.slice(0, 1)).map((l) => `<p><b>${esc(nameOf(l.who))}</b>${esc(l.en)}</p>`).join('')}</div></div>` : '');
 export function jobHtml(m, lines, rows, at, { easy = true, car = '', first = false, money = 0, lost = 0, foot = '' } = {}) {
-  const r = rows[at], T = m.race ? `${m.race.rivals.length + 1} drivers. ${m.race.pass === 1 ? 'Only the first place counts.' : `Up to ${place(m.race.pass)} place you are through.`}${lost ? ' Not enough last time: once more.' : ''}` : m.slow ? 'Slowly: hard braking and fast bends are what counts here, not the clock.' : 'You are never too late, but quicker pays more.';
+  const r = rows[at], T = m.race ? `${racersOf(m)}${lost ? ' Not enough last time: once more.' : ''}` : m.slow ? 'Slowly: hard braking and fast bends are what counts here, not the clock.' : 'You are never too late, but quicker pays more.';
   return `<div class="side"><div class="named">${logoHtml(m.id)}<h2>${esc(m.title)}</h2></div><p class="where">${esc(m.line)}.</p>${asksHtml(lines, true)}
 <div class="pays">${paysHtml(m, easy)}</div><div class="about"><p>${T}${first ? ' The first time it pays half as much again.' : ''} You drive the ${esc(car)}.</p></div>${rowsHtml(rows, at)}<p class="note">${r && r.note ? esc(r.note) : ''}</p><p class="purse">Your money <b>${rupees(money)}</b></p>${foot}</div>`;
 }
 
-// ---------- the book. Left: the part and what is open; right: whatever the cursor stands on. right: { kind: 'job', m, lines } | { kind: 'people', met } | { kind: 'words', title, words }
+// ---------- the book. Left: the part and what is open; right: whatever the cursor stands on. right: { kind: 'job', m, lines } | { kind: 'people', met } | { kind: 'words', title, words, who: whose faces }
 const peopleHtml = (met) => `<h3>The people</h3><div class="met">${Object.keys(PEOPLE).filter(hasFace).map((id) => (met.includes(id) ? `<figure>${faceHtml(id)}<figcaption>${esc(nameOf(id))}<small>${esc(roleOf(id))}</small></figcaption></figure>` : '<figure class="not"><span>?</span><figcaption>&nbsp;<small>not met yet</small></figcaption></figure>')).join('')}</div>`;
-const rightHtml = (r) => (!r ? '' : r.kind === 'people' ? peopleHtml(r.met) : r.kind === 'job' ? `<div class="named">${logoHtml(r.m.id)}<h3>${esc(r.m.title)}</h3></div><p class="km">${esc(r.m.line)}.</p>${asksHtml(r.lines)}` : `<h3>${esc(r.title)}</h3><p class="told">${esc(r.words)}</p>`);
+const facesHtml = (who = []) => (who.some(hasFace) ? `<div class="who">${who.filter(hasFace).map((id) => faceHtml(id)).join('')}</div>` : '');
+const rightHtml = (r) => (!r ? '' : r.kind === 'people' ? peopleHtml(r.met) : r.kind === 'job' ? `<div class="named">${logoHtml(r.m.id)}<h3>${esc(r.m.title)}</h3></div><p class="km">${esc(r.m.line)}.${r.m.race ? ' ' + racersOf(r.m) : ''}</p>${asksHtml(r.lines)}${r.m.race ? facesHtml(['tara']) : ''}` : `<h3>${esc(r.title)}</h3><p class="told">${esc(r.words)}</p>${facesHtml(r.who)}`);
 // b: { part (words over the title), title, about, far: { done, of } or null, right }
 export function bookHtml(b, rows, at, foot = '') {
   const r = rows[at];

@@ -1094,7 +1094,7 @@ const againNow = () => (lastDone === 'mission' && lastMission ? startOn(lastMiss
 function drawGhost(dt, quiet) {
   if (!ghostCar) return; const on = laps.running && !quiet && !(bench && bench.on), left = on ? toFinish(laps) : null;
   if (tale) taleFrame(dt, quiet || !!(bench && bench.on)); if (on) ghostCar.update(book.ghost(run.id), Math.max(0, laps.t - PHYSICS_DT + acc), pose, camera.position, renderer.toneMappingExposure, dt); else if (ghostCar.seen) ghostCar.hide();
-  { const M = missions.now && missions.now.route; const W = !quiet && racing('way'); finish.update(W ? W.id : M && !quiet ? M.id : on ? run.id : null, W ? W.len - W.u : M ? M.len - M.u : left, renderer.toneMappingExposure); } missionBoxes.update(missions, pose, renderer.toneMappingExposure, quiet || inRoom() || laps.mode || !!(bench && bench.on));
+  { const M = missions.now && missions.now.route; const W = !quiet && racing('way'); finish.update(W ? W.id : M && !quiet ? M.id : on ? run.id : null, W ? W.len - W.u : M ? M.len - M.u : left, renderer.toneMappingExposure); } missionBoxes.update(missions, pose, renderer.toneMappingExposure, quiet || inRoom() || !!(tale && tale.scene) || laps.mode || !!(bench && bench.on));
 }
 let lapSeen = 0;
 // the gold boxes on the small map: all of them while you drive freely, the one you are led to at its rim; in a mission only the end of it
@@ -1551,7 +1551,7 @@ function oneFrame(now) {
   acc += dt + late; if (mates) matesFrame(now, dt);
   if (pressedOnce.reset) { pressedOnce.reset = false; if (!heldNow() && !(tale && tale.holds)) resetHere(); }
   if (track.net && landGuard(dt)) resetHere();
-  let input = readInput(); if (tale && tale.holds) input = { ...IDLE, throttle: 0, steer: 0, brake: 1, handbrake: true, shiftUp: false, shiftDown: false };
+  let input = readInput(); if (tale && tale.holds) input = { ...IDLE, throttle: 0, steer: 0, brake: Math.hypot(car.vx, car.vy) > 0.6 ? 1 : 0, handbrake: true, shiftUp: false, shiftDown: false };
   fxInput = input;
   if (bench && bench.drive(dt)) acc = 0;        // the benchmark lap: the car on rails, no physics
   while (acc >= PHYSICS_DT) {

@@ -8,7 +8,7 @@ export const NAMES = ['Tara', 'Prakash', 'Sita', 'Dorje', 'Manish', 'Anu', 'Bish
 
 // tape: unpackTape's, or null (then the others are times alone); route: the way. -> what a race needs to know. lost: how often it was not enough
 export function createRace(m, tape, route, { easy = true, carClass = 'A', lost = 0 } = {}) {
-  const base = (tape ? tape.time : route.len / 27) * RACE.hand * (easy ? 1 : RACE.real) * RACE.cls[carClass] * (1 + Math.min(RACE.most, RACE.ease * lost)), T = m.race.rivals.map((r) => r * base), of = T.length + 1;
+  const base = m.race.pace * RACE.hand * (easy ? 1 : RACE.real) * RACE.cls[carClass] * (1 + Math.min(RACE.most, RACE.ease * lost)), T = m.race.rivals.map((r) => r * base), of = T.length + 1;
   // how far along the way each note of the recording is
   let U = null; if (tape) { const K = tape.data.length / tape.n; U = new Float32Array(tape.n); route.reset(); for (let i = 0; i < tape.n; i++) U[i] = Math.max(i ? U[i - 1] : 0, route.at(tape.data[i * K], tape.data[i * K + 1])); route.reset(); }
   const where = (t) => { if (!U) return Math.min(1, t) * route.len; const f = Math.min(tape.n - 1.001, Math.max(0, t * tape.time / TAPE.dt)), i = f | 0; return U[i] + (U[i + 1] - U[i]) * (f - i); };      // (t: 0 to 1, the share of a rival's own time)
