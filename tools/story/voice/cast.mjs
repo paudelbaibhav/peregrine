@@ -1,5 +1,5 @@
 // Who speaks with which of Google's ready voices, and which two share one recording (one request takes two speakers). Writes ask.json, which the GitHub job speaks (.github/workflows/story-voices.yml).
-//   node tools/story/voice/cast.mjs <takes to speak now, by commas>
+//   node tools/story/voice/cast.mjs <takes to speak now, by commas, or -> <takes in takes/ to listen to again>
 // The style is his pick of Dec 27, "Call 1 is best": quiet, ordinary, no overacting; a few words of style for each line, never long directions; "!" becomes "।" so that no voice jumps.
 import fs from 'node:fs'; import { SCRIPT, CROWD } from '../../../story/script.js';
 export const VOICES = {
@@ -16,4 +16,4 @@ export function takeOf(name) {
   const two = TAKES[name], L = []; for (const [k, lines] of Object.entries(SCRIPT)) lines.forEach(([who, ne, , how], i) => { const [by, as] = AS[who] || [who]; const own = (ONLY[name] || {})[by]; if (two.includes(by) && (!own || own.includes(`${k}_${i + 1}`))) L.push({ id: `${k}_${i + 1}`, who: by, style: how || as || VOICES[by][1], text: plain(ne) }); });
   CROWD.forEach(([who, ne, how], i) => { if (two.includes(who)) L.push({ id: `crowd_${i + 1}`, who, style: how, text: plain(ne) }); }); return { voices: Object.fromEntries(two.map((w) => [w, VOICES[w][0]])), turns: L };
 }
-if (process.argv[1].endsWith('cast.mjs')) { const now = (process.argv[2] || '').split(',').filter(Boolean), out = { model: 'gemini-3.8-flash-tts', now, takes: Object.fromEntries(now.map((n) => [n, takeOf(n)])) }; fs.writeFileSync(new URL('./ask.json', import.meta.url), JSON.stringify(out, null, 1)); for (const n of now) console.log(n, out.takes[n].turns.length, 'lines', out.takes[n].turns.reduce((s, t) => s + t.text.length, 0), 'letters'); }
+if (process.argv[1].endsWith('cast.mjs')) { const [now, hear] = [2, 3].map((k) => (process.argv[k] || '').split(',').filter((x) => x && x !== '-')), out = { model: 'gemini-3.8-flash-tts', now, hear, takes: Object.fromEntries(now.map((n) => [n, takeOf(n)])) }; fs.writeFileSync(new URL('./ask.json', import.meta.url), JSON.stringify(out, null, 1)); for (const n of now) console.log(n, out.takes[n].turns.length, 'lines', out.takes[n].turns.reduce((s, t) => s + t.text.length, 0), 'letters'); }

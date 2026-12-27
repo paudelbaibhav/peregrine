@@ -14,12 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/story/voice }
+      - run: sudo apt-get install -y -qq flac >/dev/null; for f in tools/story/voice/takes/*.flac; do [ -f "$f" ] && flac -d --silent "$f"; done; true
       - name: Speak the takes, only on the free plan
         env: { GEMINI_1: "${{ secrets.GEMINI_1 }}" }
         run: python3 tools/story/voice/say.py takes
       - name: Save the takes in this branch
         run: |
-          sudo apt-get install -y -qq flac >/dev/null; flac -8 --silent --delete-input-file takes/*.wav; mkdir -p tools/story/voice/takes; mv takes/* tools/story/voice/takes/
+          rm -f tools/story/voice/takes/*.wav; ls takes/*.wav >/dev/null 2>&1 && flac -8 --silent --delete-input-file takes/*.wav; mkdir -p tools/story/voice/takes; mv takes/* tools/story/voice/takes/
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add tools/story/voice/takes; git diff --cached --quiet && exit 0
           git commit -qm "Story voices: new takes, as they came [skip ci]"
