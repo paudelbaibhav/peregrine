@@ -61,13 +61,13 @@ export function createFriends({ track, car, state, cars, paints, specOf, mine, s
   function end() { if (beat) { clearInterval(beat); beat = null; } wasOn = false; code = null; clear(); if (R) R.clear(); }
   let R = null; const who = (n) => { const p = all.get(n); return p && p.hi; };
   const F = { S, link, get race() { return R; }, tell: (text) => link.send(text), nameOf: (n) => (n === me ? nameOf(name) : who(n) ? nameOf(who(n).name) : ''), carOf: (n) => who(n) && who(n).car, get on() { return !!code; }, get code() { return code; }, get state() { return link.state; }, get off() { return off; }, get me() { return me; }, get name() { return name; }, get nameNow() { return nameOf(name); }, get size() { return all.size + 1; }, get now() { return stepT; },
-    start() { begin(newRoom()); met = true; return code; }, join(c) { if (!ROOM.test(c)) return false; begin(c); return true; }, leave() { link.stop(); end(); changed(); },
+    start() { begin(newRoom()); met = true; return code; }, join(c) { if (!ROOM.test(c)) return false; begin(c); return true; }, leave() { if (R) R.leave(); link.stop(); end(); changed(); },
     // another name: the next one that nobody has
     rename(by) { const taken = names(); do name = (name + by + NAMES.length) % NAMES.length; while (taken.includes(name)); keepName(name); hello(); changed(); },
     // everybody else: [{ n, name, car, d (m to you), away, f, C }], the nearest first
     list() { return [...all.values()].filter((p) => p.hi).map((p) => ({ n: p.n, p, name: nameOf(p.hi.name), car: p.hi.car, away: !!(p.last && p.last.away), at: p.f && p.last ? p.f.drawn() : null, d: p.last ? Math.hypot(p.last.x - car.x, p.last.y - car.y) : Infinity })).sort((a, b) => a.d - b.d); },
     // a picture begins. at: its moment (ms, as requestAnimationFrame tells it), acc: s of physics it still has to do, dt: s since the one before
-    frame(at, acc, dt) { if (paused) { paused = false; awayAt = -Infinity; since = 1e6; } held = clock(); link.tick(dt); stepT = link.now(at) - acc; },
+    frame(at, acc, dt) { if (R) R.picture(clock()); if (paused) { paused = false; awayAt = -Infinity; since = 1e6; } held = clock(); link.tick(dt); stepT = link.now(at) - acc; },
     // after each step of the physics
     // stand: your car is held on the grid of a race (race.js): it moves for nobody
     step(input, stand = false) {

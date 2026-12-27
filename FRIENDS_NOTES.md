@@ -62,7 +62,7 @@ In a room: Esc, **Play with friends**, **Race each other**. Pick the track, the 
 
 **The server only passes on.** It knows no cars and keeps nothing. Everything that arrives is a stranger's word: read by its length, and what no car could do is thrown away.
 
-**A race is the players' own.** The server knows nothing of it. Whoever asks says what is raced; at the start they send one moment, 7 s ahead, on the clock all share, and the places by lot. Each game holds its own car until that moment and times its own finish to a step of the physics. How far along each car is comes with its news (4 bytes), so a race costs the line next to nothing and Cloudflare no more messages.
+**A race is the players' own.** The server knows nothing of it. Whoever asks says what is raced; they draw the places by lot; every game puts its car there and says when its picture runs (a new place takes some computers seconds to load); then one moment is sent, 4 s ahead, on the clock all share. Nobody is waited for longer than 12 s. Each game holds its own car until that moment and times its own finish to a step of the physics. How far along each car is comes with its news (4 bytes), so a race costs the line next to nothing and Cloudflare no more messages.
 
 **Whoever isn't in it is air to it.** A car in the race and one that isn't drive through each other, or anybody could park on the line. Those in it crash as always.
 

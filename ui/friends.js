@@ -25,7 +25,7 @@ export async function copyText(text) {
 
 // ---------- the names over the cars: a line of plain text each, moved with the picture. spot(x, y, z, out): where that is on the screen { x, y, d (m from the eye), front }
 export function createNames(spot) {
-  const box = document.createElement('div'); box.id = 'names'; const map = document.getElementById('minimap'); if (map) map.before(box); else document.body.appendChild(box); const tags = [], at = { x: 0, y: 0, d: 0, front: false };
+  const box = document.createElement('div'); box.id = 'names'; const first = document.getElementById('laps') || document.getElementById('minimap'); if (first) first.before(box); else document.body.appendChild(box); const tags = [], at = { x: 0, y: 0, d: 0, front: false };
   return { box,
     // L: friends.js pictures(); on: false hides them all
     draw(L, on) {

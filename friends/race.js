@@ -7,9 +7,9 @@
 //   - Who races and who doesn't drive through each other: nobody can stand in the way of a race. Those in it touch, as always. Nothing about any car is changed, and nobody drives for anybody.
 import { layWay, ROUTE } from '../routes.js';
 import { groundAt, locate } from '../track.js';
-export const RACE = { lead: 60, gap: 7, front: 3, side: 2.6, edge: 1.7, ready: 7, say: 3, quiet: 20, wait: [60, 120, 0.5], show: 20, laps: [1, 2, 3, 5], most: 8, swap: 0.5, settle: 0.7, mark: 5, big: 300 };
+export const RACE = { lead: 60, gap: 7, front: 3, side: 2.6, edge: 1.7, ready: 4.2, calm: [0.25, 4, 0.7], patience: 12, say: 3, quiet: 20, wait: [60, 120, 0.5], show: 20, laps: [1, 2, 3, 5], most: 8, swap: 0.5, settle: 0.7, mark: 5, big: 300 };
 // lead: m of road behind the start line that belong to the way; gap: m from one car on the grid to the next, left and right of the middle in turn; front: m from the line to the first; side, edge: m to the middle, and at least to the road's edge;
-// ready: s from 'start' to GO; say: s between two words about yourself; quiet: s without news until somebody counts as out; wait: when the first is in, the others have this many s more: at least, at most, this share of the winner's time;
+// ready: s to GO once everybody stands on the grid and their picture runs; calm: that is, pictures not more than so many s apart, so many of them, and at least so many s; patience: s that the others are waited for; say: s between two words about yourself; quiet: s without news until somebody counts as out; wait: when the first is in, the others have this many s more: at least, at most, this share of the winner's time;
 // show: s the result stays up; swap: m somebody has to be past you before the places change (side by side they would flicker), settle: s after which less will do; mark: m between two notes of the time
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const RULES = ['class', 'car', 'any'];
@@ -36,10 +36,10 @@ const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 export function readRace(text, runs, cars) {
   try {
     if (text.length > RACE.big) return null; const r = JSON.parse(text).r; if (!r || typeof r !== 'object' || !whole(r.id, 1, 1e9)) return null; if (r.k === 'no') return { k: 'no', id: r.id }; if (!whole(r.p, 1, 1e9)) return null;
-    if (r.k === 'me') return ['in', 'out', 'run', 'done'].includes(r.s) && (r.s !== 'done' || (Number.isFinite(r.t) && r.t > 1 && r.t < 36000)) ? { k: 'me', id: r.id, p: r.p, s: r.s, t: r.s === 'done' ? r.t : null } : null;
+    if (r.k === 'me') return ['in', 'out', 'run', 'done'].includes(r.s) && (r.s !== 'done' || (Number.isFinite(r.t) && r.t > 1 && r.t < 36000)) ? { k: 'me', id: r.id, p: r.p, s: r.s, set: !!r.set, t: r.s === 'done' ? r.t : null } : null;
     if (r.k !== 'race' || !runs.includes(r.run) || !RACE.laps.includes(r.laps) || !RULES.includes(r.rule) || !cars.includes(r.car) || !['A', 'B', 'C'].includes(r.cls)) return null;
     const o = { k: 'race', id: r.id, p: r.p, run: r.run, laps: r.laps, rule: r.rule, car: r.car, cls: r.cls, easy: !!r.easy, at: null, grid: null };
-    if (r.at != null) { if (!Number.isFinite(r.at) || !Array.isArray(r.grid) || r.grid.length < 2 || r.grid.length > RACE.most || !r.grid.every((p) => whole(p, 1, 1e9)) || new Set(r.grid).size !== r.grid.length) return null; o.at = r.at; o.grid = r.grid.slice(); } return o;
+    if (r.at != null && (!Number.isFinite(r.at) || r.grid == null)) return null; if (r.grid != null) { if (!Array.isArray(r.grid) || r.grid.length < 2 || r.grid.length > RACE.most || !r.grid.every((p) => whole(p, 1, 1e9)) || new Set(r.grid).size !== r.grid.length) return null; o.at = r.at ?? null; o.grid = r.grid.slice(); } return o;
   } catch { return null; }
 }
 // does a car fit a race? clsOf(id): its class
@@ -47,21 +47,23 @@ export const fits = (N, car, clsOf) => N.rule === 'any' || (N.rule === 'car' ? c
 
 // ---------- the race of this room, as one player's game knows it. F: friends.js; mine(): { car, cls, easy }; clsOf(car id); put(spot, easy): the car onto the grid, in this way of driving; back(): the race is over for you: your own way of driving again
 export function createRace({ F, track, runs, cars, car, mine, clsOf, put = () => {}, back = () => {}, say = () => {}, changed = () => {}, rnd = Math.random }) {
-  const pid = 1 + Math.floor(rnd() * 999999998), ids = runs.map((r) => r.id); let N = null, meIn = false, was = null, saidAt = -Infinity, order = [], shown = 0, hid = false, early = [], close = new Map();      // (early: said before this computer knows the room's clock)
+  const pid = 1 + Math.floor(rnd() * 999999998), ids = runs.map((r) => r.id); let N = null, meIn = false, was = null, saidAt = -Infinity, order = [], shown = 0, hid = false, early = [], close = new Map(), since = 0, seen = 0, calm = 0;      // (early: said before this computer knows the room's clock)
   // N: { id, p (who asked), owner (their place in the room), run, laps, rule, car, cls, easy, at (s, the room's clock) or null, grid, phase: 'ask' | 'grid' | 'run' | 'over', W (the way), R: Map p -> racer }
   // a racer: { p, n (place in the room), name, s: 'in' | 'run' | 'done' | 'out', time, m, v, t (what m and v are of), marks: [m, t, ...], heard }
   const tell = (o) => F.tell(JSON.stringify({ r: o })), now = () => F.link.now(), racer = (p) => { let q = N.R.get(p); if (!q) { q = { p, n: -1, name: '', s: 'in', time: null, m: NaN, v: 0, t: 0, marks: [], heard: F.link.now() }; N.R.set(p, q); } return q; };
-  const nameOf = (q) => (q.p === pid ? F.nameNow : (q.name = F.nameOf(q.n) || q.name) || 'Somebody'), whole_ = () => { const { id, p, run, laps, rule, car: c, cls, easy, at, grid } = N; return { k: 'race', id, p, run: run.id, laps, rule, car: c, cls, easy, ...(at != null ? { at, grid } : {}) }; };
-  const word = () => { const q = N.R.get(pid); tell({ k: 'me', id: N.id, p: pid, s: q ? q.s : 'out', ...(q && q.s === 'done' ? { t: q.time } : {}) }); saidAt = F.link.now(); };
+  const nameOf = (q) => (q.p === pid ? F.nameNow : (q.name = F.nameOf(q.n) || q.name) || 'Somebody'), whole_ = () => { const { id, p, run, laps, rule, car: c, cls, easy, at, grid } = N; return { k: 'race', id, p, run: run.id, laps, rule, car: c, cls, easy, ...(grid ? { grid } : {}), ...(at != null ? { at } : {}) }; };
+  const word = () => { const q = N.R.get(pid); tell({ k: 'me', id: N.id, p: pid, s: q ? q.s : 'out', ...(q && q.set ? { set: 1 } : {}), ...(q && q.s === 'done' ? { t: q.time } : {}) }); saidAt = F.link.now(); };
   const mark = (q, m, t) => { const M = q.marks; if (!M.length || m > M.at(-2) + RACE.mark) M.push(m, t); };
   // when was somebody at m? s on the room's clock, or null
   const whenAt = (q, m) => { const M = q.marks; if (!M.length || m < M[0]) return null; if (m >= M.at(-2)) { const by = q.m - M.at(-2); return by > 0.01 ? M.at(-1) + (Math.min(m, q.m) - M.at(-2)) / by * (q.t - M.at(-1)) : M.at(-1); } let a = 0, b = M.length / 2 - 1; while (b - a > 1) { const c = (a + b) >> 1; if (M[2 * c] <= m) a = c; else b = c; } const f = (m - M[2 * a]) / (M[2 * b] - M[2 * a] || 1); return M[2 * a + 1] + f * (M[2 * b + 1] - M[2 * a + 1]); };
   function begin(r, n) { N = { id: r.id, p: r.p, owner: n, run: runs.find((x) => x.id === r.run), laps: r.run === 'lap' ? r.laps : 1, rule: r.rule, car: r.car, cls: r.cls, easy: r.easy, at: null, grid: null, phase: 'ask', W: null, R: new Map(), first: null }; meIn = false; was = null; order = []; hid = false; close.clear(); }
   function drop(words = '') { if (!N) return; const had = meIn && N.phase !== 'ask' && N.phase !== 'over'; N = null; meIn = false; if (words) say(words); if (had) back(); changed(); }
+  // whoever asked (or, if they are out, the first on the grid) says when it goes: as soon as everybody's picture runs, for a new place takes some computers seconds to load
+  function setOff() { if (!N || !meIn || N.phase !== 'grid' || N.at != null) return; const L = N.grid.map((p) => N.R.get(p)).filter((q) => q.s === 'run' && (q.p === pid || q.n >= 0)), who = L.find((q) => q.p === N.p) || L[0]; if (!who || who.p !== pid || !(L.every((q) => q.set) || now() - since > RACE.patience)) return; N.at = Math.round((now() + RACE.ready) * 1e4) / 1e4; tell(whole_()); changed(); }
   function line(r) {      // the start is said: everybody in it onto their place
     N.at = r.at; N.grid = r.grid; N.phase = 'grid'; for (const p of r.grid) { const q = racer(p); if (q.s === 'in') q.s = 'run'; } for (const q of [...N.R.values()]) if (!r.grid.includes(q.p)) N.R.delete(q.p); N.W = courseOf(track, N.run, N.laps);
-    const S = gridOf(track, N.W, r.grid.length); r.grid.forEach((p, i) => { const q = racer(p); if (Number.isNaN(q.m)) { q.m = S[i].m; q.t = r.at; q.v = 0; } }); order = r.grid.slice();
-    const k = r.grid.indexOf(pid); if (meIn && k >= 0 && F.link.now() < r.at + 5) { was = mine(); put(S[k], N.easy); N.W.hint = Math.max(0, N.W.points.findIndex((p) => p.s - N.W.lead >= S[k].m)); N.W.u = S[k].m + N.W.lead; N.W.off = 0; racer(pid).m = S[k].m; saidAt = -Infinity; } else if (meIn) { meIn = false; say('The race started without you'); } if (N.phase === 'grid' && F.link.now() > r.at) N.phase = 'run'; changed();
+    const S = gridOf(track, N.W, r.grid.length); r.grid.forEach((p, i) => { const q = racer(p); if (Number.isNaN(q.m)) { q.m = S[i].m; q.t = r.at ?? now(); q.v = 0; } }); order = r.grid.slice();
+    const k = r.grid.indexOf(pid); since = now(); seen = calm = 0; if (meIn && k >= 0 && (r.at == null || now() < r.at + 5)) { was = mine(); put(S[k], N.easy); N.W.hint = Math.max(0, N.W.points.findIndex((p) => p.s - N.W.lead >= S[k].m)); N.W.u = S[k].m + N.W.lead; N.W.off = 0; racer(pid).m = S[k].m; saidAt = -Infinity; } else if (meIn) { meIn = false; say('The race started without you'); } if (N.phase === 'grid' && r.at != null && now() > r.at) N.phase = 'run'; changed();
   }
   function over() { if (!N || N.phase === 'over') return; const in_ = meIn; N.phase = 'over'; shown = RACE.show; if (in_) back(); changed(); }
   // is a, who is listed behind b, past b? By more than `swap` m at once, by less after a moment: so side by side the places don't flicker, and still every screen comes to the same ones
@@ -81,38 +83,40 @@ export function createRace({ F, track, runs, cars, car, mine, clsOf, put = () =>
     // the question, or the result, goes from the screen
     hide() { shown = 0; hid = true; }, get ready() { return N && N.phase === 'ask' ? [...N.R.values()].filter((q) => q.s === 'in' && (q.p === pid ? meIn && fits(N, mine().car, clsOf) : q.n >= 0 && F.carOf(q.n) && fits(N, F.carOf(q.n), clsOf))) : []; },
     // who asked says go: the places are drawn by lot
-    start() { if (!N || N.phase !== 'ask' || N.p !== pid) return false; const L = R.ready.map((q) => q.p).slice(0, RACE.most); if (L.length < 2 || !L.includes(pid)) return false; for (let i = L.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [L[i], L[k]] = [L[k], L[i]]; } N.at = Math.round((F.link.now() + RACE.ready) * 1e4) / 1e4; N.grid = L; tell(whole_()); line({ at: N.at, grid: L }); return true; },
+    start() { if (!N || N.phase !== 'ask' || N.p !== pid) return false; const L = R.ready.map((q) => q.p).slice(0, RACE.most); if (L.length < 2 || !L.includes(pid)) return false; for (let i = L.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [L[i], L[k]] = [L[k], L[i]]; } N.grid = L; tell(whole_()); line({ at: null, grid: L }); return true; },
+    // a picture is drawn, at `at` ms: does this computer's picture run?
+    picture(at) { if (!N || !meIn || N.phase !== 'grid' || N.at != null) return; const q = N.R.get(pid), s = (at - seen) / 1000, [apart, many, least] = RACE.calm; seen = at; calm = s < apart ? calm + 1 : 0; if (!q.set && calm >= many && now() - since > least) { q.set = true; word(); } setOff(); },
     // a car that is in the race and one that isn't drive through each other
     apart(n) { if (!N || N.phase === 'ask' || N.phase === 'over') return false; let q = null; for (const x of N.R.values()) if (x.n === n) q = x; return !!active(q) !== !!(meIn && active(N.R.get(pid))); },
     // ---------- what comes in. n: whose word
     heard(n, text) {
       if (!text.startsWith('{"r"')) return false; if (!F.link.ready) { if (early.length < 40) early.push([n, text]); return true; } const r = readRace(text, ids, cars); if (!r) { F.S.bad++; return true; }
       if (r.k === 'race') {
-        if (N && N.phase !== 'over' && N.id !== r.id) { if (N.phase !== 'ask' || (r.at == null && r.id > N.id)) return true; const mineToo = N.p === pid; if (mineToo) tell({ k: 'no', id: N.id }); N = null; meIn = false; }      // (two asked at the same moment: everybody keeps the same one)
-        if (N && N.phase === 'over' && N.id === r.id) return true; const fresh = !N || N.id !== r.id; if (fresh) { if (r.at != null && F.link.now() > r.at + 7200) return true; begin(r, n); if (r.at == null) R.onask(); } if (r.at == null && r.p === N.p) { racer(r.p).n = n; N.owner = n; } if (r.at != null && N.phase === 'ask' && (fresh || n === N.owner)) line(r); changed(); return true;
+        if (N && N.phase !== 'over' && N.id !== r.id) { if (N.phase !== 'ask' || (!r.grid && r.id > N.id)) return true; const mineToo = N.p === pid; if (mineToo) tell({ k: 'no', id: N.id }); N = null; meIn = false; }      // (two asked at the same moment: everybody keeps the same one)
+        if (N && N.phase === 'over' && N.id === r.id) return true; const fresh = !N || N.id !== r.id; if (fresh) { if (r.at != null && F.link.now() > r.at + 7200) return true; begin(r, n); if (!r.grid) R.onask(); } if (!r.grid && r.p === N.p) { racer(r.p).n = n; N.owner = n; } if (r.grid && N.phase === 'ask' && (fresh || n === N.owner)) line(r); else if (r.at != null && N.phase === 'grid' && N.at == null) N.at = r.at; changed(); return true;
       }
       if (!N || r.id !== N.id) return true; if (r.k === 'no') { if (n === N.owner && N.phase === 'ask' && N.p !== pid) drop(`${F.nameOf(n) || 'Somebody'} called the race off`); return true; }
-      if (r.p === pid) return true; if (N.phase !== 'ask' && !N.R.has(r.p)) return true; const q = racer(r.p); q.n = n; q.heard = F.link.now(); for (const x of N.R.values()) if (x !== q && x.n === n) x.n = -1; const before = q.s;
+      if (r.p === pid) return true; if (N.phase !== 'ask' && !N.R.has(r.p)) return true; const q = racer(r.p); q.n = n; q.name = F.nameOf(n) || q.name; q.heard = F.link.now(); for (const x of N.R.values()) if (x !== q && x.n === n) x.n = -1; const before = q.s; if (r.set) q.set = true;
       if (r.s === 'done') { if (q.s !== 'done') { q.s = 'done'; q.time = r.t; if (N.first == null || r.t < N.first) N.first = r.t; } } else if (q.s !== 'done') q.s = N.phase === 'ask' ? r.s : r.s === 'in' ? 'run' : r.s; if (N.phase === 'ask' && q.s === 'out') N.R.delete(q.p);
       if (before !== q.s) { check(); changed(); } return true;
     },
     onask() {},
     // the news of somebody's car: how far along they are, at t
-    news(n, m, v, t) { if (!N || N.phase === 'ask' || !Number.isFinite(m)) return; for (const q of N.R.values()) if (q.n === n && q.p !== pid) { if (t <= q.t && q.marks.length) return; q.m = m; q.v = v; q.t = t; q.heard = F.link.now(); if (q.s === 'out' && q.lost) { q.s = 'run'; q.lost = false; } if (t >= N.at) { if (!q.marks.length && t < N.at + 2) mark(q, m - v * (t - N.at) * 0.5, N.at); mark(q, m, t); } } },
+    news(n, m, v, t) { if (!N || N.phase === 'ask' || !Number.isFinite(m)) return; for (const q of N.R.values()) if (q.n === n && q.p !== pid) { if (t <= q.t && q.marks.length) return; q.m = m; q.v = v; q.t = t; q.heard = F.link.now(); if (q.s === 'out' && q.lost) { q.s = 'run'; q.lost = false; } if (N.at != null && t >= N.at) { if (!q.marks.length && t < N.at + 2) mark(q, m - v * (t - N.at) * 0.5, N.at); mark(q, m, t); } } },
     came() { if (!N || (!meIn && N.p !== pid) || N.phase === 'over') return; if (N.p === pid || N.phase !== 'ask') tell(whole_()); if (meIn) word(); },
     left(n) { if (!N) return; for (const q of N.R.values()) if (q.n === n && q.p !== pid) { if (N.phase === 'ask') { N.R.delete(q.p); } else { q.n = -1; q.heard = F.link.now(); } } if (N.phase === 'ask' && n === N.owner && N.p !== pid) drop('Whoever asked for the race has left'); changed(); },
     // the line is there again, perhaps with another place in the room
     cut() { early.length = 0; if (N) for (const q of N.R.values()) if (q.p !== pid) { q.n = -1; q.heard = F.link.now(); } }, again() { for (const [n, text] of early.splice(0)) R.heard(n, text); if (!N) return; if (N.R.has(pid)) N.R.get(pid).n = F.me; R.came(); }, clear() { drop(); },
     // once a second
     tick(dt = 1) {
-      if (!N) return; const t = F.link.now(); if (N.phase === 'over') { shown -= dt; return; } if (meIn && F.link.ready && t - saidAt > RACE.say) { if (N.p === pid && (N.phase === 'ask' || t < N.at + 10)) tell(whole_()); word(); }
+      if (!N) return; const t = F.link.now(); if (N.phase === 'over') { shown -= dt; return; } if (meIn && F.link.ready && t - saidAt > RACE.say) { if (N.p === pid && (N.phase === 'ask' || N.at == null || t < N.at + 10)) tell(whole_()); word(); }
       if (meIn && N.phase === 'ask' && !fits(N, mine().car, clsOf)) { if (N.p === pid) R.leave('Another car: the race is called off. Ask again with this one'); else R.leave('This car does not fit the race'); return; }
-      if (N.phase === 'grid' && t >= N.at + 0.5) N.phase = 'run'; if (N.phase === 'run') { for (const q of N.R.values()) if (q.p !== pid && q.s === 'run' && t - q.heard > RACE.quiet) { q.s = 'out'; q.lost = true; changed(); } check(); }
+      setOff(); if (N.phase === 'grid' && N.at != null && t >= N.at + 0.5) N.phase = 'run'; if (N.phase === 'run') { for (const q of N.R.values()) if (q.p !== pid && q.s === 'run' && t - q.heard > RACE.quiet) { q.s = 'out'; q.lost = true; changed(); } check(); }
       if (meIn && was && N && N.phase !== 'ask' && N.phase !== 'over' && N.R.get(pid).s === 'run') { const M = mine(); if (M.car !== was.car) R.leave('Another car: you are out of the race'); else if (M.easy !== N.easy) R.leave('Another way of driving: you are out of the race'); }
     },
     // after each step of your car. -> 'go', 'done' or null
     step(dt) {
-      if (!N || !meIn || N.phase === 'ask' || N.phase === 'over') return null; const q = N.R.get(pid), t = F.now; if (N.phase === 'grid') { q.t = t; if (t < N.at) return null; N.phase = 'run'; mark(q, q.m, t); if (q.s === 'run') { changed(); return 'go'; } }
+      if (!N || !meIn || N.phase === 'ask' || N.phase === 'over') return null; const q = N.R.get(pid), t = F.now; if (N.phase === 'grid') { q.t = t; if (N.at == null || t < N.at) return null; N.phase = 'run'; mark(q, q.m, t); if (q.s === 'run') { changed(); return 'go'; } }
       if (q.s !== 'run') return null; const W = N.W, before = W.u, u = W.at(car.x, car.y, car.z), m = u - W.lead; q.v = dt ? (u - before) / dt : 0; q.m = m; q.t = t; mark(q, m, t);
       if (before < W.len && u >= W.len) { q.s = 'done'; q.time = Math.round((t - N.at - dt * (u - W.len) / (u - before || 1)) * 1000) / 1000; if (N.first == null || q.time < N.first) N.first = q.time; word(); check(); changed(); return 'done'; } return null;
     },
@@ -121,7 +125,7 @@ export function createRace({ F, track, runs, cars, car, mine, clsOf, put = () =>
       if (!N) return []; if (N.phase === 'ask') return [...N.R.values()].filter((q) => q.s === 'in').map((q) => ({ p: q.p, n: q.n, name: nameOf(q), you: q.p === pid, s: q.s }));
       const own = N.R.get(pid), t = meIn && own.s === 'run' && now() - own.t < 0.5 ? own.t : now(), on = (q) => (q.p === pid || q.s !== 'run' ? q.m : q.m + q.v * clamp(t - q.t, 0, 1)), A = [...N.R.values()].map((q) => ({ q, m: on(q) })), rank = (a) => (a.q.s === 'done' ? 0 : a.q.s === 'out' ? 2 : 1);
       A.sort((a, b) => order.indexOf(a.q.p) - order.indexOf(b.q.p)); const less = (a, b) => (rank(a) !== rank(b) ? rank(a) < rank(b) : rank(a) === 0 ? a.q.time < b.q.time : past(a, b, t)); for (let k = 0; k < A.length; k++) for (let i = A.length - 1; i > 0; i--) if (less(A[i], A[i - 1])) [A[i], A[i - 1]] = [A[i - 1], A[i]];
-      order = A.map((a) => a.q.p); const me = A.find((a) => a.q.p === pid); return A.map(({ q, m }) => { let gap = null; if (me && q !== me.q && q.s !== 'out') { if (q.s === 'done' && me.q.s === 'done') gap = q.time - me.q.time; else if (q.s === 'run' && me.q.s === 'run') { const at = m > me.m ? whenAt(q, me.m) : whenAt(me.q, m); if (at != null) gap = m > me.m ? at - t : t - at; } } return { p: q.p, n: q.n, name: nameOf(q), you: q.p === pid, s: q.s, time: q.time, m, gap, lap: N.W ? clamp(Math.floor(m / N.W.lap) + 1, 1, N.laps) : 1 }; });
+      order = A.map((a) => a.q.p); const me = A.find((a) => a.q.p === pid); return A.map(({ q, m }) => { let gap = null; if (me && q !== me.q && q.s !== 'out') { if (q.s === 'done' && me.q.s === 'done') gap = q.time - me.q.time; else if (q.s === 'run' && me.q.s === 'run') { const at = m > me.m ? whenAt(q, me.m) : whenAt(me.q, m); if (at != null) gap = m > me.m ? at - t : t - at; } } return { p: q.p, n: q.n, name: nameOf(q), you: q.p === pid, s: q.s, set: !!q.set, time: q.time, m, gap, lap: N.W ? clamp(Math.floor(m / N.W.lap) + 1, 1, N.laps) : 1 }; });
     },
     // s until the race is closed, once somebody is in; null before
     // the place of somebody, 1 the first; 0: not in it
