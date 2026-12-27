@@ -983,7 +983,7 @@ function enterRoom(code = null) {
 }
 function roomInAddress() { const q = new URLSearchParams(location.search); if (inRoom()) q.set('room', mates.code); else q.delete('room'); try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); } catch (e) { /* not allowed */ } }
 function leaveRoom() { mates.leave(); roomLeft(); }
-function roomLeft() { roomOn = false; try { sessionStorage.removeItem(SEAT); } catch (e) { /* storage blocked */ } roomInAddress(); tape.clear(); tape.on = true; if (mateCars) mateCars.update(null, 0); if (mateNames) mateNames.draw([], false); }
+function roomLeft() { roomOn = false; try { sessionStorage.removeItem(SEAT); } catch (e) { /* storage blocked */ } roomInAddress(); tape.clear(); tape.on = true; if (mateCars) mateCars.update(null, 0); if (mateNames) mateNames.draw([], false); placesPaint(''); }
 // (somebody who still stands at the base: beside them in the yard, where nobody is)
 function yardSpot(d) {
   const H = track.home && track.home.stand; if (!H || Math.hypot(d.x - H.x, d.y - H.y) > 40) return null; const taken = [d, ...mates.list().filter((p) => p.at).map((p) => p.at)];
