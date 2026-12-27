@@ -28,6 +28,7 @@ export const LIST = [
     ['Map, and the time laps on it', 'M', 'view button'],
     ['Pause, settings, change car', 'Esc', 'menu button'],
     ['Start a time lap again', 'Esc, then Start again', 'menu button, then the row'],
+    ['Join a friend\'s race, go to its start', 'Enter', 'menu button, then the row'],
     ['In a menu: choose, go back', 'Enter, Esc', 'A, B'],
   ]],
 ];

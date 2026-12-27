@@ -3,6 +3,7 @@ import { esc } from './menu.js';
 import { fmtLap } from '../laps.js';
 import { turnHtml } from './racehud.js';
 import { RACE, RULES } from '../friends/race.js';
+export const RACE_TITLE = 'Race each other';
 export const nth = (k) => `${k}${k % 10 === 1 && k % 100 !== 11 ? 'st' : k % 10 === 2 && k % 100 !== 12 ? 'nd' : k % 10 === 3 && k % 100 !== 13 ? 'rd' : 'th'}`;
 const km = (m) => `${(m / 1000).toFixed(1)} km`, gapText = (g) => (g == null ? '' : `${g < 0 ? '\u2212' : '+'}${Math.abs(g).toFixed(1)}`);
 export const lapsText = (N) => (N.laps > 1 ? `, ${N.laps} laps` : ''), lengthOf = (N) => km(N.run.len * N.laps);
@@ -30,21 +31,21 @@ export function raceRow(F, act, titleOf) {
 }
 
 // what stands for racing on the pause page and on the friends page: the race there is, or the way to a new one
-export function raceMenu(F, act, titleOf) { const r = raceRow(F, act, titleOf); return r.length || !F.list().length ? r : [{ label: 'Race each other', page: 'race', note: 'One of the 14 tracks, the same start for all, and who is where all the way' }]; }
+export function raceMenu(F, act, titleOf) { const r = raceRow(F, act, titleOf); return r.length || !F.list().length ? r : [{ label: RACE_TITLE, page: 'race', note: 'One of the 14 tracks, the same start for all, and who is where all the way' }]; }
 
 // ---------- over the road. key: what joins or starts, in words ('Enter', or 'Menu, then A')
 export function raceWords(F, { go = 0, wrong = false, titleOf, key = 'Enter' } = {}) {
   const R = F.race, N = R && R.now; if (!N || !R.showing) return '';
   if (N.phase === 'ask') {
     if (R.hidden && !R.in) return ''; const n = R.ready.length, who = esc(F.nameOf(N.owner)), names = R.list().filter((q) => !q.you).map((q) => esc(q.name)), them = names.length ? `${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} in` : 'Nobody else has said yes yet';
-    return `<div class="clock ask"><div class="head">${R.mine ? 'Your race' : `${who} asks for a race`}</div><div class="name">${esc(N.run.title)}${lapsText(N)}<small>${lengthOf(N)}</small></div><div class="stops">${esc(cap(ruleText(N, titleOf)))}</div>`
+    return `<div class="clock ask"><div class="head">${R.mine ? 'Your race' : `${who} asks for a race`}</div><div class="name">${esc(N.run.title)}${lapsText(N)}</div><div class="stops">${lengthOf(N)}, ${esc(ruleText(N, titleOf))}</div>`
       + (R.mine ? `<div class="stops">${them}</div>${n > 1 ? `<button class="again" data-race="start">${key}: go to the start line</button>` : ''}` : R.in ? `<div class="aim">You are in. ${who} starts it</div>` : R.can ? `<button class="again" data-race="join">${key}: join</button>` : `<div class="aim">${esc(needs(N, titleOf))}</div>`) + '</div>';
   }
   const L = R.list(), at = L.findIndex((q) => q.you), me = L[at], many = L.filter((q) => q.s !== 'out').length;
-  if (N.phase === 'over') return `<div class="result race"><div class="head">${esc(N.run.title)}${lapsText(N)}</div>${me && me.s === 'done' ? `<div class="cur">${nth(at + 1)}</div>` : ''}${L.map((q, i) => { const first = L[0].time; return `<div class="part${q.you ? ' you' : ''}"><span>${q.s === 'done' ? `${i + 1}. ` : ''}${esc(q.name)}</span><b>${q.s === 'done' ? fmtLap(q.time) : ''}</b><span>${q.s !== 'done' ? (q.s === 'out' ? 'out' : 'not in') : i ? `+${(q.time - first).toFixed(1)}` : ''}</span></div>`; }).join('')}</div>`;
+  if (N.phase === 'over') return `<div class="result race"><div class="head">${esc(N.run.title)}${lapsText(N)}</div>${me && me.s === 'done' ? `<div class="cur">${nth(at + 1)}</div>` : ''}${L.map((q, i) => { const first = L[0].time; return `<div class="part${q.you ? ' you' : ''}"><span>${q.s === 'done' ? `${i + 1}. ` : ''}${esc(q.name)}</span><b>${q.s === 'done' ? fmtLap(q.time) : ''}</b><span>${q.s !== 'done' ? (q.s === 'out' ? 'left' : 'not finished') : i ? `+${(q.time - first).toFixed(1)}` : ''}</span></div>`; }).join('')}</div>`;
   if (!R.in || !me) return '';
   if (N.phase === 'grid') { const t = R.togo; return t > 3 ? `<div class="what">${esc(N.run.title)}${lapsText(N)}<div class="aim">You start ${nth(N.grid.indexOf(R.pid) + 1)} of ${N.grid.length}</div></div>` : `<div class="count">${Math.max(1, Math.ceil(t))}</div>`; }
-  if (me.s === 'done') { const e = R.ends; return `<div class="result race"><div class="head">In, ${nth(at + 1)} of ${L.length}</div><div class="cur">${fmtLap(me.time)}</div><div class="row">${L.some((q) => q.s === 'run') ? `Still on the way: ${L.filter((q) => q.s === 'run').map((q) => esc(q.name)).join(', ')}` : ''}</div>${e != null && e < 60 ? `<div class="aim">The race closes in<b>${Math.max(0, Math.ceil(e))} s</b></div>` : ''}</div>`; }
+  if (me.s === 'done') { const e = R.ends; return `<div class="result race"><div class="head">You finished ${nth(at + 1)} of ${L.length}</div><div class="cur">${fmtLap(me.time)}</div><div class="row">${L.some((q) => q.s === 'run') ? `Still on the way: ${L.filter((q) => q.s === 'run').map((q) => esc(q.name)).join(', ')}` : ''}</div>${e != null && e < 60 ? `<div class="aim">The race closes in<b>${Math.max(0, Math.ceil(e))} s</b></div>` : ''}</div>`; }
   const W = N.W, turn = !R.lost && W.next(), left = R.metres, e = R.ends, lap = N.laps > 1 ? `<div class="aim">Lap<b>${me.lap} of ${N.laps}</b></div>` : '';
   return (R.lost ? '<div class="wrong">Back to the track</div>' : wrong ? '<div class="wrong">Wrong way</div>' : go > 0 ? '<div class="count">Go</div>' : '') + `<div class="clock"><div class="cur">${fmtLap(R.time).slice(0, -2)}</div><div class="row"><b>${nth(at + 1)}</b>of ${many}</div>${lap}${turn && turn.side ? turnHtml(turn) : ''}`
     + (left < 300 ? `<div class="aim">Finish<b>${Math.ceil(left / 10) * 10} m</b></div>` : '') + (e != null ? `<div class="aim">The race closes in<b>${Math.max(0, Math.ceil(e))} s</b></div>` : '') + '</div>';
@@ -52,5 +53,5 @@ export function raceWords(F, { go = 0, wrong = false, titleOf, key = 'Enter' } =
 // the list at the side while the race runs: place, name, how far ahead (a minus) or behind, in seconds
 export function placesWords(F) {
   const R = F.race, N = R && R.now; if (!N || !R.in || N.phase !== 'run') return '';
-  return R.list().map((q, i) => `<div class="${[q.you ? 'you' : '', q.s === 'out' ? 'out' : ''].filter(Boolean).join(' ')}"><i>${q.s === 'out' ? '' : i + 1}</i><span>${esc(q.name)}</span><b>${q.s === 'done' ? 'in' : q.s === 'out' ? 'out' : q.you ? '' : gapText(q.gap)}</b></div>`).join('');
+  return R.list().map((q, i) => `<div class="${[q.you ? 'you' : '', q.s === 'out' ? 'out' : ''].filter(Boolean).join(' ')}"><i>${q.s === 'out' ? '' : i + 1}</i><span>${esc(q.name)}</span><b>${q.s === 'done' ? 'finished' : q.s === 'out' ? 'left' : q.you ? '' : gapText(q.gap)}</b></div>`).join('');
 }

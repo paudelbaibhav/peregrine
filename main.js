@@ -128,7 +128,7 @@ import { missionsOf } from './missions/index.js';
 import { createMissionBoxes } from './missionboxes.js';
 import { createTraffic, MODELS as TRAFFIC_CARS } from './traffic.js'; import { createTrafficCars } from './trafficcars.js';      // the other cars, in the missions
 import { createWayfinder, createGuide } from './wayfind.js';
-import { createFriends, behind, ROOM as ROOM_NAME } from './friends.js'; import { friendRows, mateRows, linkTo, copyText, createNames, watchTwins } from './ui/friends.js'; import { raceRows, raceRow, raceMenu, raceWords, placesWords } from './ui/friendsrace.js';      // driving together
+import { createFriends, behind, ROOM as ROOM_NAME } from './friends.js'; import { friendRows, mateRows, linkTo, copyText, createNames, watchTwins } from './ui/friends.js'; import { RACE_TITLE, raceRows, raceRow, raceMenu, raceWords, placesWords } from './ui/friendsrace.js';      // driving together
 import { missionWords, missionHtml, payHtml, firstHtml, lockHtml, RESULT_FOR as PAID_FOR } from './ui/missionhud.js';
 import { raceSpec } from './race.js';      // easy driving
 import { applySetup } from './setup.js';
@@ -1109,7 +1109,7 @@ function raceHud(dt, quiet) {
 const raceAct = { ask() { const run = runs.find((r) => r.id === raceSet.run) || runs[0]; mates.race.ask({ run, laps: run.id === 'lap' ? raceSet.laps : 1, rule: raceSet.rule }); menu.drive(); }, start() { if (!mates.race.start()) menu.keep(() => {}); }, join() { mates.race.join(); menu.drive(); }, leave() { mates.race.leave(); menu.keep(() => {}); }, garage() { menu.to('garage'); } };
 // Enter in the drive, or a click on the words: join, or go to the start line
 function raceKey() { if (!inRoom() || !menu.driving || mates.race.phase !== 'ask') return; if (mates.race.mine) mates.race.start(); else if (!mates.race.in) mates.race.join(); }
-addEventListener('keydown', (e) => { if (!e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter')) raceKey(); });
+addEventListener('keydown', (e) => { if (!e.repeat && /Enter$/.test(e.code)) raceKey(); });
 
 // ---------- visual effects, once a frame (from the drawn car, so they sit where the car is drawn) ----------
 const exhaustNodes = [];
@@ -1241,7 +1241,7 @@ let offer = null, linkSaid = '';
 function offerMission(m) { offer = m; peek = null; menu.open('mission', 'itself'); }
 const runRow = (r, i) => { const best = r.id === run.id ? laps.best : book.best(r.id); return { label: r.title, now: r.id === run.id, ...(tabs.length > 1 ? { change: turnTab } : {}), go: () => timeLap(r.id), place: { kind: r.route ? 'track' : 'lap', n: i + 1, km: r.line, line: r.about, best, won: medalOf(r, best), medals: r.medals } }; };
 await breathe(); menu = createMenu({ el: $('menu'), free: { replay: 'The replay', photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, credits: $('credits').innerHTML, hot: bigMap ? { KeyM: 'map' } : {},
-  titles: { pause: 'Paused', replays: 'Replay', friends: 'Play with friends', race: 'Race each other', settings: 'Settings', gameplay: 'Gameplay', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
+  titles: { pause: 'Paused', replays: 'Replay', friends: 'Play with friends', race: RACE_TITLE, settings: 'Settings', gameplay: 'Gameplay', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
   looks: { mission: (rows, at, foot, pad) => missionHtml(offer, clsNow(), rows, at, { lock: lockOf(clsNow()), easy, car: CAR.title, carClass: classNow(), first: wallet.never(offer.id, clsNow()), best: wallet.best(offer.id, clsNow(), easy), money: wallet.rs, foot: foot() }),
     garage: (rows, at, foot, pad) => { const f = figuresOf(garage.pick.setup);
     return garageHtml(garage, rows, at, { shop, rs: wallet.rs, bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg${missionList.length ? `, class ${classOf(cars.get(garage.pick.car).stock)}` : ''}` : '', foot: foot(garage.cars.length > 1 ? { more: `<b>${pad ? 'D-pad' : '← →'}</b> next car` } : {}), ring: guest.failed ? 'This car could not be shown' : guest.coming ? 'On its way' : '' }); },
