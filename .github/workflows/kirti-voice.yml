@@ -1,12 +1,12 @@
 # The grandfather's voice (his yes, Dec 27: "Yes, start it"): a free GitHub computer fetches the Nepali voice model and speaks the lines in tools/story/voice/lines.json.
-# It writes nothing into the repository: the takes are a download of the run, kept for a few days. A push that leaves lines.json alone starts nothing.
+# It saves the finished lines (story/voice/*.mp3, lengths.json) in this branch and nothing else; the raw takes are a download of the run, kept for a few days. A push that leaves lines.json alone starts nothing.
 name: Kirti's voice
 on:
   push:
     branches: ["claude/story-mode-4cmmbt"]
     paths: ["tools/story/voice/lines.json"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   say:
     runs-on: ubuntu-latest
@@ -31,3 +31,12 @@ jobs:
           name: takes
           path: takes
           retention-days: 7
+      - name: Make them sound like an old cassette
+        run: python tools/story/voice/finish.py takes story/voice | tee said.txt
+      - name: Save the finished lines in this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --sparse story/voice
+          git commit -m "The grandfather's lines, spoken by a machine" -m "$(cat said.txt)"
+          for i in 1 2 3; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep 5; done; exit 1
