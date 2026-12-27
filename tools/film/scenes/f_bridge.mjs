@@ -1,0 +1,38 @@
+// The bridge: eight seconds ahead, two hundred metres to go, and number seven turns round. Nobody understands it.
+import { speech, shots, held, between, busy, walk, phone, paper, rope, strings, pole, horn, banner, word, lookTo, POSES, mix, ease, key, wob, clamp } from '../kit.mjs';
+const R = 'Karnali bridge', M0 = 640;      // f: metres towards the bridge from here; it begins at about f = 70
+export default async function (S) {
+  S.number('7'); await S.loadOthers(['sabre', 'khukuri', 'kunai', 'kaiken', 'kodachi', 'tanto']);
+  const P = (f, l = 0, turn = 0) => { const q = S.on(R, M0 - f, -l, true); return { ...q, yaw: q.yaw + turn * Math.PI / 180 }; }, X = (f, l, h) => { const q = P(f, l); return [q.x, q.y, q.z + h]; };
+  const said = speech({ f_bridge_1: 1.0, f_bridge_2: 11.0, f_bridge_3: 14.8, f_bridge_4: 21.6, f_bridge_5: 26.2, f_bridge_6: 27.6, f_bridge_7: 30.0, f_bridge_8: 34.4 });
+  const T0 = 7.0, STOP = 26;      // the brakes at T0
+  const f0 = (t) => { if (t < T0) return STOP - 31 - (T0 - t) * 30; const u = Math.min(2.1, t - T0); return STOP - 31 + 30 * u - .5 * (30 / 2.1) * u * u - (0); }, away = (t) => { const u = Math.max(0, t - 17.4); return u < 7 ? .5 * 5.2 * u * u : 0; };
+  const spin = (t) => 180 * ease((t - T0 - .55) / 1.75), carAt = (t) => { const f = f0(t) - away(t), l = key(t, [[0, .6], [T0 + .2, -1.3, 1.6], [17.6, .8, 2.5]]); return { ...P(f, l, spin(t)) }; }, vel = (t) => (t < T0 ? 30 : t < T0 + 2.1 ? 30 * (1 - (t - T0) / 2.1) : t > 17.4 ? Math.min(33, 5.2 * (t - 17.4)) : 0);
+  const folk = [['girl1', 12, 6.6, 'watch'], ['man2', 13.2, 6.9, 'film2'], ['uncle', 14.6, 6.7, 'watch'], ['girl2', 16, 7.0, 'chat'], ['man1', 17.1, 6.7, 'chat'], ['auntie', 30, 6.4, 'watch'], ['man3', 31.2, 6.6, 'point'], ['oldwoman', 32.4, 6.4, 'watch'], ['man2', 34, 6.7, 'clap'], ['girl1', 35.2, 6.5, 'film'], ['uncle', 14, -6.6, 'watch'], ['man3', 15.4, -6.8, 'film'], ['girl2', 16.6, -6.5, 'watch'], ['auntie', 19, -6.7, 'chat'], ['man1', 20.1, -6.6, 'chat'], ['man2', 27, -6.5, 'watch'], ['girl1', 28.2, -6.8, 'film2'], ['uncle', 33, -6.5, 'nuts'], ['man1', 34.4, -6.7, 'watch'], ['man3', 40, 6.1, 'watch'], ['girl2', 41.2, 6.2, 'wave']];
+  const film = shots([
+    [0, (t, u, k) => { const c = carAt(t); return held(t, { p: X(f0(t) - 9.5 + 2.2 * k, 2.4 - k, 1.7), at: X(f0(t) + 30, .2, 3.4), fov: 40 }, 1.0, 1); }],
+    [3.6, (t, u, k) => { const c = carAt(t); return held(t, { p: S.at(S.off(c, 1.7 - .3 * k, 3.1, 1.15)), at: S.at(S.off(c, -.1, .2, 1.02)), fov: 32, focus: S.at(S.off(c, 0, .4, 1)), f: .02, soft: .012 }, 1.1, 2); }],
+    // brakes, and round
+    [6.4, (t, u, k) => { const c = carAt(t); return held(t, { ...between({ p: X(40, 3.4, .75), at: X(f0(t), 0, .8), fov: 15 }, { p: X(40, 3.4, .85), at: X(f0(t) , -.6, .8), fov: 21 }, k) }, 1.3, 3); }],
+    // it stands there. The other way
+    [10.3, (t, u, k) => held(t, { ...between({ p: X(18.6, 5.6, 1.35), at: X(24.6, -.6, .85), fov: 30 }, { p: X(20.0, 4.7, 1.3), at: X(24.8, -.8, .92), fov: 27 }, k), focus: X(24.6, -.4, .9), f: .018, soft: .012 }, .7, 4)],
+    [14.4, (t, u, k) => { const c = carAt(14.4); return held(t, { ...between({ p: S.at(S.off(c, 1.5, 2.5, 1.12)), at: S.at(S.off(c, .05, .3, 1.02)), fov: 26 }, { p: S.at(S.off(c, 1.35, 2.3, 1.12)), at: S.at(S.off(c, .1, .3, 1.03)), fov: 23 }, k), focus: S.at(S.off(c, .1, .4, 1)), f: .022, soft: .013 }, .5, 5); }],
+    [17.3, (t, u, k) => { const c = carAt(t); return held(t, { ...between({ p: X(33.5, 1.4, .9), at: X(20, -.2, .9), fov: 30 }, { p: X(33.5, 1.5, 1.2), at: X(0, 0, 1.3), fov: 22 }, k) }, .9, 6); }],
+    [21.4, (t, u, k) => held(t, { ...between({ p: X(26.8, 3.4, 1.9), at: X(33.2, 7.7, 3.3), fov: 36 }, { p: X(26.6, 3.3, 1.9), at: X(32.4, 7.6, 2.9), fov: 34 }, k), focus: X(33, 7.6, 3.5), f: .014 }, .6, 7)],
+    [25.8, (t, u, k) => held(t, { ...between({ p: X(22.2, 3.35, 1.55), at: X(24.4, 6.4, 1.45), fov: 27 }, { p: X(22.5, 3.55, 1.55), at: X(24.4, 6.4, 1.47), fov: 24 }, k), focus: X(24.3, 6.3, 1.5), f: .024, soft: .013 }, .6, 8)],
+    // the bridge, empty; then number eight
+    [33.2, (t, u, k) => held(t, { ...between({ p: X(46, .8, .5), at: X(120, -.4, 9), fov: 38 }, { p: X(47.6, .8, .58), at: X(120, -.4, 8), fov: 36 }, k) }, .3, 9)],
+  ], 38.6);
+  const at = (t) => {
+    const me = carAt(t), a = spin(t) * Math.PI / 180, v = vel(t), turning = t > T0 && t < T0 + 2.4; S.drive(me, turning ? v * Math.cos(a) : v, turning ? .5 : .04 * wob(t, 2), { slip: turning ? -v * Math.sin(a) : 0, ax: turning ? -12 : t > 17.4 ? 5 : 0, gear: v > 25 ? 4 : v > 12 ? 2 : 1, rpm: t > 9.3 && t < 17 ? 1000 : 5600, brake: t > T0 && t < 17 ? 1 : 0 }); S.showDriver(true); S.showCar(t < 25);
+    for (const [l, a, b] of [[5.6, 8, 46], [-5.6, 8, 44]]) { const pts = []; for (let f = a; f <= b; f += 3) pts.push(P(f, l)); rope(S, 'rope' + l, pts); }
+    horn(S, 'horn', P(33.2, 7.7, 150), 3.7); const A = P(52, 5.4), B = P(52, -5.4); pole(S, 'gL', A, 5.2, .07, '#c9c5ba'); pole(S, 'gR', B, 5.2, .07, '#c9c5ba'); banner(S, 'to', [B.x, B.y, B.z], [A.x, A.y, A.z], .95, 4.6, (x, w, h) => { x.fillStyle = '#1f4f86'; x.fillRect(0, 0, w, h); x.fillStyle = '#e9e4d6'; x.fillRect(0, h * .07, w, h * .05); x.fillRect(0, h * .88, w, h * .05); word(x, w, h, '\u0905\u0928\u094d\u0924\u094d\u092f  300 m  FINISH', h * .46, h * .5, '#f4efe2'); }); strings(S, 'st', X(52, 5.4, 5.1), X(30, 8.4, 4.0), 26); strings(S, 'st2', X(52, -5.4, 5.1), X(30, -7.6, 4.0), 26); pole(S, 's1', P(30, 8.4), 4.1); pole(S, 's2', P(30, -7.6), 4.1);
+    const car = [me.x, me.y, me.z + .8], glad = key(t, [[0, .4], [4, 1, 1.5], [8.0, 0, .6]]), shock = key(t, [[0, 0], [8.6, 1, .5], [24, .4, 2]]), last = X(120, 0, 1.4), to = t > 33 ? last : car;
+    folk.forEach(([who, f, l, act], i) => { if (t > 33.2 && f < 25) return; const q = P(f, l, (l > 0 ? -90 : 90) + 16 * Math.sin(i * 2.3)); if (shock > .3 && i % 3 === 0 && act !== 'film' && act !== 'film2') S.put('c' + i, who, q, { ...mix(POSES.easy, { ...POSES.easy, hL: [.09, .13, 1.62], hR: [.09, -.13, 1.62], eL: [.2, 1, -.2], eR: [.2, -1, -.2] }, shock), look: lookTo(q, to) }, { t }); else busy(S, 'c' + i, who, q, t > 21 && act === 'watch' ? 'chat' : act, t, t > 21 && t < 33 ? X(f + (i % 2 ? 1.2 : -1.2), l, 1.6) : to, glad); });
+    const s = P(24.8, 6.35, -118), u = P(23.75, 6.45, -62), eye = (q) => [q.x, q.y, q.z + 1.62], gone = X(-30, 0, 1.2);
+    S.put('sushil', 'sushil', s, { ...key(t, [[0, 'up'], [8.0, ['easy', { hL: [.12, .16, 1.60], hR: [.12, -.16, 1.60], eL: [.2, 1, -.2], eR: [.2, -1, -.2] }], .5], [21, 'easy', .6], [27.4, ['easy2', { hR: [.50, -.20, 1.34], eR: [0, -.8, -1] }], .5], [29.6, ['easy2', { hR: [.24, -.20, 1.10], tR: 80 }], .7], [31.4, ['paper', { hL: [.24, .06, 1.12], hR: [.24, -.08, 1.10] }], .8]]), look: key(t, [[0, lookTo(s, car)], [21, lookTo(s, gone), .6], [26.0, lookTo(s, eye(u)), .4], [27.5, lookTo(s, gone), .4], [28.8, lookTo(s, eye(u)), .4], [31.4, [6, 32, 0], .7]]) }, { t, talk: said.talk('sushil', t) }); paper(S, 'sushil');
+    S.put('utsav', 'utsav', u, { ...key(t, [[0, 'clapA'], [8.0, 'hips', .6], [26.0, ['hips', { hR: [.28, -.22, 1.16], tR: 70, eR: [-.4, -1, -.7] }], .4], [27.6, 'hips', .5], [30.0, ['easy', { hR: [.10, -.12, 1.70], eR: [.2, -1, -.2], tR: 30 }], .6], [31.2, ['easy', { hR: [.42, -.22, 1.28], tR: 80, eR: [-.2, -1, -.8] }], .6]]), look: key(t, [[0, lookTo(u, car)], [21, lookTo(u, gone), .6], [26.0, lookTo(u, eye(s)), .5], [27.8, lookTo(u, gone), .5], [30, lookTo(u, eye(s)), .5]]) }, { t, talk: said.talk('utsav', t) }); paper(S, 'utsav');
+    if (t > 33) { const u8 = t - 35.6; S.rival(1, P(46 + u8 * 30, .5), { v: 30, paint: '#e9e6dc', spin: 90 * t }); }
+  };
+  return { ...film, at, said };
+}

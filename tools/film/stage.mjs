@@ -1,7 +1,7 @@
 // The stage of the films (Dec 27): the game's own world, cars and light, drawn slowly at the best quality, with people in it and a camera that is led by hand. Runs in the game without a browser (tools/film/film.mjs).
 // Places are the physics' own: x east, y north, z up, metres; a "spot" is { x, y, z, yaw, hint }.
 import * as THREE from '../../vendor/three/three.module.js'; import fs from 'node:fs'; import path from 'node:path';
-import { REST, BONES, flat, live, key, ease, mix, wob } from './rig.mjs';
+import { REST, BONES, POSES, flat, live, key, ease, mix, wob } from './rig.mjs'; import { seated } from '../../carlive.js';
 import { unpackTape, ghostAt } from '../../ghost.js';
 export const PEOPLE = process.env.PEOPLE || '/tmp/film/people', ROOT = path.resolve(import.meta.dirname, '../..'), LINES = process.env.LINES || '/tmp/film/lines';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), three = (g, x, y, z) => [x, z - g.BASE, -y];
@@ -14,11 +14,15 @@ export async function createStage(g) {
   const { scene, camera, renderer, track, car, trackState, post, BASE } = g, run = g.run, gl = renderer.getContext(); scene.matrixWorldAutoUpdate = false;
   const shapes = new Map(), cast = new Map(), mats = new Map(), things = new Map(); let env = {};
   const cloth = () => { if (!mats.has('cloth')) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }); m.name = 'film-cloth'; m.blending = THREE.NoBlending; m.envMapIntensity = 1; mats.set('cloth', m); } return mats.get('cloth'); };
-  const plain = (hex, rough = 0.7, more = {}) => { const k = hex + rough + JSON.stringify(more, (a, b) => (b && b.isTexture ? b.uuid : b)); if (!mats.has(k)) { const m = new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: 0, ...more }); m.blending = more.transparent ? THREE.NormalBlending : THREE.NoBlending; mats.set(k, m); } return mats.get(k); };
+  const plain = (hex, rough = 0.7, more = {}) => { const k = hex + rough + JSON.stringify(Object.entries(more).map(([a, b]) => [a, b && b.isTexture ? b.uuid : b])); if (!mats.has(k)) { const m = new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: 0, ...more }); m.blending = more.transparent ? THREE.NormalBlending : THREE.NoBlending; mats.set(k, m); } return mats.get(k); };
+  // shadows that begin at the feet: a finer map, looked up closer to the surface than the game needs
+  { const sun = scene.children.find((o) => o.isLight && o.castShadow && o.shadow); if (sun) { const m = +(process.env.SHADOW || 4096); sun.shadow.mapSize.set(m, m); sun.shadow.normalBias = 0.12 * 2048 / m * .8; sun.shadow.bias = -0.0001; sun.shadow.radius = 2.2; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } else console.log('no sun'); }
   const S = {
     g, THREE, V, key, ease, mix, wob, plain, BASE, track,
     // ---------- places
     road: (on, m, d = 0, up = 0) => { const q = run(`finder.spot(${JSON.stringify(on)}, ${m})`), P = q.R.points || track.points, p = P[q.i], yaw = q.yaw ?? p.heading; return S.off({ x: p.x, y: p.y, z: p.h, yaw: p.heading, hint: q.hint ?? (q.R.base || 0) + q.i }, 0, d, up); },
+    // the same between two metres, for whatever moves along it; back: facing the other way
+    on: (road, m, l = 0, back = false) => { const a = S.road(road, Math.floor(m)), b = S.road(road, Math.floor(m) + 1), k = m - Math.floor(m), dy = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)), s = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, yaw: a.yaw + dy * k, hint: a.hint }, q = S.ground(S.off(s, 0, l)); q.yaw += back ? Math.PI : 0; return q; },
     off: (s, f, l, up = 0, turn = 0) => ({ ...s, x: s.x + Math.cos(s.yaw) * f - Math.sin(s.yaw) * l, y: s.y + Math.sin(s.yaw) * f + Math.cos(s.yaw) * l, z: s.z + up, yaw: s.yaw + turn * Math.PI / 180 }),
     height: (x, y, hint = -1) => run(`((x,y,h)=>{ const l = locate(track, x, y, h); return groundAt(track, l).height; })(${x}, ${y}, ${hint})`), land: (x, y) => g.heightAt(x, y),
     ground: (s, up = 0) => ({ ...s, z: S.height(s.x, s.y, s.hint ?? -1) + up }), at: (s) => [s.x, s.y, s.z],
@@ -30,7 +34,12 @@ export async function createStage(g) {
     },
     // where somebody is and how they stand: at: spot (z: the ground under the feet), pose: from rig.mjs
     put(key_, who, at, pose, { talk = 0, calm = 1, t = 0, still = false } = {}) {
-      const o = S.person(key_, who); o.root.visible = true; const p = still ? pose : live(pose, t, o.seed, { calm, talk }), A = flat(p); o.root.position.set(...three(g, at.x, at.y, at.z)); o.root.rotation.set(-Math.PI / 2, 0, at.yaw, 'YXZ'); o.root.quaternion.setFromAxisAngle(V(0, 1, 0), at.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2));
+      const o = S.person(key_, who); if (o.root.parent !== scene) scene.add(o.root); o.root.visible = true; const p = still ? pose : live(pose, t, o.seed, { calm, talk }), A = flat(p); o.root.position.set(...three(g, at.x, at.y, at.z)); o.root.rotation.set(-Math.PI / 2, 0, at.yaw, 'YXZ'); o.root.quaternion.setFromAxisAngle(V(0, 1, 0), at.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2));
+      BONES.forEach((n, i) => { const b = o.bones[i]; b.position.set(A[7 * i], A[7 * i + 1], A[7 * i + 2]); b.quaternion.set(A[7 * i + 3], A[7 * i + 4], A[7 * i + 5], A[7 * i + 6]); }); return o;
+    },
+    // somebody in the hero's car: side: -1 at the wheel (the left seat), 1 beside; they ride with it. dx, dy, dz: moved on the seat (forward, up, to the right)
+    seat(key_, who, side, pose, { talk = 0, calm = .6, t = 0, dx = 0, dy = 0, dz = 0, back = false } = {}) {
+      const o = S.person(key_, who), A = flat(live(typeof pose === 'string' ? POSES[pose] : pose, t, o.seed, { calm, talk })), H = env.hip || (env.hip = (() => { const q = seated([-0.20, 0.55, -0.37]); return q; })()); if (o.root.parent !== g.model) g.model.add(o.root); o.root.visible = true; o.root.position.set(H[0] + dx - (back ? .86 : 0), H[1] + dy - .32 * o.size, side < 0 ? H[2] + dz : -H[2] + dz); o.root.quaternion.setFromAxisAngle(V(1, 0, 0), -Math.PI / 2);
       BONES.forEach((n, i) => { const b = o.bones[i]; b.position.set(A[7 * i], A[7 * i + 1], A[7 * i + 2]); b.quaternion.set(A[7 * i + 3], A[7 * i + 4], A[7 * i + 5], A[7 * i + 6]); }); return o;
     },
     hide(keys) { for (const [k, o] of cast) if (!keys || keys.includes(k)) o.root.visible = false; for (const [k, o] of things) if (!keys || keys.includes(k)) o.visible = false; },
@@ -46,14 +55,14 @@ export async function createStage(g) {
     drive(at, v = 0, steer = 0, { ax = 0, ay = 0, rpm = null, gear = null, brake = 0, slip = 0 } = {}) {
       const st = run('standAt')(track, car, { x: at.x, y: at.y, yaw: at.yaw, hint: at.hint ?? env.hint ?? -1 }); Object.assign(trackState, st); env.hint = trackState.hint; car.vx = v; car.vy = slip; car.ax = ax; car.ay = ay; car.steer = steer; car.r = 0; if (rpm) car.rpm = rpm; if (gear) car.gear = gear; car.brake = brake; env.input = { throttle: v > 1 && !brake ? 0.6 : 0, brake, steer: 0 }; env.v = v; env.steer = steer;
     },
-    fxInput() { return env.input; }, showCar(on) { if (g.model) g.model.visible = on; }, paint(p) { run('paintCar')(g.model, p); },
+    number(n, o) { run('numberOn')(g.model, n, o); }, showDriver(on) { const d = g.model.getObjectByName('Driver'); if (d) d.visible = on; }, fxInput() { return env.input; }, showCar(on) { if (g.model) g.model.visible = on; }, paint(p) { run('paintCar')(g.model, p); },
     // ---------- other cars: k: a place (0 to 11); id: which car; paint
     others: null, async loadOthers(ids) { if (!S.others) S.others = run('createTrafficCars')({ scene, camera, base: BASE, post, name: 'film', most: 12, models: ids.map((_, i) => `p${i}`) }); await Promise.all(ids.map((id, i) => S.others.load(`p${i}`, `${id}_friend`))); const R = run('reflections'); if (R) R.leave(S.others.root); },
     rival(k, at, { v = 0, steer = 0, paint = '#888888', flake = 0.4, spin = 0, brake = false, lean = 0, pitch = 0 } = {}) { const h = at.hint ?? -1, l = run('locate')(track, at.x, at.y, h), G = run('groundAt')(track, l), z = at.fixed ? at.z : G.height, hx = (G.slopeAlong || 0) * l.tx - (G.slopeSide || 0) * l.ty, hy = (G.slopeAlong || 0) * l.ty + (G.slopeSide || 0) * l.tx; env.rivals.push({ model: `p${k}`, x: at.x, y: at.y, z, yaw: at.yaw, vx: v, vy: 0, v, up: [-hx, -hy], pitch, lean, roll: 0, high: 0.5, lift: 0, steer, spin, brake, blink: 0, road: v ? 'on' : 'on', show: 1, paint: new THREE.Color(paint), flake, plate: k % 8 }); },
     get env() { return env; },
   };
   // ---------- focus: what lies before and behind the sharp place goes soft, as through a long lens. After everything else, on the finished picture
-  const W = renderer.domElement.width, H = renderer.domElement.height, copy = new THREE.FramebufferTexture(W, H); copy.minFilter = copy.magFilter = THREE.LinearFilter;
+  const W = renderer.domElement.width, H = renderer.domElement.height, px = new Uint8Array(W * H * 4), copy = new THREE.DataTexture(px, W, H); copy.minFilter = copy.magFilter = THREE.LinearFilter;
   const lens = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { tC: { value: copy }, tD: { value: post.hdr.depthTexture }, near: { value: 0.1 }, far: { value: 80000 }, focus: { value: 10 }, k: { value: 0 }, most: { value: 0.02 }, asp: { value: W / H }, dark: { value: 0 }, bars: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
     fragmentShader: `uniform sampler2D tC, tD; uniform float near, far, focus, k, most, asp, dark, bars; varying vec2 vUv;
 float dist( vec2 u ) { float d = texture2D( tD, u ).r; return ( near * far ) / ( far - d * ( far - near ) ); }
@@ -67,10 +76,10 @@ void main() {
   vec3 c = sqrt( sum / w ); c *= 1.0 - dark; gl_FragColor = vec4( c, 1.0 );
 }` });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lens), over = new THREE.Scene(), flatCam = new THREE.OrthographicCamera(); over.add(quad); quad.frustumCulled = false;
-  const draw0 = g.drawFrame; let view = null;
-  S.finish = () => { const v = view; lens.uniforms.near.value = camera.near; lens.uniforms.far.value = camera.far; lens.uniforms.focus.value = v.focus || 10; lens.uniforms.most.value = v.soft || 0.014; lens.uniforms.k.value = v.f || 0; lens.uniforms.dark.value = v.dark || 0; if (!v.f && !v.dark) return; renderer.setRenderTarget(null); renderer.copyFramebufferToTexture(copy); const a = renderer.autoClear, tm = renderer.toneMapping, cs = renderer.outputColorSpace; renderer.autoClear = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.render(over, flatCam); renderer.autoClear = a; renderer.toneMapping = tm; renderer.outputColorSpace = cs; };
+  const EXPO = renderer.toneMappingExposure; let view = null;
+  S.finish = () => { const v = view; lens.uniforms.near.value = camera.near; lens.uniforms.far.value = camera.far; lens.uniforms.focus.value = v.focus || 10; lens.uniforms.most.value = v.soft || 0.014; lens.uniforms.k.value = v.f || 0; lens.uniforms.dark.value = v.dark || 0; if (!v.f && !v.dark) return; renderer.setRenderTarget(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); copy.needsUpdate = true; const a = renderer.autoClear, tm = renderer.toneMapping, cs = renderer.outputColorSpace; renderer.autoClear = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.render(over, flatCam); renderer.autoClear = a; renderer.toneMapping = tm; renderer.outputColorSpace = cs; };
   // the camera of a frame. v: { p, at, fov (degrees, upright), roll, focus (m, or 'at'), f (how shallow, 0 none), near }
-  S.look = (v) => { view = { ...v, focus: v.focus === 'at' || v.focus == null ? Math.hypot(v.at[0] - v.p[0], v.at[1] - v.p[1], v.at[2] - v.p[2]) : v.focus }; camera.position.set(...three(g, ...v.p)); camera.up.set(0, 1, 0); camera.lookAt(...three(g, ...v.at)); if (v.roll) camera.rotateZ(v.roll * Math.PI / 180); camera.near = v.near || 0.12; camera.fov = v.fov || 35; camera.updateProjectionMatrix(); };
+  S.look = (v) => { view = { ...v, focus: Array.isArray(v.focus) || v.focus === 'at' || v.focus == null ? (([a, b, c], d) => { const e = [0, 1, 2].map((i) => v.at[i] - v.p[i]), l = Math.hypot(...e); return ((a - v.p[0]) * e[0] + (b - v.p[1]) * e[1] + (c - v.p[2]) * e[2]) / l; })(Array.isArray(v.focus) ? v.focus : v.at) : v.focus }; camera.position.set(...three(g, ...v.p)); camera.up.set(0, 1, 0); camera.lookAt(...three(g, ...v.at)); if (v.roll) camera.rotateZ(v.roll * Math.PI / 180); camera.near = v.near || 0.12; renderer.toneMappingExposure = EXPO * (v.expo || 1); camera.fov = v.fov || 35; camera.updateProjectionMatrix(); };
   S.begin = () => { env.rivals = []; for (const [, o] of cast) { o.root.visible = false; for (const h of Object.values(o.hold)) h.visible = false; } for (const [, o] of things) o.visible = false; };
   S.end = () => { if (S.others) S.others.update({ cars: env.rivals }, 1 / 24, { back: 0, dark: 0 }); };
   return S;

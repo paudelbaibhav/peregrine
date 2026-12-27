@@ -1,0 +1,36 @@
+# The story's films, drawn slowly on GitHub's own computers: no graphics card, twenty at a time, each a stretch of a scene (tools/film/film.mjs). Runs only when tools/film/jobs.json changes.
+# The stretches are saved in this branch under tools/film/out and taken out again once tools/film/cut.py has made the films of them.
+name: Story films
+on:
+  push:
+    branches: ["claude/new-story-mode-scb5ic"]
+    paths: ["tools/film/jobs.json"]
+permissions:
+  contents: write
+concurrency: { group: story-films, cancel-in-progress: true }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { jobs: "${{ steps.p.outputs.jobs }}", opt: "${{ steps.p.outputs.opt }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/film }
+      - id: p
+        run: node -e 'const j=JSON.parse(require("fs").readFileSync("tools/film/jobs.json","utf8")); console.log("jobs="+JSON.stringify(j.jobs)); console.log("opt="+j.opt);' >> "$GITHUB_OUTPUT"
+  film:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy: { fail-fast: false, max-parallel: 20, matrix: { job: "${{ fromJSON(needs.plan.outputs.jobs) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq; sudo apt-get install -y -qq xvfb ffmpeg libgl1-mesa-dri libgl1 libegl1 libglx-mesa0 fonts-freefont-ttf >/dev/null; mkdir -p ~/glenv; cd ~/glenv; npm init -y >/dev/null; npm i gl@9.0.0-rc.10 @napi-rs/canvas 2>&1 | tail -2
+      - name: Film
+        run: GLENV=$HOME/glenv PEOPLE=$PWD/tools/film/people/bin xvfb-run -a node --expose-gc tools/film/film.mjs ${{ matrix.job }} ${{ needs.plan.outputs.opt }} out=$PWD/tools/film/out
+      - name: Save it in this branch
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f tools/film/out; git commit -qm "Story films: a stretch [skip ci]"
+          for i in $(seq 1 30); do git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((RANDOM % 20 + 3)); git pull -q --rebase --depth=5 origin "$GITHUB_REF_NAME" || git rebase --abort; done; exit 1

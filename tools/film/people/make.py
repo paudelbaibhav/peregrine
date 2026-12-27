@@ -109,9 +109,10 @@ def colours(V, N, o):
     weave = 1 + .05 * noise(V, 300, 61) + .07 * noise(V, 28, 62); su_ = o.get('suit')
     for k, c in (('legs', su_ or o.get('sari') or o.get('legsc')), ('top', su_ or o.get('topc')), ('over', o.get('overc') or o.get('sari')), ('hat', o.get('hatc')), ('hair', o['hairc']), ('shoes', o['shoes']), ('phones', o.get('phones')), ('tie', o.get('tie')), ('belt', '#26262a')):
         if c: m = is_(k); C[m] = lin(c) * weave[m, None]
+    if o.get('kurta'): m = is_('legs') & (Z > .66); C[m] = lin(o['topc']) * weave[m, None]      # (what shows of the trousers at the slit's top)
     m = is_('skin'); C[m] = lin(SKIN[o['skin']]) * (1 + .05 * noise(V, 200, 64) + .06 * noise(V, 40, 65))[m, None]; m = is_('hair'); C[m] *= (1 + .3 * np.sin(Y[m] * 800 + 5 * np.sin(Z[m] * 40)))[:, None]
     if su_ and o.get('suit2') != su_:      # stripes down the sleeves and sides, and a broad band over the chest
-        m = is_('top') | is_('legs'); a = np.abs(Y); arm = a > .215; q = m & ((arm & (np.abs(X + .015) < .017)) | (~arm & (Z < 1.0) & (np.abs(X + .004) < .022) & (a > .12)) | (~arm & (Z > 1.27) & (Z < 1.35))); C[q] = lin(o['suit2']) * weave[q, None]
+        m = is_('top') | is_('legs'); a = np.abs(Y); arm = a > .215; e = lambda d: np.clip(.5 - d / .009, 0, 1); f = m * np.maximum(np.where(arm, e(np.abs(X + .015) - .017), 0), np.where(~arm, np.maximum(e(np.abs(X + .004) - .022) * (Z < 1.0) * (a > .12), e(np.abs(Z - 1.31) - .04)), 0)); C += (lin(o['suit2']) * weave[:, None] - C) * f[:, None]
     if o.get('hat2'): m = is_('hat'); a = np.arctan2(Y, X); u, w = (a * 5.1) % 1 - .5, (Z * 44) % 1 - .5; q = m & (np.abs(u) + np.abs(w) < .36) & (np.abs(u) + np.abs(w) > .13); C[q] = lin(o['hat2'])
     if o.get('sari2'):
         t = (Y - .040) * .80 - (Z - 1.23) * .60; q = is_('over') & (np.abs(np.abs(t) - .084) < .009) | is_('legs') & (Z < .125) | is_('over') & (Z < .68) & (Z > .62) & (X < -.09); C[q] = lin(o['sari2']) * weave[q, None]
