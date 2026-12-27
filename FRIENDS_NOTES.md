@@ -58,6 +58,8 @@ In a room: Esc, **Play with friends**, **Race each other**. Pick the track, the 
 
 **When a car is soft** (seen through, driven through): two seconds after R, while its driver is in the menu, when no news comes, and for somebody who arrives; and then until the two are clear of each other, so nobody is ever thrown.
 
+**News that is late.** On a full computer the browser passes news on up to a second late (seen on the Windows test computer, about 3 s after both windows drive off). Past 0.6 s the other car turns soft, and it drives on with its keys for 0.8 s more before it stands still; then it is put right.
+
 **The server only passes on.** It knows no cars and keeps nothing. Everything that arrives is a stranger's word: read by its length, and what no car could do is thrown away.
 
 **A race is the players' own.** The server knows nothing of it. Whoever asks says what is raced; at the start they send one moment, 7 s ahead, on the clock all share, and the places by lot. Each game holds its own car until that moment and times its own finish to a step of the physics. How far along each car is comes with its news (4 bytes), so a race costs the line next to nothing and Cloudflare no more messages.
