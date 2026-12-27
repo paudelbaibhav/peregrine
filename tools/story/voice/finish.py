@@ -19,7 +19,7 @@ def trim(x, sr):      # without the silence before and behind it, and no hole of
     return np.concatenate(keep)
 def rate(x, sr, text): return len(text) / max(0.1, len(x) / sr)      # letters a second: a take that stumbles, repeats itself or stops early is far from the others
 
-def age(x, sr):
+def age(x, sr, OLDER=OLDER):
     n = int(len(x) / OLDER * SR / sr); t = np.arange(n) / SR
     shake = 0.00075 * np.sin(2 * np.pi * 4.7 * t + 1.1 * np.sin(2 * np.pi * 0.31 * t))      # s: his voice trembles a little
     wow = 0.0011 * np.sin(2 * np.pi * 0.55 * t + 0.4) + 0.00006 * np.sin(2 * np.pi * 8.3 * t)      # s: and the cassette does not run quite evenly
@@ -33,11 +33,15 @@ def tape(y):
         i = int(at * SR); k = np.arange(int(0.035 * SR)); y[i:i + len(k)] += a * np.exp(-k / (0.006 * SR)) * band(rng.normal(size=len(k)), SR, 300, 3500)
     f = int(0.02 * SR); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f); return np.clip(y / max(1, np.abs(y).max() / 0.95), -0.98, 0.98)
 
+def phone(x, sr, speed):      # somebody on the telephone: higher or lower, and only what a telephone lets through
+    n = int(len(x) / speed * SR / sr); y = resample(x, np.clip(np.arange(n) / SR * speed * sr, 0, len(x) - 1)); y = np.concatenate([np.zeros(int(0.12 * SR)), y, np.zeros(int(0.2 * SR))]); y = band(y, SR, 330, 3300)
+    y /= np.sqrt(np.mean(y[np.abs(y) > 0.02 * np.abs(y).max()] ** 2)) + 1e-9; y = np.tanh(y * 0.32) / 0.95; hiss = band(rng.normal(size=len(y)), SR, 500, 3000); y += hiss / hiss.std() * 0.0025; f = int(0.03 * SR); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f); return np.clip(y / max(1, np.abs(y).max() / 0.95), -0.98, 0.98)
+
 if __name__ == '__main__':
     src, out = (sys.argv[1:] + ['takes', 'story/voice'][len(sys.argv) - 1:])[:2]; os.makedirs(out, exist_ok=True)
     say = json.load(open('tools/story/voice/lines.json', encoding='utf8'))['say']; T = {}
-    for name, text in say.items():
-        T[name] = []
+    for name, line in say.items():
+        text = line if isinstance(line, str) else line['text']; T[name] = []
         for k in range(20):
             p = f'{src}/{name}_{k}.wav'
             if not os.path.exists(p): continue
@@ -47,6 +51,6 @@ if __name__ == '__main__':
     if os.path.exists(at): book = json.load(open(at))
     for name, L in T.items():
         if not L: print(name, 'has no take'); continue
-        k, x, sr, r, top = min(L, key=lambda q: abs(np.log(q[3] / usual))); y = tape(age(x, sr)); sf.write(f'{out}/{name}.mp3', y.astype(np.float32), SR, format='MP3', subtype='MPEG_LAYER_III'); book[name] = round(len(y) / SR, 2)
+        k, x, sr, r, top = min(L, key=lambda q: abs(np.log(q[3] / usual))); y = tape(age(x, sr)) if isinstance(say[name], str) else phone(x, sr, say[name]['speed']); sf.write(f'{out}/{name}.mp3', y.astype(np.float32), SR, format='MP3', subtype='MPEG_LAYER_III'); book[name] = round(len(y) / SR, 2)
         print(f'{name}: take {k} of {len(L)}, {book[name]} s, {r:.1f} letters a second (takes: ' + ', '.join(f'{q[3]:.1f}' for q in L) + f'), loudest {top:.2f}')
     json.dump(dict(sorted(book.items())), open(at, 'w'), indent=1); print('usual', round(usual, 1), 'letters a second')
