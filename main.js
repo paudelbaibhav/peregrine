@@ -1069,7 +1069,7 @@ function lapDone() {           // the run ends, the car drives on; the pause men
 }
 // ---------- a mission: the car in its box (a lap: on the start line), 3, 2, 1 and the clock. From anywhere: this is 'Start again' too
 function startOn(m, how = (tale && tale.takes(m)) || { cls: missions.cls }) {
-  const { cls, patient = false } = how, back = patient ? missions.back || missions.cls : null; lastHow = how; cancelLaps(laps); lapResult = null; justDone = lapGo = 0; paid = null; offered = false; lastDone = 'mission'; lastMission = m; if (!patient) settings.set('klass', cls); const at = m.start || m.box;
+  if (typeof how === 'string') how = { cls: how }; const { cls, patient = false } = how, back = patient ? missions.back || missions.cls : null; lastHow = how; cancelLaps(laps); lapResult = null; justDone = lapGo = 0; paid = null; offered = false; lastDone = 'mission'; lastMission = m; if (!patient) settings.set('klass', cls); const at = m.start || m.box;
   freshCar((c) => (at.hint != null ? standAt(track, c, at) : placeOnGrid(track, c, START_FINISH_AT - at.s, at.d))); startMission(missions, m, { cls, easy, carClass: classNow(), patient, back }); if (sound && !m.start) sound.chime('aboard');
 }
 let lastMission = null, lastHow = null;
