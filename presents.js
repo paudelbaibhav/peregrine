@@ -98,9 +98,9 @@ export function buildPresent(p, home, base) {
 export const boxesOf = (p) => { const at = PLAN.places[p.place], a = p.turn * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return p.box.map(([x0, x1, z0, z1, h]) => { const x = (x0 + x1) / 2, z = (z0 + z1) / 2; return { what: 'present', u: at.u + x * c + z * s, v: at.v - (z * c - x * s), hu: (x1 - x0) / 2, hv: (z1 - z0) / 2, ang: a, lo: PLAN.yard.up - 0.3, hi: PLAN.yard.up + h, kind: 'barrier' }; }); };
 
 // ---------- and the board at the ford, once the last page is full: the bridge that was promised
-export const BOARD = { before: 34, w: 3.2, h: 1.6, foot: 1.35, out: 1.9 };      // m: before the gravel begins; its size; its lower edge over the ground; behind the road's edge
+export const BOARD = { before: 26, w: 3.2, h: 1.6, foot: 1.35, out: 1.3 };      // m: before the middle of the river; its size; its lower edge over the ground; behind the road's edge
 export function boardAt(track) {
-  const P = track.points, n = P.length; let i = P.findIndex((p) => p.section === 'river' && p.surface === 'gravel'); if (i < 0) return null; const s = P[i].s - BOARD.before; while (P[(i - 1 + n) % n].s < P[i].s && P[i].s > s) i--;
+  const P = track.points, n = P.length; if (!track.river || !P.some((p) => p.section === 'river')) return null; const i = (track.river.i - BOARD.before + n) % n;
   const p = P[i], d = -((p.wallR ?? p.wall) + BOARD.out), x = p.x - Math.sin(p.heading) * d, y = p.y + Math.cos(p.heading) * d, road = p.h - d * Math.tan(p.bank), land = track.ground && track.ground.height ? track.ground.height(x, y) : road; return { i, x, y, z: Math.min(road, land), top: road, heading: p.heading };
 }
 function boardPicture() {
@@ -112,7 +112,7 @@ function riverBoard(track, material, base, casts) {
   const at = boardAt(track); if (!at) return null; const G = new THREE.Group(); G.name = 'present-board'; const b = new Builder(), W = BOARD.w / 2, lift = Math.max(0, at.top - at.z), foot = BOARD.foot + lift, top = foot + BOARD.h;
   for (const x of [-W + 0.35, W - 0.45]) { b.box(x, -0.8, -0.14, x + 0.1, top + 0.08, -0.04, L.wood, C.dark); b.quad([x, 0, -1.0], [x + 0.08, 0, -1.0], [x + 0.08, foot + 0.6, -0.12], [x, foot + 0.6, -0.12], L.wood, C.dark); b.quad([x + 0.08, 0, -1.0], [x, 0, -1.0], [x, foot + 0.6, -0.12], [x + 0.08, foot + 0.6, -0.12], L.wood, C.dark); } b.box(-W, foot, -0.04, W, top, -0.012, L.planks, C.wood, { bottom: true });
   // what has come already: squared stones, and timber for the frames
-  for (let k = 0; k < 3; k++) for (let i = 0; i < 4 - k; i++) b.box(-W - 2.1 + i * 0.52 + k * 0.26, -0.5 * (k === 0) + 0.34 * k, -0.7 + 0.03 * (i % 2), -W - 1.62 + i * 0.52 + k * 0.26, 0.32 + 0.34 * k, 0.1 + 0.03 * (i % 2), L.stone, mul(C.slate, 1.1 + 0.15 * ((i + k) % 3))); for (let k = 0; k < 9; k++) b.box(W + 0.35 + 0.02 * (k % 2), -0.2 * (k < 3) + 0.13 * Math.floor(k / 3), -0.8 + 0.24 * (k % 3), W + 3.1 - 0.05 * (k % 3), 0.11 + 0.13 * Math.floor(k / 3), -0.63 + 0.24 * (k % 3), L.wood, C.wood);
+  for (let k = 0; k < 3; k++) for (let i = 0; i < 4 - k; i++) b.box(W + 0.35 + i * 0.52 + k * 0.26, -0.5 * (k === 0) + 0.34 * k, -0.7 + 0.03 * (i % 2), W + 0.83 + i * 0.52 + k * 0.26, 0.32 + 0.34 * k, 0.1 + 0.03 * (i % 2), L.stone, mul(C.slate, 1.1 + 0.15 * ((i + k) % 3))); for (let k = 0; k < 9; k++) b.box(-W + 0.35 + 0.02 * (k % 2), -0.2 * (k < 3) + 0.13 * Math.floor(k / 3), -2.2 + 0.24 * (k % 3), -W + 3.1 - 0.05 * (k % 3), 0.11 + 0.13 * Math.floor(k / 3), -2.03 + 0.24 * (k % 3), L.wood, C.wood);
   const m = new THREE.Mesh(builderGeometry(b), material), face = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w, BOARD.h), new THREE.MeshStandardMaterial({ map: boardPicture(), roughness: 0.6 })); face.position.set(0, foot + BOARD.h / 2, 0.002); for (const o of [m, face]) { o.castShadow = casts; o.receiveShadow = true; G.add(o); }
   G.position.set(at.x, at.z - base, -at.y); G.rotation.y = at.heading - Math.PI / 2 - 0.16; return G;      // (turned a little toward the road)
 }
