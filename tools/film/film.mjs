@@ -8,13 +8,14 @@ setup({ query: `?adapt=off&map=off&story=off&sound=off&blur=long&car=khukuri&q=$
 await import(ROOT + '/main.js'); const g = globalThis.__g; for (let i = 0; i < 1200 && !g.model; i++) await new Promise((r) => setTimeout(r, 50));
 const gl = g.renderer.getContext(), { createStage } = await import('./stage.mjs'), S = await createStage(g), note = (...a) => console.log(((real()) / 1000).toFixed(0) + 's', ...a);
 if (globalThis.gc) { gc(); await new Promise((r) => setTimeout(r, 50)); gc(); }
+const LOAD = +(opt.load || (jobs.length ? 400 : 120));      // (ms of real time for every step in which the game loads a new place)
 let scene = null, now = null; const load = async (name) => { const f = `${import.meta.dirname}/scenes/${name}.mjs`, m = await import(`${f}?v=${fs.statSync(f).mtimeMs}`); return m.default(S); };
 globalThis.__filmcar = () => { S.begin(); scene.at(now.t, S); S.end(); }; globalThis.__film = () => { g.cams.inside = !!scene.inside; g.cams.carSeen = !scene.inside; S.look(scene.cam(now.t, S)); };
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 5)); };
 // one step of the film's time; draw: with its picture
 async function step(t, draw, dt = 1 / FPS) { const cut = !now || Math.abs(t - now.t) > 0.2 || scene.shot(t) !== scene.shot(now.t); now = { t }; if (cut) { S.cut(); S.env.hint = null; S.begin(); scene.at(t, S); S.look(scene.cam(t, S)); if (g.veg) { g.veg.update(g.camera.position.x, -g.camera.position.z, true, g.camera); await settle(); } if (g.post) g.post.cut(); } vt += dt * 1000; globalThis.__noDraw = !draw; __tick(vt); if (draw) S.finish(); return cut; }
 // after a cut the ground, the trees and the smoothing of the new place are made ready before its first picture
-async function warm(more = 9) { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); for (let k = 0; k < 22 + more; k++) { S.cut(); if (k === 4) { if (g.veg) g.veg.update(g.camera.position.x, -g.camera.position.z, true, g.camera); if (g.props) g.props.sync(); if (g.post) g.post.cut(); } globalThis.__noDraw = k < 22 && k % 6 !== 5; vt += k < 22 ? 25 : 1; __tick(vt); await wait(k < 22 ? 120 : 5); } S.finish(); }
+async function warm(more = 9) { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); for (let k = 0; k < 22 + more; k++) { S.cut(); if (k === 4) { if (g.veg) g.veg.update(g.camera.position.x, -g.camera.position.z, true, g.camera); if (g.props) g.props.sync(); if (g.post) g.post.cut(); } globalThis.__noDraw = k < 22 && k % 6 !== 5; vt += k < 22 ? 25 : 1; __tick(vt); await wait(k < 22 ? LOAD : 5); } S.finish(); }
 export async function still(name, t, file, pre = 4) { scene = await load(name); now = null; for (let i = pre; i >= 0; i--) await step(t - i / FPS * (scene.shot(t - i / FPS) === scene.shot(t) ? 1 : 0), i < 3); await warm(); savePNG(gl, file); }
 export async function film(name, from, to, file, { crf = 15, every = 1 } = {}) {
   scene = await load(name); to = Math.min(to ?? scene.length, scene.length); now = null; fs.mkdirSync(file.replace(/[^/]*$/, ''), { recursive: true });
