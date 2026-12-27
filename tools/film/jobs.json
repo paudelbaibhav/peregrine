@@ -1,2 +1,26 @@
-{ "opt": "w=640 h=360 q=high every=2 crf=20",
-  "jobs": ["f_start:0:13.5", "f_start:13.5:25.2", "f_start:25.2:41.4", "f_start:41.4:55.5", "f_call:0:8.35", "f_call:8.35:17.6", "f_bridge:0:10.3", "f_bridge:10.3:21.4", "f_bridge:21.4:30", "f_bridge:30:38.6", "f_hospital_drive:0:11", "f_hospital_drive:11:20.4", "f_hospital_drive:20.4:31.4", "f_arrive:0:8.2", "f_arrive:8.2:20.6", "f_start:26:27 w=1920 h=1080 q=ultra every=1 crf=16"] }
+{
+ "opt": "w=640 h=360 q=high every=2 crf=20",
+ "jobs": [
+  "f_start:0:13.5",
+  "f_start:13.5:25.2",
+  "f_start:25.2:41.4",
+  "f_start:41.4:55.5",
+  "f_call:0:8.35",
+  "f_call:8.35:17.6",
+  "f_bridge:0:10.3",
+  "f_bridge:10.3:21.4",
+  "f_bridge:21.4:30",
+  "f_bridge:30:38.6",
+  "f_hospital_drive:0:11",
+  "f_hospital_drive:11:20.4",
+  "f_hospital_drive:20.4:31.4",
+  "f_arrive:0:8.2",
+  "f_arrive:8.2:20.6",
+  "f_start:26:27 w=1920 h=1080 q=ultra every=1 crf=16",
+  "f_gift:0:18.2",
+  "f_gift:18.2:32.2",
+  "f_gift:32.2:48.6",
+  "f_gift:48.6:61"
+ ],
+ "try": 2
+}
