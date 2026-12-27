@@ -44,9 +44,9 @@ export function createFriend({ track, spec }) {
     },
     // on to this moment. Never further than its news is good for
     to(now) { if (!news) return; const end = Math.min(now, last()); while (T + DT / 2 < end) { run(); T += DT; spin += car.vx * DT / spec.wheelRadius; } const q = Math.exp(-DT / FRIEND.ease); err.x *= q; err.y *= q; err.yaw *= q; },
-    // after a step of yours: do the two touch? st: your car's state (track.js), where a hit is written down as a wall's is. -> what to tell them: { t, jx, jy, x, y }, or null
-    touch(me, st, now) {
-      if (!news) return null; const cause = news.ghost || news.away || now > last(); if (cause) { mild = !news.ghost && !news.away && (!soft || mild); soft = true; return null; } const d = drawn(); if (soft) { if (Math.hypot(d.x - me.x, d.y - me.y) < FRIEND.reach && boxesOverlap(me, body())) return null; soft = mild = false; }
+    // after a step of yours: do the two touch? st: your car's state (track.js), where a hit is written down as a wall's is. apart: one of the two is in a race and the other isn't. -> what to tell them: { t, jx, jy, x, y }, or null
+    touch(me, st, now, apart = false) {
+      if (!news) return null; const cause = apart || news.ghost || news.away || now > last(); if (cause) { mild = !apart && !news.ghost && !news.away && (!soft || mild); soft = true; return null; } const d = drawn(); if (soft) { if (Math.hypot(d.x - me.x, d.y - me.y) < FRIEND.reach && boxesOverlap(me, body())) return null; soft = mild = false; }
       if (felt.length && felt[0] < now - 2) felt = felt.filter((f) => f > now - 2); if (isGhost(me) || Math.hypot(d.x - me.x, d.y - me.y) > FRIEND.reach || Math.abs((me.z ?? 0) - (env ? env.ground.height : F.height(d))) > FRIEND.level) return null;
       const D = { ...car, ...d, spec, Iz: car.Iz }, t = carsTouch(me, D); if (!t) return null; const h = carsHit(me, D, t), s = spec.mass / (me.spec.mass + spec.mass), H = { t: now, jx: -h.jx, jy: -h.jy, x: t.x - d.x, y: t.y - d.y, px: -t.nx * t.depth * (1 - s), py: -t.ny * t.depth * (1 - s) };
       me.x += t.nx * t.depth * s; me.y += t.ny * t.depth * s; car.x += H.px; car.y += H.py; hits.push(H); if (!(h.vn > 0)) return null;

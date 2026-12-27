@@ -3,6 +3,7 @@
 //   one clock for all; a broken line is taken up again; names; a full room. And the real room of serve.py, where Python is there.
 // Run: node test/friends.mjs [part of a name]
 import { spawn, spawnSync } from 'child_process';
+import { worldOf } from './friendsworld.mjs';
 import { realTrack, beginnerLap, DT } from './beginner.mjs';
 import { specOf } from '../car.js';
 import { raceSpec } from '../race.js';
@@ -17,34 +18,7 @@ const only = process.argv[2] || ''; let fails = 0;
 function result(name, ok, real, ours) { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}\n      wanted: ${real}\n      ours:   ${ours}`); }
 const part = async (name, f) => { if (!only || name.includes(only)) await f(); };
 const med = (A, p = 0.5) => (A.length ? [...A].sort((a, b) => a - b)[Math.floor((A.length - 1) * p)] : NaN), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-let seed = 5; const rnd = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
-const NETS = { 'one city': [20, 10, 0], 'Nepal and India': [50, 20, 0.005], 'Nepal and Europe': [110, 30, 0.01], 'bad mobile': [150, 80, 0.03] };      // ms one way, ms more by chance, part of the messages lost (sent again, which holds up all behind them)
-const T = only === 'serve' ? { net: { byName: { Rajmarg: { points: [] } } } } : await realTrack(true), FILES = { sabre: await import('../cars/sabre_wrs.js'), khukuri: await import('../cars/khukuri_rally.js') }, CARS = Object.keys(FILES), specFor = (id, setup, easy) => (easy ? raceSpec(specOf(FILES[id])) : specOf(FILES[id]));
-
-// the made-up world: a clock (ms), what is to happen when, and a room that passes on
-function world(net = NETS['one city']) {
-  const W = { now: 1000, list: [], room: new Map(), net, bytes: 0, texts: 0, up: true, at(ms, f) { W.list.push({ ms, f }); }, to(ms) { for (;;) { let k = -1; for (let i = 0; i < W.list.length; i++) if (W.list[i].ms <= ms && (k < 0 || W.list[i].ms < W.list[k].ms)) k = i; if (k < 0) break; const [e] = W.list.splice(k, 1); W.now = Math.max(W.now, e.ms); e.f(); } W.now = ms; } };
-  const way = (s) => { let d = W.net[0] / 2 + W.net[1] / 2 * rnd(), k = 0; while (rnd() < W.net[2] / 2 && k++ < 3) d += Math.max(200, 2 * W.net[0]); return Math.max(W.now + d, s.last || 0); };      // (half of the way to the room, half on to the other)
-  W.Socket = class { constructor() { this.readyState = 0; this.a = {}; this.b = {}; this.n = -1; W.at(W.now + W.net[0], () => { if (!W.up) return this.end(1006); this.readyState = 1; this.onopen(); if (W.room.size >= 8) return this.end(4003); this.n = 0; while (W.room.has(this.n)) this.n++; this.down(JSON.stringify({ you: this.n, here: [...W.room.keys()] })); for (const s of W.room.values()) s.down(JSON.stringify({ came: this.n })); W.room.set(this.n, this); }); }
-    send(d) { if (this.dead) return; const at = this.a.last = way(this.a); W.at(at, () => { if (W.room.get(this.n) !== this || this.dead) return; if (typeof d === 'string') { if (d[0] === 't') return this.down(`${d}|${W.now + 5e8}`); W.texts++; d = `${this.n}|${d}`; } else { const u = new Uint8Array(d.length + 1); u[0] = this.n; u.set(d, 1); d = u; W.bytes += u.length; } for (const s of W.room.values()) if (s !== this) s.down(d); }); }
-    down(d) { const at = this.b.last = way(this.b); W.at(at, () => { if (this.readyState === 1 && !this.dead) this.onmessage({ data: typeof d === 'string' ? d : d.buffer.slice(0) }); }); }
-    end(code) { this.readyState = 3; this.out(); this.onclose({ code }); } out() { if (W.room.get(this.n) === this) { W.room.delete(this.n); for (const s of W.room.values()) s.down(JSON.stringify({ left: this.n })); } }
-    close() { if (this.readyState > 1) return; this.readyState = 3; this.out(); } };
-  return W;
-}
-// one player's game: the car, the keys, and the friends as main.js runs them. off: how wrong their computer's clock is, ms
-function game(W, id = 'sabre', { easy = false, off = 0, name = null } = {}) {
-  const spec = specFor(id, 'stock', easy), G = { id, car: createCar(spec), state: { offRoad: false, hitWall: 0 }, keys: { throttle: 0, brake: 0, steer: 0 }, menu: false, said: [], dressed: [], acc: 0, wild: [], paint: 'colour:7', easy, track: Object.create(T) };
-  globalThis.localStorage = name == null ? undefined : { getItem: () => String(name), setItem() {} };
-  G.F = createFriends({ track: G.track, car: G.car, state: G.state, cars: CARS, paints: () => true, specOf: specFor, mine: () => ({ car: G.id, setup: 'stock', easy, paint: G.paint }), signs: () => ({ lights: false, horn: !!G.horn, blink: 0 }), url: () => 'x', say: (t) => G.said.push(t), dress: (s, c) => G.dressed.push([s, c]), Socket: W.Socket, clock: () => W.now + off,
-    every: (f, ms) => { let on = true; const go = () => { if (on) { f(); W.at(W.now + ms, go); } }; W.at(W.now + ms, go); return () => { on = false; }; }, timer: (f, ms) => W.at(W.now + ms, f) });
-  G.stand = (road, i, d, dir = 1, v = 0) => { const p = road.points[i]; standAt(T, G.car, { x: p.x - Math.sin(p.heading) * d, y: p.y + Math.cos(p.heading) * d, yaw: p.heading + (dir > 0 ? 0 : Math.PI), hint: road.base + i }); Object.assign(G.state, { hint: road.base + i }); G.car.vx = v; if (v) { G.car.gear = v > 30 ? 4 : v > 18 ? 3 : 2; G.car.rpm = 4000; } };
-  G.push = 0; G.frame = (dt) => { if (G.gone) return; if (G.menu) return G.F.idle(); G.F.frame(W.now + off, G.acc += dt, dt); while (G.acc >= DT - 1e-9) { const s = trackStep(G.track, G.car, G.keys, DT, G.state); G.state = s || G.state; const v = [G.car.vx, G.car.vy]; G.F.step(G.keys); const j = Math.hypot(G.car.vx - v[0], G.car.vy - v[1]) * spec.mass; if (j > 1) { G.push += j; G.first ??= W.now; } G.acc -= DT; } G.F.pictures(dt); }; return G;
-}
-const clearInterval0 = globalThis.clearInterval; globalThis.clearInterval = (f) => (typeof f === 'function' ? f() : clearInterval0(f));
-const run = (W, games, secs, each = () => {}) => { const n = Math.round(secs * 60); for (let i = 0; i < n; i++) { W.to(W.now + 1000 / 60); for (const g of games) g.frame(1 / 60); each(i / 60, i); } }, settle = () => new Promise((f) => setImmediate(f));
-async function meet(W, games, secs = 2) { const c = newRoom(); for (const g of games) { g.F.join(c); run(W, games, 0.4); await settle(); } run(W, games, secs); await settle(); run(W, games, 0.5); return c; }
-const seenBy = (a, b) => a.F.list().find((p) => p.n === b.F.me), offBy = (a, b) => { const s = seenBy(a, b); return s && s.at ? Math.hypot(s.at.x - b.car.x, s.at.y - b.car.y) : NaN; };
+const { NETS, T, CARS, specFor, world, game, run, settle, meet, seenBy, offBy, rnd, reseed } = await worldOf(only === 'serve');
 // a straight piece of highway
 const Rd = T.net.byName.Rajmarg || T.net.roads.find((r) => r.kind === 'highway'); let I0 = 60, m0 = 0; for (let i = 50; i < Rd.points.length - 460; i += 20) { let m = 1e9; for (let k = 0; k < 440; k += 10) { const p = Rd.points[i + k]; m = Math.min(m, p.tunnel || p.bridge ? 0 : p.radius || 1e9); } if (m > m0) { m0 = m; I0 = i; } }
 // keys that hold a line across the road
@@ -68,7 +42,7 @@ await part('where', async () => {
   for (const easy of [false, true]) {
     const spec = specFor('sabre', 'stock', easy), rec = []; beginnerLap(T, spec, 'normal', { maxT: 60, sd: 2, onStep: (c, st, t, k) => { if (rec.length % 4 === 0 || rec.length % 12 === 0) rec.push({ t, x: c.x, y: c.y, u: rec.length % 12 === 0 ? pack(c, t, k, { hint: st.hint, every: 0.05 }) : null }); else rec.push(null); } });
     for (const [name, most, typ] of [['one city', 0.12, 0.03], ['Nepal and India', 0.12, 0.05], ['Nepal and Europe', 0.3, 0.06], ['bad mobile', 1.2, 0.12]]) {
-      const [one, jit, loss] = NETS[name]; seed = 11; let last = 0; const mail = rec.filter((q) => q && q.u).map((q) => { let at = q.t + (one + jit * rnd()) / 1000, k = 0; while (rnd() < loss && k++ < 3) at += Math.max(0.2, one / 500); return { at: last = Math.max(at, last), u: q.u }; }), f = createFriend({ track: T, spec }), off = []; let i = 0, cost = 0;
+      const [one, jit, loss] = NETS[name]; reseed(11); let last = 0; const mail = rec.filter((q) => q && q.u).map((q) => { let at = q.t + (one + jit * rnd()) / 1000, k = 0; while (rnd() < loss && k++ < 3) at += Math.max(0.2, one / 500); return { at: last = Math.max(at, last), u: q.u }; }), f = createFriend({ track: T, spec }), off = []; let i = 0, cost = 0;
       for (let k = 0; k < rec.length - 60; k++) { const t = rec[k - k % 4].t + (k % 4) * DT, a = performance.now(); while (i < mail.length && mail[i].at <= t) f.take(unpack(mail[i++].u, t), t); f.to(t); cost += performance.now() - a; if (k % 4 === 0 && t > 2 && rec[k]) { const d = f.drawn(); off.push(Math.hypot(d.x - rec[k].x, d.y - rec[k].y)); } }
       result(`where another player's car is drawn, ${easy ? 'easy driving' : 'real physics'}, ${name}`, med(off) <= typ && med(off, 0.95) <= most, `half of the time within ${typ * 100} cm, 95 of 100 looks within ${most * 100} cm`, `${(med(off) * 100).toFixed(1)} cm, ${(med(off, 0.95) * 100).toFixed(0)} cm, most ${(med(off, 1)).toFixed(2)} m; ${(cost / (rec.length * DT)).toFixed(1)} ms of work a second`);
     }
@@ -81,7 +55,7 @@ await part('touch', async () => {
   const each = +process.env.EACH || 4; for (const easy of [false, true]) for (const net of ['Nepal and India', 'Nepal and Europe', 'bad mobile']) {
     let touched = 0, felt = 0, lonely = 0; const alike = [], end = [], by = {};
     for (const [kind, put] of Object.entries(kinds)) for (let i = 0; i < each; i++) {
-      seed = 77 + i * 1009; const W = world(NETS[net]), A = game(W, 'sabre', { easy, off: 12345, name: 1 }), B = game(W, 'khukuri', { easy, off: -777, name: 2 }), G = [A, B]; A.stand(Rd, I0 + 30, -4); B.stand(Rd, I0 + 130, -4); await meet(W, G); A.push = B.push = 0; put(A, B, rnd(), rnd()); const E = [];
+      reseed(77 + i * 1009); const W = world(NETS[net]), A = game(W, 'sabre', { easy, off: 12345, name: 1 }), B = game(W, 'khukuri', { easy, off: -777, name: 2 }), G = [A, B]; A.stand(Rd, I0 + 30, -4); B.stand(Rd, I0 + 130, -4); await meet(W, G); A.push = B.push = 0; put(A, B, rnd(), rnd()); const E = [];
       A.F.link.send(pack(A.car, A.F.now, A.keys, { hint: A.state.hint, every: 0.05 })); B.F.link.send(pack(B.car, B.F.now, B.keys, { hint: B.state.hint, every: 0.05 }));
       run(W, G, 5, (t, k) => { if (k % 6 === 0) A.keys = hold(A, ...A.want(t)); if (k % 7 === 0) B.keys = hold(B, ...B.want(t)); if (t > 4) E.push(offBy(A, B), offBy(B, A)); });
       A.push += seenBy(A, B).p.f.S.told; B.push += seenBy(B, A).p.f.S.told;      // (one that only the other saw, and told)
