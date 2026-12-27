@@ -34,5 +34,5 @@ jobs:
       - name: Save it in this branch
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f tools/film/out; git commit -qm "Story films: a stretch [skip ci]"
-          for i in $(seq 1 30); do git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((RANDOM % 20 + 3)); git pull -q --rebase --depth=5 origin "$GITHUB_REF_NAME" || git rebase --abort; done; exit 1
+          cp -r tools/film/out /tmp/out
+          for i in $(seq 1 40); do git fetch -q --depth=1 origin "$GITHUB_REF_NAME" && git checkout -q -f -B save FETCH_HEAD && mkdir -p tools/film/out && cp /tmp/out/* tools/film/out/ && git add -f tools/film/out && git commit -qm "Story films: a stretch [skip ci]" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((RANDOM % 20 + 3)); done; exit 1
