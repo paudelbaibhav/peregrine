@@ -7,7 +7,7 @@ on:
     paths: ["tools/film/jobs.json"]
 permissions:
   contents: write
-concurrency: { group: story-films, cancel-in-progress: true }
+concurrency: { group: story-films-2, cancel-in-progress: true }
 jobs:
   plan:
     runs-on: ubuntu-latest
