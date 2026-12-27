@@ -112,7 +112,7 @@ const R = MAP.size / 2;
   const store = {};
   Object.assign(globalThis, {
     document: { createElement: () => ({ ...el, style: {} }), body: { appendChild() {} } },
-    Image: class { set src(v) { this.onload(); } },
+    Image: class { set src(v) { if (this.onload) this.onload(); } },
     Path2D: class { moveTo() {} lineTo() {} closePath() {} }, devicePixelRatio: 1,
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
   });
