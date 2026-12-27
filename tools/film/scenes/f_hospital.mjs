@@ -17,7 +17,7 @@ export default async function (S) {
     [46.6, (t, u, k) => held(t, { ...between({ p: [5.9, .45, 1.12], at: [10.4, -.50, .86], fov: 32 }, { p: [4.6, .45, 1.30], at: [10.6, -.42, .95], fov: 32 }, k), focus: [9.3, -.9, .9], f: 4, dark: ease((t - 48.9) / 1.9) }, .1, 10)],
   ], 51);
   const at = (t) => {
-    S.state = { lamp: t < OFF ? 1 : 0, door: t < 26.9 ? 0 : t < 40 ? ease((t - 26.9) / .8) - ease((t - 31) / 1.6) : 0, sun: key(t, [[0, 0], [16.4, .25, .1], [16.5, 1, 5.0]]), radio: t < 8.3 ? 1 : 0, clock: t < 16.4 ? t : t < 21.4 ? 16.4 + (t - 16.4) * 900 : 4600 + t };
+    S.state = { lamp: t < OFF ? 1 : 0, door: t < 26.9 ? 0 : t < 40 ? ease((t - 26.9) / .8) - ease((t - 31) / 1.6) : 0, sun: t < 16.39 ? 0 : key(t, [[0, .25], [16.5, 1, 5.0]]), radio: t < 8.3 ? 1 : 0, clock: t < 16.4 ? t : t < 21.4 ? 16.4 + (t - 16.4) * 900 : 4600 + t };
     // Kaji: up and down; then the bench; then the doors
     const pace = (q) => { const W = 5.4, v = 1.25, L = 2 * W / v, m = ((q % L) + L) % L; return m < L / 2 ? { x: 7.0 + m * v, d: 1, near: Math.min(m, L / 2 - m) } : { x: 7.0 + W - (m - L / 2) * v, d: -1, near: Math.min(m - L / 2, L - m) }; };
     if (t < 9.8) { const a = pace(t + 1.2), turn = ease(clamp(.5 - a.near, 0, 1) * 1.0); S.put('kaji', 'kaji', P(a.x, .12, a.d > 0 ? turn * 90 * (((t + 1.2) % 8.64) < 4.32 ? 0 : 0) : 180), S.walkPose(a.x * a.d + 40, 1.25 * clamp(a.near / .4, .15, 1), { ...POSES.easy, hL: [.06, .20, 1.02], hR: [.12, -.08, 1.62], eR: [.1, -1, -.6], look: [0, 16, 0] }), { t }); }
@@ -34,7 +34,7 @@ export default async function (S) {
     // out of the doors: the doctor, the nurse with a bundle
     if (t > 26.4 && t < 42.6) {
       const n = walk(S, 'nirmala', 'nurse', P(15.6, -.25, 180), P(12.75, -.05, 182), t, 27.3, 1.05, POSES.cradle, 'cradle', {}); const give = ease((t - 39.0) / 1.2); if (t > 30.4) { const q = P(12.75 - .34 * give, -.05 - .06 * give, 182); S.put('nirmala', 'nurse', q, { ...mix(POSES.cradle, { ...POSES.easy, hL: [.36, .10, 1.10], hR: [.36, -.10, 1.10], bend: 10 }, ease((t - 40.0) / 1.0)), look: key(t, [[0, lookTo(q, [11.55, -.2, 1.55], .93)], [31.6, [8, 32, 0], 1.0], [33.2, lookTo(q, [11.55, -.2, 1.55], .93), .5], [34.7, [16, 34, 2], .9], [39.0, [4, 30, 0], .6]]) }, { t, talk: said.talk('nirmala', t), calm: .6 }); } if (t < 40.3) S.give('nirmala', 'chest', 'baby');
-      const d = walk(S, 'doctor', 'doctor', P(15.7, .3, 180), P(13.5, 1.0, 196), t, 28.2, .95, null, 'easy', { look: (q) => lookTo(q, [11.5, -.2, 1.5]) }); if (t > 31.5) { const g = ease((t - 34.6) / 1.4), q = P(13.5 - 1.52 * g, 1.0 - .70 * ease((g - .45) / .55), 196 + 26 * g); S.put('doctor', 'doctor', q, { ...mix(POSES.easy, { ...POSES.easy, hL: [.42, .02, 1.42], eL: [0, 1, -.9], tL: -40 }, ease((t - 35.6) / .9)), look: key(t, [[0, lookTo(q, [11.5, -.2, 1.5])], [34.0, [10, 20, 0], .7], [36.0, lookTo(q, [11.5, -.2, 1.5]), .7], [38.4, [-10, 28, 0], .9]]) }, { t, calm: .6 }); }
+      const d = walk(S, 'doctor', 'doctor', P(15.7, .3, 180), P(13.5, 1.0, 196), t, 28.2, .95, null, 'easy', { look: (q) => lookTo(q, [11.5, -.2, 1.5]) }); if (t > 31.5) { const g = ease((t - 33.7) / 2.2), q = P(13.5 - 1.52 * g, 1.0 - .70 * ease((g - .45) / .55), 196 + 26 * g); S.put('doctor', 'doctor', q, { ...mix(POSES.easy, { ...POSES.easy, hL: [.42, .02, 1.42], eL: [0, 1, -.9], tL: -40 }, ease((t - 35.6) / .9)), look: key(t, [[0, lookTo(q, [11.5, -.2, 1.5])], [34.0, [10, 20, 0], .7], [36.0, lookTo(q, [11.5, -.2, 1.5]), .7], [38.4, [-10, 28, 0], .9]]) }, { t, calm: .6 }); }
     }
   };
   return { ...film, at, said };
