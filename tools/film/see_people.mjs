@@ -1,0 +1,2 @@
+// poses of a person, for a look: node tools/film/see_people.mjs <name> pose,pose,... -> /tmp/film/see.json, then python3 tools/film/see_people.py
+import fs from 'node:fs'; import { POSES, flat, walking } from './rig.mjs'; const [, , who, list] = process.argv; fs.writeFileSync('/tmp/film/see.json', JSON.stringify({ who: who.split(','), poses: list.split(',').map((n) => [n, [...flat(n.startsWith('walk') ? walking(+n.slice(4) * .1, 1.3) : n.startsWith('run') ? walking(+n.slice(3) * .1, 3) : POSES[n])]]) }));
