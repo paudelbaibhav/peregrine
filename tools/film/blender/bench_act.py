@@ -4,7 +4,7 @@ LEN = 8.8; FPS = 24; SEAT = np.array([-.015, 0, .575]); BIK = np.array([.95, 1.1
 def ease(t, a, b): return float(sm(t, a, b))
 class Kaji:
     def __init__(s):
-        s.f = f = Folk(face=np.load(HERE + '/faces/kaji.npy'), body=[.15]); s.L = Look(f); s.wrist = f.wrist; q = f.V.copy(); f.face(lids(f, s.L)); s.shut = f.V - q; f.V = q; V, L = f.V, s.L; e = np.zeros(383)      # sorrow: the inner ends of the brows up and together, the corners of the mouth down
+        s.f = f = Folk(face=np.load(HERE + '/faces/kaji.npy'), body=[-.45, -2.0]); s.L = Look(f); s.wrist = f.wrist; q = f.V.copy(); f.face(lids(f, s.L)); s.shut = f.V - q; f.V = q; V, L = f.V, s.L; e = np.zeros(383)      # sorrow: the inner ends of the brows up and together, the corners of the mouth down
         near = lambda p: int(np.where(f.skin)[0][np.linalg.norm(V[f.skin] - p, axis=1).argmin()]); up, mv = [], []
         for g in (1, -1): up += [near([L.ex + .02, .016 * g, L.ez + .020]), near([L.ex + .015, .036 * g, L.ez + .022])]; mv += [[.0005, -.0014 * g, .0034], [0, 0, -.0008]]
         lip = np.where(f.group['lower_lip'] > .5)[0]; cor = [int(np.where(f.skin & (f.group['lower_lip_region'] + f.group['upper_lip_region'] > .5))[0][(g * V[f.skin & (f.group['lower_lip_region'] + f.group['upper_lip_region'] > .5)][:, 1]).argmax()]) for g in (1, -1)]; up += cor; mv += [[-.0005, 0, -.0022]] * 2; f.face(solve(f, ['left_eye', 'right_eye', 'lower_face'], up, mv, (), .5)); s.sad = f.V - q; f.V = q; ei = f.group['eyes'] > .5; s.shut[ei] = 0; s.sad[ei] = 0

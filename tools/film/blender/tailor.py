@@ -23,7 +23,9 @@ def cut(P, F, tests):
     """takes away the squares whose middle passes one of the tests; keeps the largest piece -> points, squares, which points lie on an edge"""
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; m = P[F].mean(1); gone = np.zeros(len(F), bool)
     for t in tests: gone |= t(m)
-    F = F[~gone]; r = np.repeat(F[:, 0], 3), F[:, 1:].ravel(); n, l = connected_components(coo_matrix((np.ones(len(r[0])), r), shape=(len(P),) * 2), directed=False); F = F[l[F[:, 0]] == np.bincount(l[F[:, 0]]).argmax()]; u, i = np.unique(F, return_inverse=True); F = i.reshape(-1, 4); E, c = np.unique(np.sort(np.vstack([F[:, [i, (i + 1) % 4]] for i in range(4)]), 1), axis=0, return_counts=True); e = np.zeros(len(u), bool); e[E[c == 1].ravel()] = True; return P[u], F, e
+    F = F[~gone]; r = np.repeat(F[:, 0], 3), F[:, 1:].ravel(); n, l = connected_components(coo_matrix((np.ones(len(r[0])), r), shape=(len(P),) * 2), directed=False); F = F[l[F[:, 0]] == np.bincount(l[F[:, 0]]).argmax()]; u, i = np.unique(F, return_inverse=True); F = i.reshape(-1, 4); E, c = np.unique(np.sort(np.vstack([F[:, [i, (i + 1) % 4]] for i in range(4)]), 1), axis=0, return_counts=True); e = np.zeros(len(u), bool); e[E[c == 1].ravel()] = True; P = P[u].copy(); R = E[c == 1]; dg = np.bincount(R.ravel(), minlength=len(P))[:, None] + 1e-9
+    for _ in range(5): m = np.zeros_like(P); np.add.at(m, R[:, 0], P[R[:, 1]]); np.add.at(m, R[:, 1], P[R[:, 0]]); P[e] += .5 * ((m / dg)[e] - P[e])      # (the scissors cut a clean line)
+    return P, F, e
 def wear(cloth, body, t_in=1.2, settle=.8, fps=24, sub=8, gap=.004, log=None, **k):
     """body(u): the body's points on its way from standing (0) to the pose (1); then it is left to settle"""
     dt = 1 / fps / sub; n = 0
