@@ -1,0 +1,33 @@
+# The grandfather's voice (his yes, Dec 27: "Yes, start it"): a free GitHub computer fetches the Nepali voice model and speaks the lines in tools/story/voice/lines.json.
+# It writes nothing into the repository: the takes are a download of the run, kept for a few days. A push that leaves lines.json alone starts nothing.
+name: Kirti's voice
+on:
+  push:
+    branches: ["claude/story-mode-4cmmbt"]
+    paths: ["tools/story/voice/lines.json"]
+permissions:
+  contents: read
+jobs:
+  say:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/story/voice
+          filter: blob:none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The voice's program
+        run: |
+          pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet qwen-tts soundfile
+      - name: Speak
+        run: python tools/story/voice/say.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: takes
+          path: takes
+          retention-days: 7
