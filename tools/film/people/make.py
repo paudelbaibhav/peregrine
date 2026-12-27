@@ -154,6 +154,7 @@ def make(name, o, step=.0062, keep=26000):
     grad = lambda P: np.stack([least(P + np.eye(3, dtype=F)[k] * .0014, o) - least(P - np.eye(3, dtype=F)[k] * .0014, o) for k in range(3)], -1); N = grad(V); N /= np.maximum(1e-6, np.linalg.norm(N, axis=1, keepdims=True)); C, who, names = colours(V, N, o); I, w = weights(V, who, names, o)
     f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); T = T if (f * N[T[:, 0]]).sum() > 0 else T[:, ::-1]; Q = np.round(w * 255).astype(np.int32); Q[:, 0] += 255 - Q.sum(1); s = o.get('size', 1.0)
     os.makedirs(OUT, exist_ok=True); rec = np.zeros(len(V), dtype=[('p', '<f4', 3), ('n', 'i1', 3), ('c', 'u1', 3), ('b', 'u1', 4), ('w', 'u1', 4)]); rec['p'] = V; rec['n'] = np.round(N * 127); rec['c'] = np.round(np.sqrt(C) * 255); rec['b'] = I; rec['w'] = np.clip(Q, 0, 255)
-    open(f'{OUT}/{name}.bin', 'wb').write(b'PPL2' + struct.pack('<IIf', len(V), len(T), s) + rec.tobytes() + T.astype('<u4').tobytes()); return len(V), len(T)
+    open(f'{OUT}/{name}.bin', 'wb').write(b'PPL2' + struct.pack('<IIf', len(V), len(T), s) + rec.tobytes() + T.astype('<u4').tobytes())
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from skin import Person, shoulders, write_weights; write_weights(shoulders(Person(f'{OUT}/{name}.bin')), f'{OUT}/{name}.bin'); return len(V), len(T)
 if __name__ == '__main__':
     for name in (sys.argv[1].split(',') if len(sys.argv) > 1 else PEOPLE): t = time.time(); print(name, *make(name, PEOPLE[name]), round(time.time() - t), 's', flush=True)
