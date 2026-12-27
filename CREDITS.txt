@@ -17,6 +17,13 @@ Crash sounds
 Co-driver's voice
   Spoken by Kokoro-82M by hexgrad, Apache License 2.0. No real person was recorded. More: sound/files/codriver/SOURCES.txt
 
+Kirti's voice and the other voices of the story
+  Spoken by ngo-nepali-tts-v1 by nepalgetonline, Apache License 2.0, a model trained on the Nepali recordings of Rasa by AI4Bharat, CC BY 4.0,
+  and changed here (older, on tape or on the telephone). No person of the story is a real one. More: docs/STORY_NOTES.md
+
+The twelve pictures of the people in the story
+  Drawn with an AI picture maker by the owner of the game.
+
 Driver
   Body and suit cut from MakeHuman's base mesh, CC0 1.0.
 

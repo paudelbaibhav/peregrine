@@ -47,7 +47,7 @@ def head(f, o):
     d = su(d, cap(P, (x + .086, 0, z + .014), (x + .104, 0, z - .017), .0075, .0105), .012); d = su(d, ell(ax, (x + .092, .0105, z - .022), (.010, .0075, .0075)), .007)      # nose
     d = su(d, ell(ax, (x + .074, .0315 * w, z + .0085), (.0135, .0165, .0105)), .003)      # the closed shape of lids and eyes
     m = z - .049; d = su(d, ell(P, (x + .080, 0, m + .0045), (.0125, .0215, .0065)), .006); d = su(d, ell(P, (x + .079, 0, m - .0055), (.0125, .0185, .0070)), .006); d = ss(d, cap(ax, (x + .0935, 0, m), (x + .083, .023, m + .0048), .0015), .004)      # lips
-    if old: d = ss(d, cap(ax, (x + .086, .019, z - .022), (x + .078, .031, m + .003), .0012), .010); d = ss(d, ell(ax, (x + .068, .058, z - .045), (.02, .010, .022)), .024)      # folds beside the mouth, hollow cheeks
+    if old: d = ss(d, ell(ax, (x + .068, .058, z - .045), (.02, .010, .022)), .024)      # folds beside the mouth, hollow cheeks
     d = su(d, ell(ax, (x - .004, .077 * w, z + .000), (.018, .0085, .029), -12), .006); d = ss(d, ell(ax, (x + .002, .086 * w, z + .002), (.009, .005, .017), -12), .004)      # ears
     d = su(d, cap(P, (NECK[0] + .004, 0, NECK[2] - .06), (x - .016, 0, z - .075), .050 * w, .046 * w), .022); f.add('skin', d * BIG)
 def hair(f, o):

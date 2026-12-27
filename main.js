@@ -1230,7 +1230,7 @@ if (storyHere && missionList.length) {
 }
 // what the people you helped have put into your yard (presents.js)
 const presents = tale && track.home && fill && fill.material ? createPresents({ scene, track, material: fill.material, base: BASE, story: tale.story, note(t, s) { postNote.text = t; postNote.t = s; } }) : null; if (presents) presents.update();
-function taleFrame(dt, quiet) { if (presents && !quiet) presents.update(); taleMe.v = Math.hypot(car.vx, car.vy); taleMe.exposure = renderer.toneMappingExposure; tale.frame(dt, taleMe, quiet); }
+function taleFrame(dt, quiet) { if (presents && !quiet) presents.update(camera.position); taleMe.v = Math.hypot(car.vx, car.vy); taleMe.exposure = renderer.toneMappingExposure; tale.frame(dt, taleMe, quiet); }
 // your own best drives, to stand in for Kirti's (tools/story/laps.mjs puts them into story/ghosts)
 const lapsForKirti = () => Object.fromEntries(tale.drives.map((id) => [id, tale.tape(id) || (runs.some((r) => r.id === id) ? book.tape(id) : null)]).filter(([, t]) => t));
 function saveForKirti() { const laps = lapsForKirti(), n = Object.keys(laps).length; if (!n) { postNote.text = 'Drive one of his pages to its end first'; postNote.t = 5; menu.drive(); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, car: CAR.id, laps })], { type: 'application/json' })); a.download = 'kirti-laps.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }

@@ -72,11 +72,11 @@ const BUILD = {
   },
   tree(b) {
     const R = rng(23); turned(b, [[0.55, 0.012], [0.42, 0.06], [0.2, 0.09], [0.001, 0.1]], 18, L.mud, C.soil, move(0, 0, -0.3)); rod(b, [0.12, 0, -0.3], [0.1, 1.55, -0.28], 0.016, L.wood, [1.0, 0.85, 0.55], 7); b.box(-0.03, 1.2, -0.325, 0.13, 1.225, -0.27, L.reed, [1, 1, 1], { bottom: true });
-    const tips = [], grow = (a, d, len, r, k) => { const steps = 3; let p = a, v = d; for (let i = 0; i < steps; i++) { v = v.map((x, j) => x + (R() - 0.5) * 0.28 + (j === 1 ? 0.06 : 0)); const l = Math.hypot(...v), q = p.map((x, j) => x + v[j] / l * len / steps); rod(b, p, q, r * (1 - 0.22 * i), L.wood, C.bark, k ? 5 : 8, r * (1 - 0.22 * (i + 1))); if (k) for (let m = 0; m < 5; m++) tips.push([p.map((x, j) => x + (q[j] - x) * R()), v]); p = q; }
+    const tips = [], grow = (a, d, len, r, k) => { const steps = 3; let p = a, v = d; for (let i = 0; i < steps; i++) { v = v.map((x, j) => x + (R() - 0.5) * 0.28 + (j === 1 ? 0.06 : 0)); const l = Math.hypot(...v), q = p.map((x, j) => x + v[j] / l * len / steps); rod(b, p, q, r * (1 - 0.22 * i), L.wood, C.bark, k ? 5 : 8, r * (1 - 0.22 * (i + 1))); if (k) for (let m = 0; m < 4; m++) tips.push([p.map((x, j) => x + (q[j] - x) * R()), v]); p = q; }
       if (k < 3) { const n = k ? 3 : 6; for (let i = 0; i < n; i++) { const t = i / n * 6.283 + R(), up = k ? 0.35 : 0.75; grow(k ? p : a.map((x, j) => x + (p[j] - x) * (0.62 + 0.38 * i / n)), [Math.cos(t), up + 0.3 * R(), Math.sin(t)], len * (k ? 0.62 : 0.42), r * 0.5, k + 1); } } };
     grow([0, 0.05, -0.3], [0, 1, 0], 1.35, 0.026, 0);
     for (const [p, v] of tips) for (let i = 0; i < 2; i++) { const a = R() * 6.283; leaf(b, p, [Math.cos(a) + v[0] * 0.5, 0.45 - 0.7 * R(), Math.sin(a) + v[2] * 0.5], [0, 1, 0.01], 0.075 + 0.03 * R(), 0.042, mul(C.leaf, 0.75 + 0.7 * R())); }
-    const apple = (x, y, z, r, c = C.apple) => turned(b, [[0.001, r * 0.72], [r * 0.4, r * 0.88], [r * 0.85, r * 0.6], [r, r * 0.05], [r * 0.8, -r * 0.6], [r * 0.35, -r * 0.88], [0.001, -r * 0.75]].reverse(), 10, L.plaster, c, move(x, y, z, 0.6 * R(), 6 * R()));
+    const apple = (x, y, z, r, c = C.apple) => turned(b, [[0.001, r * 0.72], [r * 0.4, r * 0.88], [r * 0.85, r * 0.6], [r, r * 0.05], [r * 0.8, -r * 0.6], [r * 0.35, -r * 0.88], [0.001, -r * 0.75]].reverse(), 8, L.plaster, c, move(x, y, z, 0.6 * R(), 6 * R()));
     for (let i = 0; i < 7; i++) { const [p] = tips[Math.floor(tips.length * (i + 0.5) / 7)]; apple(p[0], p[1] - 0.05, p[2], 0.032); }
     // the crate: slats, and what is in it
     const x0 = 0.44, z0 = 0.44, x1 = 1.0, z1 = 0.86; b.box(x0, 0.01, z0, x1, 0.03, z1, L.planks, C.wood); for (let k = 0; k < 3; k++) { const y = 0.03 + k * 0.105; for (const z of [z0, z1 - 0.015]) b.box(x0, y, z, x1, y + 0.085, z + 0.015, L.planks, C.wood, { bottom: true }); for (const x of [x0, x1 - 0.015]) b.box(x, y, z0, x + 0.015, y + 0.085, z1, L.planks, C.wood, { bottom: true }); } for (const x of [x0 + 0.015, x1 - 0.045]) for (const z of [z0 + 0.015, z1 - 0.045]) b.box(x, 0.03, z, x + 0.03, 0.33, z + 0.03, L.wood, C.dark);
@@ -119,8 +119,9 @@ function riverBoard(track, material, base, casts) {
 
 // scene, home, material: the farms' (fill.material); story; note(words, s). -> { update(quiet): looks whether there is a new one, count }
 export function createPresents({ scene, track, home = track.home, material, base, story, note = () => {}, casts = true }) {
-  const there = new Map(); let turn = -1, board = null;
+  const there = new Map(), NEAR = 420; let turn = -1, board = null;      // (m: past it they are not drawn)
+  const seen = (o, x, y, eye) => { o.visible = (eye.x - x) ** 2 + (eye.z + y) ** 2 < NEAR * NEAR; };
   const put = (p) => { const mesh = new THREE.Mesh(builderGeometry(buildPresent(p, home, base)), material); mesh.name = `present-${p.id}`; mesh.castShadow = casts; mesh.receiveShadow = true; mesh.userData.solid = true; mesh.matrixAutoUpdate = false; scene.add(mesh); there.set(p.id, mesh); home.put(p.id, boxesOf(p)); };
   return { get count() { return there.size; }, meshes: there,
-    update() { if (turn === story.turn) return; const first = turn < 0; turn = story.turn; const L = PRESENTS.filter((p) => !there.has(p.id) && isThere(p, story)); L.forEach(put); if (!board && story.ended && track) { board = riverBoard(track, material, base, casts); if (board) scene.add(board); } if (!first && L.length === 1) note(L[0].words, 9); } };
+    update(eye = null) { if (eye) { for (const m of there.values()) seen(m, home.x, home.y, eye); if (board) seen(board, board.position.x, -board.position.z, eye); } if (turn === story.turn) return; const first = turn < 0; turn = story.turn; const L = PRESENTS.filter((p) => !there.has(p.id) && isThere(p, story)); L.forEach(put); if (!board && story.ended && track) { board = riverBoard(track, material, base, casts); if (board) scene.add(board); } if (!first && L.length === 1) note(L[0].words, 9); } };
 }

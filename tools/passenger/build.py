@@ -10,7 +10,7 @@ def least(P, o): return np.min(np.stack(list(sample(P, o).values())), 0)
 def mesh(o, step):
     A = [np.arange(LO[k], HI[k], step, F) for k in range(3)]; D = np.empty([len(a) for a in A], F)
     for i in range(0, len(A[0]), 24): G = np.stack(np.meshgrid(A[0][i:i + 24], A[1], A[2], indexing='ij'), -1); D[i:i + 24] = np.min(np.stack(list(field(G, o).values())), 0)
-    V, T, _, _ = marching_cubes(D, 0, spacing=(step,) * 3); return V.astype(F) + LO, T[:, ::-1]
+    V, T, _, _ = marching_cubes(D, 0, spacing=(step,) * 3); return V.astype(F) + LO, T
 def steep(P, o, e=.0011): return np.stack([least(P + np.eye(3, dtype=F)[k] * e, o) - least(P - np.eye(3, dtype=F)[k] * e, o) for k in range(3)], -1)      # which way the surface faces
 def onto(P, o, N): # from the light mesh onto the real surface
     for _ in range(3): d = least(P, o); g = steep(P, o); g /= np.maximum(1e-6, np.linalg.norm(g, axis=1, keepdims=True)); P = P - g * np.clip(d, -.008, .008)[:, None] * .9
