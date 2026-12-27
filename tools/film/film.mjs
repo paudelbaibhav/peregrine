@@ -23,6 +23,6 @@ export async function film(name, from, to, file, { crf = 15, every = 1 } = {}) {
   ff.stdin.end(); await new Promise((r) => ff.on('close', r)); note(name, 'done', file);
 }
 note('ready');
-if (jobs.length) { for (const j of jobs) await film(j.s, j.f, j.t, `${opt.out || '/tmp/film/out'}/${j.s}_${String(Math.round(j.f * 10)).padStart(4, '0')}.mp4`, { every: +(opt.every || 1) }); process.exit(0); }
+if (jobs.length) { for (const j of jobs) await film(j.s, j.f, j.t, `${opt.out || '/tmp/film/out'}/${j.s}_${String(Math.round(j.f * 10)).padStart(4, '0')}.mp4`, { every: +(opt.every || 1), crf: +(opt.crf || 15) }); process.exit(0); }
 fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(DIR + '/ready', ''); const AF = Object.getPrototypeOf(async () => {}).constructor;
 for (;;) { for (const f of fs.readdirSync(DIR).filter((f) => f.endsWith('.js')).sort()) { const src = fs.readFileSync(`${DIR}/${f}`, 'utf8'), out = [], log = (...a) => out.push(a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); fs.unlinkSync(`${DIR}/${f}`); const t0 = real(); try { await new AF('F', 'g', 'S', 'log', 'fs', src)({ still, film, step, load }, g, S, log, fs); } catch (e) { log('ERR', e.stack); } log(((real() - t0) / 1000).toFixed(1) + ' s'); fs.writeFileSync(`${DIR}/${f}.out`, out.join('\n') + '\n'); } if (fs.existsSync(DIR + '/quit')) process.exit(0); await new Promise((r) => setTimeout(r, 150)); }

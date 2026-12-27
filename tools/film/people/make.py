@@ -18,6 +18,8 @@ W = dict
 PEOPLE = {
   'kaji':     W(hair='short', hairc='#17120f', skin='brown', suit='#c9c4b8', suit2='#b3271f', shoes='#2a2624', dust=1),
   'kaji2':    W(hair='short', hairc='#4a4543', skin='brown', over='jacket', overc='#4d5038', topc='#8d8a80', legsc='#3b3a38', shoes='#2b2522', big=1.03),
+  'kaji3':    W(hair='short', hairc='#17120f', skin='brown', over='jacket', overc='#5a6068', topc='#a9a294', legsc='#40403c', shoes='#2b2522'),
+  'kid':      W(hair='pony', hairc='#1c1412', skin='mid', woman=1, size=.62, topc='#d8a02a', kurta=1, legs='trousers', legsc='#7a2f3a', shoes='#c9c3b8'),
   'maya':     W(hair='long', hairc='#17110f', skin='mid', woman=1, size=.93, belly=1.75, topc='#c98a3a', kurta=1, legs='trousers', legsc='#e8dcc6', shoes='#6b4a34', over='shawl', overc='#7c2f3d'),
   'kriti':    W(hair='pony', hairc='#1c1412', skin='mid', woman=1, size=.94, topc='#d8a02a', over='jacket', overc='#3f5672', legsc='#2f3a4e', shoes='#ddd7cc', phones='#1d1e20'),
   'kriti7':   W(hair='pony', hairc='#1c1412', skin='mid', woman=1, size=.94, suit='#c9c4b8', suit2='#b3271f', shoes='#2a2624', dust=.6),
@@ -143,7 +145,7 @@ def weights(V, who, names, o):
 def thin(V, T, keep):
     import bpy; bpy.ops.wm.read_factory_settings(use_empty=True); me = bpy.data.meshes.new('p'); me.from_pydata(V.tolist(), [], T.tolist()); ob = bpy.data.objects.new('p', me); bpy.context.scene.collection.objects.link(ob); m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, keep / len(T)); g = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     g.calc_loop_triangles(); V = np.empty(3 * len(g.vertices), F); g.vertices.foreach_get('co', V); T = np.empty(3 * len(g.loop_triangles), np.int32); g.loop_triangles.foreach_get('vertices', T); return V.reshape(-1, 3), T.reshape(-1, 3)
-HERO = ('kaji', 'kaji2', 'maya', 'kriti', 'kriti7', 'hari', 'bikram', 'mother', 'utsav', 'sushil')
+HERO = ('kaji', 'kaji2', 'kaji3', 'maya', 'kriti', 'kriti7', 'hari', 'bikram', 'mother', 'utsav', 'sushil')
 def make(name, o, step=.0062, keep=26000):
     if name in HERO: step, keep = .0046, 64000
     lo, hi = np.array([-.30, -.66, -.01], F), np.array([.34, .66, 1.86], F); A = [np.arange(lo[k], hi[k], step, F) for k in range(3)]; D = np.empty([len(a) for a in A], F)

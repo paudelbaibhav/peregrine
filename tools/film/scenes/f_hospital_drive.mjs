@@ -9,11 +9,11 @@ export default async function (S) {
   const film = shots([
     [0, (t, u, k) => held(t, { ...between({ p: X(72, .9, 1.25), at: X(20, 0, 1.1), fov: 13 }, { p: X(72, .7, 1.25), at: X(52, 0, 1.0), fov: 17 }, k), expo: 1.7 }, 1.2, 1)],
     [5.4, (t, u, k) => held(t, { p: rel(t, 1.45 - .1 * k, -.05, 1.24), at: rel(t, -.3, .02, .96), fov: 44, near: .05, expo: 1.25 }, .8, 2)],
-    [11.0, (t, u, k) => held(t, { p: rel(t, .62, .20, 1.10), at: rel(t, -.32, -.42 , 1.0), fov: 34 - 2 * k, near: .05, focus: rel(t, -.3, -.4, 1), f: .012, soft: .012, expo: 1.35 }, .7, 3)],
+    [11.0, (t, u, k) => held(t, { p: rel(t, .40, .12, 1.06), at: rel(t, -.36, -.40, .98), fov: 42 - 3 * k, near: .05, focus: rel(t, -.3, -.4, 1), f: .012, soft: .012, expo: 1.35 }, .7, 3)],
     [14.3, (t, u, k) => held(t, { p: rel(t, .1 - .04 * k, 2.3, 1.16), at: rel(t, -.14, .3, 1.04), fov: 25, near: .05, focus: rel(t, -.2, .37, 1), f: .02, soft: .012, expo: 1.3 }, .9, 4)],
-    [16.6, (t, u, k) => held(t, { p: rel(t, .58, .10, 1.12), at: rel(t, -.34, -.40, 1.0), fov: 30 - 2 * k, near: .05, focus: rel(t, -.3, -.4, 1), f: .012, soft: .012, expo: 1.35 }, .6, 5)],
+    [16.6, (t, u, k) => held(t, { p: rel(t, .38, .02, 1.04), at: rel(t, -.36, -.38, 1.0), fov: 37 - 3 * k, near: .05, focus: rel(t, -.3, -.4, 1), f: .012, soft: .012, expo: 1.35 }, .6, 5)],
     [20.4, (t, u, k) => held(t, { p: rel(t, -1.05, -.02, 1.16), at: rel(t, 1.2, -.02, .92), fov: 50, near: .05, expo: 1.3 }, .7, 6)],
-    [23.6, (t, u, k) => held(t, { p: rel(t, .60, .16, 1.08), at: rel(t, -.34, -.41, .98), fov: 27, near: .05, focus: rel(t, -.3, -.4, 1), f: .012, soft: .012, expo: 1.35 }, .5, 7)],
+    [23.6, (t, u, k) => held(t, { p: rel(t, .40, .14, 1.02), at: rel(t, -.36, -.40, 1.0), fov: 33, near: .05, focus: rel(t, -.3, -.4, 1), f: .012, soft: .012, expo: 1.35 }, .5, 7)],
     [26.2, (t, u, k) => { const q = Q(8, 5.2), c = car(t); return held(t, { ...between({ p: [q.x, q.y, q.z + 1.5], at: [c.x, c.y, c.z + .9], fov: 34 }, { p: [q.x, q.y, q.z + 1.8], at: [c.x, c.y, c.z + 2.4], fov: 26 }, k) }, .9, 8); }],
   ], 31.4);
   const folk = [['auntie', 14, 2.6], ['man1', 18, -2.4], ['girl1', 24, 2.2], ['uncle', 27, -2.8], ['man2', 33, 1.8], ['oldwoman', 38, -3.0], ['girl2', 42, 2.4], ['man3', 47, -2.2], ['boy', 52, 2.6], ['auntie', 57, -2.8]];
