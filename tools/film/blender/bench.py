@@ -1,6 +1,6 @@
 """The test shot (Dec 28): Kaji on the bench with the baby, drawn as a film: python3 tools/film/blender/bench.py <folder> <w> <h> <samples> <seconds, or from:to>"""
 import math, os, sys, time; import numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from stage import *; import stage
-OUT, W, H, SPP = sys.argv[1], *map(int, sys.argv[2:5]); os.makedirs(OUT, exist_ok=True); PLATES = os.environ.get('PLATES', '/mnt/project-files/story/filming'); rng = np.random.default_rng(7)
+OUT, W, H, SPP = sys.argv[1], *map(int, sys.argv[2:5]); os.makedirs(OUT, exist_ok=True); PLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plates'); rng = np.random.default_rng(7)
 sc = begin(W, H, SPP, .35)
 LIGHT = {}      # two set-ups, each with its own hour of light: 'child' from his left and a little behind; 'face' from where the other man stands, so Kaji sits in his shadow until he goes
 SUNA = sun(103, 33, 9.5, '#ffd2a0', .7); LIGHT['child'] = [bpy.data.objects[-1]] if False else [sc.collection.objects[-1]]; SUN = sun(59, 19, 6.0, '#ffd6a8', .7); LIGHT['face'] = [sc.collection.objects[-1]]; world('#8fa9c8', '#d6d6cf', .85, SUN)
@@ -17,7 +17,7 @@ k = 700; scatter('fallen', LEAF_V, LEAF_F, np.c_[rng.uniform(-3, 2, k), rng.unif
 # the tree above: never seen, it only breaks the sunlight into spots
 def crown(k, S):
     c = np.array([S.x, S.y, S.z]) * 7.5 + [0, 0, .7]; blobs = c + rng.normal(0, 1, (46, 3)) * [1.5, 1.7, 1.2]; w = rng.integers(0, 46, k); p = blobs[w] + rng.normal(0, .22, (k, 3)); return scatter('crown', LEAF_V, LEAF_F, p, turn(rng.uniform(0, 6.3, k), rng.uniform(0, 6.3, k), rng.uniform(0, 6.3, k)), rng.uniform(1.1, 1.9, k), leafy('leaf', '#4f6b26', '#7f9440', .5))
-LIGHT['child'].append(crown(6500, SUNA)); LIGHT['face'].append(crown(15000, SUN))
+LIGHT['child'].append(crown(6500, SUNA)); LIGHT['face'].append(crown(10500, SUN))
 # shrubs across the way: only seen as soft round lights
 k = 26000; c_ = np.c_[rng.uniform(-6.5, -4.2, 60), rng.uniform(-4.5, 4.5, 60), rng.uniform(.2, 1.5, 60)]; w_ = rng.integers(0, 60, k); hp = c_[w_] + rng.normal(0, 1, (k, 3)) * [.35, .42, .38]; hp = hp[hp[:, 2] > .05]; k = len(hp); scatter('shrubs', LEAF_V, LEAF_F, hp, turn(rng.uniform(0, 6.3, k), rng.uniform(0, 6.3, k), rng.uniform(0, 6.3, k)), rng.uniform(.8, 1.7, k), leafy('shrub', '#4c5f34', '#8c8653', .45))
 # ---------- the bench: three old planks on two blocks
@@ -36,12 +36,12 @@ for x0, x1, bow in ((-.205, -.075, -.004), (-.062, .070, -.007), (.083, .212, -.
 for y in (-.66, .66): plank(-.18, .18, y - .05, y + .05, .02, .43)
 nail = nodes('nail'); nail[3].inputs['Metallic'].default_value = 1; nail[3].inputs['Base Color'].default_value = lin('#6b5a4c'); nail[3].inputs['Roughness'].default_value = .45; a = np.linspace(0, 2 * np.pi, 15)[:-1]; NV = np.vstack([[0, 0, .0012], np.c_[np.cos(a) * .0045, np.sin(a) * .0045, a * 0]]); NF = [[0, i + 1, (i + 1) % 14 + 1] for i in range(14)]; pl = [(x, y + d, .472 + b_ * (1 - (y / .85) ** 2) + .0004) for x, b_ in ((-.14, -.004), (.004, -.007), (.147, -.003)) for y in (-.66, .66) for d in (-.02, .022)]; scatter('nails', NV, NF, pl, np.tile(np.eye(3), (12, 1, 1)), np.ones(12), nail[0])
 # ---------- the world far behind (the game's own), as seen from the bench
-plate('field', f'{PLATES}/x_plate_0.5.png', (1.55, 0, 1.0), (-9.25, .6, 1.25), 44, 60, 1.7); plate('road', f'{PLATES}/x_plate_1.5.png', (-1.45, 0, 1.45), (12.75, -.6, 1.0), 44, 60, 1.6)
+plate('field', f'{PLATES}/x_plate_0.5.webp', (1.55, 0, 1.0), (-9.25, .6, 1.25), 44, 60, 1.7); plate('road', f'{PLATES}/x_plate_1.5.webp', (-1.45, 0, 1.45), (12.75, -.6, 1.0), 44, 60, 1.6)
 if not os.environ.get('EMPTY'): import bench_people as BP
 else: BP = None
 def card(name, p, at, size, power, col):      # a white cloth held up beside the camera, as on a film set
     l = bpy.data.lights.new(name, 'AREA'); l.energy = power; l.size = size; l.color = lin(col)[:3]; o = bpy.data.objects.new(name, l); sc.collection.objects.link(o); o.matrix_world = Matrix.Translation(p) @ (Vector(p) - Vector(at)).to_track_quat('Z', 'Y').to_matrix().to_4x4(); o.visible_camera = False; return o
-LIGHT['face'] += [card('eye light', (1.75, 1.00, 1.75), (.1, .03, 1.25), .45, 3.2, '#ffe6c8'), card('edge', (-.95, -1.05, 1.95), (0, 0, 1.25), .5, 7, '#ffdcb0')]
+LIGHT['face'] += [card('eye light', (1.75, 1.00, 1.75), (.1, .03, 1.25), .45, 3.2, '#ffe6c8'), card('edge', (-.95, -1.05, 1.95), (0, 0, 1.25), .5, 4, '#ffdcb0')]
 CAM = camera(85, 2.0)
 CUT = 3.4
 def smooth(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
