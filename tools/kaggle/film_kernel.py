@@ -12,19 +12,27 @@ try:
     stage('install'); run('apt-get update -qq; apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null 2>&1; pip install -q uv'); run(f"uv venv -q --python 3.13 {T}/env && uv pip install -q --python {ENV} bpy==5.3.1 numpy scipy numba")
     env = {**os.environ, 'GNM': f'{T}/gnm_body.npz', 'DEADLINE': str(t0 + JOB.get('hours', 8) * 3600)}; B = G / 'tools/film/blender'; w, h, spp = JOB['opt'].split(); cards = max(1, len(res['gpu'])); D = T / 'pictures'; stage('pictures')
     def draw(k):      # one card: its share of the shots, film after film
-        c = ' ; '.join(f"{ENV} film.py {f} {D}/{f} {w} {h} {spp} {at} || echo FAILED {f}" for f, at in JOB['films'].items()); return subprocess.Popen(c, shell=True, cwd=B, env={**env, 'GPU': str(k), 'SHARE': f'{k}/{cards}', 'CLAIM': str(T / 'taken')}, stdout=open(OUT / f'card{k}.log', 'a'), stderr=subprocess.STDOUT)
+        c = ' ; '.join(f"{ENV} film.py {f} {D}/{f} {w} {h} {spp} {at} || echo FAILED {f} ; touch {T}/left_{f}_{k}" for f, at in JOB['films'].items()); return subprocess.Popen(c, shell=True, cwd=B, env={**env, 'GPU': str(k), 'SHARE': f'{k}/{cards}', 'CLAIM': str(T / 'taken')}, stdout=open(OUT / f'card{k}.log', 'a'), stderr=subprocess.STDOUT)
     times = lambda: {f'{k}:{i}': float(m[1]) for k in range(cards) if (OUT / f'card{k}.log').exists() for i, m in enumerate(re.findall(r'^([\d.]+) ([\d.]+) s$', (OUT / f'card{k}.log').read_text(), re.M))}
-    P = [draw(k) for k in range(cards)]
-    while any(p.poll() is None for p in P): time.sleep(30); v = list(times().values()); res['drawn'] = len(v); res['seconds_a_picture'] = round(sum(v) / max(1, len(v)), 2); save()
-    res['failed'] = [l for k in range(cards) for l in (OUT / f'card{k}.log').read_text().split('\n') if 'FAILED' in l or 'Error' in l][:20]
-    stage('films'); res['parts'] = {}
-    for f in JOB['films']:      # every unbroken row of pictures becomes one piece: <film>_<first picture>.mkv
+    res['parts'] = {}; away = set()
+    def put_away(f):      # every unbroken row of pictures becomes one piece: <film>_<first picture>.mkv
         L = sorted(int(p.stem) for p in (D / f).glob('[0-9]*.png')); R = []
         for n in L: (R[-1].append(n) if R and R[-1][-1] == n - 1 and len(R[-1]) < 480 else R.append([n]))
         for r in R:
             if len(r) < 2: run(f"cp {D}/{f}/{r[0]:05d}.png {OUT}/{f}_{r[0]:05d}.png"); continue
             run(f"ffmpeg -v error -y -framerate 24 -start_number {r[0]} -i {D}/{f}/%05d.png -frames:v {len(r)} -c:v libx264 -crf {JOB.get('crf', 7)} -preset medium -pix_fmt yuv420p10le {OUT}/{f}_{r[0]:05d}.mkv"); res['parts'][f'{f}_{r[0]:05d}'] = len(r)
         for p in (D / f).glob('t*.png'): run(f"cp {p} {OUT}/{f}_{p.name}")
+        away.add(f); save()
+    for turn in (1, 2):      # (a second turn draws what a card stumbled over; pictures that are there stay)
+        P = [draw(k) for k in range(cards)]
+        while any(p.poll() is None for p in P):
+            time.sleep(30); v = list(times().values()); res['drawn'] = len(v); res['seconds_a_picture'] = round(sum(v) / max(1, len(v)), 2); save()
+            for f in JOB['films']:
+                if f not in away and all((T / f'left_{f}_{k}').exists() for k in range(cards)) and not any(f'FAILED {f}' in (OUT / f'card{k}.log').read_text().split('\n') for k in range(cards)): put_away(f)
+        if turn == 2 or not any('FAILED' in (OUT / f'card{k}.log').read_text() for k in range(cards)): break
+        run(f"mv {T}/taken {T}/taken1; rm -f {T}/left_*"); res['again'] = True
+    res['failed'] = [l for k in range(cards) for l in (OUT / f'card{k}.log').read_text().split('\n') if 'FAILED' in l or 'Error' in l][:20]
+    stage('films'); [put_away(f) for f in JOB['films'] if f not in away]
     t = list(times().values()); res['seconds_a_picture'] = round(sum(t) / max(1, len(t)), 2); res['ok'] = not res['failed']; stage('done')
 except Exception as e: res['error'] = f'{type(e).__name__}: {e}'[:2500]
 save(); print(json.dumps(res, indent=2))
