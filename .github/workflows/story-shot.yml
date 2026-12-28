@@ -21,7 +21,7 @@ jobs:
         run: |
           python3 -c 'import json; j=json.load(open("tools/film/shot.json")); n=j["pictures"]; k=j["jobs"]; print("jobs="+json.dumps(list(range(k)))); print("opt="+j["opt"]+" "+str(n)+" "+str(k))' >> "$GITHUB_OUTPUT"
           git fetch -q --depth=1 origin claude/gnm-model; mkdir -p /tmp/gnm; git show FETCH_HEAD:gnm_body.npz > $GNM; pip install -q numpy scipy numba
-      - run: cd tools/film/blender; python3 baby.py /tmp/held.npz & cd tools/film/blender; python3 dress.py /tmp/dress.npz; wait; ls -la /tmp/*.npz
+      - run: cd tools/film/blender; python3 baby.py /tmp/held.npz & python3 dress.py /tmp/dress.npz; wait; ls -la /tmp/*.npz
       - uses: actions/upload-artifact@v4
         with: { name: worn, path: "/tmp/*.npz", retention-days: 5 }
   draw:
