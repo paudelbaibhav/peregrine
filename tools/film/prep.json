@@ -1,1 +1,1 @@
-{ "dump": { "f_secret": ["11"] }, "at once": 1, "wear": [], "look": { "f_secret": [50.0], "f_hospital_drive": [24.9] }, "each": 1, "size": "800 450 10" }
+{ "dump": { "f_start": ["06", "07", "08", "09"] }, "at once": 1, "wear": [], "look": {}, "size": "800 450 10" }

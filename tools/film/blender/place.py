@@ -1,5 +1,5 @@
 """The game's own places in film light: shapes from tools/film/dump.js + pack.py; bare colours, directions and gloss are laid on them from the film camera, so what the game's own shaders make (roads, earth, paint, houses) is there, and Cycles lights it."""
-import json, math, os, numpy as np, bpy; from stage import *; import stage
+import json, math, os, tempfile, numpy as np, bpy; from stage import *; import stage
 from mathutils import Matrix, Vector
 def box(on):
     """-> the part of a picture (0 to 1, from its top left) that holds the car"""
@@ -98,7 +98,7 @@ class Place:
         for a in ('colour', 'gloss'):
             o = Image.new('RGB', (w * k, h * H))
             for i, c in enumerate(R): im = np.asarray(Image.open(f"{s.f}/{s.name}_{c['id']}_car{a}.webp").convert('RGB')).copy(); x0, y0, x1, y1 = c['box']; H_, W_ = im.shape[:2]; o.paste(Image.fromarray(spread(im, c['deep'] > 0)).crop((round(x0 * W_), round(y0 * H_), round(x1 * W_), round(y1 * H_))).resize((w, h), Image.LANCZOS), (i % k * w, i // k * h))
-            f = f'/tmp/sheet_{os.getpid()}_{s.name}_{a}.png'; o.save(f, compress_level=1); im = bpy.data.images.load(f); im.colorspace_settings.name = 'sRGB' if a == 'colour' else 'Non-Color'; t = N.new('ShaderNodeTexImage'); t.image = im; L.new(uv.outputs['Vector'], t.inputs[0]); T.append(t)
+            f = os.path.join(tempfile.gettempdir(), f'sheet_{os.getpid()}_{s.name}_{a}.png'); o.save(f, compress_level=1); im = bpy.data.images.load(f); im.colorspace_settings.name = 'sRGB' if a == 'colour' else 'Non-Color'; t = N.new('ShaderNodeTexImage'); t.image = im; L.new(uv.outputs['Vector'], t.inputs[0]); T.append(t)
         geo = N.new('ShaderNodeNewGeometry'); L.new(T[0].outputs[0], out.inputs['Colour']); L.new(geo.outputs['Normal'], out.inputs['Normal']); sg = N.new('ShaderNodeSeparateColor'); L.new(T[1].outputs[0], sg.inputs[0]); L.new(sg.outputs[0], out.inputs['Rough']); L.new(sg.outputs[1], out.inputs['Metal']); s.cars = g
     def lay(s, me, P, T, M):
         """-> where each corner lies on the sheet"""

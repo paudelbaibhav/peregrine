@@ -6,10 +6,11 @@ For the next agent. Everything needed is on GitHub unless this file says otherwi
 ## 1. The message to paste to the next agent
 
 > You are taking over Peregrine, my browser racing game: github.com/paudelbaibhav/peregrine, branch `claude/new-story-mode-scb5ic`.
-> Read this handover, then `STORY_NOTES.md` and `docs/START_HERE.md` on that branch.
-> Your job is to finish the new story mode: bring the nine cutscenes back from Kaggle, check every shot, redraw the bad ones, put them into the game, test it, and give me the PowerShell commands.
-> Don't start a second copy of a Kaggle run that is still drawing, and never cancel one.
-> Don't message me until it is all done, or until only I can fix something.
+> First read `docs/HANDOVER_STORY.md` on that branch, all of it, then `STORY_NOTES.md` and `docs/START_HERE.md`.
+> Your job is to finish the new story mode. Two Kaggle runs are already drawing the cutscenes. My own PC (Windows, 8 GB graphics card) draws the shots that must be redrawn: section 6 has every command, so start there with the one test picture and go on from its result.
+> Then bring the Kaggle files back, check every shot, put the nine cutscenes into the game, test it, and give me the PowerShell commands to play.
+> Never cancel a Kaggle run and don't start a third one unless my PC can't do the job.
+> Give me commands one per line. After that, message me only when it is all done or when only I can fix something.
 
 ## 2. What is done and what is left
 
@@ -57,21 +58,21 @@ Both runs started before some mistakes were mended, so these are known in advanc
   - f_hospital 36.8-42.6
   - f_gift 7.0-11.9, 23.9-32.2, 38.4-41.2, 48.6-61
   - f_arrive 0-10.7, 13.2-17
-  - f_secret 34.4-39.8, and the tea shop shots that show a second kettle
+  - f_secret 34.4-39.8, and the other tea shop shots that show a second kettle
 - Both runs: a small dark hole in some necks near a collar. Mended in `figure.py` (commits "No holes in the neck…" and "Seated people too…"), after both runs had started. People who SIT have it most, so most of f_secret (the tea shop) and the bench in f_hospital. Look at every neck.
 - Two shots in a car stopped with an error, one of them tired Maya: mended in `scene.py` ("Sleepy eyes…", "An open mouth…"). Both are in f_hospital_drive, which films-two leaves out, so nothing is lost.
 - **films-two does not draw these at all.** They stood in `tools/film/blender/later.json`, the list of shots still being mended, when that run started:
   - f_hospital_drive: the whole cutscene, 0-31.4
-  - f_start 0-6.6 and 47.6-55.5
+  - f_start 0-6.6 and 47.6-55.5 (and 22.4-25.2, 30.9-41.4 again: small jumps, mended after the run started)
   - f_bridge 0-14.4 and 17.3-21.4
   - f_call 8.35-11.0 and 14.4-17.6
   - f_end 2.15-5.4 and 36.6-56
   All were out of the game again with the new painting by 15:30 UTC, and the single pictures looked at are right (f_bridge 0, 1.5, 3.3, 7.5, 9.0; f_end 1.5, 3.5, 12, 37; f_hospital_drive 1.5, 4.5, 8, 12.6, 24.9, 28; f_start 47, 50; f_secret 35, 50). Empty that list (`{}`) BEFORE the third run, or it leaves them out again.
-- All of this together is about 147 seconds, some 3,500 pictures: roughly 5 to 6 hours on Kaggle's two cards. This is worked out from 11 seconds a picture, not measured.
+- All of this together is about 175 seconds, some 4,200 pictures: roughly 6 to 7 hours on Kaggle's two cards. This is worked out from 11 seconds a picture, not measured.
 
 Also watch the small moving versions first: `tools/film/look/move_<film>.mp4`, made by a push of `tools/film/moving.json`.
 
-Redraw only those seconds, in a third Kaggle run with a new id, `"again": true` and for example `"f_gift": "7:11.9"`. Two GitHub workflows can make small test pictures for free: `prep.json` ("look") and `moving.json`.
+**His PC draws these (section 6).** Only if it can't: redraw those seconds in a third Kaggle run with a new id, `"again": true` and for example `"f_gift": "7:11.9"`. Two GitHub workflows can make small test pictures for free: `prep.json` ("look") and `moving.json`.
 
 ### Traps in the drawing code (learned the hard way)
 
@@ -101,13 +102,82 @@ Redraw only those seconds, in a third Kaggle run with a new id, `"again": true` 
 
    Then http://localhost:8123. Never ports 8000 or 8080. After a squash `git pull` will refuse; he then needs `git reset --hard origin/claude/new-story-mode-scb5ic`, which throws away his own unsaved changes in that folder, so say that first.
 
-## 6. Drawing on his own PC
+## 6. Drawing on his own PC (decided Dec 28, 21:55 Nepal time: the next agent starts this)
 
-Not tried on Windows yet. It needs an NVIDIA card. The command is:
+**The PC:** Windows 11, 8 GB graphics memory (looks like NVIDIA, not confirmed), 6 cores, about 32 GB memory.
+**Not tried yet:** nothing below has run on Windows. The same code runs on Linux on Kaggle and GitHub, and the download part was checked. He had not started any command when this was written.
 
-    film.py <film> <folder> 1920 1080 40 "<from>:<to>"
+### Step 1: set up (once; Git must be there)
 
-with the environment `GNM` (path of `gnm_body.npz`, from branch `claude/gnm-model`), `GPU=0` and `PYTHONUTF8=1`. It must run from the C: drive with a folder `C:\tmp`. It writes numbered pictures and skips those already there. Best use: the shots of section 4. To join them, make 24-a-second pieces as `put_away` in `tools/kaggle/film_kernel.py` does, into a new folder under `tools/film/out/`.
+    winget install --id astral-sh.uv -e
+    winget install --id Gyan.FFmpeg -e
+
+Close PowerShell, open it again:
+
+    mkdir C:\tmp -Force
+    cd C:\tmp
+    git clone --depth 1 --filter=blob:none --sparse -b claude/new-story-mode-scb5ic https://github.com/paudelbaibhav/peregrine films
+    cd films
+    git sparse-checkout set tools/film/blender tools/film/made tools/film/scenes terrain story/faces voice
+    curl.exe -L -o C:\tmp\gnm_body.npz https://raw.githubusercontent.com/paudelbaibhav/peregrine/claude/gnm-model/gnm_body.npz
+    uv venv --python 3.13 C:\tmp\env
+    uv pip install --python C:\tmp\env\Scripts\python.exe bpy==5.3.1 numpy scipy numba pillow
+
+The clone is about 2.4 GB, the body file 79 MB.
+
+### Step 2: one test picture
+
+`tools/film/pc.py` does everything by itself: it finds the body file (C:\tmp\gnm_body.npz), puts the pictures into C:\tmp\pictures and uses the graphics card. No settings to type.
+
+    cd C:\tmp\films\tools\film
+    C:\tmp\env\Scripts\python.exe pc.py test
+
+It must print `draws on OPTIX <card name>` (or CUDA) and end with a line like `8.000 4.2 s`: the second number is the time for one picture. The first run also builds the place, one to three minutes. Look at C:\tmp\pictures\test\t8.png.
+
+- `no graphics card to draw on`: not an NVIDIA card, or an old driver. The code knows only OptiX and CUDA.
+- Out of memory: 8 GB may be too little for the most crowded shots (start line, tea shop). Then the drawing of that shot stops with an error, `pc.py` goes on with the next and tries it once more at the end. Two ways out: set `$env:GPU_KIND="CUDA"` (CUDA can borrow the computer's own memory better than OptiX), or leave that shot to a third Kaggle run.
+- Keep it on drive C:.
+- Seconds a picture times the number of pictures is the whole job (about 4,200 for the list below). Kaggle's two cards need 11 seconds each a picture, so under about 5.5 seconds the PC is faster than both together.
+
+### Step 3: the shots
+
+The list is `tools/film/again.json` (seconds of each film). Get the newest code and list first, then start it. Close games and the browser, keep the PC awake.
+
+    git -C C:\tmp\films pull
+    C:\tmp\env\Scripts\python.exe C:\tmp\films\tools\film\pc.py
+
+Ctrl+C stops it, the same line goes on where it was: pictures that are there are skipped, a half-saved one is drawn again. To add shots, change `again.json` on the branch, he pulls and starts the same line again. To draw a shot anew, its old pictures must be deleted first (picture number = seconds x 24).
+
+What stands in the list now, with the reason:
+
+| Film | Seconds | Why |
+|---|---|---|
+| f_hospital_drive | 0-31.4 | films-two leaves it out |
+| f_gift | 7-11.9, 23.9-32.2, 38.4-41.2, 48.6-61 | old painting, the key in Kriti's hand, a dark Kaji shot |
+| f_arrive | 0-10.7, 13.2-17 | old painting, Riya's face; at 10.2-10.7 Kriti stood in front of the camera and the picture went black |
+| f_hospital | 36.8-42.6 | the doctor's arm |
+| f_bridge | 0-14.4, 17.3-21.4 | films-two leaves it out |
+| f_call | 8.35-11, 14.4-17.6 | films-two leaves it out |
+| f_end | 2.15-5.4, 36.6-56 | films-two leaves it out |
+| f_start | 0-6.6, 47.6-55.5 | films-two leaves it out |
+| f_start | 22.4-25.2, 30.9-41.4 | people jumped in the last pictures of two shots; the telephone. **These need new acting and places: only draw them after the commit "Story prep: places…" that follows the push of this file** |
+| f_secret | 34.4-39.8 | the second kettle |
+
+`again.json` on the branch is always the newer list. Still to be added after looking at the Kaggle files: more of f_secret (dark holes in the necks of people who sit, and the kettle in the other tea shop shots; very likely the whole film, 0-53) and the bench in f_hospital. `later.json` plays no part on the PC.
+
+### Step 4: bring the pictures into the game
+
+    cd C:\tmp\films
+    C:\tmp\env\Scripts\python.exe tools\film\pc.py pieces pc-one
+    git sparse-checkout add tools/film/out/pc-one
+    git add -f --sparse tools/film/out/pc-one
+    git commit -m "Shots drawn on the PC"
+    git pull --rebase
+    git push https://paudelbaibhav@github.com/paudelbaibhav/peregrine HEAD:claude/new-story-mode-scb5ic
+
+`pieces` makes the files that "Story finish" reads, `<film>_<number of the first picture>.mkv`, 240 pictures at most (GitHub takes no file over 100 MB). It needs FFmpeg from step 1. His Git signs in as another account by default, so his name in that address matters. In `finish.json` the PC's folder stands last, so it wins: `{ "f_gift": ["films-one", "pc-one"] }`.
+
+`pc.py` was tried on Linux only: the list, going on after a stop, and the pieces work there.
 
 ## 7. The look he said yes to
 

@@ -1,7 +1,7 @@
 """Draws a film shot by shot: python3 film.py <film> <folder> <w> <h> <samples> <seconds, or from:to> [shot ids]
        python3 film.py <film> cams <out.json>      writes what the game has to give for each shot (dump.js)
 Environment: ACTS (where *.act.* lie), PLACES (where the places lie), SHARE=k/n (this card takes every n-th shot), GPU"""
-import importlib, json, math, os, re, sys, time, numpy as np; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/films']
+import tempfile; import importlib, json, math, os, re, sys, time, numpy as np; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/films']
 ACTS, PLACES = os.environ.get('ACTS', HERE + '/../made/acts'), os.environ.get('PLACES', HERE + '/../made/places'); from act import *; FILM = sys.argv[1]
 M_ = importlib.import_module(FILM); ACT = Act(ACTS, FILM); C = Cams(ACT); SHOTS = M_.shots(ACT, C)
 for i, s_ in enumerate(SHOTS): s_.setdefault('id', f'{i:02d}'); s_['t1'] = SHOTS[i + 1]['t0'] if i + 1 < len(SHOTS) else ACT.J['length']
@@ -49,7 +49,7 @@ def lamp(s_, cast, cam, sc):
         if s_.get('inside'): l.size = .36; m2 = min(.7 * m_, .5); c = h + D * m2 + S * m2 * .7 + [0, 0, .14]; c2 = h + D * m2 * .5 - S * m2 * .9 + [0, 0, .20]; l2.energy = l.energy * .3; o2.matrix_world = Matrix.Translation(Vector(c2)) @ (Vector(h) - Vector(c2)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()      # (in the car: a small one before the windscreen)
         o.matrix_world = Matrix.Translation(Vector(c)) @ (Vector(h) - Vector(c)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
     def look():
-        R.filepath = f'/tmp/lamp{os.getpid()}.png'; bpy.ops.render.render(write_still=True); a = np.asarray(Image.open(R.filepath).convert('L'), float) / 255; F = None
+        R.filepath = os.path.join(tempfile.gettempdir(), f'lamp{os.getpid()}.png'); bpy.ops.render.render(write_still=True); a = np.asarray(Image.open(R.filepath).convert('L'), float) / 255; F = None
         for q in near[:3]:
             if q.head is None: continue
             hd = q.p.place[1] @ q.H @ np.array([1., 0, 0]); to = np.array(cam.location) - np.array(q.head, float)
