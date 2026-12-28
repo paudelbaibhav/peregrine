@@ -91,13 +91,13 @@ class Figure:
         for a, v in (('iris', ir), ('pupil', pu), ('limb', limb)): q = s.eyes.data.attributes.new(a, 'FLOAT', 'POINT'); q.data.foreach_set('value', np.asarray(v, np.float32))
         q = s.eyes.data.attributes.new('polar', 'FLOAT_VECTOR', 'POINT'); q.data.foreach_set('vector', pol.ravel()); sub(s.eyes); s.cornea = sub(mesh('cornea', V, f.F[ext[f.F].all(1)], once('cornea', corneam))); s.cornea.visible_shadow = False; s.moving = [s.body, s.eyes, s.cornea]
         for a, mt in (('teeth', ('#e9e2d4', '#ddd3bf', .22, .001)), ('gums', ('#8c3a38', '#7a2e2e', .3, .002)), ('tongue', ('#9a4a48', '#87403f', .38, .003))): g = f.group[a] > .5; o = mesh(a, V, f.F[g[f.F].all(1)], once(a, lambda: wetm(a, *mt))); flesh.keep(o, V); sub(o); s.moving.append(o)
-        mats = dict(dark=once('dark', lambda: hair.paint('dark', .97, .30, .36)), white=once('white', lambda: hair.paint('white', .06, .3, .34, tint='#b9b9bd')), lash=once('lash', lambda: plain('lash', '#0b0807', .6, 0, .03))); s.strands = []; tree = cKDTree(V[f.skin]); ks = np.where(f.skin)[0]
+        mats = dict(brown=once('brown', lambda: hair.paint('brown', .87, .55, .30)), dark=once('dark', lambda: hair.paint('dark', .97, .30, .36)), white=once('white', lambda: hair.paint('white', .06, .3, .34, tint='#b9b9bd')), lash=once('lash', lambda: plain('lash', '#0b0807', .6, 0, .03))); s.strands = []; tree = cKDTree(V[f.skin]); ks = np.where(f.skin)[0]
         for kind, P, R, mt in s.H:
             if far and kind in ('hair', 'beard'): P, R = P[::7], R[::7] * 2.4
             if far and kind == 'lash': continue
             o = hair.strands(kind, P, R * s.k, mats[mt]); nb = None
             if kind != 'hair': d, i = tree.query(P[:, 0], k=4); w = 1 / (d + 1e-4); nb = ks[i], (w / w.sum(1, keepdims=True))[..., None]
-            s.strands.append((o, P, nb, np.clip((f.J[f.id['head'], 2] + .012 - P[..., 2]) / .10, 0, 1)[..., None] if kind == 'hair' and (sp.get('hair') == 'loosehair' or (isinstance(sp.get('hair'), tuple) and (sp['hair'][0] == 'loose' or sp['hair'][1].get('braid')))) else None))
+            s.strands.append((o, P, nb, np.clip((f.J[f.id['head'], 2] + .012 - P[..., 2]) / .10, 0, 1)[..., None] if kind == 'hair' and (sp.get('hair') == 'loosehair' or (isinstance(sp.get('hair'), tuple) and (sp['hair'][0] in ('loose', 'waves') or sp['hair'][1].get('braid')))) else None))
         s.cloth = []
         W_ = s.worn.items if s.worn else []
         for i_, it in enumerate(W_):      # (what lies well under another garment is not drawn either)
@@ -190,7 +190,10 @@ class Figure:
         for g in (-1, 1): q = W[(W[:, 0] > 0) & (np.hypot(W[:, 1] - g * .056, W[:, 2] - 1.372) < .034)]; ends.append(np.array([q[:, 0].max() - .004, g * .056, 1.372]))
         u = np.clip((np.abs(a) - 1.15) / 1.30, 0, 1); u = u * u * (3 - 2 * u); ring = np.stack([c[0] - .004 - np.cos(a) * .070, np.sin(a) * .083, c[2] + .024 - .010 * np.abs(a)], 1); e_ = np.where(a[:, None] > 0, ends[1], ends[0]); P = ring * (1 - u[:, None]) + (e_ + [-.004, 0, .022]) * u[:, None]
         for i in range(len(P)): q = W[(np.abs(W[:, 1] - P[i, 1]) < .010) & (np.abs(W[:, 2] - P[i, 2]) < .012)]; q = q[q[:, 0] * (1 if P[i, 0] > c[0] else -1) > 0] if len(q) else q; len(q) and P[i, 0] > c[0] + .03 and P.__setitem__((i, 0), max(P[i, 0], q[:, 0].max() + .006))
-        s.fix('band', *s.tube(P, .0065, 12), blk, 'spine_3')
+        sk_ = np.where(f.skin)[0]; bt_ = cKDTree(V[sk_])      # over the shoulders, not through them
+        for _ in range(6):
+            j_ = sk_[bt_.query(P, k=6)[1]]; h_ = ((P[:, None] - V[j_]) * s.Nrest[j_]).sum(-1).min(1); P = P + unit(s.Nrest[j_].mean(1)) * np.clip(.0125 - h_, 0, .03)[:, None]; P[1:-1] = P[1:-1] * .6 + (P[:-2] + P[2:]) * .2
+        s.fix('band', *s.tube(P, .0060, 12), blk, 'spine_3')
         for e in ends:
             g = np.sign(e[1]); ax = unit([.80, -g * .18, .42]); u = unit(np.cross(ax, [0, 0, 1.])); w = np.cross(ax, u); t = np.linspace(0, 2 * np.pi, 40, endpoint=False); c2 = e
             for prof, mm in ((((0, .0), (.030, .0), (.036, .006), (.036, .016), (.031, .021), (0, .021)), blk), (((.018, .020), (.030, .022), (.035, .029), (.030, .036), (.018, .033), (.0, .030)), once('pad', lambda: plain('pad', '#0f0f10', .7)))):

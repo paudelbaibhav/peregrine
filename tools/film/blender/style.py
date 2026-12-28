@@ -42,6 +42,24 @@ def swept(p, long=.10, side=.052, part=None, over=.35, lift=.017, up=.004, deep=
     def height(G, u, q): t = T(G); fr = sm(G[:, 0], .03, .10); return .003 + .004 * np.sin(u * np.pi) + t * (.35 + .65 * fr) * lift * np.sin(np.clip(.18 + u * 1.1, 0, 1) * np.pi) ** .7
     wv = lambda X, s, G, j: wave * np.clip(s * 1.5 - .2, 0, 1) * np.stack([0 * s[..., 0] + 0 * G[:, :1], np.sin(s[..., 0] * 9 + (G[:, 1] * 70 + G[:, 2] * 40)[:, None]), .8 * np.cos(s[..., 0] * 9 + (G[:, 1] * 70 + G[:, 2] * 40)[:, None])], -1)
     return locks(p, line, field, lambda G: side + (long - side) * T(G) - .03 * sm(G[:, 2], az + .0, az - .05), height, n=n, tufts=tufts, k=20, close=.62, blend=.35, seed=seed, thick=.003, vary=.07, wave=wv, first=.40, part=part)
+def waves(p, long=.268, part=.016, wave=.0100, seed=5, n=130000, tufts=560, full=1., turn=.135, up=-.004, crown=.0085, thick=.0062, back=1., layer=.24, scale=1., ends=.200):
+    """loose and layered, in soft separate waves: up from a side parting, back over the ears, full beside the jaw, the ends curling"""
+    ez, ex, ax, az, tp, line = place(p, up); rng = np.random.default_rng(seed); ph = rng.normal(0, .55, tufts); ly = rng.uniform(0, 1, tufts); am = rng.uniform(.75, 1.3, tufts); k_ = scale; sm_ = lambda z, a, b: sm(z, ez + a * k_, ez + b * k_)
+    def field(q, u, G, i):
+        g = np.where(G[:, 1] > part, 1., -1.)[:, None]; top = sm_(q[:, 2], .045, .095)[:, None]; low = 1 - sm_(q[:, 2], -.035, .040)[:, None]; fr = sm(q[:, 0], ax - .004 * k_, ax + .060 * k_)[:, None] * (1 - low)
+        o = g * [0, 1., 0] * (.25 + .85 * top) + np.array([-1., 0, 0]) * (.22 + 1.05 * fr * back * (1 - .35 * top)) + np.array([0, 0, -1.]) * (.12 + .55 * (1 - top)) + np.array([0, 0, .42]) * sm(q[:, 0], .070 * k_, .105 * k_)[:, None] * top; fall = np.array([.05, 0, -1.]) + g * [0, .16, 0] * (1 - sm(u, .50, .72)) - g * [0, .42, 0] * sm(u, .66, .90) + .13 * (rng_i[i] - .5) * [1., 1., 0]; return o * (1 - low) + fall * low
+    rng_i = rng.uniform(0, 1, (tufts, 3))
+    def height(G, u, q):
+        top = (.0035 + crown * full * sm(np.abs(q[:, 1] - part), .002, .030 * k_)) * sm(u, 0, .10) + .0022; w = np.exp(-((q[:, 2] - (ez - .075 * k_)) / (.078 * k_)) ** 2); sd = sm(np.abs(q[:, 1]), .020, .060); L_ = ly[:len(u)] if hasattr(u, '__len__') else ly; return (top * (.55 + .75 * L_) + (.010 + .036 * full * sd) * w * (.45 + .75 * L_)) * k_
+    def wv(X, s, G, j):
+        a = np.arctan2(G[:, 1], G[:, 0] - ax); q = s[..., 0]; w = (a * 1.6 + ph[j])[:, None] + (q + .22 * q ** 2) * long / turn * 6.283; A = wave * am[j][:, None, None] * np.clip(s * 1.7 - .30, 0, 1.) * (1 - .35 * sm(s, .75, 1.)); r = np.stack([X[..., 0] - ax + .01, X[..., 1], 0 * X[..., 0]], -1); r = r / (np.linalg.norm(r, axis=-1, keepdims=True) + 1e-6); t_ = np.stack([-r[..., 1], r[..., 0], 0 * r[..., 0]], -1); return A * (r * .75 * np.cos(w)[..., None] + t_ * np.sin(w)[..., None] + np.array([0, 0, .30]) * np.sin(w)[..., None])
+    P, R, T = locks(p, line, field, lambda G: long * (1 - layer * ly) * (.76 + .24 * sm_(G[:, 2], -.02, .08)), height, n=n, tufts=tufts, k=36, close=.74, blend=.22, seed=seed, thick=thick, fine=.0007, vary=.06, body=True, wave=wv, first=.42, hold=(.9, .60), sharp=1., part=part, flat=.45, taper=.22)
+    for _ in range(2): P[:, 1:-1] = (P[:, :-2] + 2 * P[:, 1:-1] + P[:, 2:]) / 4
+    d = P[:, 0, 1] - part; m = np.exp(-(np.abs(d) / .016) ** 2) * sm(P[:, 0, 2], ez + .040, ez + .055); P[..., 1] -= (np.sign(d) * np.minimum(np.abs(d) * .85, .0090) * m)[:, None] * (1 - np.linspace(0, 1, P.shape[1])[None]) ** 9
+    f, L = p.f, p.L; ok = f.skin & (f.V[:, 2] > 1.05); Vs, Ns = f.V[ok], L.N[ok]; tr = cKDTree(Vs); lift = np.random.default_rng(8).uniform(.0008, .0040, len(P))
+    for i in range(1, P.shape[1]): X = P[:, i]; j = tr.query(X)[1]; h = ((X - Vs[j]) * Ns[j]).sum(1); P[:, i] = X + Ns[j] * np.clip(lift - h, 0, .03)[:, None]
+    n_, k = P.shape[:2]; zc = ez - k_ * (ends - .060 * sm(np.abs(P[..., 1]), .055 * k_, .105 * k_)) + rng.normal(0, .007, tufts)[T][:, None] + rng.normal(0, .004, (n_, 1)); low = P[..., 2] < zc; e = np.where(low.any(1), low.argmax(1), k - 1).clip(6); q = np.linspace(0, 1, k)[None] * e[:, None]; i0 = np.clip(q.astype(int), 0, k - 2); fr = (q - i0)[..., None]; r = np.arange(n_)[:, None]; P = P[r, i0] * (1 - fr) + P[r, i0 + 1] * fr      # cut in one line, a little higher outside
+    return P, R, T
 def tied(p, bun=(-.098, 0., .0), size=.034, part=None, lift=.008, front=(), seed=5, n=60000, side=.0, braid=0., puff=1.):
     """long hair drawn back smooth into a knot (or a plait); part: a parting; front: locks left out beside the face [(side, how long, how far out)]"""
     ez, ex, ax, az, tp, line = place(p, .003); rng = np.random.default_rng(seed); B = np.array([ax + bun[0], bun[1], ez + bun[2]])
