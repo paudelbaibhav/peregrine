@@ -8,6 +8,9 @@ for t in J['texs']:
         if m > 2048: im = im.resize((im.width * 2048 // m, im.height * 2048 // m), Image.LANCZOS)
         im.save(f, quality=88, method=4, exact=True)
 for c in J['cams']:
+    for n in ('deep', 'cardeep'):      # (how far everything is, to a few centimetres: not to be rounded off)
+        f = f"{D}/{N}_{c['id']}_{n}.rgba"
+        if os.path.exists(f): a = np.fromfile(f, np.uint8).reshape(c['h'], c['w'], 4)[::-1]; Image.fromarray((a[..., 0].astype(np.uint16) << 8 | a[..., 1])).save(f"{O}/{N}_{c['id']}_{n}.png")
     for n in ('colour', 'way', 'gloss', 'heldcolour', 'heldway', 'heldgloss', 'carcolour', 'carway', 'cargloss'):
         f = f"{D}/{N}_{c['id']}_{n}.rgba"
         if not os.path.exists(f): continue

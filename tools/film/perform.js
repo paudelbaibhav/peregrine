@@ -2,8 +2,9 @@
 // JOB: { scene, out, from, to }
 const THREE = S.THREE, out = JOB.out || '/tmp/set'; fs.mkdirSync(out, { recursive: true }); const sc = await F.load(JOB.scene), a = Math.round((JOB.from || 0) * 24), b = Math.round((JOB.to || sc.length) * 24), n = b - a;
 let root = g.model; while (root.parent) root = root.parent; const people = {}, moves = new Map(), cams = [], M = new THREE.Matrix4(); const flat = (m) => Array.from(m.elements);
-for (let i = 0; i < n; i++) {
-  const t = (a + i) / 24; await F.step(t, false); root.updateMatrixWorld(true); const v = sc.cam(t, S); cams.push({ p: v.p, at: v.at, fov: v.fov || 35, roll: v.roll || 0, focus: Array.isArray(v.focus) ? v.focus : null, shot: sc.shot(t), inside: !!sc.inside });
+let was = null; for (let i = 0; i < n; i++) {
+  const t = (a + i) / 24; await F.step(t, false); { const q = g.model.position; if (!was || q.distanceTo(was) > 3) for (let j = 0; j < 16; j++) await F.step(t, false); was = g.model.position.clone(); }      // (the car turns softly into its new place: where a shot begins it must stand there already)
+  root.updateMatrixWorld(true); const v = sc.cam(t, S); cams.push({ p: v.p, at: v.at, fov: v.fov || 35, roll: v.roll || 0, focus: Array.isArray(v.focus) ? v.focus : null, shot: sc.shot(t), inside: !!sc.inside });
   root.traverseVisible((o) => {
     if (o.name === 'film-person') { const [key, who] = S.whois(o), q = (people[key + '|' + who] ||= { key, who, size: o.scale.x, on: [], root: [], bones: [], inCar: o.parent === g.model }); q.on.push(i); q.root.push(...flat(o.matrixWorld)); for (const c of o.children) if (c.isBone) q.bones.push(c.position.x, c.position.y, c.position.z, c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w); return; }
     if (!o.isMesh || o.isSkinnedMesh) return; const add = (k, m) => { let q = moves.get(k); if (!q) moves.set(k, q = { first: m, i0: i, on: [], m: [], moved: false, name: o.name || o.parent?.name || '' }); if (!q.moved) { let d = 0; for (let j = 0; j < 16; j++) d = Math.max(d, Math.abs(m[j] - q.first[j])); if (d > 2e-4) q.moved = true; } q.on.push(i); q.m.push(m); };

@@ -6,17 +6,24 @@ ACTS, PLACES = os.environ.get('ACTS', HERE + '/../made/acts'), os.environ.get('P
 M_ = importlib.import_module(FILM); ACT = Act(ACTS, FILM); C = Cams(ACT); SHOTS = M_.shots(ACT, C)
 for i, s_ in enumerate(SHOTS): s_.setdefault('id', f'{i:02d}'); s_['t1'] = SHOTS[i + 1]['t0'] if i + 1 < len(SHOTS) else ACT.J['length']
 def view(s_, t): return s_['cam'](t)
+def travel(s_):
+    """where the camera is seen from on its way, when it goes far: a picture of the world every few metres or degrees, so that everything it passes is painted from nearby"""
+    T = [k / 24 for k in range(math.ceil(s_['t0'] * 24 - 1e-6), math.ceil(s_['t1'] * 24 - 1e-6))]; V = [view(s_, t) for t in T]; P = np.array([v[0] for v in V]); D = np.array([(np.asarray(v[1]) - v[0]) / np.linalg.norm(np.asarray(v[1]) - v[0]) for v in V]); go = np.linalg.norm(P - P[len(P) // 2], axis=1).max(); turn = math.degrees(math.acos(np.clip((D @ D[len(P) // 2]).min(), -1, 1)))
+    if go < 2.6 and turn < 15 or s_.get('travel') == 0: return []
+    q = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1) / max(s_.get('step', 4.5), np.linalg.norm(np.diff(P, axis=0), axis=1).sum() / 12) + np.degrees(np.arccos(np.clip((D[1:] * D[:-1]).sum(1), -1, 1))) / 14)]; n = max(2, math.ceil(q[-1]) + 1); I = sorted({int(np.argmin(abs(q - v))) for v in np.linspace(0, q[-1], n)})
+    return [dict(id=f'p{k:02d}', t=float(T[i]), p=(P[i] + ACT.o).tolist(), at=(np.asarray(V[i][1]) + ACT.o).tolist(), fov=min(100, fov_of(V[i][2]) * s_.get('wide', 1.35))) for k, i in enumerate(I)]
 def dumps():
     J = []
     for s_ in SHOTS:
         if s_.get('place') is False: continue
-        a, b = s_['t0'], s_['t1']; tm = s_.get('at', (a + b) / 2); p, at, mm, fo, f = view(s_, tm); J.append(dict(name=f"{FILM}_{s_['id']}", scene=FILM, t=tm, w=1920, h=1080, origin=(ACT.o3).tolist(), far=s_.get('far', 260), around=s_.get('around', 45), cams=[dict(id='cam', p=(p + ACT.o).tolist(), at=(at + ACT.o).tolist(), fov=min(100, fov_of(mm) * s_.get('wide', 1.35)))] + s_.get('cams', [])))
+        a, b = s_['t0'], s_['t1']; tm = s_.get('at', (a + b) / 2); p, at, mm, fo, f = view(s_, tm); J.append(dict(name=f"{FILM}_{s_['id']}", scene=FILM, t=tm, w=1920, h=1080, origin=(ACT.o3).tolist(), far=s_.get('far', 260), around=s_.get('around', 45), cams=[dict(id='cam', p=(p + ACT.o).tolist(), at=(at + ACT.o).tolist(), fov=min(100, fov_of(mm) * s_.get('wide', 1.35)))] + s_.get('cams', []) + travel(s_)))
     return J
 if sys.argv[2] != 'cams': from scene import *
 class Things:
     """what the place holds and moves"""
-    def __init__(s, pl, act): s.mv = [(o, k) for o, k in pl.moving if act.moved(k, act.t0) is not True or k in act.J['moves']]; s.act = act
+    def __init__(s, pl, act): s.pl = pl; s.mv = [(o, k) for o, k in pl.moving if act.moved(k, act.t0) is not True or k in act.J['moves']]; s.act = act
     def at(s, t):
+        s.pl.at(t)
         for o, k in s.mv:
             m = s.act.moved(k, t)
             if m is None: o.hide_render = True; continue

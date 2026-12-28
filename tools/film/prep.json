@@ -1,1 +1,1 @@
-{ "dump": { "f_secret": "all", "f_start": "all", "f_bridge": "all", "f_call": "all", "f_gift": "all", "f_arrive": "all", "f_end": "all" }, "wear": [], "look": { "f_secret": [36.2, 5.0], "f_start": [18.55, 45.8] }, "each": 2, "size": "800 450 10" }
+{ "dump": { "f_bridge": ["00", "02"], "f_hospital_drive": ["02"], "f_secret": ["08"] }, "wear": [], "look": { "f_bridge": [0.0, 3.3, 9.0], "f_hospital_drive": [11.1, 13.9], "f_secret": [35.0] }, "each": 3, "size": "800 450 10" }
