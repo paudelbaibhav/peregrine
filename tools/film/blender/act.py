@@ -41,7 +41,7 @@ class Cams:
             D = A @ (A0.T @ np.array([math.cos(y), math.sin(y), 0])); L = np.cross([0, 0, 1], D); L /= np.linalg.norm(L); p = c + D * dd + [0, 0, up] + hand(t, seed); return p, c + L * side - [0, 0, low * .7] + hand(t, seed + 3) * .5, mm, h + D * .035, f
         if ride: return ridden
         def cam(t):
-            u = ez((t - a) / (b - a)); q = y + math.radians(drift) * (u - .5); h = np.mean([s.head(k, t + e)[0] for e in (-.25, 0, .25)], 0); c = h0 + (h - h0) * follow; dd = d * wider * (1 - push * u); D = np.array([math.cos(q), math.sin(q), 0]); L = np.array([-D[1], D[0], 0]); p = c + D * dd + [0, 0, up] + hand(t, seed); return p, c + L * side - [0, 0, low * .7] + hand(t, seed + 3) * .5, mm, h + D * .035, f
+            u = ez((t - a) / (b - a)); q = y + math.radians(drift) * (u - .5); h = np.mean([s.head(k, t + e)[0] for e in (-.25, 0, .25)], 0); c = h0 + (h - h0) * follow; dd = d * wider * (1 - push * u); D = np.array([math.cos(q), math.sin(q), 0]); L = np.array([-D[1], D[0], 0]); p = c + D * dd + [0, 0, up] + hand(t, seed); return p, c + L * side - [0, 0, low * .7] + hand(t, seed + 3) * .5, mm, s.head(k, t)[0] + D * .035, f
         return cam
     def old(s, a, b, mm=None, f=8., focus=None, k=1.):      # the camera that the scene already had
         def cam(t): p, at, fov, fo = s.act.cam(min(b - .001, max(a, t))); fo = at if fo is None else fo; fo = focus(t) if callable(focus) else fo if focus is None else np.array(focus, float); return p, at, mm or mm_of(fov) * k, fo, f

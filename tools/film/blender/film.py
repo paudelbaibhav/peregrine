@@ -1,7 +1,7 @@
 """Draws a film shot by shot: python3 film.py <film> <folder> <w> <h> <samples> <seconds, or from:to> [shot ids]
        python3 film.py <film> cams <out.json>      writes what the game has to give for each shot (dump.js)
 Environment: ACTS (where *.act.* lie), PLACES (where the places lie), SHARE=k/n (this card takes every n-th shot), GPU"""
-import importlib, json, math, os, sys, time, numpy as np; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/films']
+import importlib, json, math, os, re, sys, time, numpy as np; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/films']
 ACTS, PLACES = os.environ.get('ACTS', HERE + '/../made/acts'), os.environ.get('PLACES', HERE + '/../made/places'); from act import *; FILM = sys.argv[1]
 M_ = importlib.import_module(FILM); ACT = Act(ACTS, FILM); C = Cams(ACT); SHOTS = M_.shots(ACT, C)
 for i, s_ in enumerate(SHOTS): s_.setdefault('id', f'{i:02d}'); s_['t1'] = SHOTS[i + 1]['t0'] if i + 1 < len(SHOTS) else ACT.J['length']
@@ -22,13 +22,21 @@ if sys.argv[2] != 'cams': from scene import *
 class Things:
     """what the place holds and moves"""
     def __init__(s, pl, act): s.pl = pl; s.mv = [(o, k) for o, k in pl.moving if act.moved(k, act.t0) is not True or k in act.J['moves']]; s.act = act
+    def held(s, k, m, t):
+        """what somebody holds lies in the hand they have here"""
+        q = re.match(r'H:(.+?):hand([LR])(ear)?', k); P = q and s.who.get(q[1]); T = P and getattr(P, 'hands', None) and s.act.track(q[1], t)
+        if not T: return m
+        m = m.copy(); m[:3, 3] += P.hands[q[2]] - T[0]['hand' + q[2]][0]
+        if q[3]: h, H = P.headed; h0, H0 = T[0]['head']; m = s.act.moved(k, t).copy(); m[:3, 3] = h + H @ H0.T @ (m[:3, 3] - h0); m[:3, :3] = H @ H0.T @ m[:3, :3]      # (the telephone goes with the head)
+        return m
+    who = {}
     def at(s, t):
         s.pl.at(t)
         for o, k in s.mv:
             m = s.act.moved(k, t)
             if m is None: o.hide_render = True; continue
             o.hide_render = False
-            if m is not True: o.matrix_world = Matrix(m.tolist())
+            if m is not True: o.matrix_world = Matrix(s.held(k, m, t).tolist())
 def lamp(s_, cast, cam, sc):
     """the soft lamp a film crew puts beside the camera: as strong as the nearest face needs (measured in a small picture), and the exposure of the whole picture"""
     from bpy_extras.object_utils import world_to_camera_view as seen; from PIL import Image; near = [q for q in cast if not q.fig.far]; who = [None]; tm = s_.get('at', (s_['t0'] + s_['t1']) / 2); tm = min(max(tm, s_['t0']), s_['t1'] - .05); [q.at(tm) for q in cast]; p, at, mm, fo, f = view(s_, tm); aim(cam, p, at, fo, 0); cam.data.lens = mm; cam.data.dof.aperture_fstop = f; R = sc.render; keep = (R.resolution_x, R.resolution_y, sc.cycles.samples, R.filepath); R.resolution_x, R.resolution_y, sc.cycles.samples = 240, 135, 10; bpy.context.view_layer.update()
@@ -94,7 +102,7 @@ def main():
         if s_.get('place') is not False: pl = Place(PLACES, f"{FILM}_{s_['id']}", haze=s_.get('haze', (.00022, '#b9c7d6', .8)), skip=s_.get('skip'), act=ACT); th = Things(pl, ACT); sky(L.get('az', 160), L.get('el', 28), L.get('sky', .10), sun_power=L.get('sun', 1.), size=L.get('size', .7))
         else: pl = th = None
         cast = [Player(ACT, q['key'], q.get('who'), q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2))), q.get('do'), far=q.get('far', False), thin=thin(s_, q['key'])) for q in s_.get('cast', []) if q['key'] in os.environ.get('CAST', q['key']).split(',') and ACT.track(q['key'], q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2)))) is not None]; cam = camera(50, 4.); more = s_['make'](dict(sc=sc, act=ACT, cast=cast, place=pl, cam=cam, shot=s_)) if 'make' in s_ else None; print(f"shot {s_['id']}: built in {time.time() - t0:.0f} s", flush=True)
-        kl = lamp(s_, cast, cam, sc) if s_.get('key', 1) else None
+        th and setattr(th, 'who', {q.key: q for q in cast}); kl = lamp(s_, cast, cam, sc) if s_.get('key', 1) else None
         for t in T:
             t1 = time.time()
             if t1 > float(os.environ.get('DEADLINE', 9e18)): print('out of time at', t, flush=True); return

@@ -37,6 +37,9 @@ class Player:
                     S2 = [own(T2[0]['uarm' + e][0] + np.array([0, 0, U.get('up', .055)])) for e in 'LR']; m2 = own(T2[0]['chest'][0]); P2 = min(S2, key=lambda q_: np.linalg.norm(q_ - ns)); v2 = unit(P2 - ns); h2 = float(sm(t, U['t0'], U['t0'] + U.get('dur', .9)) * (1 - sm(t, U.get('t1', 999), U.get('t1', 999) + .7))); wr = wr * (1 - h2) + (P2 - v2 * .085 + np.array([0, 0, .012 + .10 * math.sin(math.pi * h2) * .5])) * h2; d = d * (1 - h2) + np.array([-.1, sg * .35, -.9]) * h2; dirf = dirf * (1 - h2) + np.array([v2[0], v2[1], -.18]) * h2; back = back * (1 - h2) + np.array([.15 * v2[0], .15 * v2[1], 1.]) * h2
             if x.get('holds') is not None:      # a child in their arms: the hands lie where it is
                 hw = s.holding(t); c_ = f.at_joint(G, 'spine_3') + Rc_yaw @ s.CR; T_ = CRADLE[sg]; put = lambda v: Rc_yaw @ np.array(v, float); wr = wr * (1 - hw) + (c_ + put(T_[0])) * hw; d = d * (1 - hw) + put(T_[1]) * hw; dirf = dirf * (1 - hw) + put(T_[2]) * hw; back = back * (1 - hw) + put(T_[3]) * hw; s.cr = (c_, ct)
+            if x.get('ear' + c):      # a telephone held to the ear, from when to when
+                U = x['ear' + c]; hw = float(sm(t, U[0] - .4, U[0]) * (1 - sm(t, U[1], U[1] + .4))); hj = f.at_joint(G, 'head'); mx = lambda o, n: np.asarray(o) * (1 - hw) + n * hw
+                wr = mx(wr, hj + H @ np.array([.030, sg * .125, -.035])); d = mx(d, Rc_yaw @ np.array([.30, sg * .55, -.9])); dirf, back = mx(dirf, H @ np.array([-.10, -sg * .22, 1.])), mx(back, H @ np.array([.25, sg * 1., .1]))
             f.arm(G, q, wr + [0, 0, .002 * br], d if np.linalg.norm(d) > .01 else (-.6, sg * .6, -.4), (dirf, back)); gr = x.get('grip' + c, 'rest'); gr = gr if isinstance(gr, list) else [(0, gr)]; a = keys(t, [(z[0], np.r_[np.ravel(GRIP[z[1]][0]), GRIP[z[1]][1], GRIP[z[1]][2]], .35) for z in gr]); f.fingers(G, q, a[:12].reshape(4, 3) + .8 * sw[0], a[16], tuple(a[12:16]))
         e0 = []
         for q in ('left', 'right'):
@@ -50,7 +53,7 @@ class Player:
         for n, q in x.get('feel', {}).items(): n = 'raise' if n == 'raised' else n; W[n] = W.get(n, 0) + float(keys(t, q))
         W['cheer'] = W.get('cheer', 0) + min(1.1, .85 * max(0, W.get('smile', 0) - .2) + .9 * W.get('grin', 0))
         if loud: W['raise'] = W.get('raise', 0) + .22 * loud * max(0, math.sin(t * 3.1 + 1))
-        p.last = sum(p.shape[n] * v for n, v in W.items() if abs(v) > 1e-4) if any(abs(v) > 1e-4 for v in W.values()) else np.zeros_like(p.base); f.V = p.base + p.last; V = f.pose(G, f.root); f.V = p.base; p.G = G; p.own_V = V; s.H = H; return p.world(V)
+        p.last = sum(p.shape[n] * v for n, v in W.items() if abs(v) > 1e-4) if any(abs(v) > 1e-4 for v in W.values()) else np.zeros_like(p.base); f.V = p.base + p.last; V = f.pose(G, f.root); f.V = p.base; p.G = G; p.own_V = V; s.H = H; s.hands = {c: base + Rz @ (f.at_joint(G, q + '_hand') * kk) for q, c in (('left', 'L'), ('right', 'R'))}; s.headed = (base + Rz @ (f.at_joint(G, 'head') * kk), Rz @ H); return p.world(V)
     CR = np.array([.261, .015, -.079])      # where the child lies, from the middle of the chest
     def holding(s, t): h = s.x['holds']; return 1. if h is True else float(sm(t, h[0] - .8, h[0]) * (1 - sm(t, h[1], h[1] + .8)))
     def cradle(s, t): return s.p.world(s.cr[0][None])[0], math.radians(s.cr[1]) + math.atan2(s.p.place[1][1, 0], s.p.place[1][0, 0])
