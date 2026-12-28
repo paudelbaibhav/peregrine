@@ -1,1 +1,1 @@
-{"wear": [], "look": {"f_hospital_drive": [12.65, 18.5, 22.0, 24.9]}, "each": 2, "size": "800 450 14", "dump": {"f_hospital_drive": ["02", "04", "05", "06"]}}
+{ "dump": { "f_secret": "all", "f_start": "all", "f_bridge": "all", "f_call": "all", "f_gift": "all", "f_arrive": "all", "f_end": "all" }, "wear": [], "look": { "f_secret": [36.2, 5.0], "f_start": [18.55, 45.8] }, "each": 2, "size": "800 450 10" }
