@@ -38,5 +38,7 @@ def main():
         else: pl = th = None
         cast = [Player(ACT, q['key'], q.get('who'), q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2))), q.get('do'), far=q.get('far', False)) for q in s_.get('cast', []) if q['key'] in os.environ.get('CAST', q['key']).split(',')]; cam = camera(50, 4.); more = s_['make'](dict(sc=sc, act=ACT, cast=cast, place=pl, cam=cam, shot=s_)) if 'make' in s_ else None; print(f"shot {s_['id']}: built in {time.time() - t0:.0f} s", flush=True)
         for t in T:
-            t1 = time.time(); [q.at(t) for q in cast]; th and th.at(t); more and more(t); p, at, mm, fo, f = view(s_, t); aim(cam, p, at, fo, s_.get('roll', 0)); cam.data.lens = mm; cam.data.dof.aperture_fstop = f; sc.render.filepath = name(t); bpy.ops.render.render(write_still=True); print(f'{t:.3f} {time.time() - t1:.1f} s', flush=True)
+            t1 = time.time()
+            if t1 > float(os.environ.get('DEADLINE', 9e18)): print('out of time at', t, flush=True); return
+            [q.at(t) for q in cast]; th and th.at(t); more and more(t); p, at, mm, fo, f = view(s_, t); aim(cam, p, at, fo, s_.get('roll', 0)); cam.data.lens = mm; cam.data.dof.aperture_fstop = f; sc.render.filepath = name(t); bpy.ops.render.render(write_still=True); print(f'{t:.3f} {time.time() - t1:.1f} s', flush=True)
 if __name__ == '__main__': main()

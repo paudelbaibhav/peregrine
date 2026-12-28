@@ -1,4 +1,4 @@
-# One shot of the story's films drawn on Kaggle's graphics cards with Blender's Cycles (tools/film/blender/bench.py). Pushed by tools/kaggle/films.py into a private notebook of its own; runs as one cell.
+# The story's films drawn on Kaggle's graphics cards with Blender's Cycles (tools/film/blender/film.py): JOB = { id, films: { film: '0:51' or '2,5.5' }, opt: 'w h samples', hours }. Pushed by tools/kaggle/films.py into a private notebook of its own; runs as one cell.
 import json, os, subprocess, sys, time, pathlib, re
 JOB = json.loads(__JOB__); REPO, SHA = __REPO__, __SHA__
 OUT = pathlib.Path('/kaggle/working/out'); OUT.mkdir(parents=True, exist_ok=True); T = pathlib.Path('/kaggle/temp'); T.mkdir(parents=True, exist_ok=True); G = T / 'game'; ENV = T / 'env/bin/python'
@@ -8,18 +8,23 @@ def stage(n): res['stage'] = n; res['at'][n] = round(time.time() - t0, 1); print
 def run(c, **k): return subprocess.run(c, shell=True, check=True, executable='/bin/bash', **k)
 try:
     res['gpu'] = subprocess.run(['nvidia-smi', '--query-gpu=name,driver_version', '--format=csv,noheader'], capture_output=True, text=True).stdout.strip().split('\n'); stage('fetch')
-    run(f"git init -q {G} && cd {G} && git remote add origin https://github.com/{REPO}.git && git sparse-checkout set tools/film/blender terrain && git fetch -q --depth=1 --filter=blob:none origin {SHA} && git checkout -q FETCH_HEAD && git fetch -q --depth=1 origin claude/gnm-model && git show FETCH_HEAD:gnm_body.npz > {T}/gnm_body.npz")
+    run(f"git init -q {G} && cd {G} && git remote add origin https://github.com/{REPO}.git && git sparse-checkout set tools/film/blender tools/film/made tools/film/scenes terrain story/faces voice && git fetch -q --depth=1 --filter=blob:none origin {SHA} && git checkout -q FETCH_HEAD && git fetch -q --depth=1 origin claude/gnm-model && git show FETCH_HEAD:gnm_body.npz > {T}/gnm_body.npz")
     stage('install'); run('apt-get update -qq; apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null 2>&1; pip install -q uv'); run(f"uv venv -q --python 3.13 {T}/env && uv pip install -q --python {ENV} bpy==5.3.1 numpy scipy numba")
-    env = {**os.environ, 'GNM': f'{T}/gnm_body.npz', 'DRESS': f'{T}/dress.npz', 'HELD': f'{T}/held.npz'}; B = G / 'tools/film/blender'
-    stage('clothes'); a = subprocess.Popen([str(ENV), 'baby.py', env['HELD']], cwd=B, env=env); b = subprocess.Popen([str(ENV), 'dress.py', env['DRESS']], cwd=B, env=env); assert a.wait() == 0 and b.wait() == 0, 'clothes'
-    w, h, spp = JOB['opt'].split(); n = JOB['pictures']
-    def draw(k, cards, what, folder): return subprocess.Popen([str(ENV), 'bench.py', str(folder), w, h, spp, what], cwd=B, env={**env, 'GPU': str(k), 'SHARE': f'{k}/{cards}'}, stdout=open(OUT / f'card{k}.log', 'a'), stderr=subprocess.STDOUT)
-    stage('first pictures'); p = draw(0, 1, ','.join(map(str, JOB['first'])), T / 'first'); assert p.wait() == 0, 'first pictures: ' + (OUT / 'card0.log').read_text()[-1500:]
-    times = lambda: {m[0]: float(m[1]) for k in (0, 1) if (OUT / f'card{k}.log').exists() for m in re.findall(r'^([\d.]+) ([\d.]+) s$', (OUT / f'card{k}.log').read_text(), re.M)}
-    res['first'] = times(); res['on'] = re.findall(r'draws on .*', (OUT / 'card0.log').read_text())[:1]; run(f'cp {T}/first/*.png {OUT}/'); save(); print(res['on'], res['first'], flush=True)
-    if n:
-        cards = max(1, len(res['gpu'])); stage('all pictures'); P = [draw(k, cards, f'0:{n / 24}', T / 'shot') for k in range(cards)]; assert all([p.wait() == 0 for p in P]), 'pictures'
-        stage('film'); run(f"ffmpeg -v error -y -framerate 24 -i {T}/shot/%05d.png -c:v libx264 -crf 6 -preset slow -pix_fmt yuv444p10le {OUT}/{JOB['name']}.mkv"); res['drawn'] = len(list((T / 'shot').glob('*.png')))
-    t = list(times().values()); res['seconds_a_picture'] = round(sum(t) / max(1, len(t)), 2); res['ok'] = True; stage('done')
+    env = {**os.environ, 'GNM': f'{T}/gnm_body.npz', 'DEADLINE': str(t0 + JOB.get('hours', 8) * 3600)}; B = G / 'tools/film/blender'; w, h, spp = JOB['opt'].split(); cards = max(1, len(res['gpu'])); D = T / 'pictures'; stage('pictures')
+    def draw(k):      # one card: its share of the shots, film after film
+        c = ' ; '.join(f"{ENV} film.py {f} {D}/{f} {w} {h} {spp} {at} || echo FAILED {f}" for f, at in JOB['films'].items()); return subprocess.Popen(c, shell=True, cwd=B, env={**env, 'GPU': str(k), 'SHARE': f'{k}/{cards}'}, stdout=open(OUT / f'card{k}.log', 'a'), stderr=subprocess.STDOUT)
+    times = lambda: {f'{k}:{i}': float(m[1]) for k in range(cards) if (OUT / f'card{k}.log').exists() for i, m in enumerate(re.findall(r'^([\d.]+) ([\d.]+) s$', (OUT / f'card{k}.log').read_text(), re.M))}
+    P = [draw(k) for k in range(cards)]
+    while any(p.poll() is None for p in P): time.sleep(30); v = list(times().values()); res['drawn'] = len(v); res['seconds_a_picture'] = round(sum(v) / max(1, len(v)), 2); save()
+    res['failed'] = [l for k in range(cards) for l in (OUT / f'card{k}.log').read_text().split('\n') if 'FAILED' in l or 'Error' in l][:20]
+    stage('films'); res['parts'] = {}
+    for f in JOB['films']:      # every unbroken row of pictures becomes one piece: <film>_<first picture>.mkv
+        L = sorted(int(p.stem) for p in (D / f).glob('[0-9]*.png')); R = []
+        for n in L: (R[-1].append(n) if R and R[-1][-1] == n - 1 and len(R[-1]) < 480 else R.append([n]))
+        for r in R:
+            if len(r) < 2: run(f"cp {D}/{f}/{r[0]:05d}.png {OUT}/{f}_{r[0]:05d}.png"); continue
+            run(f"ffmpeg -v error -y -framerate 24 -start_number {r[0]} -i {D}/{f}/%05d.png -frames:v {len(r)} -c:v libx264 -crf {JOB.get('crf', 7)} -preset medium -pix_fmt yuv420p10le {OUT}/{f}_{r[0]:05d}.mkv"); res['parts'][f'{f}_{r[0]:05d}'] = len(r)
+        for p in (D / f).glob('t*.png'): run(f"cp {p} {OUT}/{f}_{p.name}")
+    t = list(times().values()); res['seconds_a_picture'] = round(sum(t) / max(1, len(t)), 2); res['ok'] = not res['failed']; stage('done')
 except Exception as e: res['error'] = f'{type(e).__name__}: {e}'[:2500]
 save(); print(json.dumps(res, indent=2))
