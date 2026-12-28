@@ -47,14 +47,15 @@ def lamp(s_, cast, cam, sc):
     if 'exposure' not in s_:
         want = .31 if not F else .30; ex = float(np.clip(1.1 * math.log2(want / max(all_, .02)), 0, 1.5 if not F else 1.0)); sc.view_settings.exposure += ex; F, all_ = look()
         while F and F[0] > .56 and ex > .05: d_ = min(.35, ex); ex -= d_; sc.view_settings.exposure -= d_; F, all_ = look()      # (a dark room is no reason to burn the face)
+        while F and F[0] > .61 and ex > -.7: ex -= .18; sc.view_settings.exposure -= .18; F, all_ = look()      # (a face in the full sun)
     goal = .32 if F and s_.get('inside') else .28 + .22 * float(np.clip((F[1] - 4) / 8, 0, 1)) if F else .3      # (a face far off is only lifted out of the dark)
     if F and F[0] < goal - .03:
         l.energy = 25.; put(p, F[2]); g = look()[0]; lift = max(.01, (g or F)[0] - F[0]); 
         for _ in range(3):
             if not g or abs(g[0] - goal) < .03: break
             l.energy = float(np.clip(l.energy * np.clip((goal - F[0]) / max(.01, g[0] - F[0]), .25, 4.), 1, 900)); put(p, F[2]); g = look()[0]
-        print(f"lamp {l.energy:.0f} W, face {F[0]:.2f} -> {g[0] if g else 0:.2f}, exposure +{ex:.2f}", flush=True)
-    else: print(f"no lamp, face {F and round(F[0], 2)}, exposure +{ex:.2f}", flush=True)
+        print(f"lamp {l.energy:.0f} W, face {F[0]:.2f} -> {g[0] if g else 0:.2f}, exposure {ex:+.2f}", flush=True)
+    else: print(f"no lamp, face {F and round(F[0], 2)}, exposure {ex:+.2f}", flush=True)
     R.resolution_x, R.resolution_y, sc.cycles.samples, R.filepath = keep; return (lambda p, fo: put(p, who[0].head)) if who[0] and l.energy else None
 def thin(s_, key):
     """how many hairs are left out, from how large the head is seen at its nearest: 1 none, 2 every other, 4"""
