@@ -50,13 +50,14 @@ def tied(p, bun=(-.098, 0., .0), size=.034, part=None, lift=.008, front=(), seed
         if part is not None: go = go * .55 + g * [0, .85, 0] - [0, 0, .10]
         return go * fr + to * (1 - fr)
     comb = lambda G: .0009 * np.sin((G[:, 1] * 520 + G[:, 2] * 260))
-    def height(G, u, q): c = .30 + .70 * sm(np.abs(q[:, 1] - part), .002, .052) if part is not None else 1.; return (.0025 + comb(G) + puff * lift * np.sin(np.clip(u * 1.15 + .12, 0, 1) * np.pi) ** .8 * sm(np.maximum(G[:, 2], q[:, 2]), ez + .025, ez + .085)) * c
+    def height(G, u, q): c = .62 + .38 * sm(np.abs(q[:, 1] - part), .002, .040) if part is not None else 1.; return (.0025 + comb(G) + puff * lift * np.sin(np.clip(u * 1.15 + .12, 0, 1) * np.pi) ** .8 * sm(np.maximum(G[:, 2], q[:, 2]), ez + .025, ez + .085)) * c
     P, R, T = locks(p, line, field, lambda G: np.linalg.norm(G - B, axis=1) * 1.35 + .02, height, n=n, tufts=700, k=26, close=.35, blend=.82, seed=seed, thick=.0028, fine=.0003, vary=0., first=.22, stop=lambda q: np.linalg.norm(q - B, axis=1) < size * .85, part=part); k = P.shape[1]
     if braid: Q, R2, T2 = plait(B + [0, 0, -size * .2], braid, rng, k, p)
     else: Q, R2, T2 = knot(B, size, rng, k)
     out, ro, to = [P, Q], [R, R2], [T, T2 + T.max() + 1]
     for g, le, wd in front:      # a lock left out in front of the ear, all of it together
-        m = 700; r0 = np.array([ex - .050, g * .068, ez + .036]); vi = np.where(p.L.skin)[0]; j = vi[cKDTree(p.f.V[vi]).query(r0)[1]]; r0 = p.f.V[j]; s = np.linspace(0, 1, k)[None, :, None]; a = rng.uniform(0, 6.283, m); rr = np.sqrt(rng.random(m)) * .0085; w = np.stack([np.cos(a), np.sin(a) * .30, np.sin(a)], 1) * rr[:, None]; path = r0 + np.concatenate([.012 * np.sin(s * 2.6) - .006 * s, g * (.010 * np.sin(np.clip(s * 1.3, 0, 1) * 1.57) + wd * np.sin(s * 5.2) * s), -le * s ** 1.05], -1); X = path + w[:, None] * (np.sin(np.clip(.25 + .75 * s, 0, 1) * np.pi) ** .6 + .10); cut = 1 - rng.random((m, 1, 1)) * .06; out.append(r0 + (X - r0) * cut); ro.append(rng.uniform(.00005, .00006, m)); to.append(np.full(m, to[-1].max() + 1))
+        for w0, sw, ln in ((.0034, .0, 1.), (.0026, .35, .84), (.0014, .8, .95)):
+            m = 170; r0 = np.array([ex - .050, g * .068, ez + .036]); vi = np.where(p.L.skin)[0]; j = vi[cKDTree(p.f.V[vi]).query(r0)[1]]; r0 = p.f.V[j]; s = np.linspace(0, 1, k)[None, :, None]; a = rng.uniform(0, 6.283, m); r0 = r0 - [.006 * sw, 0, .004 * sw]; rr = np.sqrt(rng.random(m)) * w0; w = np.stack([np.cos(a), np.sin(a) * .30, np.sin(a)], 1) * rr[:, None]; path = r0 + np.concatenate([.012 * np.sin(s * 2.6) - .006 * s, g * (.010 * np.sin(np.clip(s * 1.3, 0, 1) * 1.57) + wd * np.sin(s * (5.2 + sw)) * s + .010 * sw * s), -le * ln * s ** 1.05], -1); X = path + w[:, None] * (np.sin(np.clip(.25 + .75 * s, 0, 1) * np.pi) ** .6 + .10); cut = 1 - rng.random((m, 1, 1)) * .06; out.append(r0 + (X - r0) * cut); ro.append(rng.uniform(.00005, .00006, m)); to.append(np.full(m, to[-1].max() + 1))
     return np.concatenate(out), np.concatenate(ro), np.concatenate(to)
 def knot(B, size, rng, k):
     """a bun: three thick ropes of hair wound round"""
