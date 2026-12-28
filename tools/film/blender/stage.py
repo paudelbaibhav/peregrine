@@ -17,7 +17,7 @@ def card():
     raise SystemExit('no graphics card to draw on')
 def begin(w, h, spp, exposure=0., look='AgX - Medium High Contrast'):
     global sc; bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; R = sc.render; R.engine = 'CYCLES'; C = sc.cycles; C.device = 'CPU'; card(); C.samples = spp; C.use_adaptive_sampling = True; C.adaptive_threshold = .02; C.use_denoising = True; C.denoiser = 'OPENIMAGEDENOISE'; C.denoising_use_gpu = 'GPU' in os.environ
-    C.max_bounces = 8; C.diffuse_bounces = 4; C.glossy_bounces = 3; C.transmission_bounces = 4; C.transparent_max_bounces = 12; C.caustics_reflective = C.caustics_refractive = False; C.sample_clamp_indirect = 1.6; C.use_light_tree = True; R.use_persistent_data = True; R.resolution_x, R.resolution_y, R.resolution_percentage = w, h, 100
+    C.max_bounces = 8; C.diffuse_bounces = 4; C.glossy_bounces = 3; C.transmission_bounces = 4; C.transparent_max_bounces = 12; C.caustics_reflective = C.caustics_refractive = False; C.sample_clamp_indirect = 1.6; C.use_light_tree = True; C.debug_use_hair_bvh = False; C.debug_use_compact_bvh = True; R.use_persistent_data = True; R.resolution_x, R.resolution_y, R.resolution_percentage = w, h, 100
     R.image_settings.file_format = 'PNG'; R.image_settings.color_depth = '16'; sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = look; sc.view_settings.exposure = exposure; R.film_transparent = False; R.fps = 24; return sc
 def nodes(name):
     m = bpy.data.materials.new(name); m.use_nodes = True; T = m.node_tree; return m, T.nodes, T.links, T.nodes['Principled BSDF']

@@ -70,7 +70,7 @@ def skinof(p):
     L.new(col, b.inputs['Base Color']); return m, H, y0, z0, s
 # ---------- a person on the stage
 class Figure:
-    def __init__(s, p, t0, tag='', far=False, bare=False):
+    def __init__(s, p, t0, tag='', far=False, bare=False, thin=1):
         """t0: when in the shot their clothes are put on (the pose they mostly have); far: seen small or out of focus"""
         LIGHT[0] = far; s.p, s.far = p, far; f, sp = p.f, p.spec; s.k = p.k; s.H, marks = p.headed(); V = p.base; n = len(V); s.worn = None if bare else wardrobe.wear(p, t0, tag); eyes = f.group['eyes'] > .5; inner = eyes | p.mouth; s.parts = []; sk, H, y0, z0, sz = skinof(p); ez, ex, earx = p.L.ez, p.L.ex, p.L.earx
         # deep lines are in the shape too
@@ -100,6 +100,7 @@ class Figure:
         for kind, P, R, mt in s.H:
             if far and kind in ('hair', 'beard'): P, R = P[::7], R[::7] * 2.4
             if far and kind == 'lash': continue
+            if thin > 1 and not far and kind == 'hair': q_ = np.unique(np.r_[np.arange(0, P.shape[1], 2), P.shape[1] - 1]) if P.shape[1] > 9 else np.arange(P.shape[1]); P, R = P[::thin][:, q_], np.asarray(R)[::thin] * thin ** .5 * 1.05 if np.ndim(R) else R      # (seen from further away: fewer hairs, a little thicker)
             o = hair.strands(kind, P, R * s.k, mats[mt]); nb = None
             if kind != 'hair': d, i = tree.query(P[:, 0], k=4); w = 1 / (d + 1e-4); nb = ks[i], (w / w.sum(1, keepdims=True))[..., None]
             s.strands.append((o, P, nb, np.clip((f.J[f.id['head'], 2] + .012 - P[..., 2]) / .10, 0, 1)[..., None] if kind == 'hair' and (sp.get('hair') == 'loosehair' or (isinstance(sp.get('hair'), tuple) and (sp['hair'][0] in ('loose', 'waves') or sp['hair'][1].get('braid')))) else None))

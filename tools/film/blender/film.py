@@ -47,6 +47,13 @@ def lamp(s_, cast, cam, sc):
         print(f"lamp {l.energy:.0f} W, face {F[0]:.2f} -> {g[0] if g else 0:.2f}, exposure +{ex:.2f}", flush=True)
     else: print(f"no lamp, face {F and round(F[0], 2)}, exposure +{ex:.2f}", flush=True)
     R.resolution_x, R.resolution_y, sc.cycles.samples, R.filepath = keep; return (lambda p, fo: put(p, who[0].head)) if who[0] and l.energy else None
+def thin(s_, key):
+    """how many hairs are left out, from how large the head is seen at its nearest: 1 none, 2 every other, 4"""
+    big = 0
+    for t in np.linspace(s_['t0'], s_['t1'] - .05, 5):
+        T = ACT.track(key, t)
+        if T: p, at, mm, _, _ = view(s_, t); h = T[0]['head'][0] + np.array([0, 0, .1]); a_ = np.asarray(at, float) - p; v = h - np.asarray(p, float); z = v @ a_ / np.linalg.norm(a_); off = np.linalg.norm(v - z * a_ / np.linalg.norm(a_)) / max(z, .1); big = max(big, .24 * mm / 36 * 1920 / z) if z > .3 and off < 36 / mm * .75 else big
+    return 1 if big > 330 else 2 if big > 170 else 4
 def main():
     if sys.argv[2] == 'cams': json.dump(dumps(), open(sys.argv[3], 'w')); return
     OUT, W, H, SPP, WHEN = sys.argv[2], *map(int, sys.argv[3:6]), sys.argv[6]; os.makedirs(OUT, exist_ok=True); only = sys.argv[7].split(',') if len(sys.argv) > 7 else None
@@ -65,7 +72,7 @@ def main():
         t0 = time.time(); MAT.clear(); IM.clear(); sc = begin(W, H, SPP, s_.get('exposure', 0.), s_.get('look', 'AgX - Medium High Contrast')); L = s_.get('light', {}); 
         if s_.get('place') is not False: pl = Place(PLACES, f"{FILM}_{s_['id']}", haze=s_.get('haze', (.00022, '#b9c7d6', .8)), skip=s_.get('skip'), act=ACT); th = Things(pl, ACT); sky(L.get('az', 160), L.get('el', 28), L.get('sky', .10), sun_power=L.get('sun', 1.), size=L.get('size', .7))
         else: pl = th = None
-        cast = [Player(ACT, q['key'], q.get('who'), q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2))), q.get('do'), far=q.get('far', False)) for q in s_.get('cast', []) if q['key'] in os.environ.get('CAST', q['key']).split(',') and ACT.track(q['key'], q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2)))) is not None]; cam = camera(50, 4.); more = s_['make'](dict(sc=sc, act=ACT, cast=cast, place=pl, cam=cam, shot=s_)) if 'make' in s_ else None; print(f"shot {s_['id']}: built in {time.time() - t0:.0f} s", flush=True)
+        cast = [Player(ACT, q['key'], q.get('who'), q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2))), q.get('do'), far=q.get('far', False), thin=thin(s_, q['key'])) for q in s_.get('cast', []) if q['key'] in os.environ.get('CAST', q['key']).split(',') and ACT.track(q['key'], q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2)))) is not None]; cam = camera(50, 4.); more = s_['make'](dict(sc=sc, act=ACT, cast=cast, place=pl, cam=cam, shot=s_)) if 'make' in s_ else None; print(f"shot {s_['id']}: built in {time.time() - t0:.0f} s", flush=True)
         kl = lamp(s_, cast, cam, sc) if s_.get('key', 1) else None
         for t in T:
             t1 = time.time()
