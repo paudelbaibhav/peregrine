@@ -51,11 +51,15 @@ def main():
     if sys.argv[2] == 'cams': json.dump(dumps(), open(sys.argv[3], 'w')); return
     OUT, W, H, SPP, WHEN = sys.argv[2], *map(int, sys.argv[3:6]), sys.argv[6]; os.makedirs(OUT, exist_ok=True); only = sys.argv[7].split(',') if len(sys.argv) > 7 else None
     want = [float(x) for x in WHEN.split(',')] if ':' not in WHEN else [i / 24 for i in range(round(float(WHEN.split(':')[0]) * 24), round(float(WHEN.split(':')[1]) * 24))]; name = (lambda t: f'{OUT}/{round(t * 24):05d}.png') if ':' in WHEN else (lambda t: f'{OUT}/t{t:g}.png'); k, n = map(int, os.environ.get('SHARE', '0/1').split('/')); load = [0.] * n
-    for s_ in SHOTS:
+    claim = os.environ.get('CLAIM')      # (a folder both cards see: each takes the next shot nobody has yet, the longest first)
+    for s_ in (sorted(SHOTS, key=lambda q: q['t0'] - q['t1']) if claim else SHOTS):
         T = [t for t in want if s_['t0'] - 1e-6 <= t < s_['t1'] - 1e-6]
         if only and s_['id'] not in only or not T: continue
         c = int(np.argmin(load)); load[c] += len(T) * s_.get('heavy', 1.) + 8      # (each card takes whole shots)
-        if c != k: continue
+        if claim:
+            try: os.makedirs(f"{claim}/{FILM}_{s_['id']}")
+            except FileExistsError: continue
+        elif c != k: continue
         T = [t for t in T if ':' not in WHEN or not os.path.exists(name(t))]
         if not T: continue
         t0 = time.time(); MAT.clear(); IM.clear(); sc = begin(W, H, SPP, s_.get('exposure', 0.), s_.get('look', 'AgX - Medium High Contrast')); L = s_.get('light', {}); 

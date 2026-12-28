@@ -12,7 +12,7 @@ try:
     stage('install'); run('apt-get update -qq; apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null 2>&1; pip install -q uv'); run(f"uv venv -q --python 3.13 {T}/env && uv pip install -q --python {ENV} bpy==5.3.1 numpy scipy numba")
     env = {**os.environ, 'GNM': f'{T}/gnm_body.npz', 'DEADLINE': str(t0 + JOB.get('hours', 8) * 3600)}; B = G / 'tools/film/blender'; w, h, spp = JOB['opt'].split(); cards = max(1, len(res['gpu'])); D = T / 'pictures'; stage('pictures')
     def draw(k):      # one card: its share of the shots, film after film
-        c = ' ; '.join(f"{ENV} film.py {f} {D}/{f} {w} {h} {spp} {at} || echo FAILED {f}" for f, at in JOB['films'].items()); return subprocess.Popen(c, shell=True, cwd=B, env={**env, 'GPU': str(k), 'SHARE': f'{k}/{cards}'}, stdout=open(OUT / f'card{k}.log', 'a'), stderr=subprocess.STDOUT)
+        c = ' ; '.join(f"{ENV} film.py {f} {D}/{f} {w} {h} {spp} {at} || echo FAILED {f}" for f, at in JOB['films'].items()); return subprocess.Popen(c, shell=True, cwd=B, env={**env, 'GPU': str(k), 'SHARE': f'{k}/{cards}', 'CLAIM': str(T / 'taken')}, stdout=open(OUT / f'card{k}.log', 'a'), stderr=subprocess.STDOUT)
     times = lambda: {f'{k}:{i}': float(m[1]) for k in range(cards) if (OUT / f'card{k}.log').exists() for i, m in enumerate(re.findall(r'^([\d.]+) ([\d.]+) s$', (OUT / f'card{k}.log').read_text(), re.M))}
     P = [draw(k) for k in range(cards)]
     while any(p.poll() is None for p in P): time.sleep(30); v = list(times().values()); res['drawn'] = len(v); res['seconds_a_picture'] = round(sum(v) / max(1, len(v)), 2); save()
