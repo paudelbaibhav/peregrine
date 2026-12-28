@@ -6,17 +6,18 @@ def solve(f, regions, verts, move, hold=(), lam=.6, scale=1000):
 class Look:
     """places on the standing head"""
     def __init__(s, f): s.f = f; V = f.V; s.N = normals(V, f.F); s.eye = {q: f.J[f.id[q + '_eye']] for q in ('left', 'right')}; s.ez = s.eye['left'][2]; s.ex = s.eye['left'][0]; k = f.group['ears'] > .5; s.ear = {q: V[k & (V[:, 1] * g > 0)] for q, g in (('left', 1), ('right', -1))}; s.earx = s.ear['left'][:, 0].mean(); s.earz = s.ear['left'][:, 2].mean(); s.skin = f.skin & (f.group['head'] > .5); s.H = s.skin[f.F].all(1)
+EYE = .0187
 def rims(f, L):
     """the edges of the lids: side -> (upper points, lower points), from the nose outwards"""
     out = {}; ex = f.skin; E = f.edges; sock = f.group['eye_sockets'] > .2; rim = np.zeros(len(f.V), bool); m = ex[E[:, 0]] != ex[E[:, 1]]; rim[E[m].ravel()] = True; rim &= ex
     for q, g in (('left', 1), ('right', -1)):
-        r = f.V - L.eye[q]; i = np.where(rim & (np.linalg.norm(r, axis=1) < .024) & (r[:, 0] > 0))[0]; y = r[i, 1] * g; o = i[np.argmax(y)]; n = i[np.argmin(y)]; t = np.clip((r[i, 1] - r[n, 1]) / (r[o, 1] - r[n, 1]), 0, 1); mid = r[n, 2] * (1 - t) + r[o, 2] * t; up = i[(r[i, 2] > mid + 1e-5)]; lo = i[(r[i, 2] < mid - 1e-5)]; out[q] = (up[np.argsort(r[up, 1] * g)], lo[np.argsort(r[lo, 1] * g)], n, o)
+        r = f.V - L.eye[q]; eb = r[(f.group['eyes'] > .5) & (r[:, 1] * r[:, 1] < .03 ** 2)]; big = max(1., np.percentile(np.linalg.norm(eb, axis=1), 95) / EYE); i = np.where(rim & (np.linalg.norm(r, axis=1) < .024 * big) & (r[:, 0] > 0))[0]; y = r[i, 1] * g; o = i[np.argmax(y)]; n = i[np.argmin(y)]; t = np.clip((r[i, 1] - r[n, 1]) / (r[o, 1] - r[n, 1]), 0, 1); mid = r[n, 2] * (1 - t) + r[o, 2] * t; up = i[(r[i, 2] > mid + 1e-5)]; lo = i[(r[i, 2] < mid - 1e-5)]; out[q] = (up[np.argsort(r[up, 1] * g)], lo[np.argsort(r[lo, 1] * g)], n, o)
     return out
 def lids(f, L, close=1., lam=.12):
     """both eyes shut (close 1): each point of the upper lid's edge comes down to the lower one"""
     out = np.zeros(383); V = f.V; R = rims(f, L)
     for q in ('left', 'right'):
-        up, lo, n, o = R[q]; r = V - L.eye[q]; tz = np.interp(np.abs(V[up, 1]), np.abs(V[lo, 1]), V[lo, 2]); tx = np.interp(np.abs(V[up, 1]), np.abs(V[lo, 1]), V[lo, 0]); mv = np.stack([tx + .0006 - V[up, 0], 0 * tz, tz + .0004 - V[up, 2]], 1) * close; hold = np.where(f.skin & (np.linalg.norm(r, axis=1) > .036) & (np.linalg.norm(r, axis=1) < .05))[0][::6]; out += solve(f, [q + '_eye'], np.r_[up, lo, n, o], np.vstack([mv, np.zeros((len(lo) + 2, 3))]), hold, lam)
+        up, lo, n, o = R[q]; r = V - L.eye[q]; wide = max(1., np.linalg.norm(V[o] - V[n]) / .034); tz = np.interp(np.abs(V[up, 1]), np.abs(V[lo, 1]), V[lo, 2]); tx = np.interp(np.abs(V[up, 1]), np.abs(V[lo, 1]), V[lo, 0]); mv = np.stack([tx + .0006 - V[up, 0], 0 * tz, tz + .0004 - V[up, 2]], 1) * close; hold = np.where(f.skin & (np.linalg.norm(r, axis=1) > .036 * wide) & (np.linalg.norm(r, axis=1) < .05 * wide))[0][::6]; out += solve(f, [q + '_eye'], np.r_[up, lo, n, o], np.vstack([mv, np.zeros((len(lo) + 2, 3))]), hold, lam)
     return out
 def kaji_head(f, L, seed=5):
     """hair, brows, lashes, stubble of Kaji (after his portrait: thick black hair, untidy, short at the sides; heavy straight brows; two days' beard) -> name: (strands, thickness)"""

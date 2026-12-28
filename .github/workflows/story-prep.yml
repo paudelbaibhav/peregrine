@@ -11,7 +11,7 @@ env: { GNM: /tmp/gnm/gnm_body.npz }
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: { places: "${{ steps.p.outputs.places }}", wear: "${{ steps.p.outputs.wear }}", look: "${{ steps.p.outputs.look }}", size: "${{ steps.p.outputs.size }}" }
+    outputs: { places: "${{ steps.p.outputs.places }}", wear: "${{ steps.p.outputs.wear }}", look: "${{ steps.p.outputs.look }}", size: "${{ steps.p.outputs.size }}", faces: "${{ steps.p.outputs.faces }}", fsize: "${{ steps.p.outputs.fsize }}" }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/film/blender, sparse-checkout-cone-mode: true }
@@ -83,13 +83,33 @@ jobs:
           for f in glob.glob('/tmp/look/*.png'): Image.open(f).convert('RGB').save('/tmp/l/${{ matrix.job.film }}_'+os.path.basename(f)[:-4]+'.webp',quality=88)"; ls -la /tmp/l
       - uses: actions/upload-artifact@v4
         with: { name: "look-${{ strategy.job-index }}", path: /tmp/l, retention-days: 3 }
+  faces:
+    needs: plan
+    if: needs.plan.outputs.faces != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, max-parallel: 18, matrix: { job: "${{ fromJSON(needs.plan.outputs.faces) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/film }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null; pip install -q bpy==5.3.1 numpy scipy numba pillow
+          git fetch -q --depth=1 origin claude/gnm-model; mkdir -p /tmp/gnm /tmp/f /tmp/l /tmp/worn; git show FETCH_HEAD:gnm_body.npz > $GNM; export WORN=/tmp/worn
+          for n in ${{ matrix.job }}; do python3 tools/film/blender/portrait.py $n ${{ needs.plan.outputs.fsize }} /tmp/f | grep -i "drawn\|error"; done
+          python3 -c "
+          import glob,os; from PIL import Image
+          for f in glob.glob('/tmp/f/*.png'): Image.open(f).convert('RGB').save('/tmp/l/face_'+os.path.basename(f)[:-4]+'.webp',quality=92)"; ls -la /tmp/l
+      - uses: actions/upload-artifact@v4
+        with: { name: "look-f${{ strategy.job-index }}", path: /tmp/l, retention-days: 3 }
   show:
-    needs: [plan, look]
-    if: ${{ !cancelled() && needs.look.result != 'skipped' }}
+    needs: [plan, look, faces]
+    if: ${{ !cancelled() && (needs.look.result != 'skipped' || needs.faces.result != 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: /tmp/l, merge-multiple: true }
+        with: { path: /tmp/l, pattern: 'look-*', merge-multiple: true }
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/film/look }
       - run: |
