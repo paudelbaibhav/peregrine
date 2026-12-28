@@ -53,7 +53,7 @@ class Player:
         W['smile'] = p.spec.get('ease', .16)
         for n, q in x.get('feel', {}).items():
             if n == 'sleepy': continue
-            n = 'raise' if n == 'raised' else n; W[n] = W.get(n, 0) + float(keys(t, q))
+            n = 'open' if n == 'gape' else 'raise' if n == 'raised' else n; W[n] = W.get(n, 0) + float(keys(t, q))
         W['cheer'] = W.get('cheer', 0) + min(1.1, .85 * max(0, W.get('smile', 0) - .2) + .9 * W.get('grin', 0))
         if loud: W['raise'] = W.get('raise', 0) + .22 * loud * max(0, math.sin(t * 3.1 + 1))
         p.last = sum(p.shape[n] * v for n, v in W.items() if abs(v) > 1e-4) if any(abs(v) > 1e-4 for v in W.values()) else np.zeros_like(p.base); f.V = p.base + p.last; V = f.pose(G, f.root); f.V = p.base; p.G = G; p.own_V = V; s.H = H; s.hands = {c: base + Rz @ (f.at_joint(G, q + '_hand') * kk) for q, c in (('left', 'L'), ('right', 'R'))}; s.tips = {c: base + Rz @ ((f.at_joint(G, q + '_hand_thumb_3') + f.at_joint(G, q + '_hand_index_3')) / 2 * kk) for q, c in (('left', 'L'), ('right', 'R'))}; s.headed = (base + Rz @ (f.at_joint(G, 'head') * kk), Rz @ H); return p.world(V)
