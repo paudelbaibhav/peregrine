@@ -27,6 +27,7 @@ class Things:
         q = re.match(r'H:(.+?):hand([LR])(ear)?', k); P = q and s.who.get(q[1]); T = P and getattr(P, 'hands', None) and s.act.track(q[1], t)
         if not T: return m
         m = m.copy(); m[:3, 3] += P.hands[q[2]] - T[0]['hand' + q[2]][0]
+        if 'key' in k: r = s.act.moved(k.split('/')[0] + '/0', t); m[:3, 3] = s.act.moved(k, t)[:3, 3] + P.tips[q[2]] - r[:3, 3] - [0, 0, .015]      # (between the thumb and the finger)
         if q[3]: h, H = P.headed; h0, H0 = T[0]['head']; m = s.act.moved(k, t).copy(); m[:3, 3] = h + H @ H0.T @ (m[:3, 3] - h0); m[:3, :3] = H @ H0.T @ m[:3, :3]      # (the telephone goes with the head)
         return m
     who = {}

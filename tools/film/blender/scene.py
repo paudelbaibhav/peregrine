@@ -29,7 +29,8 @@ class Player:
         Rc_yaw = rz(ct)
         for q, c in (('left', 'L'), ('right', 'R')):
             sg = 1 if q == 'left' else -1; wr, Rw = own(B['hand' + c][0]), turn(B['hand' + c][1]); el = own(B['farm' + c][0]); sh_ = own(B['uarm' + c][0]); ns = f.at_joint(G, q + '_arm'); wr = wr + (ns - sh_) * x.get('stick', .35) * np.clip(1 - np.linalg.norm(wr - sh_) / .75, 0, 1); d = el - (wr + sh_) / 2; dirf, back = Rw @ np.array([.08, 0, -1]), Rw @ np.array([.10, sg, .0]); K = x.get('hand' + c)
-            if K: a = keys(t, [(z[0], np.r_[z[1], z[2:]] if False else np.asarray(z[1], float), z[2] if len(z) > 2 else .6) for z in K]); wr = a[:3]; d = a[3:6]; dirf, back = a[6:9], a[9:12]; (sg < 0) and [v.__setitem__(1, -v[1]) for v in (wr, d, dirf, back)] if False else None
+            if K:      # [(from when, 12 numbers: wrist, elbow, fingers, back of the hand; None: as in the performance, how long it takes)]
+                a = keys(t, [(z[0], np.asarray(z[1], float), z[2] if len(z) > 2 else .6) for z in K if z[1] is not None]); hw = float(keys(t, [(z[0], 0. if z[1] is None else 1., z[2] if len(z) > 2 else .6) for z in K])); wr, d, dirf, back = (o_ * (1 - hw) + a[3 * n_:3 * n_ + 3] * hw for n_, o_ in enumerate((wr, d, dirf, back)))
             lat, u_ = sg * wr[1], float((1 - sm(wr[2], 1.10, 1.25)) * (1 - sm(abs(wr[0]), .12, .22))) if hip[2] > .7 else 0.; wr[1] += sg * max(0., .245 - lat) * u_      # (a hanging hand stays beside the clothes, not in them)
             if x.get('touch' + c):      # a hand laid on somebody's shoulder
                 U = x['touch' + c]; T2 = s.act.track(U['who'], t)
@@ -53,7 +54,7 @@ class Player:
         for n, q in x.get('feel', {}).items(): n = 'raise' if n == 'raised' else n; W[n] = W.get(n, 0) + float(keys(t, q))
         W['cheer'] = W.get('cheer', 0) + min(1.1, .85 * max(0, W.get('smile', 0) - .2) + .9 * W.get('grin', 0))
         if loud: W['raise'] = W.get('raise', 0) + .22 * loud * max(0, math.sin(t * 3.1 + 1))
-        p.last = sum(p.shape[n] * v for n, v in W.items() if abs(v) > 1e-4) if any(abs(v) > 1e-4 for v in W.values()) else np.zeros_like(p.base); f.V = p.base + p.last; V = f.pose(G, f.root); f.V = p.base; p.G = G; p.own_V = V; s.H = H; s.hands = {c: base + Rz @ (f.at_joint(G, q + '_hand') * kk) for q, c in (('left', 'L'), ('right', 'R'))}; s.headed = (base + Rz @ (f.at_joint(G, 'head') * kk), Rz @ H); return p.world(V)
+        p.last = sum(p.shape[n] * v for n, v in W.items() if abs(v) > 1e-4) if any(abs(v) > 1e-4 for v in W.values()) else np.zeros_like(p.base); f.V = p.base + p.last; V = f.pose(G, f.root); f.V = p.base; p.G = G; p.own_V = V; s.H = H; s.hands = {c: base + Rz @ (f.at_joint(G, q + '_hand') * kk) for q, c in (('left', 'L'), ('right', 'R'))}; s.tips = {c: base + Rz @ ((f.at_joint(G, q + '_hand_thumb_3') + f.at_joint(G, q + '_hand_index_3')) / 2 * kk) for q, c in (('left', 'L'), ('right', 'R'))}; s.headed = (base + Rz @ (f.at_joint(G, 'head') * kk), Rz @ H); return p.world(V)
     CR = np.array([.261, .015, -.079])      # where the child lies, from the middle of the chest
     def holding(s, t): h = s.x['holds']; return 1. if h is True else float(sm(t, h[0] - .8, h[0]) * (1 - sm(t, h[1], h[1] + .8)))
     def cradle(s, t): return s.p.world(s.cr[0][None])[0], math.radians(s.cr[1]) + math.atan2(s.p.place[1][1, 0], s.p.place[1][0, 0])
