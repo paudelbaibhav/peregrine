@@ -12,6 +12,7 @@ def tell(files, note):      # -> the branch
 def state(s, **k): f = out / 'state.json'; f.write_text(json.dumps({'id': job['id'], 'state': s, 'at': time.strftime('%H:%M:%S UTC', time.gmtime()), **k})); print('state:', s, k, flush=True); tell([(f, STATE)], s.lower())
 was = json.loads((drive.ROOT / STATE).read_text()) if (drive.ROOT / STATE).exists() else {}
 if not job or was.get('id') == job['id'] and was.get('state') not in ('REFUSED',): print('nothing new for this lane'); sys.exit(0)
+os.environ['GITHUB_SHA'] = subprocess.check_output(['git', '-C', str(drive.ROOT), 'rev-parse', 'HEAD'], text=True).strip()      # (what the branch holds now, not when this was asked for)
 api, user, kind = drive.sign_in(); ref = f'{user}/{SLUG}'
 if job.get('mode') != 'fetch':
     mine = [k.ref.split('/')[-1] for k in (api.kernels_list(mine=True, page_size=100) or [])]; print(len(mine), 'notebooks there; ours', 'is' if SLUG in mine else 'is not', 'among them')
