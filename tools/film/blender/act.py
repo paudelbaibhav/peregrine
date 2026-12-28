@@ -5,7 +5,7 @@ def qm(q): x, y, z, w = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y
 class Act:
     """one film's performance; everything in metres from `origin` (x, y, z as in the game's world)"""
     def __init__(s, folder, film, origin=None):
-        import gzip; op = lambda n: gzip.open(n + '.gz') if os.path.exists(n + '.gz') else open(n, 'rb'); s.J = J = json.load(op(f'{folder}/{film}.act.json')); s.B = np.frombuffer(op(f'{folder}/{film}.act.bin').read(), np.float32); s.n, s.t0 = J['n'], J['from']; s.o = np.array(origin if origin is not None else J['cams'][0]['p']); s.o3 = s.o - [0, 0, J['base']]; s.P = {}
+        import gzip; op = lambda n: gzip.open(n + '.gz') if os.path.exists(n + '.gz') else open(n, 'rb'); s.J = J = json.load(op(f'{folder}/{film}.act.json')); s.B = np.frombuffer(op(f'{folder}/{film}.act.bin').read(), np.float32); s.n, s.t0 = J['n'], J['from']; s.o = np.array(origin if origin is not None else J.get('origin', J['cams'][0]['p']), float); s.o3 = s.o - [0, 0, J['base']]; s.P = {}
         for p in J['people']: s.P.setdefault(p['key'], []).append(dict(p, idx={f: i for i, f in enumerate(p['on'])}, root=s.B[p['root']:p['root'] + 16 * len(p['on'])].reshape(-1, 4, 4).transpose(0, 2, 1).astype(float), bones=s.B[p['bones']:p['bones'] + 119 * len(p['on'])].reshape(-1, 17, 7).astype(float)))
         s.said = {k: (t, w) for k, t, w in J['said']}; s.cams = J['cams']
     def frame(s, t): return min(s.n - 1, max(0, int(round((t - s.t0) * 24))))
