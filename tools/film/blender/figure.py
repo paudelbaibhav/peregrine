@@ -83,6 +83,9 @@ class Figure:
                     if not shown[v_]: continue
                     h_ = bt_.ray_cast(Vector(V_[v_] - N_[v_] * .012), Vector(N_[v_]), .16 if V_[v_, 2] < p.L.ez - .30 else .034)
                     if h_[0] is not None and de[F[h_[2]]].min() > .026: shown[v_] = False
+            for it in s.worn.items:      # and never the arm in a sleeve, however it is lifted
+                sv = it['spec'][1].get('sleeve', 1.)
+                if it['spec'][0] == 'top' and sv: B_ = s.worn.B; t_, r_ = wardrobe.sleeve_of(B_, B_.stand()); shown[B_.k[(t_ > .10) & (t_ < .86 * min(1, sv)) & (r_ < .085)]] = False
         s.shown = shown; body = ~inner[f.F].any(1) & shown[f.F].any(1); s.body = mesh(p.name + ' body', V, f.F[body], sk); wr = np.minimum.reduce([np.linalg.norm(V - f.J[f.id[q + '_hand']], axis=1) for q in ('left', 'right')]); s.nails_(marks, V, Nn); flesh.keep(s.body, V, **marks)
         sock = (f.group['mouth_sock'] > .5).astype(float); y, z = V[:, 1], V[:, 2]; fr = V[:, 0] > ex - .01; soot = np.exp(-(((y + .046) / .016) ** 2 + ((z - (p.lipz + .030)) / .012) ** 2)) * fr + .5 * np.exp(-(((y - .058) / .012) ** 2 + ((z - (ez - .025)) / .008) ** 2)); tika = np.clip(1.6 - np.hypot(y, z - (ez + .022)) / .0034, 0, 1) * fr * sp.get('tika', 0)
         for a, v in (('sock', sock), ('lip', marks.get('lip', sock * 0)), ('soot', soot), ('tika', tika), ('along', s.along), ('joint', s.joint)): q = s.body.data.attributes.new(a, 'FLOAT', 'POINT'); q.data.foreach_set('value', v.astype(np.float32))

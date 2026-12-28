@@ -1,7 +1,7 @@
 """Everybody's clothes: cut on the standing body (tailor.py), put on once in the pose of a shot (dress.run) and kept in a file; after that they go with the body point by point.
 A piece: (kind, how it is cut, what it is made of). Kinds: top, trousers, skirt, band."""
 import os, sys, json, hashlib, numpy as np; from tailor import *; import dress; from scipy.sparse import csr_matrix; from dress import plane, yoke, sm; from gnm import about, quat, unit; from scipy.spatial import cKDTree
-DOWN = 22.      # clothes are cut with the arms this far from the body (degrees): then the shoulders lie smooth when the arms hang
+DOWN = 38.      # clothes are cut with the arms this far from the body (degrees): then the shoulders lie smooth when the arms hang
 class Wearer:      # what dress.run wants of a body
     def __init__(s, p, t):
         s.p = p; f = p.f; inner = (f.group['eyes'] > .5) | p.mouth; F = f.F[~inner[f.F].any(1)]; s.k = np.unique(F); m = np.full(len(f.V), -1); m[s.k] = np.arange(len(s.k)); s.F = m[F]; p.pose(t); s.G = dict(p.G); s.root = f.root.copy(); s.V = p.own_V.copy(); s.M = f.M.copy(); J = f.J; i = f.id
@@ -75,7 +75,7 @@ def collar(P0, P, F, stand=.022, rise=.75, wide=.042, low=1.36, lapel=0., rows=1
             if e0 is not None: break
         if e0 is not None: break
     Q = Q[:, ::-1] if e0 else Q; s = np.zeros(k + rows * m, bool); s[k:] = True; V = np.vstack(V); return np.vstack([P0, V[k:]]), V, np.vstack([F, Q]), s
-VERSION = '16'      # (change it when the cut or the way they are put on changes: everybody is dressed anew)
+VERSION = '17'      # (change it when the cut or the way they are put on changes: everybody is dressed anew)
 KIND = dict(top=top, trousers=trousers, skirt=skirt, band=band)
 def sew(B, kind, kw):
     kw = dict(kw); kw.pop('collar', None); return KIND[kind](B, **kw)
@@ -132,16 +132,30 @@ class Worn:
     def add(s, P, F, C, sp, S, tree=None, ok=None, V0=None, inv=None):
         tree = tree or s.tree; ok = s.ok if ok is None else ok; V0 = s.V0 if V0 is None else V0; inv = s.inv if inv is None else inv; s.Nb0 = getattr(s, 'Nb0', None) if getattr(s, 'Nb0', None) is not None else normals(V0, s.p.f.F); Nc = normals(P, F)
         if not hasattr(s, 'limb'):      # the skin of the arms, and the skin without the lower arms and hands
-            f = s.p.f; ln = [f.id[n] for n in f.names if n.startswith(('left_hand', 'right_hand', 'left_elbow', 'right_elbow'))]; low = f.W[:, ln].sum(1); arm = low + f.W[:, [f.id['left_arm'], f.id['right_arm']]].sum(1); s.limb = [(k, cKDTree(V0[k])) for k in (ok[arm[ok] > .5], ok[low[ok] < .25])]
-        d, j = (np.zeros((len(P), 30)), np.zeros((len(P), 30), int)); sl = np.zeros(len(P), bool)
-        if sp[0] == 'top' and s.B is not None and sp[1].get('sleeve', 1.): t_, r_ = sleeve_of(s.B, C); sl = (t_ > .30) & (r_ < .11 - .02 * np.clip(t_, 0, 1)) & ~S
-        for m_, (k_, tr_) in ((sl, s.limb[0]), (~sl, s.limb[1])):
+            f = s.p.f; ln = [f.id[n] for n in f.names if n.startswith(('left_hand', 'right_hand', 'left_elbow', 'right_elbow'))]; low = f.W[:, ln].sum(1); arm = low + f.W[:, [f.id['left_arm'], f.id['right_arm']]].sum(1); s.limb = [(k, cKDTree(V0[k])) for k in (ok[arm[ok] > .5], ok[low[ok] < .25], ok[arm[ok] < .22])]
+        d, j = (np.zeros((len(P), 30)), np.zeros((len(P), 30), int)); sl = np.zeros(len(P), bool); side = sl.copy()
+        if sp[0] == 'top' and s.B is not None and sp[1].get('sleeve', 1.): t_, r_ = sleeve_of(s.B, C); sl = (t_ > .15) & (r_ < .098 - .02 * np.clip(t_, 0, 1)) & ~S; side = ~sl & ((t_ < .06) | (r_ > .100)) & (C[:, 2] < 1.36) & ~S      # (the sides hang on the ribs, not on the arm that hangs beside them)
+        for m_, (k_, tr_) in ((sl, s.limb[0]), (~sl & ~side, s.limb[1]), (side, s.limb[2])):
             if m_.any(): d[m_], q_ = tr_.query(P[m_], k=30); j[m_] = k_[q_]
         w = np.clip((s.Nb0[j] * Nc[:, None]).sum(-1) * 1.4 + .1, .004, 1) ; w = np.where(S[:, None], 1., w) / (d ** 2 + 1.2e-4); o_ = np.argpartition(-w, 14, 1)[:, :14]; w, j = np.take_along_axis(w, o_, 1), np.take_along_axis(j, o_, 1); w /= w.sum(1, keepdims=True);      # (the inside of a sleeve goes with the arm, not with the ribs beside it)
-        s.items.append(dict(sl=sl, P=P, F=F, C=C, spec=sp, sewn=S, j=j, w=w, off=np.einsum('nkij,nkj->nki', inv[j], P[:, None] - V0[j])))
+        s.items.append(dict(sl=sl, side=side, P=P, F=F, C=C, spec=sp, sewn=S, j=j, w=w, off=np.einsum('nkij,nkj->nki', inv[j], P[:, None] - V0[j])))
         E = np.unique(np.sort(np.vstack([F[:, [a, (a + 1) % F.shape[1]]] for a in range(F.shape[1])]), 1), axis=0); s.items[-1]['E'] = E; dg = np.bincount(E.ravel(), minlength=len(P)) + 1e-9; s.items[-1]['deg'] = dg[:, None]; n = len(P); s.items[-1]['A'] = csr_matrix((np.r_[1 / dg[E[:, 0]], 1 / dg[E[:, 1]]], (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), (n, n)); return s.items[-1]
     def at(s, it, soft=6):
         """where a piece is now (own space of the person), after p.pose"""
         V, M = s.p.own_V, s.p.f.M; j = it['j']; Q = np.einsum('nk,nki->ni', it['w'], np.einsum('nkij,nkj->nki', M[j], it['off']) + V[j]); D = Q - it['P']; A = it['A']
         for _ in range(soft): D = D * .4 + (A @ D) * .6
-        return it['P'] + D
+        X = it['P'] + D
+        if it['spec'][0] == 'top' and it['spec'][1].get('sleeve', 1.):      # cloth hardly stretches: where an arm pulls a web out of the side, it draws together again and lies on the skin
+            E = it['E']; L = it.setdefault('len', np.linalg.norm(it['P'][E[:, 0]] - it['P'][E[:, 1]], axis=1)); n = len(X); d = X[E[:, 1]] - X[E[:, 0]]; bad = np.linalg.norm(d, axis=1) > 1.35 * L + .001
+            if bad.sum() > 40:
+                hot = np.zeros(n); hot[E[bad].ravel()] = 1
+                for _ in range(6): hot = np.maximum(hot, A @ hot)
+                k = np.where(hot[E].min(1) > 0)[0]; e0, e1, l0 = E[k, 0], E[k, 1], L[k]; X = X.copy(); m = np.bincount(np.r_[e0, e1], minlength=n) + 1e-9
+                for q in range(60):
+                    d = X[e1] - X[e0]; l = np.linalg.norm(d, axis=1) + 1e-9; c = d * (np.clip(l - 1.12 * l0, 0, None) / l * .5)[:, None]; X = X + np.stack([np.bincount(e0, c[:, a], n) - np.bincount(e1, c[:, a], n) for a in range(3)], 1) / m[:, None] * 1.7
+                h_ = np.where(hot > 0)[0]
+                for _ in range(3): m_ = A @ X; X[h_] += (m_[h_] - X[h_]) * .35 * np.minimum(1, hot[h_])[:, None]
+                N = normals(V, s.p.f.F); ok = s.ok
+                if getattr(s, 'nowV', None) is not V: s.nowV, s.nowT = V, cKDTree(V[ok])
+                for _ in range(2): dd, j_ = s.nowT.query(X[h_]); j_ = ok[j_]; h = ((X[h_] - V[j_]) * N[j_]).sum(1); X[h_] += N[j_] * (np.clip(.0035 - h, 0, .02) * (dd < .03))[:, None]
+        return X
