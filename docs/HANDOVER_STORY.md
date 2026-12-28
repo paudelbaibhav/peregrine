@@ -137,7 +137,7 @@ It must print `draws on OPTIX <card name>` (or CUDA) and end with a line like `8
 - `no graphics card to draw on`: not an NVIDIA card, or an old driver. The code knows only OptiX and CUDA.
 - Out of memory: 8 GB may be too little for the most crowded shots (start line, tea shop). Then the drawing of that shot stops with an error, `pc.py` goes on with the next and tries it once more at the end. Two ways out: set `$env:GPU_KIND="CUDA"` (CUDA can borrow the computer's own memory better than OptiX), or leave that shot to a third Kaggle run.
 - Keep it on drive C:.
-- Seconds a picture times the number of pictures is the whole job (about 3,850 for the list below). Kaggle's two cards need 11 seconds each a picture, so under about 5.5 seconds the PC is faster than both together.
+- Seconds a picture times the number of pictures is the whole job (about 3,950 for the list below). Kaggle's two cards need 11 seconds each a picture, so under about 5.5 seconds the PC is faster than both together.
 
 ### Step 3: the shots
 
@@ -157,6 +157,7 @@ What stands in the list now, with the reason:
 | f_arrive | 0-10.7, 13.2-17 | old painting, Riya's face; at 10.2-10.7 Kriti stood in front of the camera and the picture went black |
 | f_hospital | 36.8-42.6 | the doctor's arm |
 | f_bridge | 0-14.4, 17.3-21.4 | films-two leaves it out |
+| f_bridge | 29.6-33.2 | the waistcoat was pulled up by the raised arm |
 | f_call | 8.35-11, 14.4-17.6 | films-two leaves it out |
 | f_end | 2.15-5.4, 36.6-56 | films-two leaves it out |
 | f_start | 0-6.6, 47.6-55.5 | films-two leaves it out |

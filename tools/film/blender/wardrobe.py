@@ -140,6 +140,7 @@ class Worn:
             f = s.p.f; ln = [f.id[n] for n in f.names if n.startswith(('left_hand', 'right_hand', 'left_elbow', 'right_elbow'))]; low = f.W[:, ln].sum(1); arm = low + f.W[:, [f.id['left_arm'], f.id['right_arm']]].sum(1); s.limb = [(k, cKDTree(V0[k])) for k in (ok[arm[ok] > .5], ok[low[ok] < .25], ok[arm[ok] < .22])]
         d, j = (np.zeros((len(P), 30)), np.zeros((len(P), 30), int)); sl = np.zeros(len(P), bool); side = sl.copy()
         if sp[0] == 'top' and s.B is not None and sp[1].get('sleeve', 1.): t_, r_ = sleeve_of(s.B, C); sl = (t_ > .15) & (r_ < .098 - .02 * np.clip(t_, 0, 1)) & ~S; side = ~sl & ((t_ < .06) | (r_ > .100)) & (C[:, 2] < 1.36) & ~S      # (the sides hang on the ribs, not on the arm that hangs beside them)
+        if sp[0] == 'top' and not sp[1].get('sleeve', 1.): side = (C[:, 2] < 1.40) & ~S      # (a waistcoat never goes with an arm)
         for m_, (k_, tr_) in ((sl, s.limb[0]), (~sl & ~side, s.limb[1]), (side, s.limb[2])):
             if m_.any(): d[m_], q_ = tr_.query(P[m_], k=30); j[m_] = k_[q_]
         w = np.clip((s.Nb0[j] * Nc[:, None]).sum(-1) * 1.4 + .1, .004, 1) ; w = np.where(S[:, None], 1., w) / (d ** 2 + 1.2e-4); o_ = np.argpartition(-w, 14, 1)[:, :14]; w, j = np.take_along_axis(w, o_, 1), np.take_along_axis(j, o_, 1); w /= w.sum(1, keepdims=True);      # (the inside of a sleeve goes with the arm, not with the ribs beside it)
@@ -150,7 +151,7 @@ class Worn:
         V, M = s.p.own_V, s.p.f.M; j = it['j']; Q = np.einsum('nk,nki->ni', it['w'], np.einsum('nkij,nkj->nki', M[j], it['off']) + V[j]); D = Q - it['P']; A = it['A']
         for _ in range(soft): D = D * .4 + (A @ D) * .6
         X = it['P'] + D
-        if it['spec'][0] == 'top' and it['spec'][1].get('sleeve', 1.):      # cloth hardly stretches: where an arm pulls a web out of the side, it draws together again and lies on the skin
+        if it['spec'][0] == 'top':      # cloth hardly stretches: where an arm pulls a web out of the side, it draws together again and lies on the skin
             E = it['E']; L = it.setdefault('len', np.linalg.norm(it['P'][E[:, 0]] - it['P'][E[:, 1]], axis=1)); n = len(X); d = X[E[:, 1]] - X[E[:, 0]]; bad = np.linalg.norm(d, axis=1) > 1.35 * L + .001
             if bad.sum() > 40:
                 hot = np.zeros(n); hot[E[bad].ravel()] = 1
