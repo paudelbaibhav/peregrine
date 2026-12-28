@@ -1,0 +1,53 @@
+# The story's films small and rough, twelve pictures a second, to see everything move before the graphics cards draw them (tools/film/moving.json: film -> on how many computers). Free computers. Runs only when moving.json changes.
+name: Story moving
+on:
+  push:
+    branches: ["claude/new-story-mode-scb5ic"]
+    paths: ["tools/film/moving.json"]
+permissions:
+  contents: write
+env: { GNM: /tmp/gnm/gnm_body.npz }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { jobs: "${{ steps.p.outputs.jobs }}", size: "${{ steps.p.outputs.size }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/film/moving.json, sparse-checkout-cone-mode: false }
+      - id: p
+        run: python3 -c "import json; J = json.load(open('tools/film/moving.json')); print('size=' + J['size']); print('jobs=' + json.dumps([f'{f} {k}/{n}' for f, n in J['films'].items() for k in range(n)]))" >> "$GITHUB_OUTPUT"
+  draw:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy: { fail-fast: false, max-parallel: 19, matrix: { job: "${{ fromJSON(needs.plan.outputs.jobs) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref_name }}", sparse-checkout: tools/film }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null; pip install -q bpy==5.3.1 numpy scipy numba pillow
+          git fetch -q --depth=1 origin claude/gnm-model; mkdir -p /tmp/gnm /tmp/l; git show FETCH_HEAD:gnm_body.npz > $GNM
+          set -- ${{ matrix.job }}; export SHARE=$2 STEP=2 TRIED=/tmp/tried
+          L=$(python3 -c "import json,gzip; print(json.load(gzip.open('tools/film/made/acts/$1.act.json.gz'))['length'])")
+          for i in 1 2 3 4; do python3 tools/film/blender/film.py $1 /tmp/look ${{ needs.plan.outputs.size }} "0:$L" 2>&1 | grep "shot\|lamp \|rror" ; [ ${PIPESTATUS[0]} = 0 ] && break; done
+          python3 -c "
+          import glob,os; from PIL import Image
+          for f in glob.glob('/tmp/look/*.png'): Image.open(f).convert('RGB').save('/tmp/l/$1_'+os.path.basename(f)[:-4]+'.webp',quality=85)"; ls /tmp/l | wc -l
+      - uses: actions/upload-artifact@v4
+        with: { name: "move-${{ strategy.job-index }}", path: /tmp/l, retention-days: 3 }
+  show:
+    needs: [plan, draw]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/l, pattern: 'move-*', merge-multiple: true }
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/film/look }
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null; mkdir -p /tmp/m
+          for f in $(ls /tmp/l | sed 's/_[0-9]*\.webp$//' | sort -u); do cat /dev/null > /tmp/list; for p in $(ls /tmp/l/${f}_[0-9]*.webp | sort); do echo "file '$p'" >> /tmp/list; echo "duration 0.0833333" >> /tmp/list; done; ffmpeg -v error -y -r 12 -f concat -safe 0 -i /tmp/list -r 12 -c:v libx264 -crf 24 -pix_fmt yuv420p /tmp/m/move_$f.mp4; done; ls -la /tmp/m
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in $(seq 1 20); do git fetch -q --depth=1 origin "$GITHUB_REF_NAME" && git checkout -q -f -B save FETCH_HEAD && mkdir -p tools/film/look && cp /tmp/m/* tools/film/look/ && git add -f --sparse tools/film/look && git commit -qm "Story moving: the films small [skip ci]" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((RANDOM % 10 + 3)); done; exit 1
