@@ -209,7 +209,7 @@ class Person:
         for b, wd in s.blinks: lid = max(lid, 1.12 * math.exp(-((t - b) / (wd * .42)) ** 2))
         W = {'shut': 0. if still else min(1, lid) * (1 + s.spec.get('awake', .26 if s.spec.get('female') else .14)) - s.spec.get('awake', .26 if s.spec.get('female') else .14) * (1 - min(1, abs(np.mean(e0)) / 25)), 'open': .92 * o + g('gape'), 'wide': w * .8, 'round': r * .8}
         W['smile'] = s.spec.get('ease', .16)
-        for n, k in A.get('feel', {}).items(): W[n] = W.get(n, 0) + float(keys(t, k))
+        for n, k in A.get('feel', {}).items(): n = 'raise' if n == 'raised' else n; W[n] = W.get(n, 0) + float(keys(t, k))
         if loud and not still: W['raise'] = W.get('raise', 0) + .22 * loud * max(0, math.sin(t * 3.1 + 1))
         s.last = sum(s.shape[n] * v for n, v in W.items() if abs(v) > 1e-4) if any(abs(v) > 1e-4 for v in W.values()) else np.zeros_like(s.base); f.V = s.base + s.last; V = f.pose(G, f.root); f.V = s.base; s.G = G; s.own_V = V; return s.world(V)
     def world(s, V): p, R = s.place; return (V * s.k) @ R.T + p
