@@ -68,7 +68,7 @@ Both runs started before some mistakes were mended, so these are known in advanc
   - f_call 8.35-11.0 and 14.4-17.6
   - f_end 2.15-5.4 and 36.6-56
   All were out of the game again with the new painting by 15:30 UTC, and the single pictures looked at are right (f_bridge 0, 1.5, 3.3, 7.5, 9.0; f_end 1.5, 3.5, 12, 37; f_hospital_drive 1.5, 4.5, 8, 12.6, 24.9, 28; f_start 47, 50; f_secret 35, 50). Empty that list (`{}`) BEFORE the third run, or it leaves them out again.
-- All of this together is about 175 seconds, some 4,200 pictures: roughly 6 to 7 hours on Kaggle's two cards. This is worked out from 11 seconds a picture, not measured.
+- All of this together is about 160 seconds, some 3,850 pictures: roughly 6 hours on Kaggle's two cards. This is worked out from 11 seconds a picture, not measured.
 
 Also watch the small moving versions first: `tools/film/look/move_<film>.mp4`, made by a push of `tools/film/moving.json`.
 
@@ -137,7 +137,7 @@ It must print `draws on OPTIX <card name>` (or CUDA) and end with a line like `8
 - `no graphics card to draw on`: not an NVIDIA card, or an old driver. The code knows only OptiX and CUDA.
 - Out of memory: 8 GB may be too little for the most crowded shots (start line, tea shop). Then the drawing of that shot stops with an error, `pc.py` goes on with the next and tries it once more at the end. Two ways out: set `$env:GPU_KIND="CUDA"` (CUDA can borrow the computer's own memory better than OptiX), or leave that shot to a third Kaggle run.
 - Keep it on drive C:.
-- Seconds a picture times the number of pictures is the whole job (about 4,200 for the list below). Kaggle's two cards need 11 seconds each a picture, so under about 5.5 seconds the PC is faster than both together.
+- Seconds a picture times the number of pictures is the whole job (about 3,850 for the list below). Kaggle's two cards need 11 seconds each a picture, so under about 5.5 seconds the PC is faster than both together.
 
 ### Step 3: the shots
 
