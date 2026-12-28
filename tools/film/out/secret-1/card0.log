@@ -1,0 +1,18 @@
+Error in sitecustomize; set PYTHONVERBOSE for traceback:
+ModuleNotFoundError: No module named 'wrapt'
+00:06.480  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+draws on OPTIX Tesla T4
+f_secret_05 1653 things
+shot 05: built in 161 s
+Traceback (most recent call last):
+  File "/kaggle/temp/game/tools/film/blender/film.py", line 84, in <module>
+    if __name__ == '__main__': main()
+                               ~~~~^^
+  File "/kaggle/temp/game/tools/film/blender/film.py", line 79, in main
+    kl = lamp(s_, cast, cam, sc) if s_.get('key', 1) else None
+         ~~~~^^^^^^^^^^^^^^^^^^^
+  File "/kaggle/temp/game/tools/film/blender/film.py", line 27, in lamp
+    from bpy_extras.object_utils import world_to_camera_view as seen; from PIL import Image; near = [q for q in cast if not q.fig.far]; who = [None]; tm = s_.get('at', (s_['t0'] + s_['t1']) / 2); tm = min(max(tm, s_['t0']), s_['t1'] - .05); [q.at(tm) for q in cast]; p, at, mm, fo, f = view(s_, tm); aim(cam, p, at, fo, 0); cam.data.lens = mm; cam.data.dof.aperture_fstop = f; R = sc.render; keep = (R.resolution_x, R.resolution_y, sc.cycles.samples, R.filepath); R.resolution_x, R.resolution_y, sc.cycles.samples = 240, 135, 10; bpy.context.view_layer.update()
+                                                                      ^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'PIL'
+FAILED f_secret

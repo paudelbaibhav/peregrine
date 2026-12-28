@@ -1,0 +1,59 @@
+[{"stream_name":"stderr","time":9.086045981,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":9.086096857,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":9.086101364,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":9.086103926,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":9.708433106,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":9.708468735,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":9.708472271,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":9.708475096,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":10.940475125,"data":"[0 s] fetch\n"}
+,{"stream_name":"stdout","time":66.136861879,"data":"[55 s] install\n"}
+,{"stream_name":"stderr","time":72.94782543,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stderr","time":73.15009353,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stderr","time":73.150130406,"data":"\n"}
+,{"stream_name":"stderr","time":73.150136182,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stdout","time":92.766169991,"data":"[82 s] pictures\n"}
+,{"stream_name":"stdout","time":272.780908867,"data":"[262 s] films\n"}
+,{"stream_name":"stdout","time":272.782006799,"data":"[262 s] done\n"}
+,{"stream_name":"stdout","time":272.783414902,"data":"{\n"}
+,{"stream_name":"stdout","time":272.783432278,"data":"  \"ok\": false,\n"}
+,{"stream_name":"stdout","time":272.783437611,"data":"  \"id\": \"secret-1\",\n"}
+,{"stream_name":"stdout","time":272.783442444,"data":"  \"sha\": \"729f7b8fbb8259aac38d16191e2c46cb1361ec24\",\n"}
+,{"stream_name":"stdout","time":272.783447099,"data":"  \"stage\": \"done\",\n"}
+,{"stream_name":"stdout","time":272.783451784,"data":"  \"at\": {\n"}
+,{"stream_name":"stdout","time":272.7834562,"data":"    \"fetch\": 0.0,\n"}
+,{"stream_name":"stdout","time":272.783463617,"data":"    \"install\": 55.2,\n"}
+,{"stream_name":"stdout","time":272.783467697,"data":"    \"pictures\": 81.9,\n"}
+,{"stream_name":"stdout","time":272.783472106,"data":"    \"films\": 261.9,\n"}
+,{"stream_name":"stdout","time":272.783476132,"data":"    \"done\": 261.9\n"}
+,{"stream_name":"stdout","time":272.783480547,"data":"  },\n"}
+,{"stream_name":"stdout","time":272.783484784,"data":"  \"gpu\": [\n"}
+,{"stream_name":"stdout","time":272.783489502,"data":"    \"Tesla T4, 580.178.04\",\n"}
+,{"stream_name":"stdout","time":272.783493779,"data":"    \"Tesla T4, 580.178.04\"\n"}
+,{"stream_name":"stdout","time":272.783497836,"data":"  ],\n"}
+,{"stream_name":"stdout","time":272.783501928,"data":"  \"seconds\": 261.9,\n"}
+,{"stream_name":"stdout","time":272.783506259,"data":"  \"drawn\": 0,\n"}
+,{"stream_name":"stdout","time":272.78351057,"data":"  \"seconds_a_picture\": 0.0,\n"}
+,{"stream_name":"stdout","time":272.783525816,"data":"  \"failed\": [\n"}
+,{"stream_name":"stdout","time":272.783529534,"data":"    \"Error in sitecustomize; set PYTHONVERBOSE for traceback:\",\n"}
+,{"stream_name":"stdout","time":272.783533791,"data":"    \"ModuleNotFoundError: No module named 'wrapt'\",\n"}
+,{"stream_name":"stdout","time":272.783537164,"data":"    \"00:06.480  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library\",\n"}
+,{"stream_name":"stdout","time":272.783540847,"data":"    \"ModuleNotFoundError: No module named 'PIL'\",\n"}
+,{"stream_name":"stdout","time":272.783544892,"data":"    \"FAILED f_secret\",\n"}
+,{"stream_name":"stdout","time":272.783548162,"data":"    \"Error in sitecustomize; set PYTHONVERBOSE for traceback:\",\n"}
+,{"stream_name":"stdout","time":272.783551525,"data":"    \"ModuleNotFoundError: No module named 'wrapt'\",\n"}
+,{"stream_name":"stdout","time":272.783554979,"data":"    \"00:06.480  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library\",\n"}
+,{"stream_name":"stdout","time":272.783558874,"data":"    \"ModuleNotFoundError: No module named 'PIL'\",\n"}
+,{"stream_name":"stdout","time":272.783562133,"data":"    \"FAILED f_secret\"\n"}
+,{"stream_name":"stdout","time":272.78356546,"data":"  ],\n"}
+,{"stream_name":"stdout","time":272.783568987,"data":"  \"parts\": {}\n"}
+,{"stream_name":"stdout","time":272.783572895,"data":"}\n"}
+,{"stream_name":"stderr","time":275.44362385,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":275.443658027,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":275.615970901,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":275.616003689,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":276.385714303,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":276.457007528,"data":"[NbConvertApp] Writing 8125 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":278.997120682,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":279.517368371,"data":"[NbConvertApp] Writing 305543 bytes to __results__.html\n"}
+]
