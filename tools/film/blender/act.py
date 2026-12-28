@@ -32,9 +32,14 @@ class Cams:
     def __init__(s, act): s.act = act
     def head(s, k, t): T = s.act.track(k, t) or s.act.track(k, t + .4) or s.act.track(k, t - .4); H = T[0]['head']; return H[0] + H[1] @ (np.array([.05, 0, .075]) * T[3]), H[1]
     def yaw(s, k, t): T = s.act.track(k, t) or s.act.track(k, t + .4) or s.act.track(k, t - .4); C = T[0]['chest'][1]; return math.atan2(C[1, 0], C[0, 0])
-    def face(s, k, a, b, az=25, d=1.5, mm=85, f=2.2, up=0., side=0., low=.05, push=.12, tilt=0., ref=None, drift=0., follow=.35, far=None, seed=1, wider=1.17):
+    def face(s, k, a, b, az=25, d=1.5, mm=85, f=2.2, up=0., side=0., low=.05, push=.12, tilt=0., ref=None, drift=0., follow=.35, far=None, seed=1, wider=1.17, ride=0):
         """a face: az: from how far round to their left (degrees), d: metres, side/low: where the face lies in the picture (metres), push: how much nearer at the end"""
         m = (a + b) / 2 if ref is None else ref; h0, _ = s.head(k, m); y = s.yaw(k, m) + math.radians(az)
+        def own(t): T = s.act.track(k, t) or s.act.track(k, t + .4) or s.act.track(k, t - .4); return T[1], T[2]
+        def ridden(t):      # in a moving car: the camera is fixed to the car, not to the road
+            u = ez((t - a) / (b - a)); A0, o0 = own(m); A, o = own(t); lo = lambda e: (lambda W: W[0].T @ (s.head(k, t + e)[0] - W[1]))(own(t + e)); l0 = A0.T @ (h0 - o0); l = np.mean([lo(e) for e in (-.25, 0, .25)], 0); h = o + A @ l; c = o + A @ (l0 + (l - l0) * follow); dd = d * wider * (1 - push * u)
+            D = A @ (A0.T @ np.array([math.cos(y), math.sin(y), 0])); L = np.cross([0, 0, 1], D); L /= np.linalg.norm(L); p = c + D * dd + [0, 0, up] + hand(t, seed); return p, c + L * side - [0, 0, low * .7] + hand(t, seed + 3) * .5, mm, h + D * .035, f
+        if ride: return ridden
         def cam(t):
             u = ez((t - a) / (b - a)); q = y + math.radians(drift) * (u - .5); h = np.mean([s.head(k, t + e)[0] for e in (-.25, 0, .25)], 0); c = h0 + (h - h0) * follow; dd = d * wider * (1 - push * u); D = np.array([math.cos(q), math.sin(q), 0]); L = np.array([-D[1], D[0], 0]); p = c + D * dd + [0, 0, up] + hand(t, seed); return p, c + L * side - [0, 0, low * .7] + hand(t, seed + 3) * .5, mm, h + D * .035, f
         return cam
