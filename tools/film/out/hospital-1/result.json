@@ -1,0 +1,33 @@
+{
+  "ok": false,
+  "id": "hospital-1",
+  "sha": "fd0fa1983327bebed34d9cef9983972f57eb7ca0",
+  "stage": "done",
+  "at": {
+    "fetch": 0.0,
+    "install": 47.5,
+    "pictures": 68.0,
+    "films": 158.1,
+    "done": 158.1
+  },
+  "gpu": [
+    "Tesla T4, 580.178.04",
+    "Tesla T4, 580.178.04"
+  ],
+  "seconds": 158.1,
+  "drawn": 0,
+  "seconds_a_picture": 0.0,
+  "failed": [
+    "Error in sitecustomize; set PYTHONVERBOSE for traceback:",
+    "ModuleNotFoundError: No module named 'wrapt'",
+    "00:05.601  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library",
+    "ModuleNotFoundError: No module named 'PIL'",
+    "FAILED f_hospital",
+    "Error in sitecustomize; set PYTHONVERBOSE for traceback:",
+    "ModuleNotFoundError: No module named 'wrapt'",
+    "00:05.602  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library",
+    "ModuleNotFoundError: No module named 'PIL'",
+    "FAILED f_hospital"
+  ],
+  "parts": {}
+}
