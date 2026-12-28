@@ -1,0 +1,20 @@
+# Takes the two story runs that can't draw anything out of Kaggle's line (tools/kaggle/stop.py). Runs only when tools/kaggle/stop.py changes.
+name: Story Kaggle stop
+on:
+  push:
+    branches: ["claude/new-story-mode-scb5ic"]
+    paths: ["tools/kaggle/stop.py"]
+permissions:
+  contents: read
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref_name }}" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q "kaggle==2.2.5" six
+      - env: { KAGGLE_SECRET: "${{ secrets.KAGGLE_API || secrets.KAGGLE }}" }
+        run: python tools/kaggle/stop.py
