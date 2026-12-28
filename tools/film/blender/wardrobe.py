@@ -129,6 +129,11 @@ class Worn:
             for _ in range(3): d, j = bt.query(a['P']); j = ok[j]; h = ((a['P'] - V0[j]) * Nb[j]).sum(1); mv = Nb[j] * (np.clip(.0024 - h, 0, .02) * (d < .025))[:, None]; m = a['A'] @ mv; big = np.linalg.norm(m, axis=1) > np.linalg.norm(mv, axis=1); mv[big] = m[big] * .9; a['P'] = a['P'] + mv
             a['off'] = np.einsum('nkij,nkj->nki', inv[a['j']], a['P'][:, None] - V0[a['j']])
         s.V0, s.inv, s.tree, s.ok = V0, inv, tree, ok
+        for i, a in enumerate(s.items):      # a shirt under a jacket keeps a little further in, so nothing of it comes through when they move
+            a['tuck'] = np.zeros(len(a['P']))
+            for b in s.items[i + 1:]:
+                if a['spec'][0] == 'top' and b['spec'][0] == 'top': d = cKDTree(b['C'][~b['sewn']]).query(a['C'])[0]; a['tuck'] = np.maximum(a['tuck'], (1 - sm(d, .018, .035)) * ~a['sewn'])
+            for _ in range(3): a['tuck'] = np.minimum(a['tuck'], a['A'] @ a['tuck'])
     def add(s, P, F, C, sp, S, tree=None, ok=None, V0=None, inv=None):
         tree = tree or s.tree; ok = s.ok if ok is None else ok; V0 = s.V0 if V0 is None else V0; inv = s.inv if inv is None else inv; s.Nb0 = getattr(s, 'Nb0', None) if getattr(s, 'Nb0', None) is not None else normals(V0, s.p.f.F); Nc = normals(P, F)
         if not hasattr(s, 'limb'):      # the skin of the arms, and the skin without the lower arms and hands
@@ -158,4 +163,5 @@ class Worn:
                 N = normals(V, s.p.f.F); ok = s.ok
                 if getattr(s, 'nowV', None) is not V: s.nowV, s.nowT = V, cKDTree(V[ok])
                 for _ in range(2): dd, j_ = s.nowT.query(X[h_]); j_ = ok[j_]; h = ((X[h_] - V[j_]) * N[j_]).sum(1); X[h_] += N[j_] * (np.clip(.0035 - h, 0, .02) * (dd < .03))[:, None]
+        if it.get('tuck') is not None and it['tuck'].any(): X = X - normals(X, it['F']) * (.0045 * it['tuck'])[:, None]
         return X

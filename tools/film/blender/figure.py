@@ -85,7 +85,9 @@ class Figure:
                     if h_[0] is not None and de[F[h_[2]]].min() > .026: shown[v_] = False
             for it in s.worn.items:      # and never the arm in a sleeve, however it is lifted
                 sv = it['spec'][1].get('sleeve', 1.)
-                if it['spec'][0] == 'top' and sv: B_ = s.worn.B; t_, r_ = wardrobe.sleeve_of(B_, B_.stand()); shown[B_.k[(t_ > .10) & (t_ < .86 * min(1, sv)) & (r_ < .085)]] = False
+                if it['spec'][0] == 'top':
+                    B_ = s.worn.B; t_, r_ = wardrobe.sleeve_of(B_, B_.stand()); shown[B_.k[(t_ > .10) & (t_ < .86 * min(1, sv)) & (r_ < .085) & (sv > 0)]] = False
+                    if not it['spec'][1].get('open_'): z_ = B_.stand()[:, 2]; up_ = min(1.28, it['spec'][1].get('slit') or 9, (it['spec'][1].get('vee') or (9,))[0]) - .02; shown[B_.k[(z_ > it['spec'][1].get('hem', .82) + .05) & (z_ < up_) & (r_ > .075) & (np.abs(B_.stand()[:, 1]) < .24)]] = False
         s.shown = shown; body = ~inner[f.F].any(1) & shown[f.F].any(1); s.body = mesh(p.name + ' body', V, f.F[body], sk); wr = np.minimum.reduce([np.linalg.norm(V - f.J[f.id[q + '_hand']], axis=1) for q in ('left', 'right')]); s.nails_(marks, V, Nn); flesh.keep(s.body, V, **marks)
         sock = (f.group['mouth_sock'] > .5).astype(float); y, z = V[:, 1], V[:, 2]; fr = V[:, 0] > ex - .01; soot = np.exp(-(((y + .046) / .016) ** 2 + ((z - (p.lipz + .030)) / .012) ** 2)) * fr + .5 * np.exp(-(((y - .058) / .012) ** 2 + ((z - (ez - .025)) / .008) ** 2)); tika = np.clip(1.6 - np.hypot(y, z - (ez + .022)) / .0034, 0, 1) * fr * sp.get('tika', 0)
         for a, v in (('sock', sock), ('lip', marks.get('lip', sock * 0)), ('soot', soot), ('tika', tika), ('along', s.along), ('joint', s.joint)): q = s.body.data.attributes.new(a, 'FLOAT', 'POINT'); q.data.foreach_set('value', v.astype(np.float32))
@@ -104,11 +106,11 @@ class Figure:
         s.cloth = []
         W_ = s.worn.items if s.worn else []
         for i_, it in enumerate(W_):      # (what lies well under another garment is not drawn either)
-            hid = np.zeros(len(it['P']), bool)
+            hid = np.zeros(len(it['P']), bool); hidc = hid.copy()
             for o_ in W_[i_ + 1:]:
                 if o_['spec'][0] == 'band': continue
-                P, F = o_['P'], o_['F'][~o_['sewn'][o_['F']].any(1)]; R = np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]); u, c = np.unique(np.sort(R, 1), axis=0, return_counts=True); de = cKDTree(P[np.unique(u[c == 1])]).query(P)[0]; P2 = np.where(o_['sewn'][:, None], 9., P); d, q = cKDTree(P2).query(it['P']); N_ = normals(P, F); g_ = P2[q] - it['P']; h_ = (g_ * N_[q]).sum(1); hid |= (d < .02) & (de[q] > .045) & (np.linalg.norm(g_ - N_[q] * h_[:, None], axis=1) < .008)
-            hid &= ~it['sl']      # (a sleeve comes out from under it)
+                P, F = o_['P'], o_['F'][~o_['sewn'][o_['F']].any(1)]; R = np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]); u, c = np.unique(np.sort(R, 1), axis=0, return_counts=True); de = cKDTree(P[np.unique(u[c == 1])]).query(P)[0]; P2 = np.where(o_['sewn'][:, None], 9., P); d, q = cKDTree(P2).query(it['P']); N_ = normals(P, F); g_ = P2[q] - it['P']; h_ = (g_ * N_[q]).sum(1); dc_, qc_ = cKDTree(np.where(o_['sewn'][:, None], 9., o_['C'])).query(it['C']); hidc = hidc | ((dc_ < .022) & (de[qc_] > .024) & ~it['sewn']) if o_['spec'][0] == 'top' and it['spec'][0] == 'top' else hidc; hid |= (d < .02) & (de[q] > .045) & (np.linalg.norm(g_ - N_[q] * h_[:, None], axis=1) < .008)
+            hid &= ~it['sl']; hid |= hidc      # (a sleeve comes out from under it)
             s.piece(it, hide=hid)
         s.rigid = []; s.things()
     def piece(s, it, thick=None, hide=None):
