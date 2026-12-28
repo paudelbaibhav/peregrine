@@ -81,7 +81,7 @@ class Figure:
                 P, F = it['P'], it['F']; F = F[~it['sewn'][F].any(1)]; R = np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]); u, c = np.unique(np.sort(R, 1), axis=0, return_counts=True); e = np.unique(u[c == 1]); de = cKDTree(P[e]).query(P)[0]; N_ = normals(s.worn.V0, f.F); V_ = s.worn.V0; from mathutils.bvhtree import BVHTree; bt_ = BVHTree.FromPolygons(P.tolist(), F.tolist()); lay = np.where(f.skin & (V_[:, 2] < p.L.ez - .10) & (V_[:, 2] > P[:, 2].min() - .02))[0]
                 for v_ in lay:      # straight out from the skin: cloth there, and not near its edge
                     if not shown[v_]: continue
-                    h_ = bt_.ray_cast(Vector(V_[v_] - N_[v_] * .012), Vector(N_[v_]), .16)
+                    h_ = bt_.ray_cast(Vector(V_[v_] - N_[v_] * .012), Vector(N_[v_]), .16 if V_[v_, 2] < p.L.ez - .30 else .034)
                     if h_[0] is not None and de[F[h_[2]]].min() > .026: shown[v_] = False
         s.shown = shown; body = ~inner[f.F].any(1) & shown[f.F].any(1); s.body = mesh(p.name + ' body', V, f.F[body], sk); wr = np.minimum.reduce([np.linalg.norm(V - f.J[f.id[q + '_hand']], axis=1) for q in ('left', 'right')]); s.nails_(marks, V, Nn); flesh.keep(s.body, V, **marks)
         sock = (f.group['mouth_sock'] > .5).astype(float); y, z = V[:, 1], V[:, 2]; fr = V[:, 0] > ex - .01; soot = np.exp(-(((y + .046) / .016) ** 2 + ((z - (p.lipz + .030)) / .012) ** 2)) * fr + .5 * np.exp(-(((y - .058) / .012) ** 2 + ((z - (ez - .025)) / .008) ** 2)); tika = np.clip(1.6 - np.hypot(y, z - (ez + .022)) / .0034, 0, 1) * fr * sp.get('tika', 0)
