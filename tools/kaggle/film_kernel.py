@@ -34,7 +34,14 @@ try:
     for turn in (1, 2):      # (a second turn draws what a card stumbled over; pictures that are there stay)
         P = [draw(k) for k in range(cards if turn == 1 else 1)]      # (the second time alone, with all the memory)
         while any(p.poll() is None for p in P):
-            time.sleep(30); v = list(times().values()); res['drawn'] = len(v); res['seconds_a_picture'] = round(sum(v) / max(1, len(v)), 2); save()
+            for _ in range(15):      # (when the memory runs out the whole run would be lost: then the larger of the two gives way, and its shot is drawn later, alone)
+                time.sleep(2); M = {}
+                for q in pathlib.Path('/proc').glob('[0-9]*'):
+                    try: c = (q / 'cmdline').read_bytes(); M[int(q.name)] = int(re.search(r'VmRSS:\s+(\d+)', (q / 'status').read_text())[1]) / 1e6 if b'film.py' in c and b'python' in c.split(b'\0')[0] else 0
+                    except Exception: pass
+                res['most memory'] = round(max(res.get('most memory', 0), sum(M.values())), 1); free = int(re.search(r'MemAvailable:\s+(\d+)', open('/proc/meminfo').read())[1]) / 1e6
+                if M and (free < 1.8 or sum(M.values()) > 27) and max(M.values()) > 3: big = max(M, key=M.get); print('memory: gives way', big, round(M[big], 1), 'GB', flush=True); os.kill(big, 9); res['gave way'] = res.get('gave way', 0) + 1; time.sleep(4)
+            v = list(times().values()); res['drawn'] = len(v); res['seconds_a_picture'] = round(sum(v) / max(1, len(v)), 2); save()
             for f in JOB['films']:
                 if f not in away and all((T / f'left_{f}_{k}').exists() for k in range(cards)) and not any(f'FAILED {f}' in (OUT / f'card{k}.log').read_text().split('\n') for k in range(cards)): try_away(f)
         if turn == 2 or time.time() > float(env['DEADLINE']) or not any('FAILED' in (OUT / f'card{k}.log').read_text() for k in range(cards)): break

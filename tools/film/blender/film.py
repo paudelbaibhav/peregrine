@@ -63,7 +63,7 @@ def thin(s_, key):
     for t in np.linspace(s_['t0'], s_['t1'] - .05, 5):
         T = ACT.track(key, t)
         if T: p, at, mm, _, _ = view(s_, t); h = T[0]['head'][0] + np.array([0, 0, .1]); a_ = np.asarray(at, float) - p; v = h - np.asarray(p, float); z = v @ a_ / np.linalg.norm(a_); off = np.linalg.norm(v - z * a_ / np.linalg.norm(a_)) / max(z, .1); big = max(big, .24 * mm / 36 * 1920 / z) if z > .3 and off < 36 / mm * .75 else big
-    return 1 if big > 330 else 2 if big > 170 else 4
+    return (1 if big > 330 else 2 if big > 170 else 4) * int(os.environ.get('HAIR', 1))      # (HAIR=4: a rough look on a computer with little memory)
 def main():
     if sys.argv[2] == 'cams': json.dump(dumps(), open(sys.argv[3], 'w')); return
     OUT, W, H, SPP, WHEN = sys.argv[2], *map(int, sys.argv[3:6]), sys.argv[6]; os.makedirs(OUT, exist_ok=True); only = sys.argv[7].split(',') if len(sys.argv) > 7 else None

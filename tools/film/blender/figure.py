@@ -7,7 +7,7 @@ def once(k, make):
 LIGHT = [False]      # (far figures: no finer mesh)
 def sub(o, n=1):
     if LIGHT[0]: return o
-    u = o.modifiers.new('u', 'SUBSURF'); u.levels = u.render_levels = n; return o
+    u = o.modifiers.new('u', 'SUBSURF'); u.levels = u.render_levels = n; u.use_limit_surface = not any(m.type == 'SOLIDIFY' for m in o.modifiers); return o      # (clothes: the exact surface would take a gigabyte a garment)
 def M(N, L, op, a, b=0., c=None):
     x = N.new('ShaderNodeMath'); x.operation = op; [L.new(v, x.inputs[i]) if hasattr(v, 'links') else setattr(x.inputs[i], 'default_value', v) for i, v in enumerate((a, b) if c is None else (a, b, c))]; return x.outputs[0]
 def mixc(N, L, f, a, b, mode='MIX'):

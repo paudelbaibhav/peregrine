@@ -29,7 +29,7 @@ jobs:
       - run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null; pip install -q bpy==5.3.1 numpy scipy numba pillow
           git fetch -q --depth=1 origin claude/gnm-model; mkdir -p /tmp/gnm /tmp/l; git show FETCH_HEAD:gnm_body.npz > $GNM
-          set -- ${{ matrix.job }}; export SHARE=$2 STEP=2 TRIED=/tmp/tried
+          set -- ${{ matrix.job }}; export SHARE=$2 STEP=2 HAIR=4 TRIED=/tmp/tried
           L=$(python3 -c "import json,gzip; print(json.load(gzip.open('tools/film/made/acts/$1.act.json.gz'))['length'])")
           for i in 1 2 3 4; do python3 tools/film/blender/film.py $1 /tmp/look ${{ needs.plan.outputs.size }} "0:$L" 2>&1 | grep "shot\|lamp \|rror" ; [ ${PIPESTATUS[0]} = 0 ] && break; done
           python3 -c "
