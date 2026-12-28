@@ -58,6 +58,7 @@ def collar(piece, stand=.022, wide=.042, low=1.36, lapel=0., rows=12, point=.75)
             if e0 is not None: break
         if e0 is not None: break
     Q = Q[:, ::-1] if e0 else Q; s = np.zeros(k + rows * m, bool); s[k:] = True; return (np.vstack(V), np.vstack([F, Q]), np.r_[e, np.zeros(rows * m, bool)]), s
+VERSION = '3'      # (change it when the cut or the way they are put on changes: everybody is dressed anew)
 KIND = dict(top=top, trousers=trousers, skirt=skirt, band=band)
 def sew(B, kind, kw):
     kw = dict(kw); col = kw.pop('collar', None); kw.update({'hem': kw.get('hem', .82) + .035} if kind == 'top' else {}); kw.update({'vee': (kw['vee'][0] + .035, kw['vee'][1])} if kw.get('vee') else {}); w = KIND[kind](B, **kw); s = np.zeros(len(w[0]), bool)
@@ -65,7 +66,7 @@ def sew(B, kind, kw):
     return w, s
 def wear(p, t, tag=''):
     """the clothes of a person as they lie at time t of the shot -> [(points, squares, cut, spec, sewn on)], from the store if they were worn like this before"""
-    spec = p.spec.get('clothes', []); store = os.environ.get('WORN', os.path.dirname(os.path.abspath(__file__)) + '/../made/worn'); os.makedirs(store, exist_ok=True); src = open(__file__).read(); B = Wearer(p, t); key = hashlib.md5((json.dumps([[a, b] for a, b, *_ in spec], sort_keys=True) + p.name + src.split('KIND =')[0]).encode() + (np.round(B.V[::97], 2) if not tag else np.round(p.base[::97], 3)).tobytes() + tag.encode()).hexdigest()[:12]; key = f'{p.name}_{tag}_{key}'; fn = f'{store}/{key}.npz'
+    spec = p.spec.get('clothes', []); store = os.environ.get('WORN', os.path.dirname(os.path.abspath(__file__)) + '/../made/worn'); os.makedirs(store, exist_ok=True); B = Wearer(p, t); key = hashlib.md5((json.dumps([[a, b] for a, b, *_ in spec], sort_keys=True) + p.name + VERSION).encode() + (np.round(B.V[::97], 2) if not tag else np.round(p.base[::97], 3)).tobytes() + tag.encode()).hexdigest()[:12]; key = f'{p.name}_{tag}_{key}'; fn = f'{store}/{key}.npz'
     if not os.path.exists(fn):
         under, out = [], {'V': B.V.astype(np.float32), 'M': B.M.astype(np.float32)}
         for i, (kind, kw, *_) in enumerate(spec):

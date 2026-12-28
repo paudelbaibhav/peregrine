@@ -36,7 +36,7 @@ def main():
         t0 = time.time(); MAT.clear(); IM.clear(); sc = begin(W, H, SPP, s_.get('exposure', 0.), s_.get('look', 'AgX - Medium High Contrast')); L = s_.get('light', {}); 
         if s_.get('place') is not False: pl = Place(PLACES, f"{FILM}_{s_['id']}", haze=s_.get('haze', (.00022, '#b9c7d6', .8)), skip=s_.get('skip'), act=ACT); th = Things(pl, ACT); sky(L.get('az', 160), L.get('el', 28), L.get('sky', .10), sun_power=L.get('sun', 1.), size=L.get('size', .7))
         else: pl = th = None
-        cast = [Player(ACT, q['key'], q.get('who'), q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2))), q.get('do'), far=q.get('far', False)) for q in s_.get('cast', [])]; cam = camera(50, 4.); more = s_['make'](dict(sc=sc, act=ACT, cast=cast, place=pl, cam=cam, shot=s_)) if 'make' in s_ else None; print(f"shot {s_['id']}: built in {time.time() - t0:.0f} s", flush=True)
+        cast = [Player(ACT, q['key'], q.get('who'), q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2))), q.get('do'), far=q.get('far', False)) for q in s_.get('cast', []) if q['key'] in os.environ.get('CAST', q['key']).split(',')]; cam = camera(50, 4.); more = s_['make'](dict(sc=sc, act=ACT, cast=cast, place=pl, cam=cam, shot=s_)) if 'make' in s_ else None; print(f"shot {s_['id']}: built in {time.time() - t0:.0f} s", flush=True)
         for t in T:
             t1 = time.time(); [q.at(t) for q in cast]; th and th.at(t); more and more(t); p, at, mm, fo, f = view(s_, t); aim(cam, p, at, fo, s_.get('roll', 0)); cam.data.lens = mm; cam.data.dof.aperture_fstop = f; sc.render.filepath = name(t); bpy.ops.render.render(write_still=True); print(f'{t:.3f} {time.time() - t1:.1f} s', flush=True)
 if __name__ == '__main__': main()

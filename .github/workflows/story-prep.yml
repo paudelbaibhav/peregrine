@@ -6,7 +6,7 @@ on:
     paths: ["tools/film/prep.json"]
 permissions:
   contents: write
-concurrency: { group: story-prep, cancel-in-progress: true }
+
 env: { GNM: /tmp/gnm/gnm_body.npz }
 jobs:
   plan:

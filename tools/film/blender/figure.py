@@ -4,7 +4,10 @@ MAT = {}
 def once(k, make):
     if k not in MAT: MAT[k] = make()
     return MAT[k]
-def sub(o, n=1): u = o.modifiers.new('u', 'SUBSURF'); u.levels = u.render_levels = n; return o
+LIGHT = [False]      # (far figures: no finer mesh)
+def sub(o, n=1):
+    if LIGHT[0]: return o
+    u = o.modifiers.new('u', 'SUBSURF'); u.levels = u.render_levels = n; return o
 def M(N, L, op, a, b=0., c=None):
     x = N.new('ShaderNodeMath'); x.operation = op; [L.new(v, x.inputs[i]) if hasattr(v, 'links') else setattr(x.inputs[i], 'default_value', v) for i, v in enumerate((a, b) if c is None else (a, b, c))]; return x.outputs[0]
 def mixc(N, L, f, a, b, mode='MIX'):
@@ -61,6 +64,7 @@ def skinof(p):
     b1 = N.new('ShaderNodeBump'); b1.invert = True; b1.inputs['Strength'].default_value = 1.; b1.inputs['Distance'].default_value = .0016; L.new(ln, b1.inputs['Height']); w = q('POWER', q('ABSOLUTE', q('SINE', q('ADD', q('MULTIPLY', fac(N, 'along'), math.pi / .0021), q('MULTIPLY', noise(N, L, rest, 190), 5.)))), .5); b2 = N.new('ShaderNodeBump'); b2.inputs['Strength'].default_value = .8; b2.inputs['Distance'].default_value = .0007; L.new(q('MULTIPLY', w, fac(N, 'joint')), b2.inputs['Height']); L.new(b1.outputs[0], b2.inputs['Normal']); L.new(b2.outputs[0], old.inputs['Normal'])
     src = b.inputs['Base Color'].links[0].from_socket; c = lin(sp['skin']); col = mixc(N, L, q('MULTIPLY', ln, .30), src, tuple(v * .45 for v in c[:3]) + (1,)); col = mixc(N, L, q('MULTIPLY', fac(N, 'sock'), 1.), col, lin('#4a1512'))
     if sp.get('female'): col = mixc(N, L, q('MULTIPLY', fac(N, 'lip'), .62), col, lin(sp.get('lipcol', '#9a4a42')))
+    if sp.get('shoes', '#2b2622'): st = q('LESS_THAN', se.outputs[2], .108); col = mixc(N, L, st, col, lin(sp.get('shoes', '#2b2622'))); col = mixc(N, L, q('MULTIPLY', st, q('LESS_THAN', se.outputs[2], .022)), col, lin('#d6d0c4'))
     if sp.get('soot'): col = mixc(N, L, q('MULTIPLY', fac(N, 'soot'), q('ADD', .35, q('MULTIPLY', noise(N, L, rest, 90, 7, .7), .9))), col, (.012, .011, .010, 1))
     if sp.get('tika'): col = mixc(N, L, fac(N, 'tika'), col, lin('#a8141a'))
     L.new(col, b.inputs['Base Color']); return m, H, y0, z0, s
@@ -68,9 +72,9 @@ def skinof(p):
 class Figure:
     def __init__(s, p, t0, tag='', far=False, bare=False):
         """t0: when in the shot their clothes are put on (the pose they mostly have); far: seen small or out of focus"""
-        s.p, s.far = p, far; f, sp = p.f, p.spec; s.k = p.k; s.H, marks = p.headed(); V = p.base; n = len(V); s.worn = None if bare else wardrobe.wear(p, t0, tag); eyes = f.group['eyes'] > .5; inner = eyes | p.mouth; s.parts = []; sk, H, y0, z0, sz = skinof(p); ez, ex, earx = p.L.ez, p.L.ex, p.L.earx
+        LIGHT[0] = far; s.p, s.far = p, far; f, sp = p.f, p.spec; s.k = p.k; s.H, marks = p.headed(); V = p.base; n = len(V); s.worn = None if bare else wardrobe.wear(p, t0, tag); eyes = f.group['eyes'] > .5; inner = eyes | p.mouth; s.parts = []; sk, H, y0, z0, sz = skinof(p); ez, ex, earx = p.L.ez, p.L.ex, p.L.earx
         # deep lines are in the shape too
-        Nn = normals(V, f.F); i = np.clip(((V[:, 1] - y0) / sz * H.shape[0]).astype(int), 0, H.shape[0] - 1); j = np.clip(((V[:, 2] - z0) / sz * H.shape[1]).astype(int), 0, H.shape[1] - 1); hs = gaussian_filter(H, 5)[i, j] * (V[:, 0] > earx + .03) * f.skin * (V[:, 2] > z0) * (V[:, 2] < z0 + sz); s.dent = -Nn * (hs * .0011)[:, None]; s.Nrest = Nn
+        Nn = normals(V, f.F); i = np.clip(((V[:, 1] - y0) / sz * H.shape[0]).astype(int), 0, H.shape[0] - 1); j = np.clip(((V[:, 2] - z0) / sz * H.shape[1]).astype(int), 0, H.shape[1] - 1); hs = gaussian_filter(H, 5)[i, j] * (V[:, 0] > earx + .03) * f.skin * (V[:, 2] > z0) * (V[:, 2] < z0 + sz); s.dent = -Nn * (hs * .0011)[:, None]; s.Nrest = Nn; s.dent += Nn * (.0075 * (V[:, 2] < .112) * (np.abs(V[:, 1]) < .4))[:, None]
         shown = np.ones(n, bool); 
         if s.worn:      # what lies well under cloth is not drawn
             for it in s.worn.items:
@@ -85,7 +89,8 @@ class Figure:
         for a, mt in (('teeth', ('#d8cdb8', '#cbbd9f', .22, .001)), ('gums', ('#8c3a38', '#7a2e2e', .3, .002)), ('tongue', ('#9a4a48', '#87403f', .38, .003))): g = f.group[a] > .5; o = mesh(a, V, f.F[g[f.F].all(1)], once(a, lambda: wetm(a, *mt))); flesh.keep(o, V); sub(o); s.moving.append(o)
         mats = dict(dark=once('dark', lambda: hair.paint('dark', .96, .25, .30)), white=once('white', lambda: hair.paint('white', .06, .3, .34)), lash=once('lash', lambda: plain('lash', '#0b0807', .6, 0, .03))); s.strands = []; tree = cKDTree(V[f.skin]); ks = np.where(f.skin)[0]
         for kind, P, R, mt in s.H:
-            if far and kind == 'hair': P, R = P[::3], R[::3] * 1.6
+            if far and kind in ('hair', 'beard'): P, R = P[::7], R[::7] * 2.4
+            if far and kind == 'lash': continue
             o = hair.strands(kind, P, R * s.k, mats[mt]); nb = None
             if kind != 'hair': d, i = tree.query(P[:, 0], k=4); w = 1 / (d + 1e-4); nb = ks[i], (w / w.sum(1, keepdims=True))[..., None]
             s.strands.append((o, P, nb, np.clip((f.J[f.id['head'], 2] + .012 - P[..., 2]) / .10, 0, 1)[..., None] if kind == 'hair' and sp.get('hair') == 'loosehair' else None))

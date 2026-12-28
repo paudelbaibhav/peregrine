@@ -1,5 +1,7 @@
 """Hair, strand by strand: grown out of the head, combed away from the crown, gathered in tufts, with loose ones among them. Also stubble and the fine down on skin."""
-import numpy as np, bpy; from scipy.spatial import cKDTree; import stage; from stage import lin
+import numpy as np; from scipy.spatial import cKDTree
+try: import bpy, stage; from stage import lin
+except ImportError: pass      # (dressing people needs no Blender)
 def strands(name, P, R0, m, tip=.25):
     """P: strands x points x 3; R0: how thick at the root"""
     n, k = P.shape[:2]; h = bpy.data.hair_curves.new(name); h.add_curves([k] * n); h.position_data.foreach_set('vector', P.astype(np.float32).ravel()); q = np.linspace(0, 1, k); r = (np.asarray(R0).reshape(-1, 1) * (1 - (1 - tip) * q ** 2.5)).astype(np.float32); a = h.attributes.get('radius') or h.attributes.new('radius', 'FLOAT', 'POINT'); a.data.foreach_set('value', r.ravel()); h.materials.append(m); o = bpy.data.objects.new(name, h); stage.sc.collection.objects.link(o); return o

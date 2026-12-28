@@ -4,8 +4,15 @@ from mathutils import Matrix, Vector
 class Place:
     def __init__(s, folder, name, cam=None, haze=(.0009, '#b9c7d6'), sky=None, coat=1., skip=None, act=None):
         import re; J = json.load(open(f'{folder}/{name}.json')); D = np.load(f'{folder}/{name}.npz'); s.J, s.f, s.name = J, folder, name; s.cams = {c['id']: c for c in J['cams']}; s.haze = haze; s.groups = []; s.car = []; s.objs = []; s.moving = []; cam = cam or J['cams'][0]['id']; s.imgs = [bpy.data.images.load(f'{folder}/{name}_{cam}_{n}.webp') for n in ('colour', 'way', 'gloss')]; s.imgs[1].colorspace_settings.name = s.imgs[2].colorspace_settings.name = 'Non-Color'; s.nc, s.nax = [], []; s.group, s.group2 = s.seen_group(), s.seen_group(True); s.from_(s.cams[cam]); M = {}; mesh_ = {}
+        low = {}
+        for L in J['list']:      # the game shows far trees as flat pictures: here they get the simplest real shape of their kind
+            n = L['name'] or ''
+            if n.startswith('tree-') and n.endswith('-low'): low.setdefault(n.split('-')[1], {})[n.split('-')[2]] = L
+        for L in list(J['list']):
+            n = (L['name'] or '').split('-')
+            if n[0] == 'tree' and n[-1] in ('card', 'far') and n[1] in low: J['list'] += [dict(q, k=L['k'], ids=None, name='tree-' + n[1] + '-away') for q in low[n[1]].values()]
         for L in J['list']:
-            if skip and re.search(skip, L['name'] or '') or re.search(r'-far$', L['name'] or ''): continue
+            if skip and re.search(skip, L['name'] or '') or re.search(r'^tree-(?!rock).*-(far|card)$', L['name'] or ''): continue
             k, of = L['k'], L['of']; E = s.shape(of); ms = np.array(L['mm'])[E['m']]; ids = L.get('ids'); mov = act is not None and ids is not None and any(i in act.J['moves'] for i in ids); key = of if not mov else of + '#' + k
             if key not in mesh_:
                 P, T = E['P'], E['T'].astype(np.int32); me = bpy.data.meshes.new(L['name'] or 'thing'); me.vertices.add(len(P)); me.vertices.foreach_set('co', P.ravel()); me.loops.add(T.size); me.loops.foreach_set('vertex_index', T.ravel()); me.polygons.add(len(T)); me.polygons.foreach_set('loop_start', np.arange(0, T.size, 3, dtype=np.int32)); u, inv = np.unique(ms, return_inverse=True)
@@ -22,7 +29,7 @@ class Place:
             for ii, A in enumerate(D['M' + k]):
                 me_ = mesh_[key]
                 if mov and ii: me_ = me_.copy(); A2 = A.astype(float); P_ = E['P']; me_.attributes['seat'].data.foreach_set('vector', (P_ @ A2[:3, :3].T + A2[:3, 3]).astype(np.float32).ravel())
-                o = bpy.data.objects.new(L['name'] or 'thing', me_); o.matrix_world = Matrix(A.tolist()); stage.sc.collection.objects.link(o); s.objs.append(o); mov and s.moving.append((o, ids[ii])); L['car'] and s.car.append((o, o.matrix_world.copy()))
+                o = bpy.data.objects.new(L['name'] or 'thing', me_); o.matrix_world = Matrix(A.tolist()); stage.sc.collection.objects.link(o); s.objs.append(o); (re.match(r'tree-.*-shadow$', L['name'] or '')) and setattr(o, 'visible_camera', False); mov and s.moving.append((o, ids[ii])); L['car'] and s.car.append((o, o.matrix_world.copy()))
         print(name, len(s.objs), 'things', flush=True)
     KEEP = {}
     def shape(s, h):
