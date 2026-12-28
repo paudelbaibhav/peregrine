@@ -1,0 +1,22 @@
+# Shows the small moving films from the stretches that are there already, without waiting for the last. Runs only when this file changes.
+name: Story moving now
+on:
+  push:
+    branches: ["claude/new-story-mode-scb5ic"]
+    paths: [".github/workflows/story-moving-now.yml"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/l, pattern: 'move-*', merge-multiple: true, run-id: 52318734648, github-token: "${{ github.token }}" }
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/film/look }
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null; mkdir -p /tmp/m
+          for f in $(ls /tmp/l | sed 's/_[0-9]*\.webp$//' | sort -u); do cat /dev/null > /tmp/list; for p in $(ls /tmp/l/${f}_[0-9]*.webp | sort); do echo "file '$p'" >> /tmp/list; echo "duration 0.0833333" >> /tmp/list; done; ffmpeg -v error -y -r 12 -f concat -safe 0 -i /tmp/list -r 12 -c:v libx264 -crf 24 -pix_fmt yuv420p /tmp/m/move_$f.mp4; done; ls -la /tmp/m
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in $(seq 1 20); do git fetch -q --depth=1 origin "$GITHUB_REF_NAME" && git checkout -q -f -B save FETCH_HEAD && mkdir -p tools/film/look && cp /tmp/m/* tools/film/look/ && git add -f --sparse tools/film/look && git commit -qm "Story moving: the films small [skip ci]" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((RANDOM % 10 + 3)); done; exit 1
