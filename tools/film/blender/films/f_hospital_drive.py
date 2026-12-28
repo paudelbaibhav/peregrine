@@ -2,7 +2,7 @@
 A, B, D = dict(az=70, el=26, sky=.095), dict(az=30, el=24, sky=.095), dict(az=60, el=26, sky=.09)
 def shots(act, C):
     said = {k: v[0] for k, v in act.said.items()}; W = [f'w{i}' for i in range(10)]; k_ = lambda *n: {q: said[q] for q in ['f_hospital_drive_' + str(i) for i in n]}
-    K = lambda **k: dict(key='kaji', do=dict(gripL='wheel', gripR='wheel', **k)); M = lambda **k: dict(key='maya', do=dict(gripL='hold', gripR='hold', **k)); T = dict(wide=1.5, far=420)
+    K = lambda **k: dict(key='kaji', do=dict(ahead=.03, gripL='wheel', gripR='wheel', **k)); M = lambda **k: dict(key='maya', do=dict(ahead=.05, gripL='hold', gripR='hold', **k)); T = dict(wide=1.5, far=420)
     return [
         dict(t0=0, light=A, cam=C.old(0, 5.4, f=5.6), cast=[K(lines=k_(1)), dict(key='maya')] + [dict(key=w, far=True) for w in W], at=3.4, wide=1.7, around=70),
         dict(T, t0=5.4, light=B, cam=C.old(5.4, 11.0, f=4.), at=8.2, inside=1, cast=[K(lines=k_(2), look=[(5.4, None), (7.0, 'maya'), (8.1, None), (8.9, 'maya'), (9.9, None)], feel=dict(sad=[(5.4, .5)], frown=[(5.4, .4)])), M(look=[(5.4, None), (6.6, 'kaji'), (9.0, None)], feel=dict(sad=[(5.4, .6)], squint=[(5.4, .3), (8.6, .8, .5), (10.6, .3, .5)], gape=[(5.4, .1)]))]),
