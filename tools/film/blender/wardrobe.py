@@ -134,11 +134,11 @@ class Worn:
         if not hasattr(s, 'limb'):      # the skin of the arms, and the skin without the lower arms and hands
             f = s.p.f; ln = [f.id[n] for n in f.names if n.startswith(('left_hand', 'right_hand', 'left_elbow', 'right_elbow'))]; low = f.W[:, ln].sum(1); arm = low + f.W[:, [f.id['left_arm'], f.id['right_arm']]].sum(1); s.limb = [(k, cKDTree(V0[k])) for k in (ok[arm[ok] > .5], ok[low[ok] < .25])]
         d, j = (np.zeros((len(P), 30)), np.zeros((len(P), 30), int)); sl = np.zeros(len(P), bool)
-        if sp[0] == 'top' and s.B is not None: t_, r_ = sleeve_of(s.B, C); sl = (t_ > .30) & (r_ < .11 - .02 * np.clip(t_, 0, 1)) & ~S
+        if sp[0] == 'top' and s.B is not None and sp[1].get('sleeve', 1.): t_, r_ = sleeve_of(s.B, C); sl = (t_ > .30) & (r_ < .11 - .02 * np.clip(t_, 0, 1)) & ~S
         for m_, (k_, tr_) in ((sl, s.limb[0]), (~sl, s.limb[1])):
             if m_.any(): d[m_], q_ = tr_.query(P[m_], k=30); j[m_] = k_[q_]
         w = np.clip((s.Nb0[j] * Nc[:, None]).sum(-1) * 1.4 + .1, .004, 1) ; w = np.where(S[:, None], 1., w) / (d ** 2 + 1.2e-4); o_ = np.argpartition(-w, 14, 1)[:, :14]; w, j = np.take_along_axis(w, o_, 1), np.take_along_axis(j, o_, 1); w /= w.sum(1, keepdims=True);      # (the inside of a sleeve goes with the arm, not with the ribs beside it)
-        s.items.append(dict(P=P, F=F, C=C, spec=sp, sewn=S, j=j, w=w, off=np.einsum('nkij,nkj->nki', inv[j], P[:, None] - V0[j])))
+        s.items.append(dict(sl=sl, P=P, F=F, C=C, spec=sp, sewn=S, j=j, w=w, off=np.einsum('nkij,nkj->nki', inv[j], P[:, None] - V0[j])))
         E = np.unique(np.sort(np.vstack([F[:, [a, (a + 1) % F.shape[1]]] for a in range(F.shape[1])]), 1), axis=0); s.items[-1]['E'] = E; dg = np.bincount(E.ravel(), minlength=len(P)) + 1e-9; s.items[-1]['deg'] = dg[:, None]; n = len(P); s.items[-1]['A'] = csr_matrix((np.r_[1 / dg[E[:, 0]], 1 / dg[E[:, 1]]], (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), (n, n)); return s.items[-1]
     def at(s, it, soft=6):
         """where a piece is now (own space of the person), after p.pose"""

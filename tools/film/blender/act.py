@@ -32,11 +32,11 @@ class Cams:
     def __init__(s, act): s.act = act
     def head(s, k, t): T = s.act.track(k, t) or s.act.track(k, t + .4) or s.act.track(k, t - .4); H = T[0]['head']; return H[0] + H[1] @ (np.array([.05, 0, .075]) * T[3]), H[1]
     def yaw(s, k, t): T = s.act.track(k, t) or s.act.track(k, t + .4) or s.act.track(k, t - .4); C = T[0]['chest'][1]; return math.atan2(C[1, 0], C[0, 0])
-    def face(s, k, a, b, az=25, d=1.5, mm=85, f=2.2, up=0., side=0., low=.05, push=.12, tilt=0., ref=None, drift=0., follow=.35, far=None, seed=1):
+    def face(s, k, a, b, az=25, d=1.5, mm=85, f=2.2, up=0., side=0., low=.05, push=.12, tilt=0., ref=None, drift=0., follow=.35, far=None, seed=1, wider=1.17):
         """a face: az: from how far round to their left (degrees), d: metres, side/low: where the face lies in the picture (metres), push: how much nearer at the end"""
         m = (a + b) / 2 if ref is None else ref; h0, _ = s.head(k, m); y = s.yaw(k, m) + math.radians(az)
         def cam(t):
-            u = ez((t - a) / (b - a)); q = y + math.radians(drift) * (u - .5); h = np.mean([s.head(k, t + e)[0] for e in (-.25, 0, .25)], 0); c = h0 + (h - h0) * follow; dd = d * (1 - push * u); D = np.array([math.cos(q), math.sin(q), 0]); L = np.array([-D[1], D[0], 0]); p = c + D * dd + [0, 0, up] + hand(t, seed); return p, c + L * side - [0, 0, low] + hand(t, seed + 3) * .5, mm, h + D * .035, f
+            u = ez((t - a) / (b - a)); q = y + math.radians(drift) * (u - .5); h = np.mean([s.head(k, t + e)[0] for e in (-.25, 0, .25)], 0); c = h0 + (h - h0) * follow; dd = d * wider * (1 - push * u); D = np.array([math.cos(q), math.sin(q), 0]); L = np.array([-D[1], D[0], 0]); p = c + D * dd + [0, 0, up] + hand(t, seed); return p, c + L * side - [0, 0, low * .7] + hand(t, seed + 3) * .5, mm, h + D * .035, f
         return cam
     def old(s, a, b, mm=None, f=8., focus=None, k=1.):      # the camera that the scene already had
         def cam(t): p, at, fov, fo = s.act.cam(min(b - .001, max(a, t))); fo = at if fo is None else fo; fo = focus(t) if callable(focus) else fo if focus is None else np.array(focus, float); return p, at, mm or mm_of(fov) * k, fo, f

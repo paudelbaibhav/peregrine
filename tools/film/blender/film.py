@@ -22,6 +22,31 @@ class Things:
             if m is None: o.hide_render = True; continue
             o.hide_render = False
             if m is not True: o.matrix_world = Matrix(m.tolist())
+def lamp(s_, cast, cam, sc):
+    """the soft lamp a film crew puts beside the camera: as strong as the nearest face needs (measured in a small picture), and the exposure of the whole picture"""
+    from bpy_extras.object_utils import world_to_camera_view as seen; from PIL import Image; near = [q for q in cast if not q.fig.far]; who = [None]; tm = s_.get('at', (s_['t0'] + s_['t1']) / 2); tm = min(max(tm, s_['t0']), s_['t1'] - .05); [q.at(tm) for q in cast]; p, at, mm, fo, f = view(s_, tm); aim(cam, p, at, fo, 0); cam.data.lens = mm; cam.data.dof.aperture_fstop = f; R = sc.render; keep = (R.resolution_x, R.resolution_y, sc.cycles.samples, R.filepath); R.resolution_x, R.resolution_y, sc.cycles.samples = 240, 135, 10; bpy.context.view_layer.update()
+    l = bpy.data.lights.new('lamp', 'AREA'); l.shape = 'DISK'; l.size = 1.3; l.energy = 0; l.color = (1, .87, .74); o = bpy.data.objects.new('lamp', l); sc.collection.objects.link(o); o.visible_camera = False; o.visible_glossy = True; side = s_.get('lampside', 1)
+    def put(p, fo):
+        p, h = np.array(p, float), np.array(fo, float); D = p - h; D[2] = 0; m_ = np.linalg.norm(D) + 1e-6; D = D / m_; k_ = min(1., m_ / 1.4); S = np.array([-D[1], D[0], 0]) * side; l.size = 1.3 * k_; c = h + (D * 1.25 + S * 1.05 + [0, 0, .85]) * k_; o.matrix_world = Matrix.Translation(Vector(c)) @ (Vector(h) - Vector(c)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
+    def look():
+        R.filepath = f'/tmp/lamp{os.getpid()}.png'; bpy.ops.render.render(write_still=True); a = np.asarray(Image.open(R.filepath).convert('L'), float) / 255; F = None
+        for q in near[:3]:
+            if q.head is None: continue
+            v = seen(sc, cam, Vector(q.head)); r = .075 * q.p.k * mm / 36 * 240 / max(.2, v.z)
+            if r < 7 or not (-.05 < v.x < 1.05 and -.1 < v.y < 1.1): continue
+            x, y = v.x * 240, (1 - v.y) * 135; c = a[max(0, int(y - r)):max(1, int(y + r)), max(0, int(x - r * .7)):max(1, int(x + r * .7))]; m = float(np.percentile(c, 60)) if c.size > 12 else None
+            if m is not None and (F is None or r > F[1]): F = (m, r, q.head); who[0] = q
+        return F, float(a.mean())
+    put(p, fo); F, all_ = look(); ex = 0
+    if 'exposure' not in s_: want = .30 if not F else .27; ex = float(np.clip(1.1 * math.log2(want / max(all_, .02)), 0, 1.5 if not F else 1.0)); sc.view_settings.exposure += ex; F, all_ = look()
+    if F and F[0] < .47:
+        l.energy = 25.; put(p, F[2]); g = look()[0]; lift = max(.01, (g or F)[0] - F[0]); 
+        for _ in range(3):
+            if not g or abs(g[0] - .50) < .03: break
+            l.energy = float(np.clip(l.energy * np.clip((.50 - F[0]) / max(.01, g[0] - F[0]), .25, 4.), 1, 900)); g = look()[0]
+        print(f"lamp {l.energy:.0f} W, face {F[0]:.2f} -> {g[0] if g else 0:.2f}, exposure +{ex:.2f}", flush=True)
+    else: print(f"no lamp, face {F and round(F[0], 2)}, exposure +{ex:.2f}", flush=True)
+    R.resolution_x, R.resolution_y, sc.cycles.samples, R.filepath = keep; return (lambda p, fo: put(p, who[0].head)) if who[0] and l.energy else None
 def main():
     if sys.argv[2] == 'cams': json.dump(dumps(), open(sys.argv[3], 'w')); return
     OUT, W, H, SPP, WHEN = sys.argv[2], *map(int, sys.argv[3:6]), sys.argv[6]; os.makedirs(OUT, exist_ok=True); only = sys.argv[7].split(',') if len(sys.argv) > 7 else None
@@ -37,8 +62,9 @@ def main():
         if s_.get('place') is not False: pl = Place(PLACES, f"{FILM}_{s_['id']}", haze=s_.get('haze', (.00022, '#b9c7d6', .8)), skip=s_.get('skip'), act=ACT); th = Things(pl, ACT); sky(L.get('az', 160), L.get('el', 28), L.get('sky', .10), sun_power=L.get('sun', 1.), size=L.get('size', .7))
         else: pl = th = None
         cast = [Player(ACT, q['key'], q.get('who'), q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2))), q.get('do'), far=q.get('far', False)) for q in s_.get('cast', []) if q['key'] in os.environ.get('CAST', q['key']).split(',') and ACT.track(q['key'], q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2)))) is not None]; cam = camera(50, 4.); more = s_['make'](dict(sc=sc, act=ACT, cast=cast, place=pl, cam=cam, shot=s_)) if 'make' in s_ else None; print(f"shot {s_['id']}: built in {time.time() - t0:.0f} s", flush=True)
+        kl = lamp(s_, cast, cam, sc) if s_.get('key', 1) else None
         for t in T:
             t1 = time.time()
             if t1 > float(os.environ.get('DEADLINE', 9e18)): print('out of time at', t, flush=True); return
-            [q.at(t) for q in cast]; th and th.at(t); more and more(t); p, at, mm, fo, f = view(s_, t); aim(cam, p, at, fo, s_.get('roll', 0)); cam.data.lens = mm; cam.data.dof.aperture_fstop = f; sc.render.filepath = name(t); bpy.ops.render.render(write_still=True); print(f'{t:.3f} {time.time() - t1:.1f} s', flush=True)
+            [q.at(t) for q in cast]; th and th.at(t); more and more(t); p, at, mm, fo, f = view(s_, t); aim(cam, p, at, fo, s_.get('roll', 0)); cam.data.lens = mm; cam.data.dof.aperture_fstop = f; kl and kl(p, fo); sc.render.filepath = name(t); bpy.ops.render.render(write_still=True); print(f'{t:.3f} {time.time() - t1:.1f} s', flush=True)
 if __name__ == '__main__': main()

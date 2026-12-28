@@ -42,7 +42,8 @@ class Player:
         for b, wd in p.blinks: lid = max(lid, 1.12 * math.exp(-((t - b) / (wd * .42)) ** 2))
         aw = p.spec.get('awake', .26 if p.spec.get('female') else .14); W = {'shut': min(1, lid) * (1 + aw) - aw * (1 - min(1, abs(np.mean(e0)) / 25)), 'open': .92 * op + g('gape'), 'wide': w * .8, 'round': r * .8}
         W['smile'] = p.spec.get('ease', .16)
-        for n, q in x.get('feel', {}).items(): W[n] = W.get(n, 0) + float(keys(t, q))
+        for n, q in x.get('feel', {}).items(): n = 'raise' if n == 'raised' else n; W[n] = W.get(n, 0) + float(keys(t, q))
+        W['cheer'] = W.get('cheer', 0) + min(1.1, .85 * max(0, W.get('smile', 0) - .2) + .9 * W.get('grin', 0))
         if loud: W['raise'] = W.get('raise', 0) + .22 * loud * max(0, math.sin(t * 3.1 + 1))
         p.last = sum(p.shape[n] * v for n, v in W.items() if abs(v) > 1e-4) if any(abs(v) > 1e-4 for v in W.values()) else np.zeros_like(p.base); f.V = p.base + p.last; V = f.pose(G, f.root); f.V = p.base; p.G = G; p.own_V = V; s.H = H; return p.world(V)
     CR = np.array([.261, .015, -.079])      # where the child lies, from the middle of the chest
@@ -52,7 +53,8 @@ class Player:
         K = [(a[0], s.where(a[1], t), a[2] if len(a) > 2 else .3) for a in lk if a[1] is not None]; return own(keys(t + .06, K)) if K else None
     def where(s, q, t):
         if isinstance(q, str): T = s.act.track(q, t) or s.act.track(q, t + .5) or s.act.track(q, t - .5); return T[0]['head'][0] + np.array([0, 0, .06]) if T else np.array([0, 0, 1.5])
-        return np.asarray(q(t) if callable(q) else q, float)
+        if callable(q): return np.asarray(q(t), float)
+        p, R = s.p.place; return p + R @ np.asarray(q, float) * s.p.k      # (metres before them, to their left, up from their feet)
     def at(s, t):
         on = s.act.track(s.key, t) is not None; s.show(on)
         if on: s.fig.at(t); s.head = s.fig.head

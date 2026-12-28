@@ -105,6 +105,7 @@ class Figure:
             for o_ in W_[i_ + 1:]:
                 if o_['spec'][0] == 'band': continue
                 P, F = o_['P'], o_['F'][~o_['sewn'][o_['F']].any(1)]; R = np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]); u, c = np.unique(np.sort(R, 1), axis=0, return_counts=True); de = cKDTree(P[np.unique(u[c == 1])]).query(P)[0]; P2 = np.where(o_['sewn'][:, None], 9., P); d, q = cKDTree(P2).query(it['P']); N_ = normals(P, F); g_ = P2[q] - it['P']; h_ = (g_ * N_[q]).sum(1); hid |= (d < .02) & (de[q] > .045) & (np.linalg.norm(g_ - N_[q] * h_[:, None], axis=1) < .008)
+            hid &= ~it['sl']      # (a sleeve comes out from under it)
             s.piece(it, hide=hid)
         s.rigid = []; s.things()
     def piece(s, it, thick=None, hide=None):

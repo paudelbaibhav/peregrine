@@ -41,6 +41,14 @@ class Person:
         lab = connected(f.group['teeth'] > .5, f.F)      # teeth touch each other
         for i in np.unique(lab[lab >= 0]): k = lab == i; c = q[k].mean(0); r = np.array([-c[1], c[0] - L.ex + .045, 0]); r = r / np.linalg.norm(r); d = (q[k] - c) @ r; q[k] += np.outer(d * .13, r)
         s.jawmove[lo | inner] = [-.004, 0, -.0125]; S['open'][s.mouth] = s.jawmove[s.mouth]; S['grin'][s.mouth] = s.jawmove[s.mouth] * .85; up_ = s.mouth & ~(lo | inner); zt_ = q[up_ & (f.group['teeth'] > .5), 2]; S['grin'][up_] = [.0014, 0, -.0008]; S['grin'][up_, 2] -= np.clip(zt_.max() - q[up_, 2], 0, .02) * .30; S['grin'][up_, 1] += q[up_, 1] * .17      # (the upper row shows, wide; the lower one stays behind the lip)
+        ut_ = up_ & (f.group['teeth'] > .5); zb_ = q[ut_, 2].min(); q[ut_, 2] += np.clip(q[ut_, 2] - zb_ - .002, 0, 1) * .45      # (long enough that no dark line shows over them)
+        # a smile is the same on both sides and goes up into the cheeks and the lower lids
+        sk = np.where(f.skin & (f.group['head'] > .5))[0]; qo = q + S['open']; mi = sk[cKDTree(qo[sk]).query(qo[sk] * [1, -1, 1])[1]]; os.environ.get('SAY') and print('mirror off by mm', np.round(np.percentile(np.linalg.norm(qo[mi] - qo[sk] * [1, -1, 1], axis=1), [50, 90, 99]) * 1000, 2))
+        for n in ('smile', 'grin', 'open', 'wide', 'round', 'down'): d = S[n].copy(); d[sk] = (S[n][sk] + S[n][mi] * [1, -1, 1]) / 2; S[n] = d if n != 'open' else S[n]
+        ay, u, fr = np.abs(q[:, 1]), L.ez - q[:, 2], sm(q[:, 0], L.ex - .030, L.ex - .005) * f.skin; ck_ = np.exp(-((ay - .038) / .017) ** 2 - ((u - .036) / .016) ** 2) * fr; ch = np.zeros_like(q); ch[:, 2] += .0042 * ck_; ch[:, 0] += .0024 * ck_; ch[:, 1] += np.sign(q[:, 1]) * .0010 * ck_
+        import cast; Rm = cast.rims(f, L)
+        for q_, g in (('left', 1), ('right', -1)): lo_ = Rm[q_][1]; w_ = q[lo_, 1]; mid = (q[Rm[q_][2], 1] + q[Rm[q_][3], 1]) / 2; hf = abs(q[Rm[q_][2], 1] - q[Rm[q_][3], 1]) / 2; d, j = cKDTree(q[lo_]).query(q); bow = np.clip(1 - ((q[lo_][j, 1] - mid) / hf) ** 2, 0, 1) ** .6; k = np.exp(-(d / .0065) ** 2) * bow * f.skin * (q[:, 1] * g > 0); ch[:, 2] += .0019 * k; ch[:, 0] += .0004 * k
+        S['cheer'] = ch
         s.base = q; s.lipz = mz
         s.F = f.F; s.dress_()
     def build(s):
@@ -213,6 +221,7 @@ class Person:
         W = {'shut': 0. if still else min(1, lid) * (1 + s.spec.get('awake', .26 if s.spec.get('female') else .14)) - s.spec.get('awake', .26 if s.spec.get('female') else .14) * (1 - min(1, abs(np.mean(e0)) / 25)), 'open': .92 * o + g('gape'), 'wide': w * .8, 'round': r * .8}
         W['smile'] = s.spec.get('ease', .16)
         for n, k in A.get('feel', {}).items(): n = 'raise' if n == 'raised' else n; W[n] = W.get(n, 0) + float(keys(t, k))
+        W['cheer'] = W.get('cheer', 0) + min(1.1, .85 * max(0, W.get('smile', 0) - .2) + .9 * W.get('grin', 0))
         if loud and not still: W['raise'] = W.get('raise', 0) + .22 * loud * max(0, math.sin(t * 3.1 + 1))
         s.last = sum(s.shape[n] * v for n, v in W.items() if abs(v) > 1e-4) if any(abs(v) > 1e-4 for v in W.values()) else np.zeros_like(s.base); f.V = s.base + s.last; V = f.pose(G, f.root); f.V = s.base; s.G = G; s.own_V = V; return s.world(V)
     def world(s, V): p, R = s.place; return (V * s.k) @ R.T + p
