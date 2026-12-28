@@ -55,6 +55,7 @@ def draw(t, name):
     sc.render.filepath = name; t0 = time.time(); bpy.ops.render.render(write_still=True); print(f'{t:.3f} {time.time() - t0:.1f} s', flush=True)
 if ':' in sys.argv[5]:
     a, b = map(float, sys.argv[5].split(':'))
-    for i in range(round(a * 24), round(b * 24)): f = f'{OUT}/{i:05d}.png'; os.path.exists(f) or draw(i / 24, f)
+    k, n = map(int, os.environ.get('SHARE', '0/1').split('/'))      # (two cards: each takes every second picture)
+    for i in list(range(round(a * 24), round(b * 24)))[k::n]: f = f'{OUT}/{i:05d}.png'; os.path.exists(f) or draw(i / 24, f)
 else:
     for t in sys.argv[5].split(','): draw(float(t), f'{OUT}/t{t}.png')

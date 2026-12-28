@@ -3,8 +3,20 @@ Axes: metres, x towards the camera side, y to the left, z up."""
 import math, os; import numpy as np, bpy; from mathutils import Matrix, Vector
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')); sc = None
 def lin(h): return tuple(((int(h[i:i + 2], 16) / 255) ** 2.2) for i in (1, 3, 5)) + (1,)
+def card():
+    """GPU=0 or 1 (the environment): draw on that graphics card, with OptiX where it is there and CUDA where it isn't"""
+    k = os.environ.get('GPU')
+    if k is None: return
+    P = bpy.context.preferences.addons['cycles'].preferences if 'cycles' in bpy.context.preferences.addons else (bpy.ops.preferences.addon_enable(module='cycles'), bpy.context.preferences.addons['cycles'].preferences)[1]
+    for kind in os.environ.get('GPU_KIND', 'OPTIX,CUDA').split(','):
+        try: P.compute_device_type = kind; P.refresh_devices(); D = [d for d in P.devices if d.type == kind]
+        except Exception as e: print(kind, 'not here:', e); continue
+        if not D: print(kind, 'finds no card'); continue
+        for i, d in enumerate(P.devices): d.use = False
+        D[int(k) % len(D)].use = True; sc.cycles.device = 'GPU'; print('draws on', kind, D[int(k) % len(D)].name, flush=True); return
+    raise SystemExit('no graphics card to draw on')
 def begin(w, h, spp, exposure=0., look='AgX - Medium High Contrast'):
-    global sc; bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; R = sc.render; R.engine = 'CYCLES'; C = sc.cycles; C.device = 'CPU'; C.samples = spp; C.use_adaptive_sampling = True; C.adaptive_threshold = .02; C.use_denoising = True; C.denoiser = 'OPENIMAGEDENOISE'
+    global sc; bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; R = sc.render; R.engine = 'CYCLES'; C = sc.cycles; C.device = 'CPU'; card(); C.samples = spp; C.use_adaptive_sampling = True; C.adaptive_threshold = .02; C.use_denoising = True; C.denoiser = 'OPENIMAGEDENOISE'; C.denoising_use_gpu = 'GPU' in os.environ
     C.max_bounces = 8; C.diffuse_bounces = 4; C.glossy_bounces = 3; C.transmission_bounces = 4; C.transparent_max_bounces = 12; C.caustics_reflective = C.caustics_refractive = False; C.sample_clamp_indirect = 8; C.use_light_tree = True; R.use_persistent_data = True; R.resolution_x, R.resolution_y, R.resolution_percentage = w, h, 100
     R.image_settings.file_format = 'PNG'; R.image_settings.color_depth = '16'; sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = look; sc.view_settings.exposure = exposure; R.film_transparent = False; R.fps = 24; return sc
 def nodes(name):
