@@ -159,9 +159,9 @@ What stands in the list now, with the reason:
 | f_bridge | 0-14.4, 17.3-21.4 | films-two leaves it out |
 | f_bridge | 29.6-33.2 | the waistcoat was pulled up by the raised arm |
 | f_call | 8.35-11, 14.4-17.6 | films-two leaves it out |
-| f_end | 2.15-5.4, 36.6-56 | films-two leaves it out |
+| f_end | 2.15-5.4, 36.6-56 | films-two leaves it out. 44.6-56 needs new places (the banner's red lay on the bridge tower): draw it after the "Story prep: places…" commit of about 16:50 UTC |
 | f_start | 0-6.6, 47.6-55.5 | films-two leaves it out |
-| f_start | 22.4-25.2, 30.9-41.4 | people jumped in the last pictures of two shots; the telephone. **These need new acting and places: only draw them after the commit "Story prep: places…" that follows the push of this file** |
+| f_start | 22.4-25.2, 30.9-41.4 | people jumped in the last pictures of two shots; the telephone. new acting and places are on the branch since 16:20 UTC: pull first |
 | f_secret | 34.4-39.8 | the second kettle |
 
 `again.json` on the branch is always the newer list. Still to be added after looking at the Kaggle files: more of f_secret (dark holes in the necks of people who sit, and the kettle in the other tea shop shots; very likely the whole film, 0-53) and the bench in f_hospital. `later.json` plays no part on the PC.
