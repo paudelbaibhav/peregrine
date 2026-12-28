@@ -1,1 +1,1 @@
-{ "dump": { "f_bridge": ["02"] }, "wear": [], "look": { "f_bridge": [9.0, 7.5] }, "each": 3, "size": "800 450 10" }
+{ "dump": { "f_bridge": ["00","01","03","04","05","06","07","08","09"], "f_call": "all", "f_end": "all", "f_hospital_drive": "all", "f_start": "all", "f_gift": "all", "f_arrive": "all", "f_secret": "all" }, "at once": 1, "wear": [], "look": {}, "size": "800 450 10" }
