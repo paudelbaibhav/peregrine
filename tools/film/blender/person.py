@@ -67,9 +67,9 @@ class Person:
         ez = f.J[f.id['left_eye'], 2]; hx = f.J[f.id['head'], 0]; V = f.V; ring = f.skin & (np.abs(V[:, 2] - ez + .165) < .006) & (np.abs(V[:, 1]) < .09); w_ = np.abs(V[ring, 1]).max(); k_ = min(1.05, sp.get('neckw', .051 if fem else .060) / w_); cx = V[ring, 0].mean(); z = V[:, 2]; on = sm(z, 1.375, 1.445) * (1 - sm(z, ez - .115, ez - .070)) * (1 - sm(V[:, 0], hx + .010, hx + .048) * sm(z, ez - .155, ez - .130)) * (np.abs(V[:, 1]) < .10); V[:, 1] *= 1 + (k_ - 1) * on; V[:, 0] = V[:, 0] + (V[:, 0] - cx) * (k_ - 1) * .7 * on * (1 - sm(z, ez - .155, ez - .10))
         kid = sp.get('child', 0.)      # a child: a big head on a small body, a small nose and chin, round cheeks
         if kid:
-            jh = f.J[f.id['head']].copy(); k = lambda z: 1 + .34 * kid * sm(z, jh[2] - .06, jh[2] + .015)
+            jh = f.J[f.id['head']].copy(); k = lambda z: 1 + .27 * kid * sm(z, jh[2] - .06, jh[2] + .015)
             for A in (f.V, f.J): kk = k(A[:, 2])[:, None]; A[:] = jh + (A - jh) * kk
-            ez = f.J[f.id['left_eye'], 2]; V = f.V; z = V[:, 2]; fr = sm(V[:, 0], jh[0] + .02, jh[0] + .06); u = ez - z; low = sm(u, .02, .13); V[:, 2] += .020 * kid * low * sm(z, jh[2] - .07, jh[2] - .03); nzz = np.exp(-(V[:, 1] / .024) ** 4) * sm(u, .012, .035) * (1 - sm(u, .058, .072)) * fr; V[:, 0] -= .0055 * kid * nzz; ck = np.exp(-((np.abs(V[:, 1]) - .042) / .020) ** 2 - ((u - .055) / .024) ** 2) * fr; V[:, 0] += .004 * kid * ck; V[:, 1] += np.sign(V[:, 1]) * .003 * kid * ck
+            ez = f.J[f.id['left_eye'], 2]; V = f.V; z = V[:, 2]; fr = sm(V[:, 0], jh[0] + .02, jh[0] + .06); u = ez - z; low = sm(u, .02, .13); V[:, 2] += .020 * kid * low * sm(z, jh[2] - .07, jh[2] - .03); nzz = np.exp(-(V[:, 1] / .024) ** 4) * sm(u, .012, .035) * (1 - sm(u, .058, .072)) * fr; V[:, 0] -= .0055 * kid * nzz; ck = np.exp(-((np.abs(V[:, 1]) - .042) / .020) ** 2 - ((u - .055) / .024) ** 2) * fr; V[:, 0] += .0015 * kid * ck; V[:, 1] *= 1 - .20 * kid * np.exp(-((u - .083) / .016) ** 2) * (np.abs(V[:, 1]) < .05) * fr
         f.base = f.V.copy()
     # ---------- hair and skin
     def head(s):
@@ -96,14 +96,14 @@ class Person:
         return [o for o in out if len(o[1])], marks
     def brow(s):
         """brows of their own: spec brow = dict(a=(y, height over the eye) where it begins, b=... where it ends, arch, thick, full)"""
-        f, L, V, N, sp = s.f, s.L, s.f.V, s.L.N, s.spec; r = np.random.default_rng(sp.get('seed', 5)); w = dict(a=(.0125 + r.uniform(-.002, .003), .0195 + r.uniform(-.003, .002)), b=(.050 + r.uniform(-.003, .003), .0175 + r.uniform(-.004, .003)), arch=.0035 + r.uniform(-.002, .003), thick=.0048 + r.uniform(-.0012, .0012), full=1.); w.update(sp.get('brow', {})); (y0, z0), (y1, z1) = w['a'], w['b']; a, th0 = w['arch'], w['thick']
+        f, L, V, N, sp = s.f, s.L, s.f.V, s.L.N, s.spec; r = np.random.default_rng(sp.get('seed', 5)); w = dict(a=(.0125 + r.uniform(-.002, .003), .0195 + r.uniform(-.003, .002)), b=(.050 + r.uniform(-.003, .003), .0175 + r.uniform(-.004, .003)), arch=.0035 + r.uniform(-.002, .003), thick=.0048 + r.uniform(-.0012, .0012), full=1.); w.update(sp.get('brow', {})); hk = 1 + .25 * sp.get('child', 0.); (y0, z0), (y1, z1) = np.array(w['a']) * hk, np.array(w['b']) * hk; a, th0 = w['arch'] * hk, w['thick'] * hk
         def on(p): y = np.abs(p[:, 1]); u = (y - y0) / (y1 - y0); c = np.clip(u, 0, 1); mid = L.ez + z0 + (z1 - z0) * c ** 1.4 + a * np.sin(np.clip(c / .68, 0, 1) * np.pi / 2) * (1 - sm(c, .68, 1) * .9); th = th0 * (1 - .65 * sm(c, .5, 1.05)); return ((u > 0) & (u < 1.03) & (p[:, 0] > L.ex - .035)) * np.clip(1.25 - np.abs(p[:, 2] - mid) / th, 0, 1) * (.35 + .65 * sm(u, -.02, .16))
         P, R = hair.stubble(V, f.F[L.H], N, on, int(3000 * w['full']), (.0045, .0080), 11, (0, 0, 0)); g = np.sign(P[:, 0, 1]); u = np.clip((np.abs(P[:, 0, 1]) - y0) / (y1 - y0), 0, 1); rg = np.random.default_rng(12); d = unit(np.stack([-.10 - .5 * u, g * (.65 + .5 * u), .62 - .95 * u], 1) + rg.normal(0, .10, (len(P), 3))); ln = np.linalg.norm(P[:, 2] - P[:, 0], axis=1)[:, None]; n = N[cKDTree(V).query(P[:, 0])[1]]; P[:, 1] = P[:, 0] + d * ln * .5 + n * .0008; P[:, 2] = P[:, 0] + d * ln + n * .0009; return P, R * 1.05
     def line_(s, p, up=0., temple=0.):
         """1 where hair grows: up: how far the hairline has gone back"""
-        L = s.L; ez, ex, earx, earz = L.ez, L.ex, L.earx, L.earz; y = np.abs(p[:, 1]); front = ez + .062 + up - (.012 + temple) * sm(y, .02, .055) + .003 * np.sin(p[:, 1] * 160); side = np.where(p[:, 0] > earx + .024, ez + .026 + (p[:, 0] - earx - .024) * .9, earz - .008); side = np.where(p[:, 0] < earx - .012, earz - .052 + .02 * sm(p[:, 0], earx - .06, earx - .012), side); line = np.where(y > .052, side, front); line = np.where((y <= .052) & (p[:, 0] < 0), earz - .058, line); line = np.where((y > .045) & (p[:, 0] > ex - .055), np.maximum(line, ez + .030 + up * .5), line)
+        L = s.L; ez, ex, earx, earz = L.ez, L.ex, L.earx, L.earz; p_ = p; hk = 1 + .25 * s.spec.get('child', 0.); p = (p - [ex, 0, ez]) / hk + [ex, 0, ez]; earx, earz = (earx - ex) / hk + ex, (earz - ez) / hk + ez; y = np.abs(p[:, 1]); front = ez + .062 + up - (.012 + temple) * sm(y, .02, .055) + .003 * np.sin(p[:, 1] * 160); side = np.where(p[:, 0] > earx + .024, ez + .026 + (p[:, 0] - earx - .024) * .9, earz - .008); side = np.where(p[:, 0] < earx - .012, earz - .052 + .02 * sm(p[:, 0], earx - .06, earx - .012), side); line = np.where(y > .052, side, front); line = np.where((y <= .052) & (p[:, 0] < 0), earz - .058, line); line = np.where((y > .045) & (p[:, 0] > ex - .055), np.maximum(line, ez + .030 + up * .5), line)
         if s.spec.get('female'): line = np.where(p[:, 0] > earx + .026 + .010 * sm(p[:, 2], earz + .02, earz + .07), ez + .064 + up - .046 * sm(y, .012, .072) ** 1.3 + .0015 * np.sin(p[:, 1] * 260), np.minimum(line, earz + .010 - .062 * sm(p[:, 0], earx - .004, earx - .03)))
-        g = sm(p[:, 2], line - .002, line + .009); return g * (cKDTree(np.vstack([L.ear['left'], L.ear['right']])).query(p)[0] > .0035)
+        g = sm(p[:, 2], line - .002, line + .009); return g * (cKDTree(np.vstack([L.ear['left'], L.ear['right']])).query(p_)[0] > .0035)
     def crop(s, long=.034, base=.011, mess=.36, lift=.30, up=0., way=(.55, .30, 0), burn=.8, count=70000, curl=0., tufts=1700, hold=.16):
         """a man's short hair: long on top; way: how the top is combed (x forward)"""
         f, L, V, N = s.f, s.L, s.f.V, s.L.N; ez, earx, earz = L.ez, L.earx, L.earz; crown = np.array([L.earx - .055, .014, V[L.skin][:, 2].max()])
@@ -193,6 +193,7 @@ class Person:
         lid = max(0, .05 - min(0, np.mean(e0)) / 62) + g('sleepy')
         for b, wd in s.blinks: lid = max(lid, 1.12 * math.exp(-((t - b) / (wd * .42)) ** 2))
         W = {'shut': 0. if still else min(1, lid) * (1 + s.spec.get('awake', .26 if s.spec.get('female') else .14)) - s.spec.get('awake', .26 if s.spec.get('female') else .14) * (1 - min(1, abs(np.mean(e0)) / 25)), 'open': .92 * o + g('gape'), 'wide': w * .8, 'round': r * .8}
+        W['smile'] = s.spec.get('ease', .16)
         for n, k in A.get('feel', {}).items(): W[n] = W.get(n, 0) + float(keys(t, k))
         if loud and not still: W['raise'] = W.get('raise', 0) + .22 * loud * max(0, math.sin(t * 3.1 + 1))
         s.last = sum(s.shape[n] * v for n, v in W.items() if abs(v) > 1e-4) if any(abs(v) > 1e-4 for v in W.values()) else np.zeros_like(s.base); f.V = s.base + s.last; V = f.pose(G, f.root); f.V = s.base; s.G = G; s.own_V = V; return s.world(V)

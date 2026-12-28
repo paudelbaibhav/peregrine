@@ -50,7 +50,7 @@ def tied(p, bun=(-.098, 0., .0), size=.034, part=None, lift=.008, front=(), seed
         if part is not None: go = go * .55 + g * [0, .85, 0] - [0, 0, .10]
         return go * fr + to * (1 - fr)
     comb = lambda G: .0009 * np.sin((G[:, 1] * 520 + G[:, 2] * 260))
-    def height(G, u, q): c = 1 - np.exp(-((q[:, 1] - (part or 0)) / .012) ** 2) * sm(q[:, 0], .0, .04) * .75 if part is not None else 1.; return (.0025 + comb(G) + puff * lift * np.sin(np.clip(u * 1.15 + .12, 0, 1) * np.pi) ** .8 * sm(np.maximum(G[:, 2], q[:, 2]), ez + .025, ez + .085)) * c
+    def height(G, u, q): c = .30 + .70 * sm(np.abs(q[:, 1] - part), .002, .052) if part is not None else 1.; return (.0025 + comb(G) + puff * lift * np.sin(np.clip(u * 1.15 + .12, 0, 1) * np.pi) ** .8 * sm(np.maximum(G[:, 2], q[:, 2]), ez + .025, ez + .085)) * c
     P, R, T = locks(p, line, field, lambda G: np.linalg.norm(G - B, axis=1) * 1.35 + .02, height, n=n, tufts=700, k=26, close=.35, blend=.82, seed=seed, thick=.0028, fine=.0003, vary=0., first=.22, stop=lambda q: np.linalg.norm(q - B, axis=1) < size * .85, part=part); k = P.shape[1]
     if braid: Q, R2, T2 = plait(B + [0, 0, -size * .2], braid, rng, k, p)
     else: Q, R2, T2 = knot(B, size, rng, k)
@@ -73,14 +73,14 @@ def plait(B, long, rng, k, p, over=None):
         a = t * turns * 6.283 + r * 2.094; c = path + np.outer(np.sin(a) * w * 1.05, sd) + ou * (np.sin(2 * a) * w * .55)[:, None]; tc = unit(np.gradient(c, axis=0)); u1 = unit(np.cross(tc, ou)); u2 = np.cross(tc, u1); m = 3600; ph = rng.uniform(0, 6.283, (m, 1)); rr = np.sqrt(rng.random((m, 1)) * .45 + .55); X = c + (u1 * w[:, None] * .72)[None] * (rr * np.cos(ph + t * 5))[..., None] + (u2 * w[:, None] * .60)[None] * (rr * np.sin(ph + t * 5))[..., None]
         for a_, b_ in ((0, 26), (22, 48), (44, 70), (64, 90)): i = np.linspace(a_, b_ - 1, k).astype(int); P.append(X[:, i]); T.append(np.full(m, r * 9) + (ph[:, 0] / 6.283 * 8.99).astype(int))
     P = np.concatenate(P); return P, rng.uniform(.00005, .00006, len(P)), np.concatenate(T)
-def loose(p, long=.29, part=.018, wave=.010, seed=5, n=110000, tufts=900, out=.021, turn=.105, tuck=0.):
+def loose(p, long=.29, part=.018, wave=.010, seed=5, n=110000, tufts=900, out=.021, turn=.105, tuck=0., thick=.010):
     """long, open, parted at the side, in full soft waves to the shoulders"""
     ez, ex, ax, az, tp, line = place(p, .003); rng = np.random.default_rng(seed); ph = rng.normal(0, .35, tufts)
     def field(q, u, G, i): g = np.where(G[:, 1] > part, 1., -1.)[:, None]; t = sm(G[:, 2], ez + .03, ez + .09)[:, None]; hi = sm(q[:, 2], ez - .0, ez + .085)[:, None]; return (g * [0, 1., 0] * (.35 + .75 * t) + np.array([-.42, 0, .10])) * hi + np.array([-.06, 0, -1.]) * (1.02 - hi) + g * [0, .10, 0] * sm(u, .5, .9)
-    def height(G, u, q): c = np.exp(-((q[:, 1] - part) / .006) ** 2) * sm(q[:, 2], ez + .07, ez + .09); return (.004 + out * np.sin(np.clip(u * 2.2, 0, 1) * 1.571) + .012 * sm(q[:, 2], az, az - .10)) * (1 - .7 * c)
+    def height(G, u, q): c = np.exp(-((q[:, 1] - part) / .006) ** 2) * sm(q[:, 2], ez + .07, ez + .09); return (.004 + out * np.sin(np.clip(u * 2.2, 0, 1) * 1.571) + .012 * sm(q[:, 2], az, az - .10)) * (.35 + .65 * np.maximum(sm(np.abs(q[:, 1] - part), .002, .055), 1 - sm(q[:, 2], ez + .03, ez + .07)))
     def wv(X, s, G, j):
         a = np.arctan2(G[:, 1], G[:, 0] - ax); w = (a * 2.2 + ph[j])[:, None] + s[..., 0] * long / turn * 6.283; A = wave * np.clip(s * 1.8 - .35, 0, 1); return A * np.stack([np.cos(w), .8 * np.sin(w), .25 * np.sin(w)], -1)
-    P, R, T = locks(p, line, field, lambda G: long * (.80 + .20 * sm(G[:, 2], ez, ez + .09)), height, n=n, tufts=tufts, k=30, close=.34, blend=.62, seed=seed, thick=.010, fine=.0006, vary=.05, body=True, wave=wv, first=.30, sharp=1., part=part, flat=.75)
+    P, R, T = locks(p, line, field, lambda G: long * (.62 + .38 * sm(G[:, 2], ez - .02, ez + .08)), height, n=n, tufts=tufts, k=30, close=.34, blend=.62, seed=seed, thick=thick, fine=.0006, vary=.05, body=True, wave=wv, first=.30, sharp=1., part=part, flat=.75)
     w = sm(P[..., 0], ex - .040, ex - .012) * (1 - sm(P[..., 2], ez + .018, ez + .066)); s = np.where(P[:, -1:, 1] > part, 1., -1.) * np.ones(P.shape[1]); y = np.abs(P[..., 1]) * np.where(np.sign(P[..., 1]) == s, 1, 0); need = .064 + .30 * np.maximum(0, y - .050); P[..., 1] = P[..., 1] * (1 - w) + s * np.maximum(y, need) * w
     for _ in range(3): P[:, 1:-1] = (P[:, :-2] + 2 * P[:, 1:-1] + P[:, 2:]) / 4
     return P, R, T

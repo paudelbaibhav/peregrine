@@ -32,7 +32,7 @@ def top(B, ease=.011, hem=.82, neck=.071, vee=None, sleeve=1., slit=None, open_=
     def keep(P): t, on = arm(P); return (P[:, 2] < 1.495 - .5 * np.clip(P[:, 0], 0, .2)) & np.where(on, t < min(1.03, sleeve + .1 if sleeve else .22), P[:, 2] > hem - .05)
     lo, G, D = field(V, B.F, keep, vox, blur); g = G.reshape(-1, 3); t, on = arm(g); y = np.abs(g[:, 1]); e = np.where(on, ease * .75 + arms * sm(t, .15, .5), ease * (.55 + .45 * sm(g[:, 2], 1.44, 1.34)) + body * sm(g[:, 2], 1.28, 1.02) + flare * sm(g[:, 2], .98, hem)); P, F = nets(lo, D - e.reshape(D.shape), vox)
     T = [lambda c: (c[:, 2] < hem) & ~arm(c)[1], lambda c: (np.hypot((c[:, 0] - .012 - (neck - .066) * .5) / .82, c[:, 1]) < neck) & (c[:, 2] > 1.33), lambda c: c[:, 2] > 1.478 - .5 * np.clip(c[:, 0], 0, .2)]
-    T.append((lambda c: (arm(c)[0] > sleeve * .985) & arm(c)[1]) if sleeve else (lambda c: (sleeve_of(B, c)[0] > .02) & (sleeve_of(B, c)[1] < .10) & (ay(c) > B.SH[1] - .012)))
+    T.append((lambda c: (arm(c)[0] > sleeve * .985) & arm(c)[1]) if sleeve else (lambda c: (c[:, 2] > B.SH[2] - .165) & (sleeve_of(B, c)[1] < .13) & (ay(c) > B.SH[1] - .026 + .25 * np.maximum(0, B.SH[2] - .115 - c[:, 2]))))
     if vee: T.append(lambda c: (c[:, 0] > 0) & (c[:, 2] > vee[0]) & (ay(c) < vee[1] * np.clip((c[:, 2] - vee[0]) / (1.44 - vee[0]), 0, 1) ** .8))
     if slit: T.append(lambda c: (ay(c) < .0042) & (c[:, 0] > 0) & (c[:, 2] > slit))
     if open_: T.append(lambda c: (c[:, 0] > 0) & (ay(c) < open_ * (.75 + .25 * np.sin(c[:, 2] * 9))) & ~arm(c)[1])
@@ -52,7 +52,7 @@ def loop(P, F):      # the edge that goes round the neck, in order
         if not n or n[0] == s0: break
         path.append(n[0])
     return path
-def collar(P0, P, F, stand=.022, wide=.042, low=1.36, lapel=0., rows=12, point=.55):
+def collar(P0, P, F, stand=.022, rise=.75, wide=.042, low=1.36, lapel=0., rows=12, point=.55):
     """sewn on the edge round the neck: stands up, then lies over; lapel: how wide the front edges are turned back below it (down to low). P0: the cloth as it was cut (heights are meant there), P: as it lies now -> all points as cut, as they lie, squares, which are the collar's"""
     L = loop(P0, F); n = len(L); ok = (P0[L, 2] > low) & (np.abs(P0[L, 1]) < .17); a = 0
     if ok.all(): k = int(P0[L, 0].argmax()); L = L[k:] + L[:k]      # a closed ring: it begins and ends at the throat
@@ -60,11 +60,12 @@ def collar(P0, P, F, stand=.022, wide=.042, low=1.36, lapel=0., rows=12, point=.
     b = 0
     while b > -(n - 1) + a and ok[b - 1]: b -= 1
     path = np.array([L[i] for i in range(b, a + 1)]); m = len(path); X = P[path]; N = normals(P, F)[path]; tr = cKDTree(P); mid = np.array([P[tr.query_ball_point(x, .035)].mean(0) for x in X]); inn = mid - X; inn -= N * (inn * N).sum(1, keepdims=True); inn = unit(inn); sm_ = lambda A, k: [A.__setitem__(slice(1, -1), (A[:-2] + A[1:-1] * 2 + A[2:]) / 4) for _ in range(k)] and A
-    inn, N, X = unit(sm_(inn, 24)), unit(sm_(N, 24)), sm_(X.copy(), 14); P = P.copy(); P[path] = X; z0 = P0[path, 2]; nk = sm(z0, 1.375, 1.405) if lapel else np.ones(m); arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1))]; en = np.minimum(arc, arc[-1] - arc); st = stand * nk * (.45 + .55 * sm(en, 0, .05) if not lapel else 1); wd = wide * nk * (1 + point * np.exp(-(en / .016) ** 2) * (not lapel)); wd = np.where(nk < 1, np.maximum(wd, lapel * sm(z0, low, low + .14) * (1 - .5 * np.exp(-((z0 - 1.388) / .010) ** 2))), wd); k = len(P); V, Q, last = [P], [], path; tree = cKDTree(P); Nall = normals(P, F)
+    inn, N, X = unit(sm_(inn, 90)), unit(sm_(N, 90)), sm_(X.copy(), 24); P = P.copy(); P[path] = X; z0 = P0[path, 2]; nk = sm(z0, 1.375, 1.405) if lapel else np.ones(m); arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1))]; en = np.minimum(arc, arc[-1] - arc); st = stand * nk * (.45 + .55 * sm(en, 0, .05) if not lapel and wide else 1); wd = wide * nk * (1 + point * np.exp(-(en / .016) ** 2) * (not lapel)); wd = np.where(nk < 1, np.maximum(wd, lapel * sm(z0, low, low + .14) * (1 - .5 * np.exp(-((z0 - 1.388) / .010) ** 2))), wd); k = len(P); V, Q, last = [P], [], path; tree = cKDTree(P); Nall = normals(P, F)
+    rs = rise * nk * (0 if lapel else 1); go = unit(-inn * (1 - .6 * rs)[:, None] + np.array([0, 0, 1.]) * rs[:, None]); back = unit(inn - go * ((inn * go).sum(1, keepdims=True) + 0) * 0)
     for r in range(1, rows + 1):
-        u = r / rows * (st + wd); up = np.minimum(u, st); ov = np.maximum(0, u - st); thin = .0011 + .0021 * np.sin(np.clip(ov / .008, 0, 1) * np.pi / 2) * (st > .004); Y = X - inn * up[:, None] + inn * ov[:, None] + N * (thin + .0016 * np.clip(up / .012, 0, 1) * (ov == 0))[:, None]
+        u = r / rows * (st + wd); up = np.minimum(u, st); ov = np.maximum(0, u - st); thin = .0011 + .0021 * np.sin(np.clip(ov / .008, 0, 1) * np.pi / 2) * (st > .004); Y = X + go * up[:, None] + back * ov[:, None] + N * (thin + .0016 * np.clip(up / .012, 0, 1) * (ov == 0))[:, None]
         q = tree.query(Y)[1]; h = ((Y - P[q]) * Nall[q]).sum(1); over = ov > stand * nk * .9 + .002; Y[over] += (Nall[q] * np.clip(.0026 - h, -.004, .02)[:, None])[over]      # it lies on the cloth, close
-        ids = np.arange(m) + k + (r - 1) * m; V.append(Y); Q.append(np.c_[last[:-1], last[1:], ids[1:], ids[:-1]]); last = ids
+        Y = sm_(Y, 10); ids = np.arange(m) + k + (r - 1) * m; V.append(Y); Q.append(np.c_[last[:-1], last[1:], ids[1:], ids[:-1]]); last = ids
     Q = np.vstack(Q); e0 = None
     for f in F[(np.isin(F, path)).sum(1) >= 2]:      # squares turned the way of the cloth they are sewn to
         for i in range(4):
@@ -74,10 +75,25 @@ def collar(P0, P, F, stand=.022, wide=.042, low=1.36, lapel=0., rows=12, point=.
             if e0 is not None: break
         if e0 is not None: break
     Q = Q[:, ::-1] if e0 else Q; s = np.zeros(k + rows * m, bool); s[k:] = True; V = np.vstack(V); return np.vstack([P0, V[k:]]), V, np.vstack([F, Q]), s
-VERSION = "10"      # (change it when the cut or the way they are put on changes: everybody is dressed anew)
+VERSION = '16'      # (change it when the cut or the way they are put on changes: everybody is dressed anew)
 KIND = dict(top=top, trousers=trousers, skirt=skirt, band=band)
 def sew(B, kind, kw):
     kw = dict(kw); kw.pop('collar', None); return KIND[kind](B, **kw)
+def lie(B, C, P, F, under, uf, far=.055, gap=.0030):
+    """the edge round the neck does not stand off: it lies on the body, or on what is worn below"""
+    L = loop(C, F); L = [i for i in L if C[i, 2] > 1.34]
+    if len(L) < 8: return P
+    V = B.at(1.); surf = [(V, normals(V, B.F), gap)] + [(np.asarray(u, float), normals(np.asarray(u, float), f), gap) for u, f in zip(under, uf)]; w = 1 - sm(cKDTree(C[L]).query(C)[0], .010, far); k = np.where(w > 0)[0]; P = P.copy()
+    for _ in range(3):
+        h = np.full(len(k), 1.); N0 = None
+        for X, N, g in surf:
+            d, q = cKDTree(X).query(P[k], k=3); q0 = q[:, 0]; hh = ((P[k] - X[q0]) * N[q0]).sum(1) - g; ok = d[:, 0] < .06; h = np.where(ok, np.minimum(h, hh), h); N0 = N[q0] if N0 is None else N0
+        P[k] -= N0 * (np.where(h < .5, h, 0) * w[k])[:, None] * .8
+    E = np.unique(np.sort(np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]), 1), axis=0); dg = np.bincount(E.ravel(), minlength=len(P))[:, None] + 1e-9
+    for _ in range(4): m = np.zeros_like(P); np.add.at(m, E[:, 0], P[E[:, 1]]); np.add.at(m, E[:, 1], P[E[:, 0]]); P = P + (m / dg - P) * (w * .4)[:, None]
+    for _ in range(2):
+        for X, N, g in surf: d, q = cKDTree(X).query(P[k]); hh = ((P[k] - X[q]) * N[q]).sum(1); P[k] += N[q] * (np.clip(g * .85 - hh, 0, .02) * (d < .03))[:, None]
+    return P
 def wear(p, t, tag=''):
     """the clothes of a person as they lie at time t of the shot -> [(points, squares, cut, spec, sewn on)], from the store if they were worn like this before"""
     spec = p.spec.get('clothes', []); store = os.environ.get('WORN', os.path.dirname(os.path.abspath(__file__)) + '/../made/worn'); os.makedirs(store, exist_ok=True); B = Wearer(p, t); key = hashlib.md5((json.dumps([[a, b] for a, b, *_ in spec], sort_keys=True) + p.name + VERSION).encode() + (np.round(B.V[::97], 2) if not tag else np.round(p.base[::97], 3)).tobytes() + tag.encode()).hexdigest()[:12]; key = f'{p.name}_{tag}_{key}'; fn = f'{store}/{key}.npz'
@@ -86,6 +102,7 @@ def wear(p, t, tag=''):
         for i, (kind, kw, *_) in enumerate(spec):
             w = sew(B, kind, kw); pin = {'top': yoke(.055, .135), 'band': lambda P: (P[:, 1] > .05) & (P[:, 1] < .15) & (P[:, 2] > 1.36), 'trousers': lambda P: P[:, 2] > .945, 'skirt': lambda P: P[:, 2] > .97}[kind]
             tr, tf, _, skip = dress.run(B, w, f'{p.name} {kind}', 1, 1.012 if kind == 'top' else 1.03, .12, .0045, under=under, pin=pin, gap=.0030 + .0008 * (kind != 'top'), rub=.28, its=10, pull=.9, t_in=.6, settle=.4, sub=7); under.append((tr, tf)); C, Pn, Fn, S_ = w[0], tr[-1].astype(float), tf, np.zeros(len(w[0]), bool)
+            if kind == 'top': Pn = lie(B, C, Pn, Fn, [np.vstack([u_[0][-1]]) for u_ in under[:-1]], [u_[1] for u_ in under[:-1]])
             if kw.get('collar') is not None: C, Pn, Fn, S_ = collar(C, Pn, Fn, **kw['collar'])
             out.update({f'P{i}': Pn.astype(np.float32), f'F{i}': Fn, f'C{i}': C.astype(np.float32), f'S{i}': S_})
         np.savez(fn, **out)
@@ -98,7 +115,7 @@ class Worn:
         for i, a in enumerate(s.items):      # a collar lies over what is worn above its shirt
             if not a['sewn'].any(): continue
             for b in s.items[i + 1:]:
-                N = normals(b['P'], b['F']); k = np.where(a['sewn'])[0]; d, q = cKDTree(b['P']).query(a['P'][k]); h = ((a['P'][k] - b['P'][q]) * N[q]).sum(1); mv = np.zeros_like(a['P']); mv[k] = N[q] * (np.clip(.0032 - h, 0, .03) * (d < .03))[:, None]; E = a['E']
+                N = normals(b['P'], b['F']); k = np.where(a['sewn'])[0]; d, q = cKDTree(b['P']).query(a['P'][k]); h = ((a['P'][k] - b['P'][q]) * N[q]).sum(1); mv = np.zeros_like(a['P']); suit = bool((b['spec'][1].get('collar') or {}).get('lapel')); near = np.linalg.norm(a['P'][k] - b['P'][q] - N[q] * h[:, None], axis=1) < .008; mv[k] = N[q] * (np.clip(.0062 - h, 0, .03) * (d < .03))[:, None] if not suit else -N[q] * (np.clip(h + .0035, 0, .02) * (d < .02) * near)[:, None]; E = a['E']      # (under a suit's lapels, over anything else)
                 for _ in range(8): m = np.zeros_like(mv); np.add.at(m, E[:, 0], mv[E[:, 1]]); np.add.at(m, E[:, 1], mv[E[:, 0]]); m = m / a['deg']; lo_ = np.linalg.norm(m, axis=1) > np.linalg.norm(mv, axis=1); mv[lo_] = m[lo_] * .97
                 mv[~a['sewn']] *= .3; a['P'] = a['P'] + mv; a['off'] = np.einsum('nkij,nkj->nki', inv[a['j']], a['P'][:, None] - V0[a['j']])
         Nb = normals(V0, f.F); bt = cKDTree(V0[ok])
@@ -106,8 +123,11 @@ class Worn:
             for b in s.items[i + 1:]:
                 if b['spec'][0] == 'band' or a['spec'][0] != 'top': continue
                 fr = np.where(~b['sewn'])[0]; N = normals(b['P'], b['F'][~b['sewn'][b['F']].any(1)]); tb = cKDTree(b['P'][fr])
-                for _ in range(3): d, q = tb.query(a['P']); q = fr[q]; h = ((a['P'] - b['P'][q]) * N[q]).sum(1); on = (d < .03) & (np.linalg.norm(a['C'] - b['C'][q], axis=1) < .05) & ~a['sewn']; mv = -N[q] * (np.clip(h + .0030, 0, .03) * on)[:, None]; m = a['A'] @ mv; big = np.linalg.norm(m, axis=1) > np.linalg.norm(mv, axis=1); mv[big & ~a['sewn']] = m[big & ~a['sewn']]; P = a['P'] + mv; j = ok[bt.query(P)[1]]; hb = ((P - V0[j]) * Nb[j]).sum(1); P += Nb[j] * (np.clip(.0008 - hb, 0, .01) * on)[:, None]; a['P'] = P
+                for _ in range(3): d, q = tb.query(a['P']); q = fr[q]; h = ((a['P'] - b['P'][q]) * N[q]).sum(1); on = (d < .03) & (np.linalg.norm(a['C'] - b['C'][q], axis=1) < .05) & ~a['sewn']; mv = -N[q] * (np.clip(h + .0030, 0, .03) * on)[:, None]; m = a['A'] @ mv; big = np.linalg.norm(m, axis=1) > np.linalg.norm(mv, axis=1); mv[big & ~a['sewn']] = m[big & ~a['sewn']]; P = a['P'] + mv; j = ok[bt.query(P)[1]]; hb = ((P - V0[j]) * Nb[j]).sum(1); P += Nb[j] * (np.clip(.0024 - hb, 0, .01) * on)[:, None]; a['P'] = P
                 a['off'] = np.einsum('nkij,nkj->nki', inv[a['j']], a['P'][:, None] - V0[a['j']])
+        for a in s.items:      # and nothing goes into the skin
+            for _ in range(3): d, j = bt.query(a['P']); j = ok[j]; h = ((a['P'] - V0[j]) * Nb[j]).sum(1); mv = Nb[j] * (np.clip(.0024 - h, 0, .02) * (d < .025))[:, None]; m = a['A'] @ mv; big = np.linalg.norm(m, axis=1) > np.linalg.norm(mv, axis=1); mv[big] = m[big] * .9; a['P'] = a['P'] + mv
+            a['off'] = np.einsum('nkij,nkj->nki', inv[a['j']], a['P'][:, None] - V0[a['j']])
         s.V0, s.inv, s.tree, s.ok = V0, inv, tree, ok
     def add(s, P, F, C, sp, S, tree=None, ok=None, V0=None, inv=None):
         tree = tree or s.tree; ok = s.ok if ok is None else ok; V0 = s.V0 if V0 is None else V0; inv = s.inv if inv is None else inv; d, j = tree.query(P, k=14); w = 1 / (d ** 2 + 1.2e-4); w /= w.sum(1, keepdims=True); j = ok[j]; s.items.append(dict(P=P, F=F, C=C, spec=sp, sewn=S, j=j, w=w, off=np.einsum('nkij,nkj->nki', inv[j], P[:, None] - V0[j])))

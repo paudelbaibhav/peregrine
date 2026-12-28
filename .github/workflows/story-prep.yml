@@ -97,7 +97,7 @@ jobs:
       - run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null; pip install -q bpy==5.3.1 numpy scipy numba pillow
           git fetch -q --depth=1 origin claude/gnm-model; mkdir -p /tmp/gnm /tmp/f /tmp/l /tmp/worn; git show FETCH_HEAD:gnm_body.npz > $GNM; export WORN=/tmp/worn
-          for n in ${{ matrix.job }}; do python3 tools/film/blender/portrait.py $n ${{ needs.plan.outputs.fsize }} /tmp/f | grep -i "drawn\|error"; done
+          FS='${{ needs.plan.outputs.fsize }}'; for j in ${{ matrix.job }}; do z=; IFS=: read n z <<< "$j"; z=${z/x/ }; python3 tools/film/blender/portrait.py $n ${z:-$FS} /tmp/f | grep -i "drawn\|error"; done
           python3 -c "
           import glob,os; from PIL import Image
           for f in glob.glob('/tmp/f/*.png'): Image.open(f).convert('RGB').save('/tmp/l/face_'+os.path.basename(f)[:-4]+'.webp',quality=92)"; ls -la /tmp/l

@@ -27,7 +27,7 @@ def kaji_head(f, L, seed=5):
     crown = np.array([L.earx - .055, .014, V[L.skin][:, 2].max()])
     def comb(p): d = p - crown; d = d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-6); s = np.cross([0, 0, 1.], d) * .3; top = sm(p[:, 2], ez + .05, ez + .09)[:, None]; return d + s + np.array([.55, .30, .0]) * top + np.array([-.25, 0, -.9]) * (1 - top) * .8
     def length(p): t = sm(p[:, 2], ez + .030, ez + .075); return .011 + .034 * t + .006 * sm(p[:, 0], .02, .08) * t
-    P, R = hair.head(V, F, N, grows, comb, length, count=82000, tufts=1700, lift=lambda p: .07 + .23 * sm(p[:, 2], ez + .035, ez + .085), mess=.36, seed=seed); out['hair'] = (P, R * 1.15)
+    P, R = hair.head(V, F, N, grows, comb, length, count=82000, tufts=1700, lift=lambda p: .07 + .23 * sm(p[:, 2], ez + .035, ez + .085), mess=.27, seed=seed, stray=0.); out['hair'] = (P, R * 1.15)
     def brow(p): y = np.abs(p[:, 1]); u = (y - .0125) / .040; mid = ez + .0195 + .0040 * np.sin(np.clip(u, 0, 1) * 2.0) - .005 * sm(u, .72, 1.05); th = .0056 * (1 - .55 * sm(u, .55, 1.05)); return ((u > 0) & (u < 1.03) & (p[:, 0] > ex - .03)) * np.clip(1.0 - np.abs(p[:, 2] - mid) / th, 0, 1) * (.25 + .75 * sm(u, -.02, .22))
     P, R = hair.stubble(V, F, N, brow, 1150, (.0045, .0085), 11, (.0, 0, .0)); Y = np.sign(P[:, :1, 1]); u = np.clip((np.abs(P[:, 0, 1]) - .0125) / .040, 0, 1); d = np.stack([-.10 - .5 * u, Y[:, 0] * (.55 + .5 * u), .75 - 1.0 * u], 1); d = unit(d + rng.normal(0, .22, d.shape)); ln = np.linalg.norm(P[:, 2] - P[:, 0], axis=1)[:, None]; n = N[cKDTree(V).query(P[:, 0])[1]]; P[:, 1] = P[:, 0] + d * ln * .5 + n * .0010; P[:, 2] = P[:, 0] + d * ln + n * .0012; out['brow'] = (P, R * 1.3)
     mouth = V[f.group['lower_lip'] > .5].mean(0); 

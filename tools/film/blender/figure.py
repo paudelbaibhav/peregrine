@@ -100,7 +100,7 @@ class Figure:
             hid = np.zeros(len(it['P']), bool)
             for o_ in W_[i_ + 1:]:
                 if o_['spec'][0] == 'band': continue
-                P, F = o_['P'], o_['F']; R = np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]); u, c = np.unique(np.sort(R, 1), axis=0, return_counts=True); de = cKDTree(P[np.unique(u[c == 1])]).query(P)[0]; P2 = np.where(o_['sewn'][:, None], 9., P); d, q = cKDTree(P2).query(it['P']); N_ = normals(P, F); g_ = P2[q] - it['P']; h_ = (g_ * N_[q]).sum(1); hid |= (d < .03) & (de[q] > .020) & (np.linalg.norm(g_ - N_[q] * h_[:, None], axis=1) < .008)
+                P, F = o_['P'], o_['F'][~o_['sewn'][o_['F']].any(1)]; R = np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]); u, c = np.unique(np.sort(R, 1), axis=0, return_counts=True); de = cKDTree(P[np.unique(u[c == 1])]).query(P)[0]; P2 = np.where(o_['sewn'][:, None], 9., P); d, q = cKDTree(P2).query(it['P']); N_ = normals(P, F); g_ = P2[q] - it['P']; h_ = (g_ * N_[q]).sum(1); hid |= (d < .02) & (de[q] > .045) & (np.linalg.norm(g_ - N_[q] * h_[:, None], axis=1) < .008)
             s.piece(it, hide=hid)
         s.rigid = []; s.things()
     def piece(s, it, thick=None, hide=None):
@@ -165,9 +165,9 @@ class Figure:
         o = s.fix('topi', P, F, once(f'dhaka{kind}', mat), sb=1); at = o.data.attributes.new('cut', 'FLOAT_VECTOR', 'POINT'); at.data.foreach_set('vector', np.c_[np.tile(a * .095, m), np.repeat(np.r_[up * .11, .115, .13, .15, .165], n), np.zeros(m * n)].astype(np.float32).ravel()); x = o.modifiers.new('s', 'SOLIDIFY'); x.thickness = .0018; x.offset = 1
     def onto(s, top_=1): return next(it for it in s.worn.items if it['spec'][0] == 'top')
     def tie(s, col):
-        it = s.onto(); C, P = it['C'], it['P']; front = (C[:, 0] > 0) & ~it['sewn']; z = np.linspace(1.412, 1.02, 46); w = np.where(z > 1.372, .0105 + .0065 * np.clip((z - 1.372) / .033, 0, 1), .0125 + .024 * np.clip((1.372 - z) / .34, 0, 1)); u = np.linspace(-1, 1, 9); T = cKDTree(P[front]); Q = []; pf = P[front]
+        it = s.onto(); C, P = it['C'], it['P']; front = (C[:, 0] > 0) & ~it['sewn']; zt = P[it['sewn'] & (np.abs(P[:, 1]) < .012) & (P[:, 0] > 0)]; zt = (zt[:, 2].max() - .006) if len(zt) else 1.412; z = np.linspace(zt, 1.02, 46); w = np.where(z > zt - .034, .0095 + .0085 * np.clip((z - zt + .034) / .030, 0, 1), .0120 + .024 * np.clip((zt - .034 - z) / .34, 0, 1)); u = np.linspace(-1, 1, 9); T = cKDTree(P[front]); Q = []; pf = P[front]
         for zz, ww in zip(z, w):
-            near = pf[(np.abs(pf[:, 1]) < .02) & (np.abs(pf[:, 2] - zz) < .015)]; x0 = near[:, 0].max() if len(near) else Q[-1][4][0] - .004; kn = .0065 * (zz > 1.372); Q.append([[x0 + .006 + kn + .0022 * (1 - k * k), k * ww, zz] for k in u])
+            near = pf[(np.abs(pf[:, 1]) < .02) & (np.abs(pf[:, 2] - zz) < .015)]; x0 = near[:, 0].max() if len(near) else Q[-1][4][0] - .004; kn = .0075 * (zz > zt - .034); Q.append([[x0 + .006 + kn + .0022 * (1 - k * k), k * ww, zz] for k in u])
         Q = np.array(Q); Q[:, :, 0] = gaussian_filter(Q[:, :, 0], (1.6, 0)); i = np.arange(Q.shape[0] * 9).reshape(-1, 9); F = np.c_[i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()]; it2 = s.worn.add(Q.reshape(-1, 3), F, Q.reshape(-1, 3) * 1., ('tie', {}, ('poplin', col, '#1a2348')), np.zeros(Q.size // 3, bool)); s.piece(it2, .003)
     def buttons(s):
         for it in list(s.worn.items):
