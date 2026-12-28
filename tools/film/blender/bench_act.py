@@ -11,19 +11,20 @@ class Kaji:
         inner = (f.group['eyes'] > .5) | (f.group['teeth'] > .5) | (f.group['gums'] > .5) | (f.group['tongue'] > .5); s.F = f.F[~inner[f.F].any(1)]; s.keep = np.unique(s.F); s.n = int(LEN * FPS)
     def gaze(s, t):      # head: turned left, down (degrees); eyes: a point in the world; lids: how far down
         up = ease(t, .3, 1.1) * (1 - ease(t, 5.0, 6.0)); look2 = ease(t, 6.9, 7.5) * (1 - ease(t, 7.7, 8.5)); yaw = 5 + 33 * up + 20 * look2; down = 32 - 44 * up - 26 * look2; yaw += .8 * np.sin(t * 1.7) + .4 * np.sin(t * 3.1); down += .6 * np.sin(t * 1.3 + 1) - 2.5 * np.exp(-((t - 4.4) / .25) ** 2)
-        eu = ease(t, .22, .55) * (1 - ease(t, 4.85, 5.1)); e2 = ease(t, 6.8, 7.0) * (1 - ease(t, 7.65, 7.85)); a = max(eu, e2); far = BIK + [.0 - 1.2 * ease(t, 6.8, 8.2), 1.6 * ease(t, 6.8, 8.2), 1.50]; at = far * a + (BABY + [-.02, .17, .06]) * (1 - a); lid = .06 + .42 * (1 - a) + .03 * np.sin(t * .9)
+        eu = ease(t, .22, .55) * (1 - ease(t, 4.85, 5.1)); e2 = ease(t, 6.8, 7.0) * (1 - ease(t, 7.65, 7.85)); a = max(eu, e2); far = np.array([1.02 - .9 * ease(t, 6.8, 8.2), 1.02 + 1.3 * ease(t, 6.8, 8.2), 1.46]); at = far * a + (BABY + [-.02, .17, .06]) * (1 - a); lid = .06 + .42 * (1 - a) + .03 * np.sin(t * .9)
         for b, w in ((.42, .16), (3.95, .17), (4.95, .22), (6.75, .17), (8.15, .26)): lid = max(lid, min(1, 1.15 * np.exp(-((t - b) / (w * .42)) ** 2)))
         return yaw, down, at, lid
+    def lift(s, t): return .004 * np.sin(t * 2 * np.pi / 3.6) + .010 * np.exp(-((t - 5.6) / .5) ** 2)      # the arms, and the child with them, rise with his breath
     def pose(s, t, still=False):
         f = s.f; br = 0 if still else np.sin(t * 2 * np.pi / 3.6); G = {}; ry = lambda a: about((0, 1, 0), a); rz = lambda a: about((0, 0, 1), a); f.root = SEAT - f.J[0]; yaw, down, at, lid = s.gaze(t); up = 1 - down / 32; sigh = 0 if still else np.exp(-((t - 5.6) / .5) ** 2); b = 15 - 3.5 * up - .8 * br - 1.5 * sigh
         G['hips'] = ry(-8); G['spine_1'] = ry(b * .2); G['spine_2'] = rz(2) @ ry(b * .7); G['spine_3'] = rz(3 * up) @ ry(b + 3); G['neck'] = rz(yaw * .35) @ ry(b + 8 + down * .35); G['head'] = rz(yaw) @ ry(down + 6)
-        lift = .004 * br + .010 * sigh; G['left_shoulder'] = G['spine_3'] @ about((1, 0, 0), 3 + 1.2 * br) @ rz(-10); G['right_shoulder'] = G['spine_3'] @ about((1, 0, 0), -3 - 1.2 * br) @ rz(10)
+        lift = 0 if still else s.lift(t); G['left_shoulder'] = G['spine_3'] @ about((1, 0, 0), 3 + 1.2 * br) @ rz(-10); G['right_shoulder'] = G['spine_3'] @ about((1, 0, 0), -3 - 1.2 * br) @ rz(10)
         f.leg(G, 'left', (.43, .155, .085), (1, .16, .75), (1, .12, 0)); f.leg(G, 'right', (.40, -.15, .085), (1, -.16, .75), (1, -.14, 0)); c = BABY + [0, 0, lift]; pat = 0 if still else .5 + .5 * np.sin(t * 2.3)
-        f.arm(G, 'left', c + [.040, .015, -.116], (-.35, 1, -.55), ((.10, -1, .12), (.55, .10, -.8))); f.arm(G, 'right', c + [-.022, -.165, .098], (-.5, -1, -.45), ((.62, .80, -.10 - .02 * pat), (.12, .02, 1)))
-        f.fingers(G, 'left', [(30, 32, 18), (34, 34, 20), (38, 34, 22), (42, 34, 24)], 3, (15, 5, 12, 0)); q = 2.5 * pat; f.fingers(G, 'right', [(20 + q, 26, 14), (22 + q, 28, 16), (24 + q, 30, 18), (26 + q, 32, 20)], 4, (10, 10, 14, 0))
+        f.arm(G, 'left', c + [.050, .035, -.112], (-.35, 1, -.75), ((.16, -1, .02), (.45, .10, -.85))); f.arm(G, 'right', c + [-.020, -.190, .120], (-.5, -1, -.45), ((.42, .90, -.10 - .015 * pat), (.10, .10, 1)))
+        f.fingers(G, 'left', [(14, 22, 14), (14, 22, 15), (15, 23, 16), (17, 24, 17)], 3, (4, 5, 10, 0)); q = 2.5 * pat; f.fingers(G, 'right', [(16 + q, 15, 8), (17 + q, 16, 9), (19 + q, 17, 10), (20 + q, 19, 11)], 3, (4, 6, 8, 0))
         H = G['head']; e0 = {}
         for sd in ('left', 'right'): p = f.at_joint(G, sd + '_eye'); d = H.T @ unit(at - p); ya, pi = np.degrees(np.arctan2(d[1], d[0])), np.degrees(np.arcsin(d[2])); G[sd + '_eye'] = H @ rz(np.clip(ya, -24, 24)) @ ry(-np.clip(pi, -34, 9)); e0[sd] = pi
-        lid = min(1, max(lid, .10 - min(0, np.mean(list(e0.values()))) / 60)) if not still else 0; base = f.base; s.last = s.shut * lid + s.sad * (0 if still else .75 + .25 * sigh); f.V = base + s.last; V = f.pose(G, f.root); f.V = base; return V, G
+        lid = min(1, max(lid, .10 - min(0, np.mean(list(e0.values()))) / 60)) if not still else 0; base = f.base; s.last = s.shut * lid + s.sad * (0 if still else .95 + .25 * sigh); f.V = base + s.last; V = f.pose(G, f.root); f.V = base; return V, G
     def stand(s): return s.f.base[:]
     def at(s, i): return s.pose(min(s.n - 1, i) / FPS)[0]
     def way(s, u):
