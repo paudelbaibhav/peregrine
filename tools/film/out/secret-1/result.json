@@ -1,0 +1,33 @@
+{
+  "ok": false,
+  "id": "secret-1",
+  "sha": "729f7b8fbb8259aac38d16191e2c46cb1361ec24",
+  "stage": "done",
+  "at": {
+    "fetch": 0.0,
+    "install": 55.2,
+    "pictures": 81.9,
+    "films": 261.9,
+    "done": 261.9
+  },
+  "gpu": [
+    "Tesla T4, 580.178.04",
+    "Tesla T4, 580.178.04"
+  ],
+  "seconds": 261.9,
+  "drawn": 0,
+  "seconds_a_picture": 0.0,
+  "failed": [
+    "Error in sitecustomize; set PYTHONVERBOSE for traceback:",
+    "ModuleNotFoundError: No module named 'wrapt'",
+    "00:06.480  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library",
+    "ModuleNotFoundError: No module named 'PIL'",
+    "FAILED f_secret",
+    "Error in sitecustomize; set PYTHONVERBOSE for traceback:",
+    "ModuleNotFoundError: No module named 'wrapt'",
+    "00:06.480  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library",
+    "ModuleNotFoundError: No module named 'PIL'",
+    "FAILED f_secret"
+  ],
+  "parts": {}
+}
