@@ -1,29 +1,30 @@
 {
-  "ok": true,
-  "id": "bench-1",
-  "sha": "bb9a9ca55c46208459abb6942c18396c33d98aa4",
+  "ok": false,
+  "id": "hospital-lamp-1",
+  "sha": "f4bb767bf55c16e47955102338eefb8074423971",
   "stage": "done",
   "at": {
     "fetch": 0.0,
-    "install": 13.2,
-    "clothes": 45.3,
-    "first pictures": 763.7,
-    "all pictures": 812.1,
-    "film": 2053.7,
-    "done": 2156.4
+    "install": 43.4,
+    "pictures": 66.0,
+    "films": 1266.0,
+    "done": 1289.3
   },
   "gpu": [
     "Tesla T4, 580.178.04",
     "Tesla T4, 580.178.04"
   ],
-  "seconds": 2156.4,
-  "first": {
-    "1.000": 28.5,
-    "4.875": 10.3
-  },
-  "on": [
-    "draws on OPTIX Tesla T4"
+  "seconds": 1289.3,
+  "drawn": 120,
+  "seconds_a_picture": 9.9,
+  "failed": [
+    "Error in sitecustomize; set PYTHONVERBOSE for traceback:",
+    "ModuleNotFoundError: No module named 'wrapt'",
+    "00:06.058  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library",
+    "Error in sitecustomize; set PYTHONVERBOSE for traceback:",
+    "ModuleNotFoundError: No module named 'wrapt'"
   ],
-  "drawn": 211,
-  "seconds_a_picture": 11.37
+  "parts": {
+    "f_hospital_00514": 120
+  }
 }
