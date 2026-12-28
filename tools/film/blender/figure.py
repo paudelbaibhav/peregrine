@@ -78,7 +78,11 @@ class Figure:
         shown = np.ones(n, bool); 
         if s.worn:      # what lies well under cloth is not drawn
             for it in s.worn.items:
-                P, F = it['P'], it['F']; F = F[~it['sewn'][F].any(1)]; R = np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]); u, c = np.unique(np.sort(R, 1), axis=0, return_counts=True); e = np.unique(u[c == 1]); de = cKDTree(P[e]).query(P)[0]; P2 = np.where(it['sewn'][:, None], 9., P); d, q = cKDTree(P2).query(s.worn.V0); N_ = normals(s.worn.V0, f.F); g_ = P2[q] - s.worn.V0; h_ = (g_ * N_).sum(1); shown &= ~((d < .05) & (de[q] > .030) & (h_ > 0) & (np.linalg.norm(g_ - N_ * h_[:, None], axis=1) < .008))
+                P, F = it['P'], it['F']; F = F[~it['sewn'][F].any(1)]; R = np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]); u, c = np.unique(np.sort(R, 1), axis=0, return_counts=True); e = np.unique(u[c == 1]); de = cKDTree(P[e]).query(P)[0]; N_ = normals(s.worn.V0, f.F); V_ = s.worn.V0; from mathutils.bvhtree import BVHTree; bt_ = BVHTree.FromPolygons(P.tolist(), F.tolist()); lay = np.where(f.skin & (V_[:, 2] < p.L.ez - .10) & (V_[:, 2] > P[:, 2].min() - .02))[0]
+                for v_ in lay:      # straight out from the skin: cloth there, and not near its edge
+                    if not shown[v_]: continue
+                    h_ = bt_.ray_cast(Vector(V_[v_] - N_[v_] * .012), Vector(N_[v_]), .16)
+                    if h_[0] is not None and de[F[h_[2]]].min() > .026: shown[v_] = False
         s.shown = shown; body = ~inner[f.F].any(1) & shown[f.F].any(1); s.body = mesh(p.name + ' body', V, f.F[body], sk); wr = np.minimum.reduce([np.linalg.norm(V - f.J[f.id[q + '_hand']], axis=1) for q in ('left', 'right')]); s.nails_(marks, V, Nn); flesh.keep(s.body, V, **marks)
         sock = (f.group['mouth_sock'] > .5).astype(float); y, z = V[:, 1], V[:, 2]; fr = V[:, 0] > ex - .01; soot = np.exp(-(((y + .046) / .016) ** 2 + ((z - (p.lipz + .030)) / .012) ** 2)) * fr + .5 * np.exp(-(((y - .058) / .012) ** 2 + ((z - (ez - .025)) / .008) ** 2)); tika = np.clip(1.6 - np.hypot(y, z - (ez + .022)) / .0034, 0, 1) * fr * sp.get('tika', 0)
         for a, v in (('sock', sock), ('lip', marks.get('lip', sock * 0)), ('soot', soot), ('tika', tika), ('along', s.along), ('joint', s.joint)): q = s.body.data.attributes.new(a, 'FLOAT', 'POINT'); q.data.foreach_set('value', v.astype(np.float32))

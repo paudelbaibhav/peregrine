@@ -106,10 +106,10 @@ def wear(p, t, tag=''):
             if kw.get('collar') is not None: C, Pn, Fn, S_ = collar(C, Pn, Fn, **kw['collar'])
             out.update({f'P{i}': Pn.astype(np.float32), f'F{i}': Fn, f'C{i}': C.astype(np.float32), f'S{i}': S_})
         np.savez(fn, **out)
-    D = np.load(fn); return Worn(p, D, spec)
+    D = np.load(fn); return Worn(p, D, spec, B)
 class Worn:
-    def __init__(s, p, D, spec):
-        s.p = p; V0, M0 = D['V'].astype(float), D['M'].astype(float); s.items = []; f = p.f; ok = np.where(f.skin)[0]; tree = cKDTree(V0[ok]); inv = np.linalg.inv(M0)
+    def __init__(s, p, D, spec, B=None):
+        s.p = p; s.B = B; V0, M0 = D['V'].astype(float), D['M'].astype(float); s.items = []; f = p.f; ok = np.where(f.skin)[0]; tree = cKDTree(V0[ok]); inv = np.linalg.inv(M0)
         for i, sp in enumerate(spec):
             P = D[f'P{i}'].astype(float); F = D[f'F{i}']; s.add(P, F, D[f'C{i}'], sp, D[f'S{i}'], tree, ok, V0, inv)
         for i, a in enumerate(s.items):      # a collar lies over what is worn above its shirt
@@ -130,7 +130,15 @@ class Worn:
             a['off'] = np.einsum('nkij,nkj->nki', inv[a['j']], a['P'][:, None] - V0[a['j']])
         s.V0, s.inv, s.tree, s.ok = V0, inv, tree, ok
     def add(s, P, F, C, sp, S, tree=None, ok=None, V0=None, inv=None):
-        tree = tree or s.tree; ok = s.ok if ok is None else ok; V0 = s.V0 if V0 is None else V0; inv = s.inv if inv is None else inv; d, j = tree.query(P, k=14); w = 1 / (d ** 2 + 1.2e-4); w /= w.sum(1, keepdims=True); j = ok[j]; s.items.append(dict(P=P, F=F, C=C, spec=sp, sewn=S, j=j, w=w, off=np.einsum('nkij,nkj->nki', inv[j], P[:, None] - V0[j])))
+        tree = tree or s.tree; ok = s.ok if ok is None else ok; V0 = s.V0 if V0 is None else V0; inv = s.inv if inv is None else inv; s.Nb0 = getattr(s, 'Nb0', None) if getattr(s, 'Nb0', None) is not None else normals(V0, s.p.f.F); Nc = normals(P, F)
+        if not hasattr(s, 'limb'):      # the skin of the arms, and the skin without the lower arms and hands
+            f = s.p.f; ln = [f.id[n] for n in f.names if n.startswith(('left_hand', 'right_hand', 'left_elbow', 'right_elbow'))]; low = f.W[:, ln].sum(1); arm = low + f.W[:, [f.id['left_arm'], f.id['right_arm']]].sum(1); s.limb = [(k, cKDTree(V0[k])) for k in (ok[arm[ok] > .5], ok[low[ok] < .25])]
+        d, j = (np.zeros((len(P), 30)), np.zeros((len(P), 30), int)); sl = np.zeros(len(P), bool)
+        if sp[0] == 'top' and s.B is not None: t_, r_ = sleeve_of(s.B, C); sl = (t_ > .30) & (r_ < .11 - .02 * np.clip(t_, 0, 1)) & ~S
+        for m_, (k_, tr_) in ((sl, s.limb[0]), (~sl, s.limb[1])):
+            if m_.any(): d[m_], q_ = tr_.query(P[m_], k=30); j[m_] = k_[q_]
+        w = np.clip((s.Nb0[j] * Nc[:, None]).sum(-1) * 1.4 + .1, .004, 1) ; w = np.where(S[:, None], 1., w) / (d ** 2 + 1.2e-4); o_ = np.argpartition(-w, 14, 1)[:, :14]; w, j = np.take_along_axis(w, o_, 1), np.take_along_axis(j, o_, 1); w /= w.sum(1, keepdims=True);      # (the inside of a sleeve goes with the arm, not with the ribs beside it)
+        s.items.append(dict(P=P, F=F, C=C, spec=sp, sewn=S, j=j, w=w, off=np.einsum('nkij,nkj->nki', inv[j], P[:, None] - V0[j])))
         E = np.unique(np.sort(np.vstack([F[:, [a, (a + 1) % F.shape[1]]] for a in range(F.shape[1])]), 1), axis=0); s.items[-1]['E'] = E; dg = np.bincount(E.ravel(), minlength=len(P)) + 1e-9; s.items[-1]['deg'] = dg[:, None]; n = len(P); s.items[-1]['A'] = csr_matrix((np.r_[1 / dg[E[:, 0]], 1 / dg[E[:, 1]]], (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), (n, n)); return s.items[-1]
     def at(s, it, soft=6):
         """where a piece is now (own space of the person), after p.pose"""
