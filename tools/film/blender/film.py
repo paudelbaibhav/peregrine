@@ -42,8 +42,8 @@ def lamp(s_, cast, cam, sc):
             if m is not None and (F is None or r > F[1]): F = (m, r, q.head); who[0] = q
         return F, float(a.mean())
     put(p, fo); F, all_ = look(); ex = 0
-    if 'exposure' not in s_: want = .30 if not F else .27; ex = float(np.clip(1.1 * math.log2(want / max(all_, .02)), 0, 1.5 if not F else 1.0)); sc.view_settings.exposure += ex; F, all_ = look()
-    goal = .40 if F and s_.get('inside') else .50 if F and F[1] > 11 else .24      # (a face far off is only lifted out of the dark)
+    if 'exposure' not in s_: want = .31 if not F else .30; ex = float(np.clip(1.1 * math.log2(want / max(all_, .02)), 0, 1.5 if not F else 1.0)); sc.view_settings.exposure += ex; F, all_ = look()
+    goal = .40 if F and s_.get('inside') else .28 + .22 * float(np.clip((F[1] - 4) / 8, 0, 1)) if F else .3      # (a face far off is only lifted out of the dark)
     if F and F[0] < goal - .03:
         l.energy = 25.; put(p, F[2]); g = look()[0]; lift = max(.01, (g or F)[0] - F[0]); 
         for _ in range(3):
