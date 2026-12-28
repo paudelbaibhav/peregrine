@@ -88,6 +88,9 @@ class Figure:
                 if it['spec'][0] == 'top':
                     B_ = s.worn.B; t_, r_ = wardrobe.sleeve_of(B_, B_.stand()); shown[B_.k[(t_ > .10) & (t_ < .86 * min(1, sv)) & (r_ < .085) & (sv > 0)]] = False
                     if not it['spec'][1].get('open_'): z_ = B_.stand()[:, 2]; up_ = min(1.28, it['spec'][1].get('slit') or 9, (it['spec'][1].get('vee') or (9,))[0]) - .02; shown[B_.k[(z_ > it['spec'][1].get('hem', .82) + .05) & (z_ < up_) & (r_ > .075) & (np.abs(B_.stand()[:, 1]) < .24)]] = False
+            # (a few points alone that a collar happens to stand in front of are no hole in the neck)
+            from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+            E_ = np.vstack([f.F[:, [a, (a + 1) % f.F.shape[1]]] for a in range(f.F.shape[1])]); E_ = E_[~shown[E_].any(1)]; lab = connected_components(coo_matrix((np.ones(len(E_)), (E_[:, 0], E_[:, 1])), shape=(n, n)), directed=False)[1]; few = np.bincount(lab, minlength=n)[lab] < 90; few &= s.worn.V0[:, 2] > p.L.ez - .32; shown[few] = True
         s.shown = shown; body = ~inner[f.F].any(1) & shown[f.F].any(1); s.body = mesh(p.name + ' body', V, f.F[body], sk); wr = np.minimum.reduce([np.linalg.norm(V - f.J[f.id[q + '_hand']], axis=1) for q in ('left', 'right')]); s.nails_(marks, V, Nn); flesh.keep(s.body, V, **marks)
         sock = (f.group['mouth_sock'] > .5).astype(float); y, z = V[:, 1], V[:, 2]; fr = V[:, 0] > ex - .01; soot = np.exp(-(((y + .046) / .016) ** 2 + ((z - (p.lipz + .030)) / .012) ** 2)) * fr + .5 * np.exp(-(((y - .058) / .012) ** 2 + ((z - (ez - .025)) / .008) ** 2)); tika = np.clip(1.6 - np.hypot(y, z - (ez + .022)) / .0034, 0, 1) * fr * sp.get('tika', 0)
         for a, v in (('sock', sock), ('lip', marks.get('lip', sock * 0)), ('soot', soot), ('tika', tika), ('along', s.along), ('joint', s.joint)): q = s.body.data.attributes.new(a, 'FLOAT', 'POINT'); q.data.foreach_set('value', v.astype(np.float32))
