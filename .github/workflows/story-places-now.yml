@@ -1,0 +1,21 @@
+# Brings in the places that are done already, without waiting for the last. Runs only when this file changes.
+name: Story places now
+on:
+  push:
+    branches: ["claude/new-story-mode-scb5ic"]
+    paths: [".github/workflows/story-places-now.yml"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/made, pattern: 'place-*', merge-multiple: true, run-id: 52305082837, github-token: "${{ github.token }}" }
+      - run: du -sh /tmp/made; ls /tmp/made
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/film/made }
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in $(seq 1 20); do git fetch -q --depth=1 origin "$GITHUB_REF_NAME" && git checkout -q -f -B save FETCH_HEAD && mkdir -p tools/film/made && cp -r /tmp/made/* tools/film/made/ && git add -f --sparse tools/film/made && git commit -qm "Story prep: places, acting and clothes for the films [skip ci]" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((RANDOM % 10 + 3)); done; exit 1
