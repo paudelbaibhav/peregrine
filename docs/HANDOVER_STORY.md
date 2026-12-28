@@ -42,6 +42,8 @@ Both showed RUNNING at the last look. Each was expected to need about 6 to 7 hou
 See the state: `tools/kaggle/state_a.json` (films-one) and `state_b.json` (films-two) on the branch.
 Results land in `tools/film/out/films-one/` and `tools/film/out/films-two/`: pieces named `<film>_<first picture>.mkv`, plus `result.json` and logs.
 
+**Done at 16:52 UTC (22:37 Nepal time):** the watcher of films-one had given up after 5.5 hours, so a fetch job (`films-one-fetch`) waits for that run now and brings its files to `tools/film/out/films-one-fetch/` by itself. Its state shows in `state_a.json`. It waits until about 22:20 UTC at most. In `finish.json` the folder is called `films-one-fetch`, not `films-one`. The watcher of films-two runs until about 20:05 UTC; if that run is not over by then, do the same with lane b.
+
 **Likely catch:** the GitHub job that watches a run gives up after about 5.5 hours, while the run goes on at Kaggle. The state then reads `STILL ...` and no files arrive. Once the run is over, fetch them: in `tools/film/kaggle.json` give that lane a NEW id and `"mode": "fetch"`, then push:
 
     { "a": { "id": "films-one-fetch", "mode": "fetch" }, "b": { ...leave exactly as it is... } }
@@ -85,7 +87,7 @@ Also watch the small moving versions first: `tools/film/look/move_<film>.mp4`, m
 
 ## 5. From pictures to the finished game
 
-1. Write `tools/film/finish.json`, for example `{ "f_gift": ["films-one", "films-three"] }`. Later folders win. Push it.
+1. Write `tools/film/finish.json`, for example `{ "f_gift": ["films-one-fetch", "pc-one"] }`. Later folders win. Push it.
 2. "Story finish" adds film light, grain and sound, and saves `tools/film/done/<film>.mp4` (under 25 MB) with its words.
 3. Watch each whole cutscene, with sound: faces, hair, necks, sleeves, hands, lips, darkness.
 4. Put the `.mp4` and `.json` into `story/films/`. The nine names: f_start, f_call, f_bridge, f_hospital_drive, f_hospital, f_secret, f_gift, f_arrive, f_end.
@@ -176,7 +178,7 @@ What stands in the list now, with the reason:
     git pull --rebase
     git push https://paudelbaibhav@github.com/paudelbaibhav/peregrine HEAD:claude/new-story-mode-scb5ic
 
-`pieces` makes the files that "Story finish" reads, `<film>_<number of the first picture>.mkv`, 240 pictures at most (GitHub takes no file over 100 MB). It needs FFmpeg from step 1. His Git signs in as another account by default, so his name in that address matters. In `finish.json` the PC's folder stands last, so it wins: `{ "f_gift": ["films-one", "pc-one"] }`.
+`pieces` makes the files that "Story finish" reads, `<film>_<number of the first picture>.mkv`, 240 pictures at most (GitHub takes no file over 100 MB). It needs FFmpeg from step 1. His Git signs in as another account by default, so his name in that address matters. In `finish.json` the PC's folder stands last, so it wins: `{ "f_gift": ["films-one-fetch", "pc-one"] }`.
 
 `pc.py` was tried on Linux only: the list, going on after a stop, and the pieces work there.
 
