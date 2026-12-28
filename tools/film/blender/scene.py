@@ -47,11 +47,13 @@ class Player:
             if tgt is not None: pe = f.at_joint(G, q + '_eye'); d = H.T @ unit(tgt - pe); ya, pi_ = np.degrees(np.arctan2(d[1], d[0])), np.degrees(np.arcsin(d[2]))
             else: ya, pi_ = 4 * math.sin(math.floor(t * .7 + sw[1]) * 2.1), -2.
             j = .5 * math.sin(t * 7.3); G[q + '_eye'] = H @ rz(np.clip(ya + j, -26, 26)) @ ry(-np.clip(pi_, -30, 12)); e0.append(pi_)
-        lid = max(0, .05 - min(0, np.mean(e0)) / 62) + g('sleepy')
+        lid = max(0, .05 - min(0, np.mean(e0)) / 62) + g('sleepy') + float(keys(t, x.get('feel', {}).get('sleepy', [(0, 0.)])))
         for b, wd in p.blinks: lid = max(lid, 1.12 * math.exp(-((t - b) / (wd * .42)) ** 2))
         aw = p.spec.get('awake', .26 if p.spec.get('female') else .14); W = {'shut': min(1, lid) * (1 + aw) - aw * (1 - min(1, abs(np.mean(e0)) / 25)), 'open': .92 * op + g('gape'), 'wide': w * .8, 'round': r * .8}
         W['smile'] = p.spec.get('ease', .16)
-        for n, q in x.get('feel', {}).items(): n = 'raise' if n == 'raised' else n; W[n] = W.get(n, 0) + float(keys(t, q))
+        for n, q in x.get('feel', {}).items():
+            if n == 'sleepy': continue
+            n = 'raise' if n == 'raised' else n; W[n] = W.get(n, 0) + float(keys(t, q))
         W['cheer'] = W.get('cheer', 0) + min(1.1, .85 * max(0, W.get('smile', 0) - .2) + .9 * W.get('grin', 0))
         if loud: W['raise'] = W.get('raise', 0) + .22 * loud * max(0, math.sin(t * 3.1 + 1))
         p.last = sum(p.shape[n] * v for n, v in W.items() if abs(v) > 1e-4) if any(abs(v) > 1e-4 for v in W.values()) else np.zeros_like(p.base); f.V = p.base + p.last; V = f.pose(G, f.root); f.V = p.base; p.G = G; p.own_V = V; s.H = H; s.hands = {c: base + Rz @ (f.at_joint(G, q + '_hand') * kk) for q, c in (('left', 'L'), ('right', 'R'))}; s.tips = {c: base + Rz @ ((f.at_joint(G, q + '_hand_thumb_3') + f.at_joint(G, q + '_hand_index_3')) / 2 * kk) for q, c in (('left', 'L'), ('right', 'R'))}; s.headed = (base + Rz @ (f.at_joint(G, 'head') * kk), Rz @ H); return p.world(V)
