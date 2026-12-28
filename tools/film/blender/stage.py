@@ -24,7 +24,7 @@ def nodes(name):
 IM = {}
 def img(path, data=False):
     k = (path, data)
-    if k not in IM: i = bpy.data.images.load(path if path[0] == '/' else f'{ROOT}/{path}', check_existing=False); i.colorspace_settings.name = 'Non-Color' if data else 'sRGB'; IM[k] = i
+    if k not in IM: i = bpy.data.images.load(path if os.path.isabs(path) else f'{ROOT}/{path}', check_existing=False); i.colorspace_settings.name = 'Non-Color' if data else 'sRGB'; IM[k] = i
     return IM[k]
 def photo(name, albedo, normal, size, rough=.85, tint=None, bump=1., coords='Object', sheen=0):
     """a photo laid flat (object x, y), size metres a tile, broken up with a second turned copy so that it doesn't repeat"""
