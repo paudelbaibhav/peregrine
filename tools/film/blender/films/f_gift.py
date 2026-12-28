@@ -6,7 +6,7 @@ def shots(act, C):
     return [
         dict(L, t0=0, cam=C.old(0, 3.4, f=5.6), cast=[kr(share=0.), ka(gripL='hold', gripR='pinch')], at=1.7, around=60, far=600),
         # she knows it by ear
-        dict(L, t0=3.4, cam=F('kriti', 3.4, 7.0, az=30, d=1.45, mm=80, f=2.0, side=.10, low=.06, push=.14, ref=5.5), cast=[kr(lines=line(1), look=[(3.4, None), (4.2, 'kaji', .5)], feel=dict(smile=[(3.4, .1), (4.4, .5, .5), (5.8, .85, .5)], **{"raise": [(3.4, 0), (4.0, .5, .3), (5.4, .1, .5)]}))], wide=1.5),
+        dict(L, t0=3.4, cam=F('kriti', 3.4, 7.0, az=-20, d=1.45, mm=80, f=2.0, side=.10, low=.06, push=.14, ref=5.5), cast=[kr(lines=line(1), look=[(3.4, None), (4.2, 'kaji', .5)], feel=dict(smile=[(3.4, .1), (4.4, .5, .5), (5.8, .85, .5)], **{"raise": [(3.4, 0), (4.0, .5, .3), (5.4, .1, .5)]}))], wide=1.5),
         dict(L, t0=7.0, cam=F('kaji', 7.0, 11.9, az=-28, d=1.55, mm=72, f=2.2, side=-.12, low=.08, follow=.8, ref=8.4), cast=[ka(lines=line(2), look=[(7.0, None), (7.6, 'kriti', .5)], feel=dict(smile=[(7, 0), (8.8, .35, .6), (10.2, .6, .6)]), gripL='rest', gripR='rest'), kr(look=[(7.0, 'kaji')])], wide=1.6),
         # across the yard, her eyes shut
         dict(L, t0=11.9, cam=C.old(11.9, 18.2, f=5.6), cast=[kr(feel=dict(shut=[(11.9, 1.)], smile=[(11.9, .7)]), blinks=[]), ka(feel=dict(smile=[(11.9, .45)]))] + far(*N), at=15., around=60, far=600),
