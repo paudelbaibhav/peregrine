@@ -1,0 +1,77 @@
+[{"stream_name":"stderr","time":7.98332216,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":7.983392242,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":7.983399931,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":7.983403615,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":8.637290477,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":8.637327246,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":8.637331252,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":8.637334153,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":9.822884356,"data":"[0 s] fetch\n"}
+,{"stream_name":"stdout","time":23.035345216,"data":"[13 s] install\n"}
+,{"stream_name":"stderr","time":27.491284359,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stderr","time":27.693966063,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stderr","time":27.693996584,"data":"\n"}
+,{"stream_name":"stderr","time":27.694000837,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stdout","time":55.134725173,"data":"[45 s] clothes\n"}
+,{"stream_name":"stderr","time":55.190123702,"data":"Error in sitecustomize; set PYTHONVERBOSE for traceback:\n"}
+,{"stream_name":"stderr","time":55.190168956,"data":"ModuleNotFoundError: No module named 'wrapt'\n"}
+,{"stream_name":"stderr","time":55.194425553,"data":"Error in sitecustomize; set PYTHONVERBOSE for traceback:\n"}
+,{"stream_name":"stderr","time":55.195847583,"data":"ModuleNotFoundError: No module named 'wrapt'\n"}
+,{"stream_name":"stderr","time":55.39303958,"data":"Error in sitecustomize; set PYTHONVERBOSE for traceback:\n"}
+,{"stream_name":"stderr","time":55.393064529,"data":"ModuleNotFoundError: No module named 'wrapt'\n"}
+,{"stream_name":"stderr","time":55.393069973,"data":"Error in sitecustomize; set PYTHONVERBOSE for traceback:\n"}
+,{"stream_name":"stderr","time":55.393074997,"data":"ModuleNotFoundError: No module named 'wrapt'\n"}
+,{"stream_name":"stderr","time":55.393079753,"data":"\n"}
+,{"stream_name":"stderr","time":55.393084339,"data":"Error in sitecustomize; set PYTHONVERBOSE for traceback:\n"}
+,{"stream_name":"stderr","time":55.393089111,"data":"ModuleNotFoundError: No module named 'wrapt'\n"}
+,{"stream_name":"stderr","time":55.393093963,"data":"Error in sitecustomize; set PYTHONVERBOSE for traceback:\n"}
+,{"stream_name":"stderr","time":55.393098753,"data":"ModuleNotFoundError: No module named 'wrapt'\n"}
+,{"stream_name":"stdout","time":225.841405278,"data":"trousers 18338 points 164.2 s\n"}
+,{"stream_name":"stdout","time":226.051263804,"data":"trousers 18338 points 164.2 s\n"}
+,{"stream_name":"stdout","time":391.43519618,"data":"shirt 14159 points 164.3 s\n"}
+,{"stream_name":"stdout","time":391.643405993,"data":"shirt 14159 points 164.3 s\n"}
+,{"stream_name":"stdout","time":773.086563354,"data":"jacket 33561 points 376.6 s\n"}
+,{"stream_name":"stdout","time":773.291490028,"data":"jacket 33561 points 376.6 s\n"}
+,{"stream_name":"stdout","time":773.45534997,"data":"[764 s] first pictures\n"}
+,{"stream_name":"stdout","time":821.909352058,"data":"['draws on OPTIX Tesla T4'] {'1.000': 28.5, '4.875': 10.3}\n"}
+,{"stream_name":"stdout","time":821.910887069,"data":"[812 s] all pictures\n"}
+,{"stream_name":"stdout","time":2063.495787964,"data":"[2054 s] film\n"}
+,{"stream_name":"stdout","time":2166.208645529,"data":"[2156 s] done\n"}
+,{"stream_name":"stdout","time":2166.209767488,"data":"{\n"}
+,{"stream_name":"stdout","time":2166.209791578,"data":"  \"ok\": true,\n"}
+,{"stream_name":"stdout","time":2166.209797867,"data":"  \"id\": \"bench-1\",\n"}
+,{"stream_name":"stdout","time":2166.209802597,"data":"  \"sha\": \"bb9a9ca55c46208459abb6942c18396c33d98aa4\",\n"}
+,{"stream_name":"stdout","time":2166.20981296,"data":"  \"stage\": \"done\",\n"}
+,{"stream_name":"stdout","time":2166.209817721,"data":"  \"at\": {\n"}
+,{"stream_name":"stdout","time":2166.209838562,"data":"    \"fetch\": 0.0,\n"}
+,{"stream_name":"stdout","time":2166.209844286,"data":"    \"install\": 13.2,\n"}
+,{"stream_name":"stdout","time":2166.209849327,"data":"    \"clothes\": 45.3,\n"}
+,{"stream_name":"stdout","time":2166.209854462,"data":"    \"first pictures\": 763.7,\n"}
+,{"stream_name":"stdout","time":2166.209859812,"data":"    \"all pictures\": 812.1,\n"}
+,{"stream_name":"stdout","time":2166.209864476,"data":"    \"film\": 2053.7,\n"}
+,{"stream_name":"stdout","time":2166.20986899,"data":"    \"done\": 2156.4\n"}
+,{"stream_name":"stdout","time":2166.2098734,"data":"  },\n"}
+,{"stream_name":"stdout","time":2166.209883482,"data":"  \"gpu\": [\n"}
+,{"stream_name":"stdout","time":2166.209887118,"data":"    \"Tesla T4, 580.178.04\",\n"}
+,{"stream_name":"stdout","time":2166.209890321,"data":"    \"Tesla T4, 580.178.04\"\n"}
+,{"stream_name":"stdout","time":2166.209893358,"data":"  ],\n"}
+,{"stream_name":"stdout","time":2166.209896184,"data":"  \"seconds\": 2156.4,\n"}
+,{"stream_name":"stdout","time":2166.209899144,"data":"  \"first\": {\n"}
+,{"stream_name":"stdout","time":2166.209902117,"data":"    \"1.000\": 28.5,\n"}
+,{"stream_name":"stdout","time":2166.209905585,"data":"    \"4.875\": 10.3\n"}
+,{"stream_name":"stdout","time":2166.209908619,"data":"  },\n"}
+,{"stream_name":"stdout","time":2166.209911427,"data":"  \"on\": [\n"}
+,{"stream_name":"stdout","time":2166.209914366,"data":"    \"draws on OPTIX Tesla T4\"\n"}
+,{"stream_name":"stdout","time":2166.20991731,"data":"  ],\n"}
+,{"stream_name":"stdout","time":2166.20992013,"data":"  \"drawn\": 211,\n"}
+,{"stream_name":"stdout","time":2166.209923526,"data":"  \"seconds_a_picture\": 11.37\n"}
+,{"stream_name":"stdout","time":2166.209941264,"data":"}\n"}
+,{"stream_name":"stderr","time":2168.901917949,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":2168.901968677,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":2169.05898027,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":2169.059024911,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":2169.851576521,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":2169.932090917,"data":"[NbConvertApp] Writing 7735 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":2172.655111734,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":2173.191379574,"data":"[NbConvertApp] Writing 300895 bytes to __results__.html\n"}
+]

@@ -1,0 +1,29 @@
+{
+  "ok": true,
+  "id": "bench-1",
+  "sha": "bb9a9ca55c46208459abb6942c18396c33d98aa4",
+  "stage": "done",
+  "at": {
+    "fetch": 0.0,
+    "install": 13.2,
+    "clothes": 45.3,
+    "first pictures": 763.7,
+    "all pictures": 812.1,
+    "film": 2053.7,
+    "done": 2156.4
+  },
+  "gpu": [
+    "Tesla T4, 580.178.04",
+    "Tesla T4, 580.178.04"
+  ],
+  "seconds": 2156.4,
+  "first": {
+    "1.000": 28.5,
+    "4.875": 10.3
+  },
+  "on": [
+    "draws on OPTIX Tesla T4"
+  ],
+  "drawn": 211,
+  "seconds_a_picture": 11.37
+}
