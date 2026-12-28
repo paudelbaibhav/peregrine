@@ -41,12 +41,13 @@ def collar(piece, deep=.058, rows=10):
     path = np.array(path); X = P[path]; out = X - [-.008, 0, 0]; out[:, 2] = 0; out = out / np.linalg.norm(out, axis=1, keepdims=True); n = len(P); V, Q = [P], []; last = path; k = np.linspace(0, 1, len(path)); end = np.minimum(1, np.minimum(k, 1 - k) * 14 + .45)
     for r in range(1, rows + 1): u = r / rows * deep; up = min(u, .022) - max(0, u - .030) * .85; o = .002 + max(0, u - .016) * .62; Y = X + np.array([0, 0, 1.]) * up + out * o; Y = X + (Y - X) * end[:, None] ** (r / rows); ids = np.arange(len(path)) + n + (r - 1) * len(path); V.append(Y); Q.append(np.c_[last[:-1], last[1:], ids[1:], ids[:-1]]); last = ids
     Q = np.vstack(Q); a = P[F[0]]; return np.vstack(V), np.vstack([F, Q[:, ::-1]]), np.r_[e, np.zeros(rows * len(path), bool)]
+def yoke(a, b): return lambda P: (np.abs(P[:, 1]) > a) & (np.abs(P[:, 1]) < b) & (P[:, 2] > 1.36) & (P[:, 0] > -.055) & (P[:, 0] < .025)      # what lies on the shoulders stays there
 def shirt(B, vox=.0078):
-    V = B.stand(); ay = lambda c: np.abs(c[:, 1]); keep = lambda P: (P[:, 2] > .84) & (P[:, 2] < 1.455) & (ay(P) < .29) & ~((ay(P) < .27) & (P[:, 2] < .84)); lo, G, D = field(V, B.F, keep, vox, 1.2); P, F = nets(lo, D - .006, vox); return cut(P, F, [plane((0, 0, .87), (0, 0, -1)), lambda c: (np.hypot(c[:, 0] + .008, c[:, 1]) < .080) & (c[:, 2] > 1.36), lambda c: ay(c) > .262])
+    V = B.stand(); ay = lambda c: np.abs(c[:, 1]); keep = lambda P: (P[:, 2] > .84) & (P[:, 2] < 1.45 - .45 * np.clip(P[:, 0], 0, .2)) & (ay(P) < .29) & ~((ay(P) < .27) & (P[:, 2] < .84)); lo, G, D = field(V, B.F, keep, vox, 1.2); P, F = nets(lo, D - .006, vox); return cut(P, F, [plane((0, 0, .87), (0, 0, -1)), lambda c: (np.hypot(c[:, 0] + .008, c[:, 1]) < .080) & (c[:, 2] > 1.36), lambda c: ay(c) > .262])
 def trousers(B, vox=.0080):
     V = B.stand(); keep = lambda P: (P[:, 2] > .05) & (P[:, 2] < 1.02) & (np.abs(P[:, 1]) < .24); lo, G, D = field(V, B.F, keep, vox, 1.4); g = G.reshape(-1, 3); ease = .010 + .012 * sm(g[:, 2], .75, .30); P, F = nets(lo, D - ease.reshape(D.shape), vox); return cut(P, F, [plane((0, 0, .97), (0, 0, 1)), plane((0, 0, .10), (0, 0, -1))])
 def follow(P0, B, V0):      # a piece of clothing pinned where it is worn: its points kept to the body's nearest ones
-    from scipy.spatial import cKDTree; i = cKDTree(V0).query(P0, k=1)[1]; return i, P0 - V0[i]
+    from scipy.spatial import cKDTree; i = cKDTree(V0).query(P0, k=1)[1]; return i, np.linalg.norm(P0 - V0[i], axis=1)[:, None]
 def run(B, piece, name, frames, loose, bend, thick, under=(), stiff=None, t_in=1.1, settle=.7, sub=9, pin=None, **k):
     """under: what is worn beneath (lists of points per moment, squares)"""
     P, F, edge = piece; t0 = time.time(); w = np.ones(len(P)); V0 = B.stand(); pins = None
@@ -57,12 +58,12 @@ def run(B, piece, name, frames, loose, bend, thick, under=(), stiff=None, t_in=1
         for q_ in range(sub):
             m = (q_ + 1) / sub; Q = last * (1 - m) + A * m; QF = [(Q, normals(Q, B.F), (A - last) / sub)]
             for tr, tf in under: a, b = tr[max(0, f - 1)], tr[f]; R = a * (1 - m) + b * m; QF.append((R, normals(R, tf), (b - a) / sub))
-            body = (np.vstack([x[0] for x in QF]), np.vstack([x[1] for x in QF]), np.vstack([x[2] for x in QF])); p = None if pin is None else (q, Q[ni] + off); c.step(dt, body, n=n, pins=p, **{'pull': 3.2, **k}); n += 1
+            body = (np.vstack([x[0] for x in QF]), np.vstack([x[1] for x in QF]), np.vstack([x[2] for x in QF])); p = None if pin is None else (q, Q[ni] + QF[0][1][ni] * off); c.step(dt, body, n=n, pins=p, **{'pull': 3.2, **k}); n += 1
         last = A; track.append(c.P.astype(np.float32).copy())
     print(name, len(P), 'points', round(time.time() - t0, 1), 's', flush=True); return track, F, edge, into + calm
 if __name__ == '__main__':
     B = Old() if os.environ.get('BODY') == 'old' else New(); fr = int(sys.argv[2]) if len(sys.argv) > 2 else len(B.poses); out = {}
     tr, tf, te, skip = run(B, trousers(B), 'trousers', fr, 1.03, .16, .005, pin=lambda P: P[:, 2] > .945, gap=.004, rub=.25, its=10)
-    st, sf, _, _ = run(B, shirt(B), 'shirt', fr, 1.02, .12, .004, under=[(tr, tf)], gap=.003, rub=.3, its=9)
-    cuffs = lambda P: np.where(np.abs(P[:, 1]) > B.wrist - .045, .86, np.where((P[:, 2] < .85) & (np.abs(P[:, 1]) < .28), .97, 1.05)); jk, jf, je, _ = run(B, coat := collar(jacket(B)), 'jacket', fr, cuffs, .20, .005, under=[(tr, tf), (st, sf)], stiff=lambda P: .9 * sm(P[:, 2], 1.405, 1.425) * (np.hypot(P[:, 0], P[:, 1]) < .15) + .5 * (np.abs(P[:, 1]) < .016) * (P[:, 0] > 0), gap=.0032, rub=.22, its=11)
+    st, sf, _, _ = run(B, shirt(B), 'shirt', fr, 1.02, .12, .004, under=[(tr, tf)], pin=yoke(.055, .13), gap=.003, rub=.3, its=9)
+    cuffs = lambda P: np.where(np.abs(P[:, 1]) > B.wrist - .045, .86, np.where((P[:, 2] < .85) & (np.abs(P[:, 1]) < .28), .97, 1.05)); jk, jf, je, _ = run(B, coat := collar(jacket(B)), 'jacket', fr, cuffs, .20, .005, under=[(tr, tf), (st, sf)], pin=yoke(.06, .14), stiff=lambda P: .9 * sm(P[:, 2], 1.405, 1.425) * (np.hypot(P[:, 0], P[:, 1]) < .15) + .5 * (np.abs(P[:, 1]) < .016) * (P[:, 0] > 0), gap=.0032, rub=.22, its=11)
     np.savez(sys.argv[1], jacket=np.array(jk[skip:]), jf=jf, je=je, jr=coat[0], trousers=np.array(tr[skip:]), tf=tf, shirt=np.array(st[skip:]), sf=sf)

@@ -2,7 +2,7 @@
 import math, os, sys, time; import numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from stage import *; import stage
 OUT, W, H, SPP = sys.argv[1], *map(int, sys.argv[2:5]); os.makedirs(OUT, exist_ok=True); PLATES = os.environ.get('PLATES', '/mnt/project-files/story/filming'); rng = np.random.default_rng(7)
 sc = begin(W, H, SPP, .35)
-SUN = sun(158, 27, 7.5, '#ffd2a0', .7); world('#8fa9c8', '#d6d6cf', 1.0, SUN)      # low, behind his right shoulder: the light comes round the edges
+SUN = sun(59, 19, 6.0, '#ffd6a8', .7); world('#8fa9c8', '#d6d6cf', 1.0, SUN)      # low, from where the other man stands: Kaji sits in his shadow until he goes
 # ---------- the ground: earth, small stones, dry grass, last year's leaves
 g = photo('earth', 'terrain/litter_albedo.webp', 'terrain/litter_normal.webp', 1.6, .9, (.95, .88, .78, 1)); n = 220; xs, ys = np.meshgrid(np.linspace(-9, 6, n), np.linspace(-9, 9, n), indexing='ij'); zs = .02 * np.sin(xs * 1.3 + ys * .7) + .012 * np.sin(xs * 3.1 - ys * 2.3) - .02 * np.exp(-(xs ** 2) / .3); i = np.arange(n * n).reshape(n, n); mesh('ground', np.c_[xs.ravel(), ys.ravel(), zs.ravel()], np.c_[i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()], g)
 def stones(k):
@@ -34,14 +34,15 @@ for y in (-.66, .66): plank(-.18, .18, y - .05, y + .05, .02, .43)
 nail = nodes('nail'); nail[3].inputs['Metallic'].default_value = 1; nail[3].inputs['Base Color'].default_value = lin('#6b5a4c'); nail[3].inputs['Roughness'].default_value = .45; a = np.linspace(0, 2 * np.pi, 15)[:-1]; NV = np.vstack([[0, 0, .0012], np.c_[np.cos(a) * .0045, np.sin(a) * .0045, a * 0]]); NF = [[0, i + 1, (i + 1) % 14 + 1] for i in range(14)]; pl = [(x, y + d, .472 + b_ * (1 - (y / .85) ** 2) + .0004) for x, b_ in ((-.14, -.004), (.004, -.007), (.147, -.003)) for y in (-.66, .66) for d in (-.02, .022)]; scatter('nails', NV, NF, pl, np.tile(np.eye(3), (12, 1, 1)), np.ones(12), nail[0])
 # ---------- the world far behind (the game's own), as seen from the bench
 plate('field', f'{PLATES}/x_plate_0.5.png', (1.55, 0, 1.0), (-9.25, .6, 1.25), 44, 60, 1.7); plate('road', f'{PLATES}/x_plate_1.5.png', (-1.45, 0, 1.45), (12.75, -.6, 1.0), 44, 60, 1.6)
-if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bench_people.py')): import bench_people as BP
+if not os.environ.get('EMPTY'): import bench_people as BP
 else: BP = None
 CAM = camera(85, 2.0)
+CUT = 3.4
 def smooth(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
 def shot(t):
-    hand = lambda s: .0035 * math.sin(t * 1.3 + s) + .0018 * math.sin(t * 3.7 + s * 2)      # held by a person: it breathes
-    if t < 4.6: k = t / 4.6; p = (1.30 - .16 * k + hand(1), -.42 + .10 * k + hand(2), .98 + hand(3)); at = (.12, .02, .74 + .015 * k); aim(CAM, p, at, (.20, .0, .76)); CAM.data.lens = 60
-    else: k = (t - 4.6) / 4.4; p = (-.62 + hand(1), .62 - .05 * k + hand(2), 1.52 + hand(3)); at = (.35, -.10, .78); aim(CAM, p, at, (.22, -.02, .80)); CAM.data.lens = 55
+    hand = lambda s: .0030 * math.sin(t * 1.3 + s) + .0014 * math.sin(t * 3.7 + s * 2)      # held by a person: it breathes
+    if t < CUT: k = t / CUT; p = (1.34 - .14 * k + hand(1), .02 + .10 * k + hand(2), 1.16 + hand(3)); at = (.18, .085, .845 + .008 * k); aim(CAM, p, at, (.26, .17, .87)); CAM.data.lens = 85; CAM.data.dof.aperture_fstop = 2.4
+    else: k = (t - CUT) / (8.8 - CUT); p = (1.42 - .16 * k + hand(1), .22 + .05 * k + hand(2), 1.21 + hand(3)); e = sum((BP.eyes_at(max(0, t + d))[0] for d in (-.3, 0, .3))) / 3 if BP else np.array([.09, .03, 1.25]); at = (.05, .02 + .55 * (e[1] - .02), 1.195 + .55 * (e[2] - 1.25)); aim(CAM, p, at, tuple(e + BP.f.R[BP.head][:, 0] * .012) if BP else at); CAM.data.lens = 100; CAM.data.dof.aperture_fstop = 2.2
 def draw(t, name): shot(t); BP and BP.at(t); sc.render.filepath = name; t0 = time.time(); bpy.ops.render.render(write_still=True); print(f'{t:.3f} {time.time() - t0:.1f} s', flush=True)
 if ':' in sys.argv[5]:
     a, b = map(float, sys.argv[5].split(':'))
