@@ -56,14 +56,16 @@ everybody who needs a driver. On Saturdays you race, as somebody called Maya. Un
 
 From and to in seconds, in their order. The English is shown, the Nepali is heard. The names: `f_start`, `f_call`, `f_bridge`, `f_hospital_drive`, `f_hospital`, `f_secret`, `f_gift`, `f_arrive`, `f_end`. A film that is not there, or that the browser cannot play, is gone past: nobody is ever stuck.
 
-How they are made, all of it our own (`tools/film/`):
+How they are made (`tools/film/`). Clothes, hair, skin, places and cars are our own; only the bare shape of a human body and face is Google's GNM (Apache 2.0, its file is not in this branch: `gnm_body.npz` on `claude/gnm-model`).
 
-1. **The people:** `people/make.py` builds them into `people/bin/` (not kept in the repository: `OUT=tools/film/people/bin python3 tools/film/people/make.py`, about ten minutes).
-2. **The scenes:** `scenes/<id>.mjs`: where everybody stands, what they do, every shot of the camera, by the second. `stage.mjs` puts them into the game's own world, `rig.mjs` moves their bones, `kit.mjs` has the small things. `lines.mjs` writes how long each spoken line is into `lines.json`.
-3. **Filming:** `film.mjs` draws the game's world in Ultra, 1920 x 1080, 24 pictures a second, without a browser. `f_hospital` is drawn by Blender (`blender/`). One picture takes about 25 s without a graphics card, so GitHub's computers do it, twenty at a time: a change of `jobs.json` starts `.github/workflows/story-films.yml` (name your branch in it).
-4. **Sound:** `sound:<id>` in `jobs.json` gives the world and the engines, `mix.py` adds the voices, the crowd and the small noises, and writes the words with their seconds.
-5. **Cutting:** `cut.py` joins the stretches, gives them their colours and the fades, and writes `story/films/`.
-6. **Looking:** `watch.mjs` opens the story in Google Chrome and lets every film run (`.github/workflows/story-watch.yml`, a change of `watch.json`).
+1. **The scenes:** `scenes/<id>.mjs`: where everybody stands, what they do, every shot of the camera, by the second. `stage.mjs` puts them into the game's own world, `rig.mjs` moves their bones, `kit.mjs` has the small things. `perform.js` writes the acting down, picture by picture.
+2. **The places:** `dump.js` and `pack.py` take what a shot sees out of the game: shapes, and pictures of the bare colours, directions and gloss from the film's camera. A shot that travels gets many such pictures along its way, the car thirteen from all sides, things that are held their own.
+3. **The people:** `blender/gnm.py` and `person.py` make a face for each, `hair.py`, `wardrobe.py` and `tailor.py` their hair and clothes, `scene.py` lets them move, look, speak and hold things.
+4. **The films:** `blender/films/<id>.py` has the shots again with film lenses and light; `film.py <film> <folder> 1920 1080 40 "0:51"` draws them with Blender's Cycles: about 5 minutes a picture on a processor, about 11 seconds on a graphics card.
+5. **The drawing:** a change of `kaggle.json` starts `.github/workflows/story-kaggle.yml`, which gives the job to the owner's private Kaggle notebooks (two cards) and brings the results back. `prep.json` starts the places, the clothes and single pictures to look at, `moving.json` small moving versions.
+6. **Sound:** `mix.py` has the voices, the crowd, the world and the engines, and writes the words with their seconds.
+7. **Finishing:** `finish.json` starts `.github/workflows/story-finish.yml`: `finish.py` gives the pictures their film light and grain, `join.py` puts picture and sound into one file under 25 MB.
+8. **Looking:** `watch.mjs` opens the story in Google Chrome and lets every film run (`.github/workflows/story-watch.yml`, a change of `watch.json`).
 
 ## The voices
 
