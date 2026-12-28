@@ -59,7 +59,7 @@ class Place:
     def material(s, q, car, coat, mov=False):
         m, N, L, p = nodes(q['name'] or 'seen'); out = N['Material Output'].inputs['Surface']; glass = q['opacity'] < .95 or (q.get('trans') or 0) > 0
         if glass:
-            T = N.new('ShaderNodeBsdfTransparent'); k = 1 - q['opacity']; c = q['color'] or (1, 1, 1); T.inputs[0].default_value = tuple(max(.0, (1 - q['opacity']) + q['opacity'] * v * .5) for v in c) + (1,); G = N.new('ShaderNodeBsdfGlossy'); G.inputs['Roughness'].default_value = .015; f = N.new('ShaderNodeFresnel'); f.inputs[0].default_value = 1.5; x = N.new('ShaderNodeMixShader'); L.new(f.outputs[0], x.inputs[0]); L.new(T.outputs[0], x.inputs[1]); L.new(G.outputs[0], x.inputs[2]); L.new(x.outputs[0], out); return m
+            T = N.new('ShaderNodeBsdfTransparent'); op_ = q['opacity'] * (.45 if car else 1.); c = q['color'] or (1, 1, 1); T.inputs[0].default_value = tuple(max(.0, (1 - op_) + op_ * v * .5) for v in c) + (1,); G = N.new('ShaderNodeBsdfGlossy'); G.inputs['Roughness'].default_value = .015; f = N.new('ShaderNodeFresnel'); f.inputs[0].default_value = 1.5; x = N.new('ShaderNodeMixShader'); L.new(f.outputs[0], x.inputs[0]); L.new(T.outputs[0], x.inputs[1]); L.new(G.outputs[0], x.inputs[2]); L.new(x.outputs[0], out); return m
         if q['map'] and not car and q['test']:
             t = N.new('ShaderNodeTexImage'); t.image = img(os.path.abspath(f"{s.f}/{q['map'][0]}")); uv = N.new('ShaderNodeTexCoord'); mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1, -1 if not q['map'][1] else 1, 1); mp.inputs['Location'].default_value = (0, 1 if not q['map'][1] else 0, 0); L.new(uv.outputs['UV'], mp.inputs[0]); L.new(mp.outputs[0], t.inputs[0]); col = t.outputs[0]
             c = q['color']; 

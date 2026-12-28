@@ -26,9 +26,11 @@ def lamp(s_, cast, cam, sc):
     """the soft lamp a film crew puts beside the camera: as strong as the nearest face needs (measured in a small picture), and the exposure of the whole picture"""
     from bpy_extras.object_utils import world_to_camera_view as seen; from PIL import Image; near = [q for q in cast if not q.fig.far]; who = [None]; tm = s_.get('at', (s_['t0'] + s_['t1']) / 2); tm = min(max(tm, s_['t0']), s_['t1'] - .05); [q.at(tm) for q in cast]; p, at, mm, fo, f = view(s_, tm); aim(cam, p, at, fo, 0); cam.data.lens = mm; cam.data.dof.aperture_fstop = f; R = sc.render; keep = (R.resolution_x, R.resolution_y, sc.cycles.samples, R.filepath); R.resolution_x, R.resolution_y, sc.cycles.samples = 240, 135, 10; bpy.context.view_layer.update()
     l = bpy.data.lights.new('lamp', 'AREA'); l.shape = 'DISK'; l.size = 1.3; l.energy = 0; l.color = (1, .87, .74); o = bpy.data.objects.new('lamp', l); sc.collection.objects.link(o); o.visible_camera = False; o.visible_glossy = False; side = s_.get('lampside', 1)
+    l2 = o2 = None
+    if s_.get('inside'): l.color = (1, .92, .84); l2 = bpy.data.lights.new('fill', 'AREA'); l2.shape = 'DISK'; l2.size = .5; l2.energy = 0; l2.color = (.72, .85, 1); o2 = bpy.data.objects.new('fill', l2); sc.collection.objects.link(o2); o2.visible_camera = o2.visible_glossy = False
     def put(p, fo):
         p, h = np.array(p, float), np.array(fo, float); D = p - h; D[2] = 0; m_ = np.linalg.norm(D) + 1e-6; D = D / m_; k_ = min(1., m_ / 1.4); S = np.array([-D[1], D[0], 0]) * side; l.size = 1.3 * k_; c = h + (D * 1.25 + S * 1.05 + [0, 0, .85]) * k_;
-        if s_.get('inside'): l.size = .26; m2 = min(.7 * m_, .5); c = h + D * m2 + S * m2 * .45 + [0, 0, .16]      # (in the car: a small one before the windscreen)
+        if s_.get('inside'): l.size = .36; m2 = min(.7 * m_, .5); c = h + D * m2 + S * m2 * .7 + [0, 0, .14]; c2 = h + D * m2 * .5 - S * m2 * .9 + [0, 0, .20]; l2.energy = l.energy * .3; o2.matrix_world = Matrix.Translation(Vector(c2)) @ (Vector(h) - Vector(c2)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()      # (in the car: a small one before the windscreen)
         o.matrix_world = Matrix.Translation(Vector(c)) @ (Vector(h) - Vector(c)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
     def look():
         R.filepath = f'/tmp/lamp{os.getpid()}.png'; bpy.ops.render.render(write_still=True); a = np.asarray(Image.open(R.filepath).convert('L'), float) / 255; F = None
@@ -42,13 +44,15 @@ def lamp(s_, cast, cam, sc):
             if m is not None and (F is None or r > F[1]): F = (m, r, q.head); who[0] = q
         return F, float(a.mean())
     put(p, fo); F, all_ = look(); ex = 0
-    if 'exposure' not in s_: want = .31 if not F else .30; ex = float(np.clip(1.1 * math.log2(want / max(all_, .02)), 0, 1.5 if not F else 1.0)); sc.view_settings.exposure += ex; F, all_ = look()
-    goal = .40 if F and s_.get('inside') else .28 + .22 * float(np.clip((F[1] - 4) / 8, 0, 1)) if F else .3      # (a face far off is only lifted out of the dark)
+    if 'exposure' not in s_:
+        want = .31 if not F else .30; ex = float(np.clip(1.1 * math.log2(want / max(all_, .02)), 0, 1.5 if not F else 1.0)); sc.view_settings.exposure += ex; F, all_ = look()
+        while F and F[0] > .56 and ex > .05: d_ = min(.35, ex); ex -= d_; sc.view_settings.exposure -= d_; F, all_ = look()      # (a dark room is no reason to burn the face)
+    goal = .32 if F and s_.get('inside') else .28 + .22 * float(np.clip((F[1] - 4) / 8, 0, 1)) if F else .3      # (a face far off is only lifted out of the dark)
     if F and F[0] < goal - .03:
         l.energy = 25.; put(p, F[2]); g = look()[0]; lift = max(.01, (g or F)[0] - F[0]); 
         for _ in range(3):
             if not g or abs(g[0] - goal) < .03: break
-            l.energy = float(np.clip(l.energy * np.clip((goal - F[0]) / max(.01, g[0] - F[0]), .25, 4.), 1, 900)); g = look()[0]
+            l.energy = float(np.clip(l.energy * np.clip((goal - F[0]) / max(.01, g[0] - F[0]), .25, 4.), 1, 900)); put(p, F[2]); g = look()[0]
         print(f"lamp {l.energy:.0f} W, face {F[0]:.2f} -> {g[0] if g else 0:.2f}, exposure +{ex:.2f}", flush=True)
     else: print(f"no lamp, face {F and round(F[0], 2)}, exposure +{ex:.2f}", flush=True)
     R.resolution_x, R.resolution_y, sc.cycles.samples, R.filepath = keep; return (lambda p, fo: put(p, who[0].head)) if who[0] and l.energy else None
