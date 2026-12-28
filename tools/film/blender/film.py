@@ -27,7 +27,9 @@ def lamp(s_, cast, cam, sc):
     from bpy_extras.object_utils import world_to_camera_view as seen; from PIL import Image; near = [q for q in cast if not q.fig.far]; who = [None]; tm = s_.get('at', (s_['t0'] + s_['t1']) / 2); tm = min(max(tm, s_['t0']), s_['t1'] - .05); [q.at(tm) for q in cast]; p, at, mm, fo, f = view(s_, tm); aim(cam, p, at, fo, 0); cam.data.lens = mm; cam.data.dof.aperture_fstop = f; R = sc.render; keep = (R.resolution_x, R.resolution_y, sc.cycles.samples, R.filepath); R.resolution_x, R.resolution_y, sc.cycles.samples = 240, 135, 10; bpy.context.view_layer.update()
     l = bpy.data.lights.new('lamp', 'AREA'); l.shape = 'DISK'; l.size = 1.3; l.energy = 0; l.color = (1, .87, .74); o = bpy.data.objects.new('lamp', l); sc.collection.objects.link(o); o.visible_camera = False; o.visible_glossy = False; side = s_.get('lampside', 1)
     def put(p, fo):
-        p, h = np.array(p, float), np.array(fo, float); D = p - h; D[2] = 0; m_ = np.linalg.norm(D) + 1e-6; D = D / m_; k_ = min(1., m_ / 1.4); S = np.array([-D[1], D[0], 0]) * side; l.size = 1.3 * k_; c = h + (D * 1.25 + S * 1.05 + [0, 0, .85]) * k_; o.matrix_world = Matrix.Translation(Vector(c)) @ (Vector(h) - Vector(c)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
+        p, h = np.array(p, float), np.array(fo, float); D = p - h; D[2] = 0; m_ = np.linalg.norm(D) + 1e-6; D = D / m_; k_ = min(1., m_ / 1.4); S = np.array([-D[1], D[0], 0]) * side; l.size = 1.3 * k_; c = h + (D * 1.25 + S * 1.05 + [0, 0, .85]) * k_;
+        if s_.get('inside'): l.size = .26; m2 = min(.7 * m_, .5); c = h + D * m2 + S * m2 * .45 + [0, 0, .16]      # (in the car: a small one before the windscreen)
+        o.matrix_world = Matrix.Translation(Vector(c)) @ (Vector(h) - Vector(c)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
     def look():
         R.filepath = f'/tmp/lamp{os.getpid()}.png'; bpy.ops.render.render(write_still=True); a = np.asarray(Image.open(R.filepath).convert('L'), float) / 255; F = None
         for q in near[:3]:
@@ -41,7 +43,7 @@ def lamp(s_, cast, cam, sc):
         return F, float(a.mean())
     put(p, fo); F, all_ = look(); ex = 0
     if 'exposure' not in s_: want = .30 if not F else .27; ex = float(np.clip(1.1 * math.log2(want / max(all_, .02)), 0, 1.5 if not F else 1.0)); sc.view_settings.exposure += ex; F, all_ = look()
-    goal = .50 if F and F[1] > 11 else .24      # (a face far off is only lifted out of the dark)
+    goal = .40 if F and s_.get('inside') else .50 if F and F[1] > 11 else .24      # (a face far off is only lifted out of the dark)
     if F and F[0] < goal - .03:
         l.energy = 25.; put(p, F[2]); g = look()[0]; lift = max(.01, (g or F)[0] - F[0]); 
         for _ in range(3):
