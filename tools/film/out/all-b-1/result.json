@@ -1,0 +1,44 @@
+{
+  "ok": false,
+  "id": "all-b-1",
+  "sha": "e3d077c0fd61d47d3e6499358a0588559f84c696",
+  "stage": "done",
+  "at": {
+    "fetch": 0.0,
+    "install": 55.8,
+    "pictures": 86.2,
+    "films": 1256.3,
+    "done": 1256.3
+  },
+  "gpu": [
+    "Tesla T4, 580.178.04",
+    "Tesla T4, 580.178.04"
+  ],
+  "seconds": 1256.3,
+  "parts": {},
+  "drawn": 0,
+  "seconds_a_picture": 0.0,
+  "again": true,
+  "failed": [
+    "Error in sitecustomize; set PYTHONVERBOSE for traceback:",
+    "ModuleNotFoundError: No module named 'wrapt'",
+    "00:04.964  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library",
+    "ModuleNotFoundError: No module named 'PIL'",
+    "FAILED f_end",
+    "Error in sitecustomize; set PYTHONVERBOSE for traceback:",
+    "ModuleNotFoundError: No module named 'wrapt'",
+    "00:01.184  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library",
+    "ModuleNotFoundError: No module named 'PIL'",
+    "FAILED f_start",
+    "Error in sitecustomize; set PYTHONVERBOSE for traceback:",
+    "ModuleNotFoundError: No module named 'wrapt'",
+    "00:01.132  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library",
+    "ModuleNotFoundError: No module named 'PIL'",
+    "FAILED f_bridge",
+    "Error in sitecustomize; set PYTHONVERBOSE for traceback:",
+    "ModuleNotFoundError: No module named 'wrapt'",
+    "00:01.288  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library",
+    "ModuleNotFoundError: No module named 'PIL'",
+    "FAILED f_end"
+  ]
+}
