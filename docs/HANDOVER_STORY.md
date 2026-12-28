@@ -1,6 +1,6 @@
 # Peregrine handover: the new story mode and its nine cutscenes
 
-Written Monday Dec 28 2026, about 21:55 Nepal time (16:10 UTC). Runs were still going then, so check the live state first (section 3).
+Written Monday Dec 28 2026; brought up to date at 22:50 Nepal time (17:05 UTC). Both Kaggle runs were still going then, so check the live state first (section 3).
 For the next agent. Everything needed is on GitHub unless this file says otherwise.
 
 ## 1. The message to paste to the next agent
@@ -75,6 +75,15 @@ Both runs started before some mistakes were mended, so these are known in advanc
 Also watch the small moving versions first: `tools/film/look/move_<film>.mp4`, made by a push of `tools/film/moving.json`.
 
 **His PC draws these (section 6).** Only if it can't: redraw those seconds in a third Kaggle run with a new id, `"again": true` and for example `"f_gift": "7:11.9"`. Two GitHub workflows can make small test pictures for free: `prep.json` ("look") and `moving.json`.
+
+### What was already looked at
+
+All nine films were watched as small moving versions (`tools/film/look/move_*.mp4`, drawn before the last fixes). Everything seen there is mended in the code and stands in `again.json`. What only the big Kaggle pictures can show, and what to look at when they are there:
+
+- f_secret 8.6-13.9: in the last half second Bikram's hand passes before his face.
+- necks of seated people: all of f_secret, the bench in f_hospital (16.4-32).
+- f_hospital 3.1: Kaji, far away, turns round in one picture. Small, left as it is.
+- f_gift 38.4-41.2 and f_arrive 0-4 were too dark; the new code lights them.
 
 ### Traps in the drawing code (learned the hard way)
 
@@ -155,15 +164,16 @@ What stands in the list now, with the reason:
 | Film | Seconds | Why |
 |---|---|---|
 | f_hospital_drive | 0-31.4 | films-two leaves it out |
-| f_gift | 7-11.9, 23.9-32.2, 38.4-41.2, 48.6-61 | old painting, the key in Kriti's hand, a dark Kaji shot |
+| f_gift | 7-11.9, 23.9-32.5, 38.4-41.2, 48.6-61 | old painting, the key in Kriti's hand, a dark Kaji shot |
 | f_arrive | 0-10.7, 13.2-17 | old painting, Riya's face; at 10.2-10.7 Kriti stood in front of the camera and the picture went black |
 | f_hospital | 36.8-42.6 | the doctor's arm |
 | f_bridge | 0-14.4, 17.3-21.4 | films-two leaves it out |
 | f_bridge | 29.6-33.2 | the waistcoat was pulled up by the raised arm |
 | f_call | 8.35-17.6 | films-two leaves 8.35-11 and 14.4-17.6 out; at 11-14.4 the jacket tore under a raised arm |
-| f_end | 2.15-14, 36.6-56 | films-two leaves 2.15-5.4 and 36.6-56 out; at 5.4-14 the jacket tore under raised arms. 44.6-56 needs new places (the banner's red lay on the bridge tower): draw it after the "Story prep: places…" commit of about 16:50 UTC |
+| f_end | 2.15-14, 18.6-18.8, 22.8-23, 36.6-56 | films-two leaves 2.15-5.4 and 36.6-56 out; at 5.4-14 the jacket tore under raised arms. 44.6-56 has new places since 16:46 UTC (the banner's red lay on the bridge tower) |
 | f_start | 0-6.6, 47.6-55.5 | films-two leaves it out |
 | f_start | 22.4-25.2, 30.9-41.4 | people jumped in the last pictures of two shots; the telephone. new acting and places are on the branch since 16:20 UTC: pull first |
+| f_gift 32.2-32.5, f_end 18.6-18.8 and 22.8-23 | (in the rows above) | the camera jumped a little at the start of these shots; only these few pictures are drawn again. After joining, look whether they fit to the pictures that follow, else draw the whole shot: f_gift 32.2-38.4, f_end 18.6-28.4 |
 | f_secret | 34.4-39.8 | the second kettle |
 
 `again.json` on the branch is always the newer list. Still to be added after looking at the Kaggle files: more of f_secret (dark holes in the necks of people who sit, and the kettle in the other tea shop shots; very likely the whole film, 0-53) and the bench in f_hospital. `later.json` plays no part on the PC.
