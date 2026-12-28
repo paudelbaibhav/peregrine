@@ -40,7 +40,7 @@ class Person:
             on = f.group[g] > .5; lab = connected(on, f.F); ids = np.unique(lab[on]); zc = np.array([q[lab == i, 2].mean() for i in ids]); o_ = np.sort(zc); cut_ = (o_[np.diff(o_).argmax()] + o_[np.diff(o_).argmax() + 1]) / 2 if len(o_) > 1 else o_[0]; [lo.__setitem__(lab == i, True) for i, z_ in zip(ids, zc) if z_ < cut_]
         lab = connected(f.group['teeth'] > .5, f.F)      # teeth touch each other
         for i in np.unique(lab[lab >= 0]): k = lab == i; c = q[k].mean(0); r = np.array([-c[1], c[0] - L.ex + .045, 0]); r = r / np.linalg.norm(r); d = (q[k] - c) @ r; q[k] += np.outer(d * .13, r)
-        s.jawmove[lo | inner] = [-.004, 0, -.0125]; S['open'][s.mouth] = s.jawmove[s.mouth]; S['grin'][s.mouth] = s.jawmove[s.mouth] * .85; up_ = s.mouth & ~(lo | inner); S['grin'][up_] = [.0014, 0, -.0025]; S['grin'][up_, 1] += q[up_, 1] * .17      # (the upper row shows, wide; the lower one stays behind the lip)
+        s.jawmove[lo | inner] = [-.004, 0, -.0125]; S['open'][s.mouth] = s.jawmove[s.mouth]; S['grin'][s.mouth] = s.jawmove[s.mouth] * .85; up_ = s.mouth & ~(lo | inner); zt_ = q[up_ & (f.group['teeth'] > .5), 2]; S['grin'][up_] = [.0014, 0, -.0008]; S['grin'][up_, 2] -= np.clip(zt_.max() - q[up_, 2], 0, .02) * .30; S['grin'][up_, 1] += q[up_, 1] * .17      # (the upper row shows, wide; the lower one stays behind the lip)
         s.base = q; s.lipz = mz
         s.F = f.F; s.dress_()
     def build(s):
