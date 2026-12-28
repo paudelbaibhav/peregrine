@@ -6,6 +6,7 @@ def euler(R):      # as turn (z), side (x), down (y): R = rz @ rx @ ry
 WHO = dict(kaji='racer', kaji2='oldkaji', kaji3='kaji', man1='man0', man2='man1', man3='man2', girl1='woman0', girl2='woman1', uncle='grandpa', auntie='phulmaya', oldwoman='granny', nurse='nirmala', kid='girl', kriti7='kriti7')
 def cast_from(act, key, who=None, t=0.):      # a Person of the right look for somebody of the performance
     T = act.track(key, t); w = who or WHO.get(T[4], T[4]); return Person(key + ':' + w, people.P[w])
+CRADLE = {1: ((.050, .035, -.112), (-.35, 1, -.75), (.16, -1, .02), (.45, .10, -.85)), -1: ((-.020, -.190, .120), (-.5, -1, -.45), (.42, .90, -.11), (.10, .10, 1))}
 class Player:
     """a person whose body does what the performance says"""
     def __init__(s, act, key, who=None, t=0., extra=None, **k):
@@ -25,9 +26,12 @@ class Player:
             q = s.look(t, lk, own)
             if q is not None: d = q - e_; ya, pi_ = math.degrees(math.atan2(d[1], d[0])), -math.degrees(math.atan2(d[2], math.hypot(d[0], d[1]))); sh = x.get('share', .75); w_ = float(keys(t, [(a[0], 0. if a[1] is None else 1., .5) for a in lk])); dt += (ct + (ya - ct) * sh - dt) * w_; dd += (pi_ * .8 - dd) * w_; tgt = q
         dt += g('turn') + .8 * sw[1]; dd += g('nod') + .6 * sw[0] - 3.0 * loud * math.sin(t * 5.1) + 1.2 * loud; ds += g('tilt') + .5 * sw[2] + 1.5 * loud * math.sin(t * 2.3); G['neck'] = rz(ct + (dt - ct) * .45) @ rx(cs + (ds - cs) * .45) @ ry(cd + 6 + (dd - cd) * .4); H = G['head'] = rz(dt) @ rx(ds) @ ry(dd)
+        Rc_yaw = rz(ct)
         for q, c in (('left', 'L'), ('right', 'R')):
             sg = 1 if q == 'left' else -1; wr, Rw = own(B['hand' + c][0]), turn(B['hand' + c][1]); el = own(B['farm' + c][0]); sh_ = own(B['uarm' + c][0]); ns = f.at_joint(G, q + '_arm'); wr = wr + (ns - sh_) * x.get('stick', .35) * np.clip(1 - np.linalg.norm(wr - sh_) / .75, 0, 1); d = el - (wr + sh_) / 2; dirf, back = Rw @ np.array([.08, 0, -1]), Rw @ np.array([.10, sg, .0]); K = x.get('hand' + c)
             if K: a = keys(t, [(z[0], np.r_[z[1], z[2:]] if False else np.asarray(z[1], float), z[2] if len(z) > 2 else .6) for z in K]); wr = a[:3]; d = a[3:6]; dirf, back = a[6:9], a[9:12]; (sg < 0) and [v.__setitem__(1, -v[1]) for v in (wr, d, dirf, back)] if False else None
+            if x.get('holds') is not None:      # a child in their arms: the hands lie where it is
+                hw = s.holding(t); c_ = f.at_joint(G, 'spine_3') + Rc_yaw @ s.CR; T_ = CRADLE[sg]; put = lambda v: Rc_yaw @ np.array(v, float); wr = wr * (1 - hw) + (c_ + put(T_[0])) * hw; d = d * (1 - hw) + put(T_[1]) * hw; dirf = dirf * (1 - hw) + put(T_[2]) * hw; back = back * (1 - hw) + put(T_[3]) * hw; s.cr = (c_, ct)
             f.arm(G, q, wr + [0, 0, .002 * br], d if np.linalg.norm(d) > .01 else (-.6, sg * .6, -.4), (dirf, back)); gr = x.get('grip' + c, 'rest'); gr = gr if isinstance(gr, list) else [(0, gr)]; a = keys(t, [(z[0], np.r_[np.ravel(GRIP[z[1]][0]), GRIP[z[1]][1], GRIP[z[1]][2]], .35) for z in gr]); f.fingers(G, q, a[:12].reshape(4, 3) + .8 * sw[0], a[16], tuple(a[12:16]))
         e0 = []
         for q in ('left', 'right'):
@@ -36,10 +40,14 @@ class Player:
             j = .5 * math.sin(t * 7.3); G[q + '_eye'] = H @ rz(np.clip(ya + j, -26, 26)) @ ry(-np.clip(pi_, -30, 12)); e0.append(pi_)
         lid = max(0, .05 - min(0, np.mean(e0)) / 62) + g('sleepy')
         for b, wd in p.blinks: lid = max(lid, 1.12 * math.exp(-((t - b) / (wd * .42)) ** 2))
-        aw = p.spec.get('awake', .22); W = {'shut': min(1, lid) * (1 + aw) - aw * (1 - min(1, abs(np.mean(e0)) / 25)), 'open': .92 * op + g('gape'), 'wide': w * .8, 'round': r * .8}
+        aw = p.spec.get('awake', .26 if p.spec.get('female') else .14); W = {'shut': min(1, lid) * (1 + aw) - aw * (1 - min(1, abs(np.mean(e0)) / 25)), 'open': .92 * op + g('gape'), 'wide': w * .8, 'round': r * .8}
+        W['smile'] = p.spec.get('ease', .16)
         for n, q in x.get('feel', {}).items(): W[n] = W.get(n, 0) + float(keys(t, q))
         if loud: W['raise'] = W.get('raise', 0) + .22 * loud * max(0, math.sin(t * 3.1 + 1))
         p.last = sum(p.shape[n] * v for n, v in W.items() if abs(v) > 1e-4) if any(abs(v) > 1e-4 for v in W.values()) else np.zeros_like(p.base); f.V = p.base + p.last; V = f.pose(G, f.root); f.V = p.base; p.G = G; p.own_V = V; s.H = H; return p.world(V)
+    CR = np.array([.261, .015, -.079])      # where the child lies, from the middle of the chest
+    def holding(s, t): h = s.x['holds']; return 1. if h is True else float(sm(t, h[0] - .8, h[0]) * (1 - sm(t, h[1], h[1] + .8)))
+    def cradle(s, t): return s.p.world(s.cr[0][None])[0], math.radians(s.cr[1]) + math.atan2(s.p.place[1][1, 0], s.p.place[1][0, 0])
     def look(s, t, lk, own):
         K = [(a[0], s.where(a[1], t), a[2] if len(a) > 2 else .3) for a in lk if a[1] is not None]; return own(keys(t + .06, K)) if K else None
     def where(s, q, t):

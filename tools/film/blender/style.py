@@ -81,6 +81,9 @@ def loose(p, long=.29, part=.018, wave=.010, seed=5, n=110000, tufts=900, out=.0
     def wv(X, s, G, j):
         a = np.arctan2(G[:, 1], G[:, 0] - ax); w = (a * 2.2 + ph[j])[:, None] + s[..., 0] * long / turn * 6.283; A = wave * np.clip(s * 1.8 - .35, 0, 1); return A * np.stack([np.cos(w), .8 * np.sin(w), .25 * np.sin(w)], -1)
     P, R, T = locks(p, line, field, lambda G: long * (.62 + .38 * sm(G[:, 2], ez - .02, ez + .08)), height, n=n, tufts=tufts, k=30, close=.34, blend=.62, seed=seed, thick=thick, fine=.0006, vary=.05, body=True, wave=wv, first=.30, sharp=1., part=part, flat=.75)
-    w = sm(P[..., 0], ex - .040, ex - .012) * (1 - sm(P[..., 2], ez + .018, ez + .066)); s = np.where(P[:, -1:, 1] > part, 1., -1.) * np.ones(P.shape[1]); y = np.abs(P[..., 1]) * np.where(np.sign(P[..., 1]) == s, 1, 0); need = .064 + .30 * np.maximum(0, y - .050); P[..., 1] = P[..., 1] * (1 - w) + s * np.maximum(y, need) * w
+    w = sm(P[..., 0], ex - .040, ex - .012) * (1 - sm(P[..., 2], ez + .014, ez + .052)); s = np.where(P[:, -1:, 1] > part, 1., -1.) * np.ones(P.shape[1]); y = np.abs(P[..., 1]) * np.where(np.sign(P[..., 1]) == s, 1, 0); need = .064 + .30 * np.maximum(0, y - .050); P[..., 1] = P[..., 1] * (1 - w) + s * np.maximum(y, need) * w
     for _ in range(3): P[:, 1:-1] = (P[:, :-2] + 2 * P[:, 1:-1] + P[:, 2:]) / 4
+    d = P[:, 0, 1] - part; m = np.exp(-(np.abs(d) / .016) ** 2) * sm(P[:, 0, 2], ez + .040, ez + .055); P[..., 1] -= (np.sign(d) * np.minimum(np.abs(d) * .8, .0085) * m)[:, None] * (1 - np.linspace(0, 1, P.shape[1])[None]) ** 9      # a parting as thin as a comb draws it
+    f, L = p.f, p.L; Vs, Ns = f.V[L.skin], L.N[L.skin]; near = np.where(np.abs(P[:, 0, 1] - part) < .030)[0]; tr = cKDTree(Vs); lift = np.random.default_rng(8).uniform(.0008, .0034, len(near))
+    for i in range(1, 6): X = P[near, i]; j = tr.query(X)[1]; h = ((X - Vs[j]) * Ns[j]).sum(1); P[near, i] = X + Ns[j] * np.maximum(0, lift - h)[:, None]      # (none of it under the skin)
     return P, R, T

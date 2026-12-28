@@ -65,6 +65,19 @@ class Person:
             lu, ll = f.group['upper_lip'], f.group['lower_lip']; z0 = V[(lu > .5), 2].min(); V[:, 2] += (V[:, 2] - z0) * (lu + ll) * g('lipt'); V[:, 0] += (lu + ll) * .0025 * g('lipt'); V[:, 1] *= 1 + g('lipw') * np.exp(-((u - .066) / .010) ** 2) * (ay < .045) * fr
         # the neck, as slim as theirs (it stays behind the jaw)
         ez = f.J[f.id['left_eye'], 2]; hx = f.J[f.id['head'], 0]; V = f.V; ring = f.skin & (np.abs(V[:, 2] - ez + .165) < .006) & (np.abs(V[:, 1]) < .09); w_ = np.abs(V[ring, 1]).max(); k_ = min(1.05, sp.get('neckw', .051 if fem else .060) / w_); cx = V[ring, 0].mean(); z = V[:, 2]; on = sm(z, 1.375, 1.445) * (1 - sm(z, ez - .115, ez - .070)) * (1 - sm(V[:, 0], hx + .010, hx + .048) * sm(z, ez - .155, ez - .130)) * (np.abs(V[:, 1]) < .10); V[:, 1] *= 1 + (k_ - 1) * on; V[:, 0] = V[:, 0] + (V[:, 0] - cx) * (k_ - 1) * .7 * on * (1 - sm(z, ez - .155, ez - .10))
+        if sp.get('jawline'):      # the skin under the jaw drawn up and back, so the jaw has an edge
+            V = f.V; u = ez - V[:, 2]; k = sp['jawline'] * np.exp(-((u - sp.get('jawat', .150)) / .022) ** 2) * sm(V[:, 0], hx - .02, hx + .02) * (np.abs(V[:, 1]) < .075) * f.skin; V[:, 0] -= k * .020 * sm(V[:, 0], hx + .0, hx + .05); V[:, 1] *= 1 - .10 * k
+        if sp.get('eyebig'):      # bigger eyes, after everything else
+            for q in ('left', 'right'): c = f.J[f.id[q + '_eye']]; D = f.V - c; r = np.linalg.norm(D, axis=1); k = 1 + (sp['eyebig'] - 1) * np.exp(-(r / .0225) ** 6); f.V = c + D * np.c_[1 + (k - 1) * .5, k, k]
+        if sp.get('soft'):      # young skin: no fold under the eye, none from the nose to the mouth
+            from scipy.sparse import coo_matrix, diags; import cast; V = f.V; u = ez - V[:, 2]; ay = np.abs(V[:, 1]); E = np.vstack([f.F[:, [i, (i + 1) % 4]] for i in range(4)]); n = len(V); A = coo_matrix((np.ones(len(E) * 2), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), (n, n)).tocsr(); A.data[:] = 1; A = diags(1 / np.maximum(1, np.asarray(A.sum(1)).ravel())) @ A
+            Rm = cast.rims(f, cast.Look(f)); pts = np.concatenate([np.r_[Rm[q][0], Rm[q][2], Rm[q][3]] for q in ('left', 'right')]); far = sm(cKDTree(V[pts]).query(V)[0], .0045, .012); lips = np.minimum(1, f.group['upper_lip'] + f.group['lower_lip']); lp = np.where(lips > .3)[0]; away = sm(cKDTree(V[lp]).query(V)[0], .004, .010); nose = 1 - np.exp(-(ay / .0165) ** 6) * sm(u, -.01, .0) * (1 - sm(u, .048, .056)); m = f.skin * sm(V[:, 0], hx + .02, hx + .045) * sm(u, -.004, .006) * (1 - sm(u, .085, .10)) * far * away * nose
+            for _ in range(int(sp['soft'])): f.V = f.V + (m * .6)[:, None] * (A @ f.V - f.V)
+        if sp.get('lowlid') or sp.get('iris'):      # the lower lid a little higher, a bigger iris: young eyes
+            import cast; Rm = cast.rims(f, cast.Look(f)); V = f.V
+            for q in ('left', 'right'):
+                d, j = cKDTree(V[Rm[q][1]]).query(V); mid = np.abs(V[Rm[q][1]][j, 1] - f.J[f.id[q + '_eye'], 1]); V[:, 2] += sp.get('lowlid', 0.) * np.exp(-(d / .0050) ** 2) * (1 - sm(mid, .006, .017)) * f.skin; V[:, 0] += .25 * sp.get('lowlid', 0.) * np.exp(-(d / .0050) ** 2) * f.skin
+                i = np.where((f.group['eye_interiors'] > .5) & (np.linalg.norm(V - f.J[f.id[q + '_eye']], axis=1) < .030))[0]; c = V[i][f.group['pupils'][i] > .5].mean(0); D = V[i] - c; r = np.hypot(D[:, 1], D[:, 2]); R_ = r[f.group['irises'][i] > .5].max(); k = 1 + (sp.get('iris', 1.) - 1) * (1 - sm(r, R_ * 1.05, R_ * 1.9)); k[D[:, 0] < -.012] = 1; V[i, 1:] = c[1:] + D[:, 1:] * k[:, None]; V[i, 0] -= r * r * (k * k - 1) / .025
         kid = sp.get('child', 0.)      # a child: a big head on a small body, a small nose and chin, round cheeks
         if kid:
             jh = f.J[f.id['head']].copy(); k = lambda z: 1 + .27 * kid * sm(z, jh[2] - .06, jh[2] + .015)
@@ -90,7 +103,7 @@ class Person:
         if b: j = rng.random(len(bdP)) < min(1, b); out += [('beard', bdP[j], bdR[j] * (1.45 if style != 'kaji' else 1), 'white' if gray > .5 else 'dark')]
         marks['dark'] *= (.72 if style == 'kaji' else .50) * max(.12, min(1, b)); lp = lash[0]; long = sp.get('lash', 1.); root = lp[:, :1]; out += [('lash', root + (lp - root) * long, lash[1] * sp.get('lashthick', 2.0 if sp.get('female') else 1.2), 'lash')]
         if sp.get('moustache'): P, R = s.whiskers(sp['moustache']); g = rng.random(len(P)) < gray * sp.get('mgray', .8); out += [('beard', P[~g], R[~g], 'dark'), ('beard', P[g], R[g], 'white')]
-        marks['dark'] = np.maximum(marks['dark'], (1 - gray * .7) * 1.35 * s.line_(V, sp.get('cut', {}).get('up', 0.)) * (style != 'none') * (V[:, 2] > L.earz - .03)); lips = np.minimum(1, f.group['upper_lip'] + f.group['lower_lip']); marks['red'] = np.maximum(marks['red'], lips * sp.get('lips', .75)); marks['lip'] = lips * bool(sp.get('female')) * sp.get('lips', .75)
+        marks['dark'] = np.maximum(marks['dark'], (1 - gray * .7) * 1.35 * s.line_(V, sp.get('cut', {}).get('up', 0.)) * (style != 'none') * (V[:, 2] > L.earz - .03)); pt = style[1].get('part') if isinstance(style, tuple) else None; marks['dark'] = np.maximum(marks['dark'], 0 if pt is None else (1 - gray) * 1.1 * np.exp(-((V[:, 1] - pt) / .006) ** 2) * s.line_(V, -.002) * (V[:, 2] > L.ez + .04)); lips = np.minimum(1, f.group['upper_lip'] + f.group['lower_lip']); marks['red'] = np.maximum(marks['red'], lips * sp.get('lips', .75)); marks['lip'] = lips * bool(sp.get('female')) * sp.get('lips', .75)
         if sp.get('female'):
             Rm = rims(f, L); pts = np.concatenate([np.r_[Rm[q][0], Rm[q][2], Rm[q][3]] for q in ('left', 'right')]); d = cKDTree(V[pts]).query(V)[0]; marks['dark'] = np.maximum(marks['dark'], 1.5 * np.exp(-(d / .0021) ** 2) * f.skin)
         return [o for o in out if len(o[1])], marks
