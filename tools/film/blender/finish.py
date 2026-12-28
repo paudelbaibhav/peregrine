@@ -16,8 +16,11 @@ def smear(a, f):
     j, i = np.mgrid[0:H, 0:W].astype(np.float32); return np.mean([np.stack([map_coordinates(a[..., c], [j + f[0] * k, i + f[1] * k], order=1, mode='nearest') for c in range(3)], -1) for k in np.linspace(-.25, .25, 7)], 0)
 def one(a): f = moved(a[0], a[1]); f = f if f is not None else moved(a[2], a[0]); return (look(a[0], f) * 255 + rng.uniform(0, 1, (H, W, 1))).clip(0, 255).astype(np.uint8).tobytes()
 if __name__ == '__main__':
-    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', '24', '-i', '-', '-i', A, '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', O], stdin=subprocess.PIPE)
+    k, n = map(int, os.environ.get('SHARE', '0/1').split('/')); A_ = list(zip(F, F[1:] + [F[-1]], F[:1] + F[:-1])); A_ = A_[len(A_) * k // n:len(A_) * (k + 1) // n]; rng = np.random.default_rng(1 + k)
+    if n > 1:      # a share of the film, without its sound: join.py puts them together
+        p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', '24', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '9', '-pix_fmt', 'yuv420p10le', O], stdin=subprocess.PIPE)
+    else: p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', '24', '-i', '-', '-i', A, '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', O], stdin=subprocess.PIPE)
     from multiprocessing import Pool
     with Pool(4) as pool:
-        for b in pool.imap(one, list(zip(F, F[1:] + [F[-1]], F[:1] + F[:-1]))): p.stdin.write(b)
-    p.stdin.close(); p.wait(); print(len(F), 'pictures')
+        for b in pool.imap(one, A_): p.stdin.write(b)
+    p.stdin.close(); p.wait(); print(len(A_), 'pictures')
