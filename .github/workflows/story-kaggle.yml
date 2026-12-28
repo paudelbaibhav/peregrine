@@ -10,7 +10,7 @@ jobs:
   kaggle:
     runs-on: ubuntu-latest
     timeout-minutes: 355
-    strategy: { fail-fast: false, matrix: { lane: [a, b] } }      # (Kaggle lets two notebooks draw at once)
+    strategy: { fail-fast: false, matrix: { lane: [a, b, c, d] } }      # (Kaggle lets two notebooks draw at once)
     concurrency: { group: "story-kaggle-${{ matrix.lane }}", cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v4
