@@ -41,6 +41,9 @@ class Player:
             if x.get('ear' + c):      # a telephone held to the ear, from when to when
                 U = x['ear' + c]; hw = float(sm(t, U[0] - .4, U[0]) * (1 - sm(t, U[1], U[1] + .4))); hj = f.at_joint(G, 'head'); mx = lambda o, n: np.asarray(o) * (1 - hw) + n * hw
                 wr = mx(wr, hj + H @ np.array([.030, sg * .125, -.035])); d = mx(d, Rc_yaw @ np.array([.30, sg * .55, -.9])); dirf, back = mx(dirf, H @ np.array([-.10, -sg * .22, 1.])), mx(back, H @ np.array([.25, sg * 1., .1]))
+            tops = [c_ for c_ in p.spec.get('clothes', []) if c_[0] == 'top']
+            if len(tops) > 1 and tops[-1][1].get('sleeve', 1.) and not x.get('ear' + c):      # in a jacket the arms cheer beside the head, not straight up (the cloth under them would tear)
+                hw = float(sm(wr[2] - ns[2], .30, .44)); mx = lambda o, n: np.asarray(o) * (1 - hw) + n * hw; wr = mx(wr, ns + Rc_yaw @ np.array([.24, sg * .12, .08 + .02 * math.sin(t * 9 + sg)])); d = mx(d, Rc_yaw @ np.array([-.10, sg * .30, -1.])); dirf = mx(dirf, Rc_yaw @ np.array([.12, -sg * .10, 1.])); back = mx(back, Rc_yaw @ np.array([-.1, sg * 1., .1]))
             f.arm(G, q, wr + [0, 0, .002 * br], d if np.linalg.norm(d) > .01 else (-.6, sg * .6, -.4), (dirf, back)); gr = x.get('grip' + c, 'rest'); gr = gr if isinstance(gr, list) else [(0, gr)]; a = keys(t, [(z[0], np.r_[np.ravel(GRIP[z[1]][0]), GRIP[z[1]][1], GRIP[z[1]][2]], .35) for z in gr]); f.fingers(G, q, a[:12].reshape(4, 3) + .8 * sw[0], a[16], tuple(a[12:16]))
         e0 = []
         for q in ('left', 'right'):

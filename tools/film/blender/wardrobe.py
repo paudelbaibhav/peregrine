@@ -139,7 +139,7 @@ class Worn:
         if not hasattr(s, 'limb'):      # the skin of the arms, and the skin without the lower arms and hands
             f = s.p.f; ln = [f.id[n] for n in f.names if n.startswith(('left_hand', 'right_hand', 'left_elbow', 'right_elbow'))]; low = f.W[:, ln].sum(1); arm = low + f.W[:, [f.id['left_arm'], f.id['right_arm']]].sum(1); s.limb = [(k, cKDTree(V0[k])) for k in (ok[arm[ok] > .5], ok[low[ok] < .25], ok[arm[ok] < .22])]
         d, j = (np.zeros((len(P), 30)), np.zeros((len(P), 30), int)); sl = np.zeros(len(P), bool); side = sl.copy()
-        if sp[0] == 'top' and s.B is not None and sp[1].get('sleeve', 1.): t_, r_ = sleeve_of(s.B, C); sl = (t_ > .15) & (r_ < .098 - .02 * np.clip(t_, 0, 1)) & ~S; side = ~sl & ((t_ < .06) | (r_ > .100)) & (C[:, 2] < 1.36) & ~S      # (the sides hang on the ribs, not on the arm that hangs beside them)
+        if sp[0] == 'top' and s.B is not None and sp[1].get('sleeve', 1.): t_, r_ = sleeve_of(s.B, C); sl = (t_ > .15) & (r_ < .098 - .02 * np.clip(t_, 0, 1)) & ~S; side = ~sl & ((t_ < .06) | (r_ > .100) | (t_ > .22)) & (C[:, 2] < 1.36) & ~S      # (the sides hang on the ribs, not on the arm that hangs beside them)
         if sp[0] == 'top' and not sp[1].get('sleeve', 1.): side = (C[:, 2] < 1.40) & ~S      # (a waistcoat never goes with an arm)
         for m_, (k_, tr_) in ((sl, s.limb[0]), (~sl & ~side, s.limb[1]), (side, s.limb[2])):
             if m_.any(): d[m_], q_ = tr_.query(P[m_], k=30); j[m_] = k_[q_]
