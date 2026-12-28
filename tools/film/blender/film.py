@@ -25,13 +25,15 @@ class Things:
 def lamp(s_, cast, cam, sc):
     """the soft lamp a film crew puts beside the camera: as strong as the nearest face needs (measured in a small picture), and the exposure of the whole picture"""
     from bpy_extras.object_utils import world_to_camera_view as seen; from PIL import Image; near = [q for q in cast if not q.fig.far]; who = [None]; tm = s_.get('at', (s_['t0'] + s_['t1']) / 2); tm = min(max(tm, s_['t0']), s_['t1'] - .05); [q.at(tm) for q in cast]; p, at, mm, fo, f = view(s_, tm); aim(cam, p, at, fo, 0); cam.data.lens = mm; cam.data.dof.aperture_fstop = f; R = sc.render; keep = (R.resolution_x, R.resolution_y, sc.cycles.samples, R.filepath); R.resolution_x, R.resolution_y, sc.cycles.samples = 240, 135, 10; bpy.context.view_layer.update()
-    l = bpy.data.lights.new('lamp', 'AREA'); l.shape = 'DISK'; l.size = 1.3; l.energy = 0; l.color = (1, .87, .74); o = bpy.data.objects.new('lamp', l); sc.collection.objects.link(o); o.visible_camera = False; o.visible_glossy = True; side = s_.get('lampside', 1)
+    l = bpy.data.lights.new('lamp', 'AREA'); l.shape = 'DISK'; l.size = 1.3; l.energy = 0; l.color = (1, .87, .74); o = bpy.data.objects.new('lamp', l); sc.collection.objects.link(o); o.visible_camera = False; o.visible_glossy = False; side = s_.get('lampside', 1)
     def put(p, fo):
         p, h = np.array(p, float), np.array(fo, float); D = p - h; D[2] = 0; m_ = np.linalg.norm(D) + 1e-6; D = D / m_; k_ = min(1., m_ / 1.4); S = np.array([-D[1], D[0], 0]) * side; l.size = 1.3 * k_; c = h + (D * 1.25 + S * 1.05 + [0, 0, .85]) * k_; o.matrix_world = Matrix.Translation(Vector(c)) @ (Vector(h) - Vector(c)).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
     def look():
         R.filepath = f'/tmp/lamp{os.getpid()}.png'; bpy.ops.render.render(write_still=True); a = np.asarray(Image.open(R.filepath).convert('L'), float) / 255; F = None
         for q in near[:3]:
             if q.head is None: continue
+            hd = q.p.place[1] @ q.H @ np.array([1., 0, 0]); to = np.array(cam.location) - np.array(q.head, float)
+            if hd @ to / np.linalg.norm(to) < .12: continue      # (seen from behind: no lamp for the back of a head)
             v = seen(sc, cam, Vector(q.head)); r = .075 * q.p.k * mm / 36 * 240 / max(.2, v.z)
             if r < 7 or not (-.05 < v.x < 1.05 and -.1 < v.y < 1.1): continue
             x, y = v.x * 240, (1 - v.y) * 135; c = a[max(0, int(y - r)):max(1, int(y + r)), max(0, int(x - r * .7)):max(1, int(x + r * .7))]; m = float(np.percentile(c, 60)) if c.size > 12 else None

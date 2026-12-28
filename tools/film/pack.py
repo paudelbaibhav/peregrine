@@ -8,8 +8,10 @@ for t in J['texs']:
         if m > 2048: im = im.resize((im.width * 2048 // m, im.height * 2048 // m), Image.LANCZOS)
         im.save(f, quality=88, method=4, exact=True)
 for c in J['cams']:
-    for n in ('colour', 'way', 'gloss'):
-        f = f"{D}/{N}_{c['id']}_{n}.rgba"; a = np.fromfile(f, np.uint8).reshape(c['h'], c['w'], 4)[::-1, :, :3]; Image.fromarray(a).save(f"{O}/{N}_{c['id']}_{n}.webp", quality=dict(colour=90, way=88, gloss=75)[n], method=4)
+    for n in ('colour', 'way', 'gloss', 'carcolour', 'carway', 'cargloss'):
+        f = f"{D}/{N}_{c['id']}_{n}.rgba"
+        if not os.path.exists(f): continue
+        a = np.fromfile(f, np.uint8).reshape(c['h'], c['w'], 4)[::-1, :, :3]; Image.fromarray(a).save(f"{O}/{N}_{c['id']}_{n}.webp", quality=dict(colour=90, way=88, gloss=75)[n.replace('car', '')], method=4)
 B = np.fromfile(f'{D}/{N}.bin', np.uint8); out = {}; f4 = lambda o, n, k: B[o:o + n * k * 4].view(np.float32).reshape(n, k); C = lambda v: np.stack([v[..., 0], -v[..., 2], v[..., 1]], -1); org = np.array(J['origin']); meta = []
 seen = {}
 cp = np.array(J['cams'][0]['p']); FAR = float(sys.argv[4]) if len(sys.argv) > 4 else 320.

@@ -3,7 +3,7 @@ import json, math, os, numpy as np, bpy; from stage import *; import stage
 from mathutils import Matrix, Vector
 class Place:
     def __init__(s, folder, name, cam=None, haze=(.0009, '#b9c7d6'), sky=None, coat=1., skip=None, act=None):
-        import re; J = json.load(open(f'{folder}/{name}.json')); D = np.load(f'{folder}/{name}.npz'); s.J, s.f, s.name = J, folder, name; s.cams = {c['id']: c for c in J['cams']}; s.haze = haze; s.groups = []; s.car = []; s.objs = []; s.moving = []; cam = cam or J['cams'][0]['id']; s.imgs = [bpy.data.images.load(f'{folder}/{name}_{cam}_{n}.webp') for n in ('colour', 'way', 'gloss')]; s.imgs[1].colorspace_settings.name = s.imgs[2].colorspace_settings.name = 'Non-Color'; s.nc, s.nax = [], []; s.group, s.group2 = s.seen_group(), s.seen_group(True); s.from_(s.cams[cam]); M = {}; mesh_ = {}
+        import re; J = json.load(open(f'{folder}/{name}.json')); D = np.load(f'{folder}/{name}.npz'); s.J, s.f, s.name = J, folder, name; s.cams = {c['id']: c for c in J['cams']}; s.haze = haze; s.groups = []; s.car = []; s.objs = []; s.moving = []; cam = cam or J['cams'][0]['id']; s.imgs = [bpy.data.images.load(f'{folder}/{name}_{cam}_{n}.webp') for n in ('colour', 'way', 'gloss')]; s.imgs[1].colorspace_settings.name = s.imgs[2].colorspace_settings.name = 'Non-Color'; s.nc, s.nax = [], []; s.group, s.group2 = s.seen_group(), s.seen_group(True); own = os.path.exists(f'{folder}/{name}_{cam}_carcolour.webp'); im_ = [bpy.data.images.load(f'{folder}/{name}_{cam}_car{n}.webp') for n in ('colour', 'way', 'gloss')] if own else s.imgs; im_[1].colorspace_settings.name = im_[2].colorspace_settings.name = 'Non-Color'; s.carg = (s.seen_group(False, im_), s.seen_group(True, im_)); s.from_(s.cams[cam]); M = {}; mesh_ = {}
         low = {}
         for L in J['list']:      # the game shows far trees as flat pictures: here they get the simplest real shape of their kind
             n = L['name'] or ''
@@ -35,7 +35,7 @@ class Place:
     def shape(s, h):
         if h not in Place.KEEP: q = np.load(f'{s.f}/m/{h}.npz'); Place.KEEP[h] = {k: q[k] for k in q.files}
         return Place.KEEP[h]
-    def seen_group(s, moving=False):
+    def seen_group(s, moving=False, imgs=None):
         """where a point of the world lies in the camera's picture, and what the picture says there"""
         g = bpy.data.node_groups.new('seen', 'ShaderNodeTree'); N, L = g.nodes, g.links; [g.interface.new_socket(n, in_out='OUTPUT', socket_type=t) for n, t in (('Colour', 'NodeSocketColor'), ('Normal', 'NodeSocketVector'), ('Rough', 'NodeSocketFloat'), ('Metal', 'NodeSocketFloat'), ('In', 'NodeSocketFloat'))]; out = N.new('NodeGroupOutput'); geo = N.new('ShaderNodeNewGeometry')
         def vm(op, a, b): x = N.new('ShaderNodeVectorMath'); x.operation = op; [L.new(v, x.inputs[i]) if hasattr(v, 'links') else setattr(x.inputs[i], 'default_value', v) for i, v in enumerate((a, b))]; return x
@@ -43,7 +43,7 @@ class Place:
         sa = N.new('ShaderNodeAttribute'); sa.attribute_name = 'seat'; d = vm('SUBTRACT', sa.outputs['Vector'] if moving else geo.outputs['Position'], (0, 0, 0)); s.nc.append(d); ax = []
         for i in range(3): x = vm('DOT_PRODUCT', d.outputs[0], (0, 0, 0)); ax.append(x)
         s.nax.append(ax); z = ma('MAXIMUM', ax[2].outputs['Value'], .01); u = ma('ADD', ma('DIVIDE', ax[0].outputs['Value'], z), .5); v = ma('ADD', ma('DIVIDE', ax[1].outputs['Value'], z), .5); c = N.new('ShaderNodeCombineXYZ'); L.new(u, c.inputs[0]); L.new(v, c.inputs[1]); T = []
-        for im in s.imgs: t = N.new('ShaderNodeTexImage'); t.image = im; t.extension = 'EXTEND'; L.new(c.outputs[0], t.inputs[0]); T.append(t)
+        for im in imgs or s.imgs: t = N.new('ShaderNodeTexImage'); t.image = im; t.extension = 'EXTEND'; L.new(c.outputs[0], t.inputs[0]); T.append(t)
         s.n_t = T; L.new(T[0].outputs[0], out.inputs['Colour']); se = N.new('ShaderNodeSeparateXYZ'); q = vm('SUBTRACT', vm('SCALE', T[1].outputs[0], (0, 0, 0)).outputs[0], (1, 1, 1)); q.inputs[0].links[0].from_node.inputs['Scale'].default_value = 2.; L.new(q.outputs[0], se.inputs[0]); cn = N.new('ShaderNodeCombineXYZ'); L.new(se.outputs[0], cn.inputs[0]); L.new(ma('MULTIPLY', se.outputs[2], -1.), cn.inputs[1]); L.new(se.outputs[1], cn.inputs[2]); nn = vm('NORMALIZE', cn.outputs[0], (0, 0, 0)); mx = N.new('ShaderNodeMix'); mx.data_type = 'VECTOR'
         agree = 0. if moving else ma('GREATER_THAN', vm('DOT_PRODUCT', nn.outputs[0], geo.outputs['Normal']).outputs['Value'], .45); inside = ma('MULTIPLY', ma('LESS_THAN', ma('ABSOLUTE', ma('SUBTRACT', u, .5), 0), .5), ma('LESS_THAN', ma('ABSOLUTE', ma('SUBTRACT', v, .5), 0), .5)); L.new(ma('MULTIPLY', agree, inside), mx.inputs['Factor']); L.new(geo.outputs['Normal'], mx.inputs[4]); L.new(nn.outputs[0], mx.inputs[5]); L.new(mx.outputs[1], out.inputs['Normal']); sg = N.new('ShaderNodeSeparateColor'); L.new(T[2].outputs[0], sg.inputs[0]); L.new(sg.outputs[0], out.inputs['Rough']); L.new(sg.outputs[1], out.inputs['Metal']); L.new(inside, out.inputs['In']); return g
     def from_(s, c):
@@ -65,7 +65,7 @@ class Place:
             c = q['color']; 
             if c: x = N.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs['Factor'].default_value = 1; L.new(col, x.inputs[6]); x.inputs[7].default_value = tuple(min(1., v) for v in c) + (1,); col = x.outputs[2]
             L.new(col, p.inputs['Base Color']); p.inputs['Roughness'].default_value = .6; p.inputs['Specular IOR Level'].default_value = .25; tr = N.new('ShaderNodeBsdfTranslucent'); L.new(col, tr.inputs[0]); x = N.new('ShaderNodeMixShader'); x.inputs[0].default_value = .42; L.new(p.outputs[0], x.inputs[1]); L.new(tr.outputs[0], x.inputs[2]); a = N.new('ShaderNodeMath'); a.operation = 'GREATER_THAN'; a.inputs[1].default_value = q['test']; L.new(t.outputs[1], a.inputs[0]); tp = N.new('ShaderNodeBsdfTransparent'); y = N.new('ShaderNodeMixShader'); L.new(a.outputs[0], y.inputs[0]); L.new(tp.outputs[0], y.inputs[1]); L.new(s.far(N, L, x.outputs[0], m), y.inputs[2]); L.new(y.outputs[0], out); return m
-        g = N.new('ShaderNodeGroup'); g.node_tree = s.group2 if mov else s.group; L.new(g.outputs['Colour'], p.inputs['Base Color']); L.new(g.outputs['Normal'], p.inputs['Normal']); L.new(g.outputs['Rough'], p.inputs['Roughness']); L.new(g.outputs['Metal'], p.inputs['Metallic']); p.inputs['Specular IOR Level'].default_value = .4
+        g = N.new('ShaderNodeGroup'); g.node_tree = s.carg[1 if mov else 0] if car else s.group2 if mov else s.group; L.new(g.outputs['Colour'], p.inputs['Base Color']); L.new(g.outputs['Normal'], p.inputs['Normal']); L.new(g.outputs['Rough'], p.inputs['Roughness']); L.new(g.outputs['Metal'], p.inputs['Metallic']); p.inputs['Specular IOR Level'].default_value = .4
         if car and (q.get('coat') or (q.get('metal') or 0) > .1 and (q.get('rough') or 1) < .5): p.inputs['Coat Weight'].default_value = coat; p.inputs['Coat Roughness'].default_value = .035
         L.new(s.far(N, L, p.outputs[0], m), out); return m
 def sky(az, el, power=.12, dust=1.6, sun_power=1., size=.545, turb=None):

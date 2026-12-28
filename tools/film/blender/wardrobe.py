@@ -163,5 +163,5 @@ class Worn:
                 N = normals(V, s.p.f.F); ok = s.ok
                 if getattr(s, 'nowV', None) is not V: s.nowV, s.nowT = V, cKDTree(V[ok])
                 for _ in range(2): dd, j_ = s.nowT.query(X[h_]); j_ = ok[j_]; h = ((X[h_] - V[j_]) * N[j_]).sum(1); X[h_] += N[j_] * (np.clip(.0035 - h, 0, .02) * (dd < .03))[:, None]
-        if it.get('tuck') is not None and it['tuck'].any(): X = X - normals(X, it['F']) * (.0045 * it['tuck'])[:, None]
+        if it.get('tuck') is not None and it['tuck'].any(): X = X - normals(X, it['F']) * (.0012 * it['tuck'])[:, None]
         return X
