@@ -12,7 +12,7 @@ def room(sc):
         if bump: k = N.new('ShaderNodeTexNoise'); k.inputs['Scale'].default_value = bump[0]; k.inputs['Detail'].default_value = 4; L.new(co.outputs['Object'], k.inputs['Vector']); q = N.new('ShaderNodeBump'); q.inputs['Strength'].default_value = bump[1]; q.inputs['Distance'].default_value = .004; L.new(k.outputs['Fac'], q.inputs['Height']); L.new(q.outputs['Normal'], b.inputs['Normal'])
         return m
     def box(name, lo, hi, m, bevel=0):
-        me = bpy.data.meshes.new(name); b = bmesh.new(); bmesh.ops.create_cube(b, size=1); bmesh.ops.scale(b, vec=[hi[i] - lo[i] for i in range(3)], verts=b.verts); bmesh.ops.translate(b, vec=[(hi[i] + lo[i]) / 2 for i in range(3)], verts=b.verts); (bmesh.ops.bevel(b, geom=b.edges[:], offset=bevel, segments=3, affect='EDGES') if bevel else None); b.to_mesh(me); b.free(); me.materials.append(m); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o)
+        me = bpy.data.meshes.new(name); b = bmesh.new(); bmesh.ops.create_cube(b, size=1); bmesh.ops.scale(b, vec=[hi[i] - lo[i] for i in range(3)], verts=b.verts); bmesh.ops.translate(b, vec=[(hi[i] + lo[i]) / 2 for i in range(3)], verts=b.verts); (bmesh.ops.bevel(b, geom=b.edges[:], offset=bevel, segments=2, affect='EDGES') if bevel else None); b.to_mesh(me); b.free(); me.materials.append(m); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o)
         if bevel: me.shade_smooth()
         return o
     def tube(name, a, b, r, m, n=20):
@@ -41,15 +41,15 @@ def room(sc):
     WIN = [(1.6, 3.0), (4.7, 6.1 + .5), (8.0, 9.6), (11.2, 12.6)]; wall(Y, Y + .28, [(a, b, 1.0, 2.45) for a, b in WIN], 1); wall(-Y - .2, -Y, [(12.6, 13.5, 0, 2.1), (2.0, 2.9, 0, 2.1)], -1)
     for a, b in WIN:      # frames, bars, a stone sill
         box('sill', (a - .06, Y - .07, .96), (b + .06, Y + .3, 1.0), white, .006)
-        for x in (a, (a + b) / 2, b): box('frame', (x - .025, Y + .10, 1.0), (x + .025, Y + .15, 2.45), wood)
+        for x in (a, (a + b) / 2, b): box('frame', (x - .024, Y + .102, 1.0), (x + .024, Y + .148, 2.45), wood)
         for z in (1.02, 1.95, 2.43): box('frame', (a, Y + .10, z - .025), (b, Y + .15, z + .025), wood)
         for i in range(1, 9): x = a + (b - a) * i / 9; tube('bar', (x, Y + .2, 1.0), (x, Y + .2, 2.45), .007, dark, 8)
     box('skirt', (X0, Y - .015, 0), (X1, Y, .11), dark); box('skirt', (X0, -Y, 0), (X1, -Y + .015, .11), dark)
     door = mat('door', '#7f8f86', .4, vary=.07, scale=5, coat=.2)
-    for a, b in ((12.6, 13.5), (2.0, 2.9)): box('sidedoor', (a, -Y - .12, 0), (b, -Y - .07, 2.1), door); box('jamb', (a - .06, -Y - .02, 0), (a, -Y + .02, 2.16), wood); box('jamb', (b, -Y - .02, 0), (b + .06, -Y + .02, 2.16), wood); box('jamb', (a - .06, -Y - .02, 2.1), (b + .06, -Y + .02, 2.16), wood); ball('knob', (b - .09, -Y - .04, 1.02), (.03, .03, .03), steel)
+    for a, b in ((12.6, 13.5), (2.0, 2.9)): box('sidedoor', (a, -Y - .12, 0), (b, -Y - .07, 2.1), door); box('jamb', (a - .06, -Y - .02, 0), (a, -Y + .02, 2.099), wood); box('jamb', (b, -Y - .02, 0), (b + .06, -Y + .02, 2.099), wood); box('jamb', (a - .06, -Y - .02, 2.1), (b + .06, -Y + .02, 2.16), wood); ball('knob', (b - .09, -Y - .04, 1.02), (.03, .03, .03), steel)
     # the end wall with the two doors; behind them a white, bright room
     for a, b, lo, hi, m in ((-Y, -.85, 0, 1.22, green), (.85, Y, 0, 1.22, green), (-Y, -.85, 1.26, Z, cream), (.85, Y, 1.26, Z, cream), (-.85, .85, 2.15, Z, cream), (-Y, -.85, 1.22, 1.26, dark), (.85, Y, 1.22, 1.26, dark)): box('end', (X1, a, lo), (X1 + .15, b, hi), m)
-    for a, b, lo, hi in ((-.92, -.85, 0, 2.22), (.85, .92, 0, 2.22), (-.92, .92, 2.15, 2.22)): box('jamb', (X1 - .03, a, lo), (X1 + .17, b, hi), wood)
+    for a, b, lo, hi in ((-.92, -.85, 0, 2.149), (.85, .92, 0, 2.149), (-.92, .92, 2.15, 2.22)): box('jamb', (X1 - .03, a, lo), (X1 + .17, b, hi), wood)
     leaf = []
     for s in (-1, 1):
         e = bpy.data.objects.new('hinge', None); sc.collection.objects.link(e); e.location = (X1 + .08, s * .85, 0); parts = [box('leaf', (-.025, -.84 if s > 0 else 0, .01), (.025, 0 if s > 0 else .84, 2.14), door, .004), box('kick', (-.03, -.80 if s > 0 else .04, .03), (.03, -.04 if s > 0 else .80, .32), steel), box('plate', (-.032, (-.80 if s > 0 else .70), .95), (.032, (-.70 if s > 0 else .80), 1.25), steel)]
@@ -63,7 +63,7 @@ def room(sc):
     area('fill', (11.6, .5, Z - .16), (1.6, .9), 22, '#ffe8cc')
     for x in (-1.5, 3.2, 7.4, 11.6): box('fit', (x - .62, .28, Z - .07), (x + .62, .36, Z), white); tube('tl', (x - .58, .32, Z - .09), (x + .58, .32, Z - .09), .014, tubeM, 12)
     # the red lamp and the sign over the doors
-    red = mat('red', '#ff2010', .3, emit=0, vary=0); redB = red.node_tree.nodes['Principled BSDF']; redB.inputs['Emission Color'].default_value = (1, .035, .012, 1); box('lampbox', (X1 - .14, -.20, 2.42), (X1, .20, 2.62), dark, .006); box('lamp', (X1 - .19, -.17, 2.445), (X1 - .13, .17, 2.595), red, .008); redL = area('redL', (X1 - .24, 0, 2.52), (.34, .16), 0, '#ff2a14', (0, math.radians(-90 + 8), 0)); redL.color = (1, .05, .02)
+    red = mat('red', '#3a0503', .3, emit=0, vary=0); redB = red.node_tree.nodes['Principled BSDF']; redB.inputs['Emission Color'].default_value = (1, .035, .012, 1); box('lampbox', (X1 - .14, -.20, 2.42), (X1, .20, 2.62), dark, .006); box('lamp', (X1 - .19, -.17, 2.445), (X1 - .13, .17, 2.595), red, .008); redL = area('redL', (X1 - .24, 0, 2.52), (.34, .16), 0, '#ff2a14', (0, math.radians(-90 + 8), 0)); redL.color = (1, .05, .02)
     sign = mat('sign', '#1f4f86', .4, vary=.02); ink = mat('ink', '#f1efe6', .5, emit=.15); FONT = '/usr/share/fonts/truetype/freefont/FreeSansBold.ttf'; box('sign', (X1 - .02, -.62, 2.70), (X1, .62, 2.92), sign); text('OPERATION THEATRE', .115, (X1 - .024, 0, 2.81), (math.radians(90), 0, math.radians(-90)), ink, FONT)
     # benches, posters, a clock, the radio on the sill, a trolley, a plant
     for a, b in ((4.2, 6.5), (7.9, 10.1)):
@@ -88,7 +88,7 @@ def room(sc):
     for a, b in WIN: area('win', ((a + b) / 2, Y + .32, 1.72), (b - a, 1.4), 44, '#cfe2ff', (math.radians(90), 0, 0))
     def at(t):
         S = state(t)
-        redB.inputs['Emission Strength'].default_value = 3.6 * S['lamp'] + .02; redL.energy = 9 * S['lamp']
+        redB.inputs['Emission Strength'].default_value = 1.0 * S['lamp'] + .02; redL.energy = 9 * S['lamp']
         for e, s in leaf: e.rotation_euler = (0, 0, -s * math.radians(78) * S['door'])
         k = S['sun']; az = math.radians(200 + 32 * k); el = math.radians(37 - 12 * k); d = Vector((math.cos(el) * math.cos(az - math.radians(90)) * .55, math.cos(el), math.sin(el))); d.x = -.55 + .95 * k; sun.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); sunl.energy = 10 - 3 * k; sunl.color = (1, .80 - .13 * k, .56 - .20 * k)
         m = S['clock'] / 60 + 14 * 60 + 40; hands[0].rotation_euler = (0, math.radians(m / 2), 0); hands[1].rotation_euler = (0, math.radians(m * 6), 0)
