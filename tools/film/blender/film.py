@@ -35,17 +35,18 @@ def lamp(s_, cast, cam, sc):
             hd = q.p.place[1] @ q.H @ np.array([1., 0, 0]); to = np.array(cam.location) - np.array(q.head, float)
             if hd @ to / np.linalg.norm(to) < .12: continue      # (seen from behind: no lamp for the back of a head)
             v = seen(sc, cam, Vector(q.head)); r = .075 * q.p.k * mm / 36 * 240 / max(.2, v.z)
-            if r < 7 or not (-.05 < v.x < 1.05 and -.1 < v.y < 1.1): continue
+            if r < 3.2 or not (-.05 < v.x < 1.05 and -.1 < v.y < 1.1): continue
             x, y = v.x * 240, (1 - v.y) * 135; c = a[max(0, int(y - r)):max(1, int(y + r)), max(0, int(x - r * .7)):max(1, int(x + r * .7))]; m = float(np.percentile(c, 60)) if c.size > 12 else None
             if m is not None and (F is None or r > F[1]): F = (m, r, q.head); who[0] = q
         return F, float(a.mean())
     put(p, fo); F, all_ = look(); ex = 0
     if 'exposure' not in s_: want = .30 if not F else .27; ex = float(np.clip(1.1 * math.log2(want / max(all_, .02)), 0, 1.5 if not F else 1.0)); sc.view_settings.exposure += ex; F, all_ = look()
-    if F and F[0] < .47:
+    goal = .50 if F and F[1] > 11 else .24      # (a face far off is only lifted out of the dark)
+    if F and F[0] < goal - .03:
         l.energy = 25.; put(p, F[2]); g = look()[0]; lift = max(.01, (g or F)[0] - F[0]); 
         for _ in range(3):
-            if not g or abs(g[0] - .50) < .03: break
-            l.energy = float(np.clip(l.energy * np.clip((.50 - F[0]) / max(.01, g[0] - F[0]), .25, 4.), 1, 900)); g = look()[0]
+            if not g or abs(g[0] - goal) < .03: break
+            l.energy = float(np.clip(l.energy * np.clip((goal - F[0]) / max(.01, g[0] - F[0]), .25, 4.), 1, 900)); g = look()[0]
         print(f"lamp {l.energy:.0f} W, face {F[0]:.2f} -> {g[0] if g else 0:.2f}, exposure +{ex:.2f}", flush=True)
     else: print(f"no lamp, face {F and round(F[0], 2)}, exposure +{ex:.2f}", flush=True)
     R.resolution_x, R.resolution_y, sc.cycles.samples, R.filepath = keep; return (lambda p, fo: put(p, who[0].head)) if who[0] and l.energy else None
