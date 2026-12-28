@@ -3,7 +3,7 @@ import math, os, sys, time; import numpy as np; sys.path.insert(0, os.path.dirna
 OUT, W, H, SPP = sys.argv[1], *map(int, sys.argv[2:5]); os.makedirs(OUT, exist_ok=True); PLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plates'); rng = np.random.default_rng(7)
 sc = begin(W, H, SPP, .35)
 LIGHT = {}      # two set-ups, each with its own hour of light: 'child' from his left and a little behind; 'face' from where the other man stands, so Kaji sits in his shadow until he goes
-SUNA = sun(103, 33, 9.5, '#ffd2a0', .7); LIGHT['child'] = [bpy.data.objects[-1]] if False else [sc.collection.objects[-1]]; SUN = sun(59, 19, 6.0, '#ffd6a8', .7); LIGHT['face'] = [sc.collection.objects[-1]]; world('#8fa9c8', '#d6d6cf', .85, SUN)
+SUNA = sun(103, 33, 9.5, '#ffd2a0', .7); LIGHT['child'] = [bpy.data.objects[-1]] if False else [sc.collection.objects[-1]]; SUN = sun(59, 19, 6.5, '#ffdcb8', .7); LIGHT['face'] = [sc.collection.objects[-1]]; world('#8fa9c8', '#d6d6cf', .85, SUN)
 # ---------- the ground: earth, small stones, dry grass, last year's leaves
 g = photo('earth', 'terrain/litter_albedo.webp', 'terrain/litter_normal.webp', 1.6, .9, (.95, .88, .78, 1)); n = 220; xs, ys = np.meshgrid(np.linspace(-9, 6, n), np.linspace(-9, 9, n), indexing='ij'); zs = .02 * np.sin(xs * 1.3 + ys * .7) + .012 * np.sin(xs * 3.1 - ys * 2.3) - .02 * np.exp(-(xs ** 2) / .3); i = np.arange(n * n).reshape(n, n); mesh('ground', np.c_[xs.ravel(), ys.ravel(), zs.ravel()], np.c_[i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()], g)
 def stones(k):
@@ -41,7 +41,7 @@ if not os.environ.get('EMPTY'): import bench_people as BP
 else: BP = None
 def card(name, p, at, size, power, col):      # a white cloth held up beside the camera, as on a film set
     l = bpy.data.lights.new(name, 'AREA'); l.energy = power; l.size = size; l.color = lin(col)[:3]; o = bpy.data.objects.new(name, l); sc.collection.objects.link(o); o.matrix_world = Matrix.Translation(p) @ (Vector(p) - Vector(at)).to_track_quat('Z', 'Y').to_matrix().to_4x4(); o.visible_camera = False; return o
-LIGHT['face'] += [card('eye light', (1.75, 1.00, 1.75), (.1, .03, 1.25), .45, 3.2, '#ffe6c8'), card('edge', (-.95, -1.05, 1.95), (0, 0, 1.25), .5, 4, '#ffdcb0')]
+LIGHT['face'] += [card('eye light', (1.75, 1.00, 1.75), (.1, .03, 1.25), .28, 3.0, '#fff0e0'), card('edge', (-.95, -1.05, 1.95), (0, 0, 1.25), .5, 1.5, '#ffdcb0')]
 CAM = camera(85, 2.0)
 CUT = 3.4
 def smooth(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)

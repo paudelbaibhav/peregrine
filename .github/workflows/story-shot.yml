@@ -19,7 +19,7 @@ jobs:
         with: { python-version: '3.13' }
       - id: p
         run: |
-          python3 -c 'import json; j=json.load(open("tools/film/shot.json")); n=j["pictures"]; k=j["jobs"]; print("jobs="+json.dumps(list(range(k)))); print("opt="+j["opt"]+" "+str(n)+" "+str(k))' >> "$GITHUB_OUTPUT"
+          python3 -c 'import json; j=json.load(open("tools/film/shot.json")); n=j["pictures"]; k=j["jobs"]; print("jobs="+json.dumps(list(range(k)))); print("opt="+j["opt"]+" "+str(n)+" "+str(k)+" "+str(j.get("from",0))+" "+j.get("name","shot"))' >> "$GITHUB_OUTPUT"
           git fetch -q --depth=1 origin claude/gnm-model; mkdir -p /tmp/gnm; git show FETCH_HEAD:gnm_body.npz > $GNM; pip install -q numpy scipy numba
       - run: cd tools/film/blender; python3 baby.py /tmp/held.npz & python3 dress.py /tmp/dress.npz; wait; ls -la /tmp/*.npz
       - uses: actions/upload-artifact@v4
@@ -39,9 +39,9 @@ jobs:
           sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null; pip install -q bpy==5.3.1 numpy scipy numba
           git fetch -q --depth=1 origin claude/gnm-model; mkdir -p /tmp/gnm; git show FETCH_HEAD:gnm_body.npz > $GNM
       - run: |
-          set -- ${{ needs.clothes.outputs.opt }}; J=${{ matrix.job }}; A=$(( J * $4 / $5 )); B=$(( (J + 1) * $4 / $5 )); export DRESS=/tmp/dress.npz HELD=/tmp/held.npz
+          set -- ${{ needs.clothes.outputs.opt }}; J=${{ matrix.job }}; A=$(( $6 + J * $4 / $5 )); B=$(( $6 + (J + 1) * $4 / $5 )); export DRESS=/tmp/dress.npz HELD=/tmp/held.npz
           python3 tools/film/blender/bench.py /tmp/shot $1 $2 $3 "$(python3 -c "print(f'{$A/24}:{$B/24}')")" | grep " s$"
-          mkdir -p /tmp/out; ffmpeg -v error -y -framerate 24 -start_number $A -i /tmp/shot/%05d.png -c:v libx264 -crf 6 -preset slow -pix_fmt yuv444p10le /tmp/out/shot_$(printf %02d $J).mkv; ls -la /tmp/out
+          mkdir -p /tmp/out; ffmpeg -v error -y -framerate 24 -start_number $A -i /tmp/shot/%05d.png -c:v libx264 -crf 6 -preset slow -pix_fmt yuv444p10le /tmp/out/$7_$(printf %02d $J).mkv; ls -la /tmp/out
       - run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in $(seq 1 40); do git fetch -q --depth=1 origin "$GITHUB_REF_NAME" && git checkout -q -f -B save FETCH_HEAD && mkdir -p tools/film/out && cp /tmp/out/* tools/film/out/ && git add -f tools/film/out && git commit -qm "Story shot: a stretch [skip ci]" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((RANDOM % 20 + 3)); done; exit 1
