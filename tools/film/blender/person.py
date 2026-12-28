@@ -78,6 +78,8 @@ class Person:
             for q in ('left', 'right'):
                 d, j = cKDTree(V[Rm[q][1]]).query(V); mid = np.abs(V[Rm[q][1]][j, 1] - f.J[f.id[q + '_eye'], 1]); V[:, 2] += sp.get('lowlid', 0.) * np.exp(-(d / .0050) ** 2) * (1 - sm(mid, .006, .017)) * f.skin; V[:, 0] += .25 * sp.get('lowlid', 0.) * np.exp(-(d / .0050) ** 2) * f.skin
                 i = np.where((f.group['eye_interiors'] > .5) & (np.linalg.norm(V - f.J[f.id[q + '_eye']], axis=1) < .030))[0]; c = V[i][f.group['pupils'][i] > .5].mean(0); D = V[i] - c; r = np.hypot(D[:, 1], D[:, 2]); R_ = r[f.group['irises'][i] > .5].max(); k = 1 + (sp.get('iris', 1.) - 1) * (1 - sm(r, R_ * 1.05, R_ * 1.9)); k[D[:, 0] < -.012] = 1; V[i, 1:] = c[1:] + D[:, 1:] * k[:, None]; V[i, 0] -= r * r * (k * k - 1) / .025
+            for q in ('left', 'right'):      # and no eye through a lid
+                c = f.J[f.id[q + '_eye']]; ball = np.where((f.group['eyes'] > .5) & (np.linalg.norm(V - c, axis=1) < .030))[0]; D = V[ball] - c; rb = np.linalg.norm(D, axis=1); sk = np.where(f.skin & (np.linalg.norm(V - c, axis=1) < .024) & (V[:, 0] > c[0]))[0]; E_ = V[sk] - c; rs = np.linalg.norm(E_, axis=1); i = cKDTree(D / rb[:, None]).query(E_ / rs[:, None], k=6)[1]; need = rb[i].max(1) + .0007; os.environ.get('SAY') and print(q, 'lid under the eye by mm', ((need - rs).max() * 1000).round(2), (need > rs).sum()); V[sk] = c + E_ / rs[:, None] * np.maximum(rs, need)[:, None]
         kid = sp.get('child', 0.)      # a child: a big head on a small body, a small nose and chin, round cheeks
         if kid:
             jh = f.J[f.id['head']].copy(); k = lambda z: 1 + .27 * kid * sm(z, jh[2] - .06, jh[2] + .015)
