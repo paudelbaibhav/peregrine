@@ -72,6 +72,7 @@ def main():
     for s_ in (sorted(SHOTS, key=lambda q: q['t0'] - q['t1']) if claim else SHOTS):
         T = [t for t in want if s_['t0'] - 1e-6 <= t < s_['t1'] - 1e-6]
         if only and s_['id'] not in only or not T: continue
+        if claim and not only and s_['id'] in json.load(open(HERE + '/later.json')).get(FILM, []): print('later:', s_['id'], flush=True); continue      # (what is still being mended is not drawn on the graphics cards)
         c = int(np.argmin(load)); load[c] += len(T) * s_.get('heavy', 1.) + 8      # (each card takes whole shots)
         if claim:
             try: os.makedirs(f"{claim}/{FILM}_{s_['id']}")
