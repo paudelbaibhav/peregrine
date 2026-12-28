@@ -1,6 +1,18 @@
 """The game's own places in film light: shapes from tools/film/dump.js + pack.py; bare colours, directions and gloss are laid on them from the film camera, so what the game's own shaders make (roads, earth, paint, houses) is there, and Cycles lights it."""
 import json, math, os, numpy as np, bpy; from stage import *; import stage
 from mathutils import Matrix, Vector
+def box(on):
+    """-> the part of a picture (0 to 1, from its top left) that holds the car"""
+    H, W = on.shape; y, x = np.nonzero(on)
+    if len(x) < 50: return 0., 0., 1., 1.
+    a = np.array([x.min() - 12, y.min() - 12, x.max() + 13, y.max() + 13]); a = np.clip(a, 0, [W, H, W, H]); return a[0] / W, a[1] / H, a[2] / W, a[3] / H
+def spread(im, on):
+    """the car's colours run a little over its edge, so no black comes in from beside it"""
+    if on.shape != im.shape[:2]: return im
+    on = on.copy()
+    for _ in range(8):
+        for ax, d in ((0, 1), (0, -1), (1, 1), (1, -1)): o = np.roll(on, d, ax) & ~on; im[o] = np.roll(im, d, ax)[o]; on |= o
+    return im
 class Place:
     def __init__(s, folder, name, cam=None, haze=(.0009, '#b9c7d6'), sky=None, coat=1., skip=None, act=None):
         import re; J = json.load(open(f'{folder}/{name}.json')); D = np.load(f'{folder}/{name}.npz'); s.J, s.f, s.name = J, folder, name; s.cams = {c['id']: c for c in J['cams']}; s.haze = haze; s.groups = []; s.car = []; s.objs = []; s.moving = []; cam = cam or J['cams'][0]['id']; s.imgs = [bpy.data.images.load(f'{folder}/{name}_{cam}_{n}.webp') for n in ('colour', 'way', 'gloss')]; s.imgs[1].colorspace_settings.name = s.imgs[2].colorspace_settings.name = 'Non-Color'; s.nc, s.nax = [], []; held = [bpy.data.images.load(f'{folder}/{name}_{cam}_held{n}.webp') for n in ('colour', 'way', 'gloss')] if os.path.exists(f'{folder}/{name}_{cam}_heldcolour.webp') else s.imgs; held[1].colorspace_settings.name = held[2].colorspace_settings.name = 'Non-Color'; s.group, s.group2 = s.seen_group(), s.seen_group(True, held); s.way = [c for c in J['cams'] if c.get('t') is not None]; s.round = [c for c in J['cams'] if re.match(r'c\d+$', c['id'])]; own = os.path.exists(f'{folder}/{name}_{cam}_carcolour.webp'); im_ = [bpy.data.images.load(f'{folder}/{name}_{cam}_car{n}.webp') for n in ('colour', 'way', 'gloss')] if own else s.imgs; im_[1].colorspace_settings.name = im_[2].colorspace_settings.name = 'Non-Color'; s.carg = (s.seen_group(False, im_), s.seen_group(True, im_)); s.from_(s.cams[cam]); s.pair = None
@@ -82,18 +94,18 @@ class Place:
     # ---------- the car: every small piece of it is painted from the picture that saw it best
     def sheet(s):
         from PIL import Image; R = s.round; n = len(R); w, h = 1280, 720; k = 4; H = -(-n // k); g = bpy.data.node_groups.new('cars', 'ShaderNodeTree'); N, L = g.nodes, g.links; [g.interface.new_socket(a, in_out='OUTPUT', socket_type=t) for a, t in (('Colour', 'NodeSocketColor'), ('Normal', 'NodeSocketVector'), ('Rough', 'NodeSocketFloat'), ('Metal', 'NodeSocketFloat'))]; out = N.new('NodeGroupOutput'); uv = N.new('ShaderNodeAttribute'); uv.attribute_name = 'sheet'; T = []
+        for i, c in enumerate(R): c['deep'] = 2. ** (np.asarray(Image.open(f"{s.f}/{s.name}_{c['id']}_cardeep.png")).astype(np.float64) / 256 / 255 * 12) - 1; c['tile'] = (i % k, H - 1 - i // k, k, H); c['box'] = box(c['deep'] > 0)
         for a in ('colour', 'gloss'):
             o = Image.new('RGB', (w * k, h * H))
-            for i, c in enumerate(R): o.paste(Image.open(f"{s.f}/{s.name}_{c['id']}_car{a}.webp").convert('RGB').resize((w, h), Image.LANCZOS), (i % k * w, i // k * h))
+            for i, c in enumerate(R): im = np.asarray(Image.open(f"{s.f}/{s.name}_{c['id']}_car{a}.webp").convert('RGB')).copy(); x0, y0, x1, y1 = c['box']; H_, W_ = im.shape[:2]; o.paste(Image.fromarray(spread(im, c['deep'] > 0)).crop((round(x0 * W_), round(y0 * H_), round(x1 * W_), round(y1 * H_))).resize((w, h), Image.LANCZOS), (i % k * w, i // k * h))
             f = f'/tmp/sheet_{os.getpid()}_{s.name}_{a}.png'; o.save(f, compress_level=1); im = bpy.data.images.load(f); im.colorspace_settings.name = 'sRGB' if a == 'colour' else 'Non-Color'; t = N.new('ShaderNodeTexImage'); t.image = im; L.new(uv.outputs['Vector'], t.inputs[0]); T.append(t)
-        for i, c in enumerate(R): c['deep'] = 2. ** (np.asarray(Image.open(f"{s.f}/{s.name}_{c['id']}_cardeep.png")).astype(np.float64) / 256 / 255 * 12) - 1; c['tile'] = (i % k, H - 1 - i // k, k, H)
         geo = N.new('ShaderNodeNewGeometry'); L.new(T[0].outputs[0], out.inputs['Colour']); L.new(geo.outputs['Normal'], out.inputs['Normal']); sg = N.new('ShaderNodeSeparateColor'); L.new(T[1].outputs[0], sg.inputs[0]); L.new(sg.outputs[0], out.inputs['Rough']); L.new(sg.outputs[1], out.inputs['Metal']); s.cars = g
     def lay(s, me, P, T, M):
         """-> where each corner lies on the sheet"""
         X = P @ M[:3, :3].T + M[:3, 3]; T = np.asarray(T); n = np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12; mid = X[T].mean(1); Q = np.concatenate([X[T], mid[:, None]], 1); best = np.full(len(T), -9.); UV = np.zeros((len(T), 3, 2))
         for c in s.round:
             A, w, h = s.axes(c); d = Q - np.array(c['p']); z = np.maximum(-(d @ A[:, 2]), 1e-3); u, v = d @ A[:, 0] / w / z + .5, d @ A[:, 1] / h / z + .5; ins = (np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v)) > .002) & (-(d @ A[:, 2]) > .03); H_, W_ = c['deep'].shape; far = np.linalg.norm(d, axis=2); see = c['deep'][np.clip(((1 - v) * H_).astype(int), 0, H_ - 1), np.clip((u * W_).astype(int), 0, W_ - 1)]
-            ok = ins & (far - see < .02 + .006 * far); face = np.abs((d[:, 3] / far[:, 3:4] * n).sum(1)); sc = ok.sum(1) * 1. + 1.2 * face + .4 * ins.all(1) - 4 * (~ins).any(1) - .02 * far[:, 3]; w_ = sc > best; best[w_] = sc[w_]; i, j, k, H = c['tile']; UV[w_] = np.stack([(np.clip(u[w_, :3], .001, .999) + i) / k, (np.clip(v[w_, :3], .001, .999) + j) / H], -1)
+            ok = ins & (far - see < .02 + .006 * far); face = np.abs((d[:, 3] / far[:, 3:4] * n).sum(1)); sc = ok.sum(1) * 1. + 1.2 * face + .4 * ins.all(1) - 4 * (~ins).any(1) - .02 * far[:, 3]; w_ = sc > best; best[w_] = sc[w_]; i, j, k, H = c['tile']; x0, y0, x1, y1 = c['box']; UV[w_] = np.stack([(np.clip((u[w_, :3] - x0) / (x1 - x0), .001, .999) + i) / k, (np.clip((v[w_, :3] - 1 + y1) / (y1 - y0), .001, .999) + j) / H], -1)
         a = me.attributes.new('sheet', 'FLOAT_VECTOR', 'CORNER'); a.data.foreach_set('vector', np.concatenate([UV, np.zeros((len(T), 3, 1))], -1).astype(np.float32).ravel())
     def from_(s, c):
         """the camera that the pictures were seen from (its row in the json)"""
