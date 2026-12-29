@@ -8,9 +8,10 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); STEP = 8
 P = np.array(json.load(open(f'{HERE}/lap.json')))
 W, GREY = [1.30, 1.28, 1.22], [.70, .69, .66]
-PAINT = dict(W=W, C=GREY, CR=[1.36, 1.24, .94], Y=[1.36, 1.10, .50], O=[1.36, .58, .24], PE=[1.40, 1.00, .76], SA=[1.38, .80, .58], PK=[1.36, .82, .86], R=[1.14, .24, .20], DR=[.70, .24, .20], BR=[1.02, .50, .36], T=[.42, 1.10, .98], G=[.24, .74, .46], LG=[.76, 1.24, .92], B=[.26, .50, 1.06], LB=[.60, .98, 1.26], V=[1.04, .84, 1.12], GB=[.34, .37, .43], BL=[.16, .16, .18], OL=[.70, .82, .38])
+PAINT = dict(W=W, C=GREY, CR=[1.36, 1.24, .94], Y=[1.36, 1.10, .50], O=[1.36, .58, .24], PE=[1.40, 1.00, .76], SA=[1.36, .68, .48], PK=[1.36, .82, .86], R=[1.14, .24, .20], DR=[.70, .24, .20], BR=[1.02, .50, .36], T=[.42, 1.10, .98], G=[.24, .74, .46], LG=[.68, 1.22, .94], B=[.26, .50, 1.06], LB=[.60, .98, 1.26], V=[1.04, .84, 1.12], GB=[.34, .37, .43], BL=[.16, .16, .18], OL=[.70, .82, .38])
 def deep(p): l = .3 * p[0] + .59 * p[1] + .11 * p[2]; return [round(min(1.42, max(.04, (l + (v - l) * 1.7) * .92)), 3) for v in p]      # (strong colours under dust, as in the photos)
 PAINT = {k: v if v in (W, GREY) or k in ('BL', 'GB', 'DR', 'Y', 'SA') else deep(v) for k, v in PAINT.items()}
+WIDER = 2.5      # on the highway the rows stand so much farther out than they were read: the road there is 13 m a side, not the 10.5 it was read by (across.py)
 KIND = dict(d=0, u=1, s=2, h=3, o=4, w=5, f=6, p=8)
 def at(s, v):      # the spot v metres to the left (right: less than 0) of the lap at metre s, and the way the lap goes there
     n = len(P); f = (s / STEP) % n; i = int(f); a, b = P[i], P[(i + 1) % n]; t = f - i; d = P[(i + 2) % n] - P[(i - 1) % n]; A = math.atan2(d[1], d[0]); return a[0] + (b[0] - a[0]) * t - math.sin(A) * v, a[1] + (b[1] - a[1]) * t + math.cos(A) * v, A
@@ -35,7 +36,7 @@ def read():
         elif q[0] in 'ANH': marks.append([q[0], *(round(float(t), 3) for t in at(float(q[1]), 0)), *q[2:]])
         else:
             f = ''.join(q[7:]).replace('.', ''); k = q[4]; o = k[0] == 'o'
-            houses.append(dict(s=float(q[0]), side=side(q[1]), v=float(q[2]), w=float(q[3]), kind=KIND[k[0]], floors=int(k[1]), paint=PAINT[q[5]], trim=PAINT.get(q[6]), f=f))
+            houses.append(dict(s=float(q[0]), side=side(q[1]), v=float(q[2]) + (WIDER if 16150 < float(q[0]) < 28260 else 0), w=float(q[3]), kind=KIND[k[0]], floors=int(k[1]), paint=PAINT[q[5]], trim=PAINT.get(q[6]), f=f))
     return houses, empty, trees, marks
 def looks(e):      # -> the two bytes of kit.js
     f = e['f']; l = (1 if 'b' in f else 2) if e['kind'] in (2, 3) else (3 if e['trim'] is None else 1) if e['kind'] == 4 else 0
@@ -56,7 +57,7 @@ def lay(homes, paint, look, more, trim, free, locked, clear):
     for side in (1, -1):
         E = sorted([e for e in H if e['side'] == side], key=lambda e: e['s']); row = [int(i) for i in np.where(near & faces & (np.sign(V) == side) & (homes[:, 3] > 3))[0]]
         for e in E:
-            line = [abs(V[i]) for i in row if abs(S[i] - e['s']) < 70 and abs(V[i]) < e['v'] + 10]; v0 = np.quantile(line, .3) if len(line) > 2 else e['v']; e['v1'] = max(v0 + max(0, e['v'] - (18 if side > 0 and e['v'] > 12 else 11 if side > 0 else 30)), 5)
+            line = [abs(V[i]) for i in row if abs(S[i] - e['s']) < 70 and abs(V[i]) < e['v'] + 10]; v0 = np.quantile(line, .3) if len(line) > 2 else e['v']; e['v1'] = max((max(v0, 17.) if side > 0 and e['v'] > 16 else v0) + max(0, e['v'] - (18 if side > 0 and e['v'] > 12 else 11 if side > 0 else 30)), 5)
             best = None
             for i in row:
                 if i in used or gone[i]: continue
@@ -76,7 +77,7 @@ def lay(homes, paint, look, more, trim, free, locked, clear):
             if others:
                 x, y, A = at(e['s'], e['side'] * abs(V[i])); dep = homes[i, 4]; n = (-math.sin(A) * e['side'], math.cos(A) * e['side']); r = rect(x + n[0] * dep / 2, y + n[1] * dep / 2, math.atan2(-n[1], -n[0]), e['w'], dep)
                 if clear(r) and min(free(x + math.cos(A) * e['w'] * u, y + math.sin(A) * e['w'] * u) for u in (-.5, 0, .5)) > .3 and not any(R[ids[q]].intersection(r).area > .6 for q in tree.query(r) if ids[q] != i and ids[q] in used): homes[i, :4] = [x + n[0] * dep / 2, y + n[1] * dep / 2, math.atan2(-n[1], -n[0]) % (2 * math.pi), e['w']]; R[i] = r; stats['parted'] = stats.get('parted', 0) + 1; continue
-            if not .6 < homes[i, 3] / e['w'] < 1.6:
+            if not .7 < homes[i, 3] / e["w"] < 1.35:
                 w = e['w']; r = rect(homes[i, 0], homes[i, 1], homes[i, 2], w, homes[i, 4]); fx, fy = front[i]
                 if all(free(fx - math.sin(homes[i, 2]) * w * u, fy + math.cos(homes[i, 2]) * w * u) > .3 for u in (-.5, 0, .5)): homes[i, 3] = w; R[i] = r
         for e in E:

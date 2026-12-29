@@ -20,6 +20,15 @@ def fill(v, most):
 def frame(c):
     t = np.gradient(c, axis=0); t /= np.hypot(*t.T)[:, None]; return t, np.column_stack([t[:, 1], -t[:, 0]])      # t: along, r: to the right
 
+def facts_far(c):
+    """how far along from where the road is one (street/road.json 'one'), m"""
+    import facts; d = np.full(len(c), 1e9)
+    for a_, b_, half, ramp in facts.J['one']:
+        q = [np.array(facts.street.at(m, 0)[:2]) for m in (a_, b_)]; e = [np.hypot(*(c - z).T) for z in q]
+        if max(z.min() for z in e) > 14: continue
+        i, j = sorted(int(z.argmin()) for z in e); k = np.arange(len(c)); d = np.minimum(d, np.maximum(np.maximum(i - k, k - j), 0) * DS - ramp)
+    return np.maximum(d, 0)
+
 if __name__ == '__main__':
     tr = kept('traced'); _, B = read('bld'); B = shapely.make_valid(B); out = {}; tree = shapely.STRtree(B)
     for name, R in tr.items():
@@ -42,6 +51,8 @@ if __name__ == '__main__':
             w = np.clip(gap - np.interp(gap, [3, 6, 9, 12, 14, 18], [0, 1.0, 1.6, 2.2, 3.4, 6.0]), 3.9, 7.0 if name == 'main' else 10.5); w = smooth1(w, 6, mode='nearest'); g = np.maximum(gap / 2, w / 2)
         if name == 'main' and R['dual']:      # the photos: two lanes of 3.2 m and a cycle lane of 1.7 m on each side of the strip, wherever the houses leave a footpath beside them
             free = minimum_filter1d(np.percentile(np.stack([np.roll(rooms(g * .6).min(0), k) for k in range(-6, 7)]), 25, axis=0), 5); full = np.interp(gap, [5, 7.5], [0, 1]); strip = np.maximum(gap - w, 1.7); w2 = smooth1(np.clip(np.minimum(8.4, free - 1.9 - strip / 2), w, 8.4), 8, mode='nearest'); w = w + (w2 - w) * full; g = np.maximum(g, (strip / 2 + w / 2) * full + g * (1 - full)); print('main: a carriageway', w[full > .9].mean().round(1), 'm, narrowest', w[full > .9].min().round(1))
+        if name == 'highway':      # measured from rows of photos (street/across.py): from the lamps in the strip to the kerb 14.6 to 16.9 m, so three lanes of 3.2 m, the edge and the lane for bicycles: 13 m a side. The map's own two lines lie nearer together than the road is
+            y_ = c[:, 1]; full = np.interp(gap, [7, 10], [0, 1]) * np.interp(np.hypot(*(c - ROUND).T), [70, 150], [0, 1]) * np.interp(y_, [-6590, -6500], [0, 1]) * np.interp(facts_far(c), [0, 90], [0, 1]); w = w + (13.0 - w) * full; g = np.maximum(g, (1.8 + w / 2) * full + g * (1 - full)); print('highway: a carriageway', w[full > .9].mean().round(1), 'm on', round((full > .9).sum() * DS), 'm')
         if not R['dual']: w = np.full(n, 3.6 if name in ('east', 'mahendra west', 'mahendra east') else 3.3); g = w / 2
         if R['dual']:      # where the photos show one road with no strip: the two halves side by side, so wide (street/road.json)
             import facts
