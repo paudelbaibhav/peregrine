@@ -5,3 +5,8 @@
 14:01:46 run 001-first-look lite
 14:01:57 run 001-first-look high
 14:02:07 finished 001-first-look
+14:06:39 run 002-hills-rice-water medium
+14:07:01 run 002-hills-rice-water high
+14:07:11 run 002-hills-rice-water low
+14:07:25 run 002-hills-rice-water lite
+14:07:37 finished 002-hills-rice-water

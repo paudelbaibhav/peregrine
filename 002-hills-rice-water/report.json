@@ -1,0 +1,275 @@
+{
+ "job": "002-hills-rice-water",
+ "commit": "5df897b",
+ "runs": [
+  {
+   "name": "medium",
+   "views": [
+    [
+     "km01_0",
+     0.95
+    ],
+    [
+     "km02_7",
+     1.18
+    ],
+    [
+     "km05_0",
+     0.88
+    ],
+    [
+     "km08_0",
+     0.86
+    ],
+    [
+     "km12_0",
+     1.06
+    ],
+    [
+     "attariya_air",
+     1.03
+    ],
+    [
+     "town_air",
+     1.1
+    ],
+    [
+     "side_street",
+     0.69
+    ],
+    [
+     "fields",
+     1.18
+    ],
+    [
+     "rice_close",
+     1.07
+    ],
+    [
+     "north_hills",
+     1.28
+    ],
+    [
+     "north_ground",
+     0.89
+    ],
+    [
+     "river",
+     1.2
+    ],
+    [
+     "mohana",
+     1.19
+    ],
+    [
+     "godawari",
+     1.14
+    ],
+    [
+     "behind_houses",
+     1.2
+    ]
+   ],
+   "open": 4.7,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 674,
+    "textures": 91,
+    "heap": 1069,
+    "land": {
+     "tiles": 302,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 492,
+    "textures": 94,
+    "heap": 824,
+    "land": {
+     "tiles": 306,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 978 ms"
+   ]
+  },
+  {
+   "name": "high",
+   "views": [
+    [
+     "km01_0",
+     0.96
+    ],
+    [
+     "km12_0",
+     1.17
+    ],
+    [
+     "rice_close",
+     1.12
+    ],
+    [
+     "north_hills",
+     1.18
+    ]
+   ],
+   "open": 4.1,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 822,
+    "textures": 91,
+    "heap": 1121,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 618,
+    "textures": 94,
+    "heap": 735,
+    "land": {
+     "tiles": 362,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1164 ms"
+   ]
+  },
+  {
+   "name": "low",
+   "views": [
+    [
+     "km01_0",
+     0.88
+    ],
+    [
+     "km05_0",
+     0.8
+    ],
+    [
+     "km12_0",
+     0.84
+    ],
+    [
+     "rice_close",
+     0.77
+    ],
+    [
+     "north_hills",
+     0.84
+    ]
+   ],
+   "open": 9.3,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 521,
+    "textures": 83,
+    "heap": 713,
+    "land": {
+     "tiles": 234,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 487,
+    "textures": 88,
+    "heap": 774,
+    "land": {
+     "tiles": 258,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 4.4 s (0 of 2 kept from the last start)",
+    "log trees: ready in 0.5 s (0 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.8 s (2 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1214 ms"
+   ]
+  },
+  {
+   "name": "lite",
+   "views": [
+    [
+     "km01_0",
+     0.7
+    ],
+    [
+     "km05_0",
+     0.59
+    ],
+    [
+     "km12_0",
+     0.68
+    ],
+    [
+     "rice_close",
+     0.62
+    ],
+    [
+     "north_hills",
+     0.72
+    ]
+   ],
+   "open": 7.9,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 218,
+    "textures": 56,
+    "heap": 542,
+    "land": {
+     "tiles": 194,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 295,
+    "textures": 58,
+    "heap": 526,
+    "land": {
+     "tiles": 166,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 3.7 s (0 of 2 kept from the last start)",
+    "log trees: ready in 0.7 s (0 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.6 s (0 of 24 kept from the last start)",
+    "log the houses of the province: textures ready in 1.1 s (4 of 32 kept from the last start)",
+    "log polish lighting: world map 768 x 768, ready in 606 ms"
+   ]
+  }
+ ]
+}
