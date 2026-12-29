@@ -7,12 +7,11 @@ Q = "Listen to this short Nepali recording. 1) Write in Devanagari exactly what 
 time.sleep(61); out = {}
 for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "clips", "*.flac"))):
     n, b = os.path.basename(f)[:-5], base64.b64encode(open(f, "rb").read()).decode(); out[n] = {}
-    c, r = call("interactions", {"model": "gemini-3.5-transcribe", "input": [{"type": "audio", "data": b, "mime_type": "audio/flac"}], "generation_config": {"transcription_config": {"language_codes": ["ne-NP"], "mode": {"type": "verbatim", "timestamp_granularities": ["word"]}}}})
+    c, r = call("interactions", {"model": "gemini-3.5-transcribe", "input": [{"type": "audio", "data": b, "mime_type": "audio/flac"}], "generation_config": {"transcription_config": {"language_codes": ["ne-NP"], "mode": {"type": "verbatim", "timestamp_granularities": ["word"]}}}}, 75)
     out[n]["transcribe"] = [[a.get("text"), a.get("start_offset"), a.get("end_offset")] for q in find(r, "text") for a in q.get("annotations", []) if a.get("type") == "word_info"] if c == 200 else [c, str(r)[:300]]
     for m in ("gemini-3.8-flash", "gemini-3.5-flash"):
-        for go in range(3):
-            c, r = call(f"models/{m}:generateContent", {"contents": [{"role": "user", "parts": [{"inlineData": {"mimeType": "audio/flac", "data": b}}, {"text": Q}]}], "generationConfig": {"temperature": 0}})
+        for go in range(2):
+            c, r = call(f"models/{m}:generateContent", {"contents": [{"role": "user", "parts": [{"inlineData": {"mimeType": "audio/flac", "data": b}}, {"text": Q}]}], "generationConfig": {"temperature": 0}}, 75)
             if c == 200: out[n][m] = "".join(p.get("text", "") for p in r["candidates"][0]["content"].get("parts", [])); break
             out[n][m] = [c, str(r)[:300]]; time.sleep(20)
-    time.sleep(8)
-os.makedirs("heard", exist_ok=True); json.dump(out, open("heard/heard.json", "w", encoding="utf8"), ensure_ascii=False, indent=1); print(json.dumps(out, ensure_ascii=False, indent=1))
+    print(n, json.dumps(out[n], ensure_ascii=False), flush=True); os.makedirs("heard", exist_ok=True); json.dump(out, open("heard/heard.json", "w", encoding="utf8"), ensure_ascii=False, indent=1); time.sleep(6)
