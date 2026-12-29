@@ -6,3 +6,6 @@ Checks of the new road against photos of the real one. The photos are only looke
 - `bev.py`: one photo laid flat. The camera: lens .87 of the picture's width, .87 m over the road, turned 7.5 degrees against the road (4.5 against upright)
 - `tone.py`: how bright leaves are against the road, photo and game
 - `dump.mjs`: what the game has on the road, as numbers; `job.mjs`: the list of views for the strong PC
+- `elev.py out s0 s1 v`: the row of houses from the front, photo above game, in true lap metres (v: how far the fronts stand from the lap line, less than 0 for the other side). Use this, not the kerb rulers, for anything behind the kerb
+- `az.py out s...`: photos with the angle to the road along the top; two of them give a tower's place
+- `sat.py`: strength of wall colors, photo and game
