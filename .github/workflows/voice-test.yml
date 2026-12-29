@@ -4,7 +4,7 @@ name: Voice test
 on:
   push:
     branches: ["claude/project-thread-v2zikj"]
-    paths: ["tools/story/voice-test/ask.json"]
+    paths: ["tools/story/voice-test/ask.json", "tools/story/voice-test/listen.py"]
 permissions:
   contents: write
 jobs:
@@ -13,11 +13,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: tools/story }
+        with: { sparse-checkout: tools/story, fetch-depth: 2 }
       - run: sudo apt-get install -y -qq flac >/dev/null; cp tools/story/voice/say.py tools/story/voice-test/say.py
       - name: Speak the takes, only on the free plan
         env: { GEMINI_1: "${{ secrets.GEMINI_1 }}" }
-        run: python3 tools/story/voice-test/say.py takes
+        run: |
+          if git diff --name-only HEAD~1 | grep -q voice-test/ask.json; then python3 tools/story/voice-test/say.py takes; else python3 tools/story/voice-test/listen.py && mkdir -p takes && mv heard/heard.json takes/; fi
       - name: Save the takes in this branch
         run: |
           rm tools/story/voice-test/say.py; ls takes/*.wav >/dev/null 2>&1 && flac -8 --silent --delete-input-file takes/*.wav; mkdir -p tools/story/voice-test/takes; ls takes/* >/dev/null 2>&1 || exit 0; mv takes/* tools/story/voice-test/takes/
