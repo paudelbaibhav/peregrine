@@ -16,7 +16,7 @@
 // Every number is in WL at the top. Every material gets this through three's shared shader chunks (as the haze does).
 import * as THREE from 'three';
 import { hazeUniforms } from './light.js';
-import { AIR_TEX, AIR_SKY_GLSL } from './sky.js';
+import { AIR_TEX, AIR_SKY_GLSL, CLIMATE, C as MORE } from './sky.js';
 import { S as SCENE } from './scenery.js';
 import { PCF_ONE, LITE_LIGHT, liteMaps } from './litelight.js';
 
@@ -325,7 +325,7 @@ vec2 here() { return vec2( wlMap.x + vUv.x / wlMap.z, - ( wlMap.y + vUv.y / wlMa
 // r: does the sun reach the ground here (hills, houses, and tree crowns at 75 % shade); g: open sky past 30 m;
 // a: open sky within 30 m (houses, banks); b: share of the sky the tree crowns leave
 const VIS_FRAG = MAP_GLSL + `
-uniform vec3 uSun; uniform float uTrees;
+uniform vec3 uSun; uniform float uTrees;${MORE(' uniform float uOnly; uniform sampler2D uOld;')}
 float skyVis( vec3 P, float t0, float grow, int steps, float crowns ) {
   float v = 0.0;
   for ( int i = 0; i < 12; i ++ ) {
@@ -362,7 +362,7 @@ void main() {
     if ( t > 3000.0 || ray > 2600.0 ) break;
   }
   float sun = hard * ( 1.0 - leaf );
-  float far = skyVis( P, 30.0, 1.25, 18, 0.0 );
+${MORE('  if ( uOnly > 0.5 ) { gl_FragColor = vec4( sun, texelFetch( uOld, ivec2( gl_FragCoord.xy ), 0 ).gba ); return; }      // (the sun has moved, the land has not: how open the sky is stays)\n')}  float far = skyVis( P, 30.0, 1.25, 18, 0.0 );
   float nearOpen = skyVis( P, 2.0, 1.5, 7, 0.0 );
   float nearCrowns = skyVis( P, 2.0, 1.5, 6, uTrees );
   float under = 1.0 - 0.7 * smoothstep( 1.0, 3.0, C( xz ) * uTrees );   // right under a crown: most of the sky is leaves
@@ -375,14 +375,17 @@ void main() {
 // the light each 4 m spot throws back (radiance): land lit by the sun and the sky it sees, walls of houses (seen from
 // the street: about a third of the sun on average, the low sky), crowns of trees
 const GROUND_FRAG = MAP_GLSL + `
-uniform sampler2D wlVis; uniform sampler2D wlAlbedo; uniform vec4 uTun[ 32 ]; uniform int uTuns; uniform sampler2D uWoods; uniform vec4 uWoodRect;
-uniform vec3 uSun; uniform vec3 uSunE; uniform samplerCube wlSkyEnv; uniform float wlSkyLod; uniform float uSkyK;
-vec3 skyIrr( vec3 n ) { return 3.14159265 * textureLod( wlSkyEnv, n, wlSkyLod ).rgb * uSkyK; }
+uniform sampler2D wlVis; uniform sampler2D wlAlbedo;${MORE(' uniform float uHalf;')} uniform vec4 uTun[ 32 ]; uniform int uTuns; uniform sampler2D uWoods; uniform vec4 uWoodRect;
+uniform vec3 uSun; uniform vec3 uSunE; ${MORE(`uniform float uSkyK;
+${AIR_TEX}
+${AIR_SKY_GLSL}
+vec3 skyIrr( vec3 n ) { return 3.14159265 * wlSky( n ) * uSkyK; }`, `uniform samplerCube wlSkyEnv; uniform float wlSkyLod; uniform float uSkyK;
+vec3 skyIrr( vec3 n ) { return 3.14159265 * textureLod( wlSkyEnv, n, wlSkyLod ).rgb * uSkyK; }`)}
 void main() {
   vec2 xz = here();
   vec4 al = texture( wlAlbedo, vUv );
   vec3 a = al.rgb * al.rgb;
-  vec4 v = texture( wlVis, vUv );
+  vec4 v = texture( wlVis, ${MORE('vec2( vUv.x * uHalf, vUv.y )', 'vUv')} );
   float e = 2.0;
   vec3 n = normalize( vec3( H( xz - vec2( e, 0.0 ) ) - H( xz + vec2( e, 0.0 ) ), 2.0 * e, H( xz - vec2( 0.0, e ) ) - H( xz + vec2( 0.0, e ) ) ) );
   float sky = v.g * v.a * v.b;
@@ -427,10 +430,10 @@ export function createWorldLight({ renderer, light, map, tunnels = [], wood = nu
   bothRT.setSize(map.cnx * 2, map.cny);
   const common = { wlHeight: { value: hTex }, wlCrown: { value: cTex }, wlMap: { value: mapV } };
   const visMat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: VIS_FRAG, depthTest: false, depthWrite: false,
-    uniforms: { ...common, uSun: { value: new THREE.Vector3() }, uTrees: { value: 1 } } });
+    uniforms: { ...common, uSun: { value: new THREE.Vector3() }, uTrees: { value: 1 }, ...(CLIMATE ? { uOnly: { value: 0 }, uOld: { value: null } } : {}) } });
   const groundMat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: GROUND_FRAG, depthTest: false, depthWrite: false,
-    uniforms: { ...common, wlVis: { value: visRT.texture }, wlAlbedo: { value: aTex }, uSun: { value: new THREE.Vector3() },
-      uSunE: { value: new THREE.Vector3() }, wlSkyEnv: { value: null }, wlSkyLod: { value: 8 }, uSkyK: { value: 1 }, uTun: { value: uTun }, uTuns: { value: tun.length }, uWoods: { value: wood ? wood.woods : noWood }, uWoodRect: { value: new THREE.Vector4(...(wood ? wood.woodRect : [0, 0, 1, 1])) } } });
+    uniforms: { ...common, wlVis: { value: visRT.texture }, ...(CLIMATE ? { uHalf: { value: 1 } } : {}), wlAlbedo: { value: aTex }, uSun: { value: new THREE.Vector3() },
+      uSunE: { value: new THREE.Vector3() }, ...(CLIMATE ? { airTex: hazeUniforms.airTex } : { wlSkyEnv: { value: null }, wlSkyLod: { value: 8 } }), uSkyK: { value: 1 }, uTun: { value: uTun }, uTuns: { value: tun.length }, uWoods: { value: wood ? wood.woods : noWood }, uWoodRect: { value: new THREE.Vector4(...(wood ? wood.woodRect : [0, 0, 1, 1])) } } });
   // (these two are not scene materials: keep the shared uniforms of light.js' hook out of them)
   visMat.onBeforeCompile = groundMat.onBeforeCompile = () => {};
   visMat.customProgramCacheKey = () => 'wl-vis'; groundMat.customProgramCacheKey = () => 'wl-ground';
@@ -439,6 +442,16 @@ export function createWorldLight({ renderer, light, map, tunnels = [], wood = nu
   const qScene = new THREE.Scene(); qScene.add(quad);
   const qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
+  // While the day goes on (climate/flow.js) only the sun's share changes: it is made anew beside the picture in use, a strip a frame, and then takes its place
+  let front = bothRT, back = null, spareRT = null, fresh = 0, seq = 0; const sunAt = new THREE.Vector3();
+  const slowly = !CLIMATE ? null : { parts: 8,
+    aim() { if (!back) { back = rt(THREE.UnsignedByteType); back.setSize(map.cnx * 2, map.cny); spareRT = back; } seq = fresh; sunAt.set(...light.state.dir).normalize(); },
+    sun(k, n) { const u = visMat.uniforms, prev = renderer.getRenderTarget(), tm = renderer.toneMapping, half = k * 2 < n ? 0 : 1, m = n / 2, j = k % m, y0 = Math.floor(map.cny * j / m), y1 = Math.floor(map.cny * (j + 1) / m); u.uOnly.value = 1; u.uOld.value = front.texture; u.uSun.value.copy(sunAt); u.uTrees.value = 1 - half; back.viewport.set(half * map.cnx, 0, map.cnx, map.cny); back.scissor.set(half * map.cnx, y0, map.cnx, y1 - y0); back.scissorTest = true; quad.material = visMat; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(back); renderer.render(qScene, qCam); u.uOnly.value = 0; renderer.setRenderTarget(prev); renderer.toneMapping = tm; },
+    turn() { if (seq !== fresh) return; [front, back] = [back, front]; wlUniforms.wlVis.value = front.texture; wlUniforms.wlSunDir.value.copy(sunAt); },
+    // what the ground throws back: in place, a strip a frame (the step from one round to the next is too small to be seen)
+    ground(k, n) { const g = groundMat.uniforms, prev = renderer.getRenderTarget(), tm = renderer.toneMapping, y0 = Math.floor(map.cny * k / n), y1 = Math.floor(map.cny * (k + 1) / n); g.wlVis.value = front.texture; g.uHalf.value = 0.5; g.uSun.value.set(...light.state.dir).normalize(); g.uSunE.value.set(light.sun.color.r, light.sun.color.g, light.sun.color.b).multiplyScalar(light.sun.intensity); wlUniforms.wlSunE.value.copy(g.uSunE.value); quad.material = groundMat; groundRT.scissor.set(0, y0, map.cnx, y1 - y0); groundRT.scissorTest = true; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(groundRT); renderer.render(qScene, qCam); groundRT.scissorTest = false; renderer.setRenderTarget(prev); renderer.toneMapping = tm; } };
+  if (light.flow) light.flow.world = slowly;
+
   // re-made whenever the time of day changes (light.setTime); a few milliseconds on the graphics card
   function refresh() {
     const d = light.state.dir, sun = new THREE.Vector3(...d);
@@ -446,15 +459,16 @@ export function createWorldLight({ renderer, light, map, tunnels = [], wood = nu
     const g = groundMat.uniforms;
     g.uSun.value.copy(sun);
     g.uSunE.value.set(light.sun.color.r, light.sun.color.g, light.sun.color.b).multiplyScalar(light.sun.intensity);
-    g.wlSkyEnv.value = light.skyEnv; g.wlSkyLod.value = light.skyEnvLod; g.uSkyK.value = light.LOOK.skyLight;
+    if (!CLIMATE) { g.wlSkyEnv.value = light.skyEnv; g.wlSkyLod.value = light.skyEnvLod; } g.uSkyK.value = light.LOOK.skyLight;
     const prev = renderer.getRenderTarget(), tm = renderer.toneMapping;
     renderer.toneMapping = THREE.NoToneMapping;
-    quad.material = visMat;
+    quad.material = visMat; if (CLIMATE) { visMat.uniforms.uOnly.value = 0; front = bothRT; back = spareRT; fresh++; bothRT.scissorTest = false; bothRT.viewport.set(0, 0, map.cnx * 2, map.cny); }
     visMat.uniforms.uTrees.value = 1; renderer.setRenderTarget(visRT); renderer.render(qScene, qCam);
     for (const half of [0, 1]) {
       bothRT.viewport.set(half * map.cnx, 0, map.cnx, map.cny); bothRT.scissor.copy(bothRT.viewport); bothRT.scissorTest = true;
       visMat.uniforms.uTrees.value = 1 - half; renderer.setRenderTarget(bothRT); renderer.render(qScene, qCam);
     }
+    if (CLIMATE) { g.wlVis.value = visRT.texture; g.uHalf.value = 1; }
     quad.material = groundMat; renderer.setRenderTarget(groundRT); renderer.render(qScene, qCam);
     renderer.setRenderTarget(prev); renderer.toneMapping = tm;
     Object.assign(wlUniforms.wlHeight, { value: hTex });

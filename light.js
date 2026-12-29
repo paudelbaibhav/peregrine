@@ -10,7 +10,8 @@
 //            takes on the light that air scatters towards you, so it fades into exactly the sky behind it.
 //   grade -> AgX tone mapping (Open Blend Eye's rule: a film-style view transform, never Standard).
 import * as THREE from 'three';
-import { createSky, sunThrough, HAZE_GLSL } from './sky.js';
+import { createSky, sunThrough, HAZE_GLSL, CLIMATE } from './sky.js';
+import { createFlow } from './climate/flow.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { PLACE, TIME, sunDirection } from './sun.js';
 import { S as SCENE } from './scenery.js';
@@ -41,6 +42,7 @@ export const hazeUniforms = {
   hazeDust: { value: LOOK.haze.dust },
   hazeSunDir: { value: new THREE.Vector3(0, 1, 0) },
   hazeSunColor: { value: new THREE.Color() },
+  ...(CLIMATE ? { hazeFog: { value: new THREE.Vector4(0, 100, 0, 0) } } : {}),      // what a world with weather adds: fog and the veil of rain (1 / m, m it reaches up)
 };
 
 THREE.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
@@ -91,7 +93,7 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
   const envScene = new THREE.Scene();
   envScene.add(plainSky, ground);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  let envRT = null, skyEnvRT = null;
+  let envRT = null, skyEnvRT = null; const flow = CLIMATE ? createFlow({ renderer, scene, air, pmrem, envScene, ground, LOOK, haze: hazeUniforms, place, exposure: () => LOOK.exposure }) : null;      // (a world whose sky changes while one drives: climate/)
 
   hazeUniforms.airTex.value = air.airTexture;
 
@@ -111,7 +113,7 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
   const state = { time: { ...time }, dir: [0, 1, 0] };
   // (re)apply every number in LOOK: change one in the console (__light.LOOK) and call __light.setTime({}) to see it
   function setTime(t) {
-    Object.assign(state.time, t);
+    Object.assign(state.time, t); if (flow) { flow.setTime(state.time); return; }
     renderer.toneMappingExposure = LOOK.exposure;
     hazeUniforms.hazeDust.value = LOOK.haze.dust;
     scene.environmentIntensity = LOOK.skyLight;
@@ -151,7 +153,8 @@ export function createLight(renderer, scene, { place = PLACE, time = TIME } = {}
     air.airUniforms.tSkyEnv.value = result.skyEnv; air.airUniforms.skyLod.value = result.skyEnvLod; air.paint();
     if (result.onTime) result.onTime();
   }
-  const result = { sky, air, sun, setTime, update, state, LOOK, haze: hazeUniforms, scene, skyEnv: null, skyEnvLod: 8, onTime: null };
+  const result = { sky, air, sun, setTime, update, state, LOOK, haze: hazeUniforms, scene, skyEnv: null, skyEnvLod: 8, onTime: null, flow };
+  if (flow) flow.takes(result);
   setTime(state.time);
 
   // each frame: keep the sky round the camera

@@ -4,6 +4,7 @@
 // They read twelve grounds in two picture arrays; the maps are two more: four pictures in all, whatever the size of the province.
 import * as THREE from 'three';
 import { packedArrays } from '../texarray.js';
+import { CLIMATE } from '../sky.js';
 import { PAINT_LITE, S as SCENE } from '../scenery.js';
 
 // what the ground is made of: [picture, how wide it lies in metres, its colour made lighter or darker]
@@ -25,7 +26,7 @@ const COMMON = `
 uniform highp sampler2DArray pvAlb, pvNrm; uniform float pvTile[ 12 ]; varying vec3 vPvW; varying vec3 vPvN;
 ${PLOTS}vec3 pvLin( vec3 c ) { return c * ( c * ( c * 0.305306011 + 0.682171111 ) + 0.012522878 ); }
 struct PvSum { vec3 c; float r; vec2 n; float w; };
-vec2 pvDx, pvDy; float pvK, pvFar; vec3 pvTilt; float pvRough;
+vec2 pvDx, pvDy; float pvK, pvFar; vec3 pvTilt; float pvRough;${CLIMATE ? ' float pgHollow = 0.0;' : ''}
 // one ground, by weight. Read twice where it is near, moved by a slow noise, so its repeat is never seen; its light spots are its high ones, so grass fills the hollows and stones stand out of the earth
 void pvAdd( inout PvSum o, int i, vec2 p, float w, vec3 tint ) {
   if ( w < 0.02 ) return; float T = 1.0 / pvTile[ i ]; vec2 uv = p * T, dx = pvDx * T, dy = pvDy * T; float L = float( i );
@@ -98,7 +99,7 @@ float pvL( float x, float a, float w, float p ) { return smoothstep( w + p, w, a
   if ( kd < 2 ) {
     // blacktop: newer and older stretches, square patches where it was dug up, the two darker lines of the wheels in each lane, dust along the kerb
     float old = smoothstep( 0.46, 0.86, n3 + 0.25 * ( n1 - 0.5 ) ), dust = 0.0, wheel = 0.0; vec2 pc = floor( vec2( s / 7.0, x / 2.2 ) ); float patch_ = 0.0;
-    if ( kd == 0 ) { float lanes = max( 1.0, floor( w / 3.3 + 0.35 ) ), lw = w / lanes, u = fract( x / lw ) * lw - 0.5 * lw; wheel = ( 1.0 - smoothstep( 0.10, 0.62, abs( abs( u ) - 0.82 ) ) ) * ( 0.65 + 0.35 * n1 ); float e = min( x, w - x ); dust = smoothstep( 1.0, 0.05, e + 0.5 * ( n1 - 0.5 ) ); vec2 pf = vec2( s, x ) - pc * vec2( 7.0, 2.2 ); float h = pvH( pc + 3.0 ); patch_ = step( 0.984, h ) * step( 0.4, pf.x ) * step( pf.x, 2.0 + 4.0 * fract( h * 91.0 ) ) * step( 0.2, pf.y ) * step( pf.y, 2.0 ); alb = vec3( 1.0 ) - vec3( 0.10, 0.10, 0.09 ) * pvL( u, 0.0, 0.28, 0.35 ); }
+    if ( kd == 0 ) { float lanes = max( 1.0, floor( w / 3.3 + 0.35 ) ), lw = w / lanes, u = fract( x / lw ) * lw - 0.5 * lw; wheel = ( 1.0 - smoothstep( 0.10, 0.62, abs( abs( u ) - 0.82 ) ) ) * ( 0.65 + 0.35 * n1 ); float e = min( x, w - x ); dust = smoothstep( 1.0, 0.05, e + 0.5 * ( n1 - 0.5 ) );${CLIMATE ? ' pgHollow = 0.20 * smoothstep( 1.5, 0.1, e ) + 0.05 * wheel - 0.05;' : ''} vec2 pf = vec2( s, x ) - pc * vec2( 7.0, 2.2 ); float h = pvH( pc + 3.0 ); patch_ = step( 0.984, h ) * step( 0.4, pf.x ) * step( pf.x, 2.0 + 4.0 * fract( h * 91.0 ) ) * step( 0.2, pf.y ) * step( pf.y, 2.0 ); alb = vec3( 1.0 ) - vec3( 0.10, 0.10, 0.09 ) * pvL( u, 0.0, 0.28, 0.35 ); }
     else { dust = 0.35 * smoothstep( 0.45, 0.8, n1 ); alb = vec3( 1.0 ); }
     vec3 m = alb; pvAdd( o, 8, pvP, 1.0 - 0.75 * old + patch_, vec3( 2.0, 1.95, 1.88 ) ); if ( w > 6.0 ) old *= 0.30; pvAdd( o, 9, pvP, old * ( 1.0 - patch_ ), vec3( 1.62, 1.56, 1.46 ) ); pvAdd( o, 7, pvP, dust * 0.75 * smoothstep( 0.2, 0.7, 0.5 * n2 + 0.6 * dust ), vec3( 0.80, 0.76, 0.70 ) );
     pvEnd( o, up, alb, 0.85 ); alb *= m * ( 0.90 + 0.2 * n3 ); alb *= 1.0 - 0.15 * wheel; pvRough = mix( pvRough, 0.62, wheel * 0.5 ); alb = mix( alb, alb * 0.76, patch_ ); alb = mix( alb, vec3( dot( alb, vec3( 0.33 ) ) ) * vec3( 1.10, 1.03, 0.92 ), 0.35 ); alb *= mix( vec3( 0.68, 0.665, 0.64 ), vec3( 0.95 ), clamp( dust * 0.6, 0.0, 1.0 ) );      // (as dark as the photos have it, the dust along the kerb lighter)
@@ -120,6 +121,7 @@ float pvL( float x, float a, float w, float p ) { return smoothstep( w + p, w, a
 
 function material(part, pictures, extra, key, attr = '') {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), uniforms = { pvAlb: { value: pictures.alb }, pvNrm: { value: pictures.nrm }, pvTile: { value: SETS.map((s) => s[1]) }, ...extra };
+  if (CLIMATE) m.defines = { ...m.defines, PG_PUDDLES: '' };      // (rain stands on the ground and on the road: climate/wet.js)
   m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPvW; varying vec3 vPvN; ${attr ? 'attribute vec4 aPv; flat varying float vPvK; varying vec3 vPvU;' : ''}`).replace('#include <project_vertex>', `#include <project_vertex>\nvPvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vPvN = normalize( mat3( modelMatrix ) * objectNormal );${attr ? ' vPvK = aPv.x; vPvU = aPv.yzw;' : ''}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${PAINT_LITE ? '#define PV_LITE' : ''}\n${part.common}`).replace('#include <map_fragment>', part.map).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pvRough;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize( ( viewMatrix * vec4( pvTilt, 0.0 ) ).xyz );'); };

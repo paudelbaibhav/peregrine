@@ -8,6 +8,11 @@
 // Our own code, from the paper. The tables are made when the time of day changes, not every frame: the sky then costs
 // one table read a pixel, less than the old one.
 import * as THREE from 'three';
+import { WORLD } from './world.js';
+
+// A world with a climate (Dec 29, worlds/<name>/world.js `climate`: climate/) has days, nights and weather: the air's dust, a grey cover, ground fog, the night and the
+// street lamps come into the shaders below as numbers that may change in every frame. Every other world keeps the very shaders it had.
+export const CLIMATE = !!WORLD.climate, C = (more, plain = '') => (CLIMATE ? more : plain);
 
 // what the air is made of, per metre at the height it is densest
 export const AIR = {
@@ -22,15 +27,32 @@ export const AIR = {
   bounce: 0.2,                                             // the land's own brightness, seen by the air above it
 };
 
+if (CLIMATE) { AIR.mieH = 900; AIR.mieBrown = [0.42e-6, 0.72e-6, 1.25e-6]; }      // (the plain's dust lies lower than the valley's, and it is brown: smoke and soil take the blue out)
+export const AIR_H = CLIMATE ? 704 : 576;      // rows of the air's one picture (AIR_TEX below)
+// what the weather puts into the sky's own pictures. Brightness counts with the sun above the air as 1
+export const skyMore = {
+  skDust: { value: 1 },                                    // dust, as a multiple of AIR.mie
+  skDeck: { value: new THREE.Vector4(0, 0, 0, 0) },        // the closed cover: its light, and how far it has drawn over
+  skFog: { value: new THREE.Vector4(0, 0, 0, 0) },         // ground fog: its light, and how thick it lies overhead (optical depth)
+  skGlow: { value: new THREE.Vector3() },                  // the pale spot the sun makes in fog and thin cover
+  skTint: { value: new THREE.Vector3(1, 1, 1) },      // twilight's blue (the ozone's work, which three bands of colour only half show)
+  skNight: { value: new THREE.Vector3() }, skTown: { value: new THREE.Vector3() },      // the night's own light; the town's on the haze low down
+};
+// ... and what only the dome shows: the veil before the sun's disc, the stars and how the sky has turned, the moon, a flash of lightning
+export const domeMore = {
+  skVeil: { value: 1 }, skStar: { value: 0 }, skTurn: { value: new THREE.Matrix3() }, skMoon: { value: new THREE.Vector4(0, -1, 0, 0) }, skRough: { value: new THREE.Vector4(0, 0, 0, 0) }, skFlash: { value: new THREE.Vector4(0, 1, 0, 0) }, skWx: { value: null },
+};
+
 const f = (x) => { const s = Number(x).toExponential(8); return s.includes('.') || s.includes('e') ? s : s + '.0'; };
 const v3 = (a) => `vec3( ${a.map(f).join(', ')} )`;
 const AIR_GLSL = () => /* glsl */`
 const float PI_ = 3.14159265358979;
 const float RG = ${f(AIR.ground)}, RT = ${f(AIR.top)};
 const vec3 BR = ${v3(AIR.rayleigh)}, BO = ${v3(AIR.ozone)};
-const float BM = ${f(AIR.mie)}, BMA = ${f(AIR.mieAbs)};
+${C(`uniform float skDust;
+const float BM = ${f(AIR.mie)}; const vec3 BMA = ${v3(AIR.mieBrown || [0, 0, 0])};`, `const float BM = ${f(AIR.mie)}, BMA = ${f(AIR.mieAbs)};`)}
 void airAt( float h, out vec3 scatR, out float scatM, out vec3 ext ) {
-  float dr = exp( - h / ${f(AIR.rayleighH)} ), dm = exp( - ( h - ${f(AIR.mieFrom)} ) / ${f(AIR.mieH)} );
+  float dr = exp( - h / ${f(AIR.rayleighH)} ), dm = ${C('skDust * ')}exp( - ${C('max( 0.0, ')}( h - ${f(AIR.mieFrom)} )${C(' )')} / ${f(AIR.mieH)} );
   float dz = max( 0.0, 1.0 - abs( h - ${f(AIR.ozoneAt)} ) / ${f(AIR.ozoneHalf)} );
   scatR = BR * dr; scatM = BM * dm;
   ext = scatR + ( BM + BMA ) * dm + BO * dz;
@@ -115,7 +137,7 @@ vec2 skyUV( vec3 d, vec2 sunH ) {
   return vec2( acos( clamp( c, - 1.0, 1.0 ) ) / 3.14159265, v );
 }`;
 const VIEW = () => AIR_GLSL() + MARCH + /* glsl */`
-varying vec2 vUv; uniform float isTrans;
+varying vec2 vUv; uniform float isTrans;${C(' uniform vec4 skDeck, skFog; uniform vec3 skGlow, skNight, skTown, skTint;')}
 void main() {
   float x = vUv.y * 2.0 - 1.0, el = sign( x ) * x * x * 1.5707963, ph = vUv.x * PI_;
   // below the horizon the table holds the horizon's own light (the land covers it; the haze reads it)
@@ -124,7 +146,13 @@ void main() {
   vec3 d = vec3( h.x * cos( e ), sin( e ), h.y * cos( e ) ), T;
   vec3 L = march( ${f(AIR.eye)}, d, - 1.0, 96, T );
   L = max( mix( vec3( dot( L, vec3( 0.2126, 0.7152, 0.0722 ) ) ), L, ${f(AIR.sat)} ), 0.0 );
-  gl_FragColor = vec4( isTrans > 0.5 ? T : L, 1.0 );
+${C(`  // the grey cover over it, brighter overhead and towards a sun that still comes through; fog under that; the night's own light
+  float up = d.y, toSun = pow( max( dot( d, normalize( sunDir + vec3( 0.0, 1e-4, 0.0 ) ) ), 0.0 ), 6.0 );
+  L *= mix( skTint, vec3( 1.0 ), 0.75 * exp( - up * 7.0 ) );
+  L = L * ( 1.0 - skDeck.a ) + skDeck.rgb * skDeck.a * ( 0.66 + 0.50 * up ) + skGlow * skDeck.a * toSun; T *= 1.0 - skDeck.a;
+  L += skNight * ( 0.75 + 0.25 * up ) + skTown * exp( - up * 9.0 );
+  float fT = exp( - skFog.a / max( up, 0.02 ) ); L = L * fT + ( skFog.rgb + skGlow * toSun ) * ( 1.0 - fT ); T *= fT;
+`)}  gl_FragColor = vec4( isTrans > 0.5 ? T : L, 1.0 );
 }`;
 
 const DOME_VERT = /* glsl */`
@@ -133,13 +161,42 @@ void main() {
   vec4 w = modelMatrix * vec4( position, 1.0 ); vDir = w.xyz - cameraPosition;
   gl_Position = projectionMatrix * viewMatrix * w; gl_Position.z = gl_Position.w;     // behind everything, whatever its distance
 }`;
+// What the weather and the night put on the dome: the cover's own folds and torn rags drifting over (without them a grey sky is a white wall), the stars, the moon
+const DOME_MORE = CLIMATE ? /* glsl */`uniform float skVeil, skStar; uniform mat3 skTurn; uniform vec4 skMoon, skRough, skFlash, skDeck, skFog; uniform sampler2D skWx;
+float skH( vec3 p ) { uvec3 v = uvec3( ivec3( floor( p ) ) + 4096 ) * uvec3( 1597334673u, 3812015801u, 2798796415u ); uint n = ( v.x ^ v.y ^ v.z ) * 1597334673u; n ^= n >> 15u; n *= 2246822519u; n ^= n >> 13u; return float( n ) * 2.3283064e-10; }
+vec3 skyMoreOf( vec3 d, vec3 col, bool capture ) {
+  float up = max( d.y, 0.0 ), clear = ( 1.0 - skDeck.a ) * exp( - skFog.a / max( up, 0.02 ) );
+  if ( skDeck.a > 0.01 && d.y > 0.0 ) {      // skRough: how far the cover has drifted (m), how dark its folds, how torn
+    vec2 q = d.xz * ( 1500.0 / ( up + 0.10 ) ) - skRough.xy; vec4 a = texture2D( skWx, q / 21000.0 ), b = texture2D( skWx, q.yx / 6100.0 + 0.31 ), e = texture2D( skWx, q / 1900.0 + 0.7 );
+    float n = 0.50 * a.b + 0.32 * b.b + 0.18 * e.b, far = smoothstep( 0.02, 0.22, up ), rag = smoothstep( 0.52, 0.80, 0.55 * b.a + 0.30 * a.r + 0.15 * e.r );
+    col *= mix( 1.0, 0.84, skDeck.a * ( 1.0 - skFog.a / ( skFog.a + 1.0 ) ) ) * mix( 1.0, ( 1.0 + skRough.z * ( n - 0.5 ) * 2.6 ) * ( 1.0 - skRough.w * rag ), skDeck.a * far * exp( - skFog.a / max( up, 0.02 ) ) );
+    if ( skFlash.w > 0.0 ) col += skFlash.w * vec3( 0.80, 0.88, 1.15 ) * ( 0.15 + 0.85 * pow( max( dot( d, skFlash.xyz ), 0.0 ), 5.0 ) ) * ( 0.4 + 1.2 * n ) * skDeck.a;
+  }
+  if ( skStar > 0.001 && ! capture && clear > 0.02 && d.y > 0.0 ) {
+    vec3 s = skTurn * d, m = abs( s ); float air = exp( - 0.16 / max( up, 0.03 ) ) * clear * skStar;
+    // stars: one in some cells of a cube round us, as many faint for every bright one as there are
+    vec3 q = s / max( m.x, max( m.y, m.z ) ) * 90.0, id = floor( q ); float h = skH( id + 7.0 );
+    if ( h > 0.90 ) { vec3 o = vec3( skH( id + 1.0 ), skH( id + 2.0 ), skH( id + 3.0 ) ) * 0.7 + 0.15, sd = normalize( id + o ); float r = acos( min( dot( s, sd ), 1.0 ) ), px = max( length( fwidth( d ) ) * 0.75, 0.0006 ), g = ( h - 0.90 ) * 10.0; float mag = 0.045 + 1.4 * pow( g, 14.0 ) + 0.16 * pow( g, 4.0 );
+      col += mix( vec3( 1.0, 0.84, 0.70 ), vec3( 0.78, 0.88, 1.0 ), skH( id + 5.0 ) ) * mag * exp( - r * r / ( px * px ) ) * air; }
+    // the Milky Way: a pale band round the sky, torn by dark clouds
+    vec3 gp = vec3( - 0.8677, - 0.1981, 0.4560 ); float gl = abs( dot( s, gp ) ); if ( gl < 0.35 ) { float b = exp( - gl * gl * 45.0 ), k = texture2D( skWx, s.xy * 0.45 + s.z * 0.2 ).b, k2 = texture2D( skWx, s.yz * 1.3 ).a; col += vec3( 0.80, 0.88, 1.0 ) * 0.0055 * b * smoothstep( 0.25, 0.75, k ) * ( 0.5 + 0.8 * k2 ) * air; }
+  }
+  float cm = dot( d, skMoon.xyz );
+  if ( skMoon.y > - 0.02 && cm > 0.965 ) {      // the moon: half a degree wide, lit from where the sun really is
+    float a = acos( min( cm, 1.0 ) ), veil = clear * exp( - 0.14 / max( skMoon.y, 0.03 ) ); vec3 glow = vec3( 0.75, 0.86, 1.0 ) * skMoon.w * ( 0.030 * exp( - a * 38.0 ) + 0.008 * exp( - a * 11.0 ) ) * skStar; col += glow * veil;
+    float R = capture ? 0.02 : 0.0052; if ( a < R ) { vec3 z = skMoon.xyz, x = normalize( cross( vec3( 0.0, 1.0, 0.0 ), z ) ), y = cross( z, x ); vec2 q = vec2( dot( d, x ), dot( d, y ) ) / R; vec3 n = q.x * x + q.y * y - sqrt( max( 0.0, 1.0 - dot( q, q ) ) ) * z;
+      float lit = smoothstep( - 0.05, 0.12, dot( n, sunDir ) ), sea = smoothstep( 0.42, 0.60, texture2D( skWx, q * 0.055 + 0.23 ).b ); col = mix( col, vec3( 1.0, 0.96, 0.88 ) * mix( 1.15, 0.62, sea ) * ( capture ? 0.4 : 1.6 ) * veil * ( 0.25 + 0.75 * skStar ) + col, lit * ( 1.0 - smoothstep( 0.90, 1.0, length( q ) ) ) ); }
+  }
+  return col;
+}
+` : '';
 // (clouds.js puts the clouds in at the two CLOUDS_ places)
 const DOME_FRAG = /* glsl */`
 #include <common>
 uniform sampler2D tView, tTrans; uniform vec3 sunDir; uniform float skyGain, sunOn, sunE, skyFill, wlSkyScale;
 varying vec3 vDir;
 ${VIEW_UV}
-//CLOUDS_PARS
+${C(DOME_MORE)}//CLOUDS_PARS
 void main() {
   vec3 d = normalize( vDir );
   vec3 col = texture2D( tView, skyUV( d, normalize( sunDir.xz ) ) ).rgb * skyGain;
@@ -147,9 +204,9 @@ void main() {
   bool capture = wlSkyScale < 0.999;                 // drawn into the car's or the river's reflection (reflect.js)
   if ( capture ) col *= skyFill * wlSkyScale;        // as bright as the sky light that lights everything else
   if ( capture || sunOn < 0.5 ) col = mix( vec3( dot( col, vec3( 0.2126, 0.7152, 0.0722 ) ) ), col, ${f(1 / AIR.sat)} );   // the light keeps the measured colour
-  if ( sunOn > 0.5 && c > 0.999 ) {
+  ${C('if ( sunOn > 0.5 ) col = skyMoreOf( d, col, capture );\n  ')}if ( sunOn > 0.5 && c > 0.999 ) {
     vec2 tuv = vec2( 0.5 + 0.5 * sqrt( max( sunDir.y, 0.0 ) ), sqrt( ${f(AIR.eye / (AIR.top - AIR.ground))} ) );
-    vec3 sunL = texture2D( tTrans, tuv ).rgb * sunE; float a = acos( min( c, 1.0 ) ) / 0.004625;
+    vec3 sunL = texture2D( tTrans, tuv ).rgb * sunE${C(' * skVeil')}; float a = acos( min( c, 1.0 ) ) / 0.004625;
     // in a reflection the disc is drawn 2 degrees wide and softer, or it would fall between the little picture's pixels
     if ( capture ) col += sunL * ${f(0.5 / 9.57e-4)} * ( 1.0 - smoothstep( 3.2, 4.3, a ) );
     else {                                           // the sun's disc: 0.53 degrees across, darker towards its edge
@@ -170,7 +227,7 @@ void main() {
 // great distance that is exactly the sky, so the farthest hill meets the sky with no seam.
 export const HAZE_GLSL = () => /* glsl */`
 ${AIR_TEX}
-  uniform float hazeDust;
+  uniform float hazeDust;${C(' uniform vec4 hazeFog;')}
   uniform vec3 hazeSunDir;
   uniform vec3 hazeSunColor;
   float hazePath( float y0, float dy, float dist, float H ) {       // metres of ground-level air along the ray
@@ -180,12 +237,12 @@ ${AIR_TEX}
   vec3 hazeThrough( vec3 rd, float dist ) {
     float y0 = cameraPosition.y;
     return exp( - ${v3(AIR.rayleigh.map((b) => b * Math.exp(-AIR.mieFrom / AIR.rayleighH)))} * hazePath( y0, rd.y, dist, ${f(AIR.rayleighH)} )
-      - ${f(AIR.mie + AIR.mieAbs)} * hazeDust * hazePath( y0, rd.y, dist, ${f(AIR.mieH)} ) );
+      - ${CLIMATE ? v3(AIR.mieBrown.map((b) => b + AIR.mie)) : f(AIR.mie + AIR.mieAbs)} * hazeDust * hazePath( ${C('max( 0.0, y0 )', 'y0')}, rd.y, dist, ${f(AIR.mieH)} )${C(' - ( hazeFog.x > 1e-6 ? hazeFog.x * hazePath( max( 0.0, y0 ), rd.y, dist, hazeFog.y ) : 0.0 )')} );
   }
   vec3 hazeLight( vec3 rd ) {
     float l = length( rd.xz ); vec2 s = hazeSunDir.xz + vec2( 1e-5 );
     vec2 uv = vec2( acos( clamp( dot( rd.xz, s ) / max( l * length( s ), 1e-6 ), - 1.0, 1.0 ) ) / 3.14159265, sqrt( asin( clamp( rd.y, 0.0, 1.0 ) ) / 1.5707963 ) );
-    return textureLod( airTex, ( uv * 511.0 + 0.5 ) / vec2( 512.0, 576.0 ), 0.0 ).rgb;
+    return textureLod( airTex, ( uv * 511.0 + 0.5 ) / vec2( 512.0, ${AIR_H}.0 ), 0.0 ).rgb;
   }
   vec3 applyHazeAt( vec3 col, vec3 P ) {
     vec3 ray = P - cameraPosition; float dist = length( ray ); vec3 rd = ray / max( dist, 1e-3 );
@@ -197,6 +254,7 @@ ${AIR_TEX}
 //   colour, lower 512 rows: the haze's light; across = bearing from the sun, 0 to 180 degrees, up = height above the horizon
 //   colour, top 64 rows, left: the blurred sky in every direction, folded into a square (worldlight.js wlSky)
 //   alpha, lower 512 rows: how much sun the clouds let through (clouds.js cloudShade)
+//   in a world with a climate 128 rows more: which two street lamps are nearest to every spot round the car (climate/lamps.js)
 export const AIR_TEX = `#ifndef AIR_TEX
 #define AIR_TEX
   uniform sampler2D airTex;
@@ -205,24 +263,27 @@ export const AIR_SKY_GLSL = /* glsl */`
 vec3 wlSky( vec3 n ) {
   n /= abs( n.x ) + abs( n.y ) + abs( n.z ); vec2 p = n.xz;
   if ( n.y < 0.0 ) p = ( 1.0 - abs( p.yx ) ) * vec2( p.x >= 0.0 ? 1.0 : - 1.0, p.y >= 0.0 ? 1.0 : - 1.0 );
-  return textureLod( airTex, ( ( p * 0.5 + 0.5 ) * 62.0 + 1.0 + vec2( 0.0, 512.0 ) ) / vec2( 512.0, 576.0 ), 0.0 ).rgb;
+  return textureLod( airTex, ( ( p * 0.5 + 0.5 ) * 62.0 + 1.0 + vec2( 0.0, 512.0 ) ) / vec2( 512.0, ${AIR_H}.0 ), 0.0 ).rgb;
 }`;
 const AIR_PAINT = () => /* glsl */`
-uniform sampler2D tView, tViewT, csA, csB; uniform samplerCube tSkyEnv; uniform float skyLod, csFade, csOn, csSpan; uniform vec2 csGoneA, csGoneB;
+uniform sampler2D tView, tViewT, csA, csB; ${C('uniform sampler2D tLamps; uniform float skyLight, ', 'uniform samplerCube tSkyEnv; uniform float skyLod, ')} csFade, csOn, csSpan; uniform vec2 csGoneA, csGoneB;
 uniform vec3 sunDir; uniform float skyGain; varying vec2 vUv;
 ${VIEW_UV}
 void main() {
-  vec2 px = vUv * vec2( 512.0, 576.0 ); vec3 col = vec3( 0.0 ); float shade = 1.0;
+  vec2 px = vUv * vec2( 512.0, ${AIR_H}.0 ); vec3 col = vec3( 0.0 ); float shade = 1.0;
   if ( px.y < 512.0 ) {
     vec2 q = clamp( ( px - 0.5 ) / 511.0, 0.0, 1.0 ), s = normalize( sunDir.xz + vec2( 1e-5 ) );
     float el = max( q.y * q.y * 1.5707963, 0.0 ), a = q.x * 3.14159265; vec2 h = cos( a ) * s + sin( a ) * vec2( - s.y, s.x );
     vec2 uv = skyUV( vec3( h.x * cos( el ), sin( el ), h.y * cos( el ) ), s );
     col = textureLod( tView, uv, 0.0 ).rgb * skyGain / max( 1.0 - textureLod( tViewT, uv, 0.0 ).rgb, 0.02 );
     if ( csOn > 0.5 ) { vec2 c = px / 512.0; shade = mix( textureLod( csA, c - csGoneA / csSpan, 0.0 ).r, textureLod( csB, c - csGoneB / csSpan, 0.0 ).r, csFade ); }
-  } else if ( px.x < 64.0 ) {
+  } ${C('else if ( px.y > 576.0 ) { gl_FragColor = px.x < 256.0 ? texelFetch( tLamps, ivec2( px ) - ivec2( 0, 576 ), 0 ) : vec4( 0.0 ); return; } ')}else if ( px.x < 64.0 ) {
     vec2 p = ( px - vec2( 0.0, 512.0 ) - 1.0 ) / 62.0 * 2.0 - 1.0; vec3 n = vec3( p.x, 1.0 - abs( p.x ) - abs( p.y ), p.y );
     if ( n.y < 0.0 ) n.xz = ( 1.0 - abs( n.zx ) ) * vec2( n.x >= 0.0 ? 1.0 : - 1.0, n.z >= 0.0 ? 1.0 : - 1.0 );
-    col = textureLod( tSkyEnv, normalize( n ), skyLod ).rgb;
+${C(`    // the light of the half of the sky that this way faces, weighed as a dull surface weighs it: 40 looks at the sky's picture
+    n = normalize( n ); vec3 x = normalize( abs( n.y ) < 0.9 ? cross( n, vec3( 0.0, 1.0, 0.0 ) ) : cross( n, vec3( 1.0, 0.0, 0.0 ) ) ), y = cross( n, x ); vec2 s = normalize( sunDir.xz + vec2( 1e-5 ) );
+    for ( int i = 0; i < 40; i ++ ) { float r = sqrt( ( float( i ) + 0.5 ) / 40.0 ), a = float( i ) * 2.399963; vec3 w = x * r * cos( a ) + y * r * sin( a ) + n * sqrt( 1.0 - r * r ); if ( w.y > 0.0 ) col += textureLod( tView, skyUV( w, s ), 0.0 ).rgb; }
+    col *= skyLight / 40.0; col = mix( vec3( dot( col, vec3( 0.2126, 0.7152, 0.0722 ) ) ), col, ${f(1 / AIR.sat)} );`, '    col = textureLod( tSkyEnv, normalize( n ), skyLod ).rgb;')}
   }
   gl_FragColor = vec4( col, shade );
 }`;
@@ -231,46 +292,57 @@ export function createSky(renderer) {
   const rt = (w, h, type = THREE.HalfFloatType) => new THREE.WebGLRenderTarget(w, h, { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
   const trans = rt(256, 128), multi = rt(32, 32), view = rt(256, 256), viewT = rt(256, 256);
   const sunDir = { value: new THREE.Vector3(0, 1, 0) }, gain = { value: 1 }, sunE = { value: 1 }, fill = { value: 1 }, lightGain = { value: 1 };
-  const T = { value: trans.texture }, M = { value: multi.texture };
+  const T = { value: trans.texture }, M = { value: multi.texture }, V = { value: view.texture }, VT = { value: viewT.texture }, more = CLIMATE ? skyMore : {};
   const mat = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
-  const mTrans = mat(TRANS(), {}), mMulti = mat(MULTI(), { tTrans: T }), mView = mat(VIEW(), { tTrans: T, tMulti: M, sunDir, isTrans: { value: 0 } });
+  const viewDir = CLIMATE ? { value: new THREE.Vector3(0, 1, 0) } : sunDir;
+  const mTrans = mat(TRANS(), { ...more }), mMulti = mat(MULTI(), { tTrans: T, ...more }), mView = mat(VIEW(), { tTrans: T, tMulti: M, sunDir: viewDir, isTrans: { value: 0 }, ...more });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false;
   const qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); qs.add(quad);
   const draw = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(qs, qc); };
 
   const domeMat = (sun, g) => new THREE.ShaderMaterial({ vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false,
-    uniforms: { tView: { value: view.texture }, tTrans: T, sunDir, skyGain: g, sunE, sunOn: { value: sun ? 1 : 0 }, skyFill: fill, wlSkyScale: { value: 1 } } });
+    uniforms: { tView: CLIMATE ? V : { value: view.texture }, tTrans: T, sunDir, skyGain: g, sunE, sunOn: { value: sun ? 1 : 0 }, skyFill: fill, wlSkyScale: { value: 1 }, ...(CLIMATE ? { ...skyMore, ...domeMore } : {}) } });
   const geo = new THREE.SphereGeometry(1, 48, 24);
   // the dome of the game's sky (drawn after the solid world, so hidden sky costs nothing), and a plain one (no sun, no
   // clouds) that the sky light is made from
   const dome = new THREE.Mesh(geo, domeMat(true, gain)); dome.scale.setScalar(1000); dome.frustumCulled = false; dome.renderOrder = 900; dome.name = 'sky';
   const plain = new THREE.Mesh(geo, domeMat(false, lightGain)); plain.scale.setScalar(1000); plain.frustumCulled = false;
   // the air's picture (AIR_TEX above): painted when the time of day changes, and once a frame while clouds drift
-  const airRT = rt(512, 576), mAir = mat(AIR_PAINT(), { tView: { value: view.texture }, tViewT: { value: viewT.texture }, sunDir, skyGain: gain, tSkyEnv: { value: null }, skyLod: { value: 0 },
+  const airRT = rt(512, AIR_H), mAir = mat(AIR_PAINT(), { tView: CLIMATE ? V : { value: view.texture }, tViewT: CLIMATE ? VT : { value: viewT.texture }, sunDir, skyGain: gain, ...(CLIMATE ? { tLamps: { value: null }, skyLight: lightGain } : { tSkyEnv: { value: null }, skyLod: { value: 0 } }),
     csA: { value: null }, csB: { value: null }, csFade: { value: 0 }, csOn: { value: 0 }, csSpan: { value: 1 }, csGoneA: { value: new THREE.Vector2() }, csGoneB: { value: new THREE.Vector2() } });
   mAir.onBeforeCompile = () => {};
   function paint() { const prev = renderer.getRenderTarget(); draw(mAir, airRT); renderer.setRenderTarget(prev); }
 
-  let first = true;
+  let first = true, spare = null, spares = null, shown = [view, viewT];
   // dir: towards the sun; E: the sun's strength above the air; k: the sky's own gain; kl: the gain of the light it gives
   function update(dir, E, k, kl) {
-    sunDir.value.set(...dir).normalize(); gain.value = E * k; lightGain.value = E * kl; fill.value = kl / k; sunE.value = E;
+    sunDir.value.set(...dir).normalize(); if (CLIMATE) viewDir.value.copy(sunDir.value); gain.value = E * k; lightGain.value = E * kl; fill.value = kl / k; sunE.value = E;
     const prev = renderer.getRenderTarget();
-    if (first) { draw(mTrans, trans); draw(mMulti, multi); first = false; }
-    mView.uniforms.isTrans.value = 0; draw(mView, view); mView.uniforms.isTrans.value = 1; draw(mView, viewT);
+    if (first || CLIMATE) { draw(mTrans, trans); draw(mMulti, multi); first = false; }
+    if (CLIMATE) { shown = [view, viewT]; if (spare) spare = spares.slice(); V.value = view.texture; VT.value = viewT.texture; } mView.uniforms.isTrans.value = 0; draw(mView, view); mView.uniforms.isTrans.value = 1; draw(mView, viewT);
     renderer.setRenderTarget(prev);
   }
-  return { dome, plain, update, airTexture: airRT.texture, airUniforms: mAir.uniforms, paint, tables: { trans, multi, view, viewT }, sunDir, gain };
+  // The same in small helpings, for a sky that changes while one drives (climate/weather.js): a table is made anew in strips beside the one that is shown, and takes its place when it is whole
+  
+  const slow = !CLIMATE ? null : {
+    aim(dir) { sunDir.value.set(...dir).normalize(); },
+    air(which) { const prev = renderer.getRenderTarget(); draw(which ? mMulti : mTrans, which ? multi : trans); renderer.setRenderTarget(prev); },
+    begin() { if (!spare) { spares = [rt(256, 256), rt(256, 256)]; spare = spares.slice(); } viewDir.value.copy(sunDir.value); },
+    strip(which, k, n) { const t = spare[which], prev = renderer.getRenderTarget(), a = Math.floor(256 * k / n), b = Math.floor(256 * (k + 1) / n); t.scissorTest = true; t.scissor.set(0, a, 256, b - a); mView.uniforms.isTrans.value = which; draw(mView, t); t.scissorTest = false; renderer.setRenderTarget(prev); },
+    done(both) { [spare[0], shown[0]] = [shown[0], spare[0]]; if (both) [spare[1], shown[1]] = [shown[1], spare[1]]; V.value = shown[0].texture; VT.value = shown[1].texture; },
+  };
+  const power = (E, k, kl) => { gain.value = E * k; lightGain.value = E * kl; fill.value = kl / k; sunE.value = E; };      // (how strong the light is, without its pictures)
+  return { dome, plain, update, power, airTexture: airRT.texture, airUniforms: mAir.uniforms, paint, tables: { trans, multi, view, viewT }, sunDir, gain, slow };
 }
 
 // ---------- the sun's colour on the ground, after its way through the same air (worked out here on the CPU) ----------
-export function sunThrough(dir, h = AIR.eye) {
+export function sunThrough(dir, h = AIR.eye, dust = 1) {
   const r = AIR.ground + h, mu = dir[1], len = -r * mu + Math.sqrt(r * r * mu * mu + (AIR.top - r) * (AIR.top + r)), od = [0, 0, 0], N = 400;
   if (mu < 0 && r * Math.sqrt(1 - mu * mu) < AIR.ground) return [0, 0, 0];
   for (let i = 0; i < N; i++) {
     const a = (i / N) ** 2, b = ((i + 1) / N) ** 2, t = 0.5 * (a + b) * len, dt = (b - a) * len, hh = Math.sqrt(r * r + t * t + 2 * r * mu * t) - AIR.ground;
-    const dr = Math.exp(-hh / AIR.rayleighH), dm = Math.exp(-(hh - AIR.mieFrom) / AIR.mieH), dz = Math.max(0, 1 - Math.abs(hh - AIR.ozoneAt) / AIR.ozoneHalf);
-    for (let k = 0; k < 3; k++) od[k] += (AIR.rayleigh[k] * dr + (AIR.mie + AIR.mieAbs) * dm + AIR.ozone[k] * dz) * dt;
+    const dr = Math.exp(-hh / AIR.rayleighH), dm = dust * Math.exp(-(CLIMATE ? Math.max(0, hh - AIR.mieFrom) : hh - AIR.mieFrom) / AIR.mieH), dz = Math.max(0, 1 - Math.abs(hh - AIR.ozoneAt) / AIR.ozoneHalf);
+    for (let k = 0; k < 3; k++) od[k] += (AIR.rayleigh[k] * dr + (AIR.mie + (CLIMATE ? AIR.mieBrown[k] : AIR.mieAbs)) * dm + AIR.ozone[k] * dz) * dt;
   }
   return od.map((x) => Math.exp(-x));
 }

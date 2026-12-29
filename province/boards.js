@@ -1,9 +1,10 @@
 // The shop boards (Dec 29): one picture of 64 painted names (tools/province/boards), each stretched only at its plain edges, so no letter is ever wide or narrow. On a thin box with a steel frame.
 import * as THREE from 'three';
+import { litBoards } from '../climate/windows.js';
 import { PAINT_LITE, S as SCENE } from '../scenery.js';
 export async function loadBoards(renderer) {
   const img = await createImageBitmap(await (await fetch(new URL('./boards.webp', import.meta.url))).blob(), PAINT_LITE || SCENE.pictures.size <= 1024 ? { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' } : {}), t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true;
-  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.55, metalness: 0 }); m.color.setRGB(0.82, 0.82, 0.80); m.name = 'province-boards'; return m;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.55, metalness: 0 }); m.color.setRGB(0.82, 0.82, 0.80); m.name = 'province-boards'; return litBoards(m);
 }
 const AT = 4;      // each picture is four times as wide as it is high
 // S: [house x, y, z; its front's way x, y; the board's middle on the front x, y, z; width, height, which, 1: it stands out from the wall] each

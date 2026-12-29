@@ -92,6 +92,9 @@ import { riverPath } from './trackmesh.js';
 import { createClouds, CLOUDS } from './clouds.js';
 import { QUALITY, ORDER, makeAdapter, createPacer } from './quality.js';
 import { installDirect, directGrade } from './direct.js';
+import { createClimate } from './climate/index.js';
+import { installLamps } from './climate/lamps.js';
+import { installWet } from './climate/wet.js';
 import { createWatch as watchFrames, name as levelName } from './guard.js';
 import { step as levelStep } from './device.js';
 import { notice } from './ui/notice.js';
@@ -149,7 +152,7 @@ if (!SHOT) { guard.start(QNAME); setInterval(() => guard.beat(), 2000); }      /
 LOOK.shadow.mapSize = QP.shadow; REFLECT.carSize = QP.carRef; POST.msaa = QP.msaa; if (params.get('taa') === 'off') POST.taa.on = false; CLOUDS.size = [QP.clouds, QP.clouds / 4]; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
 let adapter = makeAdapter(QP, { dpr: devicePixelRatio, w: innerWidth, h: innerHeight, on: !SHOT && params.get('adapt') !== 'off' });
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
-const POST_ON = params.get('post') !== 'off' && !params.get('pass') && !QP.direct; if (QP.direct) installDirect();      // (Lite: straight to the screen, direct.js)
+const POST_ON = params.get('post') !== 'off' && !params.get('pass') && !QP.direct; if (QP.direct) installDirect(); installLamps(); installWet();      // (Lite: straight to the screen, direct.js)
 const renderer = new THREE.WebGLRenderer({ antialias: !POST_ON, preserveDrawingBuffer: !!SHOT, powerPreference: 'high-performance' });      // (a laptop with two graphics chips: the stronger one, where the browser lets a page ask)
 openBook(renderer);      // every shader of the game is asked for now, all together (engine/shaderbook.js)
 // the graphics chip the browser really uses, by name
@@ -177,6 +180,7 @@ const light = createLight(renderer, scene, params.get('hour') ? { time: { ...TIM
 // fair-weather cumulus and high cirrus, traced into a map of the sky (clouds.js); ?clouds=off
 const ahead = await openMade({ world: WORLD.id, level: QNAME, params }), squares = ahead ? createSquares({ index: ahead }) : null;
 const clouds = createClouds({ renderer, light, params });
+const climate = light.flow ? createClimate({ renderer, scene, light, clouds, BASE, level: QNAME }) : null; window.__climate = climate;      // (a world with days and weather: climate/)
 if (clouds && SHOT) clouds.still(true);     // snapshots: the clouds stand still, so two shots of a spot match
 
 loadStep('land');
@@ -282,7 +286,7 @@ window.__water = water;
 const bridge = water && params.get('bridge') === 'on' ? await loadBridge({ scene, track }) : null;   // (Dec 21: gone, his call; ?bridge=on shows it)
 window.__bridge = bridge;
 // curve signboards before the turns (signs.js), just outside the walls: nothing the car can hit; ?signs=off hides them
-const land = prov ? await buildProvince(prov, { scene, renderer, track }) : null; window.__land = land;
+const land = prov ? await buildProvince(prov, { scene, renderer, track }) : null; window.__land = land; if (land && climate) { prov.ask('lamps', {}, -2e4, (l) => climate.lamps.put(l)); prov.pump(); }
 await breathe(); const signs = prov ? [] : computeSigns(track);
 if (params.get('signs') !== 'off') scene.add(buildSignMeshes(THREE, signs, BASE));
 // a wide plain floor under everything, out to the horizon
@@ -1544,7 +1548,7 @@ function oneFrame(now) {
     if (plants) plants.update(camera.position.x, camera.position.z);
     if (props) props.update(0, null, camera);
     if (water) water.update(100);
-    light.update(camera); if (clouds) clouds.update(camera, 100);
+    light.update(camera); if (climate) climate.update(0, { camera, traffic: flow && flow.cars }); if (clouds) clouds.update(camera, 100);
     drawFrame();
     if (model && ++shotFrames === (POST.taa.on ? 12 : 4)) window.__shotReady = true;   // (12: the smoothing settles)
     requestAnimationFrame(frame);
@@ -1595,13 +1599,14 @@ function oneFrame(now) {
   requestAnimationFrame(frame);
 }
 // the picture and the sound of the drive after its steps; part: how much of the next one is over
+const dimNow = () => (light.flow ? light.dark : light.state.dir[1] < 0.12);      // (is it dark enough for lamps?)
 function drivePicture(dt, now, part) {
   const quiet = !menu.driving;
   blend(poseA, capture(car, poseB), part, pose);   // the car at this frame's exact moment
   if (damage) damage.place(dt, pose);
   placeModel(dt); if (damage) damage.frame(dt, camera.position);
-  moveCamera(dt); drawGhost(dt, !menu.driving); if (flow) flowStep(dt, (1 - part) * PHYSICS_DT); else if (traffic) { trafficStep(); if (traffic.cars.length) traffic.settle(dt); trafficCars.update(traffic, dt, { back: (1 - part) * PHYSICS_DT, dark: Math.max(light.state.dir[1] < 0.12 ? 1 : 0, 0.8 * shadeNow), me: { yaw: pose.yaw, v: Math.abs(car.vx) } }); }
-  if (mates) matesPicture(dt, (1 - part) * PHYSICS_DT, Math.max(light.state.dir[1] < 0.12 ? 1 : 0, 0.8 * shadeNow));
+  moveCamera(dt); drawGhost(dt, !menu.driving); if (flow) flowStep(dt, (1 - part) * PHYSICS_DT); else if (traffic) { trafficStep(); if (traffic.cars.length) traffic.settle(dt); trafficCars.update(traffic, dt, { back: (1 - part) * PHYSICS_DT, dark: Math.max(dimNow() ? 1 : 0, 0.8 * shadeNow), me: { yaw: pose.yaw, v: Math.abs(car.vx) } }); }
+  if (mates) matesPicture(dt, (1 - part) * PHYSICS_DT, Math.max(dimNow() ? 1 : 0, 0.8 * shadeNow));
   riderStep(dt); carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: cams.inside, shade: shadeNow, screen: carFx.screen });
   if (veg) { track.solids.ahead(pose.x, pose.y); veg.update(camera.position.x, -camera.position.z, false, camera); }
   TREE_WIND.pgWindT.value = now / 1000;
@@ -1615,7 +1620,7 @@ function drivePicture(dt, now, part) {
   updateEffects(dt);
   if (sound && !(show && show.on && !show.playing)) sound.frame(fxInput, dt);
   if (!show || !show.on) shake(dt);
-  light.update(camera); if (clouds) clouds.update(camera, now / 1000);
+  light.update(camera); if (climate) climate.update(dt, { camera, inside: cams.inside && !orbit, traffic: flow && flow.cars, back: (1 - part) * PHYSICS_DT }); if (clouds) clouds.update(camera, now / 1000);
   postNote.t -= dt; if (hello) hello.step(dt, quiet ? 0 : Math.abs(car.vx), padNow.on);
   hud(quiet);
   lapHud(dt, quiet);
