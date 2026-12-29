@@ -1,0 +1,874 @@
+{
+ "job": "025-look",
+ "commit": "b03603c",
+ "runs": [
+  {
+   "name": "near",
+   "views": [
+    [
+     "c1",
+     1.28
+    ],
+    [
+     "c2",
+     0.69
+    ],
+    [
+     "c3",
+     0.71
+    ],
+    [
+     "c4",
+     0.63
+    ],
+    [
+     "c5",
+     0.5
+    ],
+    [
+     "c6",
+     0.97
+    ],
+    [
+     "c7",
+     0.83
+    ],
+    [
+     "c8",
+     0.87
+    ],
+    [
+     "c9",
+     1.0
+    ],
+    [
+     "c10",
+     0.56
+    ],
+    [
+     "c11",
+     0.74
+    ],
+    [
+     "c12",
+     0.92
+    ],
+    [
+     "c13",
+     1.13
+    ]
+   ],
+   "open": 4.1,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 900,
+    "textures": 92,
+    "heap": 1185,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 846,
+    "textures": 97,
+    "heap": 746,
+    "land": {
+     "tiles": 358,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1106 ms"
+   ]
+  },
+  {
+   "name": "north",
+   "views": [
+    [
+     "n60",
+     0.38
+    ],
+    [
+     "n220",
+     0.44
+    ],
+    [
+     "n380",
+     0.49
+    ],
+    [
+     "n540",
+     0.53
+    ],
+    [
+     "n700",
+     0.39
+    ],
+    [
+     "n860",
+     0.43
+    ],
+    [
+     "n1020",
+     0.38
+    ],
+    [
+     "n1180",
+     0.47
+    ],
+    [
+     "n1340",
+     0.39
+    ],
+    [
+     "n1500",
+     0.42
+    ],
+    [
+     "n1660",
+     0.56
+    ],
+    [
+     "n1820",
+     0.49
+    ],
+    [
+     "n1980",
+     0.52
+    ],
+    [
+     "n2140",
+     0.5
+    ],
+    [
+     "n2300",
+     0.43
+    ],
+    [
+     "n2460",
+     0.41
+    ],
+    [
+     "n2620",
+     0.55
+    ],
+    [
+     "n2780",
+     0.45
+    ],
+    [
+     "n2940",
+     0.51
+    ],
+    [
+     "n3100",
+     0.4
+    ],
+    [
+     "n3420",
+     0.49
+    ],
+    [
+     "n3760",
+     0.51
+    ],
+    [
+     "n4100",
+     0.6
+    ],
+    [
+     "n4440",
+     0.5
+    ],
+    [
+     "n4780",
+     0.49
+    ],
+    [
+     "n5120",
+     0.64
+    ],
+    [
+     "n5460",
+     0.52
+    ],
+    [
+     "n5800",
+     0.5
+    ],
+    [
+     "n6140",
+     0.5
+    ],
+    [
+     "n6480",
+     0.49
+    ],
+    [
+     "n6820",
+     0.47
+    ],
+    [
+     "n7160",
+     0.5
+    ],
+    [
+     "n7500",
+     0.49
+    ],
+    [
+     "n7840",
+     0.51
+    ],
+    [
+     "n8180",
+     0.47
+    ],
+    [
+     "n8520",
+     0.51
+    ],
+    [
+     "n8860",
+     0.48
+    ],
+    [
+     "n9200",
+     0.47
+    ],
+    [
+     "n9540",
+     0.46
+    ],
+    [
+     "n9880",
+     0.46
+    ],
+    [
+     "n10220",
+     0.48
+    ],
+    [
+     "n10560",
+     0.5
+    ],
+    [
+     "n10900",
+     0.45
+    ],
+    [
+     "n11240",
+     0.5
+    ],
+    [
+     "n11580",
+     0.51
+    ],
+    [
+     "n11920",
+     0.47
+    ],
+    [
+     "n12260",
+     0.49
+    ],
+    [
+     "n12600",
+     0.52
+    ],
+    [
+     "n12940",
+     0.52
+    ],
+    [
+     "n13280",
+     0.5
+    ],
+    [
+     "n13620",
+     0.47
+    ],
+    [
+     "n13960",
+     0.45
+    ],
+    [
+     "n14300",
+     0.55
+    ],
+    [
+     "n14640",
+     0.48
+    ],
+    [
+     "n14980",
+     0.5
+    ],
+    [
+     "n15320",
+     0.6
+    ],
+    [
+     "n15660",
+     0.46
+    ]
+   ],
+   "open": 4.1,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 892,
+    "textures": 92,
+    "heap": 1144,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1133,
+    "textures": 97,
+    "heap": 671,
+    "land": {
+     "tiles": 382,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1099 ms"
+   ]
+  },
+  {
+   "name": "high",
+   "views": [
+    [
+     "s9772",
+     0.95
+    ],
+    [
+     "s16004",
+     1.12
+    ],
+    [
+     "s16152",
+     0.4
+    ],
+    [
+     "s16308",
+     0.47
+    ],
+    [
+     "s16468",
+     0.29
+    ],
+    [
+     "s16620",
+     0.37
+    ],
+    [
+     "s17000",
+     0.44
+    ],
+    [
+     "s17188",
+     0.33
+    ],
+    [
+     "s17452",
+     0.43
+    ],
+    [
+     "s17644",
+     0.29
+    ],
+    [
+     "s17864",
+     0.44
+    ],
+    [
+     "s18028",
+     0.32
+    ],
+    [
+     "s18176",
+     0.28
+    ],
+    [
+     "s18348",
+     0.35
+    ],
+    [
+     "s18492",
+     0.41
+    ],
+    [
+     "s18628",
+     0.48
+    ],
+    [
+     "s18752",
+     0.48
+    ],
+    [
+     "s21352",
+     0.81
+    ],
+    [
+     "s21492",
+     0.36
+    ],
+    [
+     "s21616",
+     0.39
+    ],
+    [
+     "s21936",
+     0.47
+    ],
+    [
+     "s22136",
+     0.33
+    ],
+    [
+     "s22312",
+     0.3
+    ],
+    [
+     "s22452",
+     0.36
+    ],
+    [
+     "s22580",
+     0.37
+    ],
+    [
+     "s22736",
+     0.36
+    ],
+    [
+     "s22884",
+     0.34
+    ],
+    [
+     "s23068",
+     0.36
+    ],
+    [
+     "s23224",
+     0.34
+    ],
+    [
+     "s23364",
+     0.37
+    ],
+    [
+     "s23512",
+     0.34
+    ],
+    [
+     "s23636",
+     0.4
+    ],
+    [
+     "s23768",
+     0.37
+    ],
+    [
+     "s23900",
+     0.39
+    ],
+    [
+     "s24020",
+     0.4
+    ],
+    [
+     "s24144",
+     0.39
+    ],
+    [
+     "s24264",
+     0.37
+    ],
+    [
+     "s24408",
+     0.38
+    ],
+    [
+     "s24568",
+     0.38
+    ],
+    [
+     "s24740",
+     0.38
+    ],
+    [
+     "s24888",
+     0.38
+    ],
+    [
+     "s25012",
+     0.35
+    ],
+    [
+     "s25140",
+     0.36
+    ],
+    [
+     "s25272",
+     0.37
+    ],
+    [
+     "s25424",
+     0.38
+    ],
+    [
+     "s25548",
+     0.41
+    ],
+    [
+     "s25672",
+     0.4
+    ],
+    [
+     "s25796",
+     0.44
+    ],
+    [
+     "s25944",
+     0.4
+    ],
+    [
+     "s26088",
+     0.4
+    ],
+    [
+     "s26228",
+     0.43
+    ],
+    [
+     "s26364",
+     0.37
+    ],
+    [
+     "s26492",
+     0.39
+    ],
+    [
+     "s26636",
+     0.43
+    ],
+    [
+     "s26788",
+     0.43
+    ],
+    [
+     "s26924",
+     0.44
+    ],
+    [
+     "s27216",
+     0.64
+    ],
+    [
+     "s27344",
+     0.41
+    ],
+    [
+     "s27464",
+     0.43
+    ],
+    [
+     "s27608",
+     0.53
+    ],
+    [
+     "s27756",
+     0.4
+    ],
+    [
+     "s27884",
+     0.42
+    ],
+    [
+     "s28024",
+     0.51
+    ],
+    [
+     "s28164",
+     0.44
+    ],
+    [
+     "s28284",
+     0.4
+    ],
+    [
+     "s28412",
+     0.4
+    ],
+    [
+     "s28560",
+     0.41
+    ],
+    [
+     "s28700",
+     0.45
+    ],
+    [
+     "s28832",
+     0.5
+    ],
+    [
+     "s28972",
+     0.36
+    ],
+    [
+     "s29112",
+     0.4
+    ],
+    [
+     "s29256",
+     0.51
+    ],
+    [
+     "s30944",
+     0.86
+    ],
+    [
+     "s31076",
+     0.39
+    ],
+    [
+     "s31264",
+     0.36
+    ],
+    [
+     "s31400",
+     0.5
+    ],
+    [
+     "s31536",
+     0.37
+    ],
+    [
+     "s31672",
+     0.42
+    ]
+   ],
+   "open": 4.1,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 892,
+    "textures": 92,
+    "heap": 1152,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1268,
+    "textures": 97,
+    "heap": 621,
+    "land": {
+     "tiles": 378,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1086 ms"
+   ]
+  },
+  {
+   "name": "low",
+   "views": [
+    [
+     "s15924",
+     0.97
+    ],
+    [
+     "s16404",
+     0.57
+    ],
+    [
+     "s17164",
+     0.56
+    ],
+    [
+     "s17864",
+     0.54
+    ],
+    [
+     "s18376",
+     0.44
+    ],
+    [
+     "s21264",
+     0.73
+    ],
+    [
+     "s21876",
+     0.54
+    ],
+    [
+     "s22428",
+     0.5
+    ],
+    [
+     "s22884",
+     0.42
+    ],
+    [
+     "s23392",
+     0.44
+    ],
+    [
+     "s23816",
+     0.47
+    ],
+    [
+     "s24216",
+     0.44
+    ],
+    [
+     "s24712",
+     0.47
+    ],
+    [
+     "s25140",
+     0.45
+    ],
+    [
+     "s25572",
+     0.47
+    ],
+    [
+     "s26008",
+     0.48
+    ],
+    [
+     "s26436",
+     0.46
+    ],
+    [
+     "s26900",
+     0.61
+    ],
+    [
+     "s27464",
+     0.56
+    ],
+    [
+     "s27912",
+     0.62
+    ],
+    [
+     "s28340",
+     0.57
+    ],
+    [
+     "s28776",
+     0.58
+    ],
+    [
+     "s29228",
+     0.55
+    ],
+    [
+     "s31264",
+     0.78
+    ],
+    [
+     "s31704",
+     0.44
+    ],
+    [
+     "n60",
+     0.19
+    ],
+    [
+     "n1500",
+     0.71
+    ],
+    [
+     "n2940",
+     0.75
+    ],
+    [
+     "n5800",
+     0.69
+    ],
+    [
+     "n8860",
+     0.62
+    ],
+    [
+     "n11920",
+     0.68
+    ],
+    [
+     "n14980",
+     0.8
+    ]
+   ],
+   "open": 3.9,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 571,
+    "textures": 86,
+    "heap": 613,
+    "land": {
+     "tiles": 234,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 685,
+    "textures": 91,
+    "heap": 583,
+    "land": {
+     "tiles": 242,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 957 ms"
+   ]
+  }
+ ]
+}

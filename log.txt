@@ -88,3 +88,8 @@
 17:12:15 run 024-check near
 17:12:45 run 024-check high
 17:14:54 finished 024-check
+17:19:28 run 025-look near
+17:19:44 run 025-look north
+17:20:16 run 025-look high
+17:20:54 run 025-look low
+17:21:17 finished 025-look
