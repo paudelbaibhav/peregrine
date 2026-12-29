@@ -21,8 +21,8 @@ PgPlot pgPlot( float kind, float tone, float n3 ) {
   // not every farmer sows or cuts on the same day
   float R = main_ * smoothstep( 0.02, 0.98, pgCrop.x * 1.12 - 0.06 + jit * ( 1.0 - pgCrop.x ) * 2.0 ), W = step( kind, 0.46 ) * smoothstep( 0.02, 0.95, pgWheat.x + jit * 0.5 ), M = step( 0.46, kind ) * step( kind, 0.68 ) * smoothstep( 0.05, 0.6, pgWheat.z + jit * 0.5 );
   o.high = max( R, max( W * 0.86, M * 0.98 ) ); o.cover = smoothstep( 0.0, 0.42, o.high ); o.flower = M * smoothstep( 0.35, 0.9, pgWheat.z );
-  vec3 rice = mix( mix( vec3( 0.50, 1.16, 0.44 ), vec3( 0.48, 1.02, 0.38 ), pgCrop.x ), vec3( 1.42, 1.26, 0.52 ), smoothstep( 0.25, 0.95, pgCrop.y * 0.9 + ( tone - 0.5 ) * 0.7 + n + 0.10 ) );
-  vec3 wheat = mix( vec3( 0.42, 1.00, 0.42 ), vec3( 1.62, 1.34, 0.70 ), smoothstep( 0.15, 0.85, pgWheat.y + ( tone - 0.5 ) * 0.3 ) ), mustard = mix( vec3( 0.50, 1.0, 0.42 ), vec3( 1.75, 1.62, 0.16 ), o.flower * 0.8 );
+  vec3 rice = mix( mix( vec3( 0.38, 0.92, 0.54 ), vec3( 0.34, 0.78, 0.62 ), pgCrop.x ), vec3( 1.42, 1.26, 0.52 ), smoothstep( 0.25, 0.95, pgCrop.y * 0.9 + ( tone - 0.5 ) * 0.7 + n + 0.10 ) );
+  vec3 wheat = mix( vec3( 0.36, 0.84, 0.50 ), vec3( 1.62, 1.34, 0.70 ), smoothstep( 0.15, 0.85, pgWheat.y + ( tone - 0.5 ) * 0.3 ) ), mustard = mix( vec3( 0.44, 0.86, 0.46 ), vec3( 1.75, 1.62, 0.16 ), o.flower * 0.8 );
   o.tint = R > 0.02 ? rice : W > M ? wheat : mustard; o.wet = main_ * pgCrop.z * ( 1.0 - 0.75 * smoothstep( 0.5, 0.95, pgCrop.x ) ); o.straw = clamp( pgCrop.w * 1.25 + stub * smoothstep( 0.7, 1.0, pgCrop.x ), 0.0, 1.0 ) * ( 1.0 - till ); return o;
 }` : '';
 
