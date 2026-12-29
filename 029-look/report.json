@@ -1,0 +1,452 @@
+{
+ "job": "029-look",
+ "commit": "e441cd4",
+ "runs": [
+  {
+   "name": "near",
+   "views": [
+    [
+     "main_a",
+     1.27
+    ],
+    [
+     "main_b",
+     0.39
+    ],
+    [
+     "main_c",
+     0.39
+    ],
+    [
+     "main_d",
+     0.47
+    ],
+    [
+     "hw_a",
+     0.61
+    ],
+    [
+     "hw_b",
+     0.48
+    ],
+    [
+     "hw_c",
+     0.44
+    ],
+    [
+     "shell",
+     1.0
+    ],
+    [
+     "shell2",
+     1.04
+    ],
+    [
+     "strip_a",
+     0.91
+    ],
+    [
+     "strip_b",
+     1.06
+    ],
+    [
+     "hall",
+     0.97
+    ],
+    [
+     "end_a",
+     1.04
+    ],
+    [
+     "end_b",
+     0.44
+    ],
+    [
+     "lamp",
+     1.11
+    ],
+    [
+     "teal",
+     0.64
+    ],
+    [
+     "glass",
+     0.92
+    ],
+    [
+     "n_a",
+     1.07
+    ],
+    [
+     "n_b",
+     0.96
+    ],
+    [
+     "n_c",
+     0.83
+    ]
+   ],
+   "open": 5.8,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 885,
+    "textures": 93,
+    "heap": 1141,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 907,
+    "textures": 96,
+    "heap": 992,
+    "land": {
+     "tiles": 346,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1113 ms"
+   ]
+  },
+  {
+   "name": "high",
+   "views": [
+    [
+     "s16040",
+     1.17
+    ],
+    [
+     "s16120",
+     0.32
+    ],
+    [
+     "s16468",
+     0.6
+    ],
+    [
+     "s16828",
+     0.44
+    ],
+    [
+     "s17248",
+     0.57
+    ],
+    [
+     "s17368",
+     0.33
+    ],
+    [
+     "s17744",
+     0.52
+    ],
+    [
+     "s17932",
+     0.36
+    ],
+    [
+     "s18000",
+     0.32
+    ],
+    [
+     "s18124",
+     0.5
+    ],
+    [
+     "s21324",
+     0.9
+    ],
+    [
+     "s21352",
+     0.25
+    ],
+    [
+     "s21408",
+     0.28
+    ],
+    [
+     "s22452",
+     0.66
+    ],
+    [
+     "s23192",
+     0.59
+    ],
+    [
+     "s23224",
+     0.24
+    ],
+    [
+     "s23392",
+     0.38
+    ],
+    [
+     "s23720",
+     0.46
+    ],
+    [
+     "s23768",
+     0.27
+    ],
+    [
+     "s23924",
+     0.38
+    ],
+    [
+     "s24072",
+     0.38
+    ],
+    [
+     "s24192",
+     0.32
+    ],
+    [
+     "s24288",
+     0.36
+    ],
+    [
+     "s24408",
+     0.35
+    ],
+    [
+     "s24684",
+     0.47
+    ],
+    [
+     "s24888",
+     0.37
+    ],
+    [
+     "s25036",
+     0.38
+    ],
+    [
+     "s25828",
+     0.7
+    ],
+    [
+     "s25888",
+     0.42
+    ],
+    [
+     "s26172",
+     0.51
+    ],
+    [
+     "s26340",
+     0.39
+    ],
+    [
+     "s26464",
+     0.42
+    ],
+    [
+     "s26544",
+     0.44
+    ],
+    [
+     "s26604",
+     0.42
+    ],
+    [
+     "s26924",
+     0.5
+    ],
+    [
+     "s27156",
+     0.53
+    ],
+    [
+     "s27240",
+     0.42
+    ],
+    [
+     "s27264",
+     0.34
+    ],
+    [
+     "s27292",
+     0.56
+    ],
+    [
+     "s27464",
+     0.4
+    ],
+    [
+     "s27696",
+     0.48
+    ],
+    [
+     "s27784",
+     0.41
+    ],
+    [
+     "s27832",
+     0.43
+    ],
+    [
+     "s27884",
+     0.43
+    ],
+    [
+     "s27912",
+     0.33
+    ],
+    [
+     "s27996",
+     0.41
+    ],
+    [
+     "s28024",
+     0.35
+    ],
+    [
+     "s28052",
+     0.43
+    ],
+    [
+     "s28140",
+     0.55
+    ],
+    [
+     "s28260",
+     0.41
+    ],
+    [
+     "s28308",
+     0.41
+    ],
+    [
+     "s28364",
+     0.29
+    ],
+    [
+     "s28388",
+     0.34
+    ],
+    [
+     "s28412",
+     0.41
+    ],
+    [
+     "s28444",
+     0.29
+    ],
+    [
+     "s28472",
+     0.32
+    ],
+    [
+     "s28528",
+     0.28
+    ],
+    [
+     "s28644",
+     0.48
+    ],
+    [
+     "s28700",
+     0.39
+    ],
+    [
+     "s28752",
+     0.39
+    ],
+    [
+     "s28832",
+     0.38
+    ],
+    [
+     "s28864",
+     0.37
+    ],
+    [
+     "s28900",
+     0.4
+    ],
+    [
+     "s28948",
+     0.33
+    ],
+    [
+     "s29000",
+     0.4
+    ],
+    [
+     "s29056",
+     0.41
+    ],
+    [
+     "s29112",
+     0.28
+    ],
+    [
+     "s29228",
+     0.51
+    ],
+    [
+     "s30968",
+     0.8
+    ],
+    [
+     "s31076",
+     0.39
+    ],
+    [
+     "s31104",
+     0.25
+    ],
+    [
+     "s31368",
+     0.46
+    ],
+    [
+     "s31564",
+     0.37
+    ]
+   ],
+   "open": 4.2,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 877,
+    "textures": 93,
+    "heap": 1147,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1168,
+    "textures": 98,
+    "heap": 630,
+    "land": {
+     "tiles": 378,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1112 ms"
+   ]
+  }
+ ]
+}

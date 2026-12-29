@@ -138,3 +138,6 @@
 18:09:21 run weather-002 lite
 18:09:46 run weather-002 mediumgrade5
 18:10:02 finished weather-002
+18:11:19 run 029-look near
+18:11:41 run 029-look high
+18:12:18 finished 029-look
