@@ -1,0 +1,178 @@
+{
+ "job": "speed-018",
+ "commit": "681279f",
+ "runs": [
+  {
+   "name": "medium",
+   "views": [
+    [
+     "l0",
+     175.44
+    ],
+    [
+     "l1",
+     0.12
+    ]
+   ],
+   "open": 6.2,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 751,
+    "textures": 116,
+    "heap": 659,
+    "land": {
+     "tiles": 148,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1210,
+    "textures": 117,
+    "heap": 724,
+    "land": {
+     "tiles": 322,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 944 ms",
+    "log TOLD lap {\"s\":31700,\"x\":3299,\"y\":-7106,\"z\":178.42,\"v\":0,\"geo\":1211,\"tex\":117,\"heap\":708,\"land\":{\"tiles\":322,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":31700,\"x\":3299,\"y\":-7106,\"z\":178.42,\"v\":0,\"geo\":1211,\"tex\":117,\"heap\":718,\"land\":{\"tiles\":322,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD memory {\"textures\":117,\"geometries\":1211,\"shaders\":92,\"scriptMB\":698}",
+    "log TOLD whole {\"fps\":43.4,\"low1\":36.8,\"cpu\":{\"avg\":5.51,\"mid\":5.4,\"p95\":6.9,\"p99\":8.1,\"n\":7551},\"gpu\":{\"avg\":14.19,\"mid\":14.17,\"p95\":16.66,\"p99\":17.69,\"n\":7551},\"draws\":712,\"tris\":4044948}",
+    "log TOLD passes {\"clouds\":{\"avg\":0.36,\"mid\":0.27,\"p95\":0.95,\"p99\":1.06,\"n\":7551},\"depth for AO\":{\"avg\":0.81,\"mid\":0.76,\"p95\":1.53,\"p99\":1.93,\"n\":7551},\"AO\":{\"avg\":0.23,\"mid\":0.21,\"p95\":0.43,\"p99\":0.61,\"n\":7551},\"main picture\":{\"avg\":9.15,\"mid\":9.16,\"p95\":11.46,\"p99\":12.34,\"n\":7551},\"shadows\":{\"avg\":0.74,\"mid\":0.66,\"p95\":1.34,\"p99\":1.47,\"n\":7551},\"effects and smoothing\":{\"avg\":2.64,\"mid\":2.66,\"p95\":2.78,\"p99\":2.82,\"n\":7551},\"car mask\":{\"avg\":0.09,\"mid\":0.08,\"p95\":0.11,\"p99\":0.12,\"n\":7551},\"car reflection\":{\"avg\":0.7,\"mid\":0.68,\"p95\":1.16,\"p99\":1.38,\"n\":1832}}",
+    "log TOLD place Dhangadhi, east {\"fps\":43.3,\"low1\":36.9,\"cpu\":{\"avg\":5.54,\"mid\":5.4,\"p95\":6.9,\"p99\":8,\"n\":3466},\"gpu\":{\"avg\":13.92,\"mid\":13.8,\"p95\":16.6,\"p99\":17.77,\"n\":3466},\"draws\":711,\"tris\":4169723}",
+    "log TOLD place Main chowk {\"fps\":43.3,\"low1\":37.1,\"cpu\":{\"avg\":5.54,\"mid\":5.4,\"p95\":7,\"p99\":8.1,\"n\":1490},\"gpu\":{\"avg\":14.23,\"mid\":14.2,\"p95\":17.1,\"p99\":18.02,\"n\":1490},\"draws\":714,\"tris\":4675069}",
+    "log TOLD place Dhangadhi, north {\"fps\":43.5,\"low1\":36.7,\"cpu\":{\"avg\":5.45,\"mid\":5.3,\"p95\":6.9,\"p99\":8.2,\"n\":2595},\"gpu\":{\"avg\":14.53,\"mid\":14.62,\"p95\":16.45,\"p99\":17.17,\"n\":2595},\"draws\":711,\"tris\":3793910}",
+    "log TOLD worst [{\"at\":30570,\"place\":\"Dhangadhi, east\",\"ms\":31.1,\"processorMs\":10.9},{\"at\":27680,\"place\":\"Dhangadhi, north\",\"ms\":30,\"processorMs\":12.6},{\"at\":26144,\"place\":\"Dhangadhi, north\",\"ms\":29.8,\"processorMs\":12.1},{\"at\":29215,\"place\":\"Dhangadhi, east\",\"ms\":29.6,\"processorMs\":11.8},{\"at\":26911,\"place\":\"Dhangadhi, north\",\"ms\":29.6,\"processorMs\":12},{\"at\":27293,\"place\":\"Dhangadhi, north\",\"ms\":29.5,\"processorMs\":11.7},{\"at\":28830,\"place\":\"Main chowk\",\"ms\":29.3,\"processorMs\":11.9},{\"at\":25948,\"place\":\"Dhangadhi, north\",\"ms\":29.2,\"processorMs\":11.1},{\"at\":30900,\"place\":\"Dhangadhi, east\",\"ms\":29.2,\"processorMs\":11.8},{\"at\":29998,\"place\":\"Dhangadhi, east\",\"ms\":29,\"processorMs\":11.3},{\"at\":31295,\"place\":\"Dhangadhi, east\",\"ms\":29,\"processorMs\":11.6},{\"at\":26527,\"place\":\"Dhangadhi, north\",\"ms\":28.9,\"processorMs\":11.4}]",
+    "log TOLD freeze {\"at\":25702,\"place\":\"Dhangadhi, north\",\"kmh\":130,\"view\":\"benchmark lap\",\"ms\":68.60000000000036,\"cpu\":67,\"t\":4,\"shaders\":0,\"pictures\":0,\"shapes\":-112,\"resized\":false,\"sent\":0.763376,\"freed\":13.042713165283203,\"parts\":\"\",\"cause\":\"the game's own code\"}",
+    "log TOLD freeze {\"at\":25704,\"place\":\"Dhangadhi, north\",\"kmh\":130,\"view\":\"benchmark lap\",\"ms\":68,\"cpu\":53,\"t\":4,\"shaders\":0,\"pictures\":0,\"shapes\":-72,\"resized\":false,\"sent\":1.310932,\"freed\":-18.792171478271484,\"parts\":\"\",\"cause\":\"the game's own code\"}",
+    "log TOLD freeze {\"at\":25700,\"place\":\"Dhangadhi, north\",\"kmh\":130,\"view\":\"benchmark lap\",\"ms\":51.69999999999982,\"cpu\":67.10000000149012,\"t\":4,\"shaders\":0,\"pictures\":0,\"shapes\":-56,\"resized\":false,\"sent\":1.458416,\"freed\":-27.669921875,\"parts\":\"\",\"cause\":\"the game's own code\"}",
+    "log TOLD freezes 3"
+   ]
+  },
+  {
+   "name": "low",
+   "views": [
+    [
+     "l0",
+     176.48
+    ],
+    [
+     "l1",
+     0.11
+    ]
+   ],
+   "open": 5.0,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 986,
+    "textures": 110,
+    "heap": 771,
+    "land": {
+     "tiles": 230,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1021,
+    "textures": 111,
+    "heap": 599,
+    "land": {
+     "tiles": 250,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 860 ms",
+    "log TOLD lap {\"s\":31700,\"x\":3299,\"y\":-7106,\"z\":178.42,\"v\":0,\"geo\":1023,\"tex\":111,\"heap\":616,\"land\":{\"tiles\":250,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":31700,\"x\":3299,\"y\":-7106,\"z\":178.42,\"v\":0,\"geo\":1021,\"tex\":111,\"heap\":622,\"land\":{\"tiles\":250,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD memory {\"textures\":111,\"geometries\":1023,\"shaders\":84,\"scriptMB\":577}",
+    "log TOLD whole {\"fps\":46.1,\"low1\":38.5,\"cpu\":{\"avg\":4.23,\"mid\":4.1,\"p95\":5.3,\"p99\":6.4,\"n\":8031},\"gpu\":{\"avg\":9.36,\"mid\":9.36,\"p95\":10.89,\"p99\":11.54,\"n\":8031},\"draws\":463,\"tris\":2624374}",
+    "log TOLD passes {\"clouds\":{\"avg\":0.29,\"mid\":0.25,\"p95\":0.7,\"p99\":0.8,\"n\":8031},\"main picture\":{\"avg\":5.87,\"mid\":5.89,\"p95\":7.28,\"p99\":7.91,\"n\":8031},\"shadows\":{\"avg\":0.73,\"mid\":0.79,\"p95\":1.08,\"p99\":1.23,\"n\":8031},\"effects and smoothing\":{\"avg\":2.28,\"mid\":2.28,\"p95\":2.69,\"p99\":2.81,\"n\":8031},\"car mask\":{\"avg\":0.09,\"mid\":0.09,\"p95\":0.11,\"p99\":0.12,\"n\":8031},\"car reflection\":{\"avg\":0.47,\"mid\":0.45,\"p95\":0.81,\"p99\":0.94,\"n\":1769}}",
+    "log TOLD place Dhangadhi, east {\"fps\":46.1,\"low1\":39.1,\"cpu\":{\"avg\":4.26,\"mid\":4.1,\"p95\":5.2,\"p99\":6.3,\"n\":3686},\"gpu\":{\"avg\":9.38,\"mid\":9.38,\"p95\":10.97,\"p99\":11.67,\"n\":3686},\"draws\":464,\"tris\":2659653}",
+    "log TOLD place Main chowk {\"fps\":46.2,\"low1\":36.1,\"cpu\":{\"avg\":4.18,\"mid\":4,\"p95\":5.2,\"p99\":6.4,\"n\":1591},\"gpu\":{\"avg\":9.41,\"mid\":9.42,\"p95\":11.05,\"p99\":11.74,\"n\":1591},\"draws\":457,\"tris\":2991111}",
+    "log TOLD place Dhangadhi, north {\"fps\":46.2,\"low1\":39.5,\"cpu\":{\"avg\":4.22,\"mid\":4.1,\"p95\":5.5,\"p99\":6.4,\"n\":2754},\"gpu\":{\"avg\":9.31,\"mid\":9.33,\"p95\":10.57,\"p99\":11.2,\"n\":2754},\"draws\":466,\"tris\":2462549}",
+    "log TOLD worst [{\"at\":28672,\"place\":\"Main chowk\",\"ms\":59.6,\"processorMs\":4},{\"at\":28254,\"place\":\"Main chowk\",\"ms\":30,\"processorMs\":11.8},{\"at\":26657,\"place\":\"Dhangadhi, north\",\"ms\":29.1,\"processorMs\":11.3},{\"at\":27426,\"place\":\"Dhangadhi, north\",\"ms\":28.9,\"processorMs\":11.4},{\"at\":29470,\"place\":\"Dhangadhi, east\",\"ms\":28.2,\"processorMs\":10.3},{\"at\":31168,\"place\":\"Dhangadhi, east\",\"ms\":28.1,\"processorMs\":10.7},{\"at\":28702,\"place\":\"Main chowk\",\"ms\":28.1,\"processorMs\":10.5},{\"at\":28871,\"place\":\"Main chowk\",\"ms\":27.9,\"processorMs\":9.6},{\"at\":29086,\"place\":\"Dhangadhi, east\",\"ms\":27.9,\"processorMs\":10.4},{\"at\":30260,\"place\":\"Dhangadhi, east\",\"ms\":27.9,\"processorMs\":10.4},{\"at\":27811,\"place\":\"Dhangadhi, north\",\"ms\":27.8,\"processorMs\":10.5},{\"at\":26272,\"place\":\"Dhangadhi, north\",\"ms\":27.7,\"processorMs\":10.5}]",
+    "log TOLD freeze {\"at\":25702,\"place\":\"Dhangadhi, north\",\"kmh\":130,\"view\":\"benchmark lap\",\"ms\":64,\"cpu\":58.70000000298023,\"t\":3,\"shaders\":0,\"pictures\":1,\"shapes\":-87,\"resized\":false,\"sent\":0.647496,\"freed\":-5.413909912109375,\"parts\":\"\",\"cause\":\"1 picture made, the game's own code\"}",
+    "log TOLD freeze {\"at\":28673,\"place\":\"Main chowk\",\"kmh\":130,\"view\":\"benchmark lap\",\"ms\":59.60000000000582,\"cpu\":4.100000001490116,\"t\":92,\"shaders\":0,\"pictures\":0,\"shapes\":0,\"resized\":false,\"sent\":0.27708,\"freed\":25.065589904785156,\"parts\":\"\",\"cause\":\"memory clean-up, 25 MB\"}",
+    "log TOLD freezes 2"
+   ]
+  },
+  {
+   "name": "high",
+   "views": [
+    [
+     "l0",
+     175.23
+    ],
+    [
+     "l1",
+     0.17
+    ]
+   ],
+   "open": 6.4,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 756,
+    "textures": 117,
+    "heap": 675,
+    "land": {
+     "tiles": 181,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1412,
+    "textures": 117,
+    "heap": 700,
+    "land": {
+     "tiles": 378,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1027 ms",
+    "log TOLD lap {\"s\":31700,\"x\":3299,\"y\":-7106,\"z\":178.42,\"v\":0,\"geo\":1412,\"tex\":117,\"heap\":685,\"land\":{\"tiles\":378,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":31700,\"x\":3299,\"y\":-7106,\"z\":178.42,\"v\":0,\"geo\":1412,\"tex\":117,\"heap\":692,\"land\":{\"tiles\":378,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD memory {\"textures\":117,\"geometries\":1412,\"shaders\":92,\"scriptMB\":656}",
+    "log TOLD whole {\"fps\":43,\"low1\":35.8,\"cpu\":{\"avg\":5.83,\"mid\":5.6,\"p95\":7.4,\"p99\":9.1,\"n\":7486},\"gpu\":{\"avg\":14.78,\"mid\":14.76,\"p95\":17.44,\"p99\":18.58,\"n\":7486},\"draws\":774,\"tris\":4738859}",
+    "log TOLD passes {\"clouds\":{\"avg\":0.5,\"mid\":0.32,\"p95\":1.51,\"p99\":1.73,\"n\":7486},\"depth for AO\":{\"avg\":0.9,\"mid\":0.84,\"p95\":1.7,\"p99\":2.15,\"n\":7486},\"AO\":{\"avg\":0.22,\"mid\":0.21,\"p95\":0.36,\"p99\":0.57,\"n\":7486},\"main picture\":{\"avg\":9.41,\"mid\":9.4,\"p95\":11.79,\"p99\":12.61,\"n\":7486},\"shadows\":{\"avg\":0.75,\"mid\":0.67,\"p95\":1.33,\"p99\":1.56,\"n\":7486},\"effects and smoothing\":{\"avg\":2.69,\"mid\":2.71,\"p95\":2.83,\"p99\":2.87,\"n\":7486},\"car mask\":{\"avg\":0.09,\"mid\":0.09,\"p95\":0.1,\"p99\":0.12,\"n\":7486},\"car reflection\":{\"avg\":0.91,\"mid\":0.85,\"p95\":1.53,\"p99\":1.79,\"n\":1826}}",
+    "log TOLD place Dhangadhi, east {\"fps\":42.7,\"low1\":36.2,\"cpu\":{\"avg\":5.85,\"mid\":5.7,\"p95\":7.4,\"p99\":8.6,\"n\":3418},\"gpu\":{\"avg\":14.42,\"mid\":14.31,\"p95\":17.27,\"p99\":18.52,\"n\":3418},\"draws\":765,\"tris\":4856746}",
+    "log TOLD place Main chowk {\"fps\":43,\"low1\":35.9,\"cpu\":{\"avg\":5.69,\"mid\":5.5,\"p95\":7.1,\"p99\":8.6,\"n\":1482},\"gpu\":{\"avg\":14.94,\"mid\":14.85,\"p95\":17.92,\"p99\":18.9,\"n\":1482},\"draws\":773,\"tris\":5650156}",
+    "log TOLD place Dhangadhi, north {\"fps\":43.4,\"low1\":35.2,\"cpu\":{\"avg\":5.89,\"mid\":5.6,\"p95\":7.7,\"p99\":10.8,\"n\":2586},\"gpu\":{\"avg\":15.18,\"mid\":15.23,\"p95\":17.32,\"p99\":18.32,\"n\":2586},\"draws\":791,\"tris\":4341254}",
+    "log TOLD worst [{\"at\":25777,\"place\":\"Dhangadhi, north\",\"ms\":34.2,\"processorMs\":15},{\"at\":27681,\"place\":\"Dhangadhi, north\",\"ms\":33.1,\"processorMs\":14.6},{\"at\":31678,\"place\":\"Dhangadhi, east\",\"ms\":32,\"processorMs\":14.4},{\"at\":30420,\"place\":\"Dhangadhi, east\",\"ms\":31.7,\"processorMs\":13.5},{\"at\":28092,\"place\":\"Main chowk\",\"ms\":31.2,\"processorMs\":13.3},{\"at\":29995,\"place\":\"Dhangadhi, east\",\"ms\":30.9,\"processorMs\":12.6},{\"at\":25755,\"place\":\"Dhangadhi, north\",\"ms\":30.7,\"processorMs\":12.2},{\"at\":25757,\"place\":\"Dhangadhi, north\",\"ms\":30.6,\"processorMs\":11.9},{\"at\":26910,\"place\":\"Dhangadhi, north\",\"ms\":30.3,\"processorMs\":12.5},{\"at\":26139,\"place\":\"Dhangadhi, north\",\"ms\":30,\"processorMs\":12.3},{\"at\":29215,\"place\":\"Dhangadhi, east\",\"ms\":29.8,\"processorMs\":12.4},{\"at\":30895,\"place\":\"Dhangadhi, east\",\"ms\":29.7,\"processorMs\":12.3}]",
+    "log TOLD freeze {\"at\":25703,\"place\":\"Dhangadhi, north\",\"kmh\":130,\"view\":\"benchmark lap\",\"ms\":72,\"cpu\":71.20000000298023,\"t\":3,\"shaders\":0,\"pictures\":0,\"shapes\":-166,\"resized\":false,\"sent\":0.952648,\"freed\":-2.9168777465820312,\"parts\":\"\",\"cause\":\"the game's own code\"}",
+    "log TOLD freeze {\"at\":25700,\"place\":\"Dhangadhi, north\",\"kmh\":130,\"view\":\"benchmark lap\",\"ms\":68.39999999999964,\"cpu\":69.39999999850988,\"t\":3,\"shaders\":0,\"pictures\":0,\"shapes\":-65,\"resized\":false,\"sent\":1.256696,\"freed\":3.728322982788086,\"parts\":\"\",\"cause\":\"the game's own code\"}",
+    "log TOLD freezes 2"
+   ]
+  }
+ ]
+}
