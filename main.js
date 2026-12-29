@@ -1035,7 +1035,7 @@ function mateSmoke(C, dt) {
 // the wide land ends somewhere, and its rivers are deep: past either the car is put back on the nearest road, with a word why
 const LAND_END = 24, DEEP = 0.85; let sunk = 0;
 function landGuard(dt) {
-  if (SHOT || show || !baked) return false; const B = baked.meta.bounds, w = track.net.rivers && track.net.rivers.at(car.x, car.y), out = car.x < B.minX + LAND_END || car.x > B.maxX - LAND_END || car.y < B.minY + LAND_END || car.y > B.maxY - LAND_END;
+  if (SHOT || show || !baked) return false; const B = baked.meta.bounds, w = track.net && track.net.rivers && track.net.rivers.at(car.x, car.y), out = car.x < B.minX + LAND_END || car.x > B.maxX - LAND_END || car.y < B.minY + LAND_END || car.y > B.maxY - LAND_END;
   sunk = w && w.level - car.z > DEEP ? sunk + dt : 0; if (!out && sunk < 1.4) return false; sunk = 0;
   postNote.text = out ? 'The land ends here: back on the road' : 'Too deep: back on the road'; postNote.t = 3; return true;
 }
@@ -1528,6 +1528,7 @@ function oneFrame(now) {
     carView.update(0.1, { input: VIEW.input, steer: pose.steer, crashed: false, inside: !!VIEW.inside });   // (VIEW.inside: the driver's eye, with the mirrors and screens)
     camera.position.set(...VIEW.cam.pos); camera.fov = VIEW.cam.fov; camera.updateProjectionMatrix();
     camera.lookAt(...VIEW.cam.target);
+    if (land && !land.settled(camera.position.x, -camera.position.z)) { shotFrames = 0; requestAnimationFrame(frame); return; }      // (a province comes in pieces: the picture waits for them)
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
     if (houses) houses.update(camera);
     if (fill) fill.update(camera); if (naya) naya.update(camera);
@@ -1538,7 +1539,6 @@ function oneFrame(now) {
     if (water) water.update(100);
     light.update(camera); if (clouds) clouds.update(camera, 100);
     drawFrame();
-    if (land && !land.settled(camera.position.x, -camera.position.z)) shotFrames = 0;
     if (model && ++shotFrames === (POST.taa.on ? 12 : 4)) window.__shotReady = true;   // (12: the smoothing settles)
     requestAnimationFrame(frame);
     return;
@@ -1556,7 +1556,7 @@ function oneFrame(now) {
   keepSettings();
   acc += dt + late; if (mates) matesFrame(now, dt);
   if (pressedOnce.reset) { pressedOnce.reset = false; if (!heldNow() && !(tale && tale.holds)) resetHere(); }
-  if (track.net && landGuard(dt)) resetHere();
+  if ((track.net || prov) && landGuard(dt)) resetHere();
   let input = readInput(); if (tale && tale.holds) input = { ...IDLE, throttle: 0, steer: 0, brake: Math.hypot(car.vx, car.vy) > 0.6 ? 1 : 0, handbrake: true, shiftUp: false, shiftDown: false };
   fxInput = input;
   if (bench && bench.drive(dt)) acc = 0;        // the benchmark lap: the car on rails, no physics
