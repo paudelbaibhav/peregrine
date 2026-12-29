@@ -9,8 +9,10 @@ import standing as S
 GREY = P((.33, .34, .35), .6); TYRE = .5; PLATE = P((.55, .04, .04), .5); RIMS = P((.70, .70, .70), .45); CREAM = P((.88, .86, .80), .45); BLUE = P((.05, .16, .42), .35); BLIND = P((.045, .05, .055), .12)
 def ring(x, zt, zb, wt, wb, mid=None):      # one cross cut of a body: its sill, its widest line, its shoulder, its roof
     m = zb + (zt - zb) * .62 if mid is None else mid; m = min(m, zt - .02); return [(x, -wb * .96, zb), (x, -wb, zb + .10), (x, -wb, m), (x, -wt, zt - .05), (x, -wt + .07, zt), (x, 0, zt + .012), (x, wt - .07, zt), (x, wt, zt - .05), (x, wb, m), (x, wb, zb + .10), (x, wb * .96, zb)]
-def arch(m, x, R, y0, y1, r):      # the dark round the wheel
-    for s in (-1, 1): m.plate([(x + r * math.cos(t), R + r * math.sin(t)) for t in np.linspace(-.25, math.pi + .25, 16)], s * y0, s * y1, DARK)
+def arch(m, x, R, y0, y1, r):      # the dark gap round the wheel, a ring on the body's side
+    for s in (-1, 1):
+        a = np.linspace(-.22, math.pi + .22, 17); q = [(x + (R + .005) * math.cos(t), R + (R + .005) * math.sin(t)) for t in a]; Q = [(x + r * math.cos(t), R + r * math.sin(t)) for t in a]
+        for k in range(16): m.add([(q[k][0], s * y0, q[k][1]), (q[k + 1][0], s * y0, q[k + 1][1]), (Q[k + 1][0], s * y0, Q[k + 1][1]), (Q[k][0], s * y0, Q[k][1])], [[0, 1, 2, 3] if s > 0 else [3, 2, 1, 0]], DARK)
 def face(m, x, w, z, lamp=(.05, .26, .13), grill=(.6, .12)):
     for s in (-1, 1): m.box((x - .03, s * (w - .17), z), lamp, LAMP, .03); m.box((x - .045, s * (w - .04), z - .01), (.06, .05, .10), AMBER, .015)
     m.box((x - .012, 0, z - .01), (.03, *grill), DARK, .02); m.box((x + .012, 0, z - .24), (.01, .34, .11), PLATE, .003)
@@ -21,7 +23,7 @@ def tail(m, x, w, z, h=.20):
 def car(name, L, W, H, R, fx, rx_, hood, cowl, ws, roof0, roof1, back, belt):
     m = Model(name); w = W / 2; f, r = L / 2, -L / 2; zb = .24
     for x in (fx, rx_):
-        for s in (-1, 1): m.wheel((x, s * (w - .13), R), R, .20, 'star', RIMS, 24, 5, .06)
+        for s in (-1, 1): m.wheel((x, s * (w - .092), R), R, .20, 'star', RIMS, 24, 5, .06)
         arch(m, x, R, w + .004, w - .10, R + .05)
     m.loft([ring(f, hood - .16, zb + .10, w * .70, w * .78), ring(f - .10, hood - .07, zb, w * .80, w * .92), ring(f - .40, hood - .01, zb, w * .84, w), ring(cowl, belt, zb, w * .88, w), ring(back + .02, belt + .01, zb, w * .88, w), ring(r + .10, belt - .02, zb, w * .84, w * .95), ring(r, belt - .12, zb + .12, w * .74, w * .84)], BODY)
     up = w * .76; m.loft([ring(cowl + .06, belt + .02, belt - .20, up, w * .86), ring(ws, H - .06, belt - .20, up * .93, w * .87, belt + .02), ring(roof0, H, belt - .20, up * .92, w * .87, belt + .02), ring(roof1, H - .02, belt - .20, up * .92, w * .87, belt + .02), ring(back, belt + .04, belt - .20, up * .96, w * .86)], BODY)
@@ -39,7 +41,7 @@ def jeep(): m = car('jeep', 4.32, 1.78, 1.76, .36, 1.32, -1.32, 1.10, .82, .34, 
 def van(name, L, W, H, R, fx, rx_, belt, floor, doors, rack, stripe):      # a small or a big bus: one long box with a sloping face, windows all along
     m = Model(name); w = W / 2; f, r = L / 2, -L / 2; big = H > 2.5; zb = .30 if not big else .42
     for x in (fx, rx_):
-        for s in (-1, 1): m.wheel((x, s * (w - .16), R), R, .24, 'disc', RIMS, 26, hub=.11)
+        for s in (-1, 1): m.wheel((x, s * (w - .108), R), R, .24, 'disc', RIMS, 26, hub=.11)
         arch(m, x, R, w + .004, w - .12, R + .07)
     nose = .34 if not big else .16
     m.loft([ring(f, belt - .10, zb + .08, w * .86, w * .92, belt * .7), ring(f - .06, belt, zb, w * .92, w * .98, belt * .75), ring(f - nose * .6, belt + (H - belt) * .55, zb, w * .92, w, belt), ring(f - nose * 1.25, H - .05, zb, w * .90, w, belt), ring(f - nose * 1.7, H, zb, w * .91, w, belt), ring(r + .18, H, zb, w * .91, w, belt), ring(r + .03, H - .06, zb, w * .89, w * .99, belt), ring(r, H - .30, zb + .06, w * .86, w * .96, belt)], BODY)
@@ -65,8 +67,8 @@ def bus(): return van('bus', 8.4, 2.32, 2.98, .46, 2.75, -2.15, 1.32, .4, (3.35,
 def truck():      # high, painted, a box of boards behind a flat cab
     m = Model('truck'); R = .48; fx, r1 = 2.55, -1.75; w = 1.12
     for x in (fx, r1):
-        for s in (-1, 1): m.wheel((x, s * (w - .15), R), R, .27, 'disc', RIMS, 26, hub=.13)
-    for s in (-1, 1): m.wheel((r1, s * (w - .46), R), R, .26, 'disc', RIMS, 20, hub=.13)
+        for s in (-1, 1): m.wheel((x, s * (w - .12), R), R, .27, 'disc', RIMS, 26, hub=.13)
+    for s in (-1, 1): m.wheel((r1, s * (w - .42), R), R, .26, 'disc', RIMS, 20, hub=.13)
     m.loft([ring(3.62, 1.55, .62, .98, 1.02, 1.2), ring(3.56, 1.75, .50, 1.0, 1.08, 1.4), ring(3.44, 2.42, .50, 1.0, 1.10, 1.6), ring(3.30, 2.55, .50, 1.0, 1.10, 1.6), ring(2.02, 2.58, .50, 1.0, 1.10, 1.6), ring(1.95, 2.50, .50, .99, 1.08, 1.6)], BODY)
     m.sheet([[(x, y, z) for y in np.linspace(-.94, .94, 7)] for x, z in ((3.585, 1.72), (3.53, 2.05), (3.47, 2.36))], GLASS, .02); face(m, 3.65, 1.02, 1.0, (.06, .26, .20), (1.0, .34)); m.box((3.62, 0, .56), (.16, 2.16, .26), CREAM, .04); arch(m, fx, R, 1.112, .98, R + .09)
     m.box((3.50, 0, 2.66), (.30, 1.8, .22), P((.85, .55, .06), .5), .05); [m.box((3.66, y, 2.66), (.02, .20, .12), P(c, .5), .01) for y, c in ((-.6, (.7, .06, .05)), (-.2, (.05, .30, .14)), (.2, (.05, .16, .45)), (.6, (.7, .06, .05)))]

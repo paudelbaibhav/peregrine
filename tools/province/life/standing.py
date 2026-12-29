@@ -43,9 +43,9 @@ def limbs(f, o):
     if o.get('short'): m = np.array(S) * .38 + np.array(E) * .62; arm = np.maximum(cap(ax, S, tuple(m), .062, .060), (ax - v(*m)) @ v(*((np.array(E) - np.array(S)) / np.linalg.norm(np.array(E) - np.array(S)))))
     arm = arm + np.exp(-(ln(ax - v(*E)) / .08) ** 2) * .004 * np.sin(P[..., 2] * 130 + 2 * noise(P, 25, 7)); t = su(t, arm, .035); b = np.exp(-((P[..., 2] - .60) / .10) ** 2); t = t + b * .005 * np.sin(P[..., 2] * 85 + 4 * noise(P, 10, 11)) + fold(.003, 22, 12); f.add('top', np.maximum(t, P[..., 2] - (N[2] - .012 + .10 * (N[0] + .02 - P[..., 0]))))
     if o['arms'] == 'bag': f.add('bag', B.box(P, (-.250, .262, .215), (.120, .030, .125), .02) - .003 * noise(P, 30, 51)); f.add('bag', np.abs(ln(np.stack([P[..., 0] + .250, (P[..., 1] - .250), (P[..., 2] - .34) * .55], -1)) - .075) * 1.0 + np.maximum(0, np.abs(P[..., 1] - .250) - .006) + np.maximum(0, .33 - P[..., 2]) - .006)
-    if o['arms'] == 'phone': f.add('phones', B.box(P, (-.060, 0, .905), (.006, .036, .072), .005, -35))
+    if o['arms'] == 'phone': f.add('bag', B.box(P, (-.060, 0, .905), (.006, .036, .072), .005, -35))
     if o.get('hat') == 'helmet':      # a full helmet with its visor
-        x, y, z = B.SKULL; q = ell(P, (x - .004, 0, z + .022), (.142, .122, .146)); f.add('hat', np.maximum(q, (z - .095) - P[..., 2])); f.add('phones', np.maximum(ell(P, (x + .006, 0, z + .022), (.143, .118, .138)), np.maximum(np.abs(P[..., 2] - z - .008) - .042, x + .03 - P[..., 0])))
+        x, y, z = B.SKULL; q = ell(P, (x - .004, 0, z + .022), (.142, .122, .146)); f.add('hat', np.maximum(q, (z - .095) - P[..., 2])); f.add('bag', np.maximum(ell(P, (x + .006, 0, z + .022), (.143, .118, .138)), np.maximum(np.abs(P[..., 2] - z - .008) - .042, x + .03 - P[..., 0])))
     return ax, w, S, E, WRI
 B.limbs = limbs; M.LO, M.HI = np.array([-.60, -.42, FLOOR - .02], F), np.array([.06, .42, 1.40], F)
 def thin(V, T, n):
@@ -54,7 +54,7 @@ def thin(V, T, n):
 class Person:
     """ready made: three shapes, each its corners, faces, normals, colours (as seen) and shade"""
     def __init__(s, name, o, want=(5200, 1500, 340), off=None):
-        o = {'belt': 0, 'phones': '#101114', 'bagc': '#444444', **o}; s.name = name; s.lean = 0; s.ready = []; ride = o.get('ride'); keep = B.CHEST, B.NECK, B.SKULL, M.HI, M.LO
+        o = {'belt': 0, 'hairc': '#17120f', 'bagc': '#101114', **o}; s.name = name; s.lean = 0; s.ready = []; ride = o.get('ride'); keep = B.CHEST, B.NECK, B.SKULL, M.HI, M.LO
         if ride: e = ride[4]; B.CHEST, B.NECK, B.SKULL = (keep[0][0] + e * .6, 0, keep[0][2]), (keep[1][0] + e, 0, keep[1][2]), (keep[2][0] + e, 0, keep[2][2]); M.LO, M.HI = np.array([-.60, -.46, min(FLOOR, ride[3][2]) - .02], F), np.array([.60, .46, 1.40], F)
         V, T = M.mesh(o, .0085 if not ride else .0105); flag = lambda v_: np.full(len(v_), 32)
         for k, n in enumerate(want):

@@ -128,6 +128,7 @@ import { createHello } from './ui/hello.js'; import { byeHtml } from './ui/story
 import { makeMissions, createMissions, stepMissions, startMission, stopMission, onMission, endOf, inClass, held as countsDown, classOf, createWallet, rupees } from './missions.js';      // missions and money
 import { missionsOf } from './missions/index.js'; import { DRIVES } from './story/drives.js'; import { createPlay } from './story/play.js'; import { numberOn } from './story/number.js'; import { createPassenger, RIDERS } from './passenger.js'; import { askedFor as storyAsked, newHere } from './story/first.js';      // the story
 import { createMissionBoxes } from './missionboxes.js';
+import { createFlow } from './province/flow.js';      // who drives and walks along a province's road
 import { createTraffic, MODELS as TRAFFIC_CARS } from './traffic.js'; import { createTrafficCars } from './trafficcars.js';      // the other cars, in the missions
 import { createWayfinder, createGuide } from './wayfind.js';
 import { createFriends, behind, ROOM as ROOM_NAME } from './friends.js'; import { friendRows, mateRows, linkTo, copyText, createNames, watchTwins } from './ui/friends.js'; import { RACE_TITLE, raceRows, raceRow, raceMenu, raceWords, placesWords } from './ui/friendsrace.js';      // driving together
@@ -963,23 +964,28 @@ function drawFrame() {
 const crashWatch = createWatch();
 // what the driver does, step by step, so that it can be watched again (replay.js); `show`: watching it (below, replayshow.js)
 // the other cars (traffic.js; ?traffic=off): they come with a mission and drive on once it is over. Their files are fetched once the game is on the road
-const traffic = SHOT || !track.net || params.get('traffic') === 'off' ? null : createTraffic({ track }), trafficCars = traffic && createTrafficCars({ scene, camera, base: BASE, post, models: Object.keys(TRAFFIC_CARS) });
+const flow = prov && params.get('traffic') !== 'off' ? createFlow({ track, prov, level: QNAME }) : null, traffic = flow || (SHOT || !track.net || params.get('traffic') === 'off' ? null : createTraffic({ track })), trafficCars = traffic && !flow && createTrafficCars({ scene, camera, base: BASE, post, models: Object.keys(TRAFFIC_CARS) });
 // who sits beside you while a job takes somebody along (passenger.js)
 let riderFor = 0; const rider = SHOT || params.get('rider') === 'off' ? null : createPassenger();
 function riderStep(dt) {
   if (!rider || !model || changing || (show && show.on)) return; const m = !inRoom() && onMission(missions) ? missions.now : null, name = m && RIDERS[m.id];
   if (name) { if (riderFor !== missions.runs) { riderFor = missions.runs; rider.sit(name, CAR.look, body, async (g) => { for (const o of g.children[0].children) if (post) post.attachGhost(o); ghostMats.length = 0; if (renderer.compileAsync) await compileFor(g); }); } } else if (rider.who) rider.leave(inRoom()); rider.step(dt, car);
 }
+// a province's road: people and vehicles are there whenever you drive freely or on a job; in a race against the clock nobody else drives; in a room with friends nobody
+function flowStep(dt, back) {
+  if (!(show && show.on)) { if (inRoom()) { if (flow.on) { flow.stop(); flow.clear(); } } else { flow.wake(); flow.race = !!laps.mode && !(bench && bench.on); flow.quiet = !!(bench && bench.on); if (flow.quiet) flow.step(car, null, Math.min(0.05, dt)); } }
+  flow.settle(dt); land.drawn.go(flow, { x: camera.position.x, y: -camera.position.z }, back);
+}
 let trafficWay = null, trafficFor = null; if (trafficCars && reflections) reflections.leave(trafficCars.root);
 function trafficStep() {      // once a picture
-  if (!traffic || (show && show.on) || inRoom()) return; if (started && !trafficCars.asked) { trafficCars.asked = true; trafficCars.loadAll(); }
+  if (!trafficCars || (show && show.on) || inRoom()) return; if (started && !trafficCars.asked) { trafficCars.asked = true; trafficCars.loadAll(); }
   const m = !laps.mode && !(bench && bench.on) && onMission(missions) && !missions.now.route ? missions.now : null; let way = m && guide && guide.way;
   if (!m) { if (traffic.on) { traffic.stop(); trafficFor = trafficWay = null; tape.cut(); } if (traffic.cars.length && (laps.mode || (bench && bench.on))) { traffic.clear(); tape.cut(); } return; }
   // a mission with stops: the traffic is on its whole way, not only up to the next box, until you leave it
   if (m && m.stops.length && m.way) { if (trafficFor !== missions.runs) { m.way.reset(); way = m.way; } else if (trafficWay === m.way) { m.way.at(car.x, car.y, car.z); if (m.way.off < ROUTE.lost) way = m.way; } }
   if (!way || !trafficCars.here.length || way === trafficWay) return; if (trafficFor === missions.runs) traffic.reroute(way, car); else traffic.start(way, missions.cls, car, { salt: (trafficSalt += 17) + performance.now() % 997, models: trafficCars.here, not: CAR.id, parked: m.cars ? { box: m.to[missions.cls], cars: m.cars } : null }); trafficFor = missions.runs; trafficWay = way; tape.cut();
 }
-let trafficSalt = 1;
+let trafficSalt = 1, flowAt = '';
 const tape = SHOT ? null : createTape({ car, state: trackState, watch: crashWatch, props: track.props, traffic }); let show = null; if (props && tape) props.onBack = (id) => tape.note('pot', { id });
 // ---------- driving together (friends.js, FRIENDS_NOTES.md): up to eight in this world, joined by a link (?room=). Alone none of this does anything.
 // Racing each other: friends/race.js; here only what it does to this car, `ownEasy` your own way of driving meanwhile.
@@ -1529,6 +1535,7 @@ function oneFrame(now) {
     camera.position.set(...VIEW.cam.pos); camera.fov = VIEW.cam.fov; camera.updateProjectionMatrix();
     camera.lookAt(...VIEW.cam.target);
     if (land && !land.settled(camera.position.x, -camera.position.z)) { shotFrames = 0; requestAnimationFrame(frame); return; }      // (a province comes in pieces: the picture waits for them)
+    if (flow) { const [x, , z] = VIEW.cam.pos; if (flowAt !== x + ',' + z) { flowAt = x + ',' + z; flow.at(x, -z, Math.atan2(-(VIEW.cam.target[2] - z), VIEW.cam.target[0] - x)); } flow.settle(9); land.drawn.go(flow, { x, y: -z }); }
     if (veg) veg.update(camera.position.x, -camera.position.z, false, camera);
     if (houses) houses.update(camera);
     if (fill) fill.update(camera); if (naya) naya.update(camera);
@@ -1593,7 +1600,7 @@ function drivePicture(dt, now, part) {
   blend(poseA, capture(car, poseB), part, pose);   // the car at this frame's exact moment
   if (damage) damage.place(dt, pose);
   placeModel(dt); if (damage) damage.frame(dt, camera.position);
-  moveCamera(dt); drawGhost(dt, !menu.driving); if (traffic) { trafficStep(); if (traffic.cars.length) traffic.settle(dt); trafficCars.update(traffic, dt, { back: (1 - part) * PHYSICS_DT, dark: Math.max(light.state.dir[1] < 0.12 ? 1 : 0, 0.8 * shadeNow), me: { yaw: pose.yaw, v: Math.abs(car.vx) } }); }
+  moveCamera(dt); drawGhost(dt, !menu.driving); if (flow) flowStep(dt, (1 - part) * PHYSICS_DT); else if (traffic) { trafficStep(); if (traffic.cars.length) traffic.settle(dt); trafficCars.update(traffic, dt, { back: (1 - part) * PHYSICS_DT, dark: Math.max(light.state.dir[1] < 0.12 ? 1 : 0, 0.8 * shadeNow), me: { yaw: pose.yaw, v: Math.abs(car.vx) } }); }
   if (mates) matesPicture(dt, (1 - part) * PHYSICS_DT, Math.max(light.state.dir[1] < 0.12 ? 1 : 0, 0.8 * shadeNow));
   riderStep(dt); carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: cams.inside, shade: shadeNow, screen: carFx.screen });
   if (veg) { track.solids.ahead(pose.x, pose.y); veg.update(camera.position.x, -camera.position.z, false, camera); }
