@@ -39,3 +39,6 @@
 15:23:20 run 011-people lite
 15:23:28 run 011-people play
 15:24:16 finished 011-people
+15:29:49 run 012-trees day
+15:30:08 run 012-trees med
+15:30:18 finished 012-trees
