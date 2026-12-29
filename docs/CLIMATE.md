@@ -28,7 +28,7 @@ Making all of the light's pictures at once takes tens of milliseconds on a small
 The photos of the street that the car's paint shows (carworld.js) are up to minutes old. Each keeps how light it was when it was taken, and is shown darker or brighter by what has changed since (`LIGHT_NOW`); when the hour is picked anew, all are taken again, the nearest first.
 
 ## The shade under vehicles
-A grey sky throws no shadows, and everything seems to float. glow.js lays one soft dark card under every vehicle within 130 m, and one under the player's car, the stronger the less sun there is. One draw call.
+A grey sky throws no shadows, and everything seems to float. The road already has a dark card under each thing, vehicle and walker (province/life.js); under.js lets it reach further and go deeper the less sun there is, and glow.js lays one under the player's car.
 
 ## Brightness
 Noon is 128,000 lux, dusk one, no screen shows both. `boost` in air.js lifts the daylight as it falls, but not all the way: dusk looks dark and lamps win over it. Lamps, windows and head lights keep the strength they have on the screen. The night's own light is chosen by eye so that a road with no lamps can just be seen.

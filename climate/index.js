@@ -14,6 +14,7 @@ import { lightsAt, setLights } from './windows.js';
 import { LIGHT_NOW } from '../carworld.js';
 import { createLamps, LAMP } from './lamps.js';
 import { createGlow } from './glow.js';
+import { GREY } from './under.js';
 import { SEASON, setSeason } from './season.js';
 import { wetUniforms } from './wet.js';
 import { createRain } from './rain.js';
@@ -44,7 +45,7 @@ export function createClimate({ renderer, scene, light, clouds, BASE, level = 'm
   let time = 0; function apply(dt, jump, eye, camera, inside) { time = (time + dt) % 3600;
     const F = light.flow; F.weather = S.w; if (jump) { F.setTime(S.t); LIGHT_NOW.anew++; } else F.step(S.t, S.w, dt);
     CLOUDS.coverage = S.w.cumulus * (1 - 0.35 * S.w.deck);
-    const A = F.A, lux = light.lux; S.night = 1 - soft(120, 1500, lux);
+    const A = F.A, lux = light.lux; GREY.value = clamp(1 - 1.15 * A.veil * soft(0, 6, A.el)) * (1 - 0.4 * S.night); S.night = 1 - soft(120, 1500, lux);
     const day = Math.floor(hoursOf(S.t) / 24); if (day !== seasonDay || jump) { seasonDay = day; S.season = seasonOf(S.t); setSeason(S.season); }
     wetUniforms.pgWet.value.set(S.wet, S.pools, S.w.rain, time);
     lamps.step(0.02 < S.night ? soft(0.05, 0.9, S.night) : 0, eye.x, -eye.z); setLights(lightsAt(S.t.hour, S.night));
@@ -63,7 +64,6 @@ export function createClimate({ renderer, scene, light, clouds, BASE, level = 'm
     if (k > 0.01) for (const l of lamps.near) { const d = Math.hypot(l.x - eye.x, -l.y - eye.z); if (d > 900) continue; const c = l.warm ? LAMP.warm : LAMP.white, s = l.heads > 4 ? 9 : 5.5; if (l.heads > 4) { for (let q = 0; q < 8; q++) if (d < 260 || q % 4 === 0) glow.lamp(l.x + 1.15 * Math.cos(q * Math.PI / 4), l.z, -l.y + 1.15 * Math.sin(q * Math.PI / 4), c, s * k, 0.34, 17.6); }
       else if (d > 330 || l.heads < 2) { const o = l.heads < 2 ? 2.18 : 0; glow.lamp(l.x + Math.cos(l.a) * o, l.z, -(l.y + Math.sin(l.a) * o), c, s * k * (l.heads < 2 ? 1 : 1.5), 0.36, 9.9); } else for (const e of [-1, 1]) glow.lamp(l.x + Math.cos(l.a) * 2.18 * e, l.z, -(l.y + Math.sin(l.a) * 2.18 * e), c, s * k, 0.36, 9.9); }
     if (traffic && dusk > 0.05) for (const o of traffic) { if (o.z == null) continue; const v = (o.road === 'on' ? o.v : 0) * back, x = o.x - Math.cos(o.yaw) * v, y = o.y - Math.sin(o.yaw) * v, d = Math.hypot(x - eye.x, -y - eye.z); if (d > 420) continue; beams(o, x, y, o.z - BASE, dusk, d); }
-    if (traffic) for (const o of traffic) { if (o.z == null) continue; const v = (o.road === 'on' ? o.v : 0) * back, x = o.x - Math.cos(o.yaw) * v, y = o.y - Math.sin(o.yaw) * v, d = Math.hypot(x - eye.x, -y - eye.z), H = o.spec.half; if (d < 130) glow.shade(x, o.z - BASE, -y, o.yaw, Math.atan(o.pitch || 0), H.length, Math.max(H.width, 0.28), H.width > 0.6 ? 1.0 : 0.55, (H.width > 0.6 ? 0.95 : 0.6) * (1 - 0.7 * light.flow.A.veil) * clamp((130 - d) / 40)); }
     if (own) glow.shade(own.x, own.z, -own.y, own.yaw, own.pitch, own.long, own.wide, 1.0, 0.95 * (1 - 0.85 * light.flow.A.veil));
     glow.end(renderer, murk, S.wet * (0.4 + 0.6 * dusk));
   }
