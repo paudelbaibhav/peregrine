@@ -11,9 +11,11 @@ def t(n, b):
 def g(n, b):
     c, r = call("models/gemini-3.8-flash:generateContent", {"contents": [{"role": "user", "parts": [{"inlineData": {"mimeType": "audio/flac", "data": b}}, {"text": Q}]}]}, 100)
     return n, "flash", "".join(p.get("text", "") for p in r["candidates"][0].get("content", {}).get("parts", [])) if c == 200 else [c, str(r)[:300]]
-time.sleep(61); J = []; ex = ThreadPoolExecutor(12)
+out = {}; os.makedirs("heard", exist_ok=True); old = os.path.join(here, "takes", "heard.json")      # the free plan lets the transcriber answer 3 times a minute
+if os.path.exists(old): out = json.load(open(old, encoding="utf8"))
 for f in sorted(glob.glob(os.path.join(here, "clips", "*.flac"))):
-    n, b = os.path.basename(f)[:-5], base64.b64encode(open(f, "rb").read()).decode(); J += [ex.submit(t, n, b), ex.submit(g, n, b)]; time.sleep(7)
-out = {}
-for j in J: n, k, v = j.result(); out.setdefault(n, {})[k] = v; print(n, k, json.dumps(v, ensure_ascii=False), flush=True)
-os.makedirs("heard", exist_ok=True); json.dump(out, open("heard/heard.json", "w", encoding="utf8"), ensure_ascii=False, indent=1)
+    n, b = os.path.basename(f)[:-5], base64.b64encode(open(f, "rb").read()).decode()
+    for go in range(2):
+        time.sleep(21); n, k, v = t(n, b); out.setdefault(n, {})[k] = v
+        if not (v and isinstance(v[0], int)): break
+    print(n, k, json.dumps(v, ensure_ascii=False), flush=True); json.dump(out, open("heard/heard.json", "w", encoding="utf8"), ensure_ascii=False, indent=1)
