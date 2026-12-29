@@ -37,7 +37,8 @@ void main() {
   vec3 foot = iAt.xyz - vec3( 0.0, iCol.w, 0.0 ), eye = cameraPosition; vec2 g = eye.xz - foot.xz; float D = length( g ), hc = max( eye.y - foot.y, 0.2 ), hl = max( iCol.w, 0.1 ), m = hl / ( hl + hc ); g /= max( D, 1e-3 ); vec3 to = normalize( eye - iAt.xyz ); float face = iWay.w > 0.0 ? pow( max( dot( to, iWay.xyz ), 0.0 ), iWay.w * 0.7 ) : 1.0;
   float a = m * 0.45, b = min( 1.0, m + ( 1.0 - m ) * 0.55 ), t = mix( a, b, position.y * 0.5 + 0.5 ), w = ( 0.05 + iAt.w * 0.45 ) * ( 0.8 + 0.6 * t ); vQ = vec2( position.x, ( t - m ) / max( t > m ? b - m : m - a, 1e-3 ) );
   vec3 P = foot + vec3( g.x * D * t, 0.03, g.y * D * t ) + vec3( - g.y, 0.0, g.x ) * position.x * w * 1.6; float graze = 1.0 - clamp( hc / max( D * ( 1.0 - m ), 0.1 ), 0.0, 1.0 );
-  vC = iCol.rgb * face * gWet * hazeThrough( - to, D ) * ( 0.02 + 0.30 * pow( graze, 5.0 ) ) * min( 1.0, 30.0 / D + 0.1 ) * 0.16; gl_Position = D > 160.0 || max( vC.r, vC.b ) < 0.001 ? vec4( 0.0, 0.0, 2.0, 1.0 ) : projectionMatrix * viewMatrix * vec4( P, 1.0 );
+  vC = iCol.rgb * face * gWet * hazeThrough( - to, D ) * ( 0.02 + 0.30 * pow( graze, 5.0 ) ) * min( 1.0, 30.0 / D + 0.1 ) * 0.16 * ( iCol.w > 5.0 ? smoothstep( 25.0, 75.0, D ) : 1.0 );      // (the streak of a street lamp near by is the surface's own: lamps.js)
+  gl_Position = D > 160.0 || max( vC.r, vC.b ) < 0.001 ? vec4( 0.0, 0.0, 2.0, 1.0 ) : projectionMatrix * viewMatrix * vec4( P, 1.0 );
 }`, fragmentShader: `
 varying vec2 vQ; varying vec3 vC;
 void main() { float e = exp( - vQ.x * vQ.x * 3.5 ) * ( 1.0 - smoothstep( 0.8, 1.0, abs( vQ.x ) ) ) * pow( max( 0.0, 1.0 - vQ.y * vQ.y ), 1.6 ); vec3 c = vC * e; ${OUT} }` });

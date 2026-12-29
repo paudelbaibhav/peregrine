@@ -277,7 +277,7 @@ void main() {
     vec2 uv = skyUV( vec3( h.x * cos( el ), sin( el ), h.y * cos( el ) ), s );
     col = textureLod( tView, uv, 0.0 ).rgb * skyGain / max( 1.0 - textureLod( tViewT, uv, 0.0 ).rgb, 0.02 );
     if ( csOn > 0.5 ) { vec2 c = px / 512.0; shade = mix( textureLod( csA, c - csGoneA / csSpan, 0.0 ).r, textureLod( csB, c - csGoneB / csSpan, 0.0 ).r, csFade ); }
-  } ${C('else if ( px.y > 576.0 ) { gl_FragColor = px.x < 256.0 ? texelFetch( tLamps, ivec2( px ) - ivec2( 0, 576 ), 0 ) : vec4( 0.0 ); return; } ')}else if ( px.x < 64.0 ) {
+  } ${C('else if ( px.y > 576.0 ) { gl_FragColor = px.x < 384.0 ? texelFetch( tLamps, ivec2( px ) - ivec2( 0, 576 ), 0 ) : vec4( 0.0 ); return; } ')}else if ( px.x < 64.0 ) {
     vec2 p = ( px - vec2( 0.0, 512.0 ) - 1.0 ) / 62.0 * 2.0 - 1.0; vec3 n = vec3( p.x, 1.0 - abs( p.x ) - abs( p.y ), p.y );
     if ( n.y < 0.0 ) n.xz = ( 1.0 - abs( n.zx ) ) * vec2( n.x >= 0.0 ? 1.0 : - 1.0, n.z >= 0.0 ? 1.0 : - 1.0 );
 ${C(`    // the light of the half of the sky that this way faces, weighed as a dull surface weighs it: 40 looks at the sky's picture
