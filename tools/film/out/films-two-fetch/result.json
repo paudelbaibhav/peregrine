@@ -1,0 +1,38 @@
+{
+  "ok": true,
+  "id": "films-two",
+  "sha": "31e28ef46621952189768e2c7268eb48b6d842d7",
+  "stage": "done",
+  "at": {
+    "fetch": 0.0,
+    "install": 67.5,
+    "pictures": 94.6,
+    "films": 39868.3,
+    "done": 39868.3
+  },
+  "gpu": [
+    "Tesla T4, 580.178.04",
+    "Tesla T4, 580.178.04"
+  ],
+  "seconds": 39868.3,
+  "parts": {
+    "f_end_00000": 52,
+    "f_end_00130": 240,
+    "f_end_00370": 240,
+    "f_end_00610": 240,
+    "f_end_00850": 29,
+    "f_start_00159": 240,
+    "f_start_00399": 240,
+    "f_start_00639": 240,
+    "f_start_00879": 240,
+    "f_start_01119": 24,
+    "f_bridge_00346": 67,
+    "f_bridge_00514": 240,
+    "f_bridge_00754": 172,
+    "f_call_00000": 96
+  },
+  "most memory": 25.7,
+  "drawn": 2360,
+  "seconds_a_picture": 32.19,
+  "failed": []
+}

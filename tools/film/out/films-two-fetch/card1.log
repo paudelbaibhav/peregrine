@@ -1,0 +1,2665 @@
+Error in sitecustomize; set PYTHONVERBOSE for traceback:
+ModuleNotFoundError: No module named 'wrapt'
+later: 09
+00:04.598  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+draws on OPTIX Tesla T4
+f_end_02 1800 things
+shot 02: built in 198 s
+03:49.243  render           | Saved: '/tmp/lamp619.png'
+03:49.507  render           | Saved: '/tmp/lamp619.png'
+03:53.828  render           | Saved: '/tmp/lamp619.png'
+lamp 25 W, face 0.44 -> 0.49, exposure +0.32
+04:28.815  render           | Saved: '/kaggle/temp/pictures/f_end/00130.png'
+5.417 35.0 s
+05:02.579  render           | Saved: '/kaggle/temp/pictures/f_end/00131.png'
+5.458 33.8 s
+05:36.705  render           | Saved: '/kaggle/temp/pictures/f_end/00132.png'
+5.500 34.1 s
+06:09.057  render           | Saved: '/kaggle/temp/pictures/f_end/00133.png'
+5.542 32.4 s
+06:40.977  render           | Saved: '/kaggle/temp/pictures/f_end/00134.png'
+5.583 31.9 s
+07:11.727  render           | Saved: '/kaggle/temp/pictures/f_end/00135.png'
+5.625 30.7 s
+07:44.114  render           | Saved: '/kaggle/temp/pictures/f_end/00136.png'
+5.667 32.4 s
+08:16.779  render           | Saved: '/kaggle/temp/pictures/f_end/00137.png'
+5.708 32.7 s
+08:50.774  render           | Saved: '/kaggle/temp/pictures/f_end/00138.png'
+5.750 34.0 s
+09:24.548  render           | Saved: '/kaggle/temp/pictures/f_end/00139.png'
+5.792 33.8 s
+09:57.636  render           | Saved: '/kaggle/temp/pictures/f_end/00140.png'
+5.833 33.1 s
+10:29.456  render           | Saved: '/kaggle/temp/pictures/f_end/00141.png'
+5.875 31.8 s
+11:00.247  render           | Saved: '/kaggle/temp/pictures/f_end/00142.png'
+5.917 30.8 s
+11:32.575  render           | Saved: '/kaggle/temp/pictures/f_end/00143.png'
+5.958 32.3 s
+12:06.331  render           | Saved: '/kaggle/temp/pictures/f_end/00144.png'
+6.000 33.8 s
+12:40.273  render           | Saved: '/kaggle/temp/pictures/f_end/00145.png'
+6.042 33.9 s
+13:14.336  render           | Saved: '/kaggle/temp/pictures/f_end/00146.png'
+6.083 34.1 s
+13:47.463  render           | Saved: '/kaggle/temp/pictures/f_end/00147.png'
+6.125 33.1 s
+14:19.294  render           | Saved: '/kaggle/temp/pictures/f_end/00148.png'
+6.167 31.8 s
+14:49.842  render           | Saved: '/kaggle/temp/pictures/f_end/00149.png'
+6.208 30.5 s
+15:22.166  render           | Saved: '/kaggle/temp/pictures/f_end/00150.png'
+6.250 32.3 s
+15:55.053  render           | Saved: '/kaggle/temp/pictures/f_end/00151.png'
+6.292 32.9 s
+16:28.511  render           | Saved: '/kaggle/temp/pictures/f_end/00152.png'
+6.333 33.5 s
+17:02.473  render           | Saved: '/kaggle/temp/pictures/f_end/00153.png'
+6.375 34.0 s
+17:34.951  render           | Saved: '/kaggle/temp/pictures/f_end/00154.png'
+6.417 32.5 s
+18:07.477  render           | Saved: '/kaggle/temp/pictures/f_end/00155.png'
+6.458 32.5 s
+18:38.052  render           | Saved: '/kaggle/temp/pictures/f_end/00156.png'
+6.500 30.6 s
+19:10.721  render           | Saved: '/kaggle/temp/pictures/f_end/00157.png'
+6.542 32.7 s
+19:43.889  render           | Saved: '/kaggle/temp/pictures/f_end/00158.png'
+6.583 33.2 s
+20:17.927  render           | Saved: '/kaggle/temp/pictures/f_end/00159.png'
+6.625 34.0 s
+20:52.035  render           | Saved: '/kaggle/temp/pictures/f_end/00160.png'
+6.667 34.1 s
+21:23.913  render           | Saved: '/kaggle/temp/pictures/f_end/00161.png'
+6.708 31.9 s
+21:55.666  render           | Saved: '/kaggle/temp/pictures/f_end/00162.png'
+6.750 31.8 s
+22:26.507  render           | Saved: '/kaggle/temp/pictures/f_end/00163.png'
+6.792 30.8 s
+22:59.746  render           | Saved: '/kaggle/temp/pictures/f_end/00164.png'
+6.833 33.2 s
+23:33.286  render           | Saved: '/kaggle/temp/pictures/f_end/00165.png'
+6.875 33.5 s
+24:07.570  render           | Saved: '/kaggle/temp/pictures/f_end/00166.png'
+6.917 34.3 s
+24:41.697  render           | Saved: '/kaggle/temp/pictures/f_end/00167.png'
+6.958 34.1 s
+25:14.436  render           | Saved: '/kaggle/temp/pictures/f_end/00168.png'
+7.000 32.7 s
+25:46.925  render           | Saved: '/kaggle/temp/pictures/f_end/00169.png'
+7.042 32.5 s
+26:17.962  render           | Saved: '/kaggle/temp/pictures/f_end/00170.png'
+7.083 31.0 s
+26:50.870  render           | Saved: '/kaggle/temp/pictures/f_end/00171.png'
+7.125 32.9 s
+27:23.829  render           | Saved: '/kaggle/temp/pictures/f_end/00172.png'
+7.167 33.0 s
+27:57.642  render           | Saved: '/kaggle/temp/pictures/f_end/00173.png'
+7.208 33.8 s
+28:31.713  render           | Saved: '/kaggle/temp/pictures/f_end/00174.png'
+7.250 34.1 s
+29:03.803  render           | Saved: '/kaggle/temp/pictures/f_end/00175.png'
+7.292 32.1 s
+29:35.403  render           | Saved: '/kaggle/temp/pictures/f_end/00176.png'
+7.333 31.6 s
+30:07.624  render           | Saved: '/kaggle/temp/pictures/f_end/00177.png'
+7.375 32.2 s
+30:40.392  render           | Saved: '/kaggle/temp/pictures/f_end/00178.png'
+7.417 32.8 s
+31:14.022  render           | Saved: '/kaggle/temp/pictures/f_end/00179.png'
+7.458 33.6 s
+31:48.136  render           | Saved: '/kaggle/temp/pictures/f_end/00180.png'
+7.500 34.1 s
+32:22.631  render           | Saved: '/kaggle/temp/pictures/f_end/00181.png'
+7.542 34.5 s
+32:55.631  render           | Saved: '/kaggle/temp/pictures/f_end/00182.png'
+7.583 33.0 s
+33:28.490  render           | Saved: '/kaggle/temp/pictures/f_end/00183.png'
+7.625 32.9 s
+33:59.591  render           | Saved: '/kaggle/temp/pictures/f_end/00184.png'
+7.667 31.1 s
+34:32.403  render           | Saved: '/kaggle/temp/pictures/f_end/00185.png'
+7.708 32.8 s
+35:05.360  render           | Saved: '/kaggle/temp/pictures/f_end/00186.png'
+7.750 33.0 s
+35:39.144  render           | Saved: '/kaggle/temp/pictures/f_end/00187.png'
+7.792 33.8 s
+36:13.780  render           | Saved: '/kaggle/temp/pictures/f_end/00188.png'
+7.833 34.6 s
+36:46.533  render           | Saved: '/kaggle/temp/pictures/f_end/00189.png'
+7.875 32.8 s
+37:18.760  render           | Saved: '/kaggle/temp/pictures/f_end/00190.png'
+7.917 32.2 s
+37:49.941  render           | Saved: '/kaggle/temp/pictures/f_end/00191.png'
+7.958 31.2 s
+38:21.987  render           | Saved: '/kaggle/temp/pictures/f_end/00192.png'
+8.000 32.0 s
+38:54.922  render           | Saved: '/kaggle/temp/pictures/f_end/00193.png'
+8.042 32.9 s
+39:28.204  render           | Saved: '/kaggle/temp/pictures/f_end/00194.png'
+8.083 33.3 s
+40:02.435  render           | Saved: '/kaggle/temp/pictures/f_end/00195.png'
+8.125 34.2 s
+40:34.810  render           | Saved: '/kaggle/temp/pictures/f_end/00196.png'
+8.167 32.4 s
+41:06.691  render           | Saved: '/kaggle/temp/pictures/f_end/00197.png'
+8.208 31.9 s
+41:37.711  render           | Saved: '/kaggle/temp/pictures/f_end/00198.png'
+8.250 31.0 s
+42:09.759  render           | Saved: '/kaggle/temp/pictures/f_end/00199.png'
+8.292 32.0 s
+42:43.265  render           | Saved: '/kaggle/temp/pictures/f_end/00200.png'
+8.333 33.5 s
+43:17.053  render           | Saved: '/kaggle/temp/pictures/f_end/00201.png'
+8.375 33.8 s
+43:50.963  render           | Saved: '/kaggle/temp/pictures/f_end/00202.png'
+8.417 33.9 s
+44:24.670  render           | Saved: '/kaggle/temp/pictures/f_end/00203.png'
+8.458 33.7 s
+44:59.601  render           | Saved: '/kaggle/temp/pictures/f_end/00204.png'
+8.500 34.9 s
+45:32.282  render           | Saved: '/kaggle/temp/pictures/f_end/00205.png'
+8.542 32.7 s
+46:03.899  render           | Saved: '/kaggle/temp/pictures/f_end/00206.png'
+8.583 31.6 s
+46:35.259  render           | Saved: '/kaggle/temp/pictures/f_end/00207.png'
+8.625 31.4 s
+47:07.494  render           | Saved: '/kaggle/temp/pictures/f_end/00208.png'
+8.667 32.2 s
+47:40.143  render           | Saved: '/kaggle/temp/pictures/f_end/00209.png'
+8.708 32.6 s
+48:13.423  render           | Saved: '/kaggle/temp/pictures/f_end/00210.png'
+8.750 33.3 s
+48:46.724  render           | Saved: '/kaggle/temp/pictures/f_end/00211.png'
+8.792 33.3 s
+49:20.768  render           | Saved: '/kaggle/temp/pictures/f_end/00212.png'
+8.833 34.0 s
+49:53.565  render           | Saved: '/kaggle/temp/pictures/f_end/00213.png'
+8.875 32.8 s
+50:25.985  render           | Saved: '/kaggle/temp/pictures/f_end/00214.png'
+8.917 32.4 s
+50:56.977  render           | Saved: '/kaggle/temp/pictures/f_end/00215.png'
+8.958 31.0 s
+51:28.278  render           | Saved: '/kaggle/temp/pictures/f_end/00216.png'
+9.000 31.3 s
+52:00.839  render           | Saved: '/kaggle/temp/pictures/f_end/00217.png'
+9.042 32.6 s
+52:33.608  render           | Saved: '/kaggle/temp/pictures/f_end/00218.png'
+9.083 32.8 s
+53:07.090  render           | Saved: '/kaggle/temp/pictures/f_end/00219.png'
+9.125 33.5 s
+53:40.897  render           | Saved: '/kaggle/temp/pictures/f_end/00220.png'
+9.167 33.8 s
+54:14.838  render           | Saved: '/kaggle/temp/pictures/f_end/00221.png'
+9.208 33.9 s
+54:48.780  render           | Saved: '/kaggle/temp/pictures/f_end/00222.png'
+9.250 33.9 s
+55:21.540  render           | Saved: '/kaggle/temp/pictures/f_end/00223.png'
+9.292 32.8 s
+55:53.560  render           | Saved: '/kaggle/temp/pictures/f_end/00224.png'
+9.333 32.0 s
+56:25.394  render           | Saved: '/kaggle/temp/pictures/f_end/00225.png'
+9.375 31.8 s
+56:57.274  render           | Saved: '/kaggle/temp/pictures/f_end/00226.png'
+9.417 31.9 s
+57:29.589  render           | Saved: '/kaggle/temp/pictures/f_end/00227.png'
+9.458 32.3 s
+58:01.909  render           | Saved: '/kaggle/temp/pictures/f_end/00228.png'
+9.500 32.3 s
+58:34.829  render           | Saved: '/kaggle/temp/pictures/f_end/00229.png'
+9.542 32.9 s
+59:08.127  render           | Saved: '/kaggle/temp/pictures/f_end/00230.png'
+9.583 33.3 s
+59:41.595  render           | Saved: '/kaggle/temp/pictures/f_end/00231.png'
+9.625 33.5 s
+01:00:15.436  render           | Saved: '/kaggle/temp/pictures/f_end/00232.png'
+9.667 33.8 s
+01:00:48.186  render           | Saved: '/kaggle/temp/pictures/f_end/00233.png'
+9.708 32.8 s
+01:01:20.166  render           | Saved: '/kaggle/temp/pictures/f_end/00234.png'
+9.750 32.0 s
+01:01:52.082  render           | Saved: '/kaggle/temp/pictures/f_end/00235.png'
+9.792 31.9 s
+01:02:22.814  render           | Saved: '/kaggle/temp/pictures/f_end/00236.png'
+9.833 30.7 s
+01:02:55.119  render           | Saved: '/kaggle/temp/pictures/f_end/00237.png'
+9.875 32.3 s
+01:03:27.982  render           | Saved: '/kaggle/temp/pictures/f_end/00238.png'
+9.917 32.9 s
+01:04:00.720  render           | Saved: '/kaggle/temp/pictures/f_end/00239.png'
+9.958 32.7 s
+01:04:34.372  render           | Saved: '/kaggle/temp/pictures/f_end/00240.png'
+10.000 33.7 s
+01:05:08.160  render           | Saved: '/kaggle/temp/pictures/f_end/00241.png'
+10.042 33.8 s
+01:05:41.420  render           | Saved: '/kaggle/temp/pictures/f_end/00242.png'
+10.083 33.3 s
+01:06:15.359  render           | Saved: '/kaggle/temp/pictures/f_end/00243.png'
+10.125 33.9 s
+01:06:49.482  render           | Saved: '/kaggle/temp/pictures/f_end/00244.png'
+10.167 34.1 s
+01:07:22.318  render           | Saved: '/kaggle/temp/pictures/f_end/00245.png'
+10.208 32.8 s
+01:07:54.829  render           | Saved: '/kaggle/temp/pictures/f_end/00246.png'
+10.250 32.5 s
+01:08:26.822  render           | Saved: '/kaggle/temp/pictures/f_end/00247.png'
+10.292 32.0 s
+01:08:57.999  render           | Saved: '/kaggle/temp/pictures/f_end/00248.png'
+10.333 31.2 s
+01:09:29.708  render           | Saved: '/kaggle/temp/pictures/f_end/00249.png'
+10.375 31.7 s
+01:10:01.727  render           | Saved: '/kaggle/temp/pictures/f_end/00250.png'
+10.417 32.0 s
+01:10:34.971  render           | Saved: '/kaggle/temp/pictures/f_end/00251.png'
+10.458 33.2 s
+01:11:08.331  render           | Saved: '/kaggle/temp/pictures/f_end/00252.png'
+10.500 33.4 s
+01:11:41.648  render           | Saved: '/kaggle/temp/pictures/f_end/00253.png'
+10.542 33.3 s
+01:12:15.243  render           | Saved: '/kaggle/temp/pictures/f_end/00254.png'
+10.583 33.6 s
+01:12:49.067  render           | Saved: '/kaggle/temp/pictures/f_end/00255.png'
+10.625 33.8 s
+01:13:22.836  render           | Saved: '/kaggle/temp/pictures/f_end/00256.png'
+10.667 33.8 s
+01:13:56.814  render           | Saved: '/kaggle/temp/pictures/f_end/00257.png'
+10.708 34.0 s
+01:14:30.968  render           | Saved: '/kaggle/temp/pictures/f_end/00258.png'
+10.750 34.2 s
+01:15:03.637  render           | Saved: '/kaggle/temp/pictures/f_end/00259.png'
+10.792 32.7 s
+01:15:35.762  render           | Saved: '/kaggle/temp/pictures/f_end/00260.png'
+10.833 32.1 s
+01:16:07.522  render           | Saved: '/kaggle/temp/pictures/f_end/00261.png'
+10.875 31.8 s
+01:16:39.345  render           | Saved: '/kaggle/temp/pictures/f_end/00262.png'
+10.917 31.8 s
+01:17:10.794  render           | Saved: '/kaggle/temp/pictures/f_end/00263.png'
+10.958 31.4 s
+01:17:43.061  render           | Saved: '/kaggle/temp/pictures/f_end/00264.png'
+11.000 32.3 s
+01:18:15.309  render           | Saved: '/kaggle/temp/pictures/f_end/00265.png'
+11.042 32.2 s
+01:18:48.342  render           | Saved: '/kaggle/temp/pictures/f_end/00266.png'
+11.083 33.0 s
+01:19:21.443  render           | Saved: '/kaggle/temp/pictures/f_end/00267.png'
+11.125 33.1 s
+01:19:54.151  render           | Saved: '/kaggle/temp/pictures/f_end/00268.png'
+11.167 32.7 s
+01:20:27.100  render           | Saved: '/kaggle/temp/pictures/f_end/00269.png'
+11.208 32.9 s
+01:21:00.440  render           | Saved: '/kaggle/temp/pictures/f_end/00270.png'
+11.250 33.3 s
+01:21:34.411  render           | Saved: '/kaggle/temp/pictures/f_end/00271.png'
+11.292 34.0 s
+01:22:08.430  render           | Saved: '/kaggle/temp/pictures/f_end/00272.png'
+11.333 34.0 s
+01:22:42.382  render           | Saved: '/kaggle/temp/pictures/f_end/00273.png'
+11.375 34.0 s
+01:23:15.381  render           | Saved: '/kaggle/temp/pictures/f_end/00274.png'
+11.417 33.0 s
+01:23:47.745  render           | Saved: '/kaggle/temp/pictures/f_end/00275.png'
+11.458 32.4 s
+01:24:19.887  render           | Saved: '/kaggle/temp/pictures/f_end/00276.png'
+11.500 32.1 s
+01:24:52.124  render           | Saved: '/kaggle/temp/pictures/f_end/00277.png'
+11.542 32.2 s
+01:25:23.492  render           | Saved: '/kaggle/temp/pictures/f_end/00278.png'
+11.583 31.4 s
+01:25:55.511  render           | Saved: '/kaggle/temp/pictures/f_end/00279.png'
+11.625 32.0 s
+01:26:28.108  render           | Saved: '/kaggle/temp/pictures/f_end/00280.png'
+11.667 32.6 s
+01:27:00.587  render           | Saved: '/kaggle/temp/pictures/f_end/00281.png'
+11.708 32.5 s
+01:27:33.096  render           | Saved: '/kaggle/temp/pictures/f_end/00282.png'
+11.750 32.5 s
+01:28:03.273  render           | Saved: '/kaggle/temp/pictures/f_end/00283.png'
+11.792 30.2 s
+01:28:33.953  render           | Saved: '/kaggle/temp/pictures/f_end/00284.png'
+11.833 30.7 s
+01:29:04.198  render           | Saved: '/kaggle/temp/pictures/f_end/00285.png'
+11.875 30.2 s
+01:29:34.929  render           | Saved: '/kaggle/temp/pictures/f_end/00286.png'
+11.917 30.7 s
+01:30:11.042  render           | Saved: '/kaggle/temp/pictures/f_end/00287.png'
+11.958 36.1 s
+01:30:45.006  render           | Saved: '/kaggle/temp/pictures/f_end/00288.png'
+12.000 34.0 s
+01:31:17.422  render           | Saved: '/kaggle/temp/pictures/f_end/00289.png'
+12.042 32.4 s
+01:31:48.638  render           | Saved: '/kaggle/temp/pictures/f_end/00290.png'
+12.083 31.2 s
+01:32:20.640  render           | Saved: '/kaggle/temp/pictures/f_end/00291.png'
+12.125 32.0 s
+01:32:53.228  render           | Saved: '/kaggle/temp/pictures/f_end/00292.png'
+12.167 32.6 s
+01:33:27.281  render           | Saved: '/kaggle/temp/pictures/f_end/00293.png'
+12.208 34.1 s
+01:33:59.146  render           | Saved: '/kaggle/temp/pictures/f_end/00294.png'
+12.250 31.9 s
+01:34:30.082  render           | Saved: '/kaggle/temp/pictures/f_end/00295.png'
+12.292 30.9 s
+01:35:02.736  render           | Saved: '/kaggle/temp/pictures/f_end/00296.png'
+12.333 32.7 s
+01:35:37.363  render           | Saved: '/kaggle/temp/pictures/f_end/00297.png'
+12.375 34.6 s
+01:36:08.721  render           | Saved: '/kaggle/temp/pictures/f_end/00298.png'
+12.417 31.4 s
+01:36:39.249  render           | Saved: '/kaggle/temp/pictures/f_end/00299.png'
+12.458 30.5 s
+01:37:11.850  render           | Saved: '/kaggle/temp/pictures/f_end/00300.png'
+12.500 32.6 s
+01:37:46.235  render           | Saved: '/kaggle/temp/pictures/f_end/00301.png'
+12.542 34.4 s
+01:38:18.199  render           | Saved: '/kaggle/temp/pictures/f_end/00302.png'
+12.583 32.0 s
+01:38:48.696  render           | Saved: '/kaggle/temp/pictures/f_end/00303.png'
+12.625 30.5 s
+01:39:21.244  render           | Saved: '/kaggle/temp/pictures/f_end/00304.png'
+12.667 32.5 s
+01:39:55.412  render           | Saved: '/kaggle/temp/pictures/f_end/00305.png'
+12.708 34.2 s
+01:40:27.171  render           | Saved: '/kaggle/temp/pictures/f_end/00306.png'
+12.750 31.8 s
+01:40:57.431  render           | Saved: '/kaggle/temp/pictures/f_end/00307.png'
+12.792 30.3 s
+01:41:29.965  render           | Saved: '/kaggle/temp/pictures/f_end/00308.png'
+12.833 32.5 s
+01:42:03.777  render           | Saved: '/kaggle/temp/pictures/f_end/00309.png'
+12.875 33.8 s
+01:42:35.759  render           | Saved: '/kaggle/temp/pictures/f_end/00310.png'
+12.917 32.0 s
+01:43:06.308  render           | Saved: '/kaggle/temp/pictures/f_end/00311.png'
+12.958 30.5 s
+01:43:38.502  render           | Saved: '/kaggle/temp/pictures/f_end/00312.png'
+13.000 32.2 s
+01:44:12.580  render           | Saved: '/kaggle/temp/pictures/f_end/00313.png'
+13.042 34.1 s
+01:44:44.225  render           | Saved: '/kaggle/temp/pictures/f_end/00314.png'
+13.083 31.6 s
+01:45:14.175  render           | Saved: '/kaggle/temp/pictures/f_end/00315.png'
+13.125 30.0 s
+01:45:46.954  render           | Saved: '/kaggle/temp/pictures/f_end/00316.png'
+13.167 32.8 s
+01:46:20.500  render           | Saved: '/kaggle/temp/pictures/f_end/00317.png'
+13.208 33.5 s
+01:46:52.362  render           | Saved: '/kaggle/temp/pictures/f_end/00318.png'
+13.250 31.9 s
+01:47:22.333  render           | Saved: '/kaggle/temp/pictures/f_end/00319.png'
+13.292 30.0 s
+01:47:55.172  render           | Saved: '/kaggle/temp/pictures/f_end/00320.png'
+13.333 32.8 s
+01:48:28.383  render           | Saved: '/kaggle/temp/pictures/f_end/00321.png'
+13.375 33.2 s
+01:49:00.292  render           | Saved: '/kaggle/temp/pictures/f_end/00322.png'
+13.417 31.9 s
+01:49:30.205  render           | Saved: '/kaggle/temp/pictures/f_end/00323.png'
+13.458 29.9 s
+01:50:02.493  render           | Saved: '/kaggle/temp/pictures/f_end/00324.png'
+13.500 32.3 s
+01:50:35.297  render           | Saved: '/kaggle/temp/pictures/f_end/00325.png'
+13.542 32.8 s
+01:51:05.774  render           | Saved: '/kaggle/temp/pictures/f_end/00326.png'
+13.583 30.5 s
+01:51:36.712  render           | Saved: '/kaggle/temp/pictures/f_end/00327.png'
+13.625 30.9 s
+01:52:09.627  render           | Saved: '/kaggle/temp/pictures/f_end/00328.png'
+13.667 32.9 s
+01:52:41.264  render           | Saved: '/kaggle/temp/pictures/f_end/00329.png'
+13.708 31.6 s
+01:53:11.252  render           | Saved: '/kaggle/temp/pictures/f_end/00330.png'
+13.750 30.0 s
+01:53:42.551  render           | Saved: '/kaggle/temp/pictures/f_end/00331.png'
+13.792 31.3 s
+01:54:15.480  render           | Saved: '/kaggle/temp/pictures/f_end/00332.png'
+13.833 32.9 s
+01:54:46.686  render           | Saved: '/kaggle/temp/pictures/f_end/00333.png'
+13.875 31.2 s
+01:55:16.749  render           | Saved: '/kaggle/temp/pictures/f_end/00334.png'
+13.917 30.1 s
+01:55:48.989  render           | Saved: '/kaggle/temp/pictures/f_end/00335.png'
+13.958 32.2 s
+later: 08
+draws on OPTIX Tesla T4
+f_end_03 2446 things
+shot 03: built in 172 s
+01:59:06.999  render           | Saved: '/tmp/lamp619.png'
+01:59:07.200  render           | Saved: '/tmp/lamp619.png'
+no lamp, face None, exposure +0.00
+01:59:35.535  render           | Saved: '/kaggle/temp/pictures/f_end/00336.png'
+14.000 28.3 s
+02:00:05.219  render           | Saved: '/kaggle/temp/pictures/f_end/00337.png'
+14.042 29.7 s
+02:00:37.380  render           | Saved: '/kaggle/temp/pictures/f_end/00338.png'
+14.083 32.2 s
+02:01:05.940  render           | Saved: '/kaggle/temp/pictures/f_end/00339.png'
+14.125 28.6 s
+02:01:35.601  render           | Saved: '/kaggle/temp/pictures/f_end/00340.png'
+14.167 29.7 s
+02:02:07.610  render           | Saved: '/kaggle/temp/pictures/f_end/00341.png'
+14.208 32.0 s
+02:02:36.580  render           | Saved: '/kaggle/temp/pictures/f_end/00342.png'
+14.250 29.0 s
+02:03:06.326  render           | Saved: '/kaggle/temp/pictures/f_end/00343.png'
+14.292 29.7 s
+02:03:37.571  render           | Saved: '/kaggle/temp/pictures/f_end/00344.png'
+14.333 31.2 s
+02:04:05.961  render           | Saved: '/kaggle/temp/pictures/f_end/00345.png'
+14.375 28.4 s
+02:04:35.271  render           | Saved: '/kaggle/temp/pictures/f_end/00346.png'
+14.417 29.3 s
+02:05:06.979  render           | Saved: '/kaggle/temp/pictures/f_end/00347.png'
+14.458 31.7 s
+02:05:36.883  render           | Saved: '/kaggle/temp/pictures/f_end/00348.png'
+14.500 29.9 s
+02:06:04.588  render           | Saved: '/kaggle/temp/pictures/f_end/00349.png'
+14.542 27.7 s
+02:06:35.781  render           | Saved: '/kaggle/temp/pictures/f_end/00350.png'
+14.583 31.2 s
+02:07:05.227  render           | Saved: '/kaggle/temp/pictures/f_end/00351.png'
+14.625 29.4 s
+02:07:33.461  render           | Saved: '/kaggle/temp/pictures/f_end/00352.png'
+14.667 28.2 s
+02:08:04.322  render           | Saved: '/kaggle/temp/pictures/f_end/00353.png'
+14.708 30.9 s
+02:08:33.870  render           | Saved: '/kaggle/temp/pictures/f_end/00354.png'
+14.750 29.5 s
+02:09:02.016  render           | Saved: '/kaggle/temp/pictures/f_end/00355.png'
+14.792 28.1 s
+02:09:32.889  render           | Saved: '/kaggle/temp/pictures/f_end/00356.png'
+14.833 30.9 s
+02:10:02.284  render           | Saved: '/kaggle/temp/pictures/f_end/00357.png'
+14.875 29.4 s
+02:10:30.224  render           | Saved: '/kaggle/temp/pictures/f_end/00358.png'
+14.917 27.9 s
+02:11:00.993  render           | Saved: '/kaggle/temp/pictures/f_end/00359.png'
+14.958 30.8 s
+02:11:30.877  render           | Saved: '/kaggle/temp/pictures/f_end/00360.png'
+15.000 29.9 s
+02:11:59.322  render           | Saved: '/kaggle/temp/pictures/f_end/00361.png'
+15.042 28.4 s
+02:12:29.996  render           | Saved: '/kaggle/temp/pictures/f_end/00362.png'
+15.083 30.7 s
+02:13:00.402  render           | Saved: '/kaggle/temp/pictures/f_end/00363.png'
+15.125 30.4 s
+02:13:28.839  render           | Saved: '/kaggle/temp/pictures/f_end/00364.png'
+15.167 28.4 s
+02:13:59.368  render           | Saved: '/kaggle/temp/pictures/f_end/00365.png'
+15.208 30.5 s
+02:14:30.437  render           | Saved: '/kaggle/temp/pictures/f_end/00366.png'
+15.250 31.1 s
+02:14:58.515  render           | Saved: '/kaggle/temp/pictures/f_end/00367.png'
+15.292 28.1 s
+02:15:28.685  render           | Saved: '/kaggle/temp/pictures/f_end/00368.png'
+15.333 30.2 s
+02:16:01.391  render           | Saved: '/kaggle/temp/pictures/f_end/00369.png'
+15.375 32.7 s
+02:16:30.861  render           | Saved: '/kaggle/temp/pictures/f_end/00370.png'
+15.417 29.5 s
+02:17:00.857  render           | Saved: '/kaggle/temp/pictures/f_end/00371.png'
+15.458 30.0 s
+02:17:32.492  render           | Saved: '/kaggle/temp/pictures/f_end/00372.png'
+15.500 31.6 s
+02:18:02.839  render           | Saved: '/kaggle/temp/pictures/f_end/00373.png'
+15.542 30.3 s
+02:18:31.032  render           | Saved: '/kaggle/temp/pictures/f_end/00374.png'
+15.583 28.2 s
+02:19:02.553  render           | Saved: '/kaggle/temp/pictures/f_end/00375.png'
+15.625 31.5 s
+02:19:32.759  render           | Saved: '/kaggle/temp/pictures/f_end/00376.png'
+15.667 30.2 s
+02:20:01.262  render           | Saved: '/kaggle/temp/pictures/f_end/00377.png'
+15.708 28.5 s
+02:20:32.164  render           | Saved: '/kaggle/temp/pictures/f_end/00378.png'
+15.750 30.9 s
+02:21:02.741  render           | Saved: '/kaggle/temp/pictures/f_end/00379.png'
+15.792 30.6 s
+02:21:30.912  render           | Saved: '/kaggle/temp/pictures/f_end/00380.png'
+15.833 28.2 s
+02:22:00.916  render           | Saved: '/kaggle/temp/pictures/f_end/00381.png'
+15.875 30.0 s
+02:22:31.490  render           | Saved: '/kaggle/temp/pictures/f_end/00382.png'
+15.917 30.6 s
+02:23:00.350  render           | Saved: '/kaggle/temp/pictures/f_end/00383.png'
+15.958 28.9 s
+02:23:30.162  render           | Saved: '/kaggle/temp/pictures/f_end/00384.png'
+16.000 29.8 s
+02:24:02.424  render           | Saved: '/kaggle/temp/pictures/f_end/00385.png'
+16.042 32.3 s
+02:24:32.014  render           | Saved: '/kaggle/temp/pictures/f_end/00386.png'
+16.083 29.6 s
+02:25:01.937  render           | Saved: '/kaggle/temp/pictures/f_end/00387.png'
+16.125 29.9 s
+02:25:33.617  render           | Saved: '/kaggle/temp/pictures/f_end/00388.png'
+16.167 31.7 s
+02:26:03.977  render           | Saved: '/kaggle/temp/pictures/f_end/00389.png'
+16.208 30.4 s
+02:26:32.256  render           | Saved: '/kaggle/temp/pictures/f_end/00390.png'
+16.250 28.3 s
+02:27:03.930  render           | Saved: '/kaggle/temp/pictures/f_end/00391.png'
+16.292 31.7 s
+02:27:33.901  render           | Saved: '/kaggle/temp/pictures/f_end/00392.png'
+16.333 30.0 s
+02:28:02.489  render           | Saved: '/kaggle/temp/pictures/f_end/00393.png'
+16.375 28.6 s
+02:28:33.549  render           | Saved: '/kaggle/temp/pictures/f_end/00394.png'
+16.417 31.1 s
+02:29:03.858  render           | Saved: '/kaggle/temp/pictures/f_end/00395.png'
+16.458 30.3 s
+02:29:32.330  render           | Saved: '/kaggle/temp/pictures/f_end/00396.png'
+16.500 28.5 s
+02:30:03.054  render           | Saved: '/kaggle/temp/pictures/f_end/00397.png'
+16.542 30.7 s
+02:30:34.966  render           | Saved: '/kaggle/temp/pictures/f_end/00398.png'
+16.583 31.9 s
+02:31:03.791  render           | Saved: '/kaggle/temp/pictures/f_end/00399.png'
+16.625 28.8 s
+02:31:33.531  render           | Saved: '/kaggle/temp/pictures/f_end/00400.png'
+16.667 29.7 s
+02:32:05.794  render           | Saved: '/kaggle/temp/pictures/f_end/00401.png'
+16.708 32.3 s
+02:32:34.913  render           | Saved: '/kaggle/temp/pictures/f_end/00402.png'
+16.750 29.1 s
+02:33:04.495  render           | Saved: '/kaggle/temp/pictures/f_end/00403.png'
+16.792 29.6 s
+02:33:36.124  render           | Saved: '/kaggle/temp/pictures/f_end/00404.png'
+16.833 31.6 s
+02:34:06.467  render           | Saved: '/kaggle/temp/pictures/f_end/00405.png'
+16.875 30.3 s
+02:34:34.981  render           | Saved: '/kaggle/temp/pictures/f_end/00406.png'
+16.917 28.5 s
+02:35:06.603  render           | Saved: '/kaggle/temp/pictures/f_end/00407.png'
+16.958 31.6 s
+02:35:36.504  render           | Saved: '/kaggle/temp/pictures/f_end/00408.png'
+17.000 29.9 s
+02:36:04.969  render           | Saved: '/kaggle/temp/pictures/f_end/00409.png'
+17.042 28.5 s
+02:36:36.215  render           | Saved: '/kaggle/temp/pictures/f_end/00410.png'
+17.083 31.2 s
+02:37:06.203  render           | Saved: '/kaggle/temp/pictures/f_end/00411.png'
+17.125 30.0 s
+02:37:34.731  render           | Saved: '/kaggle/temp/pictures/f_end/00412.png'
+17.167 28.5 s
+02:38:05.478  render           | Saved: '/kaggle/temp/pictures/f_end/00413.png'
+17.208 30.7 s
+02:38:37.028  render           | Saved: '/kaggle/temp/pictures/f_end/00414.png'
+17.250 31.6 s
+02:39:06.089  render           | Saved: '/kaggle/temp/pictures/f_end/00415.png'
+17.292 29.1 s
+02:39:37.191  render           | Saved: '/kaggle/temp/pictures/f_end/00416.png'
+17.333 31.1 s
+02:40:09.455  render           | Saved: '/kaggle/temp/pictures/f_end/00417.png'
+17.375 32.3 s
+02:40:38.719  render           | Saved: '/kaggle/temp/pictures/f_end/00418.png'
+17.417 29.3 s
+02:41:08.718  render           | Saved: '/kaggle/temp/pictures/f_end/00419.png'
+17.458 30.0 s
+02:41:39.823  render           | Saved: '/kaggle/temp/pictures/f_end/00420.png'
+17.500 31.1 s
+02:42:08.785  render           | Saved: '/kaggle/temp/pictures/f_end/00421.png'
+17.542 29.0 s
+02:42:37.577  render           | Saved: '/kaggle/temp/pictures/f_end/00422.png'
+17.583 28.8 s
+02:43:09.423  render           | Saved: '/kaggle/temp/pictures/f_end/00423.png'
+17.625 31.8 s
+02:43:39.598  render           | Saved: '/kaggle/temp/pictures/f_end/00424.png'
+17.667 30.2 s
+02:44:08.249  render           | Saved: '/kaggle/temp/pictures/f_end/00425.png'
+17.708 28.7 s
+02:44:39.739  render           | Saved: '/kaggle/temp/pictures/f_end/00426.png'
+17.750 31.5 s
+02:45:09.322  render           | Saved: '/kaggle/temp/pictures/f_end/00427.png'
+17.792 29.6 s
+02:45:37.309  render           | Saved: '/kaggle/temp/pictures/f_end/00428.png'
+17.833 28.0 s
+02:46:08.544  render           | Saved: '/kaggle/temp/pictures/f_end/00429.png'
+17.875 31.2 s
+02:46:38.732  render           | Saved: '/kaggle/temp/pictures/f_end/00430.png'
+17.917 30.2 s
+02:47:06.913  render           | Saved: '/kaggle/temp/pictures/f_end/00431.png'
+17.958 28.2 s
+02:47:37.664  render           | Saved: '/kaggle/temp/pictures/f_end/00432.png'
+18.000 30.8 s
+02:48:07.919  render           | Saved: '/kaggle/temp/pictures/f_end/00433.png'
+18.042 30.3 s
+02:48:36.072  render           | Saved: '/kaggle/temp/pictures/f_end/00434.png'
+18.083 28.2 s
+02:49:07.299  render           | Saved: '/kaggle/temp/pictures/f_end/00435.png'
+18.125 31.2 s
+02:49:37.329  render           | Saved: '/kaggle/temp/pictures/f_end/00436.png'
+18.167 30.0 s
+02:50:05.741  render           | Saved: '/kaggle/temp/pictures/f_end/00437.png'
+18.208 28.4 s
+02:50:36.514  render           | Saved: '/kaggle/temp/pictures/f_end/00438.png'
+18.250 30.8 s
+02:51:07.104  render           | Saved: '/kaggle/temp/pictures/f_end/00439.png'
+18.292 30.6 s
+02:51:35.243  render           | Saved: '/kaggle/temp/pictures/f_end/00440.png'
+18.333 28.1 s
+02:52:05.667  render           | Saved: '/kaggle/temp/pictures/f_end/00441.png'
+18.375 30.4 s
+02:52:36.926  render           | Saved: '/kaggle/temp/pictures/f_end/00442.png'
+18.417 31.3 s
+02:53:05.495  render           | Saved: '/kaggle/temp/pictures/f_end/00443.png'
+18.458 28.6 s
+02:53:36.263  render           | Saved: '/kaggle/temp/pictures/f_end/00444.png'
+18.500 30.8 s
+02:54:08.502  render           | Saved: '/kaggle/temp/pictures/f_end/00445.png'
+18.542 32.2 s
+02:54:37.864  render           | Saved: '/kaggle/temp/pictures/f_end/00446.png'
+18.583 29.4 s
+draws on OPTIX Tesla T4
+f_end_04 1562 things
+shot 04: built in 125 s
+02:57:04.189  render           | Saved: '/tmp/lamp619.png'
+02:57:04.393  render           | Saved: '/tmp/lamp619.png'
+02:57:08.364  render           | Saved: '/tmp/lamp619.png'
+02:57:12.419  render           | Saved: '/tmp/lamp619.png'
+02:57:17.071  render           | Saved: '/tmp/lamp619.png'
+02:57:21.653  render           | Saved: '/tmp/lamp619.png'
+lamp 139 W, face 0.11 -> 0.47, exposure +0.00
+02:57:52.029  render           | Saved: '/kaggle/temp/pictures/f_end/00447.png'
+18.625 30.4 s
+02:58:21.830  render           | Saved: '/kaggle/temp/pictures/f_end/00448.png'
+18.667 29.8 s
+02:58:49.324  render           | Saved: '/kaggle/temp/pictures/f_end/00449.png'
+18.708 27.5 s
+02:59:19.099  render           | Saved: '/kaggle/temp/pictures/f_end/00450.png'
+18.750 29.8 s
+02:59:48.691  render           | Saved: '/kaggle/temp/pictures/f_end/00451.png'
+18.792 29.6 s
+03:00:16.522  render           | Saved: '/kaggle/temp/pictures/f_end/00452.png'
+18.833 27.8 s
+03:00:47.091  render           | Saved: '/kaggle/temp/pictures/f_end/00453.png'
+18.875 30.6 s
+03:01:16.559  render           | Saved: '/kaggle/temp/pictures/f_end/00454.png'
+18.917 29.5 s
+03:01:44.303  render           | Saved: '/kaggle/temp/pictures/f_end/00455.png'
+18.958 27.7 s
+03:02:14.509  render           | Saved: '/kaggle/temp/pictures/f_end/00456.png'
+19.000 30.2 s
+03:02:44.399  render           | Saved: '/kaggle/temp/pictures/f_end/00457.png'
+19.042 29.9 s
+03:03:12.793  render           | Saved: '/kaggle/temp/pictures/f_end/00458.png'
+19.083 28.4 s
+03:03:43.892  render           | Saved: '/kaggle/temp/pictures/f_end/00459.png'
+19.125 31.1 s
+03:04:13.640  render           | Saved: '/kaggle/temp/pictures/f_end/00460.png'
+19.167 29.7 s
+03:04:42.165  render           | Saved: '/kaggle/temp/pictures/f_end/00461.png'
+19.208 28.5 s
+03:05:12.850  render           | Saved: '/kaggle/temp/pictures/f_end/00462.png'
+19.250 30.7 s
+03:05:43.261  render           | Saved: '/kaggle/temp/pictures/f_end/00463.png'
+19.292 30.4 s
+03:06:11.509  render           | Saved: '/kaggle/temp/pictures/f_end/00464.png'
+19.333 28.2 s
+03:06:41.595  render           | Saved: '/kaggle/temp/pictures/f_end/00465.png'
+19.375 30.1 s
+03:07:12.254  render           | Saved: '/kaggle/temp/pictures/f_end/00466.png'
+19.417 30.7 s
+03:07:40.459  render           | Saved: '/kaggle/temp/pictures/f_end/00467.png'
+19.458 28.2 s
+03:08:09.072  render           | Saved: '/kaggle/temp/pictures/f_end/00468.png'
+19.500 28.6 s
+03:08:37.332  render           | Saved: '/kaggle/temp/pictures/f_end/00469.png'
+19.542 28.3 s
+03:09:05.386  render           | Saved: '/kaggle/temp/pictures/f_end/00470.png'
+19.583 28.1 s
+03:09:33.741  render           | Saved: '/kaggle/temp/pictures/f_end/00471.png'
+19.625 28.4 s
+03:10:03.971  render           | Saved: '/kaggle/temp/pictures/f_end/00472.png'
+19.667 30.2 s
+03:10:35.622  render           | Saved: '/kaggle/temp/pictures/f_end/00473.png'
+19.708 31.7 s
+03:11:05.279  render           | Saved: '/kaggle/temp/pictures/f_end/00474.png'
+19.750 29.7 s
+03:11:34.062  render           | Saved: '/kaggle/temp/pictures/f_end/00475.png'
+19.792 28.8 s
+03:12:04.526  render           | Saved: '/kaggle/temp/pictures/f_end/00476.png'
+19.833 30.5 s
+03:12:35.709  render           | Saved: '/kaggle/temp/pictures/f_end/00477.png'
+19.875 31.2 s
+03:13:07.695  render           | Saved: '/kaggle/temp/pictures/f_end/00478.png'
+19.917 32.0 s
+03:13:39.011  render           | Saved: '/kaggle/temp/pictures/f_end/00479.png'
+19.958 31.3 s
+03:14:09.150  render           | Saved: '/kaggle/temp/pictures/f_end/00480.png'
+20.000 30.1 s
+03:14:38.755  render           | Saved: '/kaggle/temp/pictures/f_end/00481.png'
+20.042 29.6 s
+03:15:09.558  render           | Saved: '/kaggle/temp/pictures/f_end/00482.png'
+20.083 30.8 s
+03:15:41.082  render           | Saved: '/kaggle/temp/pictures/f_end/00483.png'
+20.125 31.5 s
+03:16:13.868  render           | Saved: '/kaggle/temp/pictures/f_end/00484.png'
+20.167 32.8 s
+03:16:44.834  render           | Saved: '/kaggle/temp/pictures/f_end/00485.png'
+20.208 31.0 s
+03:17:15.258  render           | Saved: '/kaggle/temp/pictures/f_end/00486.png'
+20.250 30.4 s
+03:17:44.198  render           | Saved: '/kaggle/temp/pictures/f_end/00487.png'
+20.292 28.9 s
+03:18:14.986  render           | Saved: '/kaggle/temp/pictures/f_end/00488.png'
+20.333 30.8 s
+03:18:46.424  render           | Saved: '/kaggle/temp/pictures/f_end/00489.png'
+20.375 31.4 s
+03:19:18.052  render           | Saved: '/kaggle/temp/pictures/f_end/00490.png'
+20.417 31.6 s
+03:19:48.032  render           | Saved: '/kaggle/temp/pictures/f_end/00491.png'
+20.458 30.0 s
+03:20:17.231  render           | Saved: '/kaggle/temp/pictures/f_end/00492.png'
+20.500 29.2 s
+03:20:47.821  render           | Saved: '/kaggle/temp/pictures/f_end/00493.png'
+20.542 30.6 s
+03:21:19.554  render           | Saved: '/kaggle/temp/pictures/f_end/00494.png'
+20.583 31.7 s
+03:21:52.733  render           | Saved: '/kaggle/temp/pictures/f_end/00495.png'
+20.625 33.2 s
+03:22:23.512  render           | Saved: '/kaggle/temp/pictures/f_end/00496.png'
+20.667 30.8 s
+03:22:53.801  render           | Saved: '/kaggle/temp/pictures/f_end/00497.png'
+20.708 30.3 s
+03:23:23.083  render           | Saved: '/kaggle/temp/pictures/f_end/00498.png'
+20.750 29.3 s
+03:23:54.708  render           | Saved: '/kaggle/temp/pictures/f_end/00499.png'
+20.792 31.6 s
+03:24:26.938  render           | Saved: '/kaggle/temp/pictures/f_end/00500.png'
+20.833 32.2 s
+03:24:59.438  render           | Saved: '/kaggle/temp/pictures/f_end/00501.png'
+20.875 32.5 s
+03:25:29.660  render           | Saved: '/kaggle/temp/pictures/f_end/00502.png'
+20.917 30.2 s
+03:25:59.167  render           | Saved: '/kaggle/temp/pictures/f_end/00503.png'
+20.958 29.5 s
+03:26:30.100  render           | Saved: '/kaggle/temp/pictures/f_end/00504.png'
+21.000 30.9 s
+03:27:02.467  render           | Saved: '/kaggle/temp/pictures/f_end/00505.png'
+21.042 32.4 s
+03:27:34.858  render           | Saved: '/kaggle/temp/pictures/f_end/00506.png'
+21.083 32.4 s
+03:28:06.630  render           | Saved: '/kaggle/temp/pictures/f_end/00507.png'
+21.125 31.8 s
+03:28:37.302  render           | Saved: '/kaggle/temp/pictures/f_end/00508.png'
+21.167 30.7 s
+03:29:06.944  render           | Saved: '/kaggle/temp/pictures/f_end/00509.png'
+21.208 29.6 s
+03:29:37.759  render           | Saved: '/kaggle/temp/pictures/f_end/00510.png'
+21.250 30.8 s
+03:30:10.107  render           | Saved: '/kaggle/temp/pictures/f_end/00511.png'
+21.292 32.3 s
+03:30:43.054  render           | Saved: '/kaggle/temp/pictures/f_end/00512.png'
+21.333 32.9 s
+03:31:14.429  render           | Saved: '/kaggle/temp/pictures/f_end/00513.png'
+21.375 31.4 s
+03:31:45.190  render           | Saved: '/kaggle/temp/pictures/f_end/00514.png'
+21.417 30.8 s
+03:32:14.861  render           | Saved: '/kaggle/temp/pictures/f_end/00515.png'
+21.458 29.7 s
+03:32:46.452  render           | Saved: '/kaggle/temp/pictures/f_end/00516.png'
+21.500 31.6 s
+03:33:19.203  render           | Saved: '/kaggle/temp/pictures/f_end/00517.png'
+21.542 32.8 s
+03:33:52.338  render           | Saved: '/kaggle/temp/pictures/f_end/00518.png'
+21.583 33.1 s
+03:34:23.209  render           | Saved: '/kaggle/temp/pictures/f_end/00519.png'
+21.625 30.9 s
+03:34:53.079  render           | Saved: '/kaggle/temp/pictures/f_end/00520.png'
+21.667 29.9 s
+03:35:23.915  render           | Saved: '/kaggle/temp/pictures/f_end/00521.png'
+21.708 30.8 s
+03:35:55.595  render           | Saved: '/kaggle/temp/pictures/f_end/00522.png'
+21.750 31.7 s
+03:36:28.614  render           | Saved: '/kaggle/temp/pictures/f_end/00523.png'
+21.792 33.0 s
+03:37:00.622  render           | Saved: '/kaggle/temp/pictures/f_end/00524.png'
+21.833 32.0 s
+03:37:31.017  render           | Saved: '/kaggle/temp/pictures/f_end/00525.png'
+21.875 30.4 s
+03:38:00.867  render           | Saved: '/kaggle/temp/pictures/f_end/00526.png'
+21.917 29.9 s
+03:38:31.899  render           | Saved: '/kaggle/temp/pictures/f_end/00527.png'
+21.958 31.0 s
+03:39:04.425  render           | Saved: '/kaggle/temp/pictures/f_end/00528.png'
+22.000 32.5 s
+03:39:37.168  render           | Saved: '/kaggle/temp/pictures/f_end/00529.png'
+22.042 32.7 s
+03:40:08.543  render           | Saved: '/kaggle/temp/pictures/f_end/00530.png'
+22.083 31.4 s
+03:40:39.729  render           | Saved: '/kaggle/temp/pictures/f_end/00531.png'
+22.125 31.2 s
+03:41:09.466  render           | Saved: '/kaggle/temp/pictures/f_end/00532.png'
+22.167 29.7 s
+03:41:41.705  render           | Saved: '/kaggle/temp/pictures/f_end/00533.png'
+22.208 32.2 s
+03:42:14.174  render           | Saved: '/kaggle/temp/pictures/f_end/00534.png'
+22.250 32.5 s
+03:42:47.530  render           | Saved: '/kaggle/temp/pictures/f_end/00535.png'
+22.292 33.4 s
+03:43:18.512  render           | Saved: '/kaggle/temp/pictures/f_end/00536.png'
+22.333 31.0 s
+03:43:48.402  render           | Saved: '/kaggle/temp/pictures/f_end/00537.png'
+22.375 29.9 s
+03:44:18.914  render           | Saved: '/kaggle/temp/pictures/f_end/00538.png'
+22.417 30.5 s
+03:44:50.808  render           | Saved: '/kaggle/temp/pictures/f_end/00539.png'
+22.458 31.9 s
+03:45:23.196  render           | Saved: '/kaggle/temp/pictures/f_end/00540.png'
+22.500 32.4 s
+03:45:54.913  render           | Saved: '/kaggle/temp/pictures/f_end/00541.png'
+22.542 31.7 s
+03:46:25.614  render           | Saved: '/kaggle/temp/pictures/f_end/00542.png'
+22.583 30.7 s
+03:46:55.523  render           | Saved: '/kaggle/temp/pictures/f_end/00543.png'
+22.625 29.9 s
+03:47:26.805  render           | Saved: '/kaggle/temp/pictures/f_end/00544.png'
+22.667 31.3 s
+03:47:59.404  render           | Saved: '/kaggle/temp/pictures/f_end/00545.png'
+22.708 32.6 s
+03:48:32.092  render           | Saved: '/kaggle/temp/pictures/f_end/00546.png'
+22.750 32.7 s
+03:49:03.601  render           | Saved: '/kaggle/temp/pictures/f_end/00547.png'
+22.792 31.5 s
+later: 01
+draws on OPTIX Tesla T4
+f_end_00 1834 things
+shot 00: built in 5 s
+03:49:16.401  render           | Saved: '/tmp/lamp619.png'
+03:49:16.561  render           | Saved: '/tmp/lamp619.png'
+no lamp, face None, exposure +0.00
+03:49:25.981  render           | Saved: '/kaggle/temp/pictures/f_end/00000.png'
+0.000 9.4 s
+03:49:35.509  render           | Saved: '/kaggle/temp/pictures/f_end/00001.png'
+0.042 9.5 s
+03:49:45.274  render           | Saved: '/kaggle/temp/pictures/f_end/00002.png'
+0.083 9.8 s
+03:49:55.190  render           | Saved: '/kaggle/temp/pictures/f_end/00003.png'
+0.125 9.9 s
+03:50:04.960  render           | Saved: '/kaggle/temp/pictures/f_end/00004.png'
+0.167 9.8 s
+03:50:15.790  render           | Saved: '/kaggle/temp/pictures/f_end/00005.png'
+0.208 10.8 s
+03:50:25.622  render           | Saved: '/kaggle/temp/pictures/f_end/00006.png'
+0.250 9.8 s
+03:50:35.947  render           | Saved: '/kaggle/temp/pictures/f_end/00007.png'
+0.292 10.3 s
+03:50:45.979  render           | Saved: '/kaggle/temp/pictures/f_end/00008.png'
+0.333 10.0 s
+03:50:57.001  render           | Saved: '/kaggle/temp/pictures/f_end/00009.png'
+0.375 11.0 s
+03:51:06.826  render           | Saved: '/kaggle/temp/pictures/f_end/00010.png'
+0.417 9.8 s
+03:51:18.545  render           | Saved: '/kaggle/temp/pictures/f_end/00011.png'
+0.458 11.7 s
+03:51:29.765  render           | Saved: '/kaggle/temp/pictures/f_end/00012.png'
+0.500 11.2 s
+03:51:40.219  render           | Saved: '/kaggle/temp/pictures/f_end/00013.png'
+0.542 10.5 s
+03:51:49.340  render           | Saved: '/kaggle/temp/pictures/f_end/00014.png'
+0.583 9.1 s
+03:51:58.401  render           | Saved: '/kaggle/temp/pictures/f_end/00015.png'
+0.625 9.1 s
+03:52:07.738  render           | Saved: '/kaggle/temp/pictures/f_end/00016.png'
+0.667 9.3 s
+03:52:18.495  render           | Saved: '/kaggle/temp/pictures/f_end/00017.png'
+0.708 10.8 s
+03:52:27.626  render           | Saved: '/kaggle/temp/pictures/f_end/00018.png'
+0.750 9.1 s
+03:52:36.584  render           | Saved: '/kaggle/temp/pictures/f_end/00019.png'
+0.792 9.0 s
+03:52:45.874  render           | Saved: '/kaggle/temp/pictures/f_end/00020.png'
+0.833 9.3 s
+03:52:56.542  render           | Saved: '/kaggle/temp/pictures/f_end/00021.png'
+0.875 10.7 s
+03:53:05.610  render           | Saved: '/kaggle/temp/pictures/f_end/00022.png'
+0.917 9.1 s
+03:53:14.749  render           | Saved: '/kaggle/temp/pictures/f_end/00023.png'
+0.958 9.1 s
+03:53:23.944  render           | Saved: '/kaggle/temp/pictures/f_end/00024.png'
+1.000 9.2 s
+03:53:34.277  render           | Saved: '/kaggle/temp/pictures/f_end/00025.png'
+1.042 10.3 s
+03:53:43.367  render           | Saved: '/kaggle/temp/pictures/f_end/00026.png'
+1.083 9.1 s
+03:53:52.444  render           | Saved: '/kaggle/temp/pictures/f_end/00027.png'
+1.125 9.1 s
+03:54:01.735  render           | Saved: '/kaggle/temp/pictures/f_end/00028.png'
+1.167 9.3 s
+03:54:11.258  render           | Saved: '/kaggle/temp/pictures/f_end/00029.png'
+1.208 9.5 s
+03:54:20.286  render           | Saved: '/kaggle/temp/pictures/f_end/00030.png'
+1.250 9.0 s
+03:54:29.444  render           | Saved: '/kaggle/temp/pictures/f_end/00031.png'
+1.292 9.2 s
+03:54:38.659  render           | Saved: '/kaggle/temp/pictures/f_end/00032.png'
+1.333 9.2 s
+03:54:48.357  render           | Saved: '/kaggle/temp/pictures/f_end/00033.png'
+1.375 9.7 s
+03:54:57.413  render           | Saved: '/kaggle/temp/pictures/f_end/00034.png'
+1.417 9.1 s
+03:55:06.538  render           | Saved: '/kaggle/temp/pictures/f_end/00035.png'
+1.458 9.1 s
+03:55:15.910  render           | Saved: '/kaggle/temp/pictures/f_end/00036.png'
+1.500 9.4 s
+03:55:26.238  render           | Saved: '/kaggle/temp/pictures/f_end/00037.png'
+1.542 10.3 s
+03:55:35.519  render           | Saved: '/kaggle/temp/pictures/f_end/00038.png'
+1.583 9.3 s
+03:55:44.651  render           | Saved: '/kaggle/temp/pictures/f_end/00039.png'
+1.625 9.1 s
+03:55:53.944  render           | Saved: '/kaggle/temp/pictures/f_end/00040.png'
+1.667 9.3 s
+03:56:04.803  render           | Saved: '/kaggle/temp/pictures/f_end/00041.png'
+1.708 10.9 s
+03:56:14.151  render           | Saved: '/kaggle/temp/pictures/f_end/00042.png'
+1.750 9.3 s
+03:56:23.235  render           | Saved: '/kaggle/temp/pictures/f_end/00043.png'
+1.792 9.1 s
+03:56:32.490  render           | Saved: '/kaggle/temp/pictures/f_end/00044.png'
+1.833 9.3 s
+03:56:43.094  render           | Saved: '/kaggle/temp/pictures/f_end/00045.png'
+1.875 10.6 s
+03:56:52.347  render           | Saved: '/kaggle/temp/pictures/f_end/00046.png'
+1.917 9.3 s
+03:57:01.561  render           | Saved: '/kaggle/temp/pictures/f_end/00047.png'
+1.958 9.2 s
+03:57:10.671  render           | Saved: '/kaggle/temp/pictures/f_end/00048.png'
+2.000 9.1 s
+03:57:21.364  render           | Saved: '/kaggle/temp/pictures/f_end/00049.png'
+2.042 10.7 s
+03:57:30.499  render           | Saved: '/kaggle/temp/pictures/f_end/00050.png'
+2.083 9.1 s
+03:57:39.532  render           | Saved: '/kaggle/temp/pictures/f_end/00051.png'
+2.125 9.0 s
+Error in sitecustomize; set PYTHONVERBOSE for traceback:
+ModuleNotFoundError: No module named 'wrapt'
+later: 00
+00:01.056  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+draws on OPTIX Tesla T4
+f_start_07 4803 things
+shot 07: built in 232 s
+04:11.385  render           | Saved: '/tmp/lamp693.png'
+04:11.732  render           | Saved: '/tmp/lamp693.png'
+04:16.383  render           | Saved: '/tmp/lamp693.png'
+lamp 25 W, face 0.29 -> 0.48, exposure +1.00
+04:49.848  render           | Saved: '/kaggle/temp/pictures/f_start/00605.png'
+25.208 33.5 s
+05:23.764  render           | Saved: '/kaggle/temp/pictures/f_start/00606.png'
+25.250 33.9 s
+05:57.876  render           | Saved: '/kaggle/temp/pictures/f_start/00607.png'
+25.292 34.1 s
+06:33.185  render           | Saved: '/kaggle/temp/pictures/f_start/00608.png'
+25.333 35.3 s
+07:08.427  render           | Saved: '/kaggle/temp/pictures/f_start/00609.png'
+25.375 35.2 s
+07:44.047  render           | Saved: '/kaggle/temp/pictures/f_start/00610.png'
+25.417 35.6 s
+08:20.512  render           | Saved: '/kaggle/temp/pictures/f_start/00611.png'
+25.458 36.5 s
+08:56.715  render           | Saved: '/kaggle/temp/pictures/f_start/00612.png'
+25.500 36.2 s
+09:34.033  render           | Saved: '/kaggle/temp/pictures/f_start/00613.png'
+25.542 37.3 s
+10:10.982  render           | Saved: '/kaggle/temp/pictures/f_start/00614.png'
+25.583 36.9 s
+10:48.374  render           | Saved: '/kaggle/temp/pictures/f_start/00615.png'
+25.625 37.4 s
+11:25.465  render           | Saved: '/kaggle/temp/pictures/f_start/00616.png'
+25.667 37.1 s
+12:02.905  render           | Saved: '/kaggle/temp/pictures/f_start/00617.png'
+25.708 37.4 s
+12:40.408  render           | Saved: '/kaggle/temp/pictures/f_start/00618.png'
+25.750 37.5 s
+13:17.856  render           | Saved: '/kaggle/temp/pictures/f_start/00619.png'
+25.792 37.5 s
+13:55.418  render           | Saved: '/kaggle/temp/pictures/f_start/00620.png'
+25.833 37.6 s
+14:33.055  render           | Saved: '/kaggle/temp/pictures/f_start/00621.png'
+25.875 37.6 s
+15:10.718  render           | Saved: '/kaggle/temp/pictures/f_start/00622.png'
+25.917 37.7 s
+15:48.040  render           | Saved: '/kaggle/temp/pictures/f_start/00623.png'
+25.958 37.3 s
+16:25.816  render           | Saved: '/kaggle/temp/pictures/f_start/00624.png'
+26.000 37.8 s
+17:03.223  render           | Saved: '/kaggle/temp/pictures/f_start/00625.png'
+26.042 37.4 s
+17:41.082  render           | Saved: '/kaggle/temp/pictures/f_start/00626.png'
+26.083 37.9 s
+18:17.493  render           | Saved: '/kaggle/temp/pictures/f_start/00627.png'
+26.125 36.4 s
+18:53.463  render           | Saved: '/kaggle/temp/pictures/f_start/00628.png'
+26.167 36.0 s
+19:29.071  render           | Saved: '/kaggle/temp/pictures/f_start/00629.png'
+26.208 35.6 s
+20:04.440  render           | Saved: '/kaggle/temp/pictures/f_start/00630.png'
+26.250 35.4 s
+20:39.831  render           | Saved: '/kaggle/temp/pictures/f_start/00631.png'
+26.292 35.4 s
+21:15.287  render           | Saved: '/kaggle/temp/pictures/f_start/00632.png'
+26.333 35.5 s
+21:50.587  render           | Saved: '/kaggle/temp/pictures/f_start/00633.png'
+26.375 35.3 s
+22:26.038  render           | Saved: '/kaggle/temp/pictures/f_start/00634.png'
+26.417 35.5 s
+23:01.454  render           | Saved: '/kaggle/temp/pictures/f_start/00635.png'
+26.458 35.4 s
+23:36.896  render           | Saved: '/kaggle/temp/pictures/f_start/00636.png'
+26.500 35.4 s
+24:12.769  render           | Saved: '/kaggle/temp/pictures/f_start/00637.png'
+26.542 35.9 s
+24:48.577  render           | Saved: '/kaggle/temp/pictures/f_start/00638.png'
+26.583 35.8 s
+25:24.079  render           | Saved: '/kaggle/temp/pictures/f_start/00639.png'
+26.625 35.5 s
+25:59.744  render           | Saved: '/kaggle/temp/pictures/f_start/00640.png'
+26.667 35.7 s
+26:35.268  render           | Saved: '/kaggle/temp/pictures/f_start/00641.png'
+26.708 35.5 s
+27:10.676  render           | Saved: '/kaggle/temp/pictures/f_start/00642.png'
+26.750 35.4 s
+27:46.737  render           | Saved: '/kaggle/temp/pictures/f_start/00643.png'
+26.792 36.1 s
+28:23.041  render           | Saved: '/kaggle/temp/pictures/f_start/00644.png'
+26.833 36.3 s
+28:59.615  render           | Saved: '/kaggle/temp/pictures/f_start/00645.png'
+26.875 36.6 s
+29:36.371  render           | Saved: '/kaggle/temp/pictures/f_start/00646.png'
+26.917 36.8 s
+30:13.264  render           | Saved: '/kaggle/temp/pictures/f_start/00647.png'
+26.958 36.9 s
+30:49.703  render           | Saved: '/kaggle/temp/pictures/f_start/00648.png'
+27.000 36.4 s
+31:26.285  render           | Saved: '/kaggle/temp/pictures/f_start/00649.png'
+27.042 36.6 s
+32:02.994  render           | Saved: '/kaggle/temp/pictures/f_start/00650.png'
+27.083 36.7 s
+32:39.996  render           | Saved: '/kaggle/temp/pictures/f_start/00651.png'
+27.125 37.0 s
+33:16.514  render           | Saved: '/kaggle/temp/pictures/f_start/00652.png'
+27.167 36.5 s
+33:53.083  render           | Saved: '/kaggle/temp/pictures/f_start/00653.png'
+27.208 36.6 s
+34:30.220  render           | Saved: '/kaggle/temp/pictures/f_start/00654.png'
+27.250 37.1 s
+35:07.543  render           | Saved: '/kaggle/temp/pictures/f_start/00655.png'
+27.292 37.3 s
+35:44.890  render           | Saved: '/kaggle/temp/pictures/f_start/00656.png'
+27.333 37.3 s
+36:21.902  render           | Saved: '/kaggle/temp/pictures/f_start/00657.png'
+27.375 37.0 s
+36:59.010  render           | Saved: '/kaggle/temp/pictures/f_start/00658.png'
+27.417 37.1 s
+37:36.351  render           | Saved: '/kaggle/temp/pictures/f_start/00659.png'
+27.458 37.3 s
+38:13.559  render           | Saved: '/kaggle/temp/pictures/f_start/00660.png'
+27.500 37.2 s
+38:51.337  render           | Saved: '/kaggle/temp/pictures/f_start/00661.png'
+27.542 37.8 s
+39:28.067  render           | Saved: '/kaggle/temp/pictures/f_start/00662.png'
+27.583 36.7 s
+40:04.498  render           | Saved: '/kaggle/temp/pictures/f_start/00663.png'
+27.625 36.4 s
+40:40.429  render           | Saved: '/kaggle/temp/pictures/f_start/00664.png'
+27.667 35.9 s
+41:15.869  render           | Saved: '/kaggle/temp/pictures/f_start/00665.png'
+27.708 35.4 s
+41:51.207  render           | Saved: '/kaggle/temp/pictures/f_start/00666.png'
+27.750 35.3 s
+42:26.292  render           | Saved: '/kaggle/temp/pictures/f_start/00667.png'
+27.792 35.1 s
+43:01.569  render           | Saved: '/kaggle/temp/pictures/f_start/00668.png'
+27.833 35.3 s
+43:36.482  render           | Saved: '/kaggle/temp/pictures/f_start/00669.png'
+27.875 34.9 s
+44:11.943  render           | Saved: '/kaggle/temp/pictures/f_start/00670.png'
+27.917 35.5 s
+44:46.960  render           | Saved: '/kaggle/temp/pictures/f_start/00671.png'
+27.958 35.0 s
+45:22.036  render           | Saved: '/kaggle/temp/pictures/f_start/00672.png'
+28.000 35.1 s
+45:57.475  render           | Saved: '/kaggle/temp/pictures/f_start/00673.png'
+28.042 35.4 s
+46:33.293  render           | Saved: '/kaggle/temp/pictures/f_start/00674.png'
+28.083 35.8 s
+47:09.170  render           | Saved: '/kaggle/temp/pictures/f_start/00675.png'
+28.125 35.9 s
+47:45.142  render           | Saved: '/kaggle/temp/pictures/f_start/00676.png'
+28.167 36.0 s
+48:21.616  render           | Saved: '/kaggle/temp/pictures/f_start/00677.png'
+28.208 36.5 s
+48:58.301  render           | Saved: '/kaggle/temp/pictures/f_start/00678.png'
+28.250 36.7 s
+49:35.371  render           | Saved: '/kaggle/temp/pictures/f_start/00679.png'
+28.292 37.1 s
+50:12.081  render           | Saved: '/kaggle/temp/pictures/f_start/00680.png'
+28.333 36.7 s
+50:48.867  render           | Saved: '/kaggle/temp/pictures/f_start/00681.png'
+28.375 36.8 s
+51:26.648  render           | Saved: '/kaggle/temp/pictures/f_start/00682.png'
+28.417 37.8 s
+52:04.423  render           | Saved: '/kaggle/temp/pictures/f_start/00683.png'
+28.458 37.8 s
+52:40.584  render           | Saved: '/kaggle/temp/pictures/f_start/00684.png'
+28.500 36.2 s
+53:16.855  render           | Saved: '/kaggle/temp/pictures/f_start/00685.png'
+28.542 36.3 s
+53:52.447  render           | Saved: '/kaggle/temp/pictures/f_start/00686.png'
+28.583 35.6 s
+54:27.753  render           | Saved: '/kaggle/temp/pictures/f_start/00687.png'
+28.625 35.3 s
+55:02.743  render           | Saved: '/kaggle/temp/pictures/f_start/00688.png'
+28.667 35.0 s
+55:37.704  render           | Saved: '/kaggle/temp/pictures/f_start/00689.png'
+28.708 35.0 s
+56:12.912  render           | Saved: '/kaggle/temp/pictures/f_start/00690.png'
+28.750 35.2 s
+56:48.007  render           | Saved: '/kaggle/temp/pictures/f_start/00691.png'
+28.792 35.1 s
+57:22.961  render           | Saved: '/kaggle/temp/pictures/f_start/00692.png'
+28.833 35.0 s
+57:58.693  render           | Saved: '/kaggle/temp/pictures/f_start/00693.png'
+28.875 35.7 s
+58:34.908  render           | Saved: '/kaggle/temp/pictures/f_start/00694.png'
+28.917 36.2 s
+59:10.595  render           | Saved: '/kaggle/temp/pictures/f_start/00695.png'
+28.958 35.7 s
+59:46.903  render           | Saved: '/kaggle/temp/pictures/f_start/00696.png'
+29.000 36.3 s
+01:00:23.894  render           | Saved: '/kaggle/temp/pictures/f_start/00697.png'
+29.042 37.0 s
+01:01:01.171  render           | Saved: '/kaggle/temp/pictures/f_start/00698.png'
+29.083 37.3 s
+01:01:38.456  render           | Saved: '/kaggle/temp/pictures/f_start/00699.png'
+29.125 37.3 s
+01:02:15.730  render           | Saved: '/kaggle/temp/pictures/f_start/00700.png'
+29.167 37.3 s
+01:02:52.821  render           | Saved: '/kaggle/temp/pictures/f_start/00701.png'
+29.208 37.1 s
+01:03:30.434  render           | Saved: '/kaggle/temp/pictures/f_start/00702.png'
+29.250 37.6 s
+01:04:08.413  render           | Saved: '/kaggle/temp/pictures/f_start/00703.png'
+29.292 38.0 s
+01:04:45.268  render           | Saved: '/kaggle/temp/pictures/f_start/00704.png'
+29.333 36.9 s
+01:05:21.672  render           | Saved: '/kaggle/temp/pictures/f_start/00705.png'
+29.375 36.4 s
+01:05:57.629  render           | Saved: '/kaggle/temp/pictures/f_start/00706.png'
+29.417 36.0 s
+01:06:33.013  render           | Saved: '/kaggle/temp/pictures/f_start/00707.png'
+29.458 35.4 s
+01:07:08.395  render           | Saved: '/kaggle/temp/pictures/f_start/00708.png'
+29.500 35.4 s
+01:07:43.610  render           | Saved: '/kaggle/temp/pictures/f_start/00709.png'
+29.542 35.2 s
+01:08:18.858  render           | Saved: '/kaggle/temp/pictures/f_start/00710.png'
+29.583 35.2 s
+01:08:54.471  render           | Saved: '/kaggle/temp/pictures/f_start/00711.png'
+29.625 35.6 s
+01:09:29.707  render           | Saved: '/kaggle/temp/pictures/f_start/00712.png'
+29.667 35.2 s
+01:10:05.321  render           | Saved: '/kaggle/temp/pictures/f_start/00713.png'
+29.708 35.6 s
+01:10:41.663  render           | Saved: '/kaggle/temp/pictures/f_start/00714.png'
+29.750 36.3 s
+01:11:17.599  render           | Saved: '/kaggle/temp/pictures/f_start/00715.png'
+29.792 35.9 s
+01:11:54.039  render           | Saved: '/kaggle/temp/pictures/f_start/00716.png'
+29.833 36.4 s
+01:12:30.749  render           | Saved: '/kaggle/temp/pictures/f_start/00717.png'
+29.875 36.7 s
+01:13:07.691  render           | Saved: '/kaggle/temp/pictures/f_start/00718.png'
+29.917 36.9 s
+01:13:44.878  render           | Saved: '/kaggle/temp/pictures/f_start/00719.png'
+29.958 37.2 s
+01:14:22.175  render           | Saved: '/kaggle/temp/pictures/f_start/00720.png'
+30.000 37.3 s
+01:14:59.668  render           | Saved: '/kaggle/temp/pictures/f_start/00721.png'
+30.042 37.5 s
+01:15:36.996  render           | Saved: '/kaggle/temp/pictures/f_start/00722.png'
+30.083 37.3 s
+01:16:13.795  render           | Saved: '/kaggle/temp/pictures/f_start/00723.png'
+30.125 36.8 s
+01:16:49.618  render           | Saved: '/kaggle/temp/pictures/f_start/00724.png'
+30.167 35.8 s
+01:17:25.229  render           | Saved: '/kaggle/temp/pictures/f_start/00725.png'
+30.208 35.6 s
+01:18:00.357  render           | Saved: '/kaggle/temp/pictures/f_start/00726.png'
+30.250 35.1 s
+01:18:35.560  render           | Saved: '/kaggle/temp/pictures/f_start/00727.png'
+30.292 35.2 s
+01:19:10.876  render           | Saved: '/kaggle/temp/pictures/f_start/00728.png'
+30.333 35.3 s
+01:19:46.280  render           | Saved: '/kaggle/temp/pictures/f_start/00729.png'
+30.375 35.4 s
+01:20:21.356  render           | Saved: '/kaggle/temp/pictures/f_start/00730.png'
+30.417 35.1 s
+01:20:56.265  render           | Saved: '/kaggle/temp/pictures/f_start/00731.png'
+30.458 34.9 s
+01:21:32.428  render           | Saved: '/kaggle/temp/pictures/f_start/00732.png'
+30.500 36.2 s
+01:22:08.860  render           | Saved: '/kaggle/temp/pictures/f_start/00733.png'
+30.542 36.4 s
+01:22:44.976  render           | Saved: '/kaggle/temp/pictures/f_start/00734.png'
+30.583 36.1 s
+01:23:21.896  render           | Saved: '/kaggle/temp/pictures/f_start/00735.png'
+30.625 36.9 s
+01:23:59.148  render           | Saved: '/kaggle/temp/pictures/f_start/00736.png'
+30.667 37.2 s
+01:24:36.049  render           | Saved: '/kaggle/temp/pictures/f_start/00737.png'
+30.708 36.9 s
+01:25:13.486  render           | Saved: '/kaggle/temp/pictures/f_start/00738.png'
+30.750 37.4 s
+01:25:51.342  render           | Saved: '/kaggle/temp/pictures/f_start/00739.png'
+30.792 37.9 s
+01:26:28.785  render           | Saved: '/kaggle/temp/pictures/f_start/00740.png'
+30.833 37.4 s
+01:27:06.944  render           | Saved: '/kaggle/temp/pictures/f_start/00741.png'
+30.875 38.2 s
+draws on OPTIX Tesla T4
+f_start_03 5724 things
+shot 03: built in 70 s
+01:28:31.558  render           | Saved: '/tmp/lamp693.png'
+01:28:31.913  render           | Saved: '/tmp/lamp693.png'
+01:28:36.897  render           | Saved: '/tmp/lamp693.png'
+01:28:43.123  render           | Saved: '/tmp/lamp693.png'
+lamp 35 W, face 0.22 -> 0.47, exposure +1.00
+01:29:17.824  render           | Saved: '/kaggle/temp/pictures/f_start/00305.png'
+12.708 34.7 s
+01:29:52.875  render           | Saved: '/kaggle/temp/pictures/f_start/00306.png'
+12.750 35.1 s
+01:30:29.229  render           | Saved: '/kaggle/temp/pictures/f_start/00307.png'
+12.792 36.3 s
+01:31:06.461  render           | Saved: '/kaggle/temp/pictures/f_start/00308.png'
+12.833 37.2 s
+01:31:43.448  render           | Saved: '/kaggle/temp/pictures/f_start/00309.png'
+12.875 37.0 s
+01:32:20.987  render           | Saved: '/kaggle/temp/pictures/f_start/00310.png'
+12.917 37.5 s
+01:32:58.048  render           | Saved: '/kaggle/temp/pictures/f_start/00311.png'
+12.958 37.1 s
+01:33:34.633  render           | Saved: '/kaggle/temp/pictures/f_start/00312.png'
+13.000 36.6 s
+01:34:10.812  render           | Saved: '/kaggle/temp/pictures/f_start/00313.png'
+13.042 36.2 s
+01:34:46.068  render           | Saved: '/kaggle/temp/pictures/f_start/00314.png'
+13.083 35.3 s
+01:35:21.154  render           | Saved: '/kaggle/temp/pictures/f_start/00315.png'
+13.125 35.1 s
+01:35:55.994  render           | Saved: '/kaggle/temp/pictures/f_start/00316.png'
+13.167 34.8 s
+01:36:30.915  render           | Saved: '/kaggle/temp/pictures/f_start/00317.png'
+13.208 34.9 s
+01:37:05.911  render           | Saved: '/kaggle/temp/pictures/f_start/00318.png'
+13.250 35.0 s
+01:37:40.887  render           | Saved: '/kaggle/temp/pictures/f_start/00319.png'
+13.292 35.0 s
+01:38:15.750  render           | Saved: '/kaggle/temp/pictures/f_start/00320.png'
+13.333 34.9 s
+01:38:50.893  render           | Saved: '/kaggle/temp/pictures/f_start/00321.png'
+13.375 35.1 s
+01:39:26.656  render           | Saved: '/kaggle/temp/pictures/f_start/00322.png'
+13.417 35.8 s
+01:40:02.258  render           | Saved: '/kaggle/temp/pictures/f_start/00323.png'
+13.458 35.6 s
+01:40:38.238  render           | Saved: '/kaggle/temp/pictures/f_start/00324.png'
+13.500 36.0 s
+01:41:14.999  render           | Saved: '/kaggle/temp/pictures/f_start/00325.png'
+13.542 36.8 s
+01:41:52.014  render           | Saved: '/kaggle/temp/pictures/f_start/00326.png'
+13.583 37.0 s
+01:42:29.300  render           | Saved: '/kaggle/temp/pictures/f_start/00327.png'
+13.625 37.3 s
+01:43:06.525  render           | Saved: '/kaggle/temp/pictures/f_start/00328.png'
+13.667 37.2 s
+01:43:43.982  render           | Saved: '/kaggle/temp/pictures/f_start/00329.png'
+13.708 37.5 s
+01:44:21.031  render           | Saved: '/kaggle/temp/pictures/f_start/00330.png'
+13.750 37.0 s
+01:44:56.917  render           | Saved: '/kaggle/temp/pictures/f_start/00331.png'
+13.792 35.9 s
+01:45:32.545  render           | Saved: '/kaggle/temp/pictures/f_start/00332.png'
+13.833 35.6 s
+01:46:07.724  render           | Saved: '/kaggle/temp/pictures/f_start/00333.png'
+13.875 35.2 s
+01:46:42.817  render           | Saved: '/kaggle/temp/pictures/f_start/00334.png'
+13.917 35.1 s
+01:47:17.749  render           | Saved: '/kaggle/temp/pictures/f_start/00335.png'
+13.958 34.9 s
+01:47:52.940  render           | Saved: '/kaggle/temp/pictures/f_start/00336.png'
+14.000 35.2 s
+01:48:28.025  render           | Saved: '/kaggle/temp/pictures/f_start/00337.png'
+14.042 35.1 s
+01:49:03.217  render           | Saved: '/kaggle/temp/pictures/f_start/00338.png'
+14.083 35.2 s
+01:49:38.404  render           | Saved: '/kaggle/temp/pictures/f_start/00339.png'
+14.125 35.2 s
+01:50:13.884  render           | Saved: '/kaggle/temp/pictures/f_start/00340.png'
+14.167 35.5 s
+01:50:49.483  render           | Saved: '/kaggle/temp/pictures/f_start/00341.png'
+14.208 35.6 s
+01:51:25.417  render           | Saved: '/kaggle/temp/pictures/f_start/00342.png'
+14.250 35.9 s
+01:52:01.976  render           | Saved: '/kaggle/temp/pictures/f_start/00343.png'
+14.292 36.6 s
+01:52:39.000  render           | Saved: '/kaggle/temp/pictures/f_start/00344.png'
+14.333 37.0 s
+01:53:15.969  render           | Saved: '/kaggle/temp/pictures/f_start/00345.png'
+14.375 37.0 s
+01:53:53.319  render           | Saved: '/kaggle/temp/pictures/f_start/00346.png'
+14.417 37.3 s
+01:54:30.713  render           | Saved: '/kaggle/temp/pictures/f_start/00347.png'
+14.458 37.4 s
+01:55:08.133  render           | Saved: '/kaggle/temp/pictures/f_start/00348.png'
+14.500 37.4 s
+01:55:45.429  render           | Saved: '/kaggle/temp/pictures/f_start/00349.png'
+14.542 37.3 s
+01:56:21.402  render           | Saved: '/kaggle/temp/pictures/f_start/00350.png'
+14.583 36.0 s
+01:56:57.301  render           | Saved: '/kaggle/temp/pictures/f_start/00351.png'
+14.625 35.9 s
+01:57:32.589  render           | Saved: '/kaggle/temp/pictures/f_start/00352.png'
+14.667 35.3 s
+01:58:07.519  render           | Saved: '/kaggle/temp/pictures/f_start/00353.png'
+14.708 34.9 s
+01:58:42.619  render           | Saved: '/kaggle/temp/pictures/f_start/00354.png'
+14.750 35.1 s
+01:59:17.660  render           | Saved: '/kaggle/temp/pictures/f_start/00355.png'
+14.792 35.0 s
+01:59:52.897  render           | Saved: '/kaggle/temp/pictures/f_start/00356.png'
+14.833 35.2 s
+02:00:28.669  render           | Saved: '/kaggle/temp/pictures/f_start/00357.png'
+14.875 35.8 s
+02:01:06.669  render           | Saved: '/kaggle/temp/pictures/f_start/00358.png'
+14.917 38.0 s
+02:01:42.587  render           | Saved: '/kaggle/temp/pictures/f_start/00359.png'
+14.958 35.9 s
+02:02:19.606  render           | Saved: '/kaggle/temp/pictures/f_start/00360.png'
+15.000 37.0 s
+02:02:55.042  render           | Saved: '/kaggle/temp/pictures/f_start/00361.png'
+15.042 35.4 s
+02:03:31.173  render           | Saved: '/kaggle/temp/pictures/f_start/00362.png'
+15.083 36.1 s
+02:04:09.081  render           | Saved: '/kaggle/temp/pictures/f_start/00363.png'
+15.125 37.9 s
+02:04:44.198  render           | Saved: '/kaggle/temp/pictures/f_start/00364.png'
+15.167 35.1 s
+02:05:19.459  render           | Saved: '/kaggle/temp/pictures/f_start/00365.png'
+15.208 35.3 s
+02:05:55.948  render           | Saved: '/kaggle/temp/pictures/f_start/00366.png'
+15.250 36.5 s
+02:06:32.619  render           | Saved: '/kaggle/temp/pictures/f_start/00367.png'
+15.292 36.7 s
+02:07:07.800  render           | Saved: '/kaggle/temp/pictures/f_start/00368.png'
+15.333 35.2 s
+02:07:43.991  render           | Saved: '/kaggle/temp/pictures/f_start/00369.png'
+15.375 36.2 s
+02:08:21.359  render           | Saved: '/kaggle/temp/pictures/f_start/00370.png'
+15.417 37.4 s
+02:08:56.325  render           | Saved: '/kaggle/temp/pictures/f_start/00371.png'
+15.458 35.0 s
+02:09:32.014  render           | Saved: '/kaggle/temp/pictures/f_start/00372.png'
+15.500 35.7 s
+02:10:10.544  render           | Saved: '/kaggle/temp/pictures/f_start/00373.png'
+15.542 38.5 s
+02:10:45.638  render           | Saved: '/kaggle/temp/pictures/f_start/00374.png'
+15.583 35.1 s
+02:11:20.881  render           | Saved: '/kaggle/temp/pictures/f_start/00375.png'
+15.625 35.2 s
+02:11:57.384  render           | Saved: '/kaggle/temp/pictures/f_start/00376.png'
+15.667 36.5 s
+02:12:34.081  render           | Saved: '/kaggle/temp/pictures/f_start/00377.png'
+15.708 36.7 s
+02:13:09.231  render           | Saved: '/kaggle/temp/pictures/f_start/00378.png'
+15.750 35.2 s
+02:13:44.784  render           | Saved: '/kaggle/temp/pictures/f_start/00379.png'
+15.792 35.6 s
+02:14:21.654  render           | Saved: '/kaggle/temp/pictures/f_start/00380.png'
+15.833 36.9 s
+02:14:56.620  render           | Saved: '/kaggle/temp/pictures/f_start/00381.png'
+15.875 35.0 s
+02:15:32.455  render           | Saved: '/kaggle/temp/pictures/f_start/00382.png'
+15.917 35.8 s
+02:16:09.819  render           | Saved: '/kaggle/temp/pictures/f_start/00383.png'
+15.958 37.4 s
+02:16:44.784  render           | Saved: '/kaggle/temp/pictures/f_start/00384.png'
+16.000 35.0 s
+02:17:20.340  render           | Saved: '/kaggle/temp/pictures/f_start/00385.png'
+16.042 35.6 s
+02:17:58.491  render           | Saved: '/kaggle/temp/pictures/f_start/00386.png'
+16.083 38.2 s
+02:18:33.675  render           | Saved: '/kaggle/temp/pictures/f_start/00387.png'
+16.125 35.2 s
+02:19:08.650  render           | Saved: '/kaggle/temp/pictures/f_start/00388.png'
+16.167 35.0 s
+02:19:47.628  render           | Saved: '/kaggle/temp/pictures/f_start/00389.png'
+16.208 39.0 s
+02:20:22.895  render           | Saved: '/kaggle/temp/pictures/f_start/00390.png'
+16.250 35.3 s
+02:20:57.666  render           | Saved: '/kaggle/temp/pictures/f_start/00391.png'
+16.292 34.8 s
+02:21:35.041  render           | Saved: '/kaggle/temp/pictures/f_start/00392.png'
+16.333 37.4 s
+02:22:11.534  render           | Saved: '/kaggle/temp/pictures/f_start/00393.png'
+16.375 36.5 s
+02:22:46.897  render           | Saved: '/kaggle/temp/pictures/f_start/00394.png'
+16.417 35.4 s
+02:23:23.598  render           | Saved: '/kaggle/temp/pictures/f_start/00395.png'
+16.458 36.7 s
+02:23:59.726  render           | Saved: '/kaggle/temp/pictures/f_start/00396.png'
+16.500 36.1 s
+02:24:34.580  render           | Saved: '/kaggle/temp/pictures/f_start/00397.png'
+16.542 34.9 s
+02:25:10.152  render           | Saved: '/kaggle/temp/pictures/f_start/00398.png'
+16.583 35.6 s
+02:25:47.053  render           | Saved: '/kaggle/temp/pictures/f_start/00399.png'
+16.625 36.9 s
+02:26:21.911  render           | Saved: '/kaggle/temp/pictures/f_start/00400.png'
+16.667 34.9 s
+02:26:57.387  render           | Saved: '/kaggle/temp/pictures/f_start/00401.png'
+16.708 35.5 s
+02:27:35.108  render           | Saved: '/kaggle/temp/pictures/f_start/00402.png'
+16.750 37.7 s
+02:28:10.086  render           | Saved: '/kaggle/temp/pictures/f_start/00403.png'
+16.792 35.0 s
+02:28:45.194  render           | Saved: '/kaggle/temp/pictures/f_start/00404.png'
+16.833 35.1 s
+02:29:23.346  render           | Saved: '/kaggle/temp/pictures/f_start/00405.png'
+16.875 38.1 s
+later: 13
+later: 12
+draws on OPTIX Tesla T4
+f_start_04 5545 things
+shot 04: built in 63 s
+02:30:40.362  render           | Saved: '/tmp/lamp693.png'
+02:30:40.682  render           | Saved: '/tmp/lamp693.png'
+02:30:45.497  render           | Saved: '/tmp/lamp693.png'
+lamp 25 W, face 0.24 -> 0.50, exposure +1.00
+02:31:18.409  render           | Saved: '/kaggle/temp/pictures/f_start/00406.png'
+16.917 32.9 s
+02:31:49.922  render           | Saved: '/kaggle/temp/pictures/f_start/00407.png'
+16.958 31.5 s
+02:32:21.903  render           | Saved: '/kaggle/temp/pictures/f_start/00408.png'
+17.000 32.0 s
+02:32:54.012  render           | Saved: '/kaggle/temp/pictures/f_start/00409.png'
+17.042 32.1 s
+02:33:28.463  render           | Saved: '/kaggle/temp/pictures/f_start/00410.png'
+17.083 34.5 s
+02:34:03.090  render           | Saved: '/kaggle/temp/pictures/f_start/00411.png'
+17.125 34.6 s
+02:34:34.792  render           | Saved: '/kaggle/temp/pictures/f_start/00412.png'
+17.167 31.7 s
+02:35:06.426  render           | Saved: '/kaggle/temp/pictures/f_start/00413.png'
+17.208 31.6 s
+02:35:38.707  render           | Saved: '/kaggle/temp/pictures/f_start/00414.png'
+17.250 32.3 s
+02:36:11.566  render           | Saved: '/kaggle/temp/pictures/f_start/00415.png'
+17.292 32.9 s
+02:36:45.563  render           | Saved: '/kaggle/temp/pictures/f_start/00416.png'
+17.333 34.0 s
+02:37:19.055  render           | Saved: '/kaggle/temp/pictures/f_start/00417.png'
+17.375 33.5 s
+02:37:50.876  render           | Saved: '/kaggle/temp/pictures/f_start/00418.png'
+17.417 31.8 s
+02:38:22.975  render           | Saved: '/kaggle/temp/pictures/f_start/00419.png'
+17.458 32.1 s
+02:38:55.400  render           | Saved: '/kaggle/temp/pictures/f_start/00420.png'
+17.500 32.4 s
+02:39:30.099  render           | Saved: '/kaggle/temp/pictures/f_start/00421.png'
+17.542 34.7 s
+02:40:03.833  render           | Saved: '/kaggle/temp/pictures/f_start/00422.png'
+17.583 33.7 s
+02:40:35.396  render           | Saved: '/kaggle/temp/pictures/f_start/00423.png'
+17.625 31.6 s
+02:41:07.220  render           | Saved: '/kaggle/temp/pictures/f_start/00424.png'
+17.667 31.8 s
+02:41:39.422  render           | Saved: '/kaggle/temp/pictures/f_start/00425.png'
+17.708 32.2 s
+02:42:14.596  render           | Saved: '/kaggle/temp/pictures/f_start/00426.png'
+17.750 35.2 s
+02:42:45.907  render           | Saved: '/kaggle/temp/pictures/f_start/00427.png'
+17.792 31.3 s
+02:43:17.098  render           | Saved: '/kaggle/temp/pictures/f_start/00428.png'
+17.833 31.2 s
+02:43:48.184  render           | Saved: '/kaggle/temp/pictures/f_start/00429.png'
+17.875 31.1 s
+02:44:19.392  render           | Saved: '/kaggle/temp/pictures/f_start/00430.png'
+17.917 31.2 s
+02:44:51.286  render           | Saved: '/kaggle/temp/pictures/f_start/00431.png'
+17.958 31.9 s
+02:45:22.820  render           | Saved: '/kaggle/temp/pictures/f_start/00432.png'
+18.000 31.5 s
+02:45:55.825  render           | Saved: '/kaggle/temp/pictures/f_start/00433.png'
+18.042 33.0 s
+02:46:28.794  render           | Saved: '/kaggle/temp/pictures/f_start/00434.png'
+18.083 33.0 s
+02:47:01.916  render           | Saved: '/kaggle/temp/pictures/f_start/00435.png'
+18.125 33.1 s
+02:47:35.499  render           | Saved: '/kaggle/temp/pictures/f_start/00436.png'
+18.167 33.6 s
+02:48:08.247  render           | Saved: '/kaggle/temp/pictures/f_start/00437.png'
+18.208 32.7 s
+02:48:39.859  render           | Saved: '/kaggle/temp/pictures/f_start/00438.png'
+18.250 31.6 s
+02:49:11.034  render           | Saved: '/kaggle/temp/pictures/f_start/00439.png'
+18.292 31.2 s
+02:49:41.717  render           | Saved: '/kaggle/temp/pictures/f_start/00440.png'
+18.333 30.7 s
+02:50:12.865  render           | Saved: '/kaggle/temp/pictures/f_start/00441.png'
+18.375 31.1 s
+02:50:43.996  render           | Saved: '/kaggle/temp/pictures/f_start/00442.png'
+18.417 31.1 s
+02:51:15.863  render           | Saved: '/kaggle/temp/pictures/f_start/00443.png'
+18.458 31.9 s
+02:51:47.484  render           | Saved: '/kaggle/temp/pictures/f_start/00444.png'
+18.500 31.6 s
+02:52:20.351  render           | Saved: '/kaggle/temp/pictures/f_start/00445.png'
+18.542 32.9 s
+02:52:53.207  render           | Saved: '/kaggle/temp/pictures/f_start/00446.png'
+18.583 32.9 s
+02:53:26.313  render           | Saved: '/kaggle/temp/pictures/f_start/00447.png'
+18.625 33.1 s
+02:54:00.279  render           | Saved: '/kaggle/temp/pictures/f_start/00448.png'
+18.667 34.0 s
+02:54:32.812  render           | Saved: '/kaggle/temp/pictures/f_start/00449.png'
+18.708 32.5 s
+02:55:04.081  render           | Saved: '/kaggle/temp/pictures/f_start/00450.png'
+18.750 31.3 s
+02:55:35.305  render           | Saved: '/kaggle/temp/pictures/f_start/00451.png'
+18.792 31.2 s
+02:56:06.242  render           | Saved: '/kaggle/temp/pictures/f_start/00452.png'
+18.833 30.9 s
+02:56:37.244  render           | Saved: '/kaggle/temp/pictures/f_start/00453.png'
+18.875 31.0 s
+02:57:08.578  render           | Saved: '/kaggle/temp/pictures/f_start/00454.png'
+18.917 31.3 s
+02:57:40.345  render           | Saved: '/kaggle/temp/pictures/f_start/00455.png'
+18.958 31.8 s
+02:58:12.997  render           | Saved: '/kaggle/temp/pictures/f_start/00456.png'
+19.000 32.6 s
+02:58:46.206  render           | Saved: '/kaggle/temp/pictures/f_start/00457.png'
+19.042 33.2 s
+02:59:19.057  render           | Saved: '/kaggle/temp/pictures/f_start/00458.png'
+19.083 32.9 s
+02:59:52.220  render           | Saved: '/kaggle/temp/pictures/f_start/00459.png'
+19.125 33.2 s
+03:00:25.747  render           | Saved: '/kaggle/temp/pictures/f_start/00460.png'
+19.167 33.5 s
+03:00:58.150  render           | Saved: '/kaggle/temp/pictures/f_start/00461.png'
+19.208 32.4 s
+03:01:29.643  render           | Saved: '/kaggle/temp/pictures/f_start/00462.png'
+19.250 31.5 s
+03:02:00.958  render           | Saved: '/kaggle/temp/pictures/f_start/00463.png'
+19.292 31.3 s
+03:02:32.296  render           | Saved: '/kaggle/temp/pictures/f_start/00464.png'
+19.333 31.3 s
+03:03:03.648  render           | Saved: '/kaggle/temp/pictures/f_start/00465.png'
+19.375 31.4 s
+03:03:35.050  render           | Saved: '/kaggle/temp/pictures/f_start/00466.png'
+19.417 31.4 s
+03:04:06.739  render           | Saved: '/kaggle/temp/pictures/f_start/00467.png'
+19.458 31.7 s
+03:04:38.959  render           | Saved: '/kaggle/temp/pictures/f_start/00468.png'
+19.500 32.2 s
+03:05:12.190  render           | Saved: '/kaggle/temp/pictures/f_start/00469.png'
+19.542 33.2 s
+03:05:45.613  render           | Saved: '/kaggle/temp/pictures/f_start/00470.png'
+19.583 33.4 s
+03:06:19.003  render           | Saved: '/kaggle/temp/pictures/f_start/00471.png'
+19.625 33.4 s
+03:06:52.890  render           | Saved: '/kaggle/temp/pictures/f_start/00472.png'
+19.667 33.9 s
+03:07:25.046  render           | Saved: '/kaggle/temp/pictures/f_start/00473.png'
+19.708 32.2 s
+03:07:56.638  render           | Saved: '/kaggle/temp/pictures/f_start/00474.png'
+19.750 31.6 s
+03:08:28.008  render           | Saved: '/kaggle/temp/pictures/f_start/00475.png'
+19.792 31.4 s
+03:08:59.372  render           | Saved: '/kaggle/temp/pictures/f_start/00476.png'
+19.833 31.4 s
+03:09:30.664  render           | Saved: '/kaggle/temp/pictures/f_start/00477.png'
+19.875 31.3 s
+03:10:02.391  render           | Saved: '/kaggle/temp/pictures/f_start/00478.png'
+19.917 31.7 s
+03:10:33.980  render           | Saved: '/kaggle/temp/pictures/f_start/00479.png'
+19.958 31.6 s
+03:11:06.583  render           | Saved: '/kaggle/temp/pictures/f_start/00480.png'
+20.000 32.6 s
+03:11:39.893  render           | Saved: '/kaggle/temp/pictures/f_start/00481.png'
+20.042 33.3 s
+03:12:12.965  render           | Saved: '/kaggle/temp/pictures/f_start/00482.png'
+20.083 33.1 s
+03:12:46.608  render           | Saved: '/kaggle/temp/pictures/f_start/00483.png'
+20.125 33.6 s
+03:13:20.432  render           | Saved: '/kaggle/temp/pictures/f_start/00484.png'
+20.167 33.8 s
+draws on OPTIX Tesla T4
+f_start_01 5608 things
+shot 01: built in 51 s
+03:14:24.531  render           | Saved: '/tmp/lamp693.png'
+03:14:24.858  render           | Saved: '/tmp/lamp693.png'
+03:14:29.308  render           | Saved: '/tmp/lamp693.png'
+03:14:33.730  render           | Saved: '/tmp/lamp693.png'
+lamp 30 W, face 0.25 -> 0.49, exposure +1.00
+03:15:09.994  render           | Saved: '/kaggle/temp/pictures/f_start/00159.png'
+6.625 36.3 s
+03:15:46.459  render           | Saved: '/kaggle/temp/pictures/f_start/00160.png'
+6.667 36.5 s
+03:16:22.429  render           | Saved: '/kaggle/temp/pictures/f_start/00161.png'
+6.708 36.0 s
+03:16:58.760  render           | Saved: '/kaggle/temp/pictures/f_start/00162.png'
+6.750 36.3 s
+03:17:34.359  render           | Saved: '/kaggle/temp/pictures/f_start/00163.png'
+6.792 35.6 s
+03:18:10.327  render           | Saved: '/kaggle/temp/pictures/f_start/00164.png'
+6.833 36.0 s
+03:18:45.717  render           | Saved: '/kaggle/temp/pictures/f_start/00165.png'
+6.875 35.4 s
+03:19:20.980  render           | Saved: '/kaggle/temp/pictures/f_start/00166.png'
+6.917 35.3 s
+03:19:56.246  render           | Saved: '/kaggle/temp/pictures/f_start/00167.png'
+6.958 35.3 s
+03:20:30.984  render           | Saved: '/kaggle/temp/pictures/f_start/00168.png'
+7.000 34.7 s
+03:21:05.667  render           | Saved: '/kaggle/temp/pictures/f_start/00169.png'
+7.042 34.7 s
+03:21:40.194  render           | Saved: '/kaggle/temp/pictures/f_start/00170.png'
+7.083 34.5 s
+03:22:14.980  render           | Saved: '/kaggle/temp/pictures/f_start/00171.png'
+7.125 34.8 s
+03:22:49.639  render           | Saved: '/kaggle/temp/pictures/f_start/00172.png'
+7.167 34.7 s
+03:23:24.348  render           | Saved: '/kaggle/temp/pictures/f_start/00173.png'
+7.208 34.7 s
+03:23:58.989  render           | Saved: '/kaggle/temp/pictures/f_start/00174.png'
+7.250 34.6 s
+03:24:33.803  render           | Saved: '/kaggle/temp/pictures/f_start/00175.png'
+7.292 34.8 s
+03:25:08.646  render           | Saved: '/kaggle/temp/pictures/f_start/00176.png'
+7.333 34.8 s
+03:25:43.055  render           | Saved: '/kaggle/temp/pictures/f_start/00177.png'
+7.375 34.4 s
+03:26:20.094  render           | Saved: '/kaggle/temp/pictures/f_start/00178.png'
+7.417 37.0 s
+03:26:57.504  render           | Saved: '/kaggle/temp/pictures/f_start/00179.png'
+7.458 37.4 s
+03:27:32.243  render           | Saved: '/kaggle/temp/pictures/f_start/00180.png'
+7.500 34.7 s
+03:28:07.290  render           | Saved: '/kaggle/temp/pictures/f_start/00181.png'
+7.542 35.0 s
+03:28:42.589  render           | Saved: '/kaggle/temp/pictures/f_start/00182.png'
+7.583 35.3 s
+03:29:17.707  render           | Saved: '/kaggle/temp/pictures/f_start/00183.png'
+7.625 35.1 s
+03:29:53.240  render           | Saved: '/kaggle/temp/pictures/f_start/00184.png'
+7.667 35.5 s
+03:30:28.704  render           | Saved: '/kaggle/temp/pictures/f_start/00185.png'
+7.708 35.5 s
+03:31:04.276  render           | Saved: '/kaggle/temp/pictures/f_start/00186.png'
+7.750 35.6 s
+03:31:40.118  render           | Saved: '/kaggle/temp/pictures/f_start/00187.png'
+7.792 35.8 s
+03:32:15.884  render           | Saved: '/kaggle/temp/pictures/f_start/00188.png'
+7.833 35.8 s
+03:32:52.551  render           | Saved: '/kaggle/temp/pictures/f_start/00189.png'
+7.875 36.7 s
+03:33:30.385  render           | Saved: '/kaggle/temp/pictures/f_start/00190.png'
+7.917 37.8 s
+03:34:07.145  render           | Saved: '/kaggle/temp/pictures/f_start/00191.png'
+7.958 36.8 s
+03:34:45.183  render           | Saved: '/kaggle/temp/pictures/f_start/00192.png'
+8.000 38.0 s
+03:35:20.490  render           | Saved: '/kaggle/temp/pictures/f_start/00193.png'
+8.042 35.3 s
+03:35:55.329  render           | Saved: '/kaggle/temp/pictures/f_start/00194.png'
+8.083 34.8 s
+03:36:30.187  render           | Saved: '/kaggle/temp/pictures/f_start/00195.png'
+8.125 34.9 s
+03:37:04.995  render           | Saved: '/kaggle/temp/pictures/f_start/00196.png'
+8.167 34.8 s
+03:37:39.766  render           | Saved: '/kaggle/temp/pictures/f_start/00197.png'
+8.208 34.8 s
+03:38:14.638  render           | Saved: '/kaggle/temp/pictures/f_start/00198.png'
+8.250 34.9 s
+03:38:49.519  render           | Saved: '/kaggle/temp/pictures/f_start/00199.png'
+8.292 34.9 s
+03:39:24.484  render           | Saved: '/kaggle/temp/pictures/f_start/00200.png'
+8.333 35.0 s
+03:39:59.896  render           | Saved: '/kaggle/temp/pictures/f_start/00201.png'
+8.375 35.4 s
+03:40:35.358  render           | Saved: '/kaggle/temp/pictures/f_start/00202.png'
+8.417 35.5 s
+03:41:10.851  render           | Saved: '/kaggle/temp/pictures/f_start/00203.png'
+8.458 35.5 s
+03:41:46.134  render           | Saved: '/kaggle/temp/pictures/f_start/00204.png'
+8.500 35.3 s
+03:42:21.510  render           | Saved: '/kaggle/temp/pictures/f_start/00205.png'
+8.542 35.4 s
+03:42:57.023  render           | Saved: '/kaggle/temp/pictures/f_start/00206.png'
+8.583 35.5 s
+03:43:33.362  render           | Saved: '/kaggle/temp/pictures/f_start/00207.png'
+8.625 36.3 s
+03:44:10.205  render           | Saved: '/kaggle/temp/pictures/f_start/00208.png'
+8.667 36.8 s
+03:44:47.975  render           | Saved: '/kaggle/temp/pictures/f_start/00209.png'
+8.708 37.8 s
+03:45:25.996  render           | Saved: '/kaggle/temp/pictures/f_start/00210.png'
+8.750 38.0 s
+03:46:03.539  render           | Saved: '/kaggle/temp/pictures/f_start/00211.png'
+8.792 37.5 s
+03:46:38.644  render           | Saved: '/kaggle/temp/pictures/f_start/00212.png'
+8.833 35.1 s
+03:47:13.659  render           | Saved: '/kaggle/temp/pictures/f_start/00213.png'
+8.875 35.0 s
+03:47:48.672  render           | Saved: '/kaggle/temp/pictures/f_start/00214.png'
+8.917 35.0 s
+03:48:23.686  render           | Saved: '/kaggle/temp/pictures/f_start/00215.png'
+8.958 35.0 s
+03:48:58.843  render           | Saved: '/kaggle/temp/pictures/f_start/00216.png'
+9.000 35.2 s
+03:49:33.827  render           | Saved: '/kaggle/temp/pictures/f_start/00217.png'
+9.042 35.0 s
+03:50:09.261  render           | Saved: '/kaggle/temp/pictures/f_start/00218.png'
+9.083 35.4 s
+03:50:44.983  render           | Saved: '/kaggle/temp/pictures/f_start/00219.png'
+9.125 35.7 s
+03:51:20.801  render           | Saved: '/kaggle/temp/pictures/f_start/00220.png'
+9.167 35.8 s
+03:51:56.290  render           | Saved: '/kaggle/temp/pictures/f_start/00221.png'
+9.208 35.5 s
+03:52:32.327  render           | Saved: '/kaggle/temp/pictures/f_start/00222.png'
+9.250 36.0 s
+03:53:08.247  render           | Saved: '/kaggle/temp/pictures/f_start/00223.png'
+9.292 35.9 s
+03:53:44.298  render           | Saved: '/kaggle/temp/pictures/f_start/00224.png'
+9.333 36.1 s
+03:54:20.842  render           | Saved: '/kaggle/temp/pictures/f_start/00225.png'
+9.375 36.5 s
+03:54:58.809  render           | Saved: '/kaggle/temp/pictures/f_start/00226.png'
+9.417 38.0 s
+03:55:36.290  render           | Saved: '/kaggle/temp/pictures/f_start/00227.png'
+9.458 37.5 s
+03:56:13.865  render           | Saved: '/kaggle/temp/pictures/f_start/00228.png'
+9.500 37.6 s
+03:56:49.118  render           | Saved: '/kaggle/temp/pictures/f_start/00229.png'
+9.542 35.3 s
+03:57:24.148  render           | Saved: '/kaggle/temp/pictures/f_start/00230.png'
+9.583 35.0 s
+draws on OPTIX Tesla T4
+f_start_10 5988 things
+shot 10: built in 6 s
+03:57:36.747  render           | Saved: '/tmp/lamp693.png'
+03:57:37.051  render           | Saved: '/tmp/lamp693.png'
+no lamp, face None, exposure +0.22
+03:57:59.167  render           | Saved: '/kaggle/temp/pictures/f_start/00994.png'
+41.417 22.1 s
+03:58:21.705  render           | Saved: '/kaggle/temp/pictures/f_start/00995.png'
+41.458 22.5 s
+03:58:45.405  render           | Saved: '/kaggle/temp/pictures/f_start/00996.png'
+41.500 23.7 s
+03:59:07.765  render           | Saved: '/kaggle/temp/pictures/f_start/00997.png'
+41.542 22.4 s
+03:59:29.964  render           | Saved: '/kaggle/temp/pictures/f_start/00998.png'
+41.583 22.2 s
+03:59:53.576  render           | Saved: '/kaggle/temp/pictures/f_start/00999.png'
+41.625 23.6 s
+04:00:16.086  render           | Saved: '/kaggle/temp/pictures/f_start/01000.png'
+41.667 22.5 s
+04:00:38.945  render           | Saved: '/kaggle/temp/pictures/f_start/01001.png'
+41.708 22.9 s
+04:01:02.008  render           | Saved: '/kaggle/temp/pictures/f_start/01002.png'
+41.750 23.1 s
+04:01:24.923  render           | Saved: '/kaggle/temp/pictures/f_start/01003.png'
+41.792 22.9 s
+04:01:48.066  render           | Saved: '/kaggle/temp/pictures/f_start/01004.png'
+41.833 23.1 s
+04:02:10.399  render           | Saved: '/kaggle/temp/pictures/f_start/01005.png'
+41.875 22.3 s
+04:02:33.441  render           | Saved: '/kaggle/temp/pictures/f_start/01006.png'
+41.917 23.0 s
+04:02:55.827  render           | Saved: '/kaggle/temp/pictures/f_start/01007.png'
+41.958 22.4 s
+04:03:18.165  render           | Saved: '/kaggle/temp/pictures/f_start/01008.png'
+42.000 22.3 s
+04:03:40.969  render           | Saved: '/kaggle/temp/pictures/f_start/01009.png'
+42.042 22.8 s
+04:04:03.373  render           | Saved: '/kaggle/temp/pictures/f_start/01010.png'
+42.083 22.4 s
+04:04:25.672  render           | Saved: '/kaggle/temp/pictures/f_start/01011.png'
+42.125 22.3 s
+04:04:48.534  render           | Saved: '/kaggle/temp/pictures/f_start/01012.png'
+42.167 22.9 s
+04:05:11.460  render           | Saved: '/kaggle/temp/pictures/f_start/01013.png'
+42.208 22.9 s
+04:05:35.102  render           | Saved: '/kaggle/temp/pictures/f_start/01014.png'
+42.250 23.6 s
+04:05:57.472  render           | Saved: '/kaggle/temp/pictures/f_start/01015.png'
+42.292 22.4 s
+04:06:20.186  render           | Saved: '/kaggle/temp/pictures/f_start/01016.png'
+42.333 22.7 s
+04:06:42.572  render           | Saved: '/kaggle/temp/pictures/f_start/01017.png'
+42.375 22.4 s
+04:07:06.933  render           | Saved: '/kaggle/temp/pictures/f_start/01018.png'
+42.417 24.4 s
+04:07:29.250  render           | Saved: '/kaggle/temp/pictures/f_start/01019.png'
+42.458 22.3 s
+04:07:51.548  render           | Saved: '/kaggle/temp/pictures/f_start/01020.png'
+42.500 22.3 s
+04:08:14.373  render           | Saved: '/kaggle/temp/pictures/f_start/01021.png'
+42.542 22.8 s
+04:08:36.952  render           | Saved: '/kaggle/temp/pictures/f_start/01022.png'
+42.583 22.6 s
+04:09:01.015  render           | Saved: '/kaggle/temp/pictures/f_start/01023.png'
+42.625 24.1 s
+04:09:23.487  render           | Saved: '/kaggle/temp/pictures/f_start/01024.png'
+42.667 22.5 s
+04:09:45.785  render           | Saved: '/kaggle/temp/pictures/f_start/01025.png'
+42.708 22.3 s
+04:10:08.741  render           | Saved: '/kaggle/temp/pictures/f_start/01026.png'
+42.750 23.0 s
+04:10:31.428  render           | Saved: '/kaggle/temp/pictures/f_start/01027.png'
+42.792 22.7 s
+04:10:55.484  render           | Saved: '/kaggle/temp/pictures/f_start/01028.png'
+42.833 24.1 s
+04:11:18.108  render           | Saved: '/kaggle/temp/pictures/f_start/01029.png'
+42.875 22.6 s
+04:11:40.576  render           | Saved: '/kaggle/temp/pictures/f_start/01030.png'
+42.917 22.5 s
+04:12:03.482  render           | Saved: '/kaggle/temp/pictures/f_start/01031.png'
+42.958 22.9 s
+04:12:26.514  render           | Saved: '/kaggle/temp/pictures/f_start/01032.png'
+43.000 23.0 s
+04:12:49.199  render           | Saved: '/kaggle/temp/pictures/f_start/01033.png'
+43.042 22.7 s
+04:13:11.517  render           | Saved: '/kaggle/temp/pictures/f_start/01034.png'
+43.083 22.3 s
+04:13:33.830  render           | Saved: '/kaggle/temp/pictures/f_start/01035.png'
+43.125 22.3 s
+04:13:56.913  render           | Saved: '/kaggle/temp/pictures/f_start/01036.png'
+43.167 23.1 s
+04:14:19.724  render           | Saved: '/kaggle/temp/pictures/f_start/01037.png'
+43.208 22.8 s
+04:14:42.122  render           | Saved: '/kaggle/temp/pictures/f_start/01038.png'
+43.250 22.4 s
+04:15:04.306  render           | Saved: '/kaggle/temp/pictures/f_start/01039.png'
+43.292 22.2 s
+04:15:26.635  render           | Saved: '/kaggle/temp/pictures/f_start/01040.png'
+43.333 22.3 s
+04:15:49.437  render           | Saved: '/kaggle/temp/pictures/f_start/01041.png'
+43.375 22.8 s
+04:16:12.442  render           | Saved: '/kaggle/temp/pictures/f_start/01042.png'
+43.417 23.0 s
+04:16:34.625  render           | Saved: '/kaggle/temp/pictures/f_start/01043.png'
+43.458 22.2 s
+04:16:57.061  render           | Saved: '/kaggle/temp/pictures/f_start/01044.png'
+43.500 22.4 s
+04:17:19.290  render           | Saved: '/kaggle/temp/pictures/f_start/01045.png'
+43.542 22.2 s
+04:17:42.676  render           | Saved: '/kaggle/temp/pictures/f_start/01046.png'
+43.583 23.4 s
+04:18:05.330  render           | Saved: '/kaggle/temp/pictures/f_start/01047.png'
+43.625 22.7 s
+04:18:27.508  render           | Saved: '/kaggle/temp/pictures/f_start/01048.png'
+43.667 22.2 s
+04:18:49.745  render           | Saved: '/kaggle/temp/pictures/f_start/01049.png'
+43.708 22.2 s
+04:19:12.062  render           | Saved: '/kaggle/temp/pictures/f_start/01050.png'
+43.750 22.3 s
+04:19:35.686  render           | Saved: '/kaggle/temp/pictures/f_start/01051.png'
+43.792 23.6 s
+04:19:58.188  render           | Saved: '/kaggle/temp/pictures/f_start/01052.png'
+43.833 22.5 s
+04:20:20.247  render           | Saved: '/kaggle/temp/pictures/f_start/01053.png'
+43.875 22.1 s
+04:20:42.632  render           | Saved: '/kaggle/temp/pictures/f_start/01054.png'
+43.917 22.4 s
+04:21:05.053  render           | Saved: '/kaggle/temp/pictures/f_start/01055.png'
+43.958 22.4 s
+draws on OPTIX Tesla T4
+f_start_05 5252 things
+shot 05: built in 58 s
+04:22:17.847  render           | Saved: '/tmp/lamp693.png'
+04:22:18.327  render           | Saved: '/tmp/lamp693.png'
+04:22:23.145  render           | Saved: '/tmp/lamp693.png'
+04:22:29.179  render           | Saved: '/tmp/lamp693.png'
+04:22:33.759  render           | Saved: '/tmp/lamp693.png'
+lamp 67 W, face 0.24 -> 0.48, exposure +1.00
+04:23:09.881  render           | Saved: '/kaggle/temp/pictures/f_start/00485.png'
+20.208 36.1 s
+04:23:46.663  render           | Saved: '/kaggle/temp/pictures/f_start/00486.png'
+20.250 36.8 s
+04:24:23.549  render           | Saved: '/kaggle/temp/pictures/f_start/00487.png'
+20.292 36.9 s
+04:25:00.097  render           | Saved: '/kaggle/temp/pictures/f_start/00488.png'
+20.333 36.5 s
+04:25:37.038  render           | Saved: '/kaggle/temp/pictures/f_start/00489.png'
+20.375 36.9 s
+04:26:13.746  render           | Saved: '/kaggle/temp/pictures/f_start/00490.png'
+20.417 36.7 s
+04:26:50.520  render           | Saved: '/kaggle/temp/pictures/f_start/00491.png'
+20.458 36.8 s
+04:27:27.176  render           | Saved: '/kaggle/temp/pictures/f_start/00492.png'
+20.500 36.7 s
+04:28:03.960  render           | Saved: '/kaggle/temp/pictures/f_start/00493.png'
+20.542 36.8 s
+04:28:40.872  render           | Saved: '/kaggle/temp/pictures/f_start/00494.png'
+20.583 36.9 s
+04:29:18.011  render           | Saved: '/kaggle/temp/pictures/f_start/00495.png'
+20.625 37.1 s
+04:29:54.831  render           | Saved: '/kaggle/temp/pictures/f_start/00496.png'
+20.667 36.8 s
+04:30:31.700  render           | Saved: '/kaggle/temp/pictures/f_start/00497.png'
+20.708 36.9 s
+04:31:08.449  render           | Saved: '/kaggle/temp/pictures/f_start/00498.png'
+20.750 36.7 s
+04:31:45.646  render           | Saved: '/kaggle/temp/pictures/f_start/00499.png'
+20.792 37.2 s
+04:32:22.843  render           | Saved: '/kaggle/temp/pictures/f_start/00500.png'
+20.833 37.2 s
+04:32:59.998  render           | Saved: '/kaggle/temp/pictures/f_start/00501.png'
+20.875 37.2 s
+04:33:37.346  render           | Saved: '/kaggle/temp/pictures/f_start/00502.png'
+20.917 37.4 s
+04:34:14.963  render           | Saved: '/kaggle/temp/pictures/f_start/00503.png'
+20.958 37.6 s
+04:34:52.417  render           | Saved: '/kaggle/temp/pictures/f_start/00504.png'
+21.000 37.5 s
+04:35:29.520  render           | Saved: '/kaggle/temp/pictures/f_start/00505.png'
+21.042 37.1 s
+04:36:06.478  render           | Saved: '/kaggle/temp/pictures/f_start/00506.png'
+21.083 37.0 s
+04:36:43.301  render           | Saved: '/kaggle/temp/pictures/f_start/00507.png'
+21.125 36.8 s
+04:37:20.415  render           | Saved: '/kaggle/temp/pictures/f_start/00508.png'
+21.167 37.1 s
+04:37:57.281  render           | Saved: '/kaggle/temp/pictures/f_start/00509.png'
+21.208 36.9 s
+04:38:34.529  render           | Saved: '/kaggle/temp/pictures/f_start/00510.png'
+21.250 37.2 s
+04:39:11.442  render           | Saved: '/kaggle/temp/pictures/f_start/00511.png'
+21.292 36.9 s
+04:39:48.270  render           | Saved: '/kaggle/temp/pictures/f_start/00512.png'
+21.333 36.8 s
+04:40:26.763  render           | Saved: '/kaggle/temp/pictures/f_start/00513.png'
+21.375 38.5 s
+04:41:05.232  render           | Saved: '/kaggle/temp/pictures/f_start/00514.png'
+21.417 38.5 s
+04:41:43.748  render           | Saved: '/kaggle/temp/pictures/f_start/00515.png'
+21.458 38.5 s
+04:42:22.684  render           | Saved: '/kaggle/temp/pictures/f_start/00516.png'
+21.500 38.9 s
+04:43:01.307  render           | Saved: '/kaggle/temp/pictures/f_start/00517.png'
+21.542 38.6 s
+04:43:39.407  render           | Saved: '/kaggle/temp/pictures/f_start/00518.png'
+21.583 38.1 s
+04:44:16.166  render           | Saved: '/kaggle/temp/pictures/f_start/00519.png'
+21.625 36.8 s
+04:44:54.372  render           | Saved: '/kaggle/temp/pictures/f_start/00520.png'
+21.667 38.2 s
+04:45:32.925  render           | Saved: '/kaggle/temp/pictures/f_start/00521.png'
+21.708 38.6 s
+04:46:11.680  render           | Saved: '/kaggle/temp/pictures/f_start/00522.png'
+21.750 38.8 s
+04:46:49.410  render           | Saved: '/kaggle/temp/pictures/f_start/00523.png'
+21.792 37.7 s
+04:47:26.585  render           | Saved: '/kaggle/temp/pictures/f_start/00524.png'
+21.833 37.2 s
+04:48:04.366  render           | Saved: '/kaggle/temp/pictures/f_start/00525.png'
+21.875 37.8 s
+04:48:42.790  render           | Saved: '/kaggle/temp/pictures/f_start/00526.png'
+21.917 38.4 s
+04:49:21.117  render           | Saved: '/kaggle/temp/pictures/f_start/00527.png'
+21.958 38.3 s
+04:49:59.578  render           | Saved: '/kaggle/temp/pictures/f_start/00528.png'
+22.000 38.5 s
+04:50:37.214  render           | Saved: '/kaggle/temp/pictures/f_start/00529.png'
+22.042 37.6 s
+04:51:14.386  render           | Saved: '/kaggle/temp/pictures/f_start/00530.png'
+22.083 37.2 s
+04:51:52.237  render           | Saved: '/kaggle/temp/pictures/f_start/00531.png'
+22.125 37.8 s
+04:52:30.068  render           | Saved: '/kaggle/temp/pictures/f_start/00532.png'
+22.167 37.8 s
+04:53:08.536  render           | Saved: '/kaggle/temp/pictures/f_start/00533.png'
+22.208 38.5 s
+04:53:46.124  render           | Saved: '/kaggle/temp/pictures/f_start/00534.png'
+22.250 37.6 s
+04:54:23.148  render           | Saved: '/kaggle/temp/pictures/f_start/00535.png'
+22.292 37.0 s
+04:55:01.341  render           | Saved: '/kaggle/temp/pictures/f_start/00536.png'
+22.333 38.2 s
+04:55:39.685  render           | Saved: '/kaggle/temp/pictures/f_start/00537.png'
+22.375 38.3 s
+Error in sitecustomize; set PYTHONVERBOSE for traceback:
+ModuleNotFoundError: No module named 'wrapt'
+00:01.142  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+draws on OPTIX Tesla T4
+f_bridge_06 3795 things
+shot 06: built in 167 s
+03:14.129  render           | Saved: '/tmp/lamp950.png'
+03:14.747  render           | Saved: '/tmp/lamp950.png'
+no lamp, face None, exposure +0.00
+03:47.112  render           | Saved: '/kaggle/temp/pictures/f_bridge/00514.png'
+21.417 32.4 s
+04:23.336  render           | Saved: '/kaggle/temp/pictures/f_bridge/00515.png'
+21.458 36.2 s
+04:47.644  render           | Saved: '/kaggle/temp/pictures/f_bridge/00516.png'
+21.500 24.3 s
+05:07.420  render           | Saved: '/kaggle/temp/pictures/f_bridge/00517.png'
+21.542 19.8 s
+05:27.078  render           | Saved: '/kaggle/temp/pictures/f_bridge/00518.png'
+21.583 19.7 s
+05:46.601  render           | Saved: '/kaggle/temp/pictures/f_bridge/00519.png'
+21.625 19.5 s
+06:05.876  render           | Saved: '/kaggle/temp/pictures/f_bridge/00520.png'
+21.667 19.3 s
+06:25.332  render           | Saved: '/kaggle/temp/pictures/f_bridge/00521.png'
+21.708 19.5 s
+06:44.777  render           | Saved: '/kaggle/temp/pictures/f_bridge/00522.png'
+21.750 19.4 s
+07:04.360  render           | Saved: '/kaggle/temp/pictures/f_bridge/00523.png'
+21.792 19.6 s
+07:24.618  render           | Saved: '/kaggle/temp/pictures/f_bridge/00524.png'
+21.833 20.3 s
+07:44.165  render           | Saved: '/kaggle/temp/pictures/f_bridge/00525.png'
+21.875 19.5 s
+08:04.524  render           | Saved: '/kaggle/temp/pictures/f_bridge/00526.png'
+21.917 20.4 s
+08:24.100  render           | Saved: '/kaggle/temp/pictures/f_bridge/00527.png'
+21.958 19.6 s
+08:43.743  render           | Saved: '/kaggle/temp/pictures/f_bridge/00528.png'
+22.000 19.6 s
+09:03.262  render           | Saved: '/kaggle/temp/pictures/f_bridge/00529.png'
+22.042 19.5 s
+09:22.695  render           | Saved: '/kaggle/temp/pictures/f_bridge/00530.png'
+22.083 19.4 s
+09:42.542  render           | Saved: '/kaggle/temp/pictures/f_bridge/00531.png'
+22.125 19.8 s
+10:02.629  render           | Saved: '/kaggle/temp/pictures/f_bridge/00532.png'
+22.167 20.1 s
+10:22.626  render           | Saved: '/kaggle/temp/pictures/f_bridge/00533.png'
+22.208 20.0 s
+10:43.649  render           | Saved: '/kaggle/temp/pictures/f_bridge/00534.png'
+22.250 21.0 s
+11:04.176  render           | Saved: '/kaggle/temp/pictures/f_bridge/00535.png'
+22.292 20.5 s
+11:24.888  render           | Saved: '/kaggle/temp/pictures/f_bridge/00536.png'
+22.333 20.7 s
+11:45.020  render           | Saved: '/kaggle/temp/pictures/f_bridge/00537.png'
+22.375 20.1 s
+12:05.341  render           | Saved: '/kaggle/temp/pictures/f_bridge/00538.png'
+22.417 20.3 s
+12:25.660  render           | Saved: '/kaggle/temp/pictures/f_bridge/00539.png'
+22.458 20.3 s
+12:46.375  render           | Saved: '/kaggle/temp/pictures/f_bridge/00540.png'
+22.500 20.7 s
+13:07.021  render           | Saved: '/kaggle/temp/pictures/f_bridge/00541.png'
+22.542 20.6 s
+13:27.838  render           | Saved: '/kaggle/temp/pictures/f_bridge/00542.png'
+22.583 20.8 s
+13:48.676  render           | Saved: '/kaggle/temp/pictures/f_bridge/00543.png'
+22.625 20.8 s
+14:09.647  render           | Saved: '/kaggle/temp/pictures/f_bridge/00544.png'
+22.667 21.0 s
+14:30.392  render           | Saved: '/kaggle/temp/pictures/f_bridge/00545.png'
+22.708 20.7 s
+14:51.464  render           | Saved: '/kaggle/temp/pictures/f_bridge/00546.png'
+22.750 21.1 s
+15:12.380  render           | Saved: '/kaggle/temp/pictures/f_bridge/00547.png'
+22.792 20.9 s
+15:33.338  render           | Saved: '/kaggle/temp/pictures/f_bridge/00548.png'
+22.833 21.0 s
+15:54.307  render           | Saved: '/kaggle/temp/pictures/f_bridge/00549.png'
+22.875 21.0 s
+16:14.854  render           | Saved: '/kaggle/temp/pictures/f_bridge/00550.png'
+22.917 20.5 s
+16:35.485  render           | Saved: '/kaggle/temp/pictures/f_bridge/00551.png'
+22.958 20.6 s
+16:56.194  render           | Saved: '/kaggle/temp/pictures/f_bridge/00552.png'
+23.000 20.7 s
+17:17.174  render           | Saved: '/kaggle/temp/pictures/f_bridge/00553.png'
+23.042 21.0 s
+17:38.183  render           | Saved: '/kaggle/temp/pictures/f_bridge/00554.png'
+23.083 21.0 s
+17:59.018  render           | Saved: '/kaggle/temp/pictures/f_bridge/00555.png'
+23.125 20.8 s
+18:20.288  render           | Saved: '/kaggle/temp/pictures/f_bridge/00556.png'
+23.167 21.3 s
+18:41.296  render           | Saved: '/kaggle/temp/pictures/f_bridge/00557.png'
+23.208 21.0 s
+19:02.338  render           | Saved: '/kaggle/temp/pictures/f_bridge/00558.png'
+23.250 21.0 s
+19:23.475  render           | Saved: '/kaggle/temp/pictures/f_bridge/00559.png'
+23.292 21.1 s
+19:44.704  render           | Saved: '/kaggle/temp/pictures/f_bridge/00560.png'
+23.333 21.2 s
+20:05.456  render           | Saved: '/kaggle/temp/pictures/f_bridge/00561.png'
+23.375 20.8 s
+20:26.700  render           | Saved: '/kaggle/temp/pictures/f_bridge/00562.png'
+23.417 21.2 s
+20:47.695  render           | Saved: '/kaggle/temp/pictures/f_bridge/00563.png'
+23.458 21.0 s
+21:09.209  render           | Saved: '/kaggle/temp/pictures/f_bridge/00564.png'
+23.500 21.5 s
+21:30.279  render           | Saved: '/kaggle/temp/pictures/f_bridge/00565.png'
+23.542 21.1 s
+21:51.533  render           | Saved: '/kaggle/temp/pictures/f_bridge/00566.png'
+23.583 21.3 s
+22:12.593  render           | Saved: '/kaggle/temp/pictures/f_bridge/00567.png'
+23.625 21.1 s
+22:33.944  render           | Saved: '/kaggle/temp/pictures/f_bridge/00568.png'
+23.667 21.4 s
+22:55.059  render           | Saved: '/kaggle/temp/pictures/f_bridge/00569.png'
+23.708 21.1 s
+23:15.792  render           | Saved: '/kaggle/temp/pictures/f_bridge/00570.png'
+23.750 20.7 s
+23:36.388  render           | Saved: '/kaggle/temp/pictures/f_bridge/00571.png'
+23.792 20.6 s
+23:56.855  render           | Saved: '/kaggle/temp/pictures/f_bridge/00572.png'
+23.833 20.5 s
+24:17.332  render           | Saved: '/kaggle/temp/pictures/f_bridge/00573.png'
+23.875 20.5 s
+24:37.920  render           | Saved: '/kaggle/temp/pictures/f_bridge/00574.png'
+23.917 20.6 s
+24:58.391  render           | Saved: '/kaggle/temp/pictures/f_bridge/00575.png'
+23.958 20.5 s
+25:18.986  render           | Saved: '/kaggle/temp/pictures/f_bridge/00576.png'
+24.000 20.6 s
+25:39.460  render           | Saved: '/kaggle/temp/pictures/f_bridge/00577.png'
+24.042 20.5 s
+25:59.895  render           | Saved: '/kaggle/temp/pictures/f_bridge/00578.png'
+24.083 20.4 s
+26:20.325  render           | Saved: '/kaggle/temp/pictures/f_bridge/00579.png'
+24.125 20.4 s
+26:40.618  render           | Saved: '/kaggle/temp/pictures/f_bridge/00580.png'
+24.167 20.3 s
+27:01.175  render           | Saved: '/kaggle/temp/pictures/f_bridge/00581.png'
+24.208 20.6 s
+27:21.753  render           | Saved: '/kaggle/temp/pictures/f_bridge/00582.png'
+24.250 20.6 s
+27:42.370  render           | Saved: '/kaggle/temp/pictures/f_bridge/00583.png'
+24.292 20.6 s
+28:02.933  render           | Saved: '/kaggle/temp/pictures/f_bridge/00584.png'
+24.333 20.6 s
+28:23.509  render           | Saved: '/kaggle/temp/pictures/f_bridge/00585.png'
+24.375 20.6 s
+28:44.113  render           | Saved: '/kaggle/temp/pictures/f_bridge/00586.png'
+24.417 20.6 s
+29:04.633  render           | Saved: '/kaggle/temp/pictures/f_bridge/00587.png'
+24.458 20.5 s
+29:25.278  render           | Saved: '/kaggle/temp/pictures/f_bridge/00588.png'
+24.500 20.6 s
+29:45.766  render           | Saved: '/kaggle/temp/pictures/f_bridge/00589.png'
+24.542 20.5 s
+30:06.245  render           | Saved: '/kaggle/temp/pictures/f_bridge/00590.png'
+24.583 20.5 s
+30:26.659  render           | Saved: '/kaggle/temp/pictures/f_bridge/00591.png'
+24.625 20.4 s
+30:47.158  render           | Saved: '/kaggle/temp/pictures/f_bridge/00592.png'
+24.667 20.5 s
+31:07.559  render           | Saved: '/kaggle/temp/pictures/f_bridge/00593.png'
+24.708 20.4 s
+31:28.103  render           | Saved: '/kaggle/temp/pictures/f_bridge/00594.png'
+24.750 20.5 s
+31:48.606  render           | Saved: '/kaggle/temp/pictures/f_bridge/00595.png'
+24.792 20.5 s
+32:09.251  render           | Saved: '/kaggle/temp/pictures/f_bridge/00596.png'
+24.833 20.6 s
+32:29.703  render           | Saved: '/kaggle/temp/pictures/f_bridge/00597.png'
+24.875 20.5 s
+32:50.076  render           | Saved: '/kaggle/temp/pictures/f_bridge/00598.png'
+24.917 20.4 s
+33:10.590  render           | Saved: '/kaggle/temp/pictures/f_bridge/00599.png'
+24.958 20.5 s
+33:31.219  render           | Saved: '/kaggle/temp/pictures/f_bridge/00600.png'
+25.000 20.6 s
+33:52.441  render           | Saved: '/kaggle/temp/pictures/f_bridge/00601.png'
+25.042 21.2 s
+34:13.385  render           | Saved: '/kaggle/temp/pictures/f_bridge/00602.png'
+25.083 20.9 s
+34:34.568  render           | Saved: '/kaggle/temp/pictures/f_bridge/00603.png'
+25.125 21.2 s
+34:55.379  render           | Saved: '/kaggle/temp/pictures/f_bridge/00604.png'
+25.167 20.8 s
+35:15.887  render           | Saved: '/kaggle/temp/pictures/f_bridge/00605.png'
+25.208 20.5 s
+35:37.119  render           | Saved: '/kaggle/temp/pictures/f_bridge/00606.png'
+25.250 21.2 s
+35:57.807  render           | Saved: '/kaggle/temp/pictures/f_bridge/00607.png'
+25.292 20.7 s
+36:18.278  render           | Saved: '/kaggle/temp/pictures/f_bridge/00608.png'
+25.333 20.5 s
+36:39.632  render           | Saved: '/kaggle/temp/pictures/f_bridge/00609.png'
+25.375 21.4 s
+37:00.919  render           | Saved: '/kaggle/temp/pictures/f_bridge/00610.png'
+25.417 21.3 s
+37:21.437  render           | Saved: '/kaggle/temp/pictures/f_bridge/00611.png'
+25.458 20.5 s
+37:43.079  render           | Saved: '/kaggle/temp/pictures/f_bridge/00612.png'
+25.500 21.6 s
+38:04.184  render           | Saved: '/kaggle/temp/pictures/f_bridge/00613.png'
+25.542 21.1 s
+38:24.755  render           | Saved: '/kaggle/temp/pictures/f_bridge/00614.png'
+25.583 20.6 s
+38:45.918  render           | Saved: '/kaggle/temp/pictures/f_bridge/00615.png'
+25.625 21.2 s
+39:06.763  render           | Saved: '/kaggle/temp/pictures/f_bridge/00616.png'
+25.667 20.8 s
+39:27.558  render           | Saved: '/kaggle/temp/pictures/f_bridge/00617.png'
+25.708 20.8 s
+39:48.982  render           | Saved: '/kaggle/temp/pictures/f_bridge/00618.png'
+25.750 21.4 s
+40:09.966  render           | Saved: '/kaggle/temp/pictures/f_bridge/00619.png'
+25.792 21.0 s
+later: 03
+later: 05
+later: 02
+draws on OPTIX Tesla T4
+f_bridge_08 3501 things
+shot 08: built in 100 s
+42:04.500  render           | Saved: '/tmp/lamp950.png'
+42:04.765  render           | Saved: '/tmp/lamp950.png'
+42:05.037  render           | Saved: '/tmp/lamp950.png'
+42:05.321  render           | Saved: '/tmp/lamp950.png'
+42:05.575  render           | Saved: '/tmp/lamp950.png'
+no lamp, face 0.6, exposure -0.54
+42:38.129  render           | Saved: '/kaggle/temp/pictures/f_bridge/00711.png'
+29.625 32.5 s
+43:11.341  render           | Saved: '/kaggle/temp/pictures/f_bridge/00712.png'
+29.667 33.2 s
+43:44.613  render           | Saved: '/kaggle/temp/pictures/f_bridge/00713.png'
+29.708 33.3 s
+44:17.964  render           | Saved: '/kaggle/temp/pictures/f_bridge/00714.png'
+29.750 33.3 s
+44:51.114  render           | Saved: '/kaggle/temp/pictures/f_bridge/00715.png'
+29.792 33.2 s
+45:24.215  render           | Saved: '/kaggle/temp/pictures/f_bridge/00716.png'
+29.833 33.1 s
+45:57.056  render           | Saved: '/kaggle/temp/pictures/f_bridge/00717.png'
+29.875 32.8 s
+46:29.656  render           | Saved: '/kaggle/temp/pictures/f_bridge/00718.png'
+29.917 32.6 s
+47:02.669  render           | Saved: '/kaggle/temp/pictures/f_bridge/00719.png'
+29.958 33.0 s
+47:34.890  render           | Saved: '/kaggle/temp/pictures/f_bridge/00720.png'
+30.000 32.2 s
+48:07.017  render           | Saved: '/kaggle/temp/pictures/f_bridge/00721.png'
+30.042 32.1 s
+48:38.954  render           | Saved: '/kaggle/temp/pictures/f_bridge/00722.png'
+30.083 31.9 s
+49:10.164  render           | Saved: '/kaggle/temp/pictures/f_bridge/00723.png'
+30.125 31.2 s
+49:41.149  render           | Saved: '/kaggle/temp/pictures/f_bridge/00724.png'
+30.167 31.0 s
+50:11.919  render           | Saved: '/kaggle/temp/pictures/f_bridge/00725.png'
+30.208 30.8 s
+50:42.724  render           | Saved: '/kaggle/temp/pictures/f_bridge/00726.png'
+30.250 30.8 s
+51:14.004  render           | Saved: '/kaggle/temp/pictures/f_bridge/00727.png'
+30.292 31.3 s
+51:45.437  render           | Saved: '/kaggle/temp/pictures/f_bridge/00728.png'
+30.333 31.4 s
+52:16.921  render           | Saved: '/kaggle/temp/pictures/f_bridge/00729.png'
+30.375 31.5 s
+52:48.039  render           | Saved: '/kaggle/temp/pictures/f_bridge/00730.png'
+30.417 31.1 s
+53:18.554  render           | Saved: '/kaggle/temp/pictures/f_bridge/00731.png'
+30.458 30.5 s
+53:49.156  render           | Saved: '/kaggle/temp/pictures/f_bridge/00732.png'
+30.500 30.6 s
+54:20.214  render           | Saved: '/kaggle/temp/pictures/f_bridge/00733.png'
+30.542 31.1 s
+54:50.971  render           | Saved: '/kaggle/temp/pictures/f_bridge/00734.png'
+30.583 30.8 s
+55:21.843  render           | Saved: '/kaggle/temp/pictures/f_bridge/00735.png'
+30.625 30.9 s
+55:52.480  render           | Saved: '/kaggle/temp/pictures/f_bridge/00736.png'
+30.667 30.6 s
+56:23.483  render           | Saved: '/kaggle/temp/pictures/f_bridge/00737.png'
+30.708 31.0 s
+56:54.125  render           | Saved: '/kaggle/temp/pictures/f_bridge/00738.png'
+30.750 30.6 s
+57:24.618  render           | Saved: '/kaggle/temp/pictures/f_bridge/00739.png'
+30.792 30.5 s
+57:55.126  render           | Saved: '/kaggle/temp/pictures/f_bridge/00740.png'
+30.833 30.5 s
+58:25.699  render           | Saved: '/kaggle/temp/pictures/f_bridge/00741.png'
+30.875 30.6 s
+58:56.292  render           | Saved: '/kaggle/temp/pictures/f_bridge/00742.png'
+30.917 30.6 s
+59:26.980  render           | Saved: '/kaggle/temp/pictures/f_bridge/00743.png'
+30.958 30.7 s
+59:57.554  render           | Saved: '/kaggle/temp/pictures/f_bridge/00744.png'
+31.000 30.6 s
+01:00:28.302  render           | Saved: '/kaggle/temp/pictures/f_bridge/00745.png'
+31.042 30.7 s
+01:00:59.204  render           | Saved: '/kaggle/temp/pictures/f_bridge/00746.png'
+31.083 30.9 s
+01:01:30.266  render           | Saved: '/kaggle/temp/pictures/f_bridge/00747.png'
+31.125 31.1 s
+01:02:01.665  render           | Saved: '/kaggle/temp/pictures/f_bridge/00748.png'
+31.167 31.4 s
+01:02:32.844  render           | Saved: '/kaggle/temp/pictures/f_bridge/00749.png'
+31.208 31.2 s
+01:03:04.227  render           | Saved: '/kaggle/temp/pictures/f_bridge/00750.png'
+31.250 31.4 s
+01:03:35.295  render           | Saved: '/kaggle/temp/pictures/f_bridge/00751.png'
+31.292 31.1 s
+01:04:06.623  render           | Saved: '/kaggle/temp/pictures/f_bridge/00752.png'
+31.333 31.3 s
+01:04:38.039  render           | Saved: '/kaggle/temp/pictures/f_bridge/00753.png'
+31.375 31.4 s
+01:05:09.164  render           | Saved: '/kaggle/temp/pictures/f_bridge/00754.png'
+31.417 31.1 s
+01:05:40.495  render           | Saved: '/kaggle/temp/pictures/f_bridge/00755.png'
+31.458 31.3 s
+01:06:12.111  render           | Saved: '/kaggle/temp/pictures/f_bridge/00756.png'
+31.500 31.6 s
+01:06:43.403  render           | Saved: '/kaggle/temp/pictures/f_bridge/00757.png'
+31.542 31.3 s
+01:07:14.324  render           | Saved: '/kaggle/temp/pictures/f_bridge/00758.png'
+31.583 30.9 s
+01:07:45.424  render           | Saved: '/kaggle/temp/pictures/f_bridge/00759.png'
+31.625 31.1 s
+01:08:16.848  render           | Saved: '/kaggle/temp/pictures/f_bridge/00760.png'
+31.667 31.4 s
+01:08:48.068  render           | Saved: '/kaggle/temp/pictures/f_bridge/00761.png'
+31.708 31.2 s
+01:09:19.300  render           | Saved: '/kaggle/temp/pictures/f_bridge/00762.png'
+31.750 31.2 s
+01:09:50.572  render           | Saved: '/kaggle/temp/pictures/f_bridge/00763.png'
+31.792 31.3 s
+01:10:21.871  render           | Saved: '/kaggle/temp/pictures/f_bridge/00764.png'
+31.833 31.3 s
+01:10:53.411  render           | Saved: '/kaggle/temp/pictures/f_bridge/00765.png'
+31.875 31.5 s
+01:11:24.749  render           | Saved: '/kaggle/temp/pictures/f_bridge/00766.png'
+31.917 31.3 s
+01:11:56.009  render           | Saved: '/kaggle/temp/pictures/f_bridge/00767.png'
+31.958 31.3 s
+01:12:27.377  render           | Saved: '/kaggle/temp/pictures/f_bridge/00768.png'
+32.000 31.4 s
+01:12:59.093  render           | Saved: '/kaggle/temp/pictures/f_bridge/00769.png'
+32.042 31.7 s
+01:13:30.224  render           | Saved: '/kaggle/temp/pictures/f_bridge/00770.png'
+32.083 31.1 s
+01:14:01.264  render           | Saved: '/kaggle/temp/pictures/f_bridge/00771.png'
+32.125 31.0 s
+01:14:32.646  render           | Saved: '/kaggle/temp/pictures/f_bridge/00772.png'
+32.167 31.4 s
+01:15:03.829  render           | Saved: '/kaggle/temp/pictures/f_bridge/00773.png'
+32.208 31.2 s
+01:15:35.180  render           | Saved: '/kaggle/temp/pictures/f_bridge/00774.png'
+32.250 31.4 s
+01:16:06.332  render           | Saved: '/kaggle/temp/pictures/f_bridge/00775.png'
+32.292 31.1 s
+01:16:37.396  render           | Saved: '/kaggle/temp/pictures/f_bridge/00776.png'
+32.333 31.1 s
+01:17:08.463  render           | Saved: '/kaggle/temp/pictures/f_bridge/00777.png'
+32.375 31.1 s
+01:17:39.954  render           | Saved: '/kaggle/temp/pictures/f_bridge/00778.png'
+32.417 31.5 s
+01:18:11.136  render           | Saved: '/kaggle/temp/pictures/f_bridge/00779.png'
+32.458 31.2 s
+01:18:41.994  render           | Saved: '/kaggle/temp/pictures/f_bridge/00780.png'
+32.500 30.9 s
+01:19:12.998  render           | Saved: '/kaggle/temp/pictures/f_bridge/00781.png'
+32.542 31.0 s
+01:19:44.148  render           | Saved: '/kaggle/temp/pictures/f_bridge/00782.png'
+32.583 31.1 s
+01:20:15.293  render           | Saved: '/kaggle/temp/pictures/f_bridge/00783.png'
+32.625 31.1 s
+01:20:46.334  render           | Saved: '/kaggle/temp/pictures/f_bridge/00784.png'
+32.667 31.0 s
+01:21:17.333  render           | Saved: '/kaggle/temp/pictures/f_bridge/00785.png'
+32.708 31.0 s
+01:21:48.071  render           | Saved: '/kaggle/temp/pictures/f_bridge/00786.png'
+32.750 30.7 s
+01:22:19.659  render           | Saved: '/kaggle/temp/pictures/f_bridge/00787.png'
+32.792 31.6 s
+01:22:51.011  render           | Saved: '/kaggle/temp/pictures/f_bridge/00788.png'
+32.833 31.4 s
+01:23:22.422  render           | Saved: '/kaggle/temp/pictures/f_bridge/00789.png'
+32.875 31.4 s
+01:23:54.435  render           | Saved: '/kaggle/temp/pictures/f_bridge/00790.png'
+32.917 32.0 s
+01:24:28.937  render           | Saved: '/kaggle/temp/pictures/f_bridge/00791.png'
+32.958 34.5 s
+01:25:03.359  render           | Saved: '/kaggle/temp/pictures/f_bridge/00792.png'
+33.000 34.4 s
+01:25:37.476  render           | Saved: '/kaggle/temp/pictures/f_bridge/00793.png'
+33.042 34.1 s
+01:26:10.484  render           | Saved: '/kaggle/temp/pictures/f_bridge/00794.png'
+33.083 33.0 s
+01:26:42.677  render           | Saved: '/kaggle/temp/pictures/f_bridge/00795.png'
+33.125 32.2 s
+01:27:14.945  render           | Saved: '/kaggle/temp/pictures/f_bridge/00796.png'
+33.167 32.3 s
+later: 00
+later: 01
+Error in sitecustomize; set PYTHONVERBOSE for traceback:
+ModuleNotFoundError: No module named 'wrapt'
+00:01.044  cycles           | WARNING HIPEW initialization failed: Error opening HIP dynamic library
+draws on OPTIX Tesla T4
+f_call_00 523 things
+shot 00: built in 125 s
+02:21.957  render           | Saved: '/tmp/lamp1173.png'
+02:22.147  render           | Saved: '/tmp/lamp1173.png'
+02:24.593  render           | Saved: '/tmp/lamp1173.png'
+02:27.032  render           | Saved: '/tmp/lamp1173.png'
+02:29.459  render           | Saved: '/tmp/lamp1173.png'
+lamp 68 W, face 0.22 -> 0.49, exposure +0.00
+02:49.978  render           | Saved: '/kaggle/temp/pictures/f_call/00000.png'
+0.000 20.5 s
+03:11.409  render           | Saved: '/kaggle/temp/pictures/f_call/00001.png'
+0.042 21.4 s
+03:33.147  render           | Saved: '/kaggle/temp/pictures/f_call/00002.png'
+0.083 21.7 s
+03:53.195  render           | Saved: '/kaggle/temp/pictures/f_call/00003.png'
+0.125 20.0 s
+04:15.006  render           | Saved: '/kaggle/temp/pictures/f_call/00004.png'
+0.167 21.8 s
+04:35.826  render           | Saved: '/kaggle/temp/pictures/f_call/00005.png'
+0.208 20.8 s
+04:58.813  render           | Saved: '/kaggle/temp/pictures/f_call/00006.png'
+0.250 23.0 s
+05:19.855  render           | Saved: '/kaggle/temp/pictures/f_call/00007.png'
+0.292 21.0 s
+05:41.318  render           | Saved: '/kaggle/temp/pictures/f_call/00008.png'
+0.333 21.5 s
+06:02.956  render           | Saved: '/kaggle/temp/pictures/f_call/00009.png'
+0.375 21.6 s
+06:23.220  render           | Saved: '/kaggle/temp/pictures/f_call/00010.png'
+0.417 20.3 s
+06:45.206  render           | Saved: '/kaggle/temp/pictures/f_call/00011.png'
+0.458 22.0 s
+07:05.469  render           | Saved: '/kaggle/temp/pictures/f_call/00012.png'
+0.500 20.3 s
+07:28.027  render           | Saved: '/kaggle/temp/pictures/f_call/00013.png'
+0.542 22.6 s
+07:49.156  render           | Saved: '/kaggle/temp/pictures/f_call/00014.png'
+0.583 21.1 s
+08:10.791  render           | Saved: '/kaggle/temp/pictures/f_call/00015.png'
+0.625 21.6 s
+08:32.664  render           | Saved: '/kaggle/temp/pictures/f_call/00016.png'
+0.667 21.9 s
+08:53.169  render           | Saved: '/kaggle/temp/pictures/f_call/00017.png'
+0.708 20.5 s
+09:15.147  render           | Saved: '/kaggle/temp/pictures/f_call/00018.png'
+0.750 22.0 s
+09:35.588  render           | Saved: '/kaggle/temp/pictures/f_call/00019.png'
+0.792 20.4 s
+09:57.778  render           | Saved: '/kaggle/temp/pictures/f_call/00020.png'
+0.833 22.2 s
+10:18.675  render           | Saved: '/kaggle/temp/pictures/f_call/00021.png'
+0.875 20.9 s
+10:40.027  render           | Saved: '/kaggle/temp/pictures/f_call/00022.png'
+0.917 21.3 s
+11:01.555  render           | Saved: '/kaggle/temp/pictures/f_call/00023.png'
+0.958 21.5 s
+11:21.932  render           | Saved: '/kaggle/temp/pictures/f_call/00024.png'
+1.000 20.4 s
+11:43.796  render           | Saved: '/kaggle/temp/pictures/f_call/00025.png'
+1.042 21.9 s
+12:04.487  render           | Saved: '/kaggle/temp/pictures/f_call/00026.png'
+1.083 20.7 s
+12:27.281  render           | Saved: '/kaggle/temp/pictures/f_call/00027.png'
+1.125 22.8 s
+12:49.894  render           | Saved: '/kaggle/temp/pictures/f_call/00028.png'
+1.167 22.6 s
+13:10.496  render           | Saved: '/kaggle/temp/pictures/f_call/00029.png'
+1.208 20.6 s
+13:32.004  render           | Saved: '/kaggle/temp/pictures/f_call/00030.png'
+1.250 21.5 s
+13:52.464  render           | Saved: '/kaggle/temp/pictures/f_call/00031.png'
+1.292 20.5 s
+14:15.905  render           | Saved: '/kaggle/temp/pictures/f_call/00032.png'
+1.333 23.4 s
+14:37.340  render           | Saved: '/kaggle/temp/pictures/f_call/00033.png'
+1.375 21.4 s
+14:59.107  render           | Saved: '/kaggle/temp/pictures/f_call/00034.png'
+1.417 21.8 s
+15:21.156  render           | Saved: '/kaggle/temp/pictures/f_call/00035.png'
+1.458 22.0 s
+15:41.574  render           | Saved: '/kaggle/temp/pictures/f_call/00036.png'
+1.500 20.4 s
+16:03.168  render           | Saved: '/kaggle/temp/pictures/f_call/00037.png'
+1.542 21.6 s
+16:24.115  render           | Saved: '/kaggle/temp/pictures/f_call/00038.png'
+1.583 20.9 s
+16:46.385  render           | Saved: '/kaggle/temp/pictures/f_call/00039.png'
+1.625 22.3 s
+17:08.596  render           | Saved: '/kaggle/temp/pictures/f_call/00040.png'
+1.667 22.2 s
+17:29.544  render           | Saved: '/kaggle/temp/pictures/f_call/00041.png'
+1.708 20.9 s
+17:52.281  render           | Saved: '/kaggle/temp/pictures/f_call/00042.png'
+1.750 22.7 s
+18:12.788  render           | Saved: '/kaggle/temp/pictures/f_call/00043.png'
+1.792 20.5 s
+18:35.952  render           | Saved: '/kaggle/temp/pictures/f_call/00044.png'
+1.833 23.2 s
+18:58.454  render           | Saved: '/kaggle/temp/pictures/f_call/00045.png'
+1.875 22.5 s
+19:19.510  render           | Saved: '/kaggle/temp/pictures/f_call/00046.png'
+1.917 21.0 s
+19:41.337  render           | Saved: '/kaggle/temp/pictures/f_call/00047.png'
+1.958 21.8 s
+20:02.262  render           | Saved: '/kaggle/temp/pictures/f_call/00048.png'
+2.000 20.9 s
+20:25.413  render           | Saved: '/kaggle/temp/pictures/f_call/00049.png'
+2.042 23.2 s
+20:48.275  render           | Saved: '/kaggle/temp/pictures/f_call/00050.png'
+2.083 22.9 s
+21:09.444  render           | Saved: '/kaggle/temp/pictures/f_call/00051.png'
+2.125 21.2 s
+21:31.398  render           | Saved: '/kaggle/temp/pictures/f_call/00052.png'
+2.167 22.0 s
+21:52.091  render           | Saved: '/kaggle/temp/pictures/f_call/00053.png'
+2.208 20.7 s
+22:15.419  render           | Saved: '/kaggle/temp/pictures/f_call/00054.png'
+2.250 23.3 s
+22:38.139  render           | Saved: '/kaggle/temp/pictures/f_call/00055.png'
+2.292 22.7 s
+22:59.585  render           | Saved: '/kaggle/temp/pictures/f_call/00056.png'
+2.333 21.4 s
+23:21.924  render           | Saved: '/kaggle/temp/pictures/f_call/00057.png'
+2.375 22.3 s
+23:43.282  render           | Saved: '/kaggle/temp/pictures/f_call/00058.png'
+2.417 21.4 s
+24:06.412  render           | Saved: '/kaggle/temp/pictures/f_call/00059.png'
+2.458 23.1 s
+24:29.026  render           | Saved: '/kaggle/temp/pictures/f_call/00060.png'
+2.500 22.6 s
+24:50.126  render           | Saved: '/kaggle/temp/pictures/f_call/00061.png'
+2.542 21.1 s
+25:12.328  render           | Saved: '/kaggle/temp/pictures/f_call/00062.png'
+2.583 22.2 s
+25:33.267  render           | Saved: '/kaggle/temp/pictures/f_call/00063.png'
+2.625 20.9 s
+25:56.106  render           | Saved: '/kaggle/temp/pictures/f_call/00064.png'
+2.667 22.8 s
+26:18.888  render           | Saved: '/kaggle/temp/pictures/f_call/00065.png'
+2.708 22.8 s
+26:40.054  render           | Saved: '/kaggle/temp/pictures/f_call/00066.png'
+2.750 21.2 s
+27:01.736  render           | Saved: '/kaggle/temp/pictures/f_call/00067.png'
+2.792 21.7 s
+27:22.708  render           | Saved: '/kaggle/temp/pictures/f_call/00068.png'
+2.833 21.0 s
+27:45.982  render           | Saved: '/kaggle/temp/pictures/f_call/00069.png'
+2.875 23.3 s
+28:08.632  render           | Saved: '/kaggle/temp/pictures/f_call/00070.png'
+2.917 22.7 s
+28:29.828  render           | Saved: '/kaggle/temp/pictures/f_call/00071.png'
+2.958 21.2 s
+28:51.929  render           | Saved: '/kaggle/temp/pictures/f_call/00072.png'
+3.000 22.1 s
+29:13.143  render           | Saved: '/kaggle/temp/pictures/f_call/00073.png'
+3.042 21.2 s
+29:36.332  render           | Saved: '/kaggle/temp/pictures/f_call/00074.png'
+3.083 23.2 s
+29:58.745  render           | Saved: '/kaggle/temp/pictures/f_call/00075.png'
+3.125 22.4 s
+30:20.020  render           | Saved: '/kaggle/temp/pictures/f_call/00076.png'
+3.167 21.3 s
+30:42.552  render           | Saved: '/kaggle/temp/pictures/f_call/00077.png'
+3.208 22.5 s
+31:03.816  render           | Saved: '/kaggle/temp/pictures/f_call/00078.png'
+3.250 21.3 s
+31:26.934  render           | Saved: '/kaggle/temp/pictures/f_call/00079.png'
+3.292 23.1 s
+31:49.107  render           | Saved: '/kaggle/temp/pictures/f_call/00080.png'
+3.333 22.2 s
+32:10.067  render           | Saved: '/kaggle/temp/pictures/f_call/00081.png'
+3.375 21.0 s
+32:32.665  render           | Saved: '/kaggle/temp/pictures/f_call/00082.png'
+3.417 22.6 s
+32:53.908  render           | Saved: '/kaggle/temp/pictures/f_call/00083.png'
+3.458 21.2 s
+33:16.937  render           | Saved: '/kaggle/temp/pictures/f_call/00084.png'
+3.500 23.0 s
+33:39.456  render           | Saved: '/kaggle/temp/pictures/f_call/00085.png'
+3.542 22.5 s
+34:00.815  render           | Saved: '/kaggle/temp/pictures/f_call/00086.png'
+3.583 21.4 s
+34:23.744  render           | Saved: '/kaggle/temp/pictures/f_call/00087.png'
+3.625 22.9 s
+34:44.825  render           | Saved: '/kaggle/temp/pictures/f_call/00088.png'
+3.667 21.1 s
+35:07.425  render           | Saved: '/kaggle/temp/pictures/f_call/00089.png'
+3.708 22.6 s
+35:29.409  render           | Saved: '/kaggle/temp/pictures/f_call/00090.png'
+3.750 22.0 s
+35:50.754  render           | Saved: '/kaggle/temp/pictures/f_call/00091.png'
+3.792 21.3 s
+36:13.353  render           | Saved: '/kaggle/temp/pictures/f_call/00092.png'
+3.833 22.6 s
+36:35.275  render           | Saved: '/kaggle/temp/pictures/f_call/00093.png'
+3.875 21.9 s
+36:58.596  render           | Saved: '/kaggle/temp/pictures/f_call/00094.png'
+3.917 23.3 s
+37:21.364  render           | Saved: '/kaggle/temp/pictures/f_call/00095.png'
+3.958 22.8 s
+draws on OPTIX Tesla T4
+f_call_04 851 things
+shot 04: built in 57 s
+38:32.361  render           | Saved: '/tmp/lamp1173.png'
+38:32.668  render           | Saved: '/tmp/lamp1173.png'
+38:37.572  render           | Saved: '/tmp/lamp1173.png'
+38:45.132  render           | Saved: '/tmp/lamp1173.png'
+38:50.952  render           | Saved: '/tmp/lamp1173.png'
+lamp 47 W, face 0.21 -> 0.48, exposure +0.00
+out of time at 11.0
+Error in sitecustomize; set PYTHONVERBOSE for traceback:
+ModuleNotFoundError: No module named 'wrapt'
+later: 01
+later: 00
+later: 07
+later: 04
+later: 02
+later: 05
+later: 06
+later: 03

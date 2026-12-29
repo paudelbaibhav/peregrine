@@ -1,0 +1,64 @@
+[{"stream_name":"stderr","time":8.956321149,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":8.956379378,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":8.956384124,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":8.956386697,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":9.56617671,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":9.56622137,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":9.56622659,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":9.566230539,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":10.760205347,"data":"[0 s] fetch\n"}
+,{"stream_name":"stdout","time":78.273210995,"data":"[68 s] install\n"}
+,{"stream_name":"stderr","time":82.408425172,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stderr","time":82.611009854,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stderr","time":82.611114158,"data":"\n"}
+,{"stream_name":"stderr","time":82.611140935,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stdout","time":105.316778196,"data":"[95 s] pictures\n"}
+,{"stream_name":"stdout","time":39879.057258369,"data":"[39868 s] films\n"}
+,{"stream_name":"stdout","time":39879.058337292,"data":"[39868 s] done\n"}
+,{"stream_name":"stdout","time":39879.05927712,"data":"{\n"}
+,{"stream_name":"stdout","time":39879.059296799,"data":"  \"ok\": true,\n"}
+,{"stream_name":"stdout","time":39879.05930236,"data":"  \"id\": \"films-two\",\n"}
+,{"stream_name":"stdout","time":39879.059306873,"data":"  \"sha\": \"31e28ef46621952189768e2c7268eb48b6d842d7\",\n"}
+,{"stream_name":"stdout","time":39879.059311718,"data":"  \"stage\": \"done\",\n"}
+,{"stream_name":"stdout","time":39879.059316715,"data":"  \"at\": {\n"}
+,{"stream_name":"stdout","time":39879.059322148,"data":"    \"fetch\": 0.0,\n"}
+,{"stream_name":"stdout","time":39879.059327096,"data":"    \"install\": 67.5,\n"}
+,{"stream_name":"stdout","time":39879.059331727,"data":"    \"pictures\": 94.6,\n"}
+,{"stream_name":"stdout","time":39879.05933638,"data":"    \"films\": 39868.3,\n"}
+,{"stream_name":"stdout","time":39879.059341395,"data":"    \"done\": 39868.3\n"}
+,{"stream_name":"stdout","time":39879.059345667,"data":"  },\n"}
+,{"stream_name":"stdout","time":39879.059349951,"data":"  \"gpu\": [\n"}
+,{"stream_name":"stdout","time":39879.059354245,"data":"    \"Tesla T4, 580.178.04\",\n"}
+,{"stream_name":"stdout","time":39879.059358542,"data":"    \"Tesla T4, 580.178.04\"\n"}
+,{"stream_name":"stdout","time":39879.059362763,"data":"  ],\n"}
+,{"stream_name":"stdout","time":39879.059366856,"data":"  \"seconds\": 39868.3,\n"}
+,{"stream_name":"stdout","time":39879.059370956,"data":"  \"parts\": {\n"}
+,{"stream_name":"stdout","time":39879.059375279,"data":"    \"f_end_00000\": 52,\n"}
+,{"stream_name":"stdout","time":39879.059391275,"data":"    \"f_end_00130\": 240,\n"}
+,{"stream_name":"stdout","time":39879.05939532,"data":"    \"f_end_00370\": 240,\n"}
+,{"stream_name":"stdout","time":39879.059398642,"data":"    \"f_end_00610\": 240,\n"}
+,{"stream_name":"stdout","time":39879.059402361,"data":"    \"f_end_00850\": 29,\n"}
+,{"stream_name":"stdout","time":39879.059405669,"data":"    \"f_start_00159\": 240,\n"}
+,{"stream_name":"stdout","time":39879.059409024,"data":"    \"f_start_00399\": 240,\n"}
+,{"stream_name":"stdout","time":39879.059412363,"data":"    \"f_start_00639\": 240,\n"}
+,{"stream_name":"stdout","time":39879.059415853,"data":"    \"f_start_00879\": 240,\n"}
+,{"stream_name":"stdout","time":39879.059419338,"data":"    \"f_start_01119\": 24,\n"}
+,{"stream_name":"stdout","time":39879.059422568,"data":"    \"f_bridge_00346\": 67,\n"}
+,{"stream_name":"stdout","time":39879.059426425,"data":"    \"f_bridge_00514\": 240,\n"}
+,{"stream_name":"stdout","time":39879.059429667,"data":"    \"f_bridge_00754\": 172,\n"}
+,{"stream_name":"stdout","time":39879.059434111,"data":"    \"f_call_00000\": 96\n"}
+,{"stream_name":"stdout","time":39879.059437508,"data":"  },\n"}
+,{"stream_name":"stdout","time":39879.059440762,"data":"  \"most memory\": 25.7,\n"}
+,{"stream_name":"stdout","time":39879.059444071,"data":"  \"drawn\": 2360,\n"}
+,{"stream_name":"stdout","time":39879.059447728,"data":"  \"seconds_a_picture\": 32.19,\n"}
+,{"stream_name":"stdout","time":39879.059451284,"data":"  \"failed\": []\n"}
+,{"stream_name":"stdout","time":39879.05945463,"data":"}\n"}
+,{"stream_name":"stderr","time":39883.282100759,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":39883.282130041,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":39883.629317126,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":39883.629354317,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":39885.316818132,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":39885.394669056,"data":"[NbConvertApp] Writing 11059 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":39887.935528705,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":39888.810926475,"data":"[NbConvertApp] Writing 324197 bytes to __results__.html\n"}
+]
