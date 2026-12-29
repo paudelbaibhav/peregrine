@@ -9,3 +9,6 @@ Checks of the new road against photos of the real one. The photos are only looke
 - `elev.py out s0 s1 v`: the row of houses from the front, photo above game, in true lap metres (v: how far the fronts stand from the lap line, less than 0 for the other side). Use this, not the kerb rulers, for anything behind the kerb
 - `az.py out s...`: photos with the angle to the road along the top; two of them give a tower's place
 - `sat.py`: strength of wall colors, photo and game
+- `plots.py job pre`, `plots_seen.py`: the fair sample for the score, 131 plots at even steps, photo above game, and what was seen in each
+- `marks.py job out`: every crossing and opening from above, photo beside game; `gap.mjs`, `gg.py`: the game's openings out of its own data against the measured ones
+- `sat4.py job`: strength and brightness of wall colors over whole rows
