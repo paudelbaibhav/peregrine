@@ -20,7 +20,7 @@ def big(p, least=2.): return unary_union([Polygon(q.exterior, [r for r in q.inte
 def closing(p, r): return p.buffer(r, quad_segs=6).buffer(-r, quad_segs=6)
 def hole(V, s, half):
     """the middle strip left open round s"""
-    i, k = [int(np.clip((s + q) / (V['s'][1] - V['s'][0]), 0, len(V['s']) - 1)) for q in (-half, half)]; return Polygon(np.vstack([V['c'][[i, k]] - V['r'][[i, k]] * V['g'][i], (V['c'][[i, k]] + V['r'][[i, k]] * V['g'][i])[::-1]])), i, k
+    i, k = [int(np.clip((s + q) / (V['s'][1] - V['s'][0]), 0, len(V['s']) - 1)) for q in (-half, half)]; m = np.arange(i, k + 1); G_ = V['g'][m][:, None]; return Polygon(np.vstack([V['c'][m] - V['r'][m] * G_, (V['c'][m] + V['r'][m] * G_)[::-1]])), i, k
 
 if __name__ == '__main__':
     tb = kept('tables'); S, g = read('seg'); cl, sc, acc, st, sf, fl = (S[k].to_pylist() for k in ('class', 'subclass', 'access_restrictions', 'subtype', 'road_surface', 'road_flags')); nm = name_of(S); frame_ = box(X0, Y0, X1, Y1)
@@ -97,18 +97,13 @@ if __name__ == '__main__':
             x = shapely.intersection(q, C); s = [C.project(Point(c)) + s0 for c in shapely.get_coordinates(x)] if not x.is_empty else [C.project(Point(q.coords[i])) + s0 for i in (0, -1) if Point(q.coords[i]).distance(C) < V['g'].max() + V['w'].max() / 2 + 1.5]
             for u in s:
                 if all(m != n or abs(u - v) > 40 for m, v in done) and s0 + 30 < u < V['s'][cut[n][1]] - 30: done.append((n, u))
-    # a long strip without a way through is opened about every 700 m, at a mouth
-    for n in ('highway', 'main'):
-        V = tb[n]; C = LineString(V['c']); at = sorted(C.project(Point(m[0].coords[0])) for m in mouths if m[1] > 3.4 and m[0].distance(C) < 25); have = sorted(v for m, v in done if m == n) + [V['s'][-1]]; last = 0.
-        for h_ in list(have):
-            while h_ - last > 900:
-                c_ = [u for u in at if last + 350 < u < min(h_ - 200, last + 850)]
-                if not c_: break
-                last = c_[-1]; done.append((n, last))
-            last = h_
-    holes = [hole(tb[n], u, 7.5) for n, u in done]; print(len(done), 'ways through the middle strips', sorted((n, round(u)) for n, u in done))
+    # ... as the photos show it (street/road.json): on the stretches they cover only those that were seen there, each as long as it is
+    import facts; halves = {}
+    known = [facts.span(tb, a, b) for a, b in ((15900, 18800), (21190, 28310), (28350, 29400), (30944, 31760))]; done = [(n, u) for n, u in done if not any(n == m and tb[n]['s'][i] - 1 < u < tb[n]['s'][j] + 1 for m, i, j in known)]; halves = {(n, u): 7.5 for n, u in done}
+    for a, b in facts.J['gaps']: n, i, j = facts.span(tb, a, b); u = float(tb[n]['s'][i] + tb[n]['s'][j]) / 2; done.append((n, u)); halves[n, u] = (b - a) / 2
+    holes = [hole(tb[n], u, halves[n, u]) for n, u in done]; print(len(done), 'ways through the middle strips', sorted((n, round(u), round(halves[n, u])) for n, u in done))
     stubs = [L.buffer(w / 2, cap_style='flat') for L, w, _ in mouths]; cuts = unary_union([Point(L.coords[-1]).buffer(w / 2 + .6) for L, w, _ in mouths])
     A2 = unary_union([A, *[h[0] for h in holes], *stubs]); zone = unary_union([Point(L.coords[1]).buffer(w / 2 + 9) for L, w, _ in mouths]); filled = closing(A2, 3.6).difference(A2).intersection(zone); strip = unary_union([ribbon(tb[n], *cut[n], -tb[n]['g'], tb[n]['g']) for n in ('highway', 'main')]).buffer(.05); A3 = big(unary_union([A2, filled.difference(strip), closing(ringplate, 2.2)]).buffer(.02).buffer(-.02), 4.)
     # the ends of the middle strips are round
     A3 = unary_union([Polygon(q.exterior, [r.exterior for h in q.interiors for r in shapely.get_parts(Polygon(h).buffer(-.55).buffer(.55, quad_segs=5)) if r.area > 5]) for q in shapely.get_parts(A3)])
-    keep('outline0', dict(A=A3, ribbons=parts, mouths=mouths, roads=roads, cut=cut, done=done, ringplate=ringplate, chowk=chowk, joins=joins)); print('paving', round(A3.area), 'm2', A3.geom_type, len(shapely.get_parts(A3)), 'holes', sum(len(q.interiors) for q in shapely.get_parts(A3)))
+    keep('outline0', dict(A=A3, ribbons=parts, mouths=mouths, roads=roads, cut=cut, done=[(n, u, halves[n, u]) for n, u in done], ringplate=ringplate, chowk=chowk, joins=joins)); print('paving', round(A3.area), 'm2', A3.geom_type, len(shapely.get_parts(A3)), 'holes', sum(len(q.interiors) for q in shapely.get_parts(A3)))

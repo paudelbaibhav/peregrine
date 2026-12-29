@@ -33,6 +33,7 @@ if __name__ == '__main__':
     ET = shapely.STRtree(ends)
     # which big road a spot belongs to, and how built up it is there
     C = np.vstack([V['c'][O['cut'][n][0]:O['cut'][n][1] + 1:2] for n, V in tb.items()]); NM = np.concatenate([np.full(len(V['c'][O['cut'][n][0]:O['cut'][n][1] + 1:2]), k) for k, (n, V) in enumerate(tb.items())]); BU = np.concatenate([V['built'].max(0)[O['cut'][n][0]:O['cut'][n][1] + 1:2] for n, V in tb.items()]); from scipy.spatial import cKDTree; KD = cKDTree(C); names = list(tb)
+    import facts; _, _, LEFT, _ = facts.lay(tb); FL = np.concatenate([LEFT[n][O['cut'][n][0]:O['cut'][n][1] + 1:2] for n in tb]); RT = np.vstack([V['r'][O['cut'][n][0]:O['cut'][n][1] + 1:2] for n, V in tb.items()])
     runs, beds = [], []
     for q in shapely.get_parts(A):
         for kind, ring in [(1, q.exterior)] + [(0, r) for r in q.interiors]:
@@ -56,6 +57,7 @@ if __name__ == '__main__':
                 if len(e) < 2 or np.hypot(*np.diff(e, axis=0).T).sum() < .8: return
                 t = np.gradient(e, axis=0) if not ring_ else (np.roll(e, -1, 0) - np.roll(e, 1, 0)); t /= np.maximum(1e-9, np.hypot(*t.T))[:, None]; out = np.column_stack([t[:, 1], -t[:, 0]]); d, j = KD.query(e); nm, bu = NM[j], BU[j]; near = np.hypot(*(e - ROUND).T) < 95
                 kd = np.full(len(e), OPEN); town = np.isin(nm, [names.index('main')]) | (np.isin(nm, [names.index('highway')]) & (bu > .22)) | near; kd[town] = TOWN; kd[(nm == names.index('highway')) & ~town] = WIDE
+                bare = (FL[j] & 28 > 0) & (((e - C[j]) * RT[j]).sum(1) > 0) & (d < 30); kd[bare] = OPEN      # (no kerb there: dirt, gravel or grass up to the blacktop)
                 room = np.full(len(e), 9.); rays = shapely.linestrings(np.stack([e + out * .1, e + out * 9], 1)); i, k = T3.query(rays, predicate='intersects'); np.minimum.at(room, i, shapely.distance(shapely.points(e[i]), HR[k]))
                 from scipy.ndimage import minimum_filter1d, uniform_filter1d
                 w = np.clip(room - .12, .9, np.where(kd == TOWN, 2.6, np.where(kd == WIDE, 2.2, 1.6))); w = uniform_filter1d(minimum_filter1d(w, 3), 3); runs.append(dict(p=e, out=out, w=w, kind=np.zeros(len(e), int) if island else kd, ring=ring_, island=island))

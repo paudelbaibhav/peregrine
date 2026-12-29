@@ -6,6 +6,7 @@ import { keepLeaves } from '../leafcut.js';
 import { PLOTS, RINGS } from './paint.js';
 import { C } from '../sky.js';
 import { CROPS } from '../climate/season.js';
+import { SEASON, v3 } from './season.js';
 
 function clump(cards) { const pos = [], uv = [], nrm = [], idx = []; for (let c = 0; c < cards; c++) { const a = c * Math.PI / cards, dx = Math.cos(a) * 0.5, dz = Math.sin(a) * 0.5, b = pos.length / 3; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push((u * 2 - 1) * dx, v, (u * 2 - 1) * dz); uv.push(u, v); nrm.push(0, 1, 0); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); } return { pos, uv, nrm, idx }; }
 const VERT = (rice) => `
@@ -22,7 +23,7 @@ const VERT = (rice) => `
   vMapUv = vec2( uv.x, uv.y );` : `
   float grassy = 1.0 - max( field, built * smoothstep( 0.22, 0.50, 0.55 * n1 + 0.45 * n3 + 0.25 * built ) ), dry = smoothstep( 5.0, 0.5, street ) * ( 1.0 - smoothstep( 0.0, 0.5, crop ) ), pick = pvH( cellW + 3.1 ), wild = smoothstep( 0.42, 0.7, pvNo( g / 6.3 + 21.0 ) ); grassy *= 1.0 - 0.75 * B.a; grassy *= mix( 1.0, 0.8, B.g );
   grassy *= smoothstep( 0.18, 0.62, 0.5 * pvNo( g / 2.1 + 8.0 ) + 0.3 * n1 + 0.35 * grassy ); on *= step( pick, grassy ); float tile = q < 0.36 ? 0.0 : q < 0.66 ? 5.0 : q < 0.80 ? 1.0 : q < 0.93 ? 7.0 : 6.0, bank_ = step( 0.45, crop ) * ( 1.0 - step( 0.55, bank ) ); size = pfGrid.y * mix( 0.36, 0.66, wild ) * ( 0.7 + 0.6 * pvH( cellW + 9.9 ) ) * mix( 1.0, 0.6, dry ) * mix( 1.0, 0.75, bank_ ); high = size * mix( 0.8, 1.15, wild ); if ( tile > 5.5 && tile < 6.5 ) high *= 1.35;
-  tint = mix( vec3( 0.72, 0.95, 0.50 ), vec3( 1.05, 0.98, 0.66 ), clamp( 0.35 * dry + 0.6 * n3 * q${C(' + ( pgLand.x - 0.18 ) * 1.1 * ( 0.6 + 0.8 * q )')}, 0.0, 1.0 ) ) * ( 0.80 + 0.36 * pvH( cellW + 6.6 ) );${C(' tint = mix( tint, tint * vec3( 1.25, 1.05, 0.80 ), clamp( pgLand.x - 0.3, 0.0, 1.0 ) ); high *= 1.0 + 0.45 * clamp( ( 0.18 - pgLand.x ) * 5.0, 0.0, 1.0 ) - 0.35 * clamp( pgLand.x - 0.45, 0.0, 1.0 ); on *= step( 0.42 * clamp( pgLand.x - 0.4, 0.0, 1.0 ), pvH( cellW + 5.1 ) );')}
+  tint = mix( ${v3(SEASON.blade[0])}, ${v3(SEASON.blade[1])}, clamp( 0.35 * dry + 0.6 * n3 * q${C(' + ( pgLand.x - 0.18 ) * 1.1 * ( 0.6 + 0.8 * q )')}, 0.0, 1.0 ) ) * ( 0.80 + 0.36 * pvH( cellW + 6.6 ) );${C(' tint = mix( tint, tint * vec3( 1.25, 1.05, 0.80 ), clamp( pgLand.x - 0.3, 0.0, 1.0 ) ); high *= 1.0 + 0.45 * clamp( ( 0.18 - pgLand.x ) * 5.0, 0.0, 1.0 ) - 0.35 * clamp( pgLand.x - 0.45, 0.0, 1.0 ); on *= step( 0.42 * clamp( pgLand.x - 0.4, 0.0, 1.0 ), pvH( cellW + 5.1 ) );')}
   vMapUv = ( vec2( mod( tile, 2.0 ), floor( tile / 2.0 ) ) + uv ) * vec2( 0.5, 0.25 );`}
   on *= fade; float yaw = pvH( cellW + 1.3 ) * 6.2831853; vec3 p = position; p.xz = mat2( cos( yaw ), sin( yaw ), - sin( yaw ), cos( yaw ) ) * p.xz * size; p.y *= high;
   float ph = dot( xz, vec2( 0.8, 0.6 ) ) * 0.018 - pgTime * 0.09 + 1.7 * sin( dot( xz, vec2( - 0.6, 0.8 ) ) * 0.011 + pgTime * 0.03 ), gust = pow( 0.5 + 0.5 * sin( ph * 6.2831853 ), 7.0 ), w = sin( pgTime * 1.6 + xz.x * 0.21 + xz.y * 0.17 ) * 0.6 + sin( pgTime * 3.3 + xz.x * 0.7 ) * 0.25 + 1.6 * gust;

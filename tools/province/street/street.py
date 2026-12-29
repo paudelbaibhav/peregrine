@@ -2,13 +2,15 @@
 S side v w kind+floors paint trim flags: S the metre along the lap where its middle is, v how far its front stands from the lap line, w how wide it is.
 kinds: s shop below, h home, o1 blue glass between bands, o2 rows of windows, o3 glass in a painted frame, w hall under tin, f posts and slabs, p petrol station
 flags: b balconies, v canopies of tiles, t a tin shade on the roof, r rods for the next floor, k bare sides, K sides in the second color, a a big board on the roof, M the painted wall of the chowk, x closed
-x a b side: no house stands there; T S side v size: a tall tree, P a palm, C a conifer, F a b side v0 v1: a thick row of trees"""
+x a b side: no house stands there; T S side v size: a tall tree, P a palm, C a conifer, F a b side v0 v1 size: a thick row of trees"""
 import json, os, math
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); STEP = 8
 P = np.array(json.load(open(f'{HERE}/lap.json')))
-W, GREY = [1.40, 1.38, 1.32], [.94, .92, .88]
+W, GREY = [1.30, 1.28, 1.22], [.70, .69, .66]
 PAINT = dict(W=W, C=GREY, CR=[1.36, 1.24, .94], Y=[1.42, 1.16, .52], O=[1.40, .74, .30], PE=[1.40, 1.00, .76], PK=[1.36, .82, .86], R=[1.14, .24, .20], DR=[.70, .24, .20], BR=[1.02, .50, .36], T=[.42, 1.10, .98], G=[.24, .74, .46], LG=[.76, 1.24, .92], B=[.26, .50, 1.06], LB=[.60, .98, 1.26], V=[1.04, .84, 1.12], GB=[.34, .37, .43], BL=[.16, .16, .18], OL=[.70, .82, .38])
+def deep(p): l = .3 * p[0] + .59 * p[1] + .11 * p[2]; return [round(max(.05, (l + (v - l) * 1.25) * .88), 3) for v in p]      # (strong colours under dust, as in the photos)
+PAINT = {k: v if v in (W, GREY) or k in ('BL', 'GB', 'DR') else deep(v) for k, v in PAINT.items()}
 KIND = dict(d=0, u=1, s=2, h=3, o=4, w=5, f=6, p=8)
 def at(s, v):      # the spot v metres to the left (right: less than 0) of the lap at metre s, and the way the lap goes there
     n = len(P); f = (s / STEP) % n; i = int(f); a, b = P[i], P[(i + 1) % n]; t = f - i; d = P[(i + 2) % n] - P[(i - 1) % n]; A = math.atan2(d[1], d[0]); return a[0] + (b[0] - a[0]) * t - math.sin(A) * v, a[1] + (b[1] - a[1]) * t + math.cos(A) * v, A
@@ -22,7 +24,8 @@ def read():
         elif q[0] in 'TPC': trees.append((q[0], *at(float(q[1]), side(q[2]) * float(q[3]))[:2], float(q[4]) if len(q) > 4 else 1.))
         elif q[0] == 'F':
             r = np.random.default_rng(int(float(q[1]))); a, b = float(q[1]), float(q[2])
-            for k in range(int((b - a) / 5.5 * max(1, (float(q[5]) - float(q[4])) / 7))): trees.append(('T', *at(a + (b - a) * r.random(), side(q[3]) * (float(q[4]) + (float(q[5]) - float(q[4])) * r.random()))[:2], .55 + .5 * r.random()))
+            big = float(q[6]) if len(q) > 6 else 1; tall = big > .85      # (a real wood by the road stands 15 to 20 m high: sal and broad trees; a small size is a thicket of young ones)
+            for k in range(int((b - a) / (7.5 if tall else 5.5) * max(1, (float(q[5]) - float(q[4])) / (8.5 if tall else 7)))): t, u, w = r.random(3); trees.append(('S' if tall and r.random() < .45 else 'T', *at(a + (b - a) * t, side(q[3]) * (float(q[4]) + (float(q[5]) - float(q[4])) * u))[:2], (.80 + .50 * w if tall else .55 + .5 * w) * big))
         elif q[0] in 'GLO': marks.append([q[0], *(round(float(t), 3) for t in at(float(q[1]), side(q[2]) * float(q[3]))), side(q[2]), *(float(t) if t.replace('.', '').isdigit() else PAINT.get(t, t) for t in q[4:])])
         elif q[0] in 'ANH': marks.append([q[0], *(round(float(t), 3) for t in at(float(q[1]), 0)), *q[2:]])
         else:
@@ -44,7 +47,7 @@ def lay(homes, paint, look, more, trim, free, locked, clear):
     gone, used, new = np.zeros(n0, bool), set(np.where(locked)[0]), []; stats = dict(told=0, added=0, gone=0, held=0)
     R = {int(i): rect(*homes[i, [0, 1, 2, 3, 4]]) for i in np.where(d < 75)[0]}; ids = list(R); tree = STRtree([R[i] for i in ids])
     def put(i, e): homes[i, 5], homes[i, 6], homes[i, 8] = e['floors'], e['kind'], 1; paint[i] = e['paint']; look[i], more[i] = looks(e); trim[i] = e['trim'] or [0, 0, 0]
-    rows = []
+    rows, why = [], []
     for side in (1, -1):
         E = sorted([e for e in H if e['side'] == side], key=lambda e: e['s']); row = [int(i) for i in np.where(near & faces & (np.sign(V) == side) & (homes[:, 3] > 3))[0]]
         for e in E:
@@ -63,6 +66,10 @@ def lay(homes, paint, look, more, trim, free, locked, clear):
         for e in E:
             if e['i'] is None: continue
             i = e['i']; put(i, e); stats['told'] += 1
+            others = [q for q in E if q is not e and q['i'] is None and abs(q['s'] - S[i]) < (homes[i, 3] + q['w']) / 2 - 1]      # one outline of the survey, two houses in the photo: it shrinks to its own
+            if others:
+                x, y, A = at(e['s'], e['side'] * abs(V[i])); dep = homes[i, 4]; n = (-math.sin(A) * e['side'], math.cos(A) * e['side']); r = rect(x + n[0] * dep / 2, y + n[1] * dep / 2, math.atan2(-n[1], -n[0]), e['w'], dep)
+                if clear(r) and min(free(x + math.cos(A) * e['w'] * u, y + math.sin(A) * e['w'] * u) for u in (-.5, 0, .5)) > .3 and not any(R[ids[q]].intersection(r).area > .6 for q in tree.query(r) if ids[q] != i and ids[q] in used): homes[i, :4] = [x + n[0] * dep / 2, y + n[1] * dep / 2, math.atan2(-n[1], -n[0]) % (2 * math.pi), e['w']]; R[i] = r; stats['parted'] = stats.get('parted', 0) + 1; continue
             if not .6 < homes[i, 3] / e['w'] < 1.6:
                 w = e['w']; r = rect(homes[i, 0], homes[i, 1], homes[i, 2], w, homes[i, 4]); fx, fy = front[i]
                 if all(free(fx - math.sin(homes[i, 2]) * w * u, fy + math.cos(homes[i, 2]) * w * u) > .3 for u in (-.5, 0, .5)): homes[i, 3] = w; R[i] = r
@@ -71,14 +78,14 @@ def lay(homes, paint, look, more, trim, free, locked, clear):
             for push in (0, 1, 2, 3.5, 5, 7):
                 v = e['v1'] + push; x, y, A = at(e['s'], e['side'] * v); n = (-math.sin(A) * e['side'], math.cos(A) * e['side'])
                 if min(free(x + math.cos(A) * e['w'] * u, y + math.sin(A) * e['w'] * u) for u in (-.5, -.25, 0, .25, .5)) > (.4 if e['kind'] != 8 else 1.): break
-            else: stats['held'] += 1; continue
+            else: stats['held'] += 1; why.append((e['s'], e['side'], 'road')); continue
             dep = 11. if e['kind'] != 5 else 16.; w = e['w']; a = math.atan2(-n[1], -n[0])
             for _ in range(5):
                 r = rect(x + n[0] * dep / 2, y + n[1] * dep / 2, a, w, dep, .15); hit = [ids[q] for q in tree.query(r)] if len(ids) else []; hard = [i for i in hit if not gone[i] and (i in used) and R[i].intersection(r).area > .6] + [1 for q in new if q[1].intersection(r).area > .6]
                 if not hard and clear(r): break
                 w *= .82; dep *= .92
-            else: stats['held'] += 1; continue
-            if w < 3.6: stats['held'] += 1; continue
+            else: stats['held'] += 1; why.append((e['s'], e['side'], 'taken')); continue
+            if w < 3.6: stats['held'] += 1; why.append((e['s'], e['side'], 'narrow')); continue
             for i in hit:
                 if i not in used and not gone[i] and R[i].intersection(r).area > .22 * R[i].area: gone[i] = True; stats['gone'] += 1
                 elif i not in used and not gone[i] and R[i].intersection(r).area > .6: gone[i] = True; stats['gone'] += 1
@@ -89,5 +96,5 @@ def lay(homes, paint, look, more, trim, free, locked, clear):
             if any(a < S[i] < b and s == np.sign(V[i]) for a, b, s in empty) or any(e['i'] is not None and R[e['i']].intersection(R[i]).area > .25 * R[i].area for e in E if abs(e['s'] - S[i]) < 40): gone[i] = True; stats['gone'] += 1
     add = np.array([[e['x'], e['y'], e['a'], e['w'], e['d'], e['floors'], e['kind'], 2.5, 1, 40] for e, _ in new]).reshape(-1, homes.shape[1]); homes = np.vstack([homes, add]); m = len(new); paint, trim = np.vstack([paint, np.zeros((m, 3))]), np.vstack([trim, np.zeros((m, 3))]); look, more = np.append(look, np.zeros(m, int)), np.append(more, np.zeros(m, int))
     for k, (e, _) in enumerate(new): put(n0 + k, e)
-    keep = np.append(~gone, np.ones(m, bool)); print('the street off the photos', stats, 'trees', len(trees))
+    keep = np.append(~gone, np.ones(m, bool)); print('the street off the photos', stats, 'held', why, 'trees', len(trees))
     return [q[keep] for q in (homes, paint, look, more, trim)], [[t, round(float(x), 1), round(float(y), 1), round(float(k), 2)] for t, x, y, k in trees], marks

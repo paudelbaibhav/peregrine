@@ -18,7 +18,7 @@ const paintOf = (k) => PAINT[k] || PAINT[k.split('_')[0]] || PAINT.car;
 // how many at once on each picture quality: [that drive, on foot]; near: m, how far round you they are kept
 export const MANY = { lite: [12, 10], low: [20, 20], medium: [34, 40], high: [44, 60], ultra: [54, 76] }, NEAR = { drive: 175, foot: 150 };
 // the crowded places: [x, y, how far round, how much more]
-export const CROWDS = [[90, -6675, 170, 1], [-1041, 5321, 190, 1], [1750, -6620, 240, 0.7], [440, -4330, 110, 0.4], [-110, -1650, 110, 0.35]];
+export const CROWDS = [[90, -6675, 170, 1], [-1041, 5321, 190, 1], [399, -5612, 85, 0.6], [1750, -6620, 240, 0.7], [440, -4330, 110, 0.4], [-110, -1650, 110, 0.35]];
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function createFlow({ track, prov, level = 'medium' }) {
@@ -34,7 +34,7 @@ export function createFlow({ track, prov, level = 'medium' }) {
   // how busy it is there, 0 to 1: the houses round it, and the crowded places
   const BUSY = new Map(); function busy(i) { const k = i >> 6; if (!BUSY.has(k)) { const p = P[Math.min(N - 1, k * 64 + 32)]; let n = 0; for (const h of homes.around(p.x, p.y, 45)) if (h.front) n++; let b = 0.05 + Math.min(0.5, n * 0.034); for (const [x, y, r, more] of CROWDS) b += more * clamp(1.5 - Math.hypot(p.x - x, p.y - y) / r, 0, 1) * 0.6; BUSY.set(k, Math.min(1, b)); } return BUSY.get(k); }
   // rows of e-rickshaws wait at the kerb there (place.js): those who drive keep out of them
-  const kept = (i) => { const p = P[i]; for (const [x, y, r] of CROWDS.slice(0, 2)) if (Math.hypot(p.x - x, p.y - y) < r) return 1.55; return 0; };
+  const kept = (i) => { const p = P[i]; for (const [x, y, r] of CROWDS.slice(0, 3)) if (Math.hypot(p.x - x, p.y - y) < r) return 1.55; return 0; };
   // the stretches of the lap within r of a place: [first point, last point] each
   function strands(x, y, r) { const o = []; let a = -1; for (let i = 0; i < N; i += 8) { const near = (P[i].x - x) ** 2 + (P[i].y - y) ** 2 < r * r; if (near && a < 0) a = i; else if (!near && a >= 0) { o.push([a, i - 8]); a = -1; } } if (a >= 0) o.push([a, N - 1]); return o; }
   const you = { x: 0, y: 0, yaw: 0, v: 0, i: 0, lat: 0, off: 0, at: false }; let ids = 0, tick = 0, live = true, quiet = false, race = false, laid = false, strandD = [], strandF = [];
