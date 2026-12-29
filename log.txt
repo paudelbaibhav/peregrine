@@ -98,3 +98,7 @@
 17:27:37 run speed-026 low
 17:30:42 run speed-026 low-first-world
 17:33:48 finished speed-026
+17:38:15 run 027-check near
+17:38:39 run 027-check high
+17:40:56 run 027-check low
+17:41:09 finished 027-check
