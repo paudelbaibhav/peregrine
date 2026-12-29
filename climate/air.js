@@ -30,6 +30,8 @@ export function airOf(sunDir, moon, w, { seen = 1.6, given = 3.12, lux = 18.18 }
   const deck = w.deck, keeps = mix(0.46, 0.075, w.dark ** 0.75), hole = (1 - deck) ** 1.6, mist = w.fog < 300 ? 3.912 / (w.fog * 1000) : 0, od = mist * w.high * 0.9, slant = Math.max(s, 0.06);
   const veil = hole + (1 - hole) * Math.exp(-9 * deck * (0.35 + w.dark)), fogT = Math.exp(-od / slant), up = Math.max(0, s);
   const flat = through.map((v, k) => v * up + 0.6 * (clear[k] - v) * up * [1.02, 1, 0.92][k]), low = soft(8, -4, el), dif = skyLux(el) / 128000, tint = [mix(0.93, 0.66, low), mix(1.0, 0.92, low), mix(1.13, 1.62, low)], n0 = lum(tint);
+  // (the clear sky's light is drawn three times as strong as the air really scatters it, light.js: what thick dust takes from the sun and spreads over the sky must not be tripled too)
+  const lost = lum(clear.map((v, k) => 0.6 * (v - through[k]) * up)), thin = (given * dif + 1.5 * lost) / (given * (dif + lost) + 1e-12);
   const open = flat.map((v, k) => v + dif * tint[k] / n0);                       // on open ground under a sky with no cover
   const grey = lum(open), under = open.map((v, k) => v * (1 - deck) + deck * keeps * mix(v, grey, 0.85) * [mix(0.98, 0.9, w.dark), 1, mix(1.05, 1.1, w.dark)][k]);
   const below = under.map((v) => v / (1 + 0.13 * od)), E = lum(below), low_ = Math.log2(NOON / Math.max(E, 1e-9)), boost = 2 ** clamp(low_ - shownDark(low_), -0.4, 9.6) * (1 - 0.34 * w.dark * deck);
@@ -38,12 +40,12 @@ export function airOf(sunDir, moon, w, { seen = 1.6, given = 3.12, lux = 18.18 }
   // water drops are white: what comes out of cloud and fog has lost most of the sunlight's own colour
   const white = (c, k, t) => { const y = lum(c); return c.map((v, i) => mix(v, y * t[i], k)); };
   const dusk = soft(1.5, -3.5, el);
-  const cover = 1 - 0.45 * deck, nightSky = NIGHT.sky.map((v) => v * night * cover * (1 + NIGHT.moonSky * moonlit * (0.4 + 0.6 * up_)) / boost), murk = clamp(0.35 + 5 / w.sight + (mist ? 1.6 : 0) + deck * 0.7, 0, 2.6);
+  const cover = 1 - 0.45 * deck, nightSky = NIGHT.sky.map((v, i) => v * night * cover * (1 + NIGHT.moonSky * moonlit * (0.4 + 0.6 * up_)) / boost + NIGHT.town[i] * night * 0.9 * deck / boost), murk = clamp(0.35 + 5 / w.sight + (mist ? 1.6 : 0) + deck * 0.7, 0, 2.6);
   const deckL = white(open, 0.85, [mix(0.965, 0.88, w.dark), 1, mix(1.075, 1.12, w.dark)]).map((v) => v * keeps / Math.PI * K * dim);
   const fogL = white(below, 0.62, [0.985, 1, 1.03]).map((v, k) => 0.80 * v / Math.PI * K * dim + nightSky[k] * 0.9 + NIGHT.town[k] * night * 2.2 * soft(0.2, 3, od) / boost), glow = open.map((v, k) => v * [1.05, 1, 0.9][k] / Math.PI * K * 0.55 * dim * (1 - w.dark) * (od > 0.05 ? Math.exp(-0.18 * od) : 1) * (0.3 + 0.7 * Math.exp(-4 * w.dark)));
   // the light that throws shadows: the sun, or once it is well down the moon
   const moonOn = 1 - soft(-8.5, -6.0, el), bySun = moonOn < 0.001, sunC = through.map((v) => v * veil * fogT * lux * boost), moonK = NIGHT.moon * moonlit * moonOn * hole * Math.exp(-od / Math.max(up_, 0.1)) * Math.exp(-0.12 / Math.max(up_, 0.05));
   const shine = bySun || !moon || el > -6 ? { dir: sunDir, color: sunC, moon: false } : { dir: moon.dir[1] > 0.02 ? moon.dir : [moon.dir[0], 0.02, moon.dir[2]], color: NIGHT.moonColor.map((v) => v * moonK), moon: true };
   const veilRain = w.rain > 0.02 ? 3.912 / (1000 * mix(12, 1.3, Math.pow(w.rain, 0.7))) : 0, ext = mist + veilRain, reach = ext > 0 ? (mist * w.high + veilRain * 900) / ext : 100;
-  return { el, dust, boost, E: E * boost, light: E, night, dim, tint: [mix(1, 0.66, dusk), mix(1, 0.93, dusk), mix(1, 1.02, dusk)], sky: tint.map((v) => dif * v / n0), under, through: sunC, shine, veil: veil * fogT, deck: [...deckL, deck], fog: [...fogL, od + veilRain * 220], glow, nightSky, town: NIGHT.town.map((v) => v * night * murk / boost), mist: [ext, reach], star: soft(-6, -11, el), moonlit, cover: deck, rain: w.rain };
+  const T = (c) => c.map((v) => v / thin); return { el, dust, thin, boost, E: E * boost, light: E, night, dim, tint: [mix(1, 0.66, dusk), mix(1, 0.93, dusk), mix(1, 1.02, dusk)], sky: tint.map((v) => dif * v / n0), under, through: sunC, shine, veil: veil * fogT, deck: [...T(deckL), deck], fog: [...T(fogL), od + veilRain * 220], glow: T(glow), nightSky: T(nightSky), town: NIGHT.town.map((v) => v * night * murk / boost / thin), mist: [ext, reach], star: soft(-6, -11, el), moonlit, cover: deck, rain: w.rain };
 }

@@ -169,7 +169,7 @@ vec3 skyMoreOf( vec3 d, vec3 col, bool capture ) {
   if ( skDeck.a > 0.01 && d.y > 0.0 ) {      // skRough: how far the cover has drifted (m), how dark its folds, how torn
     vec2 q = d.xz * ( 1500.0 / ( up + 0.10 ) ) - skRough.xy; vec4 a = texture2D( skWx, q / 21000.0 ), b = texture2D( skWx, q.yx / 6100.0 + 0.31 ), e = texture2D( skWx, q / 1900.0 + 0.7 );
     float n = 0.50 * a.b + 0.32 * b.b + 0.18 * e.b, far = smoothstep( 0.02, 0.22, up ), rag = smoothstep( 0.52, 0.80, 0.55 * b.a + 0.30 * a.r + 0.15 * e.r );
-    col *= mix( 1.0, 0.84, skDeck.a * ( 1.0 - skFog.a / ( skFog.a + 1.0 ) ) ) * mix( 1.0, ( 1.0 + skRough.z * ( n - 0.5 ) * 2.6 ) * ( 1.0 - skRough.w * rag ), skDeck.a * far * exp( - skFog.a / max( up, 0.02 ) ) );
+    col *= mix( 1.0, 0.94, skDeck.a * ( 1.0 - skFog.a / ( skFog.a + 1.0 ) ) ) * mix( 1.0, ( 1.0 + skRough.z * ( n - 0.5 ) * 2.6 ) * ( 1.0 - skRough.w * rag ), skDeck.a * far * exp( - skFog.a / max( up, 0.02 ) ) );
     if ( skFlash.w > 0.0 ) col += skFlash.w * vec3( 0.80, 0.88, 1.15 ) * ( 0.15 + 0.85 * pow( max( dot( d, skFlash.xyz ), 0.0 ), 5.0 ) ) * ( 0.4 + 1.2 * n ) * skDeck.a;
   }
   if ( skStar > 0.001 && ! capture && clear > 0.02 && d.y > 0.0 ) {

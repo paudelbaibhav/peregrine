@@ -19,7 +19,7 @@ export function createFlow({ renderer, scene, air, pmrem, envScene, ground, LOOK
     takes(l) { light = l; },
     get A() { return A; },
     // everything at once: at the start, and when another hour or another weather is picked
-    setTime(t) { f.time = { ...t }; numbers(true); air.update(light.state.sunDir, LOOK.sunLux * A.boost, LOOK.sky.gain, LOOK.sky.light); for (let k = 0; k < 6; k++) side(k); soften(); air.paint(); made = mark(); job = []; if (light.onTime) light.onTime(); },
+    setTime(t) { f.time = { ...t }; numbers(true); air.update(light.state.sunDir, LOOK.sunLux * A.boost, LOOK.sky.gain * A.thin, LOOK.sky.light * A.thin); for (let k = 0; k < 6; k++) side(k); soften(); air.paint(); made = mark(); job = []; if (light.onTime) light.onTime(); },
     // once a frame. t: the date and the hour, w: the weather
     step(t, w, dt = 0) { f.time = t; f.weather = w; const R = domeMore.skRough.value; R.x = (R.x + (6 + 2.2 * w.wind) * dt) % 21000 ; R.y = (R.y + (1.5 + 0.7 * w.wind) * dt) % 21000; numbers(false); st.busy = job.length > 0; if (!job.length && due()) round(); if (job.length) { job.shift()(); st.frames++; if (!job.length) st.rounds++; } },
     // lightning: k 0 to 1, from where
@@ -34,7 +34,7 @@ export function createFlow({ renderer, scene, air, pmrem, envScene, ground, LOOK
     V.set(...A.shine.dir).normalize(); if (all || V.angleTo(dir) > FLOW.turn * RAD) { dir.copy(V); light.sun.position.copy(V); light.sun.updateMatrixWorld(); L.dir = A.shine.dir; }
     const c = A.shine.color, peak = Math.max(c[0], c[1], c[2], 1e-6); light.sun.color.setRGB(c[0] / peak, c[1] / peak, c[2] / peak); light.sun.intensity = peak > 2e-6 ? peak : 0;
     haze.hazeSunDir.value.copy(A.shine.moon ? dir : V.set(...s)); haze.hazeSunColor.value.setRGB(...c).multiplyScalar(LOOK.haze.sunGlow); haze.hazeDust.value = A.dust; haze.hazeFog.value.set(A.mist[0], A.mist[1], 0, 0);
-    const E = LOOK.sunLux * A.boost * (1 + 2.2 * flash.k * (0.25 + A.night)); air.power(E, LOOK.sky.gain, LOOK.sky.light); scene.environmentIntensity = LOOK.skyLight;
+    const E = LOOK.sunLux * A.boost * (1 + 2.2 * flash.k * (0.25 + A.night)); air.power(E, LOOK.sky.gain * A.thin, LOOK.sky.light * A.thin); scene.environmentIntensity = LOOK.skyLight;
     if (all) tables(); domeMore.skVeil.value = A.veil; domeMore.skRough.value.z = 0.62 + 0.45 * w.dark; domeMore.skRough.value.w = 0.22 + 0.36 * w.dark; domeMore.skStar.value = A.star; domeMore.skMoon.value.set(...moon.dir, 0.25 + 0.75 * moon.lit);
     // the sky's own axes: x to the point the stars are counted from, z to the pole
     const la = place.lat * RAD, a = moon.turn, ca = Math.cos(a), sa = Math.sin(a), east = [1, 0, 0], pole = [0, Math.sin(la), -Math.cos(la)], eq = [0, Math.cos(la), Math.sin(la)];      // (eq: where the equator crosses the south)

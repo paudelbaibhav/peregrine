@@ -15,14 +15,16 @@ import { createGlow } from './glow.js';
 import { SEASON, setSeason } from './season.js';
 import { wetUniforms } from './wet.js';
 import { createRain } from './rain.js';
+import { createLive } from './live.js';
+import { createWeatherSound } from './sound.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), soft = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, hoursOf = (t) => Date.UTC(t.year, t.month - 1, t.day) / 36e5 + t.hour;
 export const HEAD = [1.0, 0.92, 0.78], TAIL = [1.0, 0.05, 0.02], BRAKE = [1.0, 0.07, 0.03], AMBER = [1.0, 0.42, 0.05];
 
 export function createClimate({ renderer, scene, light, clouds, BASE, level = 'medium' }) {
   const place = WORLD.place, RACE = { t: { ...WORLD.time }, w: { ...KINDS[WORLD.climate.kind || 'clear'] } }, set = { mode: 'real', hour: WORLD.time.hour, month: 0, kind: 'season', minutes: 48, live: false };
-  const lamps = createLamps({ air: light.air, BASE }), glow = createGlow({ scene }), rain = createRain({ scene, level }), S = { t: { ...WORLD.time }, w: { ...RACE.w }, wet: 0, pools: 0, race: false, night: 0, storm: 0, thunder: [], season: null, live: null };
-  let first = true, still = false, base = nowThere(place.tz), fastAt = hoursOf(base), picked = null, bolt = null, next = 3, seasonDay = -1;
+  const lamps = createLamps({ air: light.air, BASE }), glow = createGlow({ scene }), rain = createRain({ scene, level }), S = { t: { ...WORLD.time }, w: { ...RACE.w }, wet: 0, pools: 0, race: false, night: 0, storm: 0, thunder: [], season: null }, live = createLive({ place }), noise = createWeatherSound();
+  let first = true, still = false, base = nowThere(place.tz), fastAt = hoursOf(base), picked = null, bolt = null, next = 3, wait = 0, seasonDay = -1;
 
   // ---- what the clock and the air should be now
   function wanted() {
@@ -30,7 +32,7 @@ export function createClimate({ renderer, scene, light, clouds, BASE, level = 'm
     if (set.mode === 'fast') t = later({ year: 1970, month: 1, day: 1, hour: 0 }, fastAt);
     if (set.mode === 'fixed') t = { ...real, hour: set.hour };
     if (set.month && set.mode !== 'real') t = { ...t, month: set.month, day: set.mode === 'fixed' ? 15 : Math.min(t.day, 28) };
-    const w = set.kind !== 'season' ? KINDS[set.kind] : set.mode === 'real' && set.live && S.live ? S.live : weatherAt(t); return { t, w };
+    const w = set.kind !== 'season' ? KINDS[set.kind] : (set.mode === 'real' && set.live && live.weather(t)) || weatherAt(t); return { t, w };
   }
   // how wet the ground is after the last hours (when the clock jumps)
   function soaked(t, w) { if (set.kind !== 'season' || S.race) return [w.rain > 0.02 ? 1 : 0, w.rain > 0.02 ? 0.45 + 0.4 * w.rain : 0]; let a = 0, b = 0; for (let k = -36; k <= 0; k++) [a, b] = dry(a, b, weatherAt(later(t, k / 12)), 300, 0.5); return [a, b]; }
@@ -77,10 +79,16 @@ export function createClimate({ renderer, scene, light, clouds, BASE, level = 'm
     // once a frame. eye: the camera; traffic: the vehicles near it; back: how long ago their place was
     update(dt, { camera, traffic = null, back = 0, own = null, inside = false, hold = false }) {
       if (hold) return; const eye = camera.position; if (!still && set.mode === 'fast' && !S.race) fastAt += dt * 24 / (set.minutes * 60);
+      if (!still && set.live && set.mode === 'real' && set.kind === 'season') live.ask();
       if (!still) { const G = wanted(), gap = Math.abs(hoursOf(G.t) - hoursOf(S.t)), pace = S.race || first ? 1 : 1 - Math.exp(-dt / (set.mode === 'fast' ? 4 : 9)); if (gap > 0.25 || first) { first = true; [S.wet, S.pools] = soaked(G.t, G.w); }
         S.t = G.t; S.w = first ? { ...CLEAR, ...G.w } : blend(S.w, { ...CLEAR, ...G.w }, pace); if (!first && dt > 0) [S.wet, S.pools] = dry(S.wet, S.pools, S.w, dt * (set.mode === 'fast' ? 60 / set.minutes * 4 : 1.5), clamp(light.lux / 60000)); }
       apply(dt, first, eye, camera, inside); first = false; strikes(dt, eye); burn(eye, traffic, back, own);
     },
+    sound(sound, o) { noise.step(sound, api, o); }, liveKnown: () => live.known,
+    // how deep the water lies under a tyre, m (for the spray and the tyres' prints alone: the grip stays the road's own)
+    film: (x, y) => (S.wet < 0.35 ? 0 : 0.00056 + 0.0009 * S.pools * Math.max(0, Math.sin(x * 0.19) * Math.sin(y * 0.23) + 0.2)),
+    // wipers that wake up by themselves when it rains, if the driver has left them off
+    wipe(cabin, dt) { const r = S.w.rain; if (r < 0.04 || cabin.wiper) return; wait -= dt; if (wait <= 0) { cabin.extra = Math.max(cabin.extra || 0, 1); wait = r > 0.4 ? 1.2 : 5.5 - 9 * r; } },
     get night() { return S.night; }, warmth: () => warmth(S.t, S.w), sun: () => sunTimes(place, S.t), now: () => S.t, season: () => S.season, nowThere: () => nowThere(place.tz) };
   return api;
 }

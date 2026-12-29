@@ -26,12 +26,12 @@ void main() { float a = vA * ( 1.0 - vQ.x * vQ.x ) * smoothstep( 0.0, 0.15, vQ.y
 attribute vec4 iR; uniform sampler2D wlHeight; uniform vec4 wlMap; uniform float rT, rMuch, rNear, rPx; varying float vA; varying vec2 vQ; varying float vF;
 void main() {
   float t = rT * 3.2 + iR.w * 7.0, n = floor( t ), f = t - n; vec2 B = vec2( 22.0 ), h = fract( iR.xy + n * vec2( 0.618, 0.3247 ) ), xz = mod( h * B - cameraPosition.xz, B ) - 0.5 * B + cameraPosition.xz; vec2 uv = vec2( ( xz.x - wlMap.x ) * wlMap.z, ( - xz.y - wlMap.y ) * wlMap.w );
-  float y = textureLod( wlHeight, uv, 0.0 ).r, d = distance( vec3( xz.x, y, xz.y ), cameraPosition ), s = ( 0.030 + 0.045 * iR.z ) * ( 0.45 + 0.9 * f ); vec3 to = normalize( cameraPosition - vec3( xz.x, y, xz.y ) ), r = normalize( vec3( to.z, 0.0, - to.x ) );
+  float y = textureLod( wlHeight, uv, 0.0 ).r, d = distance( vec3( xz.x, y, xz.y ), cameraPosition ), s = ( 0.016 + 0.026 * iR.z ) * ( 0.45 + 0.9 * f ); vec3 to = normalize( cameraPosition - vec3( xz.x, y, xz.y ) ), r = normalize( vec3( to.z, 0.0, - to.x ) );
   vec3 P = vec3( xz.x, y + 0.025, xz.y ) + r * position.x * s + vec3( 0.0, position.y * s * 1.5 * ( 1.0 - 0.5 * f ), 0.0 ); vQ = position.xy; vF = f; vA = step( fract( iR.z * 57.3 ), rMuch ) * ( 1.0 - f ) * smoothstep( rNear, rNear + 0.5, d ) * ( 1.0 - smoothstep( 7.0, 11.0, d ) );
   gl_Position = vA < 0.01 ? vec4( 0.0, 0.0, 2.0, 1.0 ) : projectionMatrix * viewMatrix * vec4( P, 1.0 );
 }`, fragmentShader: `
 uniform vec3 rLight; varying float vA; varying vec2 vQ; varying float vF;
-void main() { float x = abs( vQ.x ), rim = exp( - 26.0 * pow( x - 0.25 - 0.6 * vQ.y, 2.0 ) ) * ( 1.0 - vQ.y ), dot_ = exp( - 30.0 * ( vQ.x * vQ.x + pow( vQ.y - 0.75 * vF, 2.0 ) ) ); float a = vA * clamp( rim * 0.8 + dot_ * 0.6, 0.0, 1.0 ) * 0.55; vec3 c = rLight * 1.1; ${COL} }` }));
+void main() { float x = abs( vQ.x ), rim = exp( - 26.0 * pow( x - 0.25 - 0.6 * vQ.y, 2.0 ) ) * ( 1.0 - vQ.y ), dot_ = exp( - 30.0 * ( vQ.x * vQ.x + pow( vQ.y - 0.75 * vF, 2.0 ) ) ); float a = vA * clamp( rim * 0.8 + dot_ * 0.6, 0.0, 1.0 ) * 0.40; vec3 c = rLight * 1.1; ${COL} }` }));
   drops.name = 'fx-rain'; splash.name = 'fx-rain-splash'; for (const m of [drops, splash]) { m.frustumCulled = false; m.visible = false; m.renderOrder = 960; scene.add(m); }
   const was = new THREE.Vector3(NaN), go = new THREE.Vector3(), fall = new THREE.Vector3();
   return { drops, splash,

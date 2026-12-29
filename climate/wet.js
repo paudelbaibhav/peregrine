@@ -35,8 +35,8 @@ export function installWet() {
       float pgW = pgWet.x * mix( 0.42, 1.0, pgUp );
     #endif
     #ifdef PG_PUDDLES
-      vec2 pgP = vHazeWorld.xz; float pgFar = length( vViewPosition ), pgLow = 0.62 * pgN2( pgP * 0.23 + 11.0 ) + 0.27 * pgN2( pgP * 0.9 ) + 0.11 * pgN2( pgP * 3.7 ), pgEdge = mix( 0.95, 0.47, sqrt( clamp( pgWet.y, 0.0, 1.0 ) ) ) - pgHollow;
-      float pgPud = smoothstep( pgEdge, pgEdge + 0.05, pgLow ) * smoothstep( 0.93, 0.985, normalize( vPvN ).y ) * smoothstep( 0.02, 0.2, pgWet.y ), pgFilm = max( pgPud, 0.55 * pgWet.x * smoothstep( 0.1, 0.8, pgWet.z ) );
+      vec2 pgP = vHazeWorld.xz; float pgFar = length( vViewPosition ), pgLow = 0.62 * pgN2( pgP * 0.23 + 11.0 ) + 0.27 * pgN2( pgP * 0.9 ) + 0.11 * pgN2( pgP * 3.7 ), pgEdge = mix( 0.95, 0.53, sqrt( clamp( pgWet.y, 0.0, 1.0 ) ) ) - pgHollow;
+      float pgPud = smoothstep( pgEdge, pgEdge + 0.09, pgLow ) * smoothstep( 0.93, 0.985, normalize( vPvN ).y ) * smoothstep( 0.02, 0.2, pgWet.y ), pgFilm = max( pgPud, 0.55 * pgWet.x * smoothstep( 0.1, 0.8, pgWet.z ) );
       diffuseColor.rgb *= mix( 1.0, 0.62, pgPud );
     #endif
     float pgLum = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( pgLum ), diffuseColor.rgb, 1.18 ) * 0.42, pgW * pgPore );
@@ -50,6 +50,6 @@ export function installWet() {
 ` + C.lights_physical_fragment + `
 #if defined( USE_FOG ) && ! defined( WL_OWN_ENV ) && ! defined( PG_DRY )
   // (water mirrors half as much as stone's own polish; and the sky that lights the land is twice as bright here as the one that is seen, light.js)
-  if ( pgWet.x > 0.004 ) { float k = mix( 1.0, 0.44, pgWet.x * ( 1.0 - metalnessFactor ) ); material.specularColor *= k; material.specularColorBlended *= k; material.specularF90 *= mix( 1.0, 0.62, pgWet.x ); }
+  if ( pgWet.x > 0.004 ) { float k = mix( 1.0, 0.44, pgWet.x * ( 1.0 - metalnessFactor ) ); material.specularColor *= k; material.specularColorBlended *= k; material.specularF90 *= mix( 1.0, 0.50, pgWet.x ); }
 #endif`;
 }

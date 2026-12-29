@@ -95,6 +95,8 @@ import { installDirect, directGrade } from './direct.js';
 import { createClimate } from './climate/index.js';
 import { installLamps } from './climate/lamps.js';
 import { installWet } from './climate/wet.js';
+import { dayRows, readKept } from './climate/menu.js';
+import { installSeason } from './climate/season.js';
 import { createWatch as watchFrames, name as levelName } from './guard.js';
 import { step as levelStep } from './device.js';
 import { notice } from './ui/notice.js';
@@ -152,7 +154,7 @@ if (!SHOT) { guard.start(QNAME); setInterval(() => guard.beat(), 2000); }      /
 LOOK.shadow.mapSize = QP.shadow; REFLECT.carSize = QP.carRef; POST.msaa = QP.msaa; if (params.get('taa') === 'off') POST.taa.on = false; CLOUDS.size = [QP.clouds, QP.clouds / 4]; globalThis.PEREGRINE_TEX_1024 = QP.tex1024;
 let adapter = makeAdapter(QP, { dpr: devicePixelRatio, w: innerWidth, h: innerHeight, on: !SHOT && params.get('adapt') !== 'off' });
 // post-processing (post.js) draws into its own 4x MSAA picture, so the canvas needs none; ?post=off: the old way
-const POST_ON = params.get('post') !== 'off' && !params.get('pass') && !QP.direct; if (QP.direct) installDirect(); installLamps(); installWet();      // (Lite: straight to the screen, direct.js)
+const POST_ON = params.get('post') !== 'off' && !params.get('pass') && !QP.direct; if (QP.direct) installDirect(); installLamps(); installWet(); installSeason();      // (Lite: straight to the screen, direct.js)
 const renderer = new THREE.WebGLRenderer({ antialias: !POST_ON, preserveDrawingBuffer: !!SHOT, powerPreference: 'high-performance' });      // (a laptop with two graphics chips: the stronger one, where the browser lets a page ask)
 openBook(renderer);      // every shader of the game is asked for now, all together (engine/shaderbook.js)
 // the graphics chip the browser really uses, by name
@@ -180,7 +182,7 @@ const light = createLight(renderer, scene, params.get('hour') ? { time: { ...TIM
 // fair-weather cumulus and high cirrus, traced into a map of the sky (clouds.js); ?clouds=off
 const ahead = await openMade({ world: WORLD.id, level: QNAME, params }), squares = ahead ? createSquares({ index: ahead }) : null;
 const clouds = createClouds({ renderer, light, params });
-const climate = light.flow ? createClimate({ renderer, scene, light, clouds, BASE, level: QNAME }) : null; window.__climate = climate;      // (a world with days and weather: climate/)
+const climate = light.flow ? createClimate({ renderer, scene, light, clouds, BASE, level: QNAME }) : null; window.__climate = climate; if (climate && SHOT) { const n = (k) => (params.get(k) != null ? { [k]: +params.get(k) } : {}); climate.still({ ...n('hour'), ...n('month'), ...n('day') }, params.get('sky') || 'clear'); }      // (a world with days and weather: climate/)
 if (clouds && SHOT) clouds.still(true);     // snapshots: the clouds stand still, so two shots of a spot match
 
 loadStep('land');
@@ -427,7 +429,7 @@ if (params.get('grade') != null) POST.grade = Math.max(0, Math.min(GRADES.length
 if (['long', 'short', 'off'].includes(params.get('blur'))) setBlurMode(params.get('blur'));
 if (params.get('shake') != null) FEEL.shake = Math.max(0, +params.get('shake'));
 // what the player chose last time (ui/settings.js); an address option still wins
-const settings = createSettings(), kept = SHOT ? {} : settings.kept;
+const settings = createSettings(), kept = SHOT ? {} : settings.kept; if (climate && !SHOT) climate.pick(readKept(kept.sky));
 if (kept.grade != null && kept.grade < GRADES.length && params.get('grade') == null) POST.grade = kept.grade;
 if (QP.direct) directGrade(GRADES[POST.grade]);
 if (kept.blur && params.get('blur') == null) setBlurMode(kept.blur);
@@ -1162,7 +1164,7 @@ function updateEffects(dt) {
   if (model && !exhaustNodes.length) model.traverse((o) => { if (/Exhaust/.test(o.name) && o.isMesh) exhaustNodes.push(o); });
   const exhaust = exhaustNodes.map((o) => { o.getWorldPosition(fxV); return { x: fxV.x, y: -fxV.z, z: fxV.y + BASE, vx: vxW, vy: vyW }; });
   const edgeGap = trackState.loc && g.width ? g.width / 2 - Math.abs(trackState.loc.d) - SPEC.track / 2 : null;   // the outer tyre's distance from the road edge
-  stepCarFx(carFx, fxSig, { surface: trackState.surface, water: g.water || 0, edgeGap, car, spec: SPEC, input: fxInput, hitWall: fxHit, hitSolid: fxSolid,
+  stepCarFx(carFx, fxSig, { surface: trackState.surface, water: Math.max(g.water || 0, climate ? climate.film(pose.x, pose.y) : 0), rain: climate ? climate.S.w.rain : 0, edgeGap, car, spec: SPEC, input: fxInput, hitWall: fxHit, hitSolid: fxSolid,
     scrape, exhaust, back: { x: -cy, y: -sy }, launch: fxLaunch }, dt, fxOut);
   fxHit = 0; fxSolid = 0; fxLaunch = false;
   // river mist: a few faint cards drifting low over the water near the crossing, renewed as they fade
@@ -1302,7 +1304,7 @@ function offerMission(m) { offer = m; if (rider) rider.soon(RIDERS[m.id]); peek 
 const offerAny = (m) => (rider && rider.soon(RIDERS[m.id]), tale && tale.asks(m) ? tale.offer(m) : offerMission(m));      // (one that the story asks for has a page of its own)
 const runRow = (r, i) => { const best = r.id === run.id ? laps.best : book.best(r.id); return { label: r.title, now: r.id === run.id, ...(allTabs.length > 1 ? { change: turnTab } : {}), go: () => timeLap(r.id), place: { kind: r.route ? 'track' : 'lap', n: i + 1, km: r.line, line: r.about, best, won: medalOf(r, best), medals: r.medals } }; };
 await breathe(); menu = createMenu({ el: $('menu'), free: { film: '', replay: 'The replay', photo: 'Drag or arrows: look round   Wheel: closer   Q, E: lens   Enter: save the picture   Esc: back' }, credits: $('credits').innerHTML, hot: bigMap ? { KeyM: 'map', ...(storyHere ? { KeyB: 'book' } : {}) } : {},
-  titles: { ...(tale ? { begin: 'The story', job: 'A job', book: 'The story', films: 'The films', anew: 'The whole story again?' } : {}), pause: 'Paused', replays: 'Replay', friends: 'Play with friends', race: RACE_TITLE, settings: 'Settings', gameplay: 'Gameplay', driving: 'Driving', camera: 'Camera and screen', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
+  titles: { ...(tale ? { begin: 'The story', job: 'A job', book: 'The story', films: 'The films', anew: 'The whole story again?' } : {}), pause: 'Paused', replays: 'Replay', friends: 'Play with friends', race: RACE_TITLE, settings: 'Settings', gameplay: 'Gameplay', driving: 'Driving', camera: 'Camera and screen', day: 'Day and weather', picture: 'Picture', sound: 'Sound', car: 'The car', checks: 'Checks' },
   looks: { ...(tale ? tale.looks : {}), mission: (rows, at, foot, pad) => missionHtml(offer, clsNow(), rows, at, { lock: lockOf(clsNow()), easy, car: CAR.title, carClass: classNow(), first: wallet.never(offer.id, clsNow()), best: wallet.best(offer.id, clsNow(), easy), money: wallet.rs, foot: foot() }),
     garage: (rows, at, foot, pad) => { const f = figuresOf(garage.pick.setup);
     return garageHtml(garage, rows, at, { shop, rs: wallet.rs, bars: f && figureBars(f, garage.pick.setup === 'stock' ? null : figuresOf('stock')), weight: f ? `${f.weight.toLocaleString('en-US')} kg${missionList.length ? `, class ${classOf(cars.get(garage.pick.car).stock)}` : ''}` : '', foot: foot(garage.cars.length > 1 ? { more: `<b>${pad ? 'D-pad' : '← →'}</b> next car` } : {}), ring: guest.failed ? 'This car could not be shown' : guest.coming ? 'On its way' : '' }); },
@@ -1344,6 +1346,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { film: '', replay: 'T
       { label: 'Gameplay', page: 'gameplay', note: tale ? 'The story, easy driving or the real physics, and every car open for trying' : 'Easy driving or the real physics, and every car open for trying' },
       { label: 'Driving', page: 'driving', note: 'Gears, stability control, controller shaking' },
       { label: 'Camera and screen', page: 'camera', note: 'Camera, lens, ghost car, mini map, full screen' },
+      ...(climate ? [{ label: 'Day and weather', page: 'day', note: 'The real clock and season of Dhangadhi, or an hour and a sky you pick' }] : []),
       { label: 'Picture', page: 'picture', note: 'Colours, motion blur, smoothing, light shafts, quality' },
       { label: 'Sound', page: 'sound', note: 'On or off, and how loud' },
       { label: 'The car', page: 'car', note: 'Wipers, fog lamps, cabin light, windows' },
@@ -1371,6 +1374,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { film: '', replay: 'T
       { label: 'Picture quality', value: () => (wantQ === 'auto' ? (PICKED === 'auto' ? `Auto (${levelName(QNAME)})` : 'Auto') : levelName(wantQ)), change: (by) => { wantQ = cycle(['auto', ...ORDER], wantQ, by); }, note: wantQ !== PICKED ? (ALIKE.includes(wantQ) && ALIKE.includes(QNAME) ? 'It changes when you leave this menu' : 'The game loads again when you leave this menu') : wantQ === 'auto' || START.by === 'crash' ? `Chosen for this computer: ${START.why.join(', ')}` : 'Lower it if the game does not run smoothly. Auto lets the game choose' },
       ...(START.pick === 'auto' && (START.by === 'crash' || /too slow|room to spare/.test(START.why.join())) ? [{ label: 'Check this computer again', go: () => { guard.choose('auto', START.chip); startAgain(); }, note: 'Forgets what earlier drives taught and looks at the computer afresh' }] : []),
       { label: 'Frame limit', value: () => (limit === 'auto' ? `Auto (${pacer.st.fps || 'none'})` : limit === 'off' ? 'Off' : limit), change: (by) => { limit = cycle(['auto', '30', '60', 'off'], limit, by); pacer.set(limitOf(limit)); }, note: '30 leaves a small computer time for everything else' }],
+    day: () => [...dayRows(climate, (o) => settings.set('sky', o))],
     sound: () => [
       { label: 'Sound', value: () => onOff(sound && !sound.muted), change: () => { if (sound) sound.mute(); } },
       { label: 'Volume', value: () => (sound ? `${Math.round(sound.volume * 100)}%` : ''), change: (by) => { if (sound) sound.louder(by * 0.1); } },
@@ -1415,6 +1419,7 @@ $('laps').addEventListener('click', (e) => { if (e.target.closest && e.target.cl
 function pausedFrame(dt) {                          // time stands still: the last picture stays, drawn again only when something on it changed
   if (sound && sound.ctx && sound.ctx.state === 'running') sound.ctx.suspend();
   acc = 0; if (inRoom()) matesIdle(dt); if (menu.page === 'map') return mapFrame(dt); if (orbit) return orbitFrame(dt);
+  if (climate && menu.page === 'day') { climate.update(dt, { camera, inside: cams.inside, traffic: flow && flow.cars }); light.update(camera); if (clouds) clouds.update(camera, performance.now() / 1000); still = Math.max(still, 1); }      // (the sky changes while one picks it)
   if (tale) tale.idle(dt); if (still > 0) { if (menu.page === 'film' && still === 8 && veg) veg.update(pose.x, pose.y, true); still--; moveCamera(dt, true); drawFrame(); }      // (behind a film the road of the drive after it is laid out)
 }
 // the others drive on meanwhile: their distances in the list, their cars on the map
@@ -1607,7 +1612,7 @@ function drivePicture(dt, now, part) {
   placeModel(dt); if (damage) damage.frame(dt, camera.position);
   moveCamera(dt); drawGhost(dt, !menu.driving); if (flow) flowStep(dt, (1 - part) * PHYSICS_DT); else if (traffic) { trafficStep(); if (traffic.cars.length) traffic.settle(dt); trafficCars.update(traffic, dt, { back: (1 - part) * PHYSICS_DT, dark: Math.max(dimNow() ? 1 : 0, 0.8 * shadeNow), me: { yaw: pose.yaw, v: Math.abs(car.vx) } }); }
   if (mates) matesPicture(dt, (1 - part) * PHYSICS_DT, Math.max(dimNow() ? 1 : 0, 0.8 * shadeNow));
-  riderStep(dt); carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: cams.inside, shade: shadeNow, screen: carFx.screen });
+  riderStep(dt); if (climate) climate.wipe(carView.cabin, dt); carView.update(dt, { input: fxInput, steer: pose.steer, crashed: crashWatch.crashed, inside: cams.inside, shade: shadeNow, screen: carFx.screen });
   if (veg) { track.solids.ahead(pose.x, pose.y); veg.update(camera.position.x, -camera.position.z, false, camera); }
   TREE_WIND.pgWindT.value = now / 1000;
   if (houses) houses.update(camera);
@@ -1618,9 +1623,9 @@ function drivePicture(dt, now, part) {
   if (props) props.update(dt, pose, camera);
   if (water) water.update(now / 1000, camera.position);
   updateEffects(dt);
-  if (sound && !(show && show.on && !show.playing)) sound.frame(fxInput, dt);
+  if (sound && !(show && show.on && !show.playing)) sound.frame(fxInput, dt); if (climate) climate.sound(sound, { inside: cams.inside, speed: Math.abs(car.vx) });
   if (!show || !show.on) shake(dt);
-  light.update(camera); if (climate) climate.update(dt, { camera, inside: cams.inside && !orbit, traffic: flow && flow.cars, back: (1 - part) * PHYSICS_DT }); if (clouds) clouds.update(camera, now / 1000);
+  light.update(camera); if (climate) { climate.race(!!laps.mode || !!(bench && bench.on) || !!racing('way')); climate.update(dt, { camera, inside: cams.inside && !orbit, traffic: flow && flow.cars, back: (1 - part) * PHYSICS_DT }); } if (clouds) clouds.update(camera, now / 1000);
   postNote.t -= dt; if (hello) hello.step(dt, quiet ? 0 : Math.abs(car.vx), padNow.on);
   hud(quiet);
   lapHud(dt, quiet);

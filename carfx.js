@@ -299,6 +299,7 @@ export function stepCarFx(st, sig, ctx, dt, fx) {
   } else {
     B.wet = Math.max(0, B.wet - dt / CARFX.wetDry);
   }
+  if (ctx.rain > 0) { const k = ctx.rain * (0.5 + 0.5 * st.rand()); B.wet = Math.min(1, B.wet + dt * ctx.rain * 0.08); splash.low += 26 * k; splash.high += 34 * k; splash.screen += 60 * k * (1 + sig.speed / 25); }      // (rain, in a world with weather: climate/)
   {   // the drops themselves: held by the surface, pushed by the air and the car's g-forces, run down, merge, dry
     const dc = { v: ctx.car ? ctx.car.vx : sig.speed, ax: ctx.car ? ctx.car.ax || 0 : 0, ay: ctx.car ? ctx.car.ay || 0 : 0 };
     stepPanel(st.panels.low, 'low', dc, dt, splash.low, st.rand); stepPanel(st.panels.high, 'high', dc, dt, splash.high, st.rand);
