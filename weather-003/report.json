@@ -1,0 +1,1480 @@
+{
+ "job": "weather-003",
+ "commit": "d1fd41b",
+ "runs": [
+  {
+   "name": "medium-speed",
+   "views": [
+    [
+     "fixed",
+     35.41
+    ],
+    [
+     "day12",
+     43.51
+    ],
+    [
+     "day48rain",
+     23.47
+    ],
+    [
+     "nightrain",
+     23.46
+    ],
+    [
+     "clear",
+     24.45
+    ],
+    [
+     "storm",
+     24.44
+    ],
+    [
+     "live",
+     9.48
+    ]
+   ],
+   "open": 6.0,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1211,
+    "textures": 117,
+    "heap": 661,
+    "land": {
+     "tiles": 302,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1217,
+    "textures": 120,
+    "heap": 651,
+    "land": {
+     "tiles": 302,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 989 ms",
+    "log TOLD {\"name\":\"one fixed hour\",\"n\":1150,\"mid\":12.5,\"p99\":17.2,\"most\":33.7,\"over20\":11,\"over34\":0,\"hour\":14.6,\"rain\":0}",
+    "log TOLD {\"name\":\"a day in 12 minutes\",\"n\":2869,\"mid\":13.3,\"p99\":30.8,\"most\":34,\"over20\":119,\"over34\":0,\"hour\":16.03,\"rain\":0}",
+    "log TOLD {\"name\":\"a day in 48 minutes, rain\",\"n\":1370,\"mid\":14.4,\"p99\":31.9,\"most\":34.1,\"over20\":80,\"over34\":1,\"hour\":16.24,\"rain\":0.62}",
+    "log TOLD {\"name\":\"night, rain\",\"n\":966,\"mid\":15.3,\"p99\":33.5,\"most\":34.3,\"over20\":125,\"over34\":2,\"hour\":20,\"rain\":0.62}",
+    "log TOLD {\"name\":\"clear, driving\",\"n\":1610,\"mid\":11.7,\"p99\":30.1,\"most\":32.7,\"over20\":44,\"over34\":0,\"hour\":14.6,\"rain\":0}",
+    "log TOLD {\"name\":\"night, storm, driving\",\"n\":1487,\"mid\":12.8,\"p99\":31.2,\"most\":34.1,\"over20\":128,\"over34\":1,\"hour\":20,\"rain\":1}",
+    "log TOLD live [{\"year\":2026,\"month\":12,\"day\":29,\"hour\":18.373106944444444},{\"cumulus\":0.08000000000000002,\"deck\":0,\"dark\":0,\"rain\":0,\"sight\":6.199646443154361,\"fog\":1000,\"high\":120,\"storm\":0,\"wind\":1.15,\"cirrus\":0.08000000000000002},true]"
+   ]
+  },
+  {
+   "name": "high-speed",
+   "views": [
+    [
+     "fixed",
+     35.48
+    ],
+    [
+     "day12",
+     43.42
+    ],
+    [
+     "day48rain",
+     23.5
+    ],
+    [
+     "nightrain",
+     23.51
+    ],
+    [
+     "clear",
+     24.41
+    ],
+    [
+     "storm",
+     24.48
+    ],
+    [
+     "live",
+     9.43
+    ]
+   ],
+   "open": 5.8,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1392,
+    "textures": 117,
+    "heap": 1263,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1407,
+    "textures": 120,
+    "heap": 663,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1066 ms",
+    "log TOLD {\"name\":\"one fixed hour\",\"n\":1111,\"mid\":12.9,\"p99\":30.1,\"most\":31.4,\"over20\":17,\"over34\":0,\"hour\":14.6,\"rain\":0}",
+    "log TOLD {\"name\":\"a day in 12 minutes\",\"n\":2776,\"mid\":13.6,\"p99\":32.2,\"most\":34.6,\"over20\":411,\"over34\":3,\"hour\":16.03,\"rain\":0}",
+    "log TOLD {\"name\":\"a day in 48 minutes, rain\",\"n\":1326,\"mid\":14.9,\"p99\":33.5,\"most\":34.3,\"over20\":209,\"over34\":4,\"hour\":16.24,\"rain\":0.62}",
+    "log TOLD {\"name\":\"night, rain\",\"n\":947,\"mid\":15.5,\"p99\":33.9,\"most\":34.7,\"over20\":218,\"over34\":5,\"hour\":20,\"rain\":0.62}",
+    "log TOLD {\"name\":\"clear, driving\",\"n\":1546,\"mid\":12.2,\"p99\":30.7,\"most\":33,\"over20\":97,\"over34\":0,\"hour\":14.6,\"rain\":0}",
+    "log TOLD {\"name\":\"night, storm, driving\",\"n\":1380,\"mid\":13.1,\"p99\":32.7,\"most\":34.5,\"over20\":336,\"over34\":1,\"hour\":20,\"rain\":1}",
+    "log TOLD live [{\"year\":2026,\"month\":12,\"day\":29,\"hour\":18.42610638888889},{\"cumulus\":0.08000000000000002,\"deck\":0,\"dark\":0,\"rain\":0,\"sight\":6.125173715209233,\"fog\":1000,\"high\":120,\"storm\":0,\"wind\":1.15,\"cirrus\":0.08000000000000002},true]"
+   ]
+  },
+  {
+   "name": "medium",
+   "views": [
+    [
+     "town-dawn",
+     1.16
+    ],
+    [
+     "town-dawn",
+     0.49
+    ],
+    [
+     "town-noon",
+     0.48
+    ],
+    [
+     "town-noon",
+     0.5
+    ],
+    [
+     "town-sunset",
+     0.48
+    ],
+    [
+     "town-sunset",
+     0.5
+    ],
+    [
+     "town-dusk",
+     0.5
+    ],
+    [
+     "town-dusk",
+     0.52
+    ],
+    [
+     "town-night",
+     0.51
+    ],
+    [
+     "town-night",
+     0.51
+    ],
+    [
+     "town-cloud",
+     0.44
+    ],
+    [
+     "town-cloud",
+     0.51
+    ],
+    [
+     "town-rain",
+     0.53
+    ],
+    [
+     "town-rain",
+     0.53
+    ],
+    [
+     "town-rainnight",
+     0.5
+    ],
+    [
+     "town-rainnight",
+     0.55
+    ],
+    [
+     "town-fog",
+     0.49
+    ],
+    [
+     "town-fog",
+     0.45
+    ],
+    [
+     "town-haze",
+     0.48
+    ],
+    [
+     "town-haze",
+     0.49
+    ],
+    [
+     "town-storm",
+     0.48
+    ],
+    [
+     "town-storm",
+     0.52
+    ],
+    [
+     "road-dawn",
+     1.06
+    ],
+    [
+     "road-dawn",
+     0.4
+    ],
+    [
+     "road-noon",
+     0.41
+    ],
+    [
+     "road-noon",
+     0.39
+    ],
+    [
+     "road-sunset",
+     0.42
+    ],
+    [
+     "road-sunset",
+     0.4
+    ],
+    [
+     "road-dusk",
+     0.3
+    ],
+    [
+     "road-dusk",
+     0.33
+    ],
+    [
+     "road-night",
+     0.41
+    ],
+    [
+     "road-night",
+     0.41
+    ],
+    [
+     "road-cloud",
+     0.3
+    ],
+    [
+     "road-cloud",
+     0.42
+    ],
+    [
+     "road-rain",
+     0.34
+    ],
+    [
+     "road-rain",
+     0.43
+    ],
+    [
+     "road-rainnight",
+     0.46
+    ],
+    [
+     "road-rainnight",
+     0.45
+    ],
+    [
+     "road-fog",
+     0.41
+    ],
+    [
+     "road-fog",
+     0.38
+    ],
+    [
+     "road-haze",
+     0.41
+    ],
+    [
+     "road-haze",
+     0.38
+    ],
+    [
+     "road-storm",
+     0.38
+    ],
+    [
+     "road-storm",
+     0.44
+    ],
+    [
+     "field-dawn",
+     1.02
+    ],
+    [
+     "field-dawn",
+     0.39
+    ],
+    [
+     "field-noon",
+     0.38
+    ],
+    [
+     "field-noon",
+     0.4
+    ],
+    [
+     "field-sunset",
+     0.38
+    ],
+    [
+     "field-sunset",
+     0.39
+    ],
+    [
+     "field-dusk",
+     0.31
+    ],
+    [
+     "field-dusk",
+     0.37
+    ],
+    [
+     "field-night",
+     0.39
+    ],
+    [
+     "field-night",
+     0.37
+    ],
+    [
+     "field-cloud",
+     0.32
+    ],
+    [
+     "field-cloud",
+     0.41
+    ],
+    [
+     "field-rain",
+     0.31
+    ],
+    [
+     "field-rain",
+     0.37
+    ],
+    [
+     "field-rainnight",
+     0.32
+    ],
+    [
+     "field-rainnight",
+     0.43
+    ],
+    [
+     "field-fog",
+     0.4
+    ],
+    [
+     "field-fog",
+     0.38
+    ],
+    [
+     "field-haze",
+     0.37
+    ],
+    [
+     "field-haze",
+     0.35
+    ],
+    [
+     "field-storm",
+     0.38
+    ],
+    [
+     "field-storm",
+     0.38
+    ],
+    [
+     "attariya-dawn",
+     1.16
+    ],
+    [
+     "attariya-dawn",
+     0.44
+    ],
+    [
+     "attariya-noon",
+     0.47
+    ],
+    [
+     "attariya-noon",
+     0.44
+    ],
+    [
+     "attariya-sunset",
+     0.45
+    ],
+    [
+     "attariya-sunset",
+     0.44
+    ],
+    [
+     "attariya-dusk",
+     0.44
+    ],
+    [
+     "attariya-dusk",
+     0.45
+    ],
+    [
+     "attariya-night",
+     0.45
+    ],
+    [
+     "attariya-night",
+     0.44
+    ],
+    [
+     "attariya-cloud",
+     0.44
+    ],
+    [
+     "attariya-cloud",
+     0.45
+    ],
+    [
+     "attariya-rain",
+     0.51
+    ],
+    [
+     "attariya-rain",
+     0.46
+    ],
+    [
+     "attariya-rainnight",
+     0.47
+    ],
+    [
+     "attariya-rainnight",
+     0.47
+    ],
+    [
+     "attariya-fog",
+     0.45
+    ],
+    [
+     "attariya-fog",
+     0.42
+    ],
+    [
+     "attariya-haze",
+     0.43
+    ],
+    [
+     "attariya-haze",
+     0.44
+    ],
+    [
+     "attariya-storm",
+     0.5
+    ],
+    [
+     "attariya-storm",
+     0.51
+    ]
+   ],
+   "open": 3.3,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 735,
+    "textures": 93,
+    "heap": 1113,
+    "land": {
+     "tiles": 302,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 737,
+    "textures": 96,
+    "heap": 958,
+    "land": {
+     "tiles": 306,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1054 ms"
+   ]
+  },
+  {
+   "name": "high",
+   "views": [
+    [
+     "town-dawn",
+     1.57
+    ],
+    [
+     "town-dawn",
+     0.48
+    ],
+    [
+     "town-noon",
+     0.51
+    ],
+    [
+     "town-noon",
+     0.49
+    ],
+    [
+     "town-sunset",
+     0.49
+    ],
+    [
+     "town-sunset",
+     0.49
+    ],
+    [
+     "town-dusk",
+     0.48
+    ],
+    [
+     "town-dusk",
+     0.52
+    ],
+    [
+     "town-night",
+     0.48
+    ],
+    [
+     "town-night",
+     0.5
+    ],
+    [
+     "town-cloud",
+     0.48
+    ],
+    [
+     "town-cloud",
+     0.53
+    ],
+    [
+     "town-rain",
+     0.53
+    ],
+    [
+     "town-rain",
+     0.53
+    ],
+    [
+     "town-rainnight",
+     0.56
+    ],
+    [
+     "town-rainnight",
+     0.56
+    ],
+    [
+     "town-fog",
+     0.52
+    ],
+    [
+     "town-fog",
+     0.48
+    ],
+    [
+     "town-haze",
+     0.47
+    ],
+    [
+     "town-haze",
+     0.48
+    ],
+    [
+     "town-storm",
+     0.47
+    ],
+    [
+     "town-storm",
+     0.55
+    ],
+    [
+     "road-dawn",
+     1.12
+    ],
+    [
+     "road-dawn",
+     0.37
+    ],
+    [
+     "road-noon",
+     0.41
+    ],
+    [
+     "road-noon",
+     0.4
+    ],
+    [
+     "road-sunset",
+     0.4
+    ],
+    [
+     "road-sunset",
+     0.4
+    ],
+    [
+     "road-dusk",
+     0.42
+    ],
+    [
+     "road-dusk",
+     0.43
+    ],
+    [
+     "road-night",
+     0.43
+    ],
+    [
+     "road-night",
+     0.4
+    ],
+    [
+     "road-cloud",
+     0.33
+    ],
+    [
+     "road-cloud",
+     0.39
+    ],
+    [
+     "road-rain",
+     0.33
+    ],
+    [
+     "road-rain",
+     0.4
+    ],
+    [
+     "road-rainnight",
+     0.46
+    ],
+    [
+     "road-rainnight",
+     0.47
+    ],
+    [
+     "road-fog",
+     0.44
+    ],
+    [
+     "road-fog",
+     0.4
+    ],
+    [
+     "road-haze",
+     0.4
+    ],
+    [
+     "road-haze",
+     0.4
+    ],
+    [
+     "road-storm",
+     0.41
+    ],
+    [
+     "road-storm",
+     0.46
+    ],
+    [
+     "field-dawn",
+     1.11
+    ],
+    [
+     "field-dawn",
+     0.39
+    ],
+    [
+     "field-noon",
+     0.42
+    ],
+    [
+     "field-noon",
+     0.4
+    ],
+    [
+     "field-sunset",
+     0.39
+    ],
+    [
+     "field-sunset",
+     0.4
+    ],
+    [
+     "field-dusk",
+     0.38
+    ],
+    [
+     "field-dusk",
+     0.41
+    ],
+    [
+     "field-night",
+     0.4
+    ],
+    [
+     "field-night",
+     0.4
+    ],
+    [
+     "field-cloud",
+     0.4
+    ],
+    [
+     "field-cloud",
+     0.43
+    ],
+    [
+     "field-rain",
+     0.42
+    ],
+    [
+     "field-rain",
+     0.4
+    ],
+    [
+     "field-rainnight",
+     0.42
+    ],
+    [
+     "field-rainnight",
+     0.43
+    ],
+    [
+     "field-fog",
+     0.41
+    ],
+    [
+     "field-fog",
+     0.39
+    ],
+    [
+     "field-haze",
+     0.38
+    ],
+    [
+     "field-haze",
+     0.36
+    ],
+    [
+     "field-storm",
+     0.36
+    ],
+    [
+     "field-storm",
+     0.39
+    ],
+    [
+     "attariya-dawn",
+     1.16
+    ],
+    [
+     "attariya-dawn",
+     0.5
+    ],
+    [
+     "attariya-noon",
+     0.5
+    ],
+    [
+     "attariya-noon",
+     0.44
+    ],
+    [
+     "attariya-sunset",
+     0.5
+    ],
+    [
+     "attariya-sunset",
+     0.46
+    ],
+    [
+     "attariya-dusk",
+     0.46
+    ],
+    [
+     "attariya-dusk",
+     0.45
+    ],
+    [
+     "attariya-night",
+     0.5
+    ],
+    [
+     "attariya-night",
+     0.51
+    ],
+    [
+     "attariya-cloud",
+     0.48
+    ],
+    [
+     "attariya-cloud",
+     0.5
+    ],
+    [
+     "attariya-rain",
+     0.49
+    ],
+    [
+     "attariya-rain",
+     0.46
+    ],
+    [
+     "attariya-rainnight",
+     0.48
+    ],
+    [
+     "attariya-rainnight",
+     0.47
+    ],
+    [
+     "attariya-fog",
+     0.45
+    ],
+    [
+     "attariya-fog",
+     0.49
+    ],
+    [
+     "attariya-haze",
+     0.45
+    ],
+    [
+     "attariya-haze",
+     0.45
+    ],
+    [
+     "attariya-storm",
+     0.49
+    ],
+    [
+     "attariya-storm",
+     0.51
+    ]
+   ],
+   "open": 3.4,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 892,
+    "textures": 93,
+    "heap": 1191,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 796,
+    "textures": 96,
+    "heap": 821,
+    "land": {
+     "tiles": 374,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1079 ms"
+   ]
+  },
+  {
+   "name": "low",
+   "views": [
+    [
+     "town-dawn",
+     1.23
+    ],
+    [
+     "town-dawn",
+     0.46
+    ],
+    [
+     "town-noon",
+     0.41
+    ],
+    [
+     "town-noon",
+     0.45
+    ],
+    [
+     "town-sunset",
+     0.44
+    ],
+    [
+     "town-sunset",
+     0.4
+    ],
+    [
+     "town-dusk",
+     0.39
+    ],
+    [
+     "town-dusk",
+     0.45
+    ],
+    [
+     "town-night",
+     0.42
+    ],
+    [
+     "town-night",
+     0.45
+    ],
+    [
+     "town-cloud",
+     0.41
+    ],
+    [
+     "town-cloud",
+     0.45
+    ],
+    [
+     "town-rain",
+     0.39
+    ],
+    [
+     "town-rain",
+     0.45
+    ],
+    [
+     "town-rainnight",
+     0.45
+    ],
+    [
+     "town-rainnight",
+     0.41
+    ],
+    [
+     "town-fog",
+     0.45
+    ],
+    [
+     "town-fog",
+     0.42
+    ],
+    [
+     "town-haze",
+     0.42
+    ],
+    [
+     "town-haze",
+     0.39
+    ],
+    [
+     "town-storm",
+     0.39
+    ],
+    [
+     "town-storm",
+     0.46
+    ],
+    [
+     "road-dawn",
+     0.87
+    ],
+    [
+     "road-dawn",
+     0.33
+    ],
+    [
+     "road-noon",
+     0.33
+    ],
+    [
+     "road-noon",
+     0.32
+    ],
+    [
+     "road-sunset",
+     0.32
+    ],
+    [
+     "road-sunset",
+     0.32
+    ],
+    [
+     "road-dusk",
+     0.28
+    ],
+    [
+     "road-dusk",
+     0.31
+    ],
+    [
+     "road-night",
+     0.35
+    ],
+    [
+     "road-night",
+     0.35
+    ],
+    [
+     "road-cloud",
+     0.28
+    ],
+    [
+     "road-cloud",
+     0.31
+    ],
+    [
+     "road-rain",
+     0.28
+    ],
+    [
+     "road-rain",
+     0.32
+    ],
+    [
+     "road-rainnight",
+     0.35
+    ],
+    [
+     "road-rainnight",
+     0.36
+    ],
+    [
+     "road-fog",
+     0.35
+    ],
+    [
+     "road-fog",
+     0.33
+    ],
+    [
+     "road-haze",
+     0.35
+    ],
+    [
+     "road-haze",
+     0.35
+    ],
+    [
+     "road-storm",
+     0.33
+    ],
+    [
+     "road-storm",
+     0.34
+    ]
+   ],
+   "open": 3.5,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 570,
+    "textures": 87,
+    "heap": 615,
+    "land": {
+     "tiles": 234,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 540,
+    "textures": 88,
+    "heap": 835,
+    "land": {
+     "tiles": 254,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 963 ms"
+   ]
+  },
+  {
+   "name": "lite",
+   "views": [
+    [
+     "town-dawn",
+     0.94
+    ],
+    [
+     "town-dawn",
+     0.46
+    ],
+    [
+     "town-noon",
+     0.44
+    ],
+    [
+     "town-noon",
+     0.29
+    ],
+    [
+     "town-sunset",
+     0.43
+    ],
+    [
+     "town-sunset",
+     0.46
+    ],
+    [
+     "town-dusk",
+     0.42
+    ],
+    [
+     "town-dusk",
+     0.5
+    ],
+    [
+     "town-night",
+     0.46
+    ],
+    [
+     "town-night",
+     0.43
+    ],
+    [
+     "town-cloud",
+     0.42
+    ],
+    [
+     "town-cloud",
+     0.46
+    ],
+    [
+     "town-rain",
+     0.44
+    ],
+    [
+     "town-rain",
+     0.45
+    ],
+    [
+     "town-rainnight",
+     0.48
+    ],
+    [
+     "town-rainnight",
+     0.49
+    ],
+    [
+     "town-fog",
+     0.42
+    ],
+    [
+     "town-fog",
+     0.4
+    ],
+    [
+     "town-haze",
+     0.43
+    ],
+    [
+     "town-haze",
+     0.43
+    ],
+    [
+     "town-storm",
+     0.43
+    ],
+    [
+     "town-storm",
+     0.47
+    ],
+    [
+     "road-dawn",
+     0.7
+    ],
+    [
+     "road-dawn",
+     0.35
+    ],
+    [
+     "road-noon",
+     0.32
+    ],
+    [
+     "road-noon",
+     0.33
+    ],
+    [
+     "road-sunset",
+     0.34
+    ],
+    [
+     "road-sunset",
+     0.33
+    ],
+    [
+     "road-dusk",
+     0.35
+    ],
+    [
+     "road-dusk",
+     0.33
+    ],
+    [
+     "road-night",
+     0.36
+    ],
+    [
+     "road-night",
+     0.36
+    ],
+    [
+     "road-cloud",
+     0.34
+    ],
+    [
+     "road-cloud",
+     0.34
+    ],
+    [
+     "road-rain",
+     0.34
+    ],
+    [
+     "road-rain",
+     0.35
+    ],
+    [
+     "road-rainnight",
+     0.32
+    ],
+    [
+     "road-rainnight",
+     0.38
+    ],
+    [
+     "road-fog",
+     0.33
+    ],
+    [
+     "road-fog",
+     0.31
+    ],
+    [
+     "road-haze",
+     0.34
+    ],
+    [
+     "road-haze",
+     0.34
+    ],
+    [
+     "road-storm",
+     0.33
+    ],
+    [
+     "road-storm",
+     0.34
+    ]
+   ],
+   "open": 5.2,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 257,
+    "textures": 57,
+    "heap": 615,
+    "land": {
+     "tiles": 194,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 353,
+    "textures": 60,
+    "heap": 718,
+    "land": {
+     "tiles": 170,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 1.0 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.0 s (24 of 24 kept from the last start)",
+    "log the houses of the province: textures ready in 0.1 s (32 of 32 kept from the last start)",
+    "log polish lighting: world map 768 x 768, ready in 585 ms"
+   ]
+  },
+  {
+   "name": "mediumgrade5",
+   "views": [
+    [
+     "town-dawn",
+     1.25
+    ],
+    [
+     "town-dawn",
+     0.48
+    ],
+    [
+     "town-noon",
+     0.5
+    ],
+    [
+     "town-noon",
+     0.49
+    ],
+    [
+     "town-sunset",
+     0.5
+    ],
+    [
+     "town-sunset",
+     0.48
+    ],
+    [
+     "town-dusk",
+     0.49
+    ],
+    [
+     "town-dusk",
+     0.51
+    ],
+    [
+     "town-night",
+     0.48
+    ],
+    [
+     "town-night",
+     0.51
+    ],
+    [
+     "town-cloud",
+     0.49
+    ],
+    [
+     "town-cloud",
+     0.53
+    ],
+    [
+     "town-rain",
+     0.51
+    ],
+    [
+     "town-rain",
+     0.5
+    ],
+    [
+     "town-rainnight",
+     0.51
+    ],
+    [
+     "town-rainnight",
+     0.53
+    ],
+    [
+     "town-fog",
+     0.5
+    ],
+    [
+     "town-fog",
+     0.46
+    ],
+    [
+     "town-haze",
+     0.48
+    ],
+    [
+     "town-haze",
+     0.49
+    ],
+    [
+     "town-storm",
+     0.48
+    ],
+    [
+     "town-storm",
+     0.52
+    ]
+   ],
+   "open": 3.2,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 735,
+    "textures": 93,
+    "heap": 1099,
+    "land": {
+     "tiles": 302,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 750,
+    "textures": 94,
+    "heap": 1277,
+    "land": {
+     "tiles": 306,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1060 ms"
+   ]
+  }
+ ]
+}
