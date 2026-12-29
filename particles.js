@@ -270,7 +270,7 @@ export function createParticles({ BASE }) {
       const I = light.sun.intensity * Math.max(0, d[1] > 0 ? 1 : 0);
       // a white surface facing the sun: I / pi (three's Lambert); the sky on open ground about skyShare of the sun's
       uniforms.sunRad.value.copy(light.sun.color).multiplyScalar(I / Math.PI * 0.55);
-      uniforms.skyRad.value.setRGB(0.72, 0.8, 1.0).multiplyScalar(I * 0.25 * Math.max(0.2, d[1]) / Math.PI * 1.4);
+      uniforms.skyRad.value.setRGB(0.72, 0.8, 1.0).multiplyScalar(I * 0.25 * Math.max(0.2, d[1]) / Math.PI * 1.4); if (light.skyRad) uniforms.skyRad.value.setRGB(...light.skyRad);      // (a grey sky, dusk and night: climate/flow.js)
     }
   }
   // post.js: draw layers 0-1 into its own picture, soft against the scene's depth

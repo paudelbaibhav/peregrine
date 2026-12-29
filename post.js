@@ -533,7 +533,7 @@ export function createPost(renderer, { light } = {}) {
       const rad = Math.tan(0.0047) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.5;   // sun disc radius, share of screen height
       sunMat.uniforms.radius.value.set(rad / camera.aspect * 0.8, rad * 0.8);
       draw(sunMat, sunRT);      // (a 24-sample pass on one pixel: always, or its shader was first built the first time you faced the sun, on the climb)
-      fu.sunColor.value.copy(light.sun.color);
+      fu.sunColor.value.copy(light.sun.color); if (light.glare != null) fu.sunColor.value.multiplyScalar(light.glare);      // (behind cloud, fog and at night the sun does not dazzle: climate/flow.js)
     }
     // 5. the final pass to the screen
     camera.updateMatrixWorld();

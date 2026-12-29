@@ -4,6 +4,8 @@
 // They read twelve grounds in two picture arrays; the maps are two more: four pictures in all, whatever the size of the province.
 import * as THREE from 'three';
 import { packedArrays } from '../texarray.js';
+import { CLIMATE, C } from '../sky.js';
+import { CROPS } from '../climate/season.js';
 import { PAINT_LITE, S as SCENE } from '../scenery.js';
 import { SEASON, v3 } from './season.js';
 
@@ -23,10 +25,12 @@ void pvPlot( vec2 p, out float kind, out float tone, out float bank ) {
 vec3 pvRipe( float tone ) { return mix( ${v3(SEASON.rice[0])}, ${v3(SEASON.rice[1])}, smoothstep( 0.25, 0.95, tone ) ); }
 `;
 const COMMON = `
+${C('#define PG_SEASON_DECL')}
 uniform highp sampler2DArray pvAlb, pvNrm; uniform float pvTile[ 12 ]; varying vec3 vPvW; varying vec3 vPvN;
-${PLOTS}vec3 pvLin( vec3 c ) { return c * ( c * ( c * 0.305306011 + 0.682171111 ) + 0.012522878 ); }
+${PLOTS}${CROPS}
+vec3 pvLin( vec3 c ) { return c * ( c * ( c * 0.305306011 + 0.682171111 ) + 0.012522878 ); }
 struct PvSum { vec3 c; float r; vec2 n; float w; };
-vec2 pvDx, pvDy; float pvK, pvFar; vec3 pvTilt; float pvRough;
+vec2 pvDx, pvDy; float pvK, pvFar; vec3 pvTilt; float pvRough;${CLIMATE ? ' float pgHollow = 0.0, pgSoak = 0.0;' : ''}
 // one ground, by weight. Read twice where it is near, moved by a slow noise, so its repeat is never seen; its light spots are its high ones, so grass fills the hollows and stones stand out of the earth
 void pvAdd( inout PvSum o, int i, vec2 p, float w, vec3 tint ) {
   if ( w < 0.02 ) return; float T = 1.0 / pvTile[ i ]; vec2 uv = p * T, dx = pvDx * T, dy = pvDy * T; float L = float( i );
@@ -63,14 +67,16 @@ ${RINGS}`, map: `
   float rag = mix( 0.85, 0.16, smoothstep( 0.4, 0.9, hard ) ), edge = street + rag * fine * near, on = 1.0 - smoothstep( - 0.10 - 0.35 * px, 0.10 + 0.35 * px, edge ), bt = smoothstep( 0.85, 0.95, hard ), cc = smoothstep( 0.55, 0.62, hard ) * ( 1.0 - smoothstep( 0.72, 0.80, hard ) ), gr = smoothstep( 0.2, 0.3, hard ) * ( 1.0 - smoothstep( 0.4, 0.5, hard ) ), ea = 1.0 - max( max( bt, cc ), gr );
   float shoulder = ( 1.0 - on ) * smoothstep( 2.6, 0.2, street + 1.1 * fine ), dusty = max( shoulder * 0.85, smoothstep( 7.0, 1.0, kerb + 2.5 * fine ) );
   float kind, tone, bank; pvPlot( pvP, kind, tone, bank ); bank += 0.35 * fine; float bund = ( 1.0 - smoothstep( 0.35 + 0.2 * px, 0.75 + 0.4 * px, bank ) ) * ( 1.0 - 0.6 * smoothstep( 300.0, 900.0, pvD ) );
-  float rice = step( kind, 0.80 ), stub = step( 0.80, kind ) * step( kind, 0.88 ), till = step( 0.88, kind ) * step( kind, 0.92 ), veg = step( 0.92, kind ); vec3 riceC = pvRipe( tone + 0.25 * ( n3 - 0.5 ) ) * ( 0.86 + 0.28 * n1 );
+  float rice = step( kind, 0.80 ), stub = step( 0.80, kind ) * step( kind, 0.88 ), till = step( 0.88, kind ) * step( kind, 0.92 ), veg = step( 0.92, kind ); vec3 riceC = pvRipe( tone + 0.25 * ( n3 - 0.5 ) ) * ( 0.86 + 0.28 * n1 );${C(`
+  // what stands there this month (climate/season.js): the crop takes the place of October's rice, earth and straw lie between and after it
+  PgPlot plot = pgPlot( kind, tone, n3 ); float strawy = plot.straw, open_ = 1.0 - veg; riceC = plot.tint * ( 0.86 + 0.28 * n1 ); rice = plot.cover * open_; stub = open_ * ( 1.0 - plot.cover ); till = 0.0;`)}
   float bare = built * smoothstep( 0.30, 0.62, 0.55 * n1 + 0.45 * n3 + 0.25 * built ), grass = 1.0;
   // around a house: a skirt of cement or of trodden earth, damp and dark against the wall
   float skirt = smoothstep( 1.15, 0.85, house + 0.25 * fine ) * near * step( 0.02, built );
   float ground = 1.0 - on; PvSum o = PvSum( vec3( 0.0 ), 0.0, vec2( 0.0 ), 0.0 ); float cw = crop * ground * ( 1.0 - dusty ) * ( 1.0 - bund ), ww = wood * ground * ( 1.0 - 0.7 * dusty ), sw = sand * ground, bw = max( bare, dusty ) * ground * ( 1.0 - sw ), gw = max( 0.0, ground * ( 1.0 - max( bw, max( cw, max( ww, sw ) ) ) ) + bund * crop * ground * 0.8 );
-  vec3 lush = mix( ${v3(SEASON.lush[0])}, ${v3(SEASON.lush[1])}, n3 ) * ( 0.80 + 0.42 * n4 ); bw *= 1.0 - skirt * 0.8;
+  vec3 lush = mix( ${v3(SEASON.lush[0])}, ${v3(SEASON.lush[1])}, n3 ) * ( 0.80 + 0.42 * n4 );${C(` lush = mix( lush, vec3( 1.38, 1.16, 0.74 ) * ( 0.80 + 0.3 * n3 ), clamp( ( pgLand.x - 0.18 ) * 1.15 * ( 0.55 + 0.9 * n1 ), 0.0, 0.92 ) );`)} bw *= 1.0 - skirt * 0.8;
   pvAdd( o, 0, pvP, gw + cw * ( rice + 0.75 * veg ), mix( lush, mix( riceC, vec3( 0.55, 0.95, 0.45 ), veg ), clamp( cw / max( gw + cw, 1e-3 ), 0.0, 1.0 ) ) );
-  pvAdd( o, 4, pvP, cw * ( stub + till + 0.3 * veg ), stub > 0.5 ? ${v3(SEASON.stubble)} : vec3( 0.80, 0.72, 0.62 ) );
+  pvAdd( o, 4, pvP, cw * ( stub + till + 0.3 * veg ), ${C('mix( vec3( 0.92, 0.80, 0.66 ) * ( 1.0 + 0.35 * pgLand.x ), vec3( 1.40, 1.24, 0.84 ), strawy )', `stub > 0.5 ? ${v3(SEASON.stubble)} : vec3( 0.80, 0.72, 0.62 )`)} );
   pvAdd( o, 6, pvP, ww * smoothstep( 0.25, 0.7, wood + 0.4 * ( n1 - 0.5 ) ), vec3( 1.12, 0.98, 0.74 ) );
   pvAdd( o, 1, pvP, bw * ( 0.55 + 0.6 * n3 ) + on * ea * 1.0, vec3( 1.20, 1.10, 0.98 ) * ( 0.86 + 0.3 * n1 ) );
   pvAdd( o, 2, pvP, bw * smoothstep( 0.35, 0.75, n1 + 0.3 * dusty ) * 0.9, vec3( 1.22, 1.14, 1.02 ) );
@@ -83,7 +89,10 @@ ${RINGS}`, map: `
   alb *= 1.0 - 0.30 * smoothstep( 0.7, 0.0, house ) * near * built; alb *= mix( 1.0, 0.86, on * ( 1.0 - bt ) * smoothstep( - 0.5, - 1.0, street ) * smoothstep( - 1.9, - 1.4, street ) ); alb *= 0.88 + 0.24 * n4;
   // standing crops are dark between their stalks and lean in the wind's patches; far off they are one tone
   alb *= 1.0 - cw * rice * 0.35 * smoothstep( 0.55, 0.15, n2 ) * ( 1.0 - pvFar );
-  // the wide road seen from afar, before its own stones stand there
+${C(`  pgSoak = 1.0 - on * max( bt, cc );      // (earth drinks the rain, blacktop carries it)
+  // a flooded plot: brown water that mirrors the sky, still between the banks, the young rice standing in it
+  { float w = cw * plot.wet * smoothstep( 0.30, 0.62, 0.55 * plot.wet + 0.35 * n1 + 0.10 * n2 ) * ( 1.0 - 0.55 * plot.cover * ( 1.0 - pvFar ) - 0.75 * plot.cover * pvFar ); alb = mix( alb, vec3( 0.060, 0.050, 0.036 ), w ); pvRough = mix( pvRough, 0.05, w ); pvTilt = normalize( mix( pvTilt, up, w ) ); pgHollow = w; }
+`)}  // the wide road seen from afar, before its own stones stand there
   float pav = 1.0 - smoothstep( 0.0, 0.05, A.a ); alb = mix( alb, vec3( 0.070, 0.070, 0.072 ), pav * smoothstep( 1.0, 2.4, px ) ); alb = mix( alb, vec3( 0.20, 0.17, 0.13 ) * ( 0.7 + 0.6 * n1 ), steep * 0.75 * ( 1.0 - wood * smoothstep( 60.0, 300.0, pvD ) ) );
   // forest farther than its trees are drawn: the crowns seen from afar, darker in the gullies between them
   { float far = wood * ground * smoothstep( 420.0, 1000.0, pvD ), a = pvNo( pvP / 9.0 ), b = pvNo( pvP / 46.0 + 5.0 ), c = pvNo( pvP / 240.0 + 11.0 ); a = mix( a, 0.5, smoothstep( 1500.0, 4000.0, pvD ) ); alb = mix( alb, mix( vec3( 0.026, 0.047, 0.013 ), vec3( 0.066, 0.092, 0.028 ), 0.40 * a + 0.35 * b + 0.25 * c ), far ); pvRough = mix( pvRough, 1.0, far ); }
@@ -99,7 +108,7 @@ float pvL( float x, float a, float w, float p ) { return smoothstep( w + p, w, a
   if ( kd < 2 ) {
     // blacktop: newer and older stretches, square patches where it was dug up, the two darker lines of the wheels in each lane, dust along the kerb
     float old = smoothstep( 0.46, 0.86, n3 + 0.25 * ( n1 - 0.5 ) ), dust = 0.0, wheel = 0.0; vec2 pc = floor( vec2( s / 7.0, x / 2.2 ) ); float patch_ = 0.0;
-    if ( kd == 0 ) { float lanes = max( 1.0, floor( w / 3.3 + 0.35 ) ), lw = w / lanes, u = fract( x / lw ) * lw - 0.5 * lw; wheel = ( 1.0 - smoothstep( 0.10, 0.62, abs( abs( u ) - 0.82 ) ) ) * ( 0.65 + 0.35 * n1 ); float e = min( x, w - x ); dust = smoothstep( 1.0, 0.05, e + 0.5 * ( n1 - 0.5 ) ); vec2 pf = vec2( s, x ) - pc * vec2( 7.0, 2.2 ); float h = pvH( pc + 3.0 ); patch_ = step( 0.984, h ) * step( 0.4, pf.x ) * step( pf.x, 2.0 + 4.0 * fract( h * 91.0 ) ) * step( 0.2, pf.y ) * step( pf.y, 2.0 ); alb = vec3( 1.0 ) - vec3( 0.10, 0.10, 0.09 ) * pvL( u, 0.0, 0.28, 0.35 ); }
+    if ( kd == 0 ) { float lanes = max( 1.0, floor( w / 3.3 + 0.35 ) ), lw = w / lanes, u = fract( x / lw ) * lw - 0.5 * lw; wheel = ( 1.0 - smoothstep( 0.10, 0.62, abs( abs( u ) - 0.82 ) ) ) * ( 0.65 + 0.35 * n1 ); float e = min( x, w - x ); dust = smoothstep( 1.0, 0.05, e + 0.5 * ( n1 - 0.5 ) );${CLIMATE ? ' pgHollow = 0.20 * smoothstep( 1.5, 0.1, e ) + 0.05 * wheel - 0.05;' : ''} vec2 pf = vec2( s, x ) - pc * vec2( 7.0, 2.2 ); float h = pvH( pc + 3.0 ); patch_ = step( 0.984, h ) * step( 0.4, pf.x ) * step( pf.x, 2.0 + 4.0 * fract( h * 91.0 ) ) * step( 0.2, pf.y ) * step( pf.y, 2.0 ); alb = vec3( 1.0 ) - vec3( 0.10, 0.10, 0.09 ) * pvL( u, 0.0, 0.28, 0.35 ); }
     else { dust = 0.35 * smoothstep( 0.45, 0.8, n1 ); alb = vec3( 1.0 ); }
     vec3 m = alb; pvAdd( o, 8, pvP, 1.0 - 0.75 * old + patch_, vec3( 2.0, 1.95, 1.88 ) ); if ( w > 6.0 ) old *= 0.30; pvAdd( o, 9, pvP, old * ( 1.0 - patch_ ), vec3( 1.62, 1.56, 1.46 ) ); pvAdd( o, 7, pvP, dust * 0.75 * smoothstep( 0.2, 0.7, 0.5 * n2 + 0.6 * dust ), vec3( 0.80, 0.76, 0.70 ) );
     pvEnd( o, up, alb, 0.85 ); alb *= m * ( 0.90 + 0.2 * n3 ); alb *= 1.0 - 0.15 * wheel; pvRough = mix( pvRough, 0.62, wheel * 0.5 ); alb = mix( alb, alb * 0.76, patch_ ); alb = mix( alb, vec3( dot( alb, vec3( 0.33 ) ) ) * vec3( 1.10, 1.03, 0.92 ), 0.35 ); alb *= mix( vec3( 0.68, 0.665, 0.64 ), vec3( 0.95 ), clamp( dust * 0.6, 0.0, 1.0 ) );      // (as dark as the photos have it, the dust along the kerb lighter)
@@ -121,6 +130,7 @@ float pvL( float x, float a, float w, float p ) { return smoothstep( w + p, w, a
 
 function material(part, pictures, extra, key, attr = '') {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), uniforms = { pvAlb: { value: pictures.alb }, pvNrm: { value: pictures.nrm }, pvTile: { value: SETS.map((s) => s[1]) }, ...extra };
+  if (CLIMATE) m.defines = { ...m.defines, PG_PUDDLES: '' };      // (rain stands on the ground and on the road: climate/wet.js)
   m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPvW; varying vec3 vPvN; ${attr ? 'attribute vec4 aPv; flat varying float vPvK; varying vec3 vPvU;' : ''}`).replace('#include <project_vertex>', `#include <project_vertex>\nvPvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vPvN = normalize( mat3( modelMatrix ) * objectNormal );${attr ? ' vPvK = aPv.x; vPvU = aPv.yzw;' : ''}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${PAINT_LITE ? '#define PV_LITE' : ''}\n${part.common}`).replace('#include <map_fragment>', part.map).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pvRough;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize( ( viewMatrix * vec4( pvTilt, 0.0 ) ).xyz );'); };

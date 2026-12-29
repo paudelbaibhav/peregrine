@@ -16,7 +16,7 @@
 // where its clouds are now (the wind since it was made, and how far the camera has driven, using each cloud's distance).
 //   ?clouds=off  none    ?clouds=N  coverage 0-1
 import * as THREE from 'three';
-import { HAZE_GLSL } from './sky.js';
+import { HAZE_GLSL, AIR_H, CLIMATE, domeMore } from './sky.js';
 import { hazeUniforms } from './light.js';
 import { S as SCENE } from './scenery.js';
 import { made } from './engine/made.js';
@@ -281,7 +281,7 @@ Object.assign(hazeUniforms, { csOn: { value: 0 } });
   float cloudShade( vec3 P ) {
     if ( csOn < 0.5 ) return 1.0;
     vec2 q = ( P.xz - hazeSunDir.xz * ( P.y / max( hazeSunDir.y, 0.08 ) ) ) / ${fl(CLOUDS.shadowSpan)} + 0.5, e = abs( q - 0.5 );
-    float s = textureLod( airTex, clamp( q, 0.001, 0.999 ) * vec2( 1.0, 512.0 / 576.0 ), 0.0 ).a;
+    float s = textureLod( airTex, clamp( q, 0.001, 0.999 ) * vec2( 1.0, 512.0 / ${AIR_H}.0 ), 0.0 ).a;
     return mix( s, 1.0, max( smoothstep( 0.44, 0.49, max( e.x, e.y ) ), ${fl(1 - CLOUDS.shadow)} ) );
   }
 #endif`);
@@ -328,11 +328,16 @@ export function createClouds({ renderer, light, params }) {
   // light on the clouds: the sun above most of the haze, the sky over them, the sunlit land under them
   function relight() {
     const s = light.sun, k = s.intensity * 1.72;
+    if (light.flow && light.flow.A) {      // (a world with weather: the sky over them may be grey, dusk or night)
+      const A = light.flow.A, b = light.LOOK.sunLux * A.boost, c = A.cover; uT.cSunCol.value.copy(s.color).lerp(new THREE.Color(1, 1, 1), 0.12).multiplyScalar(k); const g = light.LOOK.sky.gain / 1.6 * b;
+      uT.cSkyUp.value.setRGB(...A.sky.map((v, i) => g * (0.46 * v * (1 - c) + 0.13 * A.under[i] * c + 1.5 * A.nightSky[i]))); uT.cGround.value.setRGB(...A.under.map((v) => v * g * 0.17 / Math.PI)); return;
+    }
     uT.cSunCol.value.copy(s.color).lerp(new THREE.Color(1, 1, 1), 0.25).multiplyScalar(k);
     uT.cSkyUp.value.setRGB(0.039, 0.065, 0.117).multiplyScalar(s.intensity * light.LOOK.sky.gain / 1.6);
     uT.cGround.value.copy(s.color).multiplyScalar(s.intensity * Math.max(0, light.state.dir[1]) * 0.17 / Math.PI);
   }
   relight();
+  if (light.flow) { light.flow.relight = relight; domeMore.skWx.value = wx; }
   const prevTime = light.onTime; light.onTime = () => { if (prevTime) prevTime(); relight(); all(cam, time); };
 
   let painted = 0;      // (Lite: the air's picture for the haze, 300,000 points, is painted anew every so many frames: it drifts too slowly to tell)

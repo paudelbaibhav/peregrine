@@ -10,6 +10,9 @@ Drawing
 Surface pictures (ground, road, rock, brick, wood, bark) and boulders
   Made from Poly Haven sets (polyhaven.com), CC0 1.0. No credit is asked for; thank you all the same.
 
+Weather from the internet (only if you switch it on in the settings)
+  Weather data by Open-Meteo.com (https://open-meteo.com), CC BY 4.0. Only the place of the game's road is sent, nothing about you.
+
 Crash sounds
   Mixed from recordings on freesound.org by PauliusI, squareal, magnuswaker, craigsmith, LPA134, Sanderboah and others, all CC0 1.0.
   The whole list: sound/files/crash/SOURCES.txt

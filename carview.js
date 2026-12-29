@@ -209,7 +209,7 @@ export function createCarView({ car, spec, track, light, reflections, params, ca
 
   // ------------------------------------------------------------------ once a frame
   const stalk = { signal: 0, beam: 0, wiper: 0, washer: 0 }, k14 = (dt) => 1 - Math.exp(-14 * dt);
-  const night = () => light && light.state && light.state.dir[1] < 0.12;
+  const night = () => light && light.state && (light.flow ? !!light.dark : light.state.dir[1] < 0.12);
   function update(dt, { input, steer, crashed, inside, shade = 0, screen = null }) {
     if (!body) return;
     stepCabin(cabin, car, spec, input || {}, { steer, crashed, night: night(), shade }, dt); live = inside;

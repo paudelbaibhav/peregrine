@@ -3,6 +3,7 @@
 export default {
   name: 'Sudurpashchim', place: { name: 'Dhangadhi, Sudurpashchim', lat: 28.75, lon: 80.58, tz: 5.75 },
   time: { year: 2026, month: 10, day: 9, hour: 14.6 },      // after the rains: the rice turns gold, the air is clear
+  climate: { kind: 'clear' },      // days, nights and weather (climate/). The hour above in this weather is the light of every race against the clock
   base: 170,
   province: { land: './worlds/sudurpashchim/land.bin', homes: './worlds/sudurpashchim/homes.bin', far: './worlds/sudurpashchim/far.bin', runs: { north: 'Dhangadhi to Attariya', south: 'Attariya to Dhangadhi' } },
   files: { land: null, map: './worlds/sudurpashchim/map' },
