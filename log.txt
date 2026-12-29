@@ -78,3 +78,8 @@
 16:54:00 run 021-check north
 16:54:36 run 021-check low
 16:54:50 finished 021-check
+16:56:07 run speed-022 medium
+16:59:09 run speed-022 medium-first-world
+16:59:20 run speed-022 low
+17:02:22 run speed-022 low-first-world
+17:02:31 finished speed-022
