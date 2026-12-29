@@ -1,0 +1,27 @@
+# A small listening test: three story lines in two wordings, by the same voices of Google's speech model, only on the free plan (same script and same key step as story-voices.yml).
+# Runs only on its own branch, when tools/story/voice-test/ask.json changes. Nothing of the game uses it.
+name: Voice test
+on:
+  push:
+    branches: ["claude/project-thread-v2zikj"]
+    paths: ["tools/story/voice-test/ask.json"]
+permissions:
+  contents: write
+jobs:
+  say:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/story }
+      - run: sudo apt-get install -y -qq flac >/dev/null; cp tools/story/voice/say.py tools/story/voice-test/say.py
+      - name: Speak the takes, only on the free plan
+        env: { GEMINI_1: "${{ secrets.GEMINI_1 }}" }
+        run: python3 tools/story/voice-test/say.py takes
+      - name: Save the takes in this branch
+        run: |
+          rm tools/story/voice-test/say.py; ls takes/*.wav >/dev/null 2>&1 && flac -8 --silent --delete-input-file takes/*.wav; mkdir -p tools/story/voice-test/takes; ls takes/* >/dev/null 2>&1 || exit 0; mv takes/* tools/story/voice-test/takes/
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/story/voice-test/takes; git diff --cached --quiet && exit 0
+          git commit -qm "Voice test: the takes, as they came [skip ci]"
+          for i in 1 2 3; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep 5; done

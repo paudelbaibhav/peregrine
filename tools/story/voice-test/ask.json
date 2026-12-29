@@ -1,0 +1,64 @@
+{
+ "models": [
+  "gemini-3.8-flash-tts"
+ ],
+ "now": [
+  "p",
+  "q"
+ ],
+ "hear": [],
+ "takes": {
+  "p": {
+   "voices": {
+    "bikram": "Algenib",
+    "phulmaya": "Gacrux"
+   },
+   "turns": [
+    {
+     "id": "f_secret_3",
+     "who": "bikram",
+     "style": "low, tired",
+     "text": "घर धितो राखेर हालेको पैसा थियो त्यो। टिमवाला त्यहीँ बसेर हेरिरहेको थियो।"
+    },
+    {
+     "id": "f_secret_5",
+     "who": "bikram",
+     "style": "low, tired",
+     "text": "केले तिर्छौ? …भैगो। अब मलाई फोन नगर।"
+    },
+    {
+     "id": "f_secret_9",
+     "who": "phulmaya",
+     "style": "firm, low",
+     "text": "त्यो नानीको अगाडि यो कुरा नगर्नू है कसैले। आफ्नै कारणले हो भन्ठान्छे।"
+    }
+   ]
+  },
+  "q": {
+   "voices": {
+    "bikram": "Algenib",
+    "phulmaya": "Gacrux"
+   },
+   "turns": [
+    {
+     "id": "f_secret_3",
+     "who": "bikram",
+     "style": "low, tired",
+     "text": "घर… घरै धितो राखेर हालेको पैसा थियो त्यो <sigh> अनि टिमवाला चाहिँ त्यहीँ बसेर हेरिराको थियो।"
+    },
+    {
+     "id": "f_secret_5",
+     "who": "bikram",
+     "style": "low, tired",
+     "text": "तिर्छौ? केले तिर्छौ? <sigh> भो… भैगो, अब मलाई फोन सोन नगर।"
+    },
+    {
+     "id": "f_secret_9",
+     "who": "phulmaya",
+     "style": "firm, low",
+     "text": "ए सुन त, त्यो नानीको अगाडि चाहिँ यो कुरा नगर्नू है कसैले, फेरि… मेरै कारणले हो भन्ठान्छे नि।"
+    }
+   ]
+  }
+ }
+}
