@@ -10,3 +10,7 @@
 14:07:11 run 002-hills-rice-water low
 14:07:25 run 002-hills-rice-water lite
 14:07:37 finished 002-hills-rice-water
+14:17:27 run 003-life high
+14:17:51 run 003-life medium
+14:18:07 run 003-life low
+14:18:19 finished 003-life
