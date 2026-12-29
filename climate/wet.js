@@ -40,7 +40,11 @@ export function installWet() {
       diffuseColor.rgb *= mix( 1.0, 0.62, pgPud );
     #endif
     float pgLum = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( pgLum ), diffuseColor.rgb, 1.18 ) * 0.42, pgW * pgPore );
-    roughnessFactor = mix( roughnessFactor, min( roughnessFactor, mix( 0.62, 0.30, pgUp ) ), pgW * ( 1.0 - 0.35 * metalnessFactor ) );
+    float pgGloss = mix( 0.62, 0.30, pgUp );
+    #ifdef PG_PUDDLES
+      pgGloss = mix( pgGloss, 0.60, pgSoak );
+    #endif
+    roughnessFactor = mix( roughnessFactor, min( roughnessFactor, pgGloss ), pgW * ( 1.0 - 0.35 * metalnessFactor ) );
     #ifdef PG_PUDDLES
       vec3 pgFlat = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ); roughnessFactor = mix( roughnessFactor, 0.045, pgPud ); normal = normalize( mix( normal, pgFlat, max( pgPud, 0.45 * pgW ) ) );
       if ( pgWet.z > 0.01 && pgFar < 30.0 ) { vec2 g = pgRings( pgP, pgWet.w ) * pgFilm * 0.16 * smoothstep( 0.0, 0.4, pgWet.z ) * ( 1.0 - smoothstep( 12.0, 30.0, pgFar ) ); normal = normalize( normal + ( viewMatrix * vec4( g.x, 0.0, g.y, 0.0 ) ).xyz ); }

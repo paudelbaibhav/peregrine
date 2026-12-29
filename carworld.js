@@ -67,7 +67,7 @@ export function createCarWorld({ renderer, track, base, draw, lift, far }) {
   lieOn(track);
   const type = THREE.HalfFloatType, photo = new THREE.WebGLRenderTarget(C.px, C.px, { type, generateMipmaps: false }); photo.depthTexture = new THREE.DepthTexture(C.px, C.px);
   const ring = new THREE.WebGLRenderTarget(C.px * C.slots, C.px * 3, { type, generateMipmaps: false, depthBuffer: false }); ring.texture.wrapS = THREE.RepeatWrapping;
-  const cubes = [0, 1, 2].map(() => { const rt = new THREE.WebGLCubeRenderTarget(C.farSize, { type, generateMipmaps: false }); return { rt, at: new THREE.Vector3(), lit: 1 }; }); let anew = 0;
+  const cubes = [0, 1, 2].map(() => { const rt = new THREE.WebGLCubeRenderTarget(C.farSize, { type, generateMipmaps: false }); return { rt, at: new THREE.Vector3(), lit: 1 }; }); let anew = 0; const since = (o) => Math.min(1.6, LIGHT_NOW.level() / o.lit);      // (a photo of the night, lit by lamps, says little about the day)
   const farCam = new THREE.CubeCamera(C.farNear, far, cubes[0].rt); let coords = null;
   const make = (mode, side) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending, uniforms: {
     mode: { value: mode }, photo: { value: mode ? null : photo.texture }, depth: { value: mode ? null : photo.depthTexture }, ring: { value: mode ? ring.texture : null }, farA: { value: mode ? cubes[0].rt.texture : null }, farB: { value: mode ? cubes[1].rt.texture : null },
@@ -143,8 +143,8 @@ export function createCarWorld({ renderer, track, base, draw, lift, far }) {
       const t = now(); fade = Math.min(1, fade + Math.min(0.1, t - last) / C.fade); last = t;
       const u = paint.uniforms; let lo = 0, hi = 0; while (lo > -C.behind - 1 && has(piece + lo - 1)) lo--; while (hi < C.ahead + 1 && hi - lo < MOST - 1 && has(piece + hi + 1)) hi++;
       for (let k = lo; k <= hi; k++) { const o = point((((piece + k) % count) + count) % count * seg + seg / 2), sl = (((piece + k) % C.slots) + C.slots) % C.slots;
-        u.place.value[k - lo].set(o.x - pos.x, o.h - base - pos.y, -o.y - pos.z, sl); u.lie.value[k - lo].set(Math.cos(o.heading), Math.sin(o.heading), o.grade || 0, seg); if (CLIMATE) u.lit.value[k - lo] = LIGHT_NOW.level() / slotOf(piece + k).lit; }
-      if (CLIMATE) u.litFar.value.set(LIGHT_NOW.level() / cubes[0].lit, LIGHT_NOW.level() / cubes[1].lit);
+        u.place.value[k - lo].set(o.x - pos.x, o.h - base - pos.y, -o.y - pos.z, sl); u.lie.value[k - lo].set(Math.cos(o.heading), Math.sin(o.heading), o.grade || 0, seg); if (CLIMATE) u.lit.value[k - lo] = since(slotOf(piece + k)); }
+      if (CLIMATE) u.litFar.value.set(since(cubes[0]), since(cubes[1]));
       u.which.value.set(hi - lo + 1, -lo); if (Math.hypot(p.x - pos.x, p.y + pos.z) > (p.half || 0) + C.off) { u.which.value.set(1, 0); u.lie.value[0].w = -1e3; }      // (off the road: only what is far)
       u.farA.value = cubes[0].rt.texture; u.farB.value = cubes[1].rt.texture; u.fromA.value.subVectors(pos, cubes[0].at); u.fromB.value.subVectors(pos, cubes[1].at); u.blend.value = fade * fade * (3 - 2 * fade);
       box.position.copy(pos); box.updateMatrixWorld(true); const prev = renderer.getRenderTarget(); for (let k = 0; k < 6; k++) { renderer.setRenderTarget(rt, k); renderer.render(room, faces[k]); } renderer.setRenderTarget(prev);

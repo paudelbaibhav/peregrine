@@ -29,7 +29,7 @@ uniform highp sampler2DArray pvAlb, pvNrm; uniform float pvTile[ 12 ]; varying v
 ${PLOTS}${CROPS}
 vec3 pvLin( vec3 c ) { return c * ( c * ( c * 0.305306011 + 0.682171111 ) + 0.012522878 ); }
 struct PvSum { vec3 c; float r; vec2 n; float w; };
-vec2 pvDx, pvDy; float pvK, pvFar; vec3 pvTilt; float pvRough;${CLIMATE ? ' float pgHollow = 0.0;' : ''}
+vec2 pvDx, pvDy; float pvK, pvFar; vec3 pvTilt; float pvRough;${CLIMATE ? ' float pgHollow = 0.0, pgSoak = 0.0;' : ''}
 // one ground, by weight. Read twice where it is near, moved by a slow noise, so its repeat is never seen; its light spots are its high ones, so grass fills the hollows and stones stand out of the earth
 void pvAdd( inout PvSum o, int i, vec2 p, float w, vec3 tint ) {
   if ( w < 0.02 ) return; float T = 1.0 / pvTile[ i ]; vec2 uv = p * T, dx = pvDx * T, dy = pvDy * T; float L = float( i );
@@ -88,7 +88,8 @@ ${RINGS}`, map: `
   alb *= 1.0 - 0.30 * smoothstep( 0.7, 0.0, house ) * near * built; alb *= mix( 1.0, 0.86, on * ( 1.0 - bt ) * smoothstep( - 0.5, - 1.0, street ) * smoothstep( - 1.9, - 1.4, street ) ); alb *= 0.88 + 0.24 * n4;
   // standing crops are dark between their stalks and lean in the wind's patches; far off they are one tone
   alb *= 1.0 - cw * rice * 0.35 * smoothstep( 0.55, 0.15, n2 ) * ( 1.0 - pvFar );
-${C(`  // a flooded plot: brown water that mirrors the sky, still between the banks, the young rice standing in it
+${C(`  pgSoak = 1.0 - on * max( bt, cc );      // (earth drinks the rain, blacktop carries it)
+  // a flooded plot: brown water that mirrors the sky, still between the banks, the young rice standing in it
   { float w = cw * plot.wet * smoothstep( 0.30, 0.62, 0.55 * plot.wet + 0.35 * n1 + 0.10 * n2 ) * ( 1.0 - 0.55 * plot.cover * ( 1.0 - pvFar ) - 0.75 * plot.cover * pvFar ); alb = mix( alb, vec3( 0.060, 0.050, 0.036 ), w ); pvRough = mix( pvRough, 0.05, w ); pvTilt = normalize( mix( pvTilt, up, w ) ); pgHollow = w; }
 `)}  // the wide road seen from afar, before its own stones stand there
   float pav = 1.0 - smoothstep( 0.0, 0.05, A.a ); alb = mix( alb, vec3( 0.070, 0.070, 0.072 ), pav * smoothstep( 1.0, 2.4, px ) ); alb = mix( alb, vec3( 0.20, 0.17, 0.13 ) * ( 0.7 + 0.6 * n1 ), steep * 0.75 * ( 1.0 - wood * smoothstep( 60.0, 300.0, pvD ) ) );
