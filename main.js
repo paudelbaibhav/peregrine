@@ -1380,7 +1380,7 @@ await breathe(); menu = createMenu({ el: $('menu'), free: { film: '', replay: 'T
       { label: 'Windows', value: () => (carView.cabin.down ? 'Down' : 'Up'), change: flip('window') }],
     checks: () => [
       { label: 'Frame rate and details', value: () => onOff(details), change: () => { details = !details; } },
-      ...(inRoom() ? [] : [{ label: 'Test lap', go: () => { if (!bench) return; driveFreely(); bench.toggle(); }, note: 'The car drives round once by itself and measures the game. Esc stops it' }]),
+      ...(inRoom() ? [] : [{ label: 'Test lap', go: () => { if (!bench) return; driveFreely(); bench.toggle(); }, note: WORLD.testLap ? 'The car drives through the city by itself for some minutes and measures the game. Esc stops it' : 'The car drives round once by itself and measures the game. Esc stops it' }]),
       { label: 'Copy the drive report', value: () => `${recorder.record.count} ${recorder.record.count === 1 ? 'freeze' : 'freezes'}`, go: () => showReport('The drive so far', 'Copy it and send it: every freeze with its place and cause.', recorder.text()), note: `Drawn by ${CHIP || 'a graphics chip the browser does not name'}${slowChip(CHIP) ? '. That is the slower chip of a laptop: in Windows, Settings, Display, Graphics, set this browser to High performance' : ''}` }],
   },
   on: {

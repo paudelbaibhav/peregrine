@@ -9,6 +9,8 @@ export default {
   sections: [{ name: 'city', label: 'Dhangadhi', from: 0, to: 0 }],
   layout: [], heights: [[0, 170]],
   start: 24,
+  // for the test lap (bench.js): the names of the parts, and the part it drives: the last 6 km of the way round, which is the center of Dhangadhi
+  spots: [[0, 'Dhangadhi, east'], [3000, 'Main chowk'], [3800, 'Dhangadhi, north'], [6500, 'wide road north'], [14900, 'Attariya'], [16700, 'wide road south'], [25200, 'Dhangadhi, north'], [27900, 'Main chowk'], [28900, 'Dhangadhi, east']], testLap: [25700, 31700],
   medals: { lap: [1080, 965, 860], north: [560, 500, 445], south: [520, 465, 415] },      // s; a guess from the test driver's times, until it has been driven
   names: [['Dhangadhi', { x: 420, y: -6400 }, 0, 1], ['Attariya', { x: -1041, y: 5321 }, 0, 1], ['Geta', { x: -700, y: 2350 }, 0, 1], ['Dhangadhi Airport', { x: 900, y: -1250 }, 0, 2], ['Mohana Bridge', { x: -1290, y: -7940 }, 0, 2], ['Manahara Khola', { x: -1405, y: 2560 }, 0, 3], ['Mohana River', { x: -2100, y: -3400 }, 0, 2], ['Malakheti', { x: -3560, y: 7050 }, 0, 2], ['Main Road', { x: 1700, y: -6890 }, 0, 3], ['Mahakali Highway', { x: -900, y: 6900 }, 0, 3], ['Mahendra Highway', { x: -2300, y: 5250 }, 0, 3], ['Kailali Nala', { x: 2720, y: -7090 }, 0, 3]],      // (metres east and north; 1 always there, 2 and 3 as one zooms in)
 };
