@@ -24,6 +24,8 @@ Making all of the light's pictures at once takes tens of milliseconds on a small
 ## The street lamps
 949 of them (street.js `allLamps`). No material may read more than 16 pictures, and three.js would work out every lamp for every pixel. So the air's one picture (sky.js AIR_TEX) is 128 rows taller here and says, for each 8 m round the camera, which three lamps are nearest. The shader leaves out the weakest and works out the other two like the sun: distance, angle, gloss, and whether a house stands in the way (the light's height map).
 
+Beside its own light a lit street gives a low glow (the same three lamps, spread over 90 m, `LAMP.glow`), so its fronts show up to the roofs; near a house the open shops light the footpath (`pgLampAt.w`, from the map of what stands where; not on Lite). Leaves take about half the lamps' light. Two lamps in a hundred are broken (`LAMP.dead`).
+
 ## What the car mirrors
 The photos of the street that the car's paint shows (carworld.js) are up to minutes old. Each keeps how light it was when it was taken, and is shown darker or brighter by what has changed since (`LIGHT_NOW`); when the hour is picked anew, all are taken again, the nearest first.
 
@@ -36,6 +38,15 @@ Noon is 128,000 lux, dusk one, no screen shows both. `boost` in air.js lifts the
 ## For pictures and tools
 `?view=...&hour=20&month=7&day=12&sky=rain` (sky: clear, haze, cloud, rain, storm, fog). In a running page: `__climate.still({ hour: 7 }, 'fog')`.
 Test: `node test/climate.mjs`.
+
+## Still open
+- **The weak laptop:** never run on the Legion's built-in AMD chip. The dearest parts are the lamps at night and the wet road (`lamps.js`, `wet.js`); on Lite both already do less.
+- **By ear:** rain, thunder and rain on the roof were never heard by anyone, only measured.
+- **Grip:** a wet road drives like a dry one. That is the player's choice to make, `climate.film(x, y)` already says how deep the water lies.
+- **Races and the test lap** always run in the light of October 9, 14:36, dry (`race` in index.js, `RACE`).
+- **Live weather** (open-meteo.com, no key) is off at the start and only in the real clock.
+- **Rain months from above:** the satellite sees next to nothing from July to September, so the rice of those months goes by the farming calendar.
+- **A longer road:** nothing here is tied to the first stretch but the place in the world's file (`place`, `climate`). The lamps come from `allLamps`, so a new stretch lights itself. Far to the east the fog, the rain and the dates of the fields change: `MONTHS` and `ROWS` in almanac.js are Dhangadhi's.
 
 ## The facts behind it
 
