@@ -217,12 +217,15 @@ class Figure:
             if low is not None: X = X * (1 - low * .8) + ((Q - f.J[c]) @ Rc.T + Oc) * low * .8
             o.data.position_data.foreach_set('vector', W(X.reshape(-1, 3)).astype(np.float32).ravel()); o.data.update_tag()
         for o, it in s.cloth:
-            if 'btn' in it: X = it['of']['now'][it['btn']] + np.einsum('nij,nj->ni', f.M[it['of']['j'][it['btn'], 0]] @ s.worn.inv[it['of']['j'][it['btn'], 0]], it['off'])
-            else:
+            if 'btn' not in it:
                 X = s.worn.at(it); A_, e = it['ed']; Y = X[e]
                 for _ in range(12): Y = Y * .6 + (A_ @ Y) * .4      # clean edges
                 X[e] = Y
                 it['now'] = X
+        if s.worn: s.worn.over([it for _, it in s.cloth if 'btn' not in it])
+        for o, it in s.cloth:
+            if 'btn' in it: X = it['of']['now'][it['btn']] + np.einsum('nij,nj->ni', f.M[it['of']['j'][it['btn'], 0]] @ s.worn.inv[it['of']['j'][it['btn'], 0]], it['off'])
+            else: X = it['now']
             rows(o, W(X))
         for o, P, j in s.rigid: rows(o, W((P - f.J[j]) @ f.R[j].T + f.O[j]))
         s.head = W(((f.O[f.id['left_eye']] + f.O[f.id['right_eye']]) / 2)[None])[0]

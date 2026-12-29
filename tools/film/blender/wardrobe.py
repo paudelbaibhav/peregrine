@@ -146,6 +146,27 @@ class Worn:
         w = np.clip((s.Nb0[j] * Nc[:, None]).sum(-1) * 1.4 + .1, .004, 1) ; w = np.where(S[:, None], 1., w) / (d ** 2 + 1.2e-4); o_ = np.argpartition(-w, 14, 1)[:, :14]; w, j = np.take_along_axis(w, o_, 1), np.take_along_axis(j, o_, 1); w /= w.sum(1, keepdims=True);      # (the inside of a sleeve goes with the arm, not with the ribs beside it)
         s.items.append(dict(sl=sl, side=side, P=P, F=F, C=C, spec=sp, sewn=S, j=j, w=w, off=np.einsum('nkij,nkj->nki', inv[j], P[:, None] - V0[j])))
         E = np.unique(np.sort(np.vstack([F[:, [a, (a + 1) % F.shape[1]]] for a in range(F.shape[1])]), 1), axis=0); s.items[-1]['E'] = E; dg = np.bincount(E.ravel(), minlength=len(P)) + 1e-9; s.items[-1]['deg'] = dg[:, None]; n = len(P); s.items[-1]['A'] = csr_matrix((np.r_[1 / dg[E[:, 0]], 1 / dg[E[:, 1]]], (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), (n, n)); return s.items[-1]
+    def over(s, items):
+        """where everything lies now ('now', in every picture): what is worn above a shirt goes under the shirt's collar, however the shoulders move (a suit's lapels lie over it)"""
+        T = [q for q in items if q['spec'][0] == 'top']
+        for i, a in enumerate(T):
+            if not a['sewn'].any(): continue
+            for b in T[i + 1:]:
+                if (b['spec'][1].get('collar') or {}).get('lapel'): continue
+                Y = a['now'][a['sewn']]; tr = cKDTree(Y); deep = .0030 + {'knit': .0024, 'wool': .0016, 'leather': .0016}.get(b['spec'][2][0], .0012); moved = np.zeros_like(b['now'])
+                for _ in range(6):
+                    X = b['now'] + moved; D = normals(X, b['F'])
+                    for _ in range(8): D = b['A'] @ D
+                    D /= np.linalg.norm(D, axis=1, keepdims=True) + 1e-9; k = np.where(~b['sewn'] & (tr.query(X, distance_upper_bound=.026)[0] < .026))[0]
+                    if not len(k): break
+                    N = D[k]; q = tr.query(X[k], k=24)[1]; o_ = Y[q] - X[k][:, None]; h = (o_ * N[:, None]).sum(-1); side = np.linalg.norm(o_ - h[..., None] * N[:, None], axis=-1); near = side + 9. * (np.abs(h) > .022); top_ = np.where(near < near.min(1, keepdims=True) + .004, h, -9.).max(1); v = np.zeros(len(X)); v[k] = np.clip(deep - top_, 0, .014) * (1 - sm(near.min(1), .004, .010))
+                    if v.max() < 2e-4: break
+                    u = v
+                    for _ in range(6): u = np.maximum(u, (b['A'] @ u) * .9)      # (what lies beside it comes along: no dents)
+                    for _ in range(3): u = np.maximum(v, b['A'] @ u)
+                    moved -= D * u[:, None]
+                if not moved.any(): continue
+                m = np.where(~a['sewn'])[0]; d, q = cKDTree(b['now']).query(a['now'][m]); a['now'][m] += moved[q] * (1 - sm(d, .010, .025))[:, None]; b['now'] = b['now'] + moved      # (and the shirt below it as well)
     def at(s, it, soft=6):
         """where a piece is now (own space of the person), after p.pose"""
         V, M = s.p.own_V, s.p.f.M; j = it['j']; Q = np.einsum('nk,nki->ni', it['w'], np.einsum('nkij,nkj->nki', M[j], it['off']) + V[j]); D = Q - it['P']; A = it['A']
