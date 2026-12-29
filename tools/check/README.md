@@ -15,3 +15,5 @@ Checks of the new road against photos of the real one. The photos are only looke
 - `th.py`, `th2.py`: how high trees reach in the middle strip and on the footpath, measured 12 to 34 m ahead in photo and game alike. Never read heights by eye close to the camera
 - `plots_new.py`, `plots_fresh.py`: a fresh sample at places the builder was not told about; the score goes by this one
 - `plots_seen2.py`, `untouched.py`: the second count, and whether plots got better that nobody had pointed at
+- `plots_third.py`, `plots_seen3.py`: a third sample of 45 plots, and the count of all 125 fresh plots in b7f0d34 (run it for the totals); the score goes by these now
+- `plots_grey.py`, `elev_grey.py`, `sat_grey.py`: the same comparison with the run under a grey sky, the light of the photos, for colors
