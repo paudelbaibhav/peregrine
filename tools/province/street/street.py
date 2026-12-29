@@ -2,7 +2,7 @@
 S side v w kind+floors paint trim flags: S the metre along the lap where its middle is, v how far its front stands from the lap line, w how wide it is.
 kinds: s shop below, h home, o1 blue glass between bands, o2 rows of windows, o3 glass in a painted frame, w hall under tin, f posts and slabs, p petrol station
 flags: b balconies, v canopies of tiles, t a tin shade on the roof, r rods for the next floor, k bare sides, K sides in the second color, a a big board on the roof, M the painted wall of the chowk, x closed
-x a b side: no house stands there; T S side v size: a tall tree, P a palm, C a conifer, F a b side v0 v1: a thick row of trees"""
+x a b side: no house stands there; T S side v size: a tall tree, P a palm, C a conifer, R a row of young ones along the footpath, F a b side v0 v1: a thick row of trees"""
 import json, os, math
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); STEP = 8
@@ -23,6 +23,8 @@ def read():
         elif q[0] == 'F':
             r = np.random.default_rng(int(float(q[1]))); a, b = float(q[1]), float(q[2])
             for k in range(int((b - a) / 5.5 * max(1, (float(q[5]) - float(q[4])) / 7))): trees.append(('T', *at(a + (b - a) * r.random(), side(q[3]) * (float(q[4]) + (float(q[5]) - float(q[4])) * r.random()))[:2], .55 + .5 * r.random()))
+        elif q[0] == 'R':
+            r = np.random.default_rng(int(float(q[1]))); s0, s1, gap = float(q[1]), float(q[2]), float(q[6]); trees += [('R', *at(s + r.uniform(-1, 1), side(q[3]) * r.uniform(float(q[4]), float(q[5]) + .01))[:2], float(q[7]) * r.uniform(.8, 1.2)) for s in np.arange(s0, s1, gap) if r.random() < .85]
         elif q[0] in 'GLO': marks.append([q[0], *(round(float(t), 3) for t in at(float(q[1]), side(q[2]) * float(q[3]))), side(q[2]), *(float(t) if t.replace('.', '').isdigit() else PAINT.get(t, t) for t in q[4:])])
         elif q[0] in 'ANH': marks.append([q[0], *(round(float(t), 3) for t in at(float(q[1]), 0)), *q[2:]])
         else:

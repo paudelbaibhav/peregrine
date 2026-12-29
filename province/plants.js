@@ -3,11 +3,12 @@
 // them (vegstream.js), the car meets the stems (solids.js), a worker shades the ground with them.
 import { COVER } from './land.js';
 import { hash, noise, sm } from './build.js';
+import { SEASON } from './season.js';
 export const CELL = 48;
 const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 // how big each kind's models are, for the shade: crown radius, height at scale 1 (vegetation/trees.json)
 export const SIZE = { broad: [5.4, 13], sal: [6.2, 23], bush: [0.7, 1.05], pine: [4, 14] };
-const FORM = { broad: [{}, { sy: 0.86, sxz: 1.32, tint: [0.92, 1.02, 0.80] }, { sy: 1.12, sxz: 0.95, tint: [0.80, 0.94, 0.72] }, { sy: 0.62, sxz: 1.50, tint: [0.98, 1.06, 0.84] }, { sy: 1.50, sxz: 0.66, tint: [0.84, 0.92, 0.88] }, { sy: 0.78, sxz: 1.18, tint: [0.72, 0.84, 0.74] }], bush: [{}, { sy: 1.35, sxz: 0.9, tint: [0.85, 0.95, 0.75] }] };
+const FORM = { broad: [{}, { sy: 0.86, sxz: 1.32, tint: [0.92, 1.02, 0.80] }, { sy: 1.12, sxz: 0.95, tint: [0.80, 0.94, 0.72] }, { sy: 0.62, sxz: 1.50, tint: [0.98, 1.06, 0.84] }, { sy: 1.16, sxz: 1.02, tint: [0.84, 0.92, 0.88] }, { sy: 0.70, sxz: 1.36, tint: [0.80, 0.92, 0.80] }, { sy: 0.95, sxz: 1.10, tint: [0.66, 0.84, 0.66] }, { sy: 0.78, sxz: 1.18, tint: [0.72, 0.84, 0.74] }], bush: [{}, { sy: 1.35, sxz: 0.9, tint: [0.85, 0.95, 0.75] }] };
 
 // what grows in the fenced middle of the big road, 2 m of it: bushes close together, taller ones in flower, a young tree now and then. d across, along, how big
 export function bedPlants(T, ri, r) {
@@ -28,13 +29,13 @@ export function createPlants(L, homes, COUNT = { broad: 2, bush: 2, sal: 1 }) {
     const out = [], x0 = ci * CELL, y0 = cj * CELL, mx = x0 + CELL / 2, my = y0 + CELL / 2, R = rng((ci * 73856093) ^ (cj * 19349663)); if (cover(mx, my) < 0) return out; const near = homes.around(mx, my, CELL / 2 + 6);
     const wall = (x, y) => { let d = 99; for (const h of near) { const dx = x - h.x, dy = y - h.y; if (Math.abs(dx) > 40 || Math.abs(dy) > 40) continue; const c = Math.cos(h.a), s = Math.sin(h.a), a = Math.abs(dx * c + dy * s) - h.d / 2, b = Math.abs(-dx * s + dy * c) - h.w / 2; d = Math.min(d, Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(0, Math.max(a, b))); } return d; };
     const free = (x, y, m, o) => { const p = L.pave(x, y, pv); if (p.off < o) return false; const s = L.lines(x, y, ln); return s.street > m && s.stream > 0.8 && L.shore(x, y) > 1; };
-    const add = (kind, x, y, scale, f = null) => { const on = L.at(x, y, q).what; if (on === 1 || on === 4) return; const forms = FORM[kind] || [{}], k = f || forms[Math.floor(R() * forms.length)], t = k.tint || [1, 1, 1], b = 0.88 + 0.24 * R(); out.push({ x, y, z: L.height(x, y), yaw: R() * 6.283, scale, kind, v: Math.floor(R() * (COUNT[kind] || 1)), ...k, tint: [t[0] * b * 0.72, t[1] * b * 0.64, t[2] * b * 0.84] }); };
+    const add = (kind, x, y, scale, f = null) => { const on = L.at(x, y, q).what; if (on === 1 || on === 4) return; const forms = FORM[kind] || [{}], k = f || forms[Math.floor(R() * forms.length)], t = k.tint || [1, 1, 1], b = 0.88 + 0.24 * R(); out.push({ x, y, z: L.height(x, y), yaw: R() * 6.283, scale, kind, v: Math.floor(R() * (COUNT[kind] || 1)), ...k, tint: [t[0] * b * SEASON.leaf[0], t[1] * b * SEASON.leaf[1], t[2] * b * SEASON.leaf[2]] }); };
     const town = homes.around(mx, my, 90).length > 9, deep = !town && [[70, 0], [-70, 0], [0, 70], [0, -70], [50, 50], [-50, -50]].filter(([a, b]) => cover(mx + a, my + b) === COVER.wood).length > 2, S = 5.0, n = Math.floor(CELL / S);
     for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
       const x = x0 + (a + 0.1 + 0.8 * R()) * CELL / n, y = y0 + (b + 0.1 + 0.8 * R()) * CELL / n, roll = R(), pick = R(), sc = R(), c = cover(x + 6 * (noise(x / 9, y / 9) - 0.5), y + 6 * (noise(x / 9 + 30, y / 9) - 0.5)); if (c === COVER.water) continue;
       const lot = noise(x / 70 + 11, y / 70 + 5); let p = 0; if (c === COVER.wood) p = deep ? 0.62 + 0.25 * lot : 0.34; else if (c === COVER.scrub) p = 0.16; else if (c === COVER.built || c === COVER.yard) p = 0.055 + 0.20 * sm(0.45, 0.8, lot); else if (c === COVER.grass) p = 0.03 + 0.10 * sm(0.55, 0.85, lot); else if (c === COVER.crop) p = 0.0035 + 0.02 * sm(0.72, 0.85, lot); else p = 0.006;
       const off = c === COVER.wood || town ? L.pave(x, y, pv).off : 99, by = off < 26; if (by) p *= 0.45;      // (beside a big road the trees stand apart, low and open)
-      if (roll >= p) continue; const big = by && c === COVER.wood ? (pick < 0.62 ? 'broad' : 'bush') : c === COVER.wood ? (deep && pick < 0.66 ? 'sal' : pick < 0.86 ? 'broad' : 'bush') : c === COVER.scrub ? (pick < 0.7 ? 'bush' : 'broad') : c === COVER.built || c === COVER.yard ? (pick < 0.74 ? 'broad' : 'bush') : pick < 0.6 ? 'broad' : 'bush';
+      if (roll >= p) continue; const big = by && c === COVER.wood ? (pick < 0.62 ? 'broad' : 'bush') : c === COVER.wood ? (deep && pick < 0.40 ? 'sal' : pick < 0.86 ? 'broad' : 'bush') : c === COVER.scrub ? (pick < 0.7 ? 'bush' : 'broad') : c === COVER.built || c === COVER.yard ? (pick < 0.74 ? 'broad' : 'bush') : pick < 0.6 ? 'broad' : 'bush';
       if (big === 'bush') { if (free(x, y, 0.7, 6.5) && wall(x, y) > 0.8) add('bush', x, y, 0.8 + 1.1 * sc); continue; }
       const crown = c === COVER.wood ? 1.8 : 2.4; if (!free(x, y, crown, 7) || wall(x, y) < crown) continue; const size = big === 'sal' ? 0.72 + 0.55 * sc : by || town ? 0.30 + 0.38 * sc * sc : c === COVER.wood ? 0.7 + 0.5 * sc : 0.36 + 0.52 * sc * sc; add(big, x, y, size);
     }
@@ -46,7 +47,7 @@ export function createPlants(L, homes, COUNT = { broad: 2, bush: 2, sal: 1 }) {
       const b = Math.max(T.builtL[r], T.builtR[r]); if (r % 5 === 3) for (const side of [-1, 1]) { const w = noise(r / 40 + side * 50, ri * 5); if (w > 0.33) { const lo = b > 60 ? 0.15 : 0.3; put('broad', side * (g + hw + (b > 60 ? 3.1 : 5.2)), lo + 0.22 * h2, { sy: 1.0, sxz: 0.9, tint: [0.84, 1.0, 0.68] }); } } }
     for (const [x, y, k] of OLD) if (x >= x0 && y >= y0 && x < x0 + CELL && y < y0 + CELL && wall(x, y) > 0.8) add('broad', x, y, k, { sy: 1.15, sxz: 0.95, tint: [0.80, 0.94, 0.72] });
     // the trees that the photos show by the road, and its thick rows (tools/province/street)
-    for (const [t, x, y, k] of homes.trees || []) if (t !== 'P' && x >= x0 && y >= y0 && x < x0 + CELL && y < y0 + CELL && wall(x, y) > 0.8 && L.pave(x, y, pv).off > 1.2 && L.lines(x, y, ln).street > 0.6) add(t === 'C' ? 'pine' : 'broad', x, y, k, t === 'C' ? { sy: 1.25, sxz: 0.62, tint: [0.62, 0.80, 0.62] } : null);
+    for (const [t, x, y, k] of homes.trees || []) if (t !== 'P' && x >= x0 && y >= y0 && x < x0 + CELL && y < y0 + CELL && wall(x, y) > 0.8 && (t === 'R' || L.pave(x, y, pv).off > 1.2 && L.lines(x, y, ln).street > 0.6)) add(t === 'C' ? 'pine' : 'broad', x, y, k, t === 'C' ? { sy: 1.25, sxz: 0.62, tint: [0.62, 0.80, 0.62] } : t === 'R' ? { sy: 0.92, sxz: 1.05, tint: [0.66, 0.84, 0.58] } : null);
     // the round garden in the middle of the crossing at Attariya: a clipped hedge along its fence, beds in flower, a few shade trees
     for (const [gx, gy, gr] of GARDENS) { if (gx + gr < x0 || gx - gr > x0 + CELL || gy + gr < y0 || gy - gr > y0 + CELL) continue; for (const b of gardenPlants(gr)) { const x = gx + b.x, y = gy + b.y; if (x < x0 || y < y0 || x >= x0 + CELL || y >= y0 + CELL) continue; const a = L.at(x, y, q); if (a.what === 1 || a.what === 4) continue; add(b.kind, x, y, b.scale, b.form); } }
     return out;

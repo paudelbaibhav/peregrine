@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { packedArrays } from '../texarray.js';
 import { PAINT_LITE, S as SCENE } from '../scenery.js';
+import { SEASON, v3 } from './season.js';
 
 // what the ground is made of: [picture, how wide it lies in metres, its colour made lighter or darker]
 const SETS = [['terrain/turf', 2.4], ['fill/tex/earth', 3.2], ['fill/tex/dryrocks', 2.6], ['road/gravel_ground', 3.0], ['terrain/field', 2.6], ['fill/tex/mud', 2.6], ['terrain/litter', 2.3], ['edges/tex/field', 3.0], ['road/asphalt', 2.8], ['road/asphalt_02', 4.2], ['edges/tex/concrete', 3.6], ['terrain/city', 2.2]];
@@ -19,7 +20,7 @@ void pvPlot( vec2 p, out float kind, out float tone, out float bank ) {
   float turn = floor( pvNo( floor( p / 420.0 ) * 0.7 + 2.0 ) * 4.0 ) * 0.35; vec2 fp = mat2( cos( turn ), sin( turn ), - sin( turn ), cos( turn ) ) * p; float row = floor( fp.y / 26.0 ); vec2 cell = vec2( ( fp.x + 31.0 * pvH( vec2( row, 7.0 ) ) ) / ( 38.0 + 26.0 * pvH( vec2( row, 3.0 ) ) ), fp.y / 26.0 ), id = floor( cell ), cf = fract( cell );
   kind = pvH( id + 0.5 ); tone = pvH( id + 17.5 ); bank = min( min( cf.x, 1.0 - cf.x ) * 48.0, min( cf.y, 1.0 - cf.y ) * 26.0 );
 }
-vec3 pvRipe( float tone ) { return mix( vec3( 0.80, 1.18, 0.46 ), vec3( 1.42, 1.26, 0.52 ), smoothstep( 0.25, 0.95, tone ) ); }
+vec3 pvRipe( float tone ) { return mix( ${v3(SEASON.rice[0])}, ${v3(SEASON.rice[1])}, smoothstep( 0.25, 0.95, tone ) ); }
 `;
 const COMMON = `
 uniform highp sampler2DArray pvAlb, pvNrm; uniform float pvTile[ 12 ]; varying vec3 vPvW; varying vec3 vPvN;
@@ -67,9 +68,9 @@ ${RINGS}`, map: `
   // around a house: a skirt of cement or of trodden earth, damp and dark against the wall
   float skirt = smoothstep( 1.15, 0.85, house + 0.25 * fine ) * near * step( 0.02, built );
   float ground = 1.0 - on; PvSum o = PvSum( vec3( 0.0 ), 0.0, vec2( 0.0 ), 0.0 ); float cw = crop * ground * ( 1.0 - dusty ) * ( 1.0 - bund ), ww = wood * ground * ( 1.0 - 0.7 * dusty ), sw = sand * ground, bw = max( bare, dusty ) * ground * ( 1.0 - sw ), gw = max( 0.0, ground * ( 1.0 - max( bw, max( cw, max( ww, sw ) ) ) ) + bund * crop * ground * 0.8 );
-  vec3 lush = mix( vec3( 0.62, 1.02, 0.42 ), vec3( 0.98, 1.10, 0.60 ), n3 ) * ( 0.80 + 0.42 * n4 ); bw *= 1.0 - skirt * 0.8;
+  vec3 lush = mix( ${v3(SEASON.lush[0])}, ${v3(SEASON.lush[1])}, n3 ) * ( 0.80 + 0.42 * n4 ); bw *= 1.0 - skirt * 0.8;
   pvAdd( o, 0, pvP, gw + cw * ( rice + 0.75 * veg ), mix( lush, mix( riceC, vec3( 0.55, 0.95, 0.45 ), veg ), clamp( cw / max( gw + cw, 1e-3 ), 0.0, 1.0 ) ) );
-  pvAdd( o, 4, pvP, cw * ( stub + till + 0.3 * veg ), stub > 0.5 ? vec3( 1.28, 1.16, 0.82 ) : vec3( 0.80, 0.72, 0.62 ) );
+  pvAdd( o, 4, pvP, cw * ( stub + till + 0.3 * veg ), stub > 0.5 ? ${v3(SEASON.stubble)} : vec3( 0.80, 0.72, 0.62 ) );
   pvAdd( o, 6, pvP, ww * smoothstep( 0.25, 0.7, wood + 0.4 * ( n1 - 0.5 ) ), vec3( 1.12, 0.98, 0.74 ) );
   pvAdd( o, 1, pvP, bw * ( 0.55 + 0.6 * n3 ) + on * ea * 1.0, vec3( 1.20, 1.10, 0.98 ) * ( 0.86 + 0.3 * n1 ) );
   pvAdd( o, 2, pvP, bw * smoothstep( 0.35, 0.75, n1 + 0.3 * dusty ) * 0.9, vec3( 1.22, 1.14, 1.02 ) );

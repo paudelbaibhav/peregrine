@@ -309,4 +309,30 @@ def bloom(name, c1, c2):      # the flowers on a planted bush, of 1 m across and
         for j in range(3): c = tuple(u + (v - u) * q.random() for u, v in zip(c1, c2)); m.ball((w * math.cos(a) + q.gauss(0, .028), w * math.sin(a) + q.gauss(0, .028), z + q.gauss(0, .022)), .030 * s, P(c, .8), 5, (1, 1, .7), fine=j > 0)
     m.lean = 0; return m
 
-ALL = [lambda: bloom('bloom_yellow', (.95, .72, .04), (.98, .84, .12)), lambda: bloom('bloom_pink', (.80, .10, .38), (.90, .28, .52)), erick, motorbike, scooter, bicycle, lambda: cart('fruit'), lambda: cart('pani'), lambda: cart('load'), tractor, lambda: trolley(1), lambda: trolley(2), pickup, stall, crate, chair, jars, cylinder, drum, sacks, boxes, pots, rack, bricks, heap, hay, dung, pump]
+def leaf(m, pts, w, paint, sag=.18, cut=0, q=None):      # a long leaf along pts, w wide at each point, its two halves hanging from the rib; cut: torn into so many strips a side
+    pts = np.asarray(pts, float); t = np.gradient(pts, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; side = np.cross(t, (0, 0, 1)); side /= np.linalg.norm(side, axis=1)[:, None] + 1e-9; up = np.cross(side, t)
+    for s_ in (-1, 1):
+        if not cut: G = [[p, p + side[k] * s_ * w[k] * .55 - up[k] * w[k] * sag * .35, p + side[k] * s_ * w[k] - up[k] * w[k] * sag] for k, p in enumerate(pts)]; m.sheet(G if s_ > 0 else [r[::-1] for r in G], paint, .012); continue
+        for j in range(cut):      # leaflets
+            u = (j + .5) / cut * (len(pts) - 1); k = min(len(pts) - 2, int(u)); f = u - k; a = pts[k] * (1 - f) + pts[k + 1] * f; l = (w[k] * (1 - f) + w[k + 1] * f) * (q.uniform(.85, 1.1) if q else 1); d = side[k] * s_ * .80 + t[k] * .55; d /= np.linalg.norm(d); e = t[k] * .034 * (1 + l); mid = a + d * l * .55 - np.array([0, 0, l * sag * .5]); end = a + d * l - np.array([0, 0, l * sag * 1.9])
+            m.add([a - e, a + e, mid + e * 1.15, mid - e * 1.15, end], [[0, 1, 2, 3], [3, 2, 4], [3, 2, 1, 0], [4, 2, 3]], paint)
+
+def palm():      # a tall palm as in the yards there: a thin ringed stem, a ball of long leaves
+    m = Model('palm'); q = random.Random(7); H = 7.4; stem = [(.22 * math.sin(z * .42), .10 * math.sin(z * .6), z) for z in np.linspace(-.1, H, 9)]; m.tube(stem, [.24, .19, .165, .155, .15, .145, .14, .145, .17], P((.44, .38, .31), .95), 8); top = np.array(stem[-1])
+    for k in range(19):
+        a = k * 2.39996; e = 1.25 - 1.75 * (k / 18) ** 1.15; L = q.uniform(2.5, 3.1); pts = [top]; d = e
+        for i in range(6): pts.append(pts[-1] + np.array([math.cos(a) * math.cos(d), math.sin(a) * math.cos(d), math.sin(d)]) * L / 6); d -= .23 + .05 * (k % 3)
+        g = q.uniform(.85, 1.12); old = k > 16; col = P((.42 * g, .34 * g, .20 * g), .9) if old else P((.20 * g, .32 * g, .13 * g), .72); m.tube(pts, [.045, .04, .032, .026, .02, .014, .008], P((.36, .40, .20), .8), 3, caps=False); leaf(m, pts[1:], [.55, .72, .74, .62, .42, .16], col, .30, 13, q)
+    m.lean = 0; return m
+
+def banana():      # a clump of banana plants beside a house
+    m = Model('banana'); q = random.Random(3)
+    for (x, y, h) in ((0, 0, 2.7), (.75, .35, 2.1), (-.55, .6, 2.3), (.1, -.75, 1.6)):
+        m.tube([(x, y, -.05), (x + .03, y, h * .5), (x + .05, y + .03, h)], [.15, .12, .075], P((.44, .46, .24), .8), 7); b = q.uniform(0, 6)
+        for k in range(7):
+            a = b + k * 2.4; d = 1.25 - .10 * k; L = q.uniform(1.6, 2.1) * h / 2.5; pts = [np.array([x + .05, y + .03, h - .06 * k])]
+            for i in range(5): pts.append(pts[-1] + np.array([math.cos(a) * math.cos(d), math.sin(a) * math.cos(d), math.sin(d)]) * L / 5); d -= .32 + .06 * (k % 3)
+            g = q.uniform(.85, 1.15); leaf(m, pts[1:], [.10, .27, .30, .25, .05], P((.34 * g, .50 * g, .17 * g), .55), .55)
+    m.lean = 0; return m
+
+ALL = [palm, banana, lambda: bloom('bloom_yellow', (.95, .72, .04), (.98, .84, .12)), lambda: bloom('bloom_pink', (.80, .10, .38), (.90, .28, .52)), erick, motorbike, scooter, bicycle, lambda: cart('fruit'), lambda: cart('pani'), lambda: cart('load'), tractor, lambda: trolley(1), lambda: trolley(2), pickup, stall, crate, chair, jars, cylinder, drum, sacks, boxes, pots, rack, bricks, heap, hay, dung, pump]

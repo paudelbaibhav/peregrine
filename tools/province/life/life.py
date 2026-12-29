@@ -8,7 +8,7 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import things, standing, moving
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')); OUT = next((a for a in sys.argv[1:] if a.endswith('.bin')), os.path.join(ROOT, 'province', 'life.bin'))
-WANT = {'erick': (9000, 2200, 420), 'motorbike': (9000, 1900, 360), 'scooter': (6000, 1500, 300), 'bicycle': (4200, 1000, 260), 'tractor': (8000, 2000, 420), 'pickup': (7000, 1900, 420), 'bus': (6500, 1900, 420), 'microbus': (6500, 1800, 400), 'truck': (6500, 1900, 420), 'hatch': (7000, 1900, 380), 'jeep': (7000, 1900, 380), 'moto_1': (7000, 1500, 260), 'moto_2': (7000, 1500, 260), 'scoot_1': (5000, 1300, 240), 'cycle_1': (3800, 900, 200), 'erick_1': (8000, 2000, 360), 'erick_2': (8000, 2000, 360)}
+WANT = {'palm': (5200, 2200, 700), 'banana': (2400, 1100, 420), 'erick': (9000, 2200, 420), 'motorbike': (9000, 1900, 360), 'scooter': (6000, 1500, 300), 'bicycle': (4200, 1000, 260), 'tractor': (8000, 2000, 420), 'pickup': (7000, 1900, 420), 'bus': (6500, 1900, 420), 'microbus': (6500, 1800, 400), 'truck': (6500, 1900, 420), 'hatch': (7000, 1900, 380), 'jeep': (7000, 1900, 380), 'moto_1': (7000, 1500, 260), 'moto_2': (7000, 1500, 260), 'scoot_1': (5000, 1300, 240), 'cycle_1': (3800, 900, 200), 'erick_1': (8000, 2000, 360), 'erick_2': (8000, 2000, 360)}
 rng = np.random.default_rng(3); D = rng.normal(size=(72, 3)); D /= np.linalg.norm(D, axis=1)[:, None]
 
 def mesh(m, fine):

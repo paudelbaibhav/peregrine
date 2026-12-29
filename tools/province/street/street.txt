@@ -405,3 +405,8 @@ H 29250
 H 31090
 L 16806 L 18 32
 O 21338 R 46
+# a row along the footpath: R S0 S1 side v0 v1 step size: young round trees at even steps
+R 23900 25100 L 9.2 9.2 11 .28
+R 26300 27080 L 9.2 9.2 12 .28
+R 27080 28110 L 9.2 9.2 8.5 .32
+R 28200 28330 L 9.2 9.2 8.5 .32
