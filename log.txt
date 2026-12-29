@@ -93,3 +93,8 @@
 17:20:16 run 025-look high
 17:20:54 run 025-look low
 17:21:17 finished 025-look
+17:21:24 run speed-026 medium
+17:24:30 run speed-026 medium-first-world
+17:27:37 run speed-026 low
+17:30:42 run speed-026 low-first-world
+17:33:48 finished speed-026
