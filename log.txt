@@ -29,3 +29,7 @@
 14:56:40 run 009-photos high
 14:57:17 run 009-photos low
 14:57:26 finished 009-photos
+15:17:59 run 010-people high
+15:18:16 run 010-people low
+15:18:24 run 010-people play
+15:19:11 finished 010-people
