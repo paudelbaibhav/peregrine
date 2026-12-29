@@ -1,0 +1,338 @@
+{
+ "job": "001-first-look",
+ "commit": "a60b28f",
+ "runs": [
+  {
+   "name": "medium",
+   "views": [
+    [
+     "km00_0",
+     0.77
+    ],
+    [
+     "km00_5",
+     0.98
+    ],
+    [
+     "km01_0",
+     0.83
+    ],
+    [
+     "km01_5",
+     1.13
+    ],
+    [
+     "km02_0",
+     0.92
+    ],
+    [
+     "km02_7",
+     1.01
+    ],
+    [
+     "km03_4",
+     0.88
+    ],
+    [
+     "km03_5",
+     0.59
+    ],
+    [
+     "km04_2",
+     0.81
+    ],
+    [
+     "km05_0",
+     0.8
+    ],
+    [
+     "km06_0",
+     0.77
+    ],
+    [
+     "km07_0",
+     0.81
+    ],
+    [
+     "km08_0",
+     0.74
+    ],
+    [
+     "km09_0",
+     0.84
+    ],
+    [
+     "km10_0",
+     0.89
+    ],
+    [
+     "km11_0",
+     0.79
+    ],
+    [
+     "km12_0",
+     0.87
+    ],
+    [
+     "km13_0",
+     0.94
+    ],
+    [
+     "km14_0",
+     0.93
+    ],
+    [
+     "km15_0",
+     0.9
+    ],
+    [
+     "km15_7",
+     0.8
+    ],
+    [
+     "km15_9",
+     0.61
+    ],
+    [
+     "chowk_air",
+     1.33
+    ],
+    [
+     "attariya_air",
+     1.22
+    ],
+    [
+     "town_air",
+     1.35
+    ],
+    [
+     "side_street",
+     0.77
+    ],
+    [
+     "fields",
+     0.86
+    ],
+    [
+     "forest",
+     0.91
+    ]
+   ],
+   "open": 13.3,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 691,
+    "textures": 88,
+    "heap": 786,
+    "land": {
+     "tiles": 432,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 608,
+    "textures": 91,
+    "heap": 651,
+    "land": {
+     "tiles": 456,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 7.0 s (0 of 2 kept from the last start)",
+    "log trees: ready in 2.8 s (0 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 1.5 s (0 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1101 ms"
+   ]
+  },
+  {
+   "name": "low",
+   "views": [
+    [
+     "km00_0",
+     0.63
+    ],
+    [
+     "km01_5",
+     1.19
+    ],
+    [
+     "km03_4",
+     1.06
+    ],
+    [
+     "km05_0",
+     0.83
+    ],
+    [
+     "km10_0",
+     0.94
+    ],
+    [
+     "km15_9",
+     1.04
+    ]
+   ],
+   "open": 6.5,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 691,
+    "textures": 88,
+    "heap": 1035,
+    "land": {
+     "tiles": 432,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 571,
+    "textures": 91,
+    "heap": 627,
+    "land": {
+     "tiles": 448,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 2.8 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.2 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1376 ms"
+   ]
+  },
+  {
+   "name": "lite",
+   "views": [
+    [
+     "km00_0",
+     0.48
+    ],
+    [
+     "km01_5",
+     1.15
+    ],
+    [
+     "km03_4",
+     1.08
+    ],
+    [
+     "km05_0",
+     0.87
+    ],
+    [
+     "km10_0",
+     1.05
+    ],
+    [
+     "km15_9",
+     1.04
+    ]
+   ],
+   "open": 4.7,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 691,
+    "textures": 88,
+    "heap": 1039,
+    "land": {
+     "tiles": 432,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 571,
+    "textures": 91,
+    "heap": 932,
+    "land": {
+     "tiles": 448,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 1.2 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.2 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.2 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1495 ms"
+   ]
+  },
+  {
+   "name": "high",
+   "views": [
+    [
+     "km00_0",
+     0.52
+    ],
+    [
+     "km01_5",
+     1.09
+    ],
+    [
+     "km03_4",
+     1.03
+    ],
+    [
+     "km05_0",
+     0.84
+    ],
+    [
+     "km10_0",
+     0.92
+    ],
+    [
+     "km15_9",
+     1.0
+    ]
+   ],
+   "open": 3.7,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 691,
+    "textures": 88,
+    "heap": 1040,
+    "land": {
+     "tiles": 432,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 571,
+    "textures": 91,
+    "heap": 939,
+    "land": {
+     "tiles": 448,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1107 ms"
+   ]
+  }
+ ]
+}

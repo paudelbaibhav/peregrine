@@ -1,0 +1,7 @@
+13:58:34 eyes open 3.13.18 git True key True
+13:58:34 fetching the game (without the film pictures)
+14:00:54 run 001-first-look medium
+14:01:33 run 001-first-look low
+14:01:46 run 001-first-look lite
+14:01:57 run 001-first-look high
+14:02:07 finished 001-first-look
