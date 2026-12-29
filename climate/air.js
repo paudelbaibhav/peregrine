@@ -34,7 +34,7 @@ export function airOf(sunDir, moon, w, { seen = 1.6, given = 3.12, lux = 18.18 }
   const lost = lum(clear.map((v, k) => 0.6 * (v - through[k]) * up)), thin = (given * dif + 1.5 * lost) / (given * (dif + lost) + 1e-12);
   const open = flat.map((v, k) => v + dif * tint[k] / n0);                       // on open ground under a sky with no cover
   const grey = lum(open), under = open.map((v, k) => v * (1 - deck) + deck * keeps * mix(v, grey, 0.85) * [mix(0.98, 0.9, w.dark), 1, mix(1.05, 1.1, w.dark)][k]);
-  const below = under.map((v) => v / (1 + 0.13 * od)), E = lum(below), low_ = Math.log2(NOON / Math.max(E, 1e-9)), boost = 2 ** clamp(low_ - shownDark(low_), -0.4, 9.6) * (1 - 0.34 * w.dark * deck) * (1 - 0.55 * soft(10, 2, el) * soft(-7, -2.5, el) * (1 - 0.7 * deck));      // (with the sun on the horizon the eye goes by the sky, which is far brighter than the ground)
+  const below = under.map((v) => v / (1 + 0.13 * od)), E = lum(below), low_ = Math.log2(NOON / Math.max(E, 1e-9)), boost = 2 ** clamp(low_ - shownDark(low_), -0.4, 9.6) * (1 - 0.34 * w.dark * deck) * (1 - 0.10 * deck) * (1 - 0.55 * soft(10, 2, el) * soft(-7, -2.5, el) * (1 - 0.7 * deck));      // (with the sun on the horizon the eye goes by the sky, which is far brighter than the ground)
   // the night comes up as the twilight goes
   const night = 1 - soft(-8.5, -3.2, el), dim = soft(-11, -7, el), up_ = moon ? Math.max(0, moon.dir[1]) : 0, moonlit = moon ? moon.lit ** 1.4 * soft(-0.02, 0.25, moon.dir[1]) : 0;
   // water drops are white: what comes out of cloud and fog has lost most of the sunlight's own colour
