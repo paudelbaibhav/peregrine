@@ -1,8 +1,14 @@
 line,way,tool,voice,mood,take,off,speed,silence,melody,speech,took,heard,file
+1,talk,swar,aarav,plain,0,0.014,6.83,0.275,2.79,6.57,125.32,घर घरै धतो राखेर हालेको पैसा थियो त्यो अनि टिमवाला चाहिँ त्यहिँ बसेर हेरिराको थियो,swar_1_talk_aarav_plain_0.wav
+1,talk,swar,aarav,plain,2,0.014,6.68,0.264,2.63,6.63,104.81,घर घरै धितो राखेर हालेको पैसा थियो त्यो अनि टिमवाला चाहिँ त्यहि बसेर हेरिराको थियो,swar_1_talk_aarav_plain_2.wav
 1,tidy,ngo,nepal_male,plain,0,0.017,6.05,0.147,3.01,5.52,12.18,घर धितो राखेर हालेको पैसा थियो त्यो तिमवाला त्यहिँ बसेर हेरिरहेको थियो,ngo_1_tidy_nepal_male_plain_0.wav
+1,talk,swar,aarav,plain,1,0.029,7.16,0.336,2.11,7.13,116.9,घर घरै धितो राखेर हालेको पैसा थियो त्यो अनि टिम वला चाहिँ त्यहि बसेर हेरिराको थियो,swar_1_talk_aarav_plain_1.wav
 1,tidy,vits,rasa_Male,SAD,2,0.034,6.73,0.113,3.46,4.91,0.83,घर धतो राखेर हालेको पैसा थियो त्यो टिम वाला त्यहि बसेर हेरिरहेको थियो,vits_1_tidy_rasa_Male_SAD_2.wav
 1,tidy,vits,ivr_S4259311700374147,plain,2,0.034,7.23,0.073,2.62,4.39,0.76,घर धतो राखेर हालेको पैसा थियो त्यो टिम वला त्यहिँ बसेर हेरिरहेको थियो,vits_1_tidy_ivr_S4259311700374147_plain_2.wav
 1,tidy,ngo,nepal_male,plain,1,0.034,6.07,0.255,3.34,6.32,13.29,घर धितो राखेर हालेको पैसा थियो त्यो टिम्बला त्यहिँ बसेर हेरिरहेको थियो,ngo_1_tidy_nepal_male_plain_1.wav
+1,tidy,swar,aarav,plain,0,0.034,7.02,0.171,2.77,5.67,68.53,घर धतो राखेर हालेको पैसा थियो त्यो टिमवाला त्यहि बसेर हेरिरहेको थियो,swar_1_tidy_aarav_plain_0.wav
+1,tidy,swar,aarav,plain,1,0.034,7.12,0.238,2.39,6.15,70.94,घर धतो राखेर हालेको पैसा थियो त्यो टिम वला त्यहिँ बसेर हेरिरहेको थियो,swar_1_tidy_aarav_plain_1.wav
+1,tidy,swar,aarav,plain,2,0.034,6.7,0.152,2.54,5.72,71.46,घरधतो राखेर हालेको पैसा थियो त्यो टिम वला त्यहिँ बसेर हेरिरहेको थियो,swar_1_tidy_aarav_plain_2.wav
 1,talk,vits,ivr_S4259279700316061,plain,2,0.043,6.27,0.099,2.33,5.81,1.0,घर घरै धितो राखेर हालेको पैसा थियो त्यो अनि तिमबला चाहिँ त्यहि बसेर हेरिराको थियो,vits_1_talk_ivr_S4259279700316061_plain_2.wav
 1,talk,ngo,nepal_male,plain,0,0.043,6.34,0.282,3.25,7.2,15.77,घर घरै धतो राखेर हालेको पैसा थियो त्यो अनि टिम्वाला चाहिँ त्यहि बसेर हेरिराको थियो,ngo_1_talk_nepal_male_plain_0.wav
 1,tidy,vits,rasa_Male,plain,0,0.051,7.17,0.192,3.6,5.07,1.09,घर धतो राखेर हालेको पैसा थियो त्यो टिमवाला त्यहि बसेर हेरिरेको थियो,vits_1_tidy_rasa_Male_plain_0.wav
@@ -68,16 +74,20 @@ line,way,tool,voice,mood,take,off,speed,silence,melody,speech,took,heard,file
 2,tidy,vits,rasa_Male,SAD,3,0.0,5.84,0.348,4.33,3.2,0.6,केले तिर्छौ भै गो अब मलाई फोन नगर,vits_2_tidy_rasa_Male_SAD_3.wav
 2,talk,vits,ivr_S4258147000367444,plain,2,0.0,4.74,0.359,2.31,5.45,1.04,तिर्छौ केले तिर्छौ भो भैगो अब मलाई फोन सोन नगर,vits_2_talk_ivr_S4258147000367444_plain_2.wav
 2,tidy,ngo,nepal_male,plain,0,0.0,5.69,0.419,4.26,3.84,8.04,केले तिर्छौ भैगो अब मलाई फोन नगर,ngo_2_tidy_nepal_male_plain_0.wav
+2,tidy,swar,aarav,plain,0,0.0,6.4,0.4,2.9,3.8,93.38,केले तिर्छौ भैगो अब मलाई फोन नगर,swar_2_tidy_aarav_plain_0.wav
 2,talk,vits,rasa_Male,plain,3,0.027,5.63,0.209,3.81,3.64,0.69,तिर्छौ केले तिर्छौ भु भैगो अब मलाई फोन सोन नगर,vits_2_talk_rasa_Male_plain_3.wav
 2,talk,vits,rasa_Male,CONV,2,0.027,5.4,0.33,4.33,4.6,0.85,तिर्छौ केले तिर्छौ भो भैगो अब मलाई फोन सोन्नगर,vits_2_talk_rasa_Male_CONV_2.wav
 2,talk,vits,rasa_Male,SAD,2,0.027,4.87,0.318,3.72,4.93,0.85,तिर्छौ केले तिर्छौ भो भैगो अब मलाई फोन सोन् न भर,vits_2_talk_rasa_Male_SAD_2.wav
 2,talk,vits,rasa_Male,SAD,3,0.027,5.59,0.245,2.87,3.77,0.67,तिर्छौ केले तिर्छौ भु भैगो अब मलाई फोन सोन् नगर,vits_2_talk_rasa_Male_SAD_3.wav
 2,talk,vits,ivr_S4259279700316061,plain,3,0.027,5.7,0.24,2.1,3.75,0.71,तिर्छौ केले तिर्छौ हो भैगो अब मलाई फोन सोन नगर,vits_2_talk_ivr_S4259279700316061_plain_3.wav
 2,talk,ngo,nepal_male,plain,2,0.027,5.31,0.413,3.48,5.36,13.02,तिर्छौ केले तिर्छौ भौ भैगो अब मलाई फोन सोन नगर,ngo_2_talk_nepal_male_plain_2.wav
+2,talk,swar,aarav,plain,1,0.027,5.32,0.179,1.72,3.64,89.4,तिर्छौ कसले तिर्छौ भो भैगो अब मलाई फोन सोन नगर,swar_2_talk_aarav_plain_1.wav
+2,talk,swar,aarav,plain,2,0.027,5.62,0.213,2.61,3.62,92.0,तिर्छौ केसले तिर्छौ भो भैगो अब मलाई फोन सोन नगर्,swar_2_talk_aarav_plain_2.wav
 2,tidy,vits,rasa_Male,CONV,2,0.038,5.8,0.21,4.81,2.71,0.54,केले तिर्छौ भइगो अब मलाई फोन नगर,vits_2_tidy_rasa_Male_CONV_2.wav
 2,tidy,vits,rasa_Male,CONV,3,0.038,5.96,0.339,5.09,3.25,0.63,केले तिर्छौ भै ग हो अब मलाई फोन नगर,vits_2_tidy_rasa_Male_CONV_3.wav
 2,tidy,vits,rasa_Male,SAD,2,0.038,5.45,0.157,4.13,2.58,0.51,केले तिर्छौ भइगो अब मलाई फोन नगर,vits_2_tidy_rasa_Male_SAD_2.wav
 2,tidy,ngo,nepal_male,plain,1,0.038,6.28,0.457,2.38,3.92,9.59,केले तिर्छौ भैगयो अब मलाई फोन नगर,ngo_2_tidy_nepal_male_plain_1.wav
+2,tidy,swar,aarav,plain,1,0.038,5.47,0.229,1.7,3.54,88.27,केले तिर्छौ भैग अब मलाई फोन नगर,swar_2_tidy_aarav_plain_1.wav
 2,talk,vits,rasa_Male,plain,1,0.054,5.17,0.216,3.61,4.13,0.77,तिर्छौ केले तिर्छौ भु भैगो अब मलाई फोन सोन् न ग,vits_2_talk_rasa_Male_plain_1.wav
 2,talk,vits,rasa_Male,plain,2,0.054,5.19,0.331,3.76,4.76,0.85,तिर्छौ केले तिर्छौ भु भैगो अब मलाई फोन सुन नगर,vits_2_talk_rasa_Male_plain_2.wav
 2,talk,vits,rasa_Male,SAD,1,0.054,4.91,0.222,2.81,4.19,0.69,तिर्छौ केले तिर्छौ भु भैगो अब मलाई फोन सुन् नगर,vits_2_talk_rasa_Male_SAD_1.wav
@@ -101,6 +111,7 @@ line,way,tool,voice,mood,take,off,speed,silence,melody,speech,took,heard,file
 2,tidy,vits,ivr_S4258147000367444,plain,3,0.115,5.2,0.353,2.61,3.75,0.69,केले तिर्छ हो भैग अब मलाई फोन नगर,vits_2_tidy_ivr_S4258147000367444_plain_3.wav
 2,tidy,vits,ivr_S4259279700316061,plain,3,0.115,5.5,0.371,2.98,3.7,0.68,केले तिर्छ हो भैको अब मलाई फोन नगर,vits_2_tidy_ivr_S4259279700316061_plain_3.wav
 2,talk,vits,ivr_S4259279700316061,plain,1,0.135,4.93,0.283,2.66,4.71,0.99,तिर्छौ केले तिर्छौ हो हो भैग अब मलाई फोन सुन नगर,vits_2_talk_ivr_S4259279700316061_plain_1.wav
+2,talk,swar,aarav,plain,0,0.135,6.31,0.351,2.63,3.91,93.39,तिर्छौ कसले तिर्छौ भोको अब त मलाई फोन सोन नगर,swar_2_talk_aarav_plain_0.wav
 2,tidy,vits,rasa_Male,CONV,0,0.154,5.54,0.266,4.12,2.95,0.54,केले त्यो छौ भइगो अब मलाई फोन नगर,vits_2_tidy_rasa_Male_CONV_0.wav
 2,tidy,vits,rasa_Male,CONV,1,0.154,6.62,0.405,4.31,3.14,0.67,केले त्यो छ भै गो अब मलाई फोन नगर,vits_2_tidy_rasa_Male_CONV_1.wav
 2,tidy,vits,ivr_S4259311700374147,plain,2,0.154,6.4,0.295,2.25,2.68,0.52,केले तिर्सौ भर अब मलाई फोन नगर,vits_2_tidy_ivr_S4259311700374147_plain_2.wav
@@ -123,6 +134,7 @@ line,way,tool,voice,mood,take,off,speed,silence,melody,speech,took,heard,file
 2,tidy,vits,ivr_S4258147000367444,plain,0,0.231,4.97,0.236,2.16,3.26,0.61,केले तर छौको अब मलाई फोनगर,vits_2_tidy_ivr_S4258147000367444_plain_0.wav
 2,tidy,vits,ivr_S4258147000367444,plain,1,0.231,6.25,0.439,2.37,3.55,0.65,केले त्यो छौएको अब मलाई फोन नगर,vits_2_tidy_ivr_S4258147000367444_plain_1.wav
 2,tidy,vits,ivr_S4259279700316061,plain,1,0.231,6.36,0.442,2.67,3.54,0.7,केले त्य छौको अब मलाई फोन नगर,vits_2_tidy_ivr_S4259279700316061_plain_1.wav
+2,tidy,swar,aarav,plain,2,0.231,7.51,0.363,2.57,3.5,94.56,कले तिर्छौ अबक मलाई फोन नगर,swar_2_tidy_aarav_plain_2.wav
 2,tidy,vits,ivr_S4259338500382681,plain,1,0.269,6.81,0.444,3.6,3.21,0.62,केले त्यसो भग अब मलाई फोन नगर,vits_2_tidy_ivr_S4259338500382681_plain_1.wav
 2,talk,google,google,,0,0.27,4.23,0.587,2.35,,,तिर्छ केले तिर्छ भ वाइ ग अ मलाई फोन छ नगर,google_2_talk.wav
 2,talk,vits,ivr_S4259338500382681,plain,3,0.27,6.02,0.203,2.14,3.34,0.68,त्यो छौ केले त्यो छौ भ भैगो अ मलाई फोन सोन्नग,vits_2_talk_ivr_S4259338500382681_plain_3.wav
@@ -141,6 +153,9 @@ line,way,tool,voice,mood,take,off,speed,silence,melody,speech,took,heard,file
 3,tidy,vits,ivr_S4259031200302942,plain,2,0.019,6.77,0.147,1.91,4.77,0.95,त्यो नानीको अगाडि यो कुरा नगर्नु है कसैले आफ्नै कारणले हो भन् ठान्छे,vits_3_tidy_ivr_S4259031200302942_plain_2.wav
 3,tidy,ngo,nepal_female,plain,0,0.019,5.48,0.117,2.66,5.68,14.34,त्यो नानीको अगाडि यो कुरा नगर्नु है कसैले आफ्नै काणले हो भन्ठान्छे,ngo_3_tidy_nepal_female_plain_0.wav
 3,tidy,ngo,nepal_female,plain,1,0.019,6.01,0.216,3.31,5.84,13.71,त्यो नानीको अगाडि यो कुरा नगर्नु है कसैले आफ्नै कारणले हो भन् ठान्छे,ngo_3_tidy_nepal_female_plain_1.wav
+3,tidy,swar,maya,plain,0,0.019,6.14,0.078,1.44,5.34,70.32,त्यो नानीको अगाडि यो कुरा नगर्नु है कसैले आफ्नै काणले हो भन्ठान्छे,swar_3_tidy_maya_plain_0.wav
+3,tidy,swar,maya,plain,1,0.019,6.35,0.111,1.78,5.32,68.41,त्यो नानीको अगाडि यो कुरा नगर्नु है कसैले आफ्नै काणले हो भन्ठान्छे,swar_3_tidy_maya_plain_1.wav
+3,tidy,swar,maya,plain,2,0.019,6.07,0.093,2.1,5.65,71.88,त्यो नानीको अगाडि यो कुरा नगर्नु है कसैले आफ्नै काणले हो भन्ठान्छे,swar_3_tidy_maya_plain_2.wav
 3,talk,vits,rasa_Female,plain,0,0.029,5.87,0.237,2.19,7.9,1.4,ए सुन् त त्यो नानीको अगाडि चाहि यो कुरा नगर्नु है कसैले फेरि मेरै कारणले हो भन् ठान्छे नि,vits_3_talk_rasa_Female_plain_0.wav
 3,talk,vits,rasa_Female,CONV,3,0.029,5.82,0.19,2.04,7.52,1.26,ए सुन त त्यो नानीको अगाडि चाहिँ यो कुरा नगर्नु है कसैले फेरि मेरै काणले हो भन ठान्छे नि,vits_3_talk_rasa_Female_CONV_3.wav
 3,talk,vits,rasa_Female,ANGER,3,0.029,5.94,0.246,2.47,7.9,1.19,ए सुन् त त्यो नानीको अगाडि चाहिँ यो कुरा नगर्नु है कसैले फेरि मेरै काणले हो भन् ठान्छे नि,vits_3_talk_rasa_Female_ANGER_3.wav
@@ -149,6 +164,8 @@ line,way,tool,voice,mood,take,off,speed,silence,melody,speech,took,heard,file
 3,talk,meena,meena,plain,3,0.029,7.92,0.123,3.14,5.24,0.25,ए सुन् त त्यो नानीको अगाडि चाहिँ यो कुरा नगर्नु है कसैले फेरि मेरै काणले हो भन्ठान्छ नि,meena_3_talk_meena_plain_3.wav
 3,talk,ngo,nepal_female,plain,0,0.029,5.7,0.158,2.58,7.44,18.39,ए सुन त त्यो नानीको अगाडि चाहि यो कुरा नगर्नु है कसैले फेरि मेरै काणले हो भन्ठान्छे नि,ngo_3_talk_nepal_female_plain_0.wav
 3,talk,ngo,nepal_female,plain,2,0.029,5.46,0.165,2.44,7.76,18.06,ए सुन् त त्यो नानीको अगाडि चाहिँ यो कुरा नगर्नु है कसैले फेरि मेरै काणले हो भन् ठान्छे नि,ngo_3_talk_nepal_female_plain_2.wav
+3,talk,swar,maya,plain,1,0.029,6.61,0.113,2.86,6.79,77.54,ए सुन् त त्यो नानीको अगाडि चाहि यो कुरा नगर्नु है कसैले फेरि मेरै काणले हो भन्ठान्छे नि,swar_3_talk_maya_plain_1.wav
+3,talk,swar,maya,plain,2,0.029,6.42,0.123,2.61,7.22,82.51,ए सुन् त त्यो नानीको अगाडि चाहिँ यो कुरा नगर्नु है कसैले फेरि मेरै काणले हो भन् ठान्छे नि,swar_3_talk_maya_plain_2.wav
 3,tidy,vits,rasa_Female,CONV,1,0.037,5.84,0.205,2.54,5.9,0.98,त्यो नानीको अगाडि यो कुरा नगर्नु है कसैले आफ्नै काणले हो भन्टान्छे,vits_3_tidy_rasa_Female_CONV_1.wav
 3,tidy,vits,rasa_Female,ANGER,0,0.037,6.24,0.175,2.73,5.33,0.9,त्यो नानीको अगाडी यो कुरा नगर्नु है कसैले आफ्नै काणले हो भन् ठान्छे,vits_3_tidy_rasa_Female_ANGER_0.wav
 3,tidy,vits,ivr_S4259447300361272,plain,3,0.037,6.93,0.199,1.62,4.98,0.85,त्यो नानीको अगाडी यो कुरा नगर्नु है कसैले आफ्नै काणले हो भन् ठान्छे,vits_3_tidy_ivr_S4259447300361272_plain_3.wav
@@ -161,6 +178,7 @@ line,way,tool,voice,mood,take,off,speed,silence,melody,speech,took,heard,file
 3,talk,vits,ivr_S4259408000357437,plain,0,0.043,6.27,0.233,2.04,7.47,1.89,ए सुन्द त्यो नानीको अगाडि चाहि यो कुरा नगर्नु है कसैले फेरि मेरै कारणले हो भन्ठान्छे नि,vits_3_talk_ivr_S4259408000357437_plain_0.wav
 3,talk,meena,meena,plain,0,0.043,7.96,0.068,3.18,4.91,0.25,ए सुन् त त्यो नानीको अगाडि चाहिँ यो कुरा नगर्नु आै कसैले फेरि मेरै कारणले हो भन् ठान्छ नि,meena_3_talk_meena_plain_0.wav
 3,talk,ngo,nepal_female,plain,1,0.043,5.48,0.053,2.05,6.88,14.37,ए सुन् त त्यो नानीको अगाडि चाहिँ यो कुरा नगर्नु है कसैले फेरि मेरे काणले हो भन् ठान्छे नि,ngo_3_talk_nepal_female_plain_1.wav
+3,talk,swar,maya,plain,0,0.043,6.49,0.151,2.79,6.82,79.88,ए सुन् त त्यो नानीको अगाडि चाहिँ यो कुरा नगर्नु है कसैले फेर मेरै काणले हो भन् ठान्छे नि,swar_3_talk_maya_plain_0.wav
 3,tidy,vits,rasa_Female,plain,3,0.056,6.33,0.178,2.56,5.28,0.89,त्यो नानीको अगाडी यो कुरा नगर्न है कसैले आफ्नै काणले हो भन् ठान्छे,vits_3_tidy_rasa_Female_plain_3.wav
 3,tidy,vits,rasa_Female,ANGER,2,0.056,6.05,0.188,2.09,5.58,0.93,त्य नानीको अगाडि यो कुरा नगर्नु है कसैले आफ्नै कारणले हो भने ठान्छे,vits_3_tidy_rasa_Female_ANGER_2.wav
 3,tidy,vits,ivr_S4259408000357437,plain,1,0.056,6.07,0.194,1.94,5.89,1.06,त्यो नानीको अगाडी यो कुरा नगर्नु है कस शैली आफ्नै काणले हो भन्ठान्छे,vits_3_tidy_ivr_S4259408000357437_plain_1.wav
