@@ -75,6 +75,7 @@ for make in things.ALL + standing.ALL + moving.ALL:
         I = np.array(I, int)
         for who, at, turn in on:      # the people on it
             V2, T2, N2, C2, G2 = who.ready[k]; c_, s_ = math.cos(turn), math.sin(turn); Q = np.array([[c_, s_, 0], [-s_, c_, 0], [0, 0, 1]]); r2 = np.zeros(len(V2), dtype=REC); r2['p'][:, :3] = np.round((V2 @ Q + at) * 1000); r2['n'][:, :3] = np.round(N2 @ Q * 127); r2['c'][:, :3] = np.clip(np.round(C2 * 255), 0, 255); r2['m'][:, 0] = 235; r2['m'][:, 1] = 205; r2['m'][:, 3] = 40; I = np.concatenate([I, (T2 + len(rec)).ravel()]); rec = np.concatenate([rec, r2]); hi = np.maximum(hi, (V2 @ Q + at).max(0))
+        if m.name in ('erick', 'erick_1'): dark = (rec['c'][:, 3] > 127) & (rec['p'][:, 2] > 1440); rec['c'][dark] = (52, 55, 62, 0); rec['m'][dark, 1] = 225; rec['m'][dark, 2] = 0      # (most wear a dark canvas over their colour)
         lod.append([nv, len(rec), ni, len(I)]); VB.append(rec.tobytes()); IB.append(I.astype('<u2').tobytes()); nv += len(rec); ni += len(I); counts.append((len(rec), len(I) // 3))
     things_[m.name] = {'lod': lod, 'box': [round(float(x), 3) for x in (*lo, *hi)], 'lean': getattr(m, 'lean', 0)}; print(m.name, tris, counts, [round(float(x), 2) for x in hi - lo], flush=True)
 head = json.dumps(things_, separators=(',', ':')).encode(); head += b' ' * (-len(head) % 4); raw = b'PVL1' + struct.pack('<III', len(head), nv, ni) + head + b''.join(VB) + b''.join(IB); open(OUT, 'wb').write(zlib.compress(raw, 9)); print(OUT, len(raw), os.path.getsize(OUT))

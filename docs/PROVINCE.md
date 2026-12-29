@@ -21,7 +21,7 @@ Dec 29, 2026. The first piece is the road from the middle of Dhangadhi to the ri
 
 ## Making it
 1. `tools/province/*.py` turn the open map data into `land.bin` and `homes.bin` (see the head of each file for its source); `far.py` the hills; `map.mjs` the map.
-   `seen.py` reads heights and wall colours of the houses beside the road off the photos into `seen.json`, `hand.json` holds the 66 houses at the chowk and at Attariya that were set one by one; `write.py` lays both over the rule.
+   `seen.py` reads heights and wall colours of the houses beside the road off the photos into `seen.json`, `hand.json` holds the 78 houses at the chowk, at Attariya and at the weakest places between that were set one by one (`add` puts one where the survey has none); the old trees that stand out on the photos are in `OLD` of `plants.js`; `write.py` lays both over the rule.
 2. `tools/province/life/life.py` (Blender's bpy) builds the 28 street things, the vehicles (`moving.py`) and the people (`standing.py`); `KEEP=old.bin ONLY=a,b` builds only some; `look.py` draws them side by side.
 3. `tools/province/boards/boards.mjs` and `signs.mjs` paint the shop boards and the road signs.
 

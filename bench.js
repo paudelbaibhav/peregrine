@@ -78,7 +78,7 @@ export function shortText(R) {
 // resize(share | null) holds the resolution (null: back to the game's own), info() what the page knows (quality, ...)
 export function createBench({ renderer, scene, post, ssao, reflections, clouds, points, length, place, resize, info, freezes = () => [], slowChip = () => false }) {
   const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-  const v = speedLine(points);
+  const v = speedLine(points), [from, till] = WORLD.testLap || [0, length];      // (a world with a long way round names the part that is measured)
   let on = false, t = 0, s = 0, start = 0, gone = 0, frames = [], cur = null, open = null, waiting = [], spare = [], undo = [], cpu0 = 0, lost = 0, depth = 0, back = null, panel = null, line = null, before = new Set();
 
   // the graphics card's timer: one part of the frame at a time (the timer can't be nested); its answers come some frames later
@@ -118,7 +118,7 @@ export function createBench({ renderer, scene, post, ssao, reflections, clouds, 
   function begin() {
     if (on) return stop('stopped');
     if (panel) { panel.remove(); panel = null; }
-    on = true; before = new Set(freezes()); t = 0; gone = 0; frames = []; cur = null; lost = 0; s = start = points[0].s; depth = 0; back = null; resize(BENCH.scale); hook();
+    on = true; before = new Set(freezes()); t = 0; gone = from; frames = []; cur = null; lost = 0; s = start = points[0].s; depth = 0; back = null; resize(BENCH.scale); hook();
     renderer.info.autoReset = false; undo.push(() => { renderer.info.autoReset = true; });      // (count the whole frame, not its last pass)
     line = document.createElement('div'); line.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);color:#fff;font:600 16px system-ui,sans-serif;text-shadow:0 1px 3px #000a;pointer-events:none'; document.body.appendChild(line);
   }
@@ -132,9 +132,9 @@ export function createBench({ renderer, scene, post, ssao, reflections, clouds, 
     if (!on) return false;
     const n = points.length, i = Math.min(n - 1, Math.floor(gone * n / length)), sp = v[i];
     gone += sp * dt; t += dt; s = start + gone;
-    if (gone >= length) { place(spotAt(points, start + length - 0.01), sp); stop(); return true; }
+    if (gone >= till) { place(spotAt(points, start + till - 0.01), sp); stop(); return true; }
     place(spotAt(points, s), sp);
-    if (line) line.textContent = `Benchmark lap: ${Math.round(100 * gone / length)}%. Leave the window in front. Esc stops it.`;
+    if (line) line.textContent = `Benchmark lap: ${Math.round(100 * (gone - from) / (till - from))}%. Leave the window in front. Esc stops it.`;
     return true;
   }
   const frameStart = (ms) => { if (!on) return; back = null; collect(); renderer.info.reset(); cpu0 = performance.now(); cur = { s: gone, ms: null, cpu: 0, draws: 0, tris: 0, gpu: null, asked: 0, got: 0, skip: t < BENCH.settle }; const last = frames.at(-1); if (last) last.ms = ms; frames.push(cur); };
