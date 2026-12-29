@@ -16,11 +16,14 @@ function boxes(n, get, size, reach, B) {
 export function createLand(P) {
   const G = P.ground, H = G.H, B = P.bounds;
   // ---- the land without anything on it: a smooth surface through the 16 m grid
-  function base(x, y) {
+  function inner(x, y) {
     let u = (x - G.x0) / G.step, v = (y - G.y0) / G.step; u = Math.max(1, Math.min(G.w - 2.001, u)); v = Math.max(1, Math.min(G.h - 2.001, v)); const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, a2 = a * a, a3 = a2 * a, b2 = b * b, b3 = b2 * b;
     const p0 = (1 - 3 * a + 3 * a2 - a3) / 6, p1 = (4 - 6 * a2 + 3 * a3) / 6, p2 = (1 + 3 * a + 3 * a2 - 3 * a3) / 6, p3 = a3 / 6, q0 = (1 - 3 * b + 3 * b2 - b3) / 6, q1 = (4 - 6 * b2 + 3 * b3) / 6, q2 = (1 + 3 * b + 3 * b2 - 3 * b3) / 6, q3 = b3 / 6, k = (j - 1) * G.w + i - 1, w = G.w;
     const r = (k) => p0 * H[k] + p1 * H[k + 1] + p2 * H[k + 2] + p3 * H[k + 3]; return q0 * r(k) + q1 * r(k + w) + q2 * r(k + 2 * w) + q3 * r(k + 3 * w);
   }
+  // ... and past the province's own edge the wide land (far.bin), the two run into each other over 900 m
+  const [bx0, by0, bx1, by1] = Array.isArray(B) ? B : [B.minX, B.minY, B.maxX, B.maxY];
+  function base(x, y) { if (!P.far) return inner(x, y); const d = Math.min(x - bx0, bx1 - x, y - by0, by1 - y) - 60; if (d > 900) return inner(x, y); const f = P.far[0].at(x, y); if (d <= 0) return f; const t = d / 900, k = t * t * (3 - 2 * t); return f * (1 - k) + inner(x, y) * k; }
   const grid = (g, x, y) => { const i = Math.floor((x - g.x0) / g.step), j = Math.floor((y - g.y0) / g.step); return i < 0 || j < 0 || i >= g.w || j >= g.h ? 0 : g.v[j * g.w + i]; }, cover = (x, y) => grid(P.cover, x, y);
   function shore(x, y) { const g = P.shore, u = (x - g.x0) / g.step - 0.5, v = (y - g.y0) / g.step - 0.5, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= g.w - 1 || j >= g.h - 1) return 32; const a = u - i, b = v - j, k = j * g.w + i; return g.unit * ((g.v[k] * (1 - a) + g.v[k + 1] * a) * (1 - b) + (g.v[k + g.w] * (1 - a) + g.v[k + g.w + 1] * a) * b); }
 
@@ -83,6 +86,8 @@ export function createLand(P) {
   }
   // the same for a tyre: it climbs a kerb over a hand's breadth or two, not in one step
   const drive = (x, y, o = out) => at(x, y, o, 0.34, 0.12);
+  // how high the water stands where there is any (streams a little under the fields, rivers deeper), or null
+  const wq = { ...near }; function waterAt(x, y, reach = 3) { const n = lines(x, y, wq), sh = shore(x, y), wet = Math.min(n.stream, sh); return wet > reach ? null : base(x, y) - 0.55 * (sh < n.stream ? SHAPE.riverDeep : SHAPE.streamDeep); }
   const hq = { ...out }, height = (x, y) => at(x, y, hq).h;
-  return { P, base, cover, shore, lines, pave, kerb, at, drive, height, onRoad, mid, SHAPE, segs: { S, SL }, newAt: () => ({ ...out }), newLines: () => ({ ...near }), newKerb: () => ({ ...kerbOut }), newPave: () => ({ ...paveOut }) };
+  return { P, base, cover, shore, lines, pave, kerb, at, drive, waterAt, height, onRoad, mid, SHAPE, segs: { S, SL }, newAt: () => ({ ...out }), newLines: () => ({ ...near }), newKerb: () => ({ ...kerbOut }), newPave: () => ({ ...paveOut }) };
 }

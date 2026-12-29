@@ -932,7 +932,7 @@ function drawFrame() {
   const t = performance.now(), dt = SHOT ? 10 : Math.min(0.25, (t - lastDraw) / 1000); lastDraw = t;
   if (worldLight && renderer.toneMapping !== THREE.NoToneMapping) shadeNow = worldLight.adapt(camera, dt) / WL.adaptEV;      // (how shaded it is here, 0 to 1: the automatic lights go by it)
   if (!warming && !roadState) stream(dt);
-  scene.updateMatrixWorld();                  // once for all the frame's views (scene.matrixWorldAutoUpdate is off)
+  scene.userData.eye = camera.position; scene.updateMatrixWorld();                  // once for all the frame's views (scene.matrixWorldAutoUpdate is off)
   if (shell) shell.step();
   if (post) post.jitter(camera);              // the temporal smoothing's sub-pixel shift, for the AO pass and the picture alike
   without(!orbit && !VIEW && !cams.carSeen ? model : null, () => {      // (from the bumper the car itself is not in the picture)

@@ -1,7 +1,7 @@
 // Off the page's own thread: the pieces of a province, built from its numbers when the car comes near (Dec 29). Each asked for by name (index.js), each handed over whole, so the picture never waits.
-import { inflate, readLand, readHomes, KIND } from './data.js';
+import { inflate, readLand, readHomes, readFar, KIND } from './data.js';
 import { createLand, COVER } from './land.js';
-import { landTile, paint, streetBlock } from './build.js';
+import { landTile, paint, streetBlock, waterBlock } from './build.js';
 import { homesBlock } from './kit.js';
 import { createStreets } from './street.js';
 import { createPlants, SIZE, CELL } from './plants.js';
@@ -20,8 +20,8 @@ export function lightMap(W, { x, y, n }) {
     for (let j = Math.max(0, Math.floor((t.y - r - y) / 2)); j <= Math.min(n - 1, Math.floor((t.y + r - y) / 2)); j++) for (let i = Math.max(0, Math.floor((t.x - r - x) / 2)); i <= Math.min(n - 1, Math.floor((t.x + r - x) / 2)); i++) { const d = ((x + (i + 0.5) * 2 - t.x) ** 2 + (y + (j + 0.5) * 2 - t.y) ** 2) / (r * r); if (d > 1) continue; const k = j * n + i; crown[k] = Math.max(crown[k], Math.min(255, top * (0.75 + 0.25 * Math.sqrt(1 - d)) * 4)); } }
   return { minX: x, minY: y, step, nx: n, ny: n, height, crown, coarse: 4, cnx: cn, cny: cn, albedo };
 }
-export const JOBS = { tile: (W, a) => landTile(W.L, a, W.BASE), street: (W, a) => streetBlock(W.L, a, W.BASE), along: (W, a) => W.streets.block(a.i, a.j, W.BASE), homes: (W, a) => homesBlock(W.L, W.homes, a, W.BASE), paint: (W, a) => paint(W.L, W.homes, a), light: (W, a) => lightMap(W, a) };
-export async function openWorker({ land, homes, BASE }) { const P = readLand(await inflate(land)), H = readHomes(await inflate(homes)), L = createLand(P); return { P, L, homes: H, BASE, streets: createStreets(L, H), plants: createPlants(L, H) }; }
+export const JOBS = { tile: (W, a) => landTile(W.L, a, W.BASE), street: (W, a) => streetBlock(W.L, a, W.BASE), water: (W, a) => waterBlock(W.L, a, W.BASE), along: (W, a) => W.streets.block(a.i, a.j, W.BASE), homes: (W, a) => homesBlock(W.L, W.homes, a, W.BASE), paint: (W, a) => paint(W.L, W.homes, a), light: (W, a) => lightMap(W, a) };
+export async function openWorker({ land, homes, far, BASE }) { const P = readLand(await inflate(land)); if (far) P.far = readFar(await inflate(far)); const H = readHomes(await inflate(homes)), L = createLand(P); return { P, L, homes: H, BASE, streets: createStreets(L, H), plants: createPlants(L, H) }; }
 const buffers = (o, out = []) => { if (o && typeof o === 'object') { if (ArrayBuffer.isView(o)) { if (!out.includes(o.buffer)) out.push(o.buffer); } else for (const v of Object.values(o)) buffers(v, out); } return out; };
 if (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope) {
   let W = null; const wait = []; const run = ({ id, job, args }) => { try { const r = JOBS[job](W, args); postMessage({ id, r }, buffers(r)); } catch (e) { postMessage({ id, error: `${job}: ${e.stack || e}` }); } };

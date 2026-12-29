@@ -25,6 +25,8 @@ export function readLand(raw) {
   P.masts = []; for (let k = 0; k < a.masts.length; k += 3) P.masts.push({ x: a.masts[k] / 10, y: a.masts[k + 1] / 10, tower: !!a.masts[k + 2] }); { let at = 0; P.wires = head.wires.map((n) => { const L = []; for (let i = 0; i < n; i++, at++) L.push([a.wires[2 * at] / 10, a.wires[2 * at + 1] / 10]); return L; }); }
   return P;
 }
+// far.bin: the heights beyond the province, to the snow mountains (tools/province/far.py): grids 300 m and 900 m wide, the round earth's drop already in them
+export function readFar(raw) { const { head, a } = open(raw); return head.grids.map((g, k) => { const d = a[`g${k}`], H = new Float32Array(g.w * g.h); for (let j = 0, q = 0; j < g.h; j++) { let v = 0; for (let i = 0; i < g.w; i++, q++) { v = i ? v + d[q] : d[q]; H[q] = v; } } const at = (x, y) => { const u = Math.max(0, Math.min(g.w - 1.001, (x - g.x0) / g.step)), v = Math.max(0, Math.min(g.h - 1.001, (y - g.y0) / g.step)), i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, q = j * g.w + i; return (H[q] * (1 - s) + H[q + 1] * s) * (1 - t) + (H[q + g.w] * (1 - s) + H[q + g.w + 1] * s) * t; }; return { ...g, H, at }; }); }
 // homes.bin: the houses of a square of 256 m, each { x, y (its middle), a (the way its front looks), w, d, floors, kind, room (m to the street), front }
 export const KIND = { shed: 0, hut: 1, shop: 2, home: 3, office: 4, hall: 5, frame: 6, school: 7 };
 export function readHomes(raw) {

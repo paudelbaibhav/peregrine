@@ -86,6 +86,7 @@ export function createMiniMap(track, startAt) {
     };
     ctx.save(); world();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (track.province) { const near = track.province.paths(cx, cy, range * 1.7); for (const [c, w] of [['rgba(0, 0, 0, 0.42)', 3], ['rgba(172, 180, 188, 0.9)', 0]]) for (const o of near) { ctx.strokeStyle = c; ctx.lineWidth = Math.max(o.wide, (o.big ? 6 : 2.6) / k) + w / k; ctx.stroke(o.path); } }      // (the streets of a province: those near enough to show)
     for (const o of others) { ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)'; ctx.lineWidth = Math.max(o.wide, (o.big ? 8 : 6) / k) + 3 / k; ctx.stroke(o.path); }
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)'; ctx.lineWidth = Math.max(width, 7 / k) + 3 / k; ctx.stroke(loop);
     ctx.strokeStyle = 'rgba(215, 220, 226, 0.95)'; ctx.lineWidth = Math.max(width, 7 / k); ctx.stroke(loop);

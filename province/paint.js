@@ -11,11 +11,19 @@ const SETS = [['terrain/turf', 2.4], ['fill/tex/earth', 3.2], ['fill/tex/dryrock
 export async function loadPictures(renderer) { return packedArrays(SETS.map((s) => `./${s[0]}_albedo.webp`), SETS.map((s) => `./${s[0]}_normal.webp`), 2048, renderer, 'the ground of the province', !!PAINT_LITE || SCENE.pictures.size <= 1024, { hao: false }); }
 
 export const MAPS = { n: 1024, steps: [0.5, 2.5, 12], cell: 64 };      // three rings of paint round the car, 1024 points a side: 512 m, 2.5 km and 12 km wide
+// noise and the farms' plots: the ground's paint and what grows on it (field.js) must agree on them
+export const PLOTS = `float pvH( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1137 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
+float pvNo( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( pvH( i ), pvH( i + vec2( 1, 0 ) ), f.x ), mix( pvH( i + vec2( 0, 1 ) ), pvH( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+// the fields: plots of a farm each, turned a little from one patch of land to the next, a low bank between them. kind: rice (most of it, in October), cut stubble, ploughed, vegetables; tone: how ripe; bank: m to the plot's edge
+void pvPlot( vec2 p, out float kind, out float tone, out float bank ) {
+  float turn = floor( pvNo( floor( p / 420.0 ) * 0.7 + 2.0 ) * 4.0 ) * 0.35; vec2 fp = mat2( cos( turn ), sin( turn ), - sin( turn ), cos( turn ) ) * p; float row = floor( fp.y / 26.0 ); vec2 cell = vec2( ( fp.x + 31.0 * pvH( vec2( row, 7.0 ) ) ) / ( 38.0 + 26.0 * pvH( vec2( row, 3.0 ) ) ), fp.y / 26.0 ), id = floor( cell ), cf = fract( cell );
+  kind = pvH( id + 0.5 ); tone = pvH( id + 17.5 ); bank = min( min( cf.x, 1.0 - cf.x ) * 48.0, min( cf.y, 1.0 - cf.y ) * 26.0 );
+}
+vec3 pvRipe( float tone ) { return mix( vec3( 0.80, 1.18, 0.46 ), vec3( 1.62, 1.36, 0.50 ), smoothstep( 0.25, 0.95, tone ) ); }
+`;
 const COMMON = `
 uniform highp sampler2DArray pvAlb, pvNrm; uniform float pvTile[ 12 ]; varying vec3 vPvW; varying vec3 vPvN;
-float pvH( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1137 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
-float pvNo( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( pvH( i ), pvH( i + vec2( 1, 0 ) ), f.x ), mix( pvH( i + vec2( 0, 1 ) ), pvH( i + vec2( 1, 1 ) ), f.x ), f.y ); }
-vec3 pvLin( vec3 c ) { return c * ( c * ( c * 0.305306011 + 0.682171111 ) + 0.012522878 ); }
+${PLOTS}vec3 pvLin( vec3 c ) { return c * ( c * ( c * 0.305306011 + 0.682171111 ) + 0.012522878 ); }
 struct PvSum { vec3 c; float r; vec2 n; float w; };
 vec2 pvDx, pvDy; float pvK, pvFar; vec3 pvTilt; float pvRough;
 // one ground, by weight. Read twice where it is near, moved by a slow noise, so its repeat is never seen; its light spots are its high ones, so grass fills the hollows and stones stand out of the earth
@@ -31,18 +39,21 @@ void pvAdd( inout PvSum o, int i, vec2 p, float w, vec3 tint ) {
 }
 void pvEnd( PvSum o, vec3 up, out vec3 alb, float bump ) { float w = max( o.w, 1e-3 ); alb = o.c / w; pvRough = clamp( o.r / w, 0.25, 1.0 ); vec2 n = o.n / w * bump * ( 1.0 - 0.75 * pvFar ); pvTilt = normalize( up + vec3( n.x, 0.0, -n.y ) ); }
 `;
-// ---------------------------------------------------------------- the ground
-const GROUND = { common: `
-uniform highp sampler2DArray pvMapA, pvMapB; uniform vec4 pvRing[ 3 ];
-${COMMON}
-// the maps wrap round: a spot's place in them is its place in the world, counted over and over. pvRing: the middle of what each holds (x, y), how far that reaches, 1 / its width
+export const RINGS = `// the maps wrap round: a spot's place in them is its place in the world, counted over and over. pvRing: the middle of what each holds (x, y), how far that reaches, 1 / its width
 void pvMaps( vec2 p, out vec4 A, out vec4 B, out float px ) {
   vec2 d0 = abs( p - pvRing[ 0 ].xy ), d1 = abs( p - pvRing[ 1 ].xy ); float k0 = smoothstep( pvRing[ 0 ].z, pvRing[ 0 ].z * 0.86, max( d0.x, d0.y ) ), k1 = smoothstep( pvRing[ 1 ].z, pvRing[ 1 ].z * 0.86, max( d1.x, d1.y ) );
   if ( k0 > 0.999 ) { vec3 u = vec3( p * pvRing[ 0 ].w, 0.0 ); A = textureLod( pvMapA, u, 0.0 ); B = textureLod( pvMapB, u, 0.0 ); px = 0.5; return; }
   vec3 u1 = vec3( p * pvRing[ 1 ].w, 1.0 ); 
   if ( k1 > 0.0 ) { A = textureLod( pvMapA, u1, 0.0 ); B = textureLod( pvMapB, u1, 0.0 ); px = 2.5; if ( k0 > 0.0 ) { vec3 u = vec3( p * pvRing[ 0 ].w, 0.0 ); A = mix( A, textureLod( pvMapA, u, 0.0 ), k0 ); B = mix( B, textureLod( pvMapB, u, 0.0 ), k0 ); } }
   if ( k1 < 1.0 ) { vec3 u = vec3( p * pvRing[ 2 ].w, 2.0 ); vec4 a = textureLod( pvMapA, u, 0.0 ), b = textureLod( pvMapB, u, 0.0 ); if ( k1 <= 0.0 ) { A = a; B = b; px = 12.0; } else { A = mix( a, A, k1 ); B = mix( b, B, k1 ); px = mix( 12.0, 2.5, k1 ); } }
-}`, map: `
+  // past the last ring the hills are forest and the plain is fields
+  { vec2 d2 = abs( p - pvRing[ 2 ].xy ); float k2 = smoothstep( pvRing[ 2 ].z * 0.97, pvRing[ 2 ].z * 0.80, max( d2.x, d2.y ) ), hill = smoothstep( 40.0, 90.0, vPvW.y ); A = mix( vec4( 1.0, 0.0, 1.0, 1.0 ), A, k2 ); B = mix( vec4( 0.06, hill, 0.75 * ( 1.0 - hill ), 0.0 ), B, k2 ); }
+}`;
+// ---------------------------------------------------------------- the ground
+const GROUND = { common: `
+uniform highp sampler2DArray pvMapA, pvMapB; uniform vec4 pvRing[ 3 ];
+${COMMON}
+${RINGS}`, map: `
   vec2 pvP = vec2( vPvW.x, - vPvW.z ); float pvD = length( vPvW - cameraPosition ); pvDx = dFdx( pvP ); pvDy = dFdy( pvP ); pvFar = smoothstep( 30.0, 160.0, pvD ); vec3 up = normalize( vPvN ); vec4 A, B; float px; pvMaps( pvP, A, B, px );
   float n1 = pvNo( pvP * 0.37 + 3.0 ), n2 = pvNo( pvP * 1.9 ), n3 = pvNo( pvP * 0.045 + 9.0 ), n4 = pvNo( pvP * 0.011 ); pvK = pvNo( pvP * 0.31 + 50.0 ); float fine = ( n1 - 0.5 ) * 0.7 + ( n2 - 0.5 ) * 0.5;
   float street = A.r * 16.0 - 8.0, hard = A.g, house = A.b * 6.0, kerb = A.a * 12.0, built = B.r, wood = B.g, crop = B.b, sand = B.a, near = 1.0 - smoothstep( 2.0, 5.0, px ), steep = smoothstep( 0.90, 0.72, up.y );
@@ -50,9 +61,8 @@ void pvMaps( vec2 p, out vec4 A, out vec4 B, out float px ) {
   // a street of earth or gravel has a ragged edge, blacktop a broken one
   float rag = mix( 0.85, 0.16, smoothstep( 0.4, 0.9, hard ) ), edge = street + rag * fine * near, on = 1.0 - smoothstep( - 0.10 - 0.35 * px, 0.10 + 0.35 * px, edge ), bt = smoothstep( 0.85, 0.95, hard ), cc = smoothstep( 0.55, 0.62, hard ) * ( 1.0 - smoothstep( 0.72, 0.80, hard ) ), gr = smoothstep( 0.2, 0.3, hard ) * ( 1.0 - smoothstep( 0.4, 0.5, hard ) ), ea = 1.0 - max( max( bt, cc ), gr );
   float shoulder = ( 1.0 - on ) * smoothstep( 2.6, 0.2, street + 1.1 * fine ), dusty = max( shoulder * 0.85, smoothstep( 7.0, 1.0, kerb + 2.5 * fine ) );
-  // the fields: plots of a farm each, turned a little from one patch of land to the next, low banks of grass between them; rice near ripe, cut stubble, ploughed earth, vegetables
-  float turn = floor( pvNo( floor( pvP / 420.0 ) * 0.7 + 2.0 ) * 4.0 ) * 0.35; vec2 fp = mat2( cos( turn ), sin( turn ), - sin( turn ), cos( turn ) ) * pvP; float row = floor( fp.y / 26.0 ); vec2 cell = vec2( ( fp.x + 31.0 * pvH( vec2( row, 7.0 ) ) ) / ( 38.0 + 26.0 * pvH( vec2( row, 3.0 ) ) ), fp.y / 26.0 ), id = floor( cell ), cf = fract( cell ); float kind = pvH( id + 0.5 ), tone = pvH( id + 17.5 ), bank = min( min( cf.x, 1.0 - cf.x ) * 48.0, min( cf.y, 1.0 - cf.y ) * 26.0 ) + 0.35 * fine, bund = ( 1.0 - smoothstep( 0.35 + 0.2 * px, 0.75 + 0.4 * px, bank ) ) * ( 1.0 - 0.6 * smoothstep( 300.0, 900.0, pvD ) );
-  float rice = step( kind, 0.62 ), stub = step( 0.62, kind ) * step( kind, 0.80 ), till = step( 0.80, kind ) * step( kind, 0.90 ), veg = step( 0.90, kind ); vec3 riceC = mix( vec3( 0.80, 1.18, 0.46 ), vec3( 1.62, 1.36, 0.50 ), smoothstep( 0.25, 0.95, tone + 0.25 * ( n3 - 0.5 ) ) ) * ( 0.86 + 0.28 * n1 );
+  float kind, tone, bank; pvPlot( pvP, kind, tone, bank ); bank += 0.35 * fine; float bund = ( 1.0 - smoothstep( 0.35 + 0.2 * px, 0.75 + 0.4 * px, bank ) ) * ( 1.0 - 0.6 * smoothstep( 300.0, 900.0, pvD ) );
+  float rice = step( kind, 0.80 ), stub = step( 0.80, kind ) * step( kind, 0.88 ), till = step( 0.88, kind ) * step( kind, 0.92 ), veg = step( 0.92, kind ); vec3 riceC = pvRipe( tone + 0.25 * ( n3 - 0.5 ) ) * ( 0.86 + 0.28 * n1 );
   float bare = built * smoothstep( 0.30, 0.62, 0.55 * n1 + 0.45 * n3 + 0.25 * built ), grass = 1.0;
   // around a house: a skirt of cement or of trodden earth, damp and dark against the wall
   float skirt = smoothstep( 1.15, 0.85, house + 0.25 * fine ) * near * step( 0.02, built );
@@ -113,11 +123,21 @@ function material(part, pictures, extra, key, attr = '') {
 
 // the moving maps: three rings in two picture arrays; put() writes a square of points into one of them
 export function createMaps(renderer) {
-  const N = PAINT_LITE ? MAPS.n / 2 : MAPS.n, gl = renderer.getContext(), tex = () => { const t = new THREE.DataArrayTexture(null, N, N, 3); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.source.dataReady = false; t.needsUpdate = true; renderer.initTexture(t); return t; }, A = tex(), B = tex();
+  const N = PAINT_LITE ? MAPS.n / 2 : MAPS.n, gl = renderer.getContext(), tex = () => { const t = new THREE.DataArrayTexture(null, N, N, 3); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.source.dataReady = false; t.needsUpdate = true; renderer.initTexture(t); return t; }, A = tex(), B = tex(), H = new THREE.DataTexture(new Float32Array(N * N), N, N, THREE.RedFormat, THREE.FloatType); H.minFilter = H.magFilter = THREE.NearestFilter; H.wrapS = H.wrapT = THREE.RepeatWrapping; H.needsUpdate = true; renderer.initTexture(H);      // (H: how high the land lies, for what grows on it: the nearest ring alone)
   const ring = MAPS.steps.map((s) => new THREE.Vector4(0, 0, N * s / 2 - MAPS.cell * s, 1 / (N * s)));
   const put = (t, layer, x, y, n, data) => { renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, renderer.properties.get(t).__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, x, y, layer, n, n, 1, gl.RGBA, gl.UNSIGNED_BYTE, data); };
-  return { N, A, B, ring, put(layer, i, j, n, a, b) { const x = ((i % N) + N) % N, y = ((j % N) + N) % N; put(A, layer, x, y, n, a); put(B, layer, x, y, n, b); } };
+  const high = (x, y, n, data) => { renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(H).__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, n, n, gl.RED, gl.FLOAT, data); };
+  return { N, A, B, H, ring, put(layer, i, j, n, a, b, h = null) { const x = ((i % N) + N) % N, y = ((j % N) + N) % N; put(A, layer, x, y, n, a); put(B, layer, x, y, n, b); if (h) high(x, y, n, h); } };
 }
 export const groundPaint = (pictures, maps) => material(GROUND, pictures, { pvMapA: { value: maps.A }, pvMapB: { value: maps.B }, pvRing: { value: maps.ring } }, 'ground');
 export const streetPaint = (pictures) => material(STREET, pictures, {}, 'street', 'aPv');
 export const markPaint = (pictures) => { const m = material(STREET, pictures, {}, 'street', 'aPv'); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; return m; };
+
+// slow brown green water: small ripples that drift, the sky in it, the banks' colour near them
+export function waterPaint() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0 }), time = { value: 0 }; m.name = 'province-water';
+  m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); sh.uniforms.pvTime = time; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPvW;').replace('#include <project_vertex>', '#include <project_vertex>\nvPvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float pvTime; varying vec3 vPvW;\n${PLOTS}`).replace('#include <map_fragment>', `{ float n = pvNo( vPvW.xz * 0.09 ), k = pvNo( vPvW.xz * 0.6 + pvTime * 0.05 ); diffuseColor.rgb = mix( vec3( 0.050, 0.052, 0.030 ), vec3( 0.105, 0.088, 0.052 ), 0.6 * n + 0.3 * k ); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n  { vec2 p = vPvW.xz; float t = pvTime, e = 0.12, d = length( vPvW - cameraPosition ), f = 0.10 * exp( - d * 0.012 ); vec2 a = p * 1.3 + vec2( t * 0.35, t * 0.10 ), b = p * 3.1 - vec2( t * 0.22, t * 0.40 ); float h0 = pvNo( a ) + 0.45 * pvNo( b ), hx = pvNo( a + vec2( e * 1.3, 0.0 ) ) + 0.45 * pvNo( b + vec2( e * 3.1, 0.0 ) ), hz = pvNo( a + vec2( 0.0, e * 1.3 ) ) + 0.45 * pvNo( b + vec2( 0.0, e * 3.1 ) ); normal = normalize( ( viewMatrix * vec4( normalize( vec3( - ( hx - h0 ) / e * f, 1.0, - ( hz - h0 ) / e * f ) ), 0.0 ) ).xyz ); }`); };
+  m.customProgramCacheKey = () => 'pv-water-1'; m.onBeforeRender = () => { time.value = performance.now() / 1000; }; return m;
+}

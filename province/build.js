@@ -23,7 +23,7 @@ export function landTile(L, { x, y, size }, BASE) {
 //   A  how far from a street's edge (+-8 m) | what the street is made of (0 earth, 1/3 gravel, 2/3 concrete, 1 blacktop) | how far from a house (0 to 6 m) | how far from the big road's kerb (0 to 12 m)
 //   B  trodden and built on | wood | crops | sand and wet banks          (the rest: grass)
 const HARD = [0, 255, 85, 0, 170];
-export function paint(L, homes, { x, y, n, step }) {
+export function paint(L, homes, { x, y, n, step, high = null }) {
   const A = new Uint8Array(n * n * 4), B = new Uint8Array(n * n * 4), ln = L.newLines(), kb = L.newKerb(), pv = L.newPave(), size = n * step, house = new Float32Array(n * n).fill(6), C = L.P.cover, near = step < 6;
   if (near) for (const h of homes.around(x + size / 2, y + size / 2, size / 2 + 8)) {      // (a house reaches 6 m round itself)
     const c = Math.cos(h.a), s = Math.sin(h.a), hd = h.d / 2, hw = h.w / 2, R = Math.hypot(hd, hw) + 6, i0 = Math.max(0, Math.ceil((h.x - R - x) / step)), i1 = Math.min(n - 1, Math.floor((h.x + R - x) / step)), j0 = Math.max(0, Math.ceil((h.y - R - y) / step)), j1 = Math.min(n - 1, Math.floor((h.y + R - y) / step));
@@ -37,7 +37,17 @@ export function paint(L, homes, { x, y, n, step }) {
     const wet = Math.min(q.stream, L.shore(px, py)), hs = house[k]; if (hs < 5) w[0] = Math.max(w[0], 1 - hs / 5); if (wet < 4) { const b = 1 - sm(-1, 4, wet); w[3] = Math.max(w[3], b); w[0] *= 1 - b; w[2] *= 1 - b; w[1] *= 1 - b; }
     for (let c = 0; c < 4; c++) B[4 * k + c] = Math.min(255, w[c] * 255);
   }
-  return { A, B, n };
+  let H = null; if (high !== null) { H = new Float32Array(n * n); for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++) H[k++] = L.height(x + i * step, y + j * step) - high; }
+  return { A, B, H, n };
+}
+
+// the water of a square of 256 m: a flat sheet a little under the banks; the land itself cuts its edge
+export function waterBlock(L, { i, j }, BASE) {
+  const S = STREET, s = 8, n = S / s, ox = i * S, oy = j * S, lv = new Float32Array((n + 1) * (n + 1)).fill(NaN), id = new Int32Array((n + 1) * (n + 1)).fill(-1), pos = [], idx = []; let any = false;
+  for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) { const v = L.waterAt(ox + a * s, oy + b * s, 8.5); if (v !== null) { lv[b * (n + 1) + a] = v; any = true; } } if (!any) return { ox, oy, water: null };
+  const at = (a, b, h) => { const k = b * (n + 1) + a; if (id[k] < 0) { id[k] = pos.length / 3; pos.push(a * s, (lv[k] === lv[k] ? lv[k] : h) - BASE, -b * s); } return id[k]; };
+  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const c = [lv[b * (n + 1) + a], lv[b * (n + 1) + a + 1], lv[(b + 1) * (n + 1) + a + 1], lv[(b + 1) * (n + 1) + a]].filter((v) => v === v); if (!c.length) continue; const h = c[0], p = at(a, b, h), q = at(a + 1, b, h), r = at(a + 1, b + 1, h), t = at(a, b + 1, h); idx.push(p, q, r, p, r, t); }
+  const N = pos.length / 3, nrm = new Int8Array(4 * N); for (let k = 0; k < N; k++) nrm[4 * k + 1] = 127; return { ox, oy, water: { pos: new Float32Array(pos), nrm, idx: new Uint16Array(idx) } };
 }
 
 // ---------------------------------------------------------------- the streets' stonework in a square of 256 m
