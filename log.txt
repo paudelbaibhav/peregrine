@@ -180,3 +180,6 @@
 19:21:43 run 033-check grey
 19:22:18 run 033-check low
 19:22:30 finished 033-check
+19:22:41 run speed-033 medium
+19:25:48 run speed-033 low
+19:28:55 finished speed-033
