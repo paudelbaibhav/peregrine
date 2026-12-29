@@ -102,3 +102,8 @@
 17:38:39 run 027-check high
 17:40:56 run 027-check low
 17:41:09 finished 027-check
+17:41:19 run speed-027 medium
+17:44:26 run speed-027 medium-first-world
+17:44:34 run speed-027 low
+17:47:41 run speed-027 low-first-world
+17:47:48 finished speed-027
