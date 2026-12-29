@@ -1,5 +1,6 @@
 // What the workers make out of the numbers: pieces of land, the paint of the ground, the streets' stonework. Plain arrays in, plain arrays out; no graphics.
 // Every piece has its own corner (ox, oy) and counts metres from there, so nothing trembles however far from the middle of the province it lies.
+import { GARDENS } from './plants.js';
 import { EDGE, COVER, KERB } from './land.js';
 
 export const TILE = { grid: 32, small: 128, big: 4096 }, STREET = 256;
@@ -22,6 +23,7 @@ export function landTile(L, { x, y, size }, BASE) {
 // ---------------------------------------------------------------- the ground's paint: n x n points, `step` m apart, from (x, y). Two pictures of four numbers:
 //   A  how far from a street's edge (+-8 m) | what the street is made of (0 earth, 1/3 gravel, 2/3 concrete, 1 blacktop) | how far from a house (0 to 6 m) | how far from the big road's kerb (0 to 12 m)
 //   B  trodden and built on | wood | crops | sand and wet banks          (the rest: grass)
+let ATQ = null;
 const HARD = [0, 255, 85, 0, 170];
 export function paint(L, homes, { x, y, n, step, high = null }) {
   const A = new Uint8Array(n * n * 4), B = new Uint8Array(n * n * 4), ln = L.newLines(), kb = L.newKerb(), pv = L.newPave(), size = n * step, house = new Float32Array(n * n).fill(6), C = L.P.cover, near = step < 6;
@@ -31,6 +33,7 @@ export function paint(L, homes, { x, y, n, step, high = null }) {
   const cov = (px, py) => { const i = Math.max(0, Math.min(C.w - 1, Math.floor((px - C.x0) / C.step))), j = Math.max(0, Math.min(C.h - 1, Math.floor((py - C.y0) / C.step))); return C.v[j * C.w + i]; }, w = [0, 0, 0, 0], add = (c, k) => { if (c === COVER.built || c === COVER.yard) w[0] += k; else if (c === COVER.wood) w[1] += k; else if (c === COVER.scrub) { w[1] += k * 0.45; } else if (c === COVER.crop) w[2] += k; else if (c === COVER.sand || c === COVER.water || c === COVER.wet) w[3] += k; };
   let k = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
     const px = x + i * step, py = y + j * step, q = L.lines(px, py, ln), p = L.pave(px, py, pv); let e = 12; if (p.off < 13) { if (near) { const g = L.kerb(px, py, kb); e = g.run >= 0 ? (g.island ? (g.e > 0.3 ? 12 : 0) : Math.max(0, g.kind === EDGE.open ? g.e : g.e - g.w)) : p.off < 0 ? 0 : p.off; } else e = Math.max(0, p.off); }
+    if (near && e > 0) for (const [gx, gy] of GARDENS) if (Math.abs(px - gx) < 62 && Math.abs(py - gy) < 62 && L.at(px, py, ATQ ||= L.newAt()).what === 1) e = 0;      // (the round road lies between no two rows of its own)
     A[4 * k] = Math.max(0, Math.min(255, (q.street + 8) * 15.94)); A[4 * k + 1] = q.line >= 0 ? HARD[L.P.lines[q.line].kind] : 0; A[4 * k + 2] = house[k] * 42.5; A[4 * k + 3] = Math.min(255, e * 21.25);
     // the cover comes in squares of 8 m: read four times round a spot that wanders, so no square shows
     const ox = 9 * (noise(px / 17, py / 17) - 0.5) + 4 * (noise(px / 5 + 9, py / 5) - 0.5), oy = 9 * (noise(px / 17 + 40, py / 17 + 7) - 0.5) + 4 * (noise(px / 5, py / 5 + 30) - 0.5); w[0] = w[1] = w[2] = w[3] = 0; for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) add(cov(px + ox + a, py + oy + b), 0.25);

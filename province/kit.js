@@ -3,7 +3,7 @@
 // (nayamesh.js CITY_FACE: windows with rooms behind them, shutters, glass), so no picture is added. No graphics here: the workers run it.
 import { KIND } from './data.js';
 import { hash } from './build.js';
-export const FACE = { none: 0, windows: 1, ribbon: 2, glass: 3, panels: 4, shops: 5, frame: 6, flats: 7, kerb: 8, tin: 9, rail: 10, mesh: 11 };
+export const FACE = { none: 0, windows: 1, ribbon: 2, glass: 3, panels: 4, shops: 5, frame: 6, flats: 7, kerb: 8, tin: 9, rail: 10, mesh: 11, side: 12 };
 export const L = { plaster: 0, rough: 1, wood: 2, planks: 3, stone: 4, dark: 5, thatch: 7, reed: 8, mud: 9, concrete: 12, brick: 13, tiles: 14, tilesB: 15 };
 const rng = (seed) => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 // what walls are painted with there (photos of the road): sea green, sky, rose, butter, cream, white, mint, peach, lilac, a deep blue and a brick red now and then
@@ -35,7 +35,7 @@ export class Out {      // the faces of one block, four corners each; places cou
 }
 
 function body(o, W, D, y0, y1, z1, down, looks, seed, fh, v0 = 0) {      // four walls: looks = [front, sides, back], each [face, layer, tint, bay]
-  const [F, S, B] = looks, h = W / 2, back = -D; o.wall(-h, z1, h, z1, y0, y1, [0, 0, 1], F[1], F[2], F[0], seed, F[3], fh, v0); o.wall(h, z1, h, back, y0, y1, [1, 0, 0], S[1], S[2], S[0], seed + 1, S[3], fh, v0); o.wall(-h, back, -h, z1, y0, y1, [-1, 0, 0], S[1], S[2], S[0], seed + 2, S[3], fh, v0); o.wall(h, back, -h, back, y0, y1, [0, 0, -1], B[1], B[2], B[0], seed + 3, B[3], fh, v0);
+  const [F, S, B] = looks, h = W / 2, back = -D, sv = S[0] === FACE.side ? (y0 > 1 ? fh : 0) : v0; o.wall(-h, z1, h, z1, y0, y1, [0, 0, 1], F[1], F[2], F[0], seed, F[3], fh, v0); o.wall(h, z1, h, back, y0, y1, [1, 0, 0], S[1], S[2], S[0], seed + 1, S[3], fh, sv); o.wall(-h, back, -h, z1, y0, y1, [-1, 0, 0], S[1], S[2], S[0], seed + 2, S[3], fh, sv); o.wall(h, back, -h, back, y0, y1, [0, 0, -1], B[1], B[2], B[0], seed + 3, B[3], fh, v0);
   if (down > 0) { o.wall(-h, 0, h, 0, -down, y0, [0, 0, 1], L.concrete, CEM); o.wall(h, 0, h, back, -down, y0, [1, 0, 0], L.concrete, CEM); o.wall(-h, back, -h, 0, -down, y0, [-1, 0, 0], L.concrete, CEM); o.wall(h, back, -h, back, -down, y0, [0, 0, -1], L.concrete, CEM); }
 }
 const parapet = (o, W, D, y, z1, tint, h = 0.9, cap = CEM) => { const w = W / 2, t = 0.12; for (const [x0, a, x1, b, s] of [[-w, z1 - t, w, z1, 'fbt'], [-w, -D, w, -D + t, 'fbt'], [-w, -D + t, -w + t, z1 - t, 'rlt'], [w - t, -D + t, w, z1 - t, 'rlt']]) o.box(x0, y, a, x1, y + h, b, L.plaster, tint, s); };
@@ -60,10 +60,12 @@ function boards(signs, o, W, y, z, r, big = 1, bay = 3.1) { const n = Math.max(1
   if (r() < 0.4) put(signs, o, (r() < 0.5 ? -1 : 1) * (W / 2 - 0.3), y + 1.7, z + 0.6, 1.1, 0.62, Math.floor(r() * boardArt), 1); }
 function put(signs, o, x, y, z, w, h, art, out = 0) { signs.push([o.hx, o.hy, o.hz, o.fx, o.fy, x, y, z, w, h, art, out]); }
 
+// an advertisement painted large on the bare side of a house: e the side it is on, z how far back
+function wallBoard(signs, o, e, w, z, y, wide, r) { const h = wide * (0.26 + 0.08 * r()); signs.push([o.hx, o.hy, o.hz, -o.fy * e, o.fx * e, -z * e, y + h / 2, w + 0.03, wide, h, Math.floor(r() * boardArt), 0]); }
 const DRAW = {
   // a shop with homes over it, on the street
   [KIND.shop](o, h, far, signs) {
-    const r = h.r, W = h.w, D = h.d, w = W / 2, n = h.floors, f0 = 3.15 + 0.35 * r(), fh = 2.95 + 0.2 * r(), top = f0 + (n - 1) * fh, s = h.seed % 251, own = PAINT[Math.floor(r() * PAINT.length)], paint = h.paint || own, trim = TRIM[Math.floor(r() * TRIM.length)], over = n > 1 && r() < 0.5 ? Math.min(1.1, h.free * 0.6, 0.7 + 0.4 * r()) : 0, bay = 2.5 + 0.8 * r(), raw = r() < 0.55 && !h.paint, brick = BRICK[Math.floor(r() * 3)], S = raw ? [r() < 0.5 ? FACE.none : FACE.frame, r() < 0.55 ? L.brick : L.concrete, r() < 0.5 ? brick : [0.86, 0.85, 0.82], 3.6] : [FACE.windows, L.rough, paint.map((v) => v * 0.95), 3.8], z1 = over > 0.3 ? over : 0;
+    const r = h.r, W = h.w, D = h.d, w = W / 2, n = h.floors, f0 = 3.15 + 0.35 * r(), fh = 2.95 + 0.2 * r(), top = f0 + (n - 1) * fh, s = h.seed % 251, own = PAINT[Math.floor(r() * PAINT.length)], paint = h.paint || own, trim = TRIM[Math.floor(r() * TRIM.length)], over = n > 1 && r() < 0.5 ? Math.min(1.1, h.free * 0.6, 0.7 + 0.4 * r()) : 0, bay = 2.5 + 0.8 * r(), raw = r() < 0.55 && !h.paint, brick = BRICK[Math.floor(r() * 3)], tall = (n > 1 ? fh : f0) + (n - 1) * fh, bald = r() < 0.55, S = raw ? [r() < 0.7 ? FACE.side : FACE.frame, bald ? L.brick : L.concrete, bald ? brick : [0.86, 0.85, 0.82], 3.6] : r() < 0.6 ? [FACE.side, L.rough, (r() < 0.5 ? paint : own).map((v) => v * 0.9), 3.6] : [FACE.windows, L.rough, paint.map((v) => v * 0.95), 3.8], z1 = over > 0.3 ? over : 0; if (S[0] === FACE.side) S[3] = tall;
     body(o, W, D, 0, f0, 0, h.down, [[FACE.shops, L.plaster, r() < 0.6 ? paint : CEM, W / Math.max(1, Math.round(W / 3.0))], S, S], s, f0); if (n > 1) body(o, W, D, f0, top, z1, 0, [[FACE.windows, L.plaster, paint, bay], S, S], s, fh); if (z1) o.flat(-w, 0, w, z1, f0, false, L.plaster, CEM); o.flat(-w, -D, w, n > 1 ? z1 : 0, top, true, L.concrete, CEM);
     if (far) { o.box(-w, top, z1 - 0.12, w, top + 0.9, z1, L.plaster, paint, 'fbt'); return; }
     const reach = Math.max(0.6, Math.min(1.5, h.free - 0.3)), deck = z1 ? 0 : reach, style = r();
@@ -78,6 +80,7 @@ const DRAW = {
       if (r() < 0.22) { const x = -w + 0.3 + (W - 1.2) * r(); o.box(x, y + 0.12, z1 + 0.05, x + 0.8, y + 0.7, z1 + 0.34, L.plaster, [1.12, 1.12, 1.08], 'frltu'); } if (f > 0 && r() < 0.35) put(signs, o, -w + W * (0.25 + 0.5 * r()), y + (b ? 0.45 : 0.4), (b && z2 > z1 + 0.4 ? z2 : z1) + 0.06, Math.min(W * 0.8, 2.6 + 2 * r()), 0.85, Math.floor(r() * boardArt)); }
     if (r() < 0.65) { const x = (r() < 0.5 ? -1 : 1) * (w - 0.12); o.box(x - 0.05, 0.2, z1 + 0.08, x + 0.05, top, z1 + 0.18, L.plaster, r() < 0.6 ? [0.55, 0.60, 0.64] : [0.85, 0.55, 0.40], 'frl'); }
     if (r() < 0.86) parapet(o, W, D, top, z1, r() < 0.5 ? trim : paint, 0.55 + 0.4 * r()); roofLife(o, W, D, top, z1, r, raw ? brick : paint, raw, n > 2); o.box(-w, -0.02, 0, w, 0.12, 0.45, L.concrete, CEM, 'frlt');
+    if (n > 1 && D > 6 && S[0] === FACE.side) for (const e of [-1, 1]) if (r() < 0.34) wallBoard(signs, o, e, w, -D * (0.35 + 0.2 * r()), f0 + 0.5 + (n > 2 ? fh * 0.5 * r() : 0), Math.min(D * 0.62, 5.6), r);
     boards(signs, o, W, tin ? f0 + 0.30 : f0 + (deck && style < 0.72 ? -0.42 : 0.32), (tin ? 0.06 : deck && style < 0.72 ? deck : z1) + 0.05, r);
   },
   // a home in its yard: painted, a porch and a balcony, a wall and a gate to the street
