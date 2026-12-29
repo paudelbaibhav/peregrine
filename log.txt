@@ -57,3 +57,9 @@
 15:41:16 run speed-016 medium
 15:56:46 run speed-016 low
 16:12:15 finished speed-016
+16:13:30 run 017-weak day
+16:14:13 run 017-weak low
+16:14:21 run 017-weak medium
+16:14:32 run 017-weak lite
+16:14:39 run 017-weak play
+16:15:18 finished 017-weak
