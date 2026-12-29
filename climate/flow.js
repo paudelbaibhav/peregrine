@@ -36,7 +36,7 @@ export function createFlow({ renderer, scene, air, pmrem, envScene, ground, LOOK
     light.glare = A.shine.moon ? 0.05 : A.veil * Math.min(1, peak / 12) ; { const k = A.E * LOOK.sunLux * 0.30 / Math.PI + 0.012 * A.night; light.skyRad = [k * 0.9, k, k * 1.12]; }
     haze.hazeSunDir.value.copy(A.shine.moon ? dir : V.set(...s)); haze.hazeSunColor.value.setRGB(...c).multiplyScalar(LOOK.haze.sunGlow); haze.hazeDust.value = A.dust; haze.hazeFog.value.set(A.mist[0], A.mist[1], 0, 0);
     const E = LOOK.sunLux * A.boost * (1 + 2.2 * flash.k * (0.25 + A.night)); air.power(E, LOOK.sky.gain * A.thin, LOOK.sky.light * A.thin); scene.environmentIntensity = LOOK.skyLight;
-    if (all) tables(); domeMore.skVeil.value = A.veil; domeMore.skRough.value.z = 0.62 + 0.45 * w.dark; domeMore.skRough.value.w = 0.22 + 0.36 * w.dark; domeMore.skStar.value = A.star; domeMore.skMoon.value.set(...moon.dir, 0.25 + 0.75 * moon.lit);
+    if (all) tables(); domeMore.skVeil.value = A.veil; domeMore.skRough.value.z = 0.62 + 0.45 * w.dark; domeMore.skRough.value.w = 0.22 + 0.36 * w.dark; domeMore.skStar.value = A.star * 0.55; domeMore.skMoon.value.set(...moon.dir, 0.25 + 0.75 * moon.lit);
     // the sky's own axes: x to the point the stars are counted from, z to the pole
     const la = place.lat * RAD, a = moon.turn, ca = Math.cos(a), sa = Math.sin(a), east = [1, 0, 0], pole = [0, Math.sin(la), -Math.cos(la)], eq = [0, Math.cos(la), Math.sin(la)];      // (eq: where the equator crosses the south)
     const X = eq.map((v, k) => v * ca - east[k] * sa), Y = eq.map((v, k) => v * sa + east[k] * ca); domeMore.skTurn.value.set(X[0], X[1], X[2], Y[0], Y[1], Y[2], pole[0], pole[1], pole[2]);

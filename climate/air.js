@@ -12,7 +12,7 @@ export const NIGHT = {
   sky: [1.15e-4, 1.75e-4, 3.1e-4],      // the night sky with no moon, seen straight up
   moonSky: 3.2,                       // how much more of that a full moon overhead gives
   moon: 0.62, moonColor: [0.72, 0.84, 1.0],      // moonlight, in the sun's own units after `boost`
-  town: [2.6e-4, 1.75e-4, 0.95e-4],     // the lamps' light on the haze, low down
+  town: [5.4e-4, 3.7e-4, 2.2e-4],     // the lamps' light on the haze, low down
 };
 // what a square metre of open ground gets from the sky alone, without the sun, in lux by the height of the sun (degrees): twilight as measured, then the CIE's clear sky
 const DUSK = [[-18, -3.2], [-12, -2.1], [-9, -0.75], [-6, 0.53], [-4, 1.30], [-2, 2.02], [0, 2.78], [2, 3.40], [5, 3.70]];

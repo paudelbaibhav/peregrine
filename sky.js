@@ -177,7 +177,7 @@ vec3 skyMoreOf( vec3 d, vec3 col, bool capture ) {
     vec3 s = skTurn * d, m = abs( s ); float air = exp( - 0.16 / max( up, 0.03 ) ) * clear * skStar;
     // stars: one in some cells of a cube round us, as many faint for every bright one as there are
     vec3 q = s / max( m.x, max( m.y, m.z ) ) * 90.0, id = floor( q ); float h = skH( id + 7.0 );
-    if ( h > 0.90 ) { vec3 o = vec3( skH( id + 1.0 ), skH( id + 2.0 ), skH( id + 3.0 ) ) * 0.7 + 0.15, sd = normalize( id + o ); float r = acos( min( dot( s, sd ), 1.0 ) ), px = max( length( fwidth( d ) ) * 0.75, 0.0006 ), g = ( h - 0.90 ) * 10.0; float mag = 0.045 + 1.4 * pow( g, 14.0 ) + 0.16 * pow( g, 4.0 );
+    if ( h > 0.90 ) { vec3 o = vec3( skH( id + 1.0 ), skH( id + 2.0 ), skH( id + 3.0 ) ) * 0.7 + 0.15, sd = normalize( id + o ); float r = acos( min( dot( s, sd ), 1.0 ) ), px = max( length( fwidth( d ) ) * 0.75, 0.0006 ), g = ( h - 0.90 ) * 10.0; float mag = 0.009 + 1.4 * pow( g, 14.0 ) + 0.16 * pow( g, 4.0 );
       col += mix( vec3( 1.0, 0.84, 0.70 ), vec3( 0.78, 0.88, 1.0 ), skH( id + 5.0 ) ) * mag * exp( - r * r / ( px * px ) ) * air; }
     // the Milky Way: a pale band round the sky, torn by dark clouds
     vec3 gp = vec3( - 0.8677, - 0.1981, 0.4560 ); float gl = abs( dot( s, gp ) ); if ( gl < 0.35 ) { float b = exp( - gl * gl * 45.0 ), k = texture2D( skWx, s.xy * 0.45 + s.z * 0.2 ).b, k2 = texture2D( skWx, s.yz * 1.3 ).a; col += vec3( 0.80, 0.88, 1.0 ) * 0.0055 * b * smoothstep( 0.25, 0.75, k ) * ( 0.5 + 0.8 * k2 ) * air; }

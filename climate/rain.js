@@ -5,7 +5,7 @@ import { HAZE_GLSL, CLIMATE } from '../sky.js';
 import { hazeUniforms } from '../light.js';
 import { wlUniforms } from '../worldlight.js';
 import { DIRECT } from '../scenery.js';
-const MANY = { lite: [1500, 220], low: [2600, 420], medium: [4200, 700], high: [6500, 1000], ultra: [9000, 1400] }, BOX = [26, 15, 26];
+const MANY = { lite: [3000, 220], low: [5000, 420], medium: [9000, 700], high: [13000, 1000], ultra: [18000, 1400] }, BOX = [26, 15, 26], FAR = 0.72, WIDE = 2.6;
 export function createRain({ scene, level = 'medium' }) {
   if (!CLIMATE) return null; const [N, K] = MANY[level] || MANY.medium;
   const U = { ...hazeUniforms, wlHeight: wlUniforms.wlHeight, wlMap: wlUniforms.wlMap, rT: { value: 0 }, rFall: { value: new THREE.Vector3(0, -8, 0) }, rGone: { value: new THREE.Vector3() }, rSmear: { value: new THREE.Vector3(0, -0.2, 0) }, rLight: { value: new THREE.Color(1, 1, 1) }, rMuch: { value: 0 }, rNear: { value: 0.4 }, rPx: { value: 1e-3 } };
@@ -14,10 +14,10 @@ export function createRain({ scene, level = 'medium' }) {
   const drops = new THREE.Mesh(quad(N), new THREE.ShaderMaterial({ ...base, vertexShader: `
 attribute vec4 iR; uniform vec3 rGone, rSmear; uniform float rMuch, rNear, rPx; varying float vA; varying vec2 vQ;
 void main() {
-  const vec3 B = vec3( ${BOX.map((v) => v.toFixed(1)).join(', ')} ); vec3 p = mod( iR.xyz * B + rGone * ( 0.88 + 0.24 * iR.w ) - cameraPosition, B ) - 0.5 * B + vec3( 0.0, 1.5, 0.0 ); float d = length( p );
-  vec3 a = p, b = p + rSmear * ( 0.7 + 0.6 * iR.w ), side = cross( normalize( b - a ), normalize( - p ) ); float w = max( 0.0011 + 0.0011 * iR.w, d * rPx * 0.75 ), thin = ( 0.0011 + 0.0011 * iR.w ) / w;
+  float far_ = step( ${(1 - FAR).toFixed(2)}, fract( iR.w * 37.3 ) ); vec3 B = vec3( ${BOX.map((v) => v.toFixed(1)).join(', ')} ) * mix( 1.0, ${WIDE.toFixed(1)}, far_ ); vec3 p = mod( iR.xyz * B + rGone * ( 0.88 + 0.24 * iR.w ) - cameraPosition, B ) - 0.5 * B + vec3( 0.0, 1.5 + 9.0 * far_, 0.0 ); float d = length( p );
+  vec3 a = p, b = p + rSmear * ( 0.7 + 0.6 * iR.w ), side = cross( normalize( b - a ), normalize( - p ) ); float own = 0.0007 + 0.0009 * iR.z, w = max( own, d * rPx * 0.62 ), thin = own / w;
   vec3 P = cameraPosition + mix( a, b, position.y ) + normalize( side + 1e-5 ) * position.x * w; vQ = position.xy;
-  vA = step( fract( iR.w * 91.7 ), rMuch ) * smoothstep( rNear, rNear + 0.6, d ) * ( 1.0 - smoothstep( 9.5, 13.0, length( p.xz ) ) ) * clamp( thin * 1.5, 0.05, 1.0 );
+  vA = step( fract( iR.w * 91.7 ), rMuch ) * smoothstep( rNear, rNear + 0.6, d ) * mix( 0.22, 1.0, smoothstep( 1.0, 6.0, d ) ) * ( 1.0 - smoothstep( 0.36, 0.5, length( p.xz ) / B.x ) ) * clamp( thin * 4.2, 0.16, 1.0 );
   gl_Position = vA < 0.003 ? vec4( 0.0, 0.0, 2.0, 1.0 ) : projectionMatrix * viewMatrix * vec4( P, 1.0 );
 }`, fragmentShader: `
 uniform vec3 rLight; varying float vA; varying vec2 vQ;

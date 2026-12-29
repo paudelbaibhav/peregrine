@@ -13,7 +13,7 @@ export const leap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0, days
 export const dayNumber = ({ year, month, day }) => Math.round(Date.UTC(year, month - 1, day) / 864e5);
 // months as a smooth number: 0 is the middle of January, 11 the middle of December
 export const monthFlow = ({ year, month, day, hour = 12 }) => (((month - 1 + (day - 0.5 + (hour - 12) / 24) / daysIn(year, month) - 0.5) % 12) + 12) % 12;
-const over = (row, f) => { const i = Math.floor(f), k = f - i; return mix(row[i % 12], row[(i + 1) % 12], k * k * (3 - 2 * k)); };
+const over = (row, f) => { const i = Math.floor(f), k = f - i, n = row.length; return mix(row[i % n], row[(i + 1) % n], k * k * (3 - 2 * k)); };
 // the time t with h hours added (h may be large or negative)
 export function later(t, h) { const d = new Date(Date.UTC(t.year, t.month - 1, t.day) + (t.hour + h) * 36e5); return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600 + d.getUTCMilliseconds() / 36e5 }; }
 // the clock at Dhangadhi now
@@ -81,22 +81,23 @@ export function weatherAt(t) {
 export function warmth(t, w = null) { const f = monthFlow(t), hi = over(MONTHS.high, f), lo = over(MONTHS.low, f), k = 0.5 + 0.5 * Math.cos((t.hour - 14.8) / 24 * 2 * Math.PI); return mix(lo, hi, k ** 1.25) - (w ? 4 * w.rain + 3 * w.deck * (1 - w.rain) * k + (w.fog < 1 ? 3 : 0) : 0); }
 
 // ---------------------------------------------------------------- the fields, the trees and the dust, by the month (0: the middle of January)
-// every row holds twelve months; between them they flow
+// a row holds twelve months, the crops' rows twenty-four half months; between them they flow
 const ROWS = {
   //          J     F     M     A     M     J     J     A     S     O     N     D
-  rice:      [0,    0,    0,    0,    0,    0.12, 0.45, 0.85, 1.0,  1.0,  0.10, 0],         // how high the rice stands
-  ripe:      [0,    0,    0,    0,    0,    0,    0,    0,    0.12, 0.80, 1.0,  0],         // from bright green to gold
-  water:     [0,    0,    0,    0,    0.02, 0.45, 1.0,  0.55, 0.20, 0,    0,    0],         // on the plots
-  wheat:     [0.35, 0.75, 1.0,  0.25, 0,    0,    0,    0,    0,    0,    0.05, 0.14],
-  gold:      [0,    0.05, 0.60, 1.0,  1.0,  0,    0,    0,    0,    0,    0,    0],         // the wheat's
-  mustard:   [1.0,  0.35, 0,    0,    0,    0,    0,    0,    0,    0,    0.15, 0.75],      // in flower
-  stubble:   [0.05, 0,    0,    0.75, 0.85, 0.25, 0,    0,    0,    0.08, 0.80, 0.25],
+  rice:      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.05, 0.25, 0.45, 0.7, 0.85, 1, 1, 1, 0.92, 0.25, 0.04, 0, 0, 0],         // how high the rice stands
+  ripe:      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.12, 0.45, 0.85, 1, 1, 1, 0, 0],         // from bright green to gold
+  water:     [0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.05, 0.2, 0.7, 1, 0.8, 0.55, 0.3, 0.2, 0.05, 0, 0, 0, 0, 0, 0],         // on the plots
+  wheat:     [0.55, 0.75, 0.9, 1, 1, 0.85, 0.12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.04, 0.18, 0.35],
+  gold:      [0, 0, 0, 0.06, 0.32, 0.92, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],         // the wheat's
+  mustard:   [1, 0.75, 0.35, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.15, 0.45, 0.75, 1],      // in flower
+  stubble:   [0.05, 0, 0, 0, 0, 0.1, 0.8, 0.85, 0.8, 0.6, 0.35, 0.05, 0, 0, 0, 0, 0, 0, 0.1, 0.6, 0.85, 0.6, 0.35, 0.15],
   dry:       [0.45, 0.50, 0.75, 1.0,  1.0,  0.45, 0,    0,    0.02, 0.18, 0.42, 0.45],      // the grass
   dust:      [0.55, 0.60, 0.80, 1.0,  1.0,  0.45, 0.02, 0,    0.05, 0.25, 0.50, 0.55],      // on leaves, walls and the road's edge
   thin:      [0.25, 0.45, 0.70, 0.25, 0.10, 0,    0,    0,    0,    0,    0.05, 0.15],      // leaves gone from the trees
   fresh:     [0,    0,    0.35, 1.0,  0.45, 0.15, 0.10, 0,    0,    0,    0,    0],         // young light leaves
 };
-export function seasonOf(t) { const f = monthFlow(t), o = { month: f }; for (const [k, row] of Object.entries(ROWS)) o[k] = over(row, f); return o; }
+// (the crops are counted by half months, from the middle of January: set by twelve satellite pictures of the fields between Dhangadhi and Attariya, Sentinel-2, October 2025 to November 2026)
+export function seasonOf(t) { const f = monthFlow(t), o = { month: f }; for (const [k, row] of Object.entries(ROWS)) o[k] = over(row, f * row.length / 12); return o; }
 
 // ---------------------------------------------------------------- the moon (the short series of Meeus, good to about a degree: twice its own width)
 const RAD = Math.PI / 180;

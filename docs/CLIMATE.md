@@ -65,17 +65,19 @@ Test: `node test/climate.mjs`.
 ### The fields and the trees
 | | Fields | Trees, ground |
 |---|---|---|
-| Jan | mustard in flower (from mid December), wheat ankle high | dusty, leaves falling |
-| Feb | wheat knee high, mustard goes to seed | dry litter under the sal |
-| Mar | wheat turns, gold at the end | sal thin; new leaves from the end of March |
-| Apr | wheat cut, stubble, some of it burnt | sal fresh light green, cream flowers |
+| Jan | wheat knee high and closed, nearly every field green; mustard in flower on some | dusty, leaves falling |
+| Feb | wheat hip high, green everywhere; mustard goes to seed | dry litter under the sal |
+| Mar | wheat still green at the start, turns in the middle, gold to brown at the end | sal thin; new leaves from the end of March |
+| Apr | wheat cut in the first half, then pale stubble and bare earth | sal fresh light green, cream flowers |
 | May | bare, dry, cracked; spring rice at a few | everything dusty |
 | Jun | ploughed, first water; planting starts early June, 40 % planted by June 27 | green comes back with rain |
 | Jul | flooded plots with rows of young rice | deep wet green |
 | Aug, Sep | rice closed, bright green | greenest |
-| Oct | rice gold, harvest begins | green, clean |
+| Oct | rice from green to gold until the middle, brown and half cut by the 22nd | green, clean |
 | Nov | cut, sheaves, stubble; wheat sown | first dust |
 | Dec | wheat just up, mustard starts to flower | dusty |
+
+The fields' dates were set by twelve clear Sentinel-2 pictures (tile 44RMS, Copernicus open data) of the fields beside the road, October 2025 to November 2026. They were only looked at: nothing of them is in the game.
 
 ### Sources
 Month values (1991 to 2020): weatherandclimate.com/nepal/dhangadhi. Cloud share, wind: weatherspark.com/y/110261 (Dhangarhi). Station normals: Department of Hydrology and Meteorology, dhm.gov.np (January 2025 and JJAS 2023 summaries). Sun: the game's own sun.js (NOAA formulas). Fog: link.springer.com s00704-022-04262-7; Kathmandu Post, Feb 5, 2018 (Dhangadhi airport, 15 fog days in a row since mid December). PM2.5: iqair.com/nepal/far-western/dhangadhi; smoke: nepjol.info gjn 92139 (Rara). Lightning: link.springer.com s12040-019-1239-x. Fields: ekantipur June 27, 2025 (Kailali planting) and Dec 14, 2025 (mustard at Belauri); ratopati Oct 9, 2026 (harvest); frontiersin.org fpos.2022.969835 (crop calendar, western Tarai). Sal: scialert.net ijb.2012.66.72 (Katerniaghat, just over the border). Not found: fog hours and sight measured at Dhangadhi, monthly PM2.5 there.

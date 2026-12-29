@@ -16,12 +16,15 @@ export function installWet() {
   float pgH2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1137 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
   float pgN2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( pgH2( i ), pgH2( i + vec2( 1, 0 ) ), f.x ), mix( pgH2( i + vec2( 0, 1 ) ), pgH2( i + vec2( 1, 1 ) ), f.x ), f.y ); }
   #ifdef PG_PUDDLES
+  #define PG_SOAKED 0.33
   // the rings that drops send out: in every cell of a hand's breadth one drop after another, each at its own time and place
   vec2 pgRings( vec2 p, float t ) {
     vec2 g = vec2( 0.0 );
     for ( int k = 0; k < ${LITE ? 1 : 3}; k ++ ) { float s = 3.6 + 1.7 * float( k ); vec2 q = p * s + float( k ) * 7.3, i = floor( q ); float h = pgH2( i + 0.5 ), u = t * ( 1.1 + 0.5 * h ) + h * 9.0, n = floor( u ), f = u - n; vec2 o = vec2( pgH2( i + n * 1.7 ), pgH2( i.yx + n * 2.3 + 4.0 ) ) * 0.5 + 0.25, d = q - i - o; float r = length( d ), w = ( r - f * 0.55 ) * 26.0; g += d / max( r, 1e-3 ) * sin( w ) * exp( - w * w * 0.16 ) * ( 1.0 - f ) * ( 1.0 - smoothstep( 0.30, 0.48, r ) ); }
     return g;
   }
+  #else
+  #define PG_SOAKED 0.42
   #endif
 #endif`);
   if (!C.lights_physical_fragment.startsWith('PhysicalMaterial material;')) throw new Error('wet: three.js physical chunk changed');
@@ -39,8 +42,8 @@ export function installWet() {
       float pgPud = smoothstep( pgEdge, pgEdge + 0.09, pgLow ) * smoothstep( 0.93, 0.985, normalize( vPvN ).y ) * smoothstep( 0.02, 0.2, pgWet.y ), pgFilm = max( pgPud, 0.55 * pgWet.x * smoothstep( 0.1, 0.8, pgWet.z ) );
       diffuseColor.rgb *= mix( 1.0, 0.62, pgPud );
     #endif
-    float pgLum = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( pgLum ), diffuseColor.rgb, 1.18 ) * 0.42, pgW * pgPore );
-    float pgGloss = mix( 0.62, 0.30, pgUp );
+    float pgLum = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( pgLum ), diffuseColor.rgb, 1.18 ) * PG_SOAKED, pgW * pgPore );
+    float pgGloss = mix( 0.62, 0.24, pgUp );
     #ifdef PG_PUDDLES
       pgGloss = mix( pgGloss, 0.60, pgSoak );
     #endif
@@ -54,6 +57,6 @@ export function installWet() {
 ` + C.lights_physical_fragment + `
 #if defined( USE_FOG ) && ! defined( WL_OWN_ENV ) && ! defined( PG_DRY )
   // (water mirrors half as much as stone's own polish; and the sky that lights the land is twice as bright here as the one that is seen, light.js)
-  if ( pgWet.x > 0.004 ) { float k = mix( 1.0, 0.44, pgWet.x * ( 1.0 - metalnessFactor ) ); material.specularColor *= k; material.specularColorBlended *= k; material.specularF90 *= mix( 1.0, 0.50, pgWet.x ); }
+  if ( pgWet.x > 0.004 ) { float k = mix( 1.0, 0.38, pgWet.x * ( 1.0 - metalnessFactor ) ); material.specularColor *= k; material.specularColorBlended *= k; material.specularF90 *= mix( 1.0, 0.50, pgWet.x ); }
 #endif`;
 }
