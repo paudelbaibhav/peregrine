@@ -19,8 +19,10 @@ if __name__ == '__main__':
     inS = np.zeros(N, bool); i, k = sch.query(P, predicate='within'); inS[ids[i]] = True; inI = np.zeros(N, bool); i, k = ind.query(P, predicate='within'); inI[ids[i]] = True
     dens_t = shapely.STRtree(P); dens = np.zeros(N); i, k = dens_t.query(shapely.buffer(P, 90, quad_segs=3), predicate='intersects'); dens[ids] = np.bincount(i, minlength=len(ids))      # houses within 90 m
     main = shapely.union_all([LineString(tb[n]['c']) for n in ('main',)]); hw = LineString(tb['highway']['c']); dm, dh = shapely.distance(main, shapely.points(C)), shapely.distance(hw, shapely.points(C)); att = np.hypot(*(C - [-1042, 5321]).T); mid = np.minimum(np.hypot(*(C - [90, -6670]).T), np.hypot(*(C - [1800, -6650]).T))
+    # a house with nothing between it and a big road looks at that road, whatever lane runs beside it
+    cand = ids[(d2[ids] < 34) & (d2[ids] >= d1[ids] + 6)]; pc = shapely.points(C[cand]); ray = shapely.shortest_line(pc, segs[n2[cand]]); i, k = shapely.STRtree(B).query(ray, predicate='intersects'); m = (k != cand[i]) & (area[k] > 14); shut = np.bincount(i[m], minlength=len(cand)) > 0; open_ = np.zeros(N, bool); open_[cand[~shut]] = True; print('turned to the big road', int(open_.sum()))
     for e in ids:
-        big = d2[e] < 45 and d2[e] < d1[e] + 6; line = segs[n2[e]] if big else L[n1[e]] if n1[e] >= 0 else None; clear = .0 if big else (half[n1[e]] if n1[e] >= 0 else 0); c = C[e].copy(); dx, dy = la[e], lb[e]
+        big = d2[e] < 45 and d2[e] < d1[e] + 6 or open_[e]; line = segs[n2[e]] if big else L[n1[e]] if n1[e] >= 0 else None; clear = .0 if big else (half[n1[e]] if n1[e] >= 0 else 0); c = C[e].copy(); dx, dy = la[e], lb[e]
         if line is None: f, W, D = (-uy[e], dx, dy) if dx >= dy else (ux[e], dy, dx); dist = 99.
         else:
             z = shapely.get_coordinates(line.interpolate(line.project(Point(c))))[0]; v = z - c; dist = float(np.hypot(*v)); v = v / max(dist, 1e-6); s = [(ux[e], dy, dx), (-ux[e], dy, dx), (uy[e], dx, dy), (-uy[e], dx, dy)]

@@ -1,11 +1,15 @@
 """Everything of the province that the game reads, in two files of plain numbers: worlds/sudurpashchim/land.bin (land, roads, water, cover) and homes.bin (the houses, by squares of 256 m)."""
 from common import *
+import json
 import rasterio
 from rasterio.features import rasterize
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 from ground import sample
 
 GRASS, CROP, WOOD, BUILT, WATER, SAND, WET, SCRUB, YARD = range(9)
+SHED, HUT, SHOP, HOME, OFFICE, HALL, FRAME, SCHOOL = range(8); HERE = os.path.dirname(os.path.abspath(__file__))
+def wall(c):      # the light a wall sent back in a photo, against its sky -> the paint of kit.js, where 1.42 is white
+    t = np.asarray(c) / .40; m = t.mean(); t = m + (t - m) * 1.15; return np.clip(1.42 * np.clip(t, .05, 1.02), .12, 1.44)
 def q(a, unit): return np.round(np.asarray(a) / unit).astype('i4')
 def delta(a): a = np.asarray(a); return np.diff(a, prepend=a[:1] * 0, axis=0)
 if __name__ == '__main__':
@@ -62,6 +66,24 @@ if __name__ == '__main__':
     head['credits'] = 'Roads, houses, water and names: OpenStreetMap contributors, Microsoft, Google (Overture Maps, ODbL). Heights: Copernicus GLO-30, (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA. Cover: ESA WorldCover 2021 (CC BY 4.0). House heights: Google Open Buildings 2.5D Temporal (CC BY 4.0).'
     pack(f'{GAME}/land.bin', head, arr); 
     # ---------- the houses, by squares of 256 m
+    # what the photos say of the houses beside the road (seen.py), then what was set down by hand after looking at them (hand.json)
+    homes, paint, look = np.array(homes, float), np.zeros((len(homes), 3)), np.zeros(len(homes), int); from scipy.spatial import cKDTree; T = cKDTree(homes[:, :2]); told = 0
+    for x, y, hi, r, g, b, n, spread in (json.load(open(f'{HERE}/seen.json')) if os.path.exists(f'{HERE}/seen.json') else []):
+        d, k = T.query((x, y))
+        if d > 1.5: continue
+        told += 1; o_ = homes[k]; c = np.array([r, g, b])
+        if spread < 1.6 and hi < 13 and o_[6] in (HUT, SHOP, HOME, OFFICE): fl = int(np.clip(round((hi - 4.0) / 3.05) + 1, 1, 6)); o_[5] = min(fl, 3) if min(o_[3], o_[4]) < 4 else fl; o_[6] = SHOP if o_[8] and o_[6] == HUT and hi > 3.4 or o_[6] == OFFICE and fl < 3 else HOME if o_[6] == HUT and fl > 1 else o_[6]
+        if .17 < c.mean() < 1.2: paint[k] = wall(c)
+    print('houses with a colour and a height from the photos', told)
+    for e in (json.load(open(f'{HERE}/hand.json')) if os.path.exists(f'{HERE}/hand.json') else []):
+        if e.get('add'): homes = np.vstack([homes, [e['x'], e['y'], np.radians(e['a']), e['w'], e['d'], e['floors'], e['kind'], e.get('room', 2.5), 1, 40]]); paint = np.vstack([paint, [0, 0, 0]]); look = np.append(look, 0); k = len(homes) - 1
+        else:
+            d, k = T.query((e['x'], e['y']))
+            if d > 2.5: print('by hand: no house at', e); continue
+        for key, col in (('floors', 5), ('kind', 6), ('w', 3), ('d', 4)): homes[k, col] = e.get(key, homes[k, col])
+        paint[k] = e.get('paint', paint[k]); look[k] = e.get('look', look[k])
+    from scipy.cluster.vq import kmeans2; m = paint.any(1); K = min(120, max(1, len(np.unique(paint[m].round(2), axis=0)))) if m.any() else 0; pno = np.zeros(len(homes), int)
+    if K: cent, lab = kmeans2(paint[m], K, minit='++', seed=1); pno[m] = lab + 1
     sq = 256.; i, j = np.floor((homes[:, 0] - X0) / sq).astype(int), np.floor((homes[:, 1] - Y0) / sq).astype(int); nx, ny = int((X1 - X0) / sq), int((Y1 - Y0) / sq); key = j * nx + i; o = np.lexsort((homes[:, 0], key)); h = homes[o]; key = key[o]; at = np.searchsorted(key, np.arange(nx * ny + 1)); i, j = key % nx, key // nx
-    a = dict(at=at.astype('i4'), x=np.clip(np.round((h[:, 0] - X0 - i * sq) / sq * 65535), 0, 65535).astype('u2'), y=np.clip(np.round((h[:, 1] - Y0 - j * sq) / sq * 65535), 0, 65535).astype('u2'), a=(np.round(h[:, 2] / (2 * np.pi) * 1024).astype(int) % 1024).astype('u2'), w=np.clip(np.round(h[:, 3] * 5), 0, 65535).astype('u2'), d=np.clip(np.round(h[:, 4] * 5), 0, 65535).astype('u2'), k=(h[:, 6].astype(int) * 16 + h[:, 5].astype(int)).astype('u1'), s=(np.clip(np.round(h[:, 7] * 2), 0, 127).astype(int) + 128 * h[:, 8].astype(int)).astype('u1'))
-    pack(f'{GAME}/homes.bin', dict(x0=X0, y0=Y0, size=sq, nx=nx, ny=ny, n=len(h), most=int(np.diff(at).max())), a); print('houses in the fullest square', np.diff(at).max(), 'lines', len(lines), arr['lineP'].shape, 'water lines', len(LW))
+    a = dict(at=at.astype('i4'), x=np.clip(np.round((h[:, 0] - X0 - i * sq) / sq * 65535), 0, 65535).astype('u2'), y=np.clip(np.round((h[:, 1] - Y0 - j * sq) / sq * 65535), 0, 65535).astype('u2'), a=(np.round(h[:, 2] / (2 * np.pi) * 1024).astype(int) % 1024).astype('u2'), w=np.clip(np.round(h[:, 3] * 5), 0, 65535).astype('u2'), d=np.clip(np.round(h[:, 4] * 5), 0, 65535).astype('u2'), p=pno[o].astype('u1'), l=look[o].astype('u1'), k=(h[:, 6].astype(int) * 16 + h[:, 5].astype(int)).astype('u1'), s=(np.clip(np.round(h[:, 7] * 2), 0, 127).astype(int) + 128 * h[:, 8].astype(int)).astype('u1'))
+    pack(f'{GAME}/homes.bin', dict(x0=X0, y0=Y0, size=sq, nx=nx, ny=ny, n=len(h), most=int(np.diff(at).max()), paints=[[round(float(v), 2) for v in c] for c in cent] if K else []), a); print('houses in the fullest square', np.diff(at).max(), 'lines', len(lines), arr['lineP'].shape, 'water lines', len(LW))

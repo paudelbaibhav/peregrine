@@ -25,9 +25,16 @@ if __name__ == '__main__':
     for name, R in tr.items():
         p = R['p']; t, r = frame(smooth_line(p, 8)); gap = fill(R['gap'], 90.) if R['dual'] else np.zeros(len(p))
         c = smooth_line(p + r * gap[:, None] / 2, 14 if name != 'north' else 6); c = even(c); n = len(c); gap = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(gap)), smooth1(median_filter(gap, 9), 10, mode='nearest')); t, r = frame(c)
+        def rooms(start):      # free ground from the middle out to the first house on each side
+            o = np.full((2, n), 60.)
+            for q in (0, 1):
+                d = (r if q else -r); rays = shapely.linestrings(np.stack([c + d * start[:, None], c + d * 60], 1)); i, k = tree.query(rays, predicate='intersects'); np.minimum.at(o[q], i, shapely.distance(shapely.points(c[i]), shapely.intersection(rays[i], B[k])))
+            return o
         if R['dual']: # the middle strip: 1.6 m in the town, wider where there is room; it closes where the carriageways run together (the bridge)
             w = np.clip(gap - np.interp(gap, [3, 6, 9, 12, 14, 18], [0, 1.0, 1.6, 2.2, 3.4, 6.0]), 3.9, 7.0 if name == 'main' else 10.5); w = smooth1(w, 6, mode='nearest'); g = np.maximum(gap / 2, w / 2)
-        else: w = np.full(n, 3.6 if name in ('east', 'mahendra west', 'mahendra east') else 3.3); g = w / 2
+        if name == 'main' and R['dual']:      # the photos: two lanes of 3.2 m and a cycle lane of 1.7 m on each side of the strip, wherever the houses leave a footpath beside them
+            free = minimum_filter1d(np.percentile(np.stack([np.roll(rooms(g * .6).min(0), k) for k in range(-6, 7)]), 25, axis=0), 5); full = np.interp(gap, [5, 7.5], [0, 1]); strip = np.maximum(gap - w, 1.7); w2 = smooth1(np.clip(np.minimum(8.4, free - 1.9 - strip / 2), w, 8.4), 8, mode='nearest'); w = w + (w2 - w) * full; g = np.maximum(g, (strip / 2 + w / 2) * full + g * (1 - full)); print('main: a carriageway', w[full > .9].mean().round(1), 'm, narrowest', w[full > .9].min().round(1))
+        if not R['dual']: w = np.full(n, 3.6 if name in ('east', 'mahendra west', 'mahendra east') else 3.3); g = w / 2
         # the land's own height along it, smoothed, the road a little over the fields
         s = along(c); raw = ground(c); hilly = map_coordinates(G['hill'], [(c[:, 1] - G['y0']) / 16, (c[:, 0] - G['x0']) / 16], order=1); a, b = smooth1(raw, 90 / DS, mode='nearest'), smooth1(raw, 45 / DS, mode='nearest'); h = a * (1 - hilly) + b * hilly + .35
         room, built = np.full((2, n), 60.), np.zeros((2, n))

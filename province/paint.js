@@ -83,7 +83,9 @@ ${RINGS}`, map: `
   // standing crops are dark between their stalks and lean in the wind's patches; far off they are one tone
   alb *= 1.0 - cw * rice * 0.35 * smoothstep( 0.55, 0.15, n2 ) * ( 1.0 - pvFar );
   // the wide road seen from afar, before its own stones stand there
-  float pav = 1.0 - smoothstep( 0.0, 0.05, A.a ); alb = mix( alb, vec3( 0.070, 0.070, 0.072 ), pav * smoothstep( 1.0, 2.4, px ) ); alb = mix( alb, vec3( 0.20, 0.17, 0.13 ) * ( 0.7 + 0.6 * n1 ), steep * 0.75 );
+  float pav = 1.0 - smoothstep( 0.0, 0.05, A.a ); alb = mix( alb, vec3( 0.070, 0.070, 0.072 ), pav * smoothstep( 1.0, 2.4, px ) ); alb = mix( alb, vec3( 0.20, 0.17, 0.13 ) * ( 0.7 + 0.6 * n1 ), steep * 0.75 * ( 1.0 - wood * smoothstep( 60.0, 300.0, pvD ) ) );
+  // forest farther than its trees are drawn: the crowns seen from afar, darker in the gullies between them
+  { float far = wood * ground * smoothstep( 420.0, 1000.0, pvD ), a = pvNo( pvP / 9.0 ), b = pvNo( pvP / 46.0 + 5.0 ), c = pvNo( pvP / 240.0 + 11.0 ); a = mix( a, 0.5, smoothstep( 1500.0, 4000.0, pvD ) ); alb = mix( alb, mix( vec3( 0.026, 0.047, 0.013 ), vec3( 0.066, 0.092, 0.028 ), 0.40 * a + 0.35 * b + 0.25 * c ), far ); pvRough = mix( pvRough, 1.0, far ); }
   diffuseColor.rgb *= alb;` };
 
 // ---------------------------------------------------------------- the streets' stonework
@@ -95,22 +97,25 @@ float pvL( float x, float a, float w, float p ) { return smoothstep( w + p, w, a
   PvSum o = PvSum( vec3( 0.0 ), 0.0, vec2( 0.0 ), 0.0 ); int kd = int( vPvK + 0.5 ); float x = vPvU.x, s = vPvU.y, w = vPvU.z, fw = max( fwidth( s ), 1e-3 );
   if ( kd < 2 ) {
     // blacktop: newer and older stretches, square patches where it was dug up, the two darker lines of the wheels in each lane, dust along the kerb
-    float old = smoothstep( 0.30, 0.70, n3 + 0.25 * ( n1 - 0.5 ) ), dust = 0.0, wheel = 0.0; vec2 pc = floor( vec2( s / 7.0, x / 2.2 ) ); float patch_ = 0.0;
-    if ( kd == 0 ) { float lanes = max( 1.0, floor( w / 3.3 + 0.35 ) ), lw = w / lanes, u = fract( x / lw ) * lw - 0.5 * lw; wheel = ( 1.0 - smoothstep( 0.10, 0.62, abs( abs( u ) - 0.82 ) ) ) * ( 0.65 + 0.35 * n1 ); float e = min( x, w - x ); dust = smoothstep( 1.0, 0.05, e + 0.5 * ( n1 - 0.5 ) ); vec2 pf = vec2( s, x ) - pc * vec2( 7.0, 2.2 ); float h = pvH( pc + 3.0 ); patch_ = step( 0.955, h ) * step( 0.4, pf.x ) * step( pf.x, 2.0 + 4.0 * fract( h * 91.0 ) ) * step( 0.2, pf.y ) * step( pf.y, 2.0 ); alb = vec3( 1.0 ) - vec3( 0.10, 0.10, 0.09 ) * pvL( u, 0.0, 0.28, 0.35 ); }
+    float old = smoothstep( 0.46, 0.86, n3 + 0.25 * ( n1 - 0.5 ) ), dust = 0.0, wheel = 0.0; vec2 pc = floor( vec2( s / 7.0, x / 2.2 ) ); float patch_ = 0.0;
+    if ( kd == 0 ) { float lanes = max( 1.0, floor( w / 3.3 + 0.35 ) ), lw = w / lanes, u = fract( x / lw ) * lw - 0.5 * lw; wheel = ( 1.0 - smoothstep( 0.10, 0.62, abs( abs( u ) - 0.82 ) ) ) * ( 0.65 + 0.35 * n1 ); float e = min( x, w - x ); dust = smoothstep( 1.0, 0.05, e + 0.5 * ( n1 - 0.5 ) ); vec2 pf = vec2( s, x ) - pc * vec2( 7.0, 2.2 ); float h = pvH( pc + 3.0 ); patch_ = step( 0.984, h ) * step( 0.4, pf.x ) * step( pf.x, 2.0 + 4.0 * fract( h * 91.0 ) ) * step( 0.2, pf.y ) * step( pf.y, 2.0 ); alb = vec3( 1.0 ) - vec3( 0.10, 0.10, 0.09 ) * pvL( u, 0.0, 0.28, 0.35 ); }
     else { dust = 0.35 * smoothstep( 0.45, 0.8, n1 ); alb = vec3( 1.0 ); }
     vec3 m = alb; pvAdd( o, 8, pvP, 1.0 - 0.75 * old + patch_, vec3( 2.0, 1.95, 1.88 ) ); pvAdd( o, 9, pvP, old * ( 1.0 - patch_ ), vec3( 1.62, 1.56, 1.46 ) ); pvAdd( o, 7, pvP, dust * 0.75 * smoothstep( 0.2, 0.7, 0.5 * n2 + 0.6 * dust ), vec3( 0.80, 0.76, 0.70 ) );
-    pvEnd( o, up, alb, 0.85 ); alb *= m * ( 0.90 + 0.2 * n3 ); alb *= 1.0 - 0.15 * wheel; pvRough = mix( pvRough, 0.62, wheel * 0.5 ); alb = mix( alb, alb * 0.58, patch_ ); alb = mix( alb, vec3( dot( alb, vec3( 0.33 ) ) ) * vec3( 1.10, 1.03, 0.92 ), 0.35 );
+    pvEnd( o, up, alb, 0.85 ); alb *= m * ( 0.90 + 0.2 * n3 ); alb *= 1.0 - 0.15 * wheel; pvRough = mix( pvRough, 0.62, wheel * 0.5 ); alb = mix( alb, alb * 0.76, patch_ ); alb = mix( alb, vec3( dot( alb, vec3( 0.33 ) ) ) * vec3( 1.10, 1.03, 0.92 ), 0.35 );
   } else if ( kd == 2 || kd == 6 || kd == 8 ) {
     vec2 q = abs( up.y ) > 0.6 ? pvP : vec2( s, vPvW.y ); pvDx = dFdx( q ); pvDy = dFdy( q ); pvAdd( o, 10, q, 1.0, vec3( 1.10, 1.08, 1.02 ) ); pvEnd( o, up, alb, 0.6 ); 
     // cast stones a stride long, painted black and white by turns; the paint goes where feet and tyres rub it
-    if ( kd == 2 ) { float t = s / 1.0, k = floor( t ), f = t - k, tw = fw, a = smoothstep( 0.0, tw, f ) * smoothstep( 0.0, tw, 1.0 - f ), bw = mod( k, 2.0 ); bw = mix( bw, 0.5, smoothstep( 0.7, 1.6, tw ) ); float worn = smoothstep( 0.60, 0.95, 0.55 * n2 + 0.45 * n1 + 0.22 * smoothstep( 0.10, 0.0, x ) ); vec3 c = mix( vec3( 0.030 ), vec3( 0.62, 0.61, 0.57 ), bw ) * ( 0.8 + 0.3 * n1 ); alb = mix( c, alb, worn * 0.75 ); alb *= mix( 0.55, 1.0, mix( a, 1.0, smoothstep( 0.02, 0.08, tw ) ) ); alb = mix( alb, vec3( 0.20, 0.165, 0.12 ), 0.55 * smoothstep( 0.05, 0.0, x ) ); pvRough = 0.75; }
+    if ( kd == 2 ) { float t = s / 0.5, k = floor( t ), f = t - k, tw = fw, a = smoothstep( 0.0, tw, f ) * smoothstep( 0.0, tw, 1.0 - f ), bw = mod( k, 2.0 ); bw = mix( bw, 0.5, smoothstep( 0.7, 1.6, tw ) ); float worn = smoothstep( 0.60, 0.95, 0.55 * n2 + 0.45 * n1 + 0.22 * smoothstep( 0.10, 0.0, x ) ); vec3 c = mix( vec3( 0.030 ), vec3( 0.62, 0.61, 0.57 ), bw ) * ( 0.8 + 0.3 * n1 ); alb = mix( c, alb, worn * 0.75 ); alb *= mix( 0.55, 1.0, mix( a, 1.0, smoothstep( 0.02, 0.08, tw ) ) ); alb = mix( alb, vec3( 0.20, 0.165, 0.12 ), 0.55 * smoothstep( 0.05, 0.0, x ) ); pvRough = 0.75; }
   } else if ( kd == 3 ) {
     // blocks laid in patterns, red and grey, dust in their joints
-    pvAdd( o, 11, pvP, 1.0, vec3( 1.02, 0.98, 0.94 ) ); pvAdd( o, 7, pvP, 0.55 * smoothstep( 0.45, 0.85, n1 + 0.2 * n2 ), vec3( 0.72, 0.68, 0.62 ) ); pvEnd( o, up, alb, 0.9 ); alb *= 0.82 + 0.3 * n3;
-  } else if ( kd == 7 ) { pvAdd( o, 8, pvP, 1.0, vec3( 0.7, 2.6, 2.0 ) ); pvEnd( o, up, alb, 0.6 ); }
+    pvAdd( o, 11, pvP, 1.0, vec3( 1.02, 0.98, 0.94 ) ); pvAdd( o, 7, pvP, 0.55 * smoothstep( 0.45, 0.85, n1 + 0.2 * n2 ), vec3( 0.72, 0.68, 0.62 ) ); pvEnd( o, up, alb, 0.9 ); alb = mix( vec3( dot( alb, vec3( 0.34 ) ) ) * vec3( 1.02, 1.0, 0.96 ), alb, 0.22 ) * ( 0.82 + 0.3 * n3 );
+    // the covers of the drain, a row of cast slabs; the yellow ribbed tiles for those who can't see
+    if ( w > 1.9 ) { float slab = smoothstep( 1.24, 1.27, x ) * smoothstep( 2.18, 2.15, x ), j = abs( fract( s / 0.92 ) - 0.5 ) * 0.92, gap = smoothstep( 0.445, 0.455, j ) * ( 1.0 - smoothstep( 0.03, 0.12, fw ) ); vec3 cc = vec3( 0.235, 0.230, 0.215 ) * ( 0.75 + 0.35 * n2 ) * ( 0.85 + 0.3 * pvH( vec2( floor( s / 0.92 ), 4.0 ) ) ); alb = mix( alb, cc * ( 1.0 - 0.7 * gap ), slab );
+      float tile = smoothstep( 0.72, 0.735, x ) * smoothstep( 1.09, 1.075, x ), rib = 0.80 + 0.20 * smoothstep( 0.2, 0.6, abs( fract( x / 0.075 ) - 0.5 ) * 2.0 ) * ( 1.0 - smoothstep( 0.01, 0.05, fw ) ); vec3 yc = mix( vec3( 0.50, 0.33, 0.10 ), vec3( 0.30, 0.25, 0.17 ), smoothstep( 0.45, 0.9, 0.6 * n1 + 0.4 * n2 ) ); alb = mix( alb, yc * rib * ( 0.85 + 0.2 * n2 ), tile * step( 0.12, pvH( vec2( floor( s / 0.3 ), 9.0 ) ) ) ); }
+  } else if ( kd == 7 ) { float worn = smoothstep( 0.35, 0.80, 0.55 * n1 + 0.45 * n2 ); if ( worn > 0.72 ) discard; pvAdd( o, 8, pvP, 1.0, vec3( 1.6 ) ); pvEnd( o, up, alb, 0.6 ); alb = mix( vec3( 0.115, 0.285, 0.205 ), alb, 0.25 + 0.75 * worn ) * ( 0.85 + 0.25 * n2 ); }
   else {
     // the painted lines: thick paint, cracked and rubbed thin by wheels
-    float worn = smoothstep( 0.50, 0.92, 0.6 * pvNo( pvP * 2.6 ) + 0.35 * pvNo( pvP * 9.0 ) + 0.22 * n1 ), keep = 1.0 - 0.80 * worn; if ( keep < 0.42 && pvD < 60.0 ) discard; pvAdd( o, 8, pvP, 1.0, vec3( 1.0 ) ); vec3 c; pvEnd( o, up, c, 0.5 ); alb = mix( c * 1.6, kd == 5 ? vec3( 0.52, 0.33, 0.055 ) : vec3( 0.56, 0.56, 0.53 ), keep ) * ( 0.82 + 0.25 * n2 ); pvRough = 0.7; }
+    float worn = smoothstep( 0.52, 1.0, 0.25 * pvNo( pvP * 2.6 ) + 0.62 * pvNo( pvP * 31.0 ) + 0.22 * n1 ), keep = 1.0 - 0.72 * worn; if ( keep < 0.40 && pvD < 30.0 ) discard; pvAdd( o, 8, pvP, 1.0, vec3( 1.0 ) ); vec3 c; pvEnd( o, up, c, 0.5 ); alb = mix( c * 1.6, kd == 5 ? vec3( 0.52, 0.33, 0.055 ) : vec3( 0.56, 0.56, 0.53 ), keep ) * ( 0.82 + 0.25 * n2 ); pvRough = 0.7; }
   diffuseColor.rgb *= clamp( alb, 0.0, 0.9 );` };
 
 function material(part, pictures, extra, key, attr = '') {
@@ -135,9 +140,9 @@ export const markPaint = (pictures) => { const m = material(STREET, pictures, {}
 
 // slow brown green water: small ripples that drift, the sky in it, the banks' colour near them
 export function waterPaint() {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0 }), time = { value: 0 }; m.name = 'province-water';
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.10, metalness: 0 }), time = { value: 0 }; m.name = 'province-water';
   m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); sh.uniforms.pvTime = time; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPvW;').replace('#include <project_vertex>', '#include <project_vertex>\nvPvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float pvTime; varying vec3 vPvW;\n${PLOTS}`).replace('#include <map_fragment>', `{ float n = pvNo( vPvW.xz * 0.09 ), k = pvNo( vPvW.xz * 0.6 + pvTime * 0.05 ); diffuseColor.rgb = mix( vec3( 0.050, 0.052, 0.030 ), vec3( 0.105, 0.088, 0.052 ), 0.6 * n + 0.3 * k ); }`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n  { vec2 p = vPvW.xz; float t = pvTime, e = 0.12, d = length( vPvW - cameraPosition ), f = 0.10 * exp( - d * 0.012 ); vec2 a = p * 1.3 + vec2( t * 0.35, t * 0.10 ), b = p * 3.1 - vec2( t * 0.22, t * 0.40 ); float h0 = pvNo( a ) + 0.45 * pvNo( b ), hx = pvNo( a + vec2( e * 1.3, 0.0 ) ) + 0.45 * pvNo( b + vec2( e * 3.1, 0.0 ) ), hz = pvNo( a + vec2( 0.0, e * 1.3 ) ) + 0.45 * pvNo( b + vec2( 0.0, e * 3.1 ) ); normal = normalize( ( viewMatrix * vec4( normalize( vec3( - ( hx - h0 ) / e * f, 1.0, - ( hz - h0 ) / e * f ) ), 0.0 ) ).xyz ); }`); };
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n  { vec2 p = vPvW.xz; float t = pvTime, e = 0.12, d = length( vPvW - cameraPosition ), f = 0.034 * exp( - d * 0.012 ); vec2 a = p * 1.3 + vec2( t * 0.35, t * 0.10 ), b = p * 3.1 - vec2( t * 0.22, t * 0.40 ); float h0 = pvNo( a ) + 0.45 * pvNo( b ), hx = pvNo( a + vec2( e * 1.3, 0.0 ) ) + 0.45 * pvNo( b + vec2( e * 3.1, 0.0 ) ), hz = pvNo( a + vec2( 0.0, e * 1.3 ) ) + 0.45 * pvNo( b + vec2( 0.0, e * 3.1 ) ); normal = normalize( ( viewMatrix * vec4( normalize( vec3( - ( hx - h0 ) / e * f, 1.0, - ( hz - h0 ) / e * f ) ), 0.0 ) ).xyz ); }`); };
   m.customProgramCacheKey = () => 'pv-water-1'; m.onBeforeRender = () => { time.value = performance.now() / 1000; }; return m;
 }

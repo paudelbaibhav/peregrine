@@ -1,6 +1,6 @@
 // Which signs stand where along the big roads. People keep left: a sign for those who go north stands on the west side and looks south.
 import { hash } from './build.js';
-export const SIGNS = ['to_attariya', 'attariya_cross', 'to_dhangadhi', 'chowk', 'airport', 'speed40', 'speed60', 'children', 'crossing', 'walk', 'bus', 'school', ...Array.from({ length: 16 }, (_, k) => `km${k}`), 'ad0', 'ad1', 'ad2', 'ad3', 'ad4', 'ad5', 'ad6', 'steel'];
+export const SIGNS = ['to_attariya', 'attariya_cross', 'to_dhangadhi', 'chowk', 'airport', 'speed40', 'speed60', 'children', 'crossing', 'walk', 'bus', 'school', ...Array.from({ length: 16 }, (_, k) => `km${k}`), 'ad0', 'ad1', 'ad2', 'ad3', 'ad4', 'ad5', 'ad6', 'steel', 'lamp0', 'lamp1', 'lamp2', 'lamp3'];
 const NO = Object.fromEntries(SIGNS.map((n, k) => [n, k]));
 // `clear(x, y, r)`: no house there. -> [{ art, x, y (its middle), foot: [[x, y] of its posts], z, a, w, h, arm }]
 export function planSigns(L, clear) {
