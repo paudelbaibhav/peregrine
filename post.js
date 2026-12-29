@@ -423,6 +423,9 @@ export function createPost(renderer, { light } = {}) {
     const c = jittered.cam; c.projectionMatrix.elements[8] = jittered.e8; c.projectionMatrix.elements[9] = jittered.e9;
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); jittered = null;
   }
+  // The graphics card counts in 32 bits: 6 km from the middle of a province the matrices were off by a few millimetres, every picture in the same direction, and the smoothing dragged all leaves sideways with it.
+  // So the shaders count from the camera: here() moves a matrix's zero there, before it is handed over
+  const there = new THREE.Matrix4(), back = new THREE.Matrix4(), here = (m, camera) => m.multiply(there.makeTranslation(camera.position.x, camera.position.y, camera.position.z));
   const viewProj = new THREE.Matrix4(), prevViewProj = new THREE.Matrix4(), sunP = new THREE.Vector3(), sunDir = new THREE.Vector3(), camDir = new THREE.Vector3();
   const clearCol = new THREE.Color();
 
@@ -495,11 +498,11 @@ export function createPost(renderer, { light } = {}) {
     camera.updateMatrixWorld();
     if (taaOn()) {
       const tu = taaMat.uniforms, outRT = taaRT[taaIdx], histRT = taaRT[1 - taaIdx];
-      tu.invViewProj.value.copy(jitVP).invert();
-      tu.prevViewProj.value.copy(havePrevTaa ? prevViewProj : viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      here(tu.invViewProj.value.copy(jitVP), camera).invert();
+      here(tu.prevViewProj.value.copy(havePrevTaa ? prevViewProj : viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), camera);
       if (car) { car.updateMatrixWorld(); carInv.copy(car.matrixWorld).invert(); carDelta.multiplyMatrices(carHave ? carPrev : car.matrixWorld, carInv); carPrev.copy(car.matrixWorld); carHave = true; }
       else carDelta.identity();
-      tu.carDelta.value.copy(carDelta); tu.tMask.value = maskRT.texture; tu.tHist.value = histRT.texture;
+      here(tu.carDelta.value.copy(carDelta), camera).premultiply(back.makeTranslation(-camera.position.x, -camera.position.y, -camera.position.z)); tu.tMask.value = maskRT.texture; tu.tHist.value = histRT.texture;
       tu.histOn.value = taaHave ? 1 : 0; tu.texel.value.set(1 / size.x, 1 / size.y); tu.cTexel.value.set(1 / hdr.width, 1 / hdr.height); tu.jit.value.set(...JIT[jitIdx]);
       tu.feedback.value = POST.taa.feedback; tu.moving.value = POST.taa.moving; tu.near.value = camera.near; tu.far.value = camera.far;
       draw(taaMat, outRT); sceneTex = outRT.texture; taaIdx = 1 - taaIdx; taaHave = true;
@@ -535,17 +538,17 @@ export function createPost(renderer, { light } = {}) {
     // 5. the final pass to the screen
     camera.updateMatrixWorld();
     viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    fu.invViewProj.value.copy(viewProj).invert();
-    fu.prevViewProj.value.copy(havePrev ? prevViewProj : viewProj);
+    here(fu.invViewProj.value.copy(viewProj), camera).invert();
+    here(fu.prevViewProj.value.copy(havePrev ? prevViewProj : viewProj), camera);
     fu.blurScale.value = POST.blur.on && havePrev && dt > 0 ? Math.min(4, POST.blur.shutter / dt) : 0;   // frame's motion -> shutter's motion
     fu.blurMax.value = POST.blur.maxShare;
-    fu.viewProj.value.copy(viewProj);
+    here(fu.viewProj.value.copy(viewProj), camera);
     for (let i = 0; i < 4; i++) {
       const nd = wheelNodes[i];
       fu.wheelAng.value[i] = nd ? wheelBlurAngle(omega[i], POST.blur.shutter, POST.blur.wheelMaxAngle, POST.blur.on) : 0;
       if (!nd) continue;
       nd.updateWorldMatrix(true, false);
-      fu.wheelC.value[i].setFromMatrixPosition(nd.matrixWorld);
+      fu.wheelC.value[i].setFromMatrixPosition(nd.matrixWorld).sub(camera.position);
       fu.wheelA.value[i].setFromMatrixColumn(nd.matrixWorld, 2).normalize();   // it spins about its own z (main.js)
     }
     fu.tBloom.value = acc; fu.bloomStrength.value = POST.bloom.strength;
@@ -557,7 +560,7 @@ export function createPost(renderer, { light } = {}) {
     fu.tGrade.value = grades[POST.grade] || grades[0]; fu.gradeOn.value = POST.grade > 0 ? 1 : 0;
     fu.tParts.value = partsRT.texture; fu.partsOn.value = parts ? 1 : 0;
     fu.tColor.value = sceneTex; fu.sharpen.value = taaOn() ? POST.taa.sharpen : 0;
-    heatTime += dt || 0; fu.heatTime.value = heatTime; fu.heatK.value = POST.heat; fu.camPos.value.copy(camera.position);
+    heatTime += dt || 0; fu.heatTime.value = heatTime; fu.heatK.value = POST.heat; fu.camPos.value.set(0, 0, 0);
     fu.vignette.value = GRADES[POST.grade]?.vignette ?? POST.vignette; fu.grain.value = POST.grain;
     fu.shaftK.value = POST.shafts.on ? POST.shafts.k : 0; fu.frame.value = frame++ % 64;
     draw(finalMat, null);
