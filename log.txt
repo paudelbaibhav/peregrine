@@ -85,3 +85,6 @@
 17:02:31 finished speed-022
 17:06:58 run 023-near near
 17:07:47 finished 023-near
+17:12:15 run 024-check near
+17:12:45 run 024-check high
+17:14:54 finished 024-check
