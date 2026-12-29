@@ -1,0 +1,91 @@
+{
+ "job": "005-signs",
+ "commit": "d7557d1",
+ "runs": [
+  {
+   "name": "high",
+   "views": [
+    [
+     "sign_att",
+     1.26
+    ],
+    [
+     "sign_n",
+     1.48
+    ],
+    [
+     "sign_air",
+     1.16
+    ],
+    [
+     "sign_chowk",
+     1.48
+    ],
+    [
+     "garden",
+     1.26
+    ],
+    [
+     "garden_air",
+     0.64
+    ],
+    [
+     "attariya_air",
+     0.61
+    ],
+    [
+     "km08_0",
+     1.06
+    ],
+    [
+     "km02_4",
+     1.38
+    ],
+    [
+     "km07_2",
+     1.17
+    ],
+    [
+     "km14_4",
+     1.25
+    ],
+    [
+     "km04_6",
+     1.28
+    ]
+   ],
+   "open": 4.2,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 871,
+    "textures": 92,
+    "heap": 1147,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 867,
+    "textures": 95,
+    "heap": 785,
+    "land": {
+     "tiles": 350,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1188 ms"
+   ]
+  }
+ ]
+}

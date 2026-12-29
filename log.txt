@@ -17,3 +17,5 @@
 14:21:43 run 004-beds high
 14:22:03 run 004-beds lite
 14:22:10 finished 004-beds
+14:25:33 run 005-signs high
+14:25:52 finished 005-signs
