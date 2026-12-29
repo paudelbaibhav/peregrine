@@ -62,7 +62,8 @@ ${RINGS}`, map: `
   vec2 pvP = vec2( vPvW.x, - vPvW.z ); float pvD = length( vPvW - cameraPosition ); pvDx = dFdx( pvP ); pvDy = dFdy( pvP ); pvFar = smoothstep( 30.0, 160.0, pvD ); vec3 up = normalize( vPvN ); vec4 A, B; float px; pvMaps( pvP, A, B, px );
   float n1 = pvNo( pvP * 0.37 + 3.0 ), n2 = pvNo( pvP * 1.9 ), n3 = pvNo( pvP * 0.045 + 9.0 ), n4 = pvNo( pvP * 0.011 ); pvK = pvNo( pvP * 0.31 + 50.0 ); float fine = ( n1 - 0.5 ) * 0.7 + ( n2 - 0.5 ) * 0.5;
   float street = A.r * 16.0 - 8.0, hard = A.g, house = A.b * 6.0, kerb = A.a * 12.0, built = B.r, wood = B.g, crop = B.b, sand = B.a, near = 1.0 - smoothstep( 2.0, 5.0, px ), steep = smoothstep( 0.90, 0.72, up.y );
-  built = clamp( built + 0.35 * fine * step( 0.02, built ) * near, 0.0, 1.0 ); crop *= 1.0 - smoothstep( 0.35, 0.7, built ); wood *= 1.0 - built;
+  built = clamp( built + 0.35 * fine * step( 0.02, built ) * near, 0.0, 1.0 ) * ( 1.0 - step( 11.0, kerb ) * step( kerb, 11.65 ) * near );      // (the strip between the two sides is grass, also in the middle of the town)
+  crop *= 1.0 - smoothstep( 0.35, 0.7, built ); wood *= 1.0 - built;
   // a street of earth or gravel has a ragged edge, blacktop a broken one
   float rag = mix( 0.85, 0.16, smoothstep( 0.4, 0.9, hard ) ), edge = street + rag * fine * near, on = 1.0 - smoothstep( - 0.10 - 0.35 * px, 0.10 + 0.35 * px, edge ), bt = smoothstep( 0.85, 0.95, hard ), cc = smoothstep( 0.55, 0.62, hard ) * ( 1.0 - smoothstep( 0.72, 0.80, hard ) ), gr = smoothstep( 0.2, 0.3, hard ) * ( 1.0 - smoothstep( 0.4, 0.5, hard ) ), ea = 1.0 - max( max( bt, cc ), gr );
   float shoulder = ( 1.0 - on ) * smoothstep( 2.6, 0.2, street + 1.1 * fine ), dusty = max( shoulder * 0.85, smoothstep( 7.0, 1.0, kerb + 2.5 * fine ) );
@@ -134,7 +135,7 @@ function material(part, pictures, extra, key, attr = '') {
   m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPvW; varying vec3 vPvN; ${attr ? 'attribute vec4 aPv; flat varying float vPvK; varying vec3 vPvU;' : ''}`).replace('#include <project_vertex>', `#include <project_vertex>\nvPvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vPvN = normalize( mat3( modelMatrix ) * objectNormal );${attr ? ' vPvK = aPv.x; vPvU = aPv.yzw;' : ''}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${PAINT_LITE ? '#define PV_LITE' : ''}\n${part.common}`).replace('#include <map_fragment>', part.map).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pvRough;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize( ( viewMatrix * vec4( pvTilt, 0.0 ) ).xyz );'); };
-  m.customProgramCacheKey = () => `pv-${key}${PAINT_LITE ? '-lite' : ''}-1`; m.name = `province-${key}`; m.userData.uniforms = uniforms; return m;
+  m.customProgramCacheKey = () => `pv-${key}${PAINT_LITE ? '-lite' : ''}-2`; m.name = `province-${key}`; m.userData.uniforms = uniforms; return m;
 }
 
 // the moving maps: three rings in two picture arrays; put() writes a square of points into one of them

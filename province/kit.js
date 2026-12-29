@@ -4,7 +4,7 @@
 import { KIND } from './data.js';
 import { hash } from './build.js';
 // painted walls stand in the sun and the rain for years: beside the road the photos show them a good deal darker than new paint, white ones less so than grey and coloured ones
-const dusty = (c) => { const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], m = 0.5 * l + 0.5 * Math.max(c[0], c[1], c[2]), t = Math.min(1, Math.max(0, (m - 0.5) / 0.8)); return 0.37 + 0.40 * t * t * (3 - 2 * t); };
+const dusty = (c) => { const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], m = 0.5 * l + 0.5 * Math.max(c[0], c[1], c[2]), t = Math.min(1, Math.max(0, (m - 0.5) / 0.8)); const M = Math.max(c[0], c[1], c[2]), s = Math.min(1, Math.max(0, ((M - Math.min(c[0], c[1], c[2])) / (M + 1e-6) - 0.72) / 0.2)); return (0.37 + 0.40 * t * t * (3 - 2 * t)) * (1 + 0.38 * s); };      // (strong blue, red and teal keep their strength)
 export const FACE = { none: 0, windows: 1, ribbon: 2, glass: 3, panels: 4, shops: 5, frame: 6, flats: 7, kerb: 8, tin: 9, rail: 10, mesh: 11, side: 12 };
 export const L = { plaster: 0, rough: 1, wood: 2, planks: 3, stone: 4, dark: 5, thatch: 7, reed: 8, mud: 9, concrete: 12, brick: 13, tiles: 14, tilesB: 15 };
 const rng = (seed) => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
