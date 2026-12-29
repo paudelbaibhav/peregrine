@@ -1,117 +1,120 @@
 {
 "jobs": [
 {
-"id": "005-signs",
+"id": "006-play",
 "runs": [
 {
-"name": "high",
-"query": "q=high",
-"views": [
+"name": "medium",
+"query": "q=medium",
+"kind": "play",
+"steps": [
 {
-"name": "sign_att",
-"cam": [
--1118,
-4940,
-1.5,
--1104,
-4990,
-5,
-60
-]
+"wait": 6
 },
 {
-"name": "sign_n",
-"cam": [
-222,
--6505,
-1.5,
-240,
--6470,
-5,
-60
-]
+"shot": "start"
 },
 {
-"name": "sign_air",
-"cam": [
--268,
--1222,
-1.5,
--281,
--1180,
-2.5,
-55
-]
+"js": "JSON.stringify({s:Math.round(window.__track.loc.s),x:Math.round(window.__car.x),y:Math.round(window.__car.y),v:+Math.hypot(window.__car.vx,window.__car.vy).toFixed(1),geo:window.__renderer.info.memory.geometries,tex:window.__renderer.info.memory.textures,tri:window.__renderer.info.render.triangles,heap:Math.round(performance.memory.usedJSHeapSize/1e6),land:window.__land.stats})"
 },
 {
-"name": "sign_chowk",
-"cam": [
-292,
--6420,
-1.5,
-272,
--6455,
-5,
-60
-]
+"js": "((c,d)=>{for(const t of [window])t.dispatchEvent(new KeyboardEvent(d,{code:c,key:c.replace('Key','').toLowerCase(),bubbles:true,cancelable:true}))})('KeyM','keydown'),((c,d)=>{for(const t of [window])t.dispatchEvent(new KeyboardEvent(d,{code:c,key:c.replace('Key','').toLowerCase(),bubbles:true,cancelable:true}))})('KeyM','keyup'),1"
 },
 {
-"name": "garden",
-"s": 15830,
-"h": 2,
-"fov": 65
+"wait": 3
 },
 {
-"name": "garden_air",
-"cam": [
--1095,
-5290,
-16,
--1040,
-5321,
-0,
-55
-]
+"shot": "map"
 },
 {
-"name": "attariya_air",
-"cam": [
--1000,
-5200,
-45,
--1042,
-5330,
-0,
-60
-]
+"js": "((c,d)=>{for(const t of [window])t.dispatchEvent(new KeyboardEvent(d,{code:c,key:c.replace('Key','').toLowerCase(),bubbles:true,cancelable:true}))})('KeyM','keydown'),((c,d)=>{for(const t of [window])t.dispatchEvent(new KeyboardEvent(d,{code:c,key:c.replace('Key','').toLowerCase(),bubbles:true,cancelable:true}))})('KeyM','keyup'),1"
 },
 {
-"name": "km08_0",
-"s": 8000
+"wait": 1
 },
 {
-"name": "km02_4",
-"s": 2400,
-"h": 1.5,
-"fov": 60
+"js": "((c,d)=>{for(const t of [window])t.dispatchEvent(new KeyboardEvent(d,{code:c,key:c.replace('Key','').toLowerCase(),bubbles:true,cancelable:true}))})('Escape','keydown'),((c,d)=>{for(const t of [window])t.dispatchEvent(new KeyboardEvent(d,{code:c,key:c.replace('Key','').toLowerCase(),bubbles:true,cancelable:true}))})('Escape','keyup'),1"
 },
 {
-"name": "km07_2",
-"s": 7200,
-"h": 1.5,
-"fov": 60
+"wait": 2
 },
 {
-"name": "km14_4",
-"s": 14400,
-"h": 1.5,
-"fov": 60
+"shot": "menu"
 },
 {
-"name": "km04_6",
-"s": 4600,
-"h": 1.5,
-"fov": 60
+"js": "document.body.innerText.slice(0,1500)"
+},
+{
+"js": "((c,d)=>{for(const t of [window])t.dispatchEvent(new KeyboardEvent(d,{code:c,key:c.replace('Key','').toLowerCase(),bubbles:true,cancelable:true}))})('Escape','keydown'),((c,d)=>{for(const t of [window])t.dispatchEvent(new KeyboardEvent(d,{code:c,key:c.replace('Key','').toLowerCase(),bubbles:true,cancelable:true}))})('Escape','keyup'),1"
+},
+{
+"wait": 1
+},
+{
+"js": "((c,d)=>{for(const t of [window])t.dispatchEvent(new KeyboardEvent(d,{code:c,key:c.replace('Key','').toLowerCase(),bubbles:true,cancelable:true}))})('KeyW','keydown'),1"
+},
+{
+"wait": 9
+},
+{
+"shot": "drive1"
+},
+{
+"js": "JSON.stringify({s:Math.round(window.__track.loc.s),x:Math.round(window.__car.x),y:Math.round(window.__car.y),v:+Math.hypot(window.__car.vx,window.__car.vy).toFixed(1),geo:window.__renderer.info.memory.geometries,tex:window.__renderer.info.memory.textures,tri:window.__renderer.info.render.triangles,heap:Math.round(performance.memory.usedJSHeapSize/1e6),land:window.__land.stats})"
+},
+{
+"js": "((c,d)=>{for(const t of [window])t.dispatchEvent(new KeyboardEvent(d,{code:c,key:c.replace('Key','').toLowerCase(),bubbles:true,cancelable:true}))})('KeyW','keyup'),1"
+},
+{
+"js": "(()=>{const P=window.__trackPoints,L=P[P.length-1].s,i=P.findIndex(p=>p.s>=15600),p=P[i];window.__goTo({x:p.x,y:p.y,yaw:p.heading,hint:i});return i})()"
+},
+{
+"wait": 14
+},
+{
+"shot": "attariya"
+},
+{
+"js": "JSON.stringify({s:Math.round(window.__track.loc.s),x:Math.round(window.__car.x),y:Math.round(window.__car.y),v:+Math.hypot(window.__car.vx,window.__car.vy).toFixed(1),geo:window.__renderer.info.memory.geometries,tex:window.__renderer.info.memory.textures,tri:window.__renderer.info.render.triangles,heap:Math.round(performance.memory.usedJSHeapSize/1e6),land:window.__land.stats})"
+},
+{
+"js": "(()=>{const P=window.__trackPoints,L=P[P.length-1].s,i=P.findIndex(p=>p.s>=9000),p=P[i];window.__goTo({x:p.x,y:p.y,yaw:p.heading,hint:i});return i})()"
+},
+{
+"wait": 10
+},
+{
+"shot": "km9"
+},
+{
+"js": "JSON.stringify({s:Math.round(window.__track.loc.s),x:Math.round(window.__car.x),y:Math.round(window.__car.y),v:+Math.hypot(window.__car.vx,window.__car.vy).toFixed(1),geo:window.__renderer.info.memory.geometries,tex:window.__renderer.info.memory.textures,tri:window.__renderer.info.render.triangles,heap:Math.round(performance.memory.usedJSHeapSize/1e6),land:window.__land.stats})"
+},
+{
+"js": "(()=>{const P=window.__trackPoints,L=P[P.length-1].s,i=P.findIndex(p=>p.s>=60),p=P[i];window.__goTo({x:p.x,y:p.y,yaw:p.heading,hint:i});return i})()"
+},
+{
+"wait": 14
+},
+{
+"js": "JSON.stringify({s:Math.round(window.__track.loc.s),x:Math.round(window.__car.x),y:Math.round(window.__car.y),v:+Math.hypot(window.__car.vx,window.__car.vy).toFixed(1),geo:window.__renderer.info.memory.geometries,tex:window.__renderer.info.memory.textures,tri:window.__renderer.info.render.triangles,heap:Math.round(performance.memory.usedJSHeapSize/1e6),land:window.__land.stats})"
+},
+{
+"js": "(()=>{const P=window.__trackPoints,L=P[P.length-1].s,i=P.findIndex(p=>p.s>=15600),p=P[i];window.__goTo({x:p.x,y:p.y,yaw:p.heading,hint:i});return i})()"
+},
+{
+"wait": 14
+},
+{
+"js": "JSON.stringify({s:Math.round(window.__track.loc.s),x:Math.round(window.__car.x),y:Math.round(window.__car.y),v:+Math.hypot(window.__car.vx,window.__car.vy).toFixed(1),geo:window.__renderer.info.memory.geometries,tex:window.__renderer.info.memory.textures,tri:window.__renderer.info.render.triangles,heap:Math.round(performance.memory.usedJSHeapSize/1e6),land:window.__land.stats})"
+},
+{
+"js": "(()=>{const P=window.__trackPoints,L=P[P.length-1].s,i=P.findIndex(p=>p.s>=60),p=P[i];window.__goTo({x:p.x,y:p.y,yaw:p.heading,hint:i});return i})()"
+},
+{
+"wait": 14
+},
+{
+"js": "JSON.stringify({s:Math.round(window.__track.loc.s),x:Math.round(window.__car.x),y:Math.round(window.__car.y),v:+Math.hypot(window.__car.vx,window.__car.vy).toFixed(1),geo:window.__renderer.info.memory.geometries,tex:window.__renderer.info.memory.textures,tri:window.__renderer.info.render.triangles,heap:Math.round(performance.memory.usedJSHeapSize/1e6),land:window.__land.stats})"
 }
 ]
 }
