@@ -9,7 +9,7 @@ def shots(act, C):
     return [
         dict(L, t0=0, cam=C.old(0, 6.0, f=3.2), cast=[ka(feel=dict(frown=[(0, .4)]))] + far('oldwoman', 'mother', 'boy', 'man', 'uncle', 'girl'), at=2),
         dict(L, t0=6.0, cam=C.old(6.0, 9.8, f=2.2), cast=[dict(key='uncle', do=dict(gripR='pinch'))] + far('man', 'mother', 'boy', 'kaji')),
-        dict(L, t0=9.8, cam=C.old(9.8, 16.4, f=2.2), cast=[old(lines=line(2), look=[(9.8, 'kaji')], feel=dict(sad=[(9.8, .3)])), ka(look=[(9.8, None), (12.0, 'oldwoman', .5), (13.6, None)], feel=dict(sad=[(9.8, .4)], frown=[(9.8, .3)]))]),
+        dict(L, t0=9.8, cam=C.old(9.8, 16.4, f=2.2), cast=[old(lines=line(2), look=[(9.8, 'kaji')], feel=dict(sad=[(9.8, .3)])), ka(handR=[(9.8, [.05, -.235, .885, -.05, -.05, -.017, -.05, .20, -.97, .30, -.93, -.15]), (14.6, None, .9)], look=[(9.8, None), (12.0, 'oldwoman', .5), (13.6, None)], feel=dict(sad=[(9.8, .4)], frown=[(9.8, .3)]))]),
         dict(L, t0=16.4, cam=C.old(16.4, 21.4, f=2.4), cast=[ka(feel=dict(sad=[(16.4, .5)])), old()]),
         dict(L, t0=21.4, cam=C.old(21.4, 26.4, f=2.4), cast=[]),
         dict(L, t0=26.4, cam=C.old(26.4, 32.4, f=2.2), cast=[dict(key='nirmala', do=dict(lines=line(3), look=[(26.4, None), (28.6, 'kaji', .5)], holds=True, feel=dict(sad=[(26.4, .3)], smile=[(26.4, 0), (29.4, .2, .5), (31.6, 0, .5)]))), ka(look=[(26.4, 'nirmala')])], baby=dict(nirmala=None)),

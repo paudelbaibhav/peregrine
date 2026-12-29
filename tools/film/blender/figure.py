@@ -115,6 +115,9 @@ class Figure:
                 if o_['spec'][0] == 'band': continue
                 P, F = o_['P'], o_['F'][~o_['sewn'][o_['F']].any(1)]; R = np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]); u, c = np.unique(np.sort(R, 1), axis=0, return_counts=True); de = cKDTree(P[np.unique(u[c == 1])]).query(P)[0]; P2 = np.where(o_['sewn'][:, None], 9., P); d, q = cKDTree(P2).query(it['P']); N_ = normals(P, F); g_ = P2[q] - it['P']; h_ = (g_ * N_[q]).sum(1); dc_, qc_ = cKDTree(np.where(o_['sewn'][:, None], 9., o_['C'])).query(it['C']); hidc = hidc | ((dc_ < .022) & (d < .022) & (de[qc_] > (.080 if o_["spec"][1].get("open_") else .024)) & (de[q] > (.080 if o_["spec"][1].get("open_") else .024)) & ~it['sewn']) if o_['spec'][0] == 'top' and it['spec'][0] == 'top' else hidc; hid |= (d < .02) & (de[q] > (.080 if o_["spec"][1].get("open_") else .045)) & (np.linalg.norm(g_ - N_[q] * h_[:, None], axis=1) < .008)
             hid &= ~it['sl']; hid |= it['sl'] if any(q_['spec'][0] == 'top' and q_['spec'][1].get('sleeve', 1.) >= it['spec'][1].get('sleeve', 1.) for q_ in W_[i_ + 1:]) and it['spec'][0] == 'top' and it['spec'][1].get('sleeve', 1.) < .7 else hidc; hid |= hidc      # (a sleeve comes out from under it)
+            if hid.any():      # (a few points left over in the middle of what is covered are no window in the jacket)
+                from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+                E_ = it['E'][~hid[it['E']].any(1)]; nn_ = len(hid); lab = connected_components(coo_matrix((np.ones(len(E_)), (E_[:, 0], E_[:, 1])), shape=(nn_, nn_)), directed=False)[1]; hid = hid | (np.bincount(lab, minlength=nn_)[lab] < 70) & ~it['sewn']
             s.piece(it, hide=hid)
         s.rigid = []; s.things()
     def piece(s, it, thick=None, hide=None):
