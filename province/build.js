@@ -23,7 +23,10 @@ export function landTile(L, { x, y, size }, BASE) {
 // ---------------------------------------------------------------- the ground's paint: n x n points, `step` m apart, from (x, y). Two pictures of four numbers:
 //   A  how far from a street's edge (+-8 m) | what the street is made of (0 earth, 1/3 gravel, 2/3 concrete, 1 blacktop) | how far from a house (0 to 6 m) | how far from the big road's kerb (0 to 12 m)
 //   B  trodden and built on | wood | crops | sand and wet banks          (the rest: grass)
-let ATQ = null;
+let ATQ = null, ZEB = null;
+// where the photos show stripes to walk over that belong to no opening in the middle strip: on one side of the road each
+const ZEBRAS = [[108.1, -6648.6], [575.7, -6672.8], [-1056.2, 5185.3], [-1466.4, 2925.9], [137.3, -2483.4]];
+const zebras = (P) => ZEB ||= ZEBRAS.map(([x, y]) => { let b = [1e9]; P.roads.forEach((R) => { for (let r = R.from; r <= R.to; r++) for (const side of [-1, 1]) { const d = side * R.g[r], e = Math.hypot(R.x[r] + R.ty[r] * d - x, R.y[r] - R.tx[r] * d - y); if (e < b[0]) b = [e, R, r, side]; } }); return b.slice(1); });
 const HARD = [0, 255, 85, 0, 170];
 export function paint(L, homes, { x, y, n, step, high = null }) {
   const A = new Uint8Array(n * n * 4), B = new Uint8Array(n * n * 4), ln = L.newLines(), kb = L.newKerb(), pv = L.newPave(), size = n * step, house = new Float32Array(n * n).fill(6), C = L.P.cover, near = step < 6;
@@ -94,7 +97,8 @@ export function streetBlock(L, { i, j }, BASE, level = {}) {
       if (!cut0 && cyc) { const c = side * (g + hw - cyc), dc = side * (g1 + hw1 - cyc1) - c; mark(R, side, m, m + 1, c - 0.05, c + 0.05, STONE.white, dc); let near = 1e9; for (const o of R.open) near = Math.min(near, Math.abs(o - s)); if (near < 34) mark(R, side, m, m + 1, side * (g + hw - cyc + 0.12), side * (g + hw - 0.16), STONE.cycle, dc); }
       const run = 2 * hw - cyc - 0.45, lanes = Math.max(1, Math.round(run / 3.1)); if (Math.floor(s / R.ds) % 3 === 0 && !cut0) for (let k = 1; k < lanes; k++) { const d = side * (g - hw + 0.45 + run * k / lanes); mark(R, side, m, m + 1, d - 0.055, d + 0.055, STONE.white); } }
     if (whole && !cutNear(R, m, 0) && Math.floor(m) % 5 === 0) mark(R, 0, m, m + 1.5, -0.06, 0.06, STONE.white); }
-    // where people cross: at the ways through the middle strip
+    // where people cross: at the ways through the middle strip, and at a few places of their own
+    for (const [Z, t, side] of zebras(P)) if (Z === R && inside(R.x[t], R.y[t])) { const g = R.g[t], hw = R.w[t] / 2; for (let d = g - hw + 0.5; d < g + hw - 0.7; d += 1.0) mark(R, side, t, t + 1.5, side * d, side * (d + 0.5), STONE.white); }
     for (const o of R.open) { const m = Math.round((o + 11.5) / R.ds), t = Math.min(R.n - 2, Math.max(1, m)); if (!inside(R.x[t], R.y[t])) continue; for (const side of [-1, 1]) { const g = R.g[t], hw = R.w[t] / 2; for (let d = g - hw + 0.5; d < g + hw - 0.7; d += 1.0) mark(R, side, m, m + 1.5, side * d, side * (d + 0.5), STONE.white); } } }
   return { ox, oy, stone: stone.out(), soil: soil.out(), marks: marks.out(), things };
 }
