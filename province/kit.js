@@ -3,6 +3,8 @@
 // (nayamesh.js CITY_FACE: windows with rooms behind them, shutters, glass), so no picture is added. No graphics here: the workers run it.
 import { KIND } from './data.js';
 import { hash } from './build.js';
+// painted walls stand in the sun and the rain for years: beside the road the photos show them a good deal darker than new paint, white ones less so than grey and coloured ones
+const dusty = (c) => { const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], t = Math.min(1, Math.max(0, (l - 0.8) / 0.5)); return 0.52 + 0.24 * t * t * (3 - 2 * t); };
 export const FACE = { none: 0, windows: 1, ribbon: 2, glass: 3, panels: 4, shops: 5, frame: 6, flats: 7, kerb: 8, tin: 9, rail: 10, mesh: 11, side: 12 };
 export const L = { plaster: 0, rough: 1, wood: 2, planks: 3, stone: 4, dark: 5, thatch: 7, reed: 8, mud: 9, concrete: 12, brick: 13, tiles: 14, tilesB: 15 };
 const rng = (seed) => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -14,12 +16,12 @@ const SHEET = [[0.20, 0.38, 0.70], [0.62, 0.64, 0.66], [0.50, 0.17, 0.13], [0.20
 const STEEL = [0.60, 0.63, 0.66], CEM = [0.92, 0.90, 0.86], BRICK = [[1.55, 1.38, 1.26], [1.75, 1.46, 1.24], [1.35, 1.18, 1.10]], WHITE = [1.42, 1.40, 1.34];
 
 export class Out {      // the faces of one block, four corners each; places count from the block's own corner
-  constructor(ox, oy, BASE) { this.ox = ox; this.oy = oy; this.B = BASE; this.size = 4096; this.n = 0; this.q = 0; this.grow(4096); this.idx = []; }
+  constructor(ox, oy, BASE) { this.ox = ox; this.oy = oy; this.B = BASE; this.size = 4096; this.n = 0; this.q = 0; this.dust = 1; this.grow(4096); this.idx = []; }
   grow(n) { const g = (T, k, a) => { const o = new T(n * k); if (a) o.set(a); return o; }; this.pos = g(Float32Array, 3, this.pos); this.nrm = g(Int8Array, 4, this.nrm); this.skin = g(Uint8Array, 4, this.skin); this.tint = g(Uint8Array, 4, this.tint); this.fac = g(Float32Array, 2, this.fac); this.dim = g(Float32Array, 2, this.dim); this.size = n; }
   // a house's own axes: x along its front (to the right as seen from the street), y up from its floor, z out to the street; its front stands at z = 0
   stand(x, y, z, a) { this.hx = x - this.ox; this.hy = y - this.oy; this.hz = z - this.B; this.fx = Math.cos(a); this.fy = Math.sin(a); }
   quad(a, b, c, d, n, layer, tint, face = 0, uv = null, dim = null) {
-    if (this.n + 4 > this.size) this.grow(this.size * 2); const { fx, fy } = this, k = this.n, N0 = (n[2] * fx - n[0] * fy) * 127, N1 = n[1] * 127, N2 = -(n[2] * fy + n[0] * fx) * 127, t0 = Math.min(255, tint[0] * 127), t1 = Math.min(255, tint[1] * 127), t2 = Math.min(255, tint[2] * 127); let v = k;
+    if (this.n + 4 > this.size) this.grow(this.size * 2); const { fx, fy } = this, k = this.n, N0 = (n[2] * fx - n[0] * fy) * 127, N1 = n[1] * 127, N2 = -(n[2] * fy + n[0] * fx) * 127, T127 = 127 * (this.dust < 1 ? dusty(tint) : 1), t0 = Math.min(255, tint[0] * T127), t1 = Math.min(255, tint[1] * T127), t2 = Math.min(255, tint[2] * T127); let v = k;
     for (const p of [a, b, c, d]) { this.pos[3 * v] = this.hx + p[2] * fx - p[0] * fy; this.pos[3 * v + 1] = this.hz + p[1]; this.pos[3 * v + 2] = -(this.hy + p[2] * fy + p[0] * fx); this.nrm[4 * v] = N0; this.nrm[4 * v + 1] = N1; this.nrm[4 * v + 2] = N2; this.skin[4 * v] = layer; this.skin[4 * v + 1] = face; this.skin[4 * v + 2] = dim ? dim[2] : 0; this.tint[4 * v] = t0; this.tint[4 * v + 1] = t1; this.tint[4 * v + 2] = t2; this.tint[4 * v + 3] = 255; this.dim[2 * v] = dim ? dim[0] : 3; this.dim[2 * v + 1] = dim ? dim[1] : 3; v++; }
     if (uv) this.fac.set(uv, 2 * k); this.idx.push(k, k + 1, k + 2, k, k + 2, k + 3); this.n += 4;
   }
@@ -152,7 +154,7 @@ function yard(o, h, r, W, D, paint, trim) { const z = h.room - 0.45, w = W / 2 +
 
 // ---- all the houses of a square of 256 m. -> { ox, oy, near, far, signs, blocks: what stands there, for the light and the car: [x, y, front angle, width, depth, foot, top] each }
 export function homesBlock(L_, homes, { i, j, near: whole = null }, BASE) {
-  const S = homes.size, ox = homes.x0 + i * S, oy = homes.y0 + j * S, near = new Out(ox, oy, BASE), far = new Out(ox, oy, BASE), signs = [], list = homes.square(i, j), blocks = new Float32Array(list.length * 8), q = L_.newAt(); let lo = 1e9, hi = -1e9;
+  const S = homes.size, ox = homes.x0 + i * S, oy = homes.y0 + j * S, near = new Out(ox, oy, BASE), far = new Out(ox, oy, BASE), signs = [], list = homes.square(i, j), blocks = new Float32Array(list.length * 8), q = L_.newAt(); let lo = 1e9, hi = -1e9; near.dust = far.dust = 0.74;      // (walls under dust, as dark beside the road as in the photos)
   list.forEach((h0, k) => { const fx = Math.cos(h0.a), fy = Math.sin(h0.a), x = h0.x + fx * h0.d / 2, y = h0.y + fy * h0.d / 2, zf = L_.at(x + fx * 0.4, y + fy * 0.4, q).h; let zmin = zf; for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) zmin = Math.min(zmin, L_.at(h0.x + fx * h0.d / 2 * a - fy * h0.w / 2 * b, h0.y + fy * h0.d / 2 * a + fx * h0.w / 2 * b, q).h);
     const up = h0.kind === KIND.shop || h0.kind === KIND.office ? 0.10 : 0.28 + 0.3 * hash(h0.id, 5), h = { ...h0, seed: h0.id + 1, down: zf + up - zmin + 0.4, town: h0.front && (h0.kind === KIND.shop || h0.kind === KIND.office) && homes.around(h0.x, h0.y, 1).reduce((n, q) => n + (q.front && Math.hypot(q.x - h0.x, q.y - h0.y) < 48 ? 1 : 0), 0) > 11, free: Math.max(0.4, h0.front ? Math.min(h0.room, 3) : Math.min(h0.room, 4)) }, base = zf + up; for (const [o, f] of whole === null ? [[near, false], [far, true]] : whole ? [[near, false]] : [[far, true]]) { o.stand(x, y, base, h.a); h.r = rng(h.seed * 31 + 7); (h.more & 8 ? net : DRAW[h.kind] || DRAW[KIND.hut])(o, h, f, f ? [] : signs); }
     const tall = h.kind === KIND.hut ? 3.4 : h.kind === KIND.shed ? 2.3 : h.kind === KIND.hall ? 6 : h.kind === KIND.pump ? 5.5 : 0.6 + h.floors * 3.05; blocks.set([x, y, h.a, h.w, h.d, zmin, base + tall, h.kind], 8 * k); lo = Math.min(lo, zmin - BASE - 1); hi = Math.max(hi, base + tall - BASE + 4); });

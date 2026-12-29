@@ -1,7 +1,7 @@
 """The front rows as the photos show them: street.txt, written down by eye from the driver's seat, one line per house, laid over the houses of the survey.
 S side v w kind+floors paint trim flags: S the metre along the lap where its middle is, v how far its front stands from the lap line, w how wide it is.
 kinds: s shop below, h home, o1 blue glass between bands, o2 rows of windows, o3 glass in a painted frame, w hall under tin, f posts and slabs, p petrol station
-flags: b balconies, v canopies of tiles, t a tin shade on the roof, r rods for the next floor, k bare sides, K sides in the second color, a a big board on the roof, M the painted wall of the chowk, x closed, n hung with building net
+flags: b balconies, v canopies of tiles, t a tin shade on the roof, r rods for the next floor, k bare sides, K sides in the second color, a a big board on the roof, M the painted wall of the chowk, x closed, n hung with building net, ! as wide as written, whatever the survey has there
 g its gable to the road; x a b side: no house stands there; marks: G gate, L pylon, K phone tower, B big board, V wall, E clipped hedge, D dead tree, U transformer between two poles, S road sign, Z the new bridge's deck, O silos, A welcome, N place name; T S side v size: a tall tree, P a palm, C a conifer, F a b side v0 v1 size thin: a thick row of trees (thin: this share of it)"""
 import json, os, math
 import numpy as np
@@ -60,6 +60,7 @@ def lay(homes, paint, look, more, trim, free, locked, clear):
             best = None
             for i in row:
                 if i in used or gone[i]: continue
+                if '!' in e['f']: break
                 off = abs(S[i] - e['s'])
                 if off > (homes[i, 3] + e['w']) / 2 * .8 + 2 or abs(abs(V[i]) - e['v1']) > 9: continue
                 c = off + abs(abs(V[i]) - e['v1']) * .7 + abs(homes[i, 3] - e['w']) * .3

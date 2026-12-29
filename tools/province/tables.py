@@ -24,6 +24,14 @@ if __name__ == '__main__':
     tr = kept('traced'); _, B = read('bld'); B = shapely.make_valid(B); out = {}; tree = shapely.STRtree(B)
     for name, R in tr.items():
         p = R['p']; t, r = frame(smooth_line(p, 8)); gap = fill(R['gap'], 90.) if R['dual'] else np.zeros(len(p))
+        if R['dual']:      # where the map runs both halves into one line and nothing says that the road does: straight on, as wide as before and after (street/road.json)
+            import facts
+            for a_, b_ in facts.J['straight']:
+                ii = [int(np.hypot(*(p - np.array(facts.street.at(m, 0)[:2])).T).argmin()) for m in (a_, b_)]; i, j = sorted(ii)
+                if np.hypot(*(p[i] - np.array(facts.street.at(b_ if ii[0] > ii[1] else a_, 0)[:2]))) > 20 or j - i < 5: continue
+                f = np.linspace(0, 1, j - i + 1)[:, None]; L_ = (j - i) * DS; h0, h1 = 2 * f ** 3 - 3 * f ** 2 + 1, f ** 3 - 2 * f ** 2 + f; k0, k1 = -2 * f ** 3 + 3 * f ** 2, f ** 3 - f ** 2; t0, t1 = [(p[m + 8] - p[m - 8]) / np.hypot(*(p[m + 8] - p[m - 8])) for m in (i - 10, j + 10)]
+                was = p[i:j + 1].copy(); p = p.copy(); p[i:j + 1] = h0 * p[i] + h1 * L_ * t0 + k0 * p[j] + k1 * L_ * t1; gap[i:j + 1] = np.linspace(gap[i], gap[j], j - i + 1); print('straight on', name, a_, b_, 'moved up to', np.hypot(*(p[i:j + 1] - was).T).max().round(1), 'm')
+            t, r = frame(smooth_line(p, 8))
         c = smooth_line(p + r * gap[:, None] / 2, 14 if name != 'north' else 6); c = even(c); n = len(c); gap = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(gap)), smooth1(median_filter(gap, 9), 10, mode='nearest')); t, r = frame(c)
         def rooms(start):      # free ground from the middle out to the first house on each side
             o = np.full((2, n), 60.)

@@ -43,6 +43,7 @@ export function paint(L, homes, { x, y, n, step, high = null }) {
     // the cover comes in squares of 8 m: read four times round a spot that wanders, so no square shows
     const ox = 9 * (noise(px / 17, py / 17) - 0.5) + 4 * (noise(px / 5 + 9, py / 5) - 0.5), oy = 9 * (noise(px / 17 + 40, py / 17 + 7) - 0.5) + 4 * (noise(px / 5, py / 5 + 30) - 0.5); w[0] = w[1] = w[2] = w[3] = 0; for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) add(cov(px + ox + a, py + oy + b), 0.25);
     const wet = Math.min(q.stream, L.shore(px, py)), hs = house[k]; if (hs < 5) w[0] = Math.max(w[0], 1 - hs / 5); if (wet < 4) { const b = 1 - sm(-1, 4, wet); w[3] = Math.max(w[3], b); w[0] *= 1 - b; w[2] *= 1 - b; w[1] *= 1 - b; }
+    if (p.off < 17 && !bed && p.road >= 0) { const T = L.P.roads[p.road], r = Math.max(0, Math.min(T.n - 1, Math.round(p.s))), f = p.d > 0 ? T.side[r] : T.other[r]; if (f & 32) { const k = f & 28 ? sm(13, 17, p.off) : sm(5, 8, p.off); w[2] *= k; w[0] = Math.max(w[0], f & 20 ? 0.45 * (1 - k) : 0); } }      // (no crop grows up to the road: gravel and short grass, as the photos show)
     if (bed) { w[0] = 0.10 + 0.55 * sm(0.62, 0.86, noise(px / 7 + 60, py / 7)); w[1] = w[2] = 0; }      // (the strip between the two sides is watered: grass, bare only here and there)
     for (let c = 0; c < 4; c++) B[4 * k + c] = Math.min(255, w[c] * 255);
   }
