@@ -9,7 +9,7 @@ from ground import sample
 GRASS, CROP, WOOD, BUILT, WATER, SAND, WET, SCRUB, YARD = range(9)
 SHED, HUT, SHOP, HOME, OFFICE, HALL, FRAME, SCHOOL = range(8); HERE = os.path.dirname(os.path.abspath(__file__))
 def wall(c):      # the light a wall sent back in a photo, against its sky -> the paint of kit.js, where 1.42 is white
-    t = np.asarray(c) / .40; m = t.mean(); t = m + (t - m) * 1.15; return np.clip(1.42 * np.clip(t, .05, 1.02), .12, 1.44)
+    t = np.asarray(c) / .40; m = t.mean(); t = m + (t - m) * 1.4; return np.clip(1.42 * np.clip(t, .05, 1.02), .12, 1.44)
 def q(a, unit): return np.round(np.asarray(a) / unit).astype('i4')
 def delta(a): a = np.asarray(a); return np.diff(a, prepend=a[:1] * 0, axis=0)
 if __name__ == '__main__':
@@ -81,7 +81,7 @@ if __name__ == '__main__':
             d, k = T.query((e['x'], e['y']))
             if d > 2.5: print('by hand: no house at', e); continue
         for key, col in (('floors', 5), ('kind', 6), ('w', 3), ('d', 4)): homes[k, col] = e.get(key, homes[k, col])
-        paint[k] = e.get('paint', paint[k]); look[k] = e.get('look', look[k])
+        paint[k] = e.get('paint', paint[k]); paint[k] = np.clip(paint[k].mean() + (paint[k] - paint[k].mean()) * 1.2, .06, 1.46) if paint[k].any() else paint[k]; look[k] = e.get('look', look[k])
     from scipy.cluster.vq import kmeans2; m = paint.any(1); K = min(120, max(1, len(np.unique(paint[m].round(2), axis=0)))) if m.any() else 0; pno = np.zeros(len(homes), int)
     if K: cent, lab = kmeans2(paint[m], K, minit='++', seed=1); pno[m] = lab + 1
     sq = 256.; i, j = np.floor((homes[:, 0] - X0) / sq).astype(int), np.floor((homes[:, 1] - Y0) / sq).astype(int); nx, ny = int((X1 - X0) / sq), int((Y1 - Y0) / sq); key = j * nx + i; o = np.lexsort((homes[:, 0], key)); h = homes[o]; key = key[o]; at = np.searchsorted(key, np.arange(nx * ny + 1)); i, j = key % nx, key // nx

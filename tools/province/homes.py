@@ -47,8 +47,8 @@ if __name__ == '__main__':
         elif inS[e] and ar > 60: kind, fl = SCHOOL, max(1, min(3, est + (r < .5)))
         elif ar < 22: kind, fl = SHED, 1
         elif front and dens[e] > 16 and W > 3:
-            fl = max(est, 1 + int(rng.random() < .55 + .4 * city) + int(rng.random() < .55 * city) + int(ar > 70 and rng.random() < .5 * city)); kind = SHOP
-            if fl >= 4 and W > 8 and rng.random() < .55 or ar > 170 and rng.random() < .5: kind, fl = OFFICE, max(fl, 4 + int(rng.random() < .4))
+            fl = max(min(est, 4), 1 + int(rng.random() < .52 + .36 * city) + int(rng.random() < .10 + .40 * city) + int(ar > 70 and rng.random() < .24 * city)); kind = SHOP
+            if fl >= 4 and W > 7 and rng.random() < .40 or ar > 220 and rng.random() < .10 + .15 * city: kind, fl = OFFICE, max(fl, 3 + int(rng.random() < .5))
             if W < 4.2 or D < 4: fl = min(fl, 2)
         elif dens[e] > 34 or city > .5: fl = max(est, 1 + int(rng.random() < .35 + .4 * city) + int(ar > 60 and rng.random() < .35 * city)); kind = HOME
         else: kind = HOME if est >= 2 or (ar > 55 and rng.random() < .4) else HUT; fl = est if kind == HOME else 1

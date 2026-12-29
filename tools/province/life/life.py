@@ -6,9 +6,9 @@ import numpy as np, bpy, bmesh
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import things
+import things, standing, moving
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')); OUT = next((a for a in sys.argv[1:] if a.endswith('.bin')), os.path.join(ROOT, 'province', 'life.bin'))
-WANT = {'erick': (9000, 2200, 420), 'motorbike': (9000, 1900, 360), 'scooter': (6000, 1500, 300), 'bicycle': (4200, 1000, 260), 'tractor': (8000, 2000, 420), 'pickup': (7000, 1900, 420)}
+WANT = {'erick': (9000, 2200, 420), 'motorbike': (9000, 1900, 360), 'scooter': (6000, 1500, 300), 'bicycle': (4200, 1000, 260), 'tractor': (8000, 2000, 420), 'pickup': (7000, 1900, 420), 'bus': (6500, 1900, 420), 'microbus': (6500, 1800, 400), 'truck': (6500, 1900, 420), 'hatch': (7000, 1900, 380), 'jeep': (7000, 1900, 380), 'moto_1': (7000, 1500, 260), 'moto_2': (7000, 1500, 260), 'scoot_1': (5000, 1300, 240), 'cycle_1': (3800, 900, 200), 'erick_1': (8000, 2000, 360), 'erick_2': (8000, 2000, 360)}
 rng = np.random.default_rng(3); D = rng.normal(size=(72, 3)); D /= np.linalg.norm(D, axis=1)[:, None]
 
 def mesh(m, fine):
@@ -51,14 +51,30 @@ def corners(me, paints, tree, h, angle=38):
         sh.append(1 - .92 * hit / max(tot, 1e-6))
     return V, I, sh
 
+REC = [('p', '<i2', 4), ('n', 'i1', 4), ('c', 'u1', 4), ('m', 'u1', 4)]
 things_ = {}; VB, IB = [], []; nv = 0; ni = 0; look = sys.argv[sys.argv.index('--look') + 1] if '--look' in sys.argv else None; only = os.environ.get('ONLY', '').split(',') if os.environ.get('ONLY') else None
-for make in things.ALL:
+KEEP = os.environ.get('KEEP')      # KEEP=old.bin ONLY=a,b: the rest is taken over from that file as it is
+old = None
+if KEEP: o_ = zlib.decompress(open(KEEP, 'rb').read()); n_, nv_, ni_ = struct.unpack('<III', o_[4:16]); old = (json.loads(o_[16:16 + n_]), o_[16 + n_:16 + n_ + nv_ * 20], o_[16 + n_ + nv_ * 20:])
+if old: things_ = {k: q for k, q in old[0].items() if k not in only}; VB, IB, nv, ni = [old[1]], [old[2]], len(old[1]) // 20, len(old[2]) // 2
+for make in things.ALL + standing.ALL + moving.ALL:
+    if only and (make.__defaults__[0] if make.__defaults__ else make.__name__) not in (*only, '<lambda>'): continue
     m = make()
     if only and m.name not in only: continue
+    if hasattr(m, 'ready'):
+        lod = []; lo, hi = m.ready[0][0].min(0), m.ready[0][0].max(0)
+        for V, T, N, C, G in m.ready:
+            rec = np.zeros(len(V), dtype=REC); rec['p'][:, :3] = np.round(V * 1000); rec['n'][:, :3] = np.round(N * 127); rec['c'][:, :3] = np.clip(np.round(C * 255), 0, 255); rec['m'][:, 0] = 235; rec['m'][:, 1] = 205; rec['m'][:, 3] = G; lod.append([nv, len(V), ni, 3 * len(T)]); VB.append(rec.tobytes()); IB.append(T.astype('<u2').tobytes()); nv += len(V); ni += 3 * len(T)
+        things_[m.name] = {'lod': lod, 'box': [round(float(x), 3) for x in (*lo, *hi)], 'lean': 0}; print(m.name, [(len(r[0]), len(r[1])) for r in m.ready], [round(float(x), 2) for x in hi - lo], flush=True); continue
+    on = []
+    if hasattr(m, 'parts'): nm = m.name; m, on = m.parts(); m.name = nm
     me, paints = mesh(m, True); me2, p2 = mesh(m, False); v = np.concatenate(m.V); lo, hi = v.min(0), v.max(0); b = bmesh.new(); b.from_mesh(me); tree = BVHTree.FromBMesh(b); b.free(); tris = sum(len(p.vertices) - 2 for p in me.polygons); tris2 = sum(len(p.vertices) - 2 for p in me2.polygons); want = WANT.get(m.name, (min(6000, tris), max(200, min(1100, tris2 // 5)), max(60, min(220, tris2 // 24)))); lod = []; counts = []
     for k, w in enumerate(want):
-        src, ps, t = (me, paints, tris) if k == 0 else (me2, p2, tris2); s = simple(src, min(1, w / t)); V, I, sh = corners(s, ps, tree, hi[2] - lo[2], 38 if k == 0 else 50); rec = np.zeros(len(V), dtype=[('p', '<i2', 4), ('n', 'i1', 4), ('c', 'u1', 4), ('m', 'u1', 4)])
+        src, ps, t = (me, paints, tris) if k == 0 else (me2, p2, tris2); s = simple(src, min(1, w / t)); V, I, sh = corners(s, ps, tree, hi[2] - lo[2], 38 if k == 0 else 50); rec = np.zeros(len(V), dtype=REC)
         rec['p'][:, :3] = np.round(np.array([a[0] for a in V]) * 1000); rec['n'][:, :3] = np.round(np.array([a[1] for a in V]) * 127); q = [ps[a[2]] for a in V]; rec['c'] = np.clip(np.round(np.array([[*x.rgb, x.tint] for x in q]) * 255), 0, 255); rec['m'] = np.clip(np.round(np.array([[s_, x.rough, x.metal, 1 if x.rough == 1 else 0] for x, s_ in zip(q, sh)]) * 255), 0, 255)
-        lod.append([nv, len(V), ni, len(I)]); VB.append(rec.tobytes()); IB.append(np.array(I, '<u2').tobytes()); nv += len(V); ni += len(I); counts.append((len(V), len(I) // 3))
+        I = np.array(I, int)
+        for who, at, turn in on:      # the people on it
+            V2, T2, N2, C2, G2 = who.ready[k]; c_, s_ = math.cos(turn), math.sin(turn); Q = np.array([[c_, s_, 0], [-s_, c_, 0], [0, 0, 1]]); r2 = np.zeros(len(V2), dtype=REC); r2['p'][:, :3] = np.round((V2 @ Q + at) * 1000); r2['n'][:, :3] = np.round(N2 @ Q * 127); r2['c'][:, :3] = np.clip(np.round(C2 * 255), 0, 255); r2['m'][:, 0] = 235; r2['m'][:, 1] = 205; I = np.concatenate([I, (T2 + len(rec)).ravel()]); rec = np.concatenate([rec, r2]); hi = np.maximum(hi, (V2 @ Q + at).max(0))
+        lod.append([nv, len(rec), ni, len(I)]); VB.append(rec.tobytes()); IB.append(I.astype('<u2').tobytes()); nv += len(rec); ni += len(I); counts.append((len(rec), len(I) // 3))
     things_[m.name] = {'lod': lod, 'box': [round(float(x), 3) for x in (*lo, *hi)], 'lean': getattr(m, 'lean', 0)}; print(m.name, tris, counts, [round(float(x), 2) for x in hi - lo], flush=True)
 head = json.dumps(things_, separators=(',', ':')).encode(); head += b' ' * (-len(head) % 4); raw = b'PVL1' + struct.pack('<III', len(head), nv, ni) + head + b''.join(VB) + b''.join(IB); open(OUT, 'wb').write(zlib.compress(raw, 9)); print(OUT, len(raw), os.path.getsize(OUT))

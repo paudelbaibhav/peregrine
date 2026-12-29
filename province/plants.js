@@ -31,9 +31,10 @@ export function createPlants(L, homes, COUNT = { broad: 2, bush: 2, sal: 1 }) {
     for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
       const x = x0 + (a + 0.1 + 0.8 * R()) * CELL / n, y = y0 + (b + 0.1 + 0.8 * R()) * CELL / n, roll = R(), pick = R(), sc = R(), c = cover(x + 6 * (noise(x / 9, y / 9) - 0.5), y + 6 * (noise(x / 9 + 30, y / 9) - 0.5)); if (c === COVER.water) continue;
       const lot = noise(x / 70 + 11, y / 70 + 5); let p = 0; if (c === COVER.wood) p = deep ? 0.62 + 0.25 * lot : 0.34; else if (c === COVER.scrub) p = 0.16; else if (c === COVER.built || c === COVER.yard) p = 0.055 + 0.20 * sm(0.45, 0.8, lot); else if (c === COVER.grass) p = 0.03 + 0.10 * sm(0.55, 0.85, lot); else if (c === COVER.crop) p = 0.0035 + 0.02 * sm(0.72, 0.85, lot); else p = 0.006;
-      if (roll >= p) continue; const big = c === COVER.wood ? (deep && pick < 0.66 ? 'sal' : pick < 0.86 ? 'broad' : 'bush') : c === COVER.scrub ? (pick < 0.7 ? 'bush' : 'broad') : c === COVER.built || c === COVER.yard ? (pick < 0.74 ? 'broad' : 'bush') : pick < 0.6 ? 'broad' : 'bush';
+      const off = c === COVER.wood || town ? L.pave(x, y, pv).off : 99, by = off < 26; if (by) p *= 0.45;      // (beside a big road the trees stand apart, low and open)
+      if (roll >= p) continue; const big = by && c === COVER.wood ? (pick < 0.62 ? 'broad' : 'bush') : c === COVER.wood ? (deep && pick < 0.66 ? 'sal' : pick < 0.86 ? 'broad' : 'bush') : c === COVER.scrub ? (pick < 0.7 ? 'bush' : 'broad') : c === COVER.built || c === COVER.yard ? (pick < 0.74 ? 'broad' : 'bush') : pick < 0.6 ? 'broad' : 'bush';
       if (big === 'bush') { if (free(x, y, 0.7, 6.5) && wall(x, y) > 0.8) add('bush', x, y, 0.8 + 1.1 * sc); continue; }
-      const crown = c === COVER.wood ? 1.8 : 2.4; if (!free(x, y, crown, 7) || wall(x, y) < crown) continue; const size = big === 'sal' ? 0.72 + 0.55 * sc : c === COVER.wood ? 0.7 + 0.5 * sc : 0.36 + 0.52 * sc * sc; add(big, x, y, size);
+      const crown = c === COVER.wood ? 1.8 : 2.4; if (!free(x, y, crown, 7) || wall(x, y) < crown) continue; const size = big === 'sal' ? 0.72 + 0.55 * sc : by || town ? 0.30 + 0.38 * sc * sc : c === COVER.wood ? 0.7 + 0.5 * sc : 0.36 + 0.52 * sc * sc; add(big, x, y, size);
     }
     // the thicket at a forest's edge
     if (cover(mx, my) === COVER.wood) for (let k = 0; k < 26; k++) { const x = x0 + R() * CELL, y = y0 + R() * CELL; if (noise(x / 14, y / 14 + 70) > 0.42 && cover(x, y) === COVER.wood && free(x, y, 0.8, 4)) add('bush', x, y, 0.7 + 1.0 * R()); }
