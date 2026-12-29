@@ -154,3 +154,8 @@
 18:27:27 run weather-003 lite
 18:27:51 run weather-003 mediumgrade5
 18:28:07 finished weather-003
+18:29:24 run 031-look near
+18:29:46 run 031-look high
+18:30:12 run 031-look grey
+18:30:25 run 031-look low
+18:30:37 finished 031-look
