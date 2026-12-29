@@ -67,3 +67,6 @@
 16:20:40 run speed-018 low
 16:23:42 run speed-018 high
 16:26:45 finished speed-018
+16:33:20 run 019-check high
+16:35:30 run 019-check north
+16:36:05 finished 019-check
