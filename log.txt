@@ -49,3 +49,8 @@
 15:33:33 run 014-smear off
 15:33:41 run 014-smear play
 15:34:05 finished 014-smear
+15:35:19 run 015-all day
+15:36:02 run 015-all low
+15:36:13 run 015-all lite
+15:36:21 run 015-all play
+15:36:47 finished 015-all
