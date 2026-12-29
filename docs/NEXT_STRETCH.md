@@ -46,15 +46,25 @@ Measured on this stretch: 12.3 x 27.6 km, 340 km2, 94,000 houses.
 So the road's length is free, the empty land beside it is not. Attariya to Mahendranagar as one box beside this one would be about 50 x 35 km, five times the area: some 130 MB a copy, half a gigabyte with the workers. Too much for the weak laptops. Two ways:
 
 1. **First, simple:** the stretch is a world of its own, its box as narrow as it can be (3 km each side of the road), its own line in `worlds/index.js`. Nothing in `province/` has to change for that. Outside 3 km write one flat value into cover and shore: it packs to nothing.
-2. **Then, to drive on without a stop:** `province/data.js` learns to hold several boxes ("sheets") of about 15 to 20 km of road each, opened when the car is within 3 km and let go when it is far behind. `createLand` asks one box for every spot today; it has to choose the box by x, y. The road at a seam must have the same height, width and direction in both: let both boxes overlap by 200 m and cut there. This is engine work on the first branch: ask for it, don't build it twice.
+2. **Then, to drive on without a stop:** the province as several boxes ("sheets"). Not begun; see "Several stretches at once" below.
 
 Also:
 - Places far from the middle: 32 bits hold 4 mm at 50 km, fine for the wheels, not for leaves. Hand the graphics card positions counted from the camera or from the piece's corner (`post.js` `here`).
 - One metre of UTM is 0.4 mm short here. No matter.
 - A real country has few vehicles on 40 km: `flow.js` counts by metre of road near the car, not by the length.
 
+## Several stretches at once: how I would build it
+Today `province/index.js` opens one `land.bin`, `homes.bin`, `far.bin`, makes one `P` (`data.js`), one `L` (`createLand(P)`), one `H` (`readHomes`), and hands the same files to each worker. Everything that asks for a spot goes through `L.at`, `L.pave`, `L.drive`, `homes.around`.
+
+1. **Files:** a stretch is a folder `worlds/<province>/<stretch>/` with its own `land.bin` and `homes.bin`, 15 to 20 km of road, a band of 3 km each side; `world.js` lists them with their boxes. `far.bin` and the map stay one for the province. The same `OX, OY` for all, so x and y mean the same place everywhere.
+2. **The seam:** both boxes hold 200 m of the same road, cut from the same row of the table (height, width, direction equal to the centimetre), on open ground, never in a town or on a bridge. Build the tables of the whole road first, then cut them.
+3. **A chooser:** `openProvince` keeps a list of open sheets and gives out one `L` and one `H` that look up the sheet by x, y (a road's rows get an offset, so that `road` and `s` stay one number each) and pass the question on. Outside every open sheet: flat field at the height of the nearest edge. Nothing else in `province/` needs to know.
+4. **Opening and closing:** open the next sheet when the car is within 3 km of its box (0.3 s of unpacking, in a worker, handed over as transferred arrays), close one when the car is 5 km out and no piece of it is on the scene. The workers get the same message. At most three open: about 75 MB a copy.
+5. **What is counted along the whole road** (`track.js`, `signplan.js`, `wires`, `flow.js`) has to be made per sheet, with numbers that start from the sheet's own first metre, or the look of a place changes when the neighbour opens.
+6. **Tests:** drive both ways over every seam (no step over 1 cm, no gap in kerb or lines, no house twice), memory after 40 km as after 5 km, the same picture of a place whichever way one came.
+
 ## What I would do differently
-1. **Fit the camera of the photos first, against things whose place the survey knows.** I read each house off one photo and guessed how far from the road it stands. Many stand too near the road and look too large because of that. A house needs two photos, 15 to 40 m apart: where the two lines of sight cross, there it stands. Height only after that.
+1. **Measure the road's width and the houses' distance first, from rows of photos** (`street/across.py`; it needs pycolmap). I guessed the lens and read everything off single photos: the highway came out 10.5 m a side instead of 13 to 14, and all that stands beside it too near and so a third too large. The map's own lines are no help: its two carriageways are drawn 14 m apart, the real ones lie 17. A lens cannot be found from driving straight on; fit it on upright things.
 2. **Lay the survey's outlines over the photos before writing down a single house.** Then most lines in `street.txt` only need floors, color and kind; the place is the survey's.
 3. **Write the road's facts first** (openings of the strip, edges with or without a kerb, lines, lamps, poles, what grows in the strip). They are seen all the time and were right after one round. The houses took ten.
 4. **Look at the game from the photos' own places from the first hour** (`tools/province/pc/`), under a grey sky as in the photos: colors compare only so.
