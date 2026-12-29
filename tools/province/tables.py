@@ -12,7 +12,7 @@ def fill(v, most):
         if not bad[i]: i += 1; continue
         j = i
         while j < n and bad[j]: j += 1
-        if (j - i) * DS <= most and i > 0 and j < n: v[i:j] = np.linspace(v[i - 1], v[j], j - i + 2)[1:-1]
+        if ((j - i) * DS <= most or i > 0 and j < n and min(v[i - 1], v[j]) > 6 and (j - i) * DS <= 200) and i > 0 and j < n: v[i:j] = np.linspace(v[i - 1], v[j], j - i + 2)[1:-1]      # (wide apart on both sides of the gap: the map only lost the line, the photos show the road straight)
         elif (j - i) * DS <= most: v[i:j] = v[i - 1] if i else v[j]
         else: v[i:j] = 0
         i = j
