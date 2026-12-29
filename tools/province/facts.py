@@ -3,7 +3,7 @@ from common import *
 import json, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'street')); import street
 J = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'street', 'road.json')))
-STRIP = dict(default=0, town=1, grass=2, row=3, low=4, garden=5, none=6)      # what grows in the middle
+STRIP = dict(default=0, town=1, grass=2, row=3, low=4, garden=5, none=6, thin=7, shrub=8)      # what grows in the middle
 EDGE_ = dict(posts=1, trees=2, dirt=4, grass=8, gravel=16)                    # what the side of the road is: bits; 32: somebody looked at it
 
 def rows(tb, s, v=0.):
