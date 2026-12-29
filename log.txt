@@ -127,3 +127,6 @@
 17:53:53 run 028-check grey
 17:54:26 run 028-check low
 17:54:38 finished 028-check
+17:54:49 run speed-028 medium-first-world
+17:57:56 run speed-028 low-first-world
+18:01:03 finished speed-028

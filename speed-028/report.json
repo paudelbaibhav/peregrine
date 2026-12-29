@@ -1,0 +1,108 @@
+{
+ "job": "speed-028",
+ "commit": "b7f0d34",
+ "runs": [
+  {
+   "name": "medium-first-world",
+   "views": [
+    [
+     "l0",
+     179.27
+    ],
+    [
+     "l1",
+     0.13
+    ]
+   ],
+   "open": 7.0,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 2451,
+    "textures": 176,
+    "heap": 1987,
+    "land": null
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 2449,
+    "textures": 176,
+    "heap": 1237,
+    "land": null
+   },
+   "words": [
+    "log driver: textures ready in 0.2 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the new city: 1491 buildings in 49 blocks, 731k triangles near, 69k far",
+    "log props: {\"props\":995,\"reachable\":981,\"poles\":34,\"wires\":1625,\"signs\":546,\"washing\":87}",
+    "log polish lighting: world map 2432 x 2176, ready in 143 ms",
+    "log TOLD lap {\"s\":4446,\"x\":0,\"y\":0,\"z\":1300.22,\"v\":0,\"geo\":2449,\"tex\":176,\"heap\":1253,\"land\":null}",
+    "log TOLD lap {\"s\":4446,\"x\":0,\"y\":0,\"z\":1300.22,\"v\":0,\"geo\":2449,\"tex\":176,\"heap\":1232,\"land\":null}",
+    "log TOLD memory {\"textures\":176,\"geometries\":2449,\"shaders\":119,\"scriptMB\":1187}",
+    "log TOLD whole {\"fps\":44,\"low1\":30.7,\"cpu\":{\"avg\":8.85,\"mid\":7,\"p95\":20.6,\"p99\":26.9,\"n\":7827},\"gpu\":{\"avg\":14.42,\"mid\":13.82,\"p95\":21.27,\"p99\":26.2,\"n\":7827},\"draws\":692,\"tris\":4825436}",
+    "log TOLD passes {\"clouds\":{\"avg\":0.28,\"mid\":0.13,\"p95\":1.01,\"p99\":1.23,\"n\":7827},\"depth for AO\":{\"avg\":0.5,\"mid\":0.33,\"p95\":1.26,\"p99\":1.52,\"n\":7827},\"AO\":{\"avg\":0.23,\"mid\":0.21,\"p95\":0.46,\"p99\":0.69,\"n\":7827},\"main picture\":{\"avg\":9.89,\"mid\":9.31,\"p95\":17.08,\"p99\":21.74,\"n\":7827},\"shadows\":{\"avg\":0.87,\"mid\":0.85,\"p95\":1.72,\"p99\":2.17,\"n\":7827},\"effects and smoothing\":{\"avg\":2.41,\"mid\":2.43,\"p95\":2.77,\"p99\":2.96,\"n\":7827},\"car mask\":{\"avg\":0.09,\"mid\":0.09,\"p95\":0.11,\"p99\":0.12,\"n\":7827},\"car reflection\":{\"avg\":0.78,\"mid\":0.65,\"p95\":2.06,\"p99\":2.58,\"n\":1467}}",
+    "log TOLD place city {\"fps\":55,\"low1\":31.9,\"cpu\":{\"avg\":9.76,\"mid\":9.5,\"p95\":14.9,\"p99\":16.8,\"n\":903},\"gpu\":{\"avg\":12.45,\"mid\":12.37,\"p95\":15.76,\"p99\":17.25,\"n\":903},\"draws\":649,\"tris\":4163892}",
+    "log TOLD place gate and market {\"fps\":63.2,\"low1\":28.1,\"cpu\":{\"avg\":15.04,\"mid\":14,\"p95\":22.1,\"p99\":30.1,\"n\":660},\"gpu\":{\"avg\":15.42,\"mid\":14.33,\"p95\":21.04,\"p99\":23.53,\"n\":660},\"draws\":739,\"tris\":5645908}",
+    "log TOLD place jungle {\"fps\":40.8,\"low1\":20.2,\"cpu\":{\"avg\":23.79,\"mid\":23.9,\"p95\":30,\"p99\":45.9,\"n\":387},\"gpu\":{\"avg\":24.3,\"mid\":24.47,\"p95\":27.73,\"p99\":29.45,\"n\":387},\"draws\":734,\"tris\":8666771}",
+    "log TOLD place river crossing {\"fps\":41.5,\"low1\":35.6,\"cpu\":{\"avg\":8.21,\"mid\":6.8,\"p95\":19.4,\"p99\":22.3,\"n\":565},\"gpu\":{\"avg\":16.27,\"mid\":16,\"p95\":19.92,\"p99\":21.85,\"n\":565},\"draws\":617,\"tris\":4548429}",
+    "log TOLD place climb {\"fps\":41.5,\"low1\":35.9,\"cpu\":{\"avg\":6.71,\"mid\":6.5,\"p95\":8.9,\"p99\":10.8,\"n\":1737},\"gpu\":{\"avg\":13.32,\"mid\":13.02,\"p95\":16.91,\"p99\":18.84,\"n\":1737},\"draws\":688,\"tris\":4918099}",
+    "log TOLD place summit {\"fps\":41.3,\"low1\":35.4,\"cpu\":{\"avg\":7.68,\"mid\":7.1,\"p95\":12.5,\"p99\":15.2,\"n\":925},\"gpu\":{\"avg\":16.13,\"mid\":15.77,\"p95\":19.34,\"p99\":20.63,\"n\":925},\"draws\":901,\"tris\":5656367}",
+    "log TOLD place descent {\"fps\":41.4,\"low1\":35.4,\"cpu\":{\"avg\":6.86,\"mid\":6.7,\"p95\":9,\"p99\":11.2,\"n\":1166},\"gpu\":{\"avg\":15.67,\"mid\":15.65,\"p95\":18.56,\"p99\":19.53,\"n\":1166},\"draws\":789,\"tris\":5145742}",
+    "log TOLD place old city {\"fps\":41.7,\"low1\":33.6,\"cpu\":{\"avg\":6.69,\"mid\":6.3,\"p95\":9.5,\"p99\":12,\"n\":1484},\"gpu\":{\"avg\":11.14,\"mid\":10.99,\"p95\":13.46,\"p99\":14.6,\"n\":1484},\"draws\":614,\"tris\":3681220}",
+    "log TOLD worst [{\"at\":956,\"place\":\"jungle\",\"ms\":61.9,\"processorMs\":53.5},{\"at\":1024,\"place\":\"jungle\",\"ms\":47,\"processorMs\":41.9},{\"at\":1079,\"place\":\"jungle\",\"ms\":44.7,\"processorMs\":47.6},{\"at\":1074,\"place\":\"jungle\",\"ms\":44.5,\"processorMs\":45.9},{\"at\":986,\"place\":\"jungle\",\"ms\":44.2,\"processorMs\":44.3},{\"at\":1048,\"place\":\"jungle\",\"ms\":44.2,\"processorMs\":43.4},{\"at\":810,\"place\":\"gate and market\",\"ms\":38.8,\"processorMs\":33.7},{\"at\":798,\"place\":\"gate and market\",\"ms\":38.6,\"processorMs\":40},{\"at\":895,\"place\":\"jungle\",\"ms\":38.3,\"processorMs\":40.6},{\"at\":832,\"place\":\"gate and market\",\"ms\":38.1,\"processorMs\":39},{\"at\":925,\"place\":\"jungle\",\"ms\":38,\"processorMs\":48.8},{\"at\":803,\"place\":\"gate and market\",\"ms\":35.2,\"processorMs\":39.6}]",
+    "log TOLD freeze {\"at\":1,\"place\":\"city\",\"kmh\":130,\"view\":\"benchmark lap\",\"ms\":223.09999999999945,\"cpu\":233.70000000298023,\"t\":4,\"shaders\":0,\"pictures\":0,\"shapes\":0,\"resized\":false,\"sent\":5.11514,\"freed\":-10.85120677947998,\"parts\":\"\",\"cause\":\"5 MB sent to the graphics card, the game's own code\"}",
+    "log TOLD freezes 1"
+   ]
+  },
+  {
+   "name": "low-first-world",
+   "views": [
+    [
+     "l0",
+     180.1
+    ],
+    [
+     "l1",
+     0.11
+    ]
+   ],
+   "open": 6.4,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 2296,
+    "textures": 169,
+    "heap": 1371,
+    "land": null
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 2332,
+    "textures": 170,
+    "heap": 665,
+    "land": null
+   },
+   "words": [
+    "log driver: textures ready in 0.2 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the new city: 1491 buildings in 49 blocks, 731k triangles near, 69k far",
+    "log props: {\"props\":995,\"reachable\":981,\"poles\":34,\"wires\":1625,\"signs\":546,\"washing\":87}",
+    "log polish lighting: world map 2432 x 2176, ready in 109 ms",
+    "log TOLD lap {\"s\":4445,\"x\":0,\"y\":0,\"z\":1300.22,\"v\":0,\"geo\":2332,\"tex\":169,\"heap\":670,\"land\":null}",
+    "log TOLD lap {\"s\":4446,\"x\":0,\"y\":0,\"z\":1300.22,\"v\":0,\"geo\":2332,\"tex\":170,\"heap\":659,\"land\":null}",
+    "log TOLD memory {\"textures\":170,\"geometries\":2332,\"shaders\":111,\"scriptMB\":627}",
+    "log TOLD whole {\"fps\":43.7,\"low1\":37,\"cpu\":{\"avg\":5.25,\"mid\":5.1,\"p95\":7.2,\"p99\":8.5,\"n\":7767},\"gpu\":{\"avg\":10.63,\"mid\":10.28,\"p95\":14.93,\"p99\":18.29,\"n\":7767},\"draws\":474,\"tris\":2519165}",
+    "log TOLD passes {\"clouds\":{\"avg\":0.25,\"mid\":0.11,\"p95\":0.82,\"p99\":1.03,\"n\":7767},\"main picture\":{\"avg\":6.91,\"mid\":6.47,\"p95\":11.41,\"p99\":14.52,\"n\":7767},\"shadows\":{\"avg\":0.79,\"mid\":0.84,\"p95\":1.6,\"p99\":1.7,\"n\":7767},\"effects and smoothing\":{\"avg\":2.49,\"mid\":2.46,\"p95\":3.51,\"p99\":3.69,\"n\":7767},\"car mask\":{\"avg\":0.1,\"mid\":0.1,\"p95\":0.13,\"p99\":0.14,\"n\":7767},\"car reflection\":{\"avg\":0.43,\"mid\":0.4,\"p95\":1.02,\"p99\":1.23,\"n\":1412}}",
+    "log TOLD place city {\"fps\":43.3,\"low1\":35.9,\"cpu\":{\"avg\":5.37,\"mid\":5.1,\"p95\":7.3,\"p99\":8.8,\"n\":710},\"gpu\":{\"avg\":10.3,\"mid\":10.24,\"p95\":11.96,\"p99\":12.8,\"n\":710},\"draws\":459,\"tris\":2368604}",
+    "log TOLD place gate and market {\"fps\":42.4,\"low1\":36.1,\"cpu\":{\"avg\":5.85,\"mid\":5.7,\"p95\":7.9,\"p99\":9.2,\"n\":444},\"gpu\":{\"avg\":11.62,\"mid\":11.06,\"p95\":15.3,\"p99\":16.42,\"n\":444},\"draws\":493,\"tris\":3008848}",
+    "log TOLD place jungle {\"fps\":41.3,\"low1\":36.4,\"cpu\":{\"avg\":6.51,\"mid\":6.3,\"p95\":8.4,\"p99\":9.4,\"n\":391},\"gpu\":{\"avg\":16.8,\"mid\":16.74,\"p95\":19.77,\"p99\":20.77,\"n\":391},\"draws\":506,\"tris\":3602098}",
+    "log TOLD place river crossing {\"fps\":43.3,\"low1\":36.7,\"cpu\":{\"avg\":5.42,\"mid\":5.3,\"p95\":7.4,\"p99\":8.6,\"n\":588},\"gpu\":{\"avg\":10.77,\"mid\":10.56,\"p95\":13.46,\"p99\":15.68,\"n\":588},\"draws\":400,\"tris\":2282789}",
+    "log TOLD place climb {\"fps\":43.9,\"low1\":38.2,\"cpu\":{\"avg\":5.1,\"mid\":5,\"p95\":6.7,\"p99\":7.9,\"n\":1835},\"gpu\":{\"avg\":10.11,\"mid\":10.07,\"p95\":11.79,\"p99\":12.82,\"n\":1835},\"draws\":469,\"tris\":2505621}",
+    "log TOLD place summit {\"fps\":43.1,\"low1\":36.3,\"cpu\":{\"avg\":5.61,\"mid\":5.4,\"p95\":7.5,\"p99\":9,\"n\":966},\"gpu\":{\"avg\":10.96,\"mid\":10.85,\"p95\":13.03,\"p99\":14.06,\"n\":966},\"draws\":572,\"tris\":2709312}",
+    "log TOLD place descent {\"fps\":43.7,\"low1\":37.5,\"cpu\":{\"avg\":5.29,\"mid\":5.1,\"p95\":7.2,\"p99\":8.1,\"n\":1230},\"gpu\":{\"avg\":10.42,\"mid\":10.35,\"p95\":12.08,\"p99\":13.29,\"n\":1230},\"draws\":584,\"tris\":2611657}",
+    "log TOLD place old city {\"fps\":45,\"low1\":39.4,\"cpu\":{\"avg\":4.59,\"mid\":4.4,\"p95\":6.1,\"p99\":6.9,\"n\":1603},\"gpu\":{\"avg\":9.49,\"mid\":9.43,\"p95\":11.15,\"p99\":11.74,\"n\":1603},\"draws\":407,\"tris\":2154129}",
+    "log TOLD worst [{\"at\":2979,\"place\":\"summit\",\"ms\":29.9,\"processorMs\":6.6},{\"at\":371,\"place\":\"city\",\"ms\":29.6,\"processorMs\":4.7},{\"at\":1488,\"place\":\"climb\",\"ms\":29.6,\"processorMs\":12.3},{\"at\":1168,\"place\":\"river crossing\",\"ms\":29.2,\"processorMs\":10.9},{\"at\":244,\"place\":\"city\",\"ms\":29.1,\"processorMs\":10.7},{\"at\":1807,\"place\":\"climb\",\"ms\":28.9,\"processorMs\":11},{\"at\":669,\"place\":\"gate and market\",\"ms\":28.7,\"processorMs\":10.5},{\"at\":3305,\"place\":\"descent\",\"ms\":28.6,\"processorMs\":11.4},{\"at\":3052,\"place\":\"summit\",\"ms\":28.3,\"processorMs\":10.1},{\"at\":669,\"place\":\"gate and market\",\"ms\":28.2,\"processorMs\":10.4},{\"at\":2978,\"place\":\"summit\",\"ms\":28.1,\"processorMs\":10.1},{\"at\":1392,\"place\":\"river crossing\",\"ms\":28,\"processorMs\":10.2}]",
+    "log TOLD freeze {\"at\":0,\"place\":\"city\",\"kmh\":130,\"view\":\"benchmark lap\",\"ms\":120,\"cpu\":131.20000000298023,\"t\":4,\"shaders\":0,\"pictures\":-1,\"shapes\":0,\"resized\":false,\"sent\":2.300492,\"freed\":-30.32291889190674,\"parts\":\"\",\"cause\":\"the game's own code\"}",
+    "log TOLD freezes 1"
+   ]
+  }
+ ]
+}
