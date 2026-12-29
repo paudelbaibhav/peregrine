@@ -505,7 +505,7 @@ const car = createCar(SPEC);
 // what is drawn: the car between its last two physics steps (drawpose.js), so it never jumps a whole step on screen
 const pose = makePose(), poseA = makePose(), poseB = makePose();
 const VIEW = SHOT ? makeViews(track, heightAt)[SHOT] : null;
-if (SHOT && !VIEW) console.error('No such view:', SHOT); if (VIEW) window.__view = { cam: VIEW, all: makeViews(track, heightAt), again: () => { shotFrames = 0; window.__shotReady = false; } };      // (tools: another view without loading again)
+if (SHOT && !VIEW) console.error('No such view:', SHOT); if (VIEW) window.__view = { cam: VIEW, all: makeViews(track, heightAt), again: () => { shotFrames = 0; window.__shotReady = false; if (post) post.cut(); } };      // (tools: another view without loading again)
 // ?look=x,y (metres east, north): for checking small things up close, put the snapshot camera 6 m from that spot at eye height, looking at it
 if (VIEW && params.get('look')) { const [lx, ly] = params.get('look').split(',').map(Number), gz = heightAt(lx, ly) - BASE;
   VIEW.cam = { pos: [lx + 4.5, heightAt(lx + 4.5, ly - 3.5) - BASE + 1.6, -(ly - 3.5)], target: [lx, gz + 0.4, -ly], fov: 60 }; }

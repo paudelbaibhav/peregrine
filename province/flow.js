@@ -16,7 +16,7 @@ const WHITE = [0.86, 0.86, 0.84], PAINT = { car: [WHITE, WHITE, WHITE, [0.60, 0.
   moto: [[0.03, 0.03, 0.035], [0.03, 0.03, 0.035], [0.48, 0.03, 0.03], [0.04, 0.10, 0.36], [0.30, 0.31, 0.32]], scoot: [[0.45, 0.04, 0.05], [0.72, 0.72, 0.70], [0.10, 0.10, 0.11], [0.35, 0.50, 0.52]], erick: [[0.05, 0.20, 0.50], [0.04, 0.17, 0.42], [0.02, 0.33, 0.24], [0.58, 0.05, 0.05], [0.07, 0.36, 0.55]], cycle: [[0.10, 0.10, 0.11], [0.30, 0.04, 0.04], [0.05, 0.14, 0.30]] };
 const paintOf = (k) => PAINT[k] || PAINT[k.split('_')[0]] || PAINT.car;
 // how many at once on each picture quality: [that drive, on foot]; near: m, how far round you they are kept
-export const MANY = { lite: [12, 10], low: [20, 20], medium: [34, 40], high: [44, 60], ultra: [54, 76] }, NEAR = { drive: 220, foot: 150 };
+export const MANY = { lite: [12, 10], low: [20, 20], medium: [34, 40], high: [44, 60], ultra: [54, 76] }, NEAR = { drive: 195, foot: 150 };
 // the crowded places: [x, y, how far round, how much more]
 export const CROWDS = [[90, -6675, 170, 1], [-1041, 5321, 190, 1], [1750, -6620, 240, 0.7], [440, -4330, 110, 0.4], [-110, -1650, 110, 0.35]];
 
