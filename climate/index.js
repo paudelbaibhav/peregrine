@@ -48,7 +48,7 @@ export function createClimate({ renderer, scene, light, clouds, BASE, level = 'm
     const A = F.A, lux = light.lux; GREY.value = clamp(1 - 1.15 * A.veil * soft(0, 6, A.el)) * (1 - 0.4 * S.night); S.night = 1 - soft(120, 1500, lux);
     const day = Math.floor(hoursOf(S.t) / 24); if (day !== seasonDay || jump) { seasonDay = day; S.season = seasonOf(S.t); setSeason(S.season); }
     wetUniforms.pgWet.value.set(S.wet, S.pools, S.w.rain, time);
-    lamps.step(0.02 < S.night ? soft(0.05, 0.9, S.night) : 0, eye.x, -eye.z); setLights(lightsAt(S.t.hour, S.night));
+    const lit = lightsAt(S.t.hour, S.night); lamps.step(0.02 < S.night ? soft(0.05, 0.9, S.night) : 0, eye.x, -eye.z, lit[2]); setLights(lit);
     if (rain) { const L = A.light * A.boost * light.LOOK.sunLux * 0.15, n = 0.05 + 0.10 * lamps.on * S.night, a = S.t.day * 1.7; rain.step(dt, { camera, much: S.w.rain, wind: [S.w.wind * Math.cos(a) * 0.55, S.w.wind * Math.sin(a) * 0.55], light: [L * 0.96 + n * S.night, L + n * 0.95 * S.night, L * 1.05 + n * 0.9 * S.night], inside, height: renderer.domElement.height }); }
   }
   // ---- lightning: a flash of a few strokes; the thunder follows at the pace of sound
