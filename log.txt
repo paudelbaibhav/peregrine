@@ -83,3 +83,5 @@
 16:59:20 run speed-022 low
 17:02:22 run speed-022 low-first-world
 17:02:31 finished speed-022
+17:06:58 run 023-near near
+17:07:47 finished 023-near
