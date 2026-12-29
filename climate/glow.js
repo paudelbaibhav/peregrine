@@ -52,7 +52,7 @@ void main() { vQ = position.xz * 2.0; vec4 w = instanceMatrix * vec4( position, 
 uniform float gWet; varying vec2 vQ; varying vec3 vC;
 void main() { float x = ( vQ.x + 1.0 ) * 0.5, y = vQ.y / ( 0.30 + 0.70 * x ), a = exp( - 5.0 * ( y - 0.32 ) * ( y - 0.32 ) ) + exp( - 5.0 * ( y + 0.32 ) * ( y + 0.32 ) ), f = smoothstep( 0.0, 0.14, x ) * pow( max( 0.0, 1.0 - x ), 1.7 ) * ( 1.0 - smoothstep( 0.75, 1.0, abs( y ) ) ); vec3 c = vC * a * f * ( 1.0 - 0.6 * gWet ); ${OUT} }` }), POOLS);
   const lampOf = new THREE.InstancedBufferAttribute(new Float32Array(POOLS * 3), 3); lampOf.setUsage(THREE.DynamicDrawUsage); pg.setAttribute('iLamp', lampOf); pool.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pool.name = 'fx-glow-pools'; pool.frustumCulled = false; pool.renderOrder = 930; pool.count = 0; pool.visible = false; scene.add(pool);
-  // the shade under a vehicle, where the sky can't look in: under a grey sky, in fog and in the shade nothing else holds it to the road (the player's own car has its own: carlook.js)
+  // the shade under the player's car, where the sky can't look in: under a grey sky, in fog and in the shade its own patch (carlook.js) is too little to hold it to the road. (What else stands there: under.js)
   const sg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), under = new THREE.InstancedMesh(sg, new THREE.ShaderMaterial({ ...base, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, uniforms: U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: `
 attribute vec4 iBox; varying vec2 vQ; varying vec4 vB;
 ${HAZE_GLSL()}

@@ -14,7 +14,7 @@ const END = '      // a band of another colour round each window';
 export const LIT = (map) => { if (!CLIMATE) return map; if (!map.includes(END)) throw new Error('windows: the paint of the walls has changed (nayamesh.js)');
   return map.replace(END, `      if ( cyNight.x > 0.01 && A > 0.003 ) {
         float late = cyH( cell * 2.3 + sd * 71.0 + 11.0 ), cool = step( 0.42, cyH( cell * 3.1 + sd * 13.0 ) ); vec3 lamp = mix( vec3( 1.0, 0.70, 0.40 ), vec3( 0.92, 1.0, 1.06 ), cool );
-        float on = shop > 0.5 ? step( 0.30, r ) * step( late, cyNight.z ) * 2.3 : step( late, cyNight.y ) * ( curt > 0.5 && curt < 1.5 ? 1.5 : 3.0 );
+        float on = shop > 0.5 ? step( 0.30, r ) * step( late, cyNight.z ) * 6.0 : step( late, cyNight.y ) * ( curt > 0.5 && curt < 1.5 ? 1.5 : 3.0 );
         if ( on > 0.0 ) { vec3 inside = mix( col * 0.42 / max( 0.42, max( col.r, max( col.g, col.b ) ) ), vec3( 0.12, 0.115, 0.10 ), 0.6 * far_ ); cyGlow += inside * lamp * on * cyNight.x * A * G * ( 1.0 - cyMetal * 0.6 ); }
         else if ( shop > 0.5 ) { cyGlow *= 1.0 - cyNight.x; col = mix( col, col * 0.4, cyNight.x * step( 0.30, r ) ); }
         cyGlow *= mix( 1.0, 0.9, cyNight.x );
@@ -24,4 +24,4 @@ export const LIT_COMMON = CLIMATE ? '\nuniform vec4 cyNight;' : '';
 
 // the shops' boards: some have a tube over or behind them
 export function litBoards(m) { if (!CLIMATE) return m; m.onBeforeCompile = (sh) => { THREE.Material.prototype.onBeforeCompile.call(m, sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 cyNight;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  if ( cyNight.x > 0.01 ) { vec2 pgB = floor( vMapUv * vec2( 4.0, 16.0 ) ); float pgH = fract( sin( dot( pgB, vec2( 12.99, 78.23 ) ) ) * 437.58 ); if ( pgH < cyNight.w ) totalEmissiveRadiance += diffuseColor.rgb * cyNight.x * ( pgH * 7.0 - floor( pgH * 7.0 ) < 0.5 ? 1.5 : 0.7 ); }`); }; m.customProgramCacheKey = () => 'pv-boards-lit'; return m; }
+  if ( cyNight.x > 0.01 ) { vec2 pgB = floor( vMapUv * vec2( 4.0, 16.0 ) ); float pgH = fract( sin( dot( pgB, vec2( 12.99, 78.23 ) ) ) * 437.58 ); if ( pgH < cyNight.w ) totalEmissiveRadiance += diffuseColor.rgb * cyNight.x * ( pgH * 7.0 - floor( pgH * 7.0 ) < 0.5 ? 3.4 : 1.7 ); }`); }; m.customProgramCacheKey = () => 'pv-boards-lit'; return m; }
