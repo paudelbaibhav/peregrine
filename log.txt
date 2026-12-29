@@ -26,3 +26,6 @@
 14:35:08 finished 007-play
 14:36:22 run 008-every-km high
 14:37:09 finished 008-every-km
+14:56:40 run 009-photos high
+14:57:17 run 009-photos low
+14:57:26 finished 009-photos
