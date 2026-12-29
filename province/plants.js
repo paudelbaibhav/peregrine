@@ -29,7 +29,7 @@ export function bedPlants(T, ri, r) {
   return out;
 }
 // the town's trees along the footpath on the side where they were seen: flat crowns like umbrellas on bare stems, in square iron guards, one every 8 m -> metres to the right of the road's middle, or null
-export function footTree(T, ri, r) { if (!T.side || !(T.side[r] & 2) || r % 4 || hash(r + ri * 9176, 21) > 0.86) return null; const h = hash(r + ri * 9176, 22); return { kind: 'sal', d: T.g[r] + T.w[r] / 2 + 3.2, along: (h - 0.5) * 1.6, scale: 0.095 + 0.03 * hash(r, 23), form: { sy: 0.90 + 0.2 * h, sxz: 2.2 + 0.6 * hash(r, 24), tint: [0.60 + 0.15 * h, 0.80, 0.58] } }; }
+export function footTree(T, ri, r) { if (!T.side || !(T.side[r] & 2) || r % 4 || hash(r + ri * 9176, 21) > 0.86) return null; const h = hash(r + ri * 9176, 22); return { kind: 'sal', d: T.g[r] + T.w[r] / 2 + 3.2, along: (h - 0.5) * 1.6, scale: (0.095 + 0.03 * hash(r, 23)) * (ri === 0 && T.strip && (T.strip[r] === 8 || T.strip[r] === 1) ? 1.62 : 1), form: { sy: 0.90 + 0.2 * h, sxz: 2.2 + 0.6 * hash(r, 24), tint: [0.60 + 0.15 * h, 0.80, 0.58] } }; }
 // old trees by the road that the photos show one by one: x, y, how big (the yard in the east of the city)
 export const OLD = [[1109.2, -6654.1, 1.02], [1120.3, -6648.8, 0.86], [1129.1, -6656.6, 0.72], [1139.3, -6651.3, 0.8], [1150.1, -6658.6, 0.98], [1159.2, -6653.9, 0.7], [1172.1, -6658.7, 0.66], [1185.2, -6653.5, 0.74], [3321, -7101, 0.62], [3328, -7093, 0.7], [3345, -7088, 0.6]];
 export const GARDENS = [[-1040.4, 5321, 20.6]];      // x, y, how wide to its kerb
