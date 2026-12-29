@@ -45,3 +45,7 @@
 15:31:31 run 013-walls day
 15:31:56 run 013-walls med
 15:32:09 finished 013-walls
+15:33:23 run 014-smear on
+15:33:33 run 014-smear off
+15:33:41 run 014-smear play
+15:34:05 finished 014-smear

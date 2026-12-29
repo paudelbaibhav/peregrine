@@ -1,0 +1,159 @@
+{
+ "job": "014-smear",
+ "commit": "5b236b1",
+ "runs": [
+  {
+   "name": "on",
+   "views": [
+    [
+     "near_b",
+     1.55
+    ],
+    [
+     "near_b66",
+     0.66
+    ],
+    [
+     "again",
+     0.64
+    ]
+   ],
+   "open": 6.4,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 895,
+    "textures": 90,
+    "heap": 1163,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 853,
+    "textures": 91,
+    "heap": 744,
+    "land": {
+     "tiles": 362,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1174 ms"
+   ]
+  },
+  {
+   "name": "off",
+   "views": [
+    [
+     "near_b",
+     1.43
+    ],
+    [
+     "near_b66",
+     0.57
+    ],
+    [
+     "again",
+     0.55
+    ]
+   ],
+   "open": 5.0,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 895,
+    "textures": 88,
+    "heap": 1164,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 853,
+    "textures": 89,
+    "heap": 738,
+    "land": {
+     "tiles": 362,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1218 ms"
+   ]
+  },
+  {
+   "name": "play",
+   "views": [
+    [
+     "a",
+     5.28
+    ],
+    [
+     "b",
+     6.21
+    ],
+    [
+     "c",
+     2.81
+    ],
+    [
+     "d",
+     2.77
+    ]
+   ],
+   "open": 6.6,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1362,
+    "textures": 116,
+    "heap": 661,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1352,
+    "textures": 117,
+    "heap": 836,
+    "land": {
+     "tiles": 362,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1175 ms",
+    "log TOLD start {\"s\":4,\"x\":3293,\"y\":-7117,\"z\":178.41,\"v\":0,\"geo\":1363,\"tex\":117,\"heap\":650,\"land\":{\"tiles\":354,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD at 28470 {\"s\":28470,\"x\":234,\"y\":-6674,\"z\":179.81,\"v\":0,\"geo\":1352,\"tex\":117,\"heap\":822,\"land\":{\"tiles\":362,\"homes\":0,\"streets\":0,\"bytes\":0}}"
+   ]
+  }
+ ]
+}
