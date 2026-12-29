@@ -34,7 +34,9 @@ export function createFlow({ track, prov, level = 'medium' }) {
   // how busy it is there, 0 to 1: the houses round it, and the crowded places
   const BUSY = new Map(); function busy(i) { const k = i >> 6; if (!BUSY.has(k)) { const p = P[Math.min(N - 1, k * 64 + 32)]; let n = 0; for (const h of homes.around(p.x, p.y, 45)) if (h.front) n++; let b = 0.05 + Math.min(0.5, n * 0.034); for (const [x, y, r, more] of CROWDS) b += more * clamp(1.5 - Math.hypot(p.x - x, p.y - y) / r, 0, 1) * 0.6; BUSY.set(k, Math.min(1, b)); } return BUSY.get(k); }
   // rows of e-rickshaws wait at the kerb there (place.js): those who drive keep out of them
-  const kept = (i) => { const p = P[i]; for (const [x, y, r] of CROWDS.slice(0, 3)) if (Math.hypot(p.x - x, p.y - y) < r) return 1.55; return 0; };
+  // ... and out of the rows at the kerb that the photos show (facts.parked)
+  const full = new Float32Array(N); for (const [ri, a, b, side, d] of prov.L.P.facts.parked) { if (d > 0) continue; const R = prov.L.P.roads[ri], c = (a + b) >> 1; for (const [u, v] of strands(R.x[c], R.y[c], (b - a) * R.ds / 2 + 12)) for (let i = u; i < Math.min(N, v + 8); i++) { let e = 1e9; for (let r = Math.max(0, a - 6); r <= Math.min(R.n - 1, b + 6); r += 2) e = Math.min(e, Math.hypot(P[i].x - R.x[r] - R.ty[r] * R.g[r] * side, P[i].y - R.y[r] + R.tx[r] * R.g[r] * side)); if (e < 3.4) full[i] = Math.max(full[i], d < -1.5 ? 2.75 : 1.75); } }
+  const kept = (i) => { if (full[i]) return full[i]; const p = P[i]; for (const [x, y, r] of CROWDS.slice(0, 3)) if (Math.hypot(p.x - x, p.y - y) < r) return 1.55; return 0; };
   // the stretches of the lap within r of a place: [first point, last point] each
   function strands(x, y, r) { const o = []; let a = -1; for (let i = 0; i < N; i += 8) { const near = (P[i].x - x) ** 2 + (P[i].y - y) ** 2 < r * r; if (near && a < 0) a = i; else if (!near && a >= 0) { o.push([a, i - 8]); a = -1; } } if (a >= 0) o.push([a, N - 1]); return o; }
   const you = { x: 0, y: 0, yaw: 0, v: 0, i: 0, lat: 0, off: 0, at: false }; let ids = 0, tick = 0, live = true, quiet = false, race = false, laid = false, strandD = [], strandF = [];

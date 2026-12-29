@@ -16,7 +16,7 @@ def rows(tb, s, v=0.):
 def span(tb, a, b):
     """a stretch of the lap as rows of one road, the lower first"""
     n, i, _ = rows(tb, a); m, j, _ = rows(tb, b)
-    if n != m: j = 0 if n == 'main' else len(tb[n]['c']) - 1
+    assert n == m, (a, b, 'lies on two roads: write it as two')
     return n, min(i, j), max(i, j)
 def lay(tb):
     """-> dict for the game's head and the arrays per row"""
@@ -25,4 +25,4 @@ def lay(tb):
     for a, b, k in J['left']: n, i, j = span(tb, a, b); left[n][i:j + 1] = sum(EDGE_[q] for q in k.split()) | 32
     for a, b, _ in J['edge']: n, i, j = span(tb, a, b); wide[n][i:j + 1] = 1
     spot = lambda s: (lambda n, i, d: [at[n], i])(*rows(tb, s))
-    return dict(stripes=[spot(s) for s in J['stripes']], green=[spot(s) for s in J['green']], masts=[spot(s) for s in J['masts']], walls=[(lambda n, i, j: [at[n], i, j])(*span(tb, a, b)) for a, b in J['walls']], rails=[(lambda n, i, j: [at[n], i, j])(*span(tb, a, b)) for a, b in J['rails']], solar=[spot(s) for q in J['solar'] for s in q], lone=[(lambda n, i, d: [at[n], i, round(d, 1)])(*rows(tb, s, v)) for s, v in J['lone']]), strip, left, wide
+    return dict(stripes=[spot(s) for s in J['stripes']], green=[spot(s) for s in J['green']], masts=[spot(s) for s in J['masts']], walls=[(lambda n, i, j: [at[n], i, j])(*span(tb, a, b)) for a, b in J['walls']], rails=[(lambda n, i, j: [at[n], i, j])(*span(tb, a, b)) for a, b in J['rails']], solar=[spot(s) for q in J['solar'] for s in q], lone=[(lambda n, i, d: [at[n], i, round(d, 1)])(*rows(tb, s, v)) for s, v in J['lone']], drums=[[round(float(q), 2) for q in street.at(s, v)[:2]] for s, v in J['drums']], parked=[(lambda q, g, i, j: [q, i, j, g, *r_[3:]])(*(lambda n, i, j: (at[n], r_[2], i, j))(*span(tb, r_[0], r_[1]))) for r_ in J['parked']]), strip, left, wide
