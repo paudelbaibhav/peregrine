@@ -30,11 +30,12 @@ class Things:
         if 'key' in k: r = s.act.moved(k.split('/')[0] + '/0', t); m[:3, 3] = s.act.moved(k, t)[:3, 3] + P.tips[q[2]] - r[:3, 3] - [0, 0, .015]      # (between the thumb and the finger)
         if q[3]: h, H = P.headed; h0, H0 = T[0]['head']; m = s.act.moved(k, t).copy(); m[:3, 3] = h + H @ H0.T @ (m[:3, 3] - h0); m[:3, :3] = H @ H0.T @ m[:3, :3]      # (the telephone goes with the head)
         return m
-    who = {}
+    who = {}; goes = {}
     def at(s, t):
         s.pl.at(t)
         for o, k in s.mv:
             m = s.act.moved(k, t)
+            if k in s.goes: q, d = s.goes[k]; m = s.act.moved(q, t); m = m if m is None else np.vstack([np.c_[m[:3, :3] / np.linalg.norm(m[:3, :3], axis=0), m[:3, 3] + d], [0, 0, 0, 1]])      # (a car goes where its shadow goes, a step aside: the game shows other shapes of it further off)
             if m is None: o.hide_render = True; continue
             o.hide_render = False
             if m is not True: o.matrix_world = Matrix(s.held(k, m, t).tolist())
@@ -100,7 +101,7 @@ def main():
         T = [t for t in T if ':' not in WHEN or not os.path.exists(name(t))]
         if not T: continue
         t0 = time.time(); MAT.clear(); IM.clear(); sc = begin(W, H, SPP, s_.get('exposure', 0.), s_.get('look', 'AgX - Medium High Contrast')); L = s_.get('light', {}); 
-        if s_.get('place') is not False: pl = Place(PLACES, f"{FILM}_{s_['id']}", haze=s_.get('haze', (.00022, '#b9c7d6', .8)), skip=s_.get('skip'), act=ACT); th = Things(pl, ACT); sky(L.get('az', 160), L.get('el', 28), L.get('sky', .10), sun_power=L.get('sun', 1.), size=L.get('size', .7))
+        if s_.get('place') is not False: pl = Place(PLACES, f"{FILM}_{s_['id']}", haze=s_.get('haze', (.00022, '#b9c7d6', .8)), skip=s_.get('skip'), act=ACT); th = Things(pl, ACT); th.goes = s_.get('goes', {}); sky(L.get('az', 160), L.get('el', 28), L.get('sky', .10), sun_power=L.get('sun', 1.), size=L.get('size', .7))
         else: pl = th = None
         cast = [Player(ACT, q['key'], q.get('who'), q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2))), q.get('do'), far=q.get('far', False), thin=thin(s_, q['key'])) for q in s_.get('cast', []) if q['key'] in os.environ.get('CAST', q['key']).split(',') and ACT.track(q['key'], q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2)))) is not None]; cam = camera(50, 4.); more = s_['make'](dict(sc=sc, act=ACT, cast=cast, place=pl, cam=cam, shot=s_)) if 'make' in s_ else None; print(f"shot {s_['id']}: built in {time.time() - t0:.0f} s", flush=True)
         th and setattr(th, 'who', {q.key: q for q in cast}); kl = lamp(s_, cast, cam, sc) if s_.get('key', 1) else None
