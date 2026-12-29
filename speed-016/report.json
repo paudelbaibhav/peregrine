@@ -1,0 +1,142 @@
+{
+ "job": "speed-016",
+ "commit": "fff4456",
+ "runs": [
+  {
+   "name": "medium",
+   "views": [
+    [
+     "l0",
+     200.56
+    ],
+    [
+     "l1",
+     200.43
+    ],
+    [
+     "l2",
+     200.28
+    ],
+    [
+     "l3",
+     200.6
+    ],
+    [
+     "l4",
+     120.93
+    ],
+    [
+     "l5",
+     0.12
+    ]
+   ],
+   "open": 6.2,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1185,
+    "textures": 116,
+    "heap": 1216,
+    "land": {
+     "tiles": 302,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1212,
+    "textures": 117,
+    "heap": 674,
+    "land": {
+     "tiles": 318,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 968 ms",
+    "log TOLD lap {\"s\":6917,\"x\":349,\"y\":-3238,\"z\":184.04,\"v\":130,\"geo\":1167,\"tex\":117,\"heap\":653,\"land\":{\"tiles\":302,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":14019,\"x\":-1414,\"y\":3562,\"z\":192.81,\"v\":130,\"geo\":1153,\"tex\":117,\"heap\":696,\"land\":{\"tiles\":302,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":20769,\"x\":-813,\"y\":624,\"z\":188.6,\"v\":130,\"geo\":1157,\"tex\":117,\"heap\":729,\"land\":{\"tiles\":303,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":27913,\"x\":338,\"y\":-6325,\"z\":180.53,\"v\":130,\"geo\":1175,\"tex\":117,\"heap\":732,\"land\":{\"tiles\":314,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":31750,\"x\":3297,\"y\":-7117,\"z\":178.42,\"v\":0,\"geo\":1212,\"tex\":117,\"heap\":660,\"land\":{\"tiles\":318,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":31750,\"x\":3297,\"y\":-7117,\"z\":178.42,\"v\":0,\"geo\":1212,\"tex\":117,\"heap\":670,\"land\":{\"tiles\":318,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD memory {\"textures\":117,\"geometries\":1212,\"shaders\":92,\"scriptMB\":776}"
+   ]
+  },
+  {
+   "name": "low",
+   "views": [
+    [
+     "l0",
+     200.21
+    ],
+    [
+     "l1",
+     200.41
+    ],
+    [
+     "l2",
+     200.39
+    ],
+    [
+     "l3",
+     200.39
+    ],
+    [
+     "l4",
+     121.8
+    ],
+    [
+     "l5",
+     0.11
+    ]
+   ],
+   "open": 5.6,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 986,
+    "textures": 110,
+    "heap": 771,
+    "land": {
+     "tiles": 230,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1009,
+    "textures": 111,
+    "heap": 610,
+    "land": {
+     "tiles": 246,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.5 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 911 ms",
+    "log TOLD lap {\"s\":6892,\"x\":356,\"y\":-3262,\"z\":184.04,\"v\":130,\"geo\":1005,\"tex\":111,\"heap\":594,\"land\":{\"tiles\":258,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":13989,\"x\":-1420,\"y\":3534,\"z\":192.73,\"v\":130,\"geo\":985,\"tex\":111,\"heap\":594,\"land\":{\"tiles\":238,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":20743,\"x\":-820,\"y\":649,\"z\":188.56,\"v\":130,\"geo\":979,\"tex\":111,\"heap\":582,\"land\":{\"tiles\":243,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":27879,\"x\":350,\"y\":-6294,\"z\":180.55,\"v\":130,\"geo\":1003,\"tex\":111,\"heap\":676,\"land\":{\"tiles\":262,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":31750,\"x\":3297,\"y\":-7117,\"z\":178.42,\"v\":0,\"geo\":1009,\"tex\":111,\"heap\":601,\"land\":{\"tiles\":246,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD lap {\"s\":31750,\"x\":3297,\"y\":-7117,\"z\":178.42,\"v\":0,\"geo\":1009,\"tex\":111,\"heap\":606,\"land\":{\"tiles\":246,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD memory {\"textures\":111,\"geometries\":1013,\"shaders\":84,\"scriptMB\":569}"
+   ]
+  }
+ ]
+}
