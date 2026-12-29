@@ -17,6 +17,7 @@ import { createField } from './field.js';
 import { farLand } from './far.js';
 import { PAINT_LITE } from '../scenery.js';
 import { breathe } from '../engine/breath.js';
+import { createDrawn } from './life.js';
 
 // how far each thing is seen, m: whole houses, plain houses, the streets' stone, what stands along them; a square of land is cut in four when it is nearer than `cut` times its own size
 export const REACH = { lite: { near: 90, far: 620, street: 700, along: 170, cut: 0.9 }, low: { near: 150, far: 900, street: 900, along: 240, cut: 1.1 }, medium: { near: 240, far: 1400, street: 1200, along: 340, cut: 1.3 }, high: { near: 340, far: 1900, street: 1500, along: 460, cut: 1.5 }, ultra: { near: 460, far: 2600, street: 1800, along: 620, cut: 1.8 } };
@@ -45,7 +46,7 @@ const CITY = (o) => [['aSkin', o.skin, 4], ['aTint4', o.tint, 4, true], ['aFac',
 // puts it on the scene. -> { step(x, y): every frame, first(x, y): all that is near, before the first picture }
 export async function buildProvince(prov, { scene, renderer, track, light = null }) {
   const { P, L, homes, BASE, ask, drop, pump } = prov, R = REACH[prov.level] || REACH.medium, group = new THREE.Group(); group.name = 'province'; group.matrixAutoUpdate = false; scene.add(group);
-  const [pictures, city, boards] = await Promise.all([loadPictures(renderer), loadCityPaint(renderer), loadBoards(renderer)]); const maps = createMaps(renderer), ground = groundPaint(pictures, maps), stone = streetPaint(pictures), marks = markPaint(pictures), wire = wirePaint(), water = waterPaint();
+  const [pictures, city, boards, drawn] = await Promise.all([loadPictures(renderer), loadCityPaint(renderer), loadBoards(renderer), createDrawn({ scene: group, level: prov.level, BASE })]); const maps = createMaps(renderer), ground = groundPaint(pictures, maps), stone = streetPaint(pictures), marks = markPaint(pictures), wire = wirePaint(), water = waterPaint();
   const free = (m) => { group.remove(m); m.geometry.dispose(); }, stats = { tiles: 0, homes: 0, streets: 0, bytes: 0 };
   // a mesh of one piece, its corner at (ox, oy)
   function put(g, mat, name, ox, oy, box, cast = true) { const m = new THREE.Mesh(g, mat); m.name = name; m.position.set(ox, 0, -oy); m.castShadow = cast; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.matrixWorld.copy(m.matrix); m.matrixWorldAutoUpdate = false; if (box) { g.boundingBox = new THREE.Box3(new THREE.Vector3(box[0], box[4], -box[3]), new THREE.Vector3(box[2], box[5], -box[1])); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); } else { g.computeBoundingBox(); g.computeBoundingSphere(); } slim(g); group.add(m); return m; }
@@ -72,13 +73,13 @@ export async function buildProvince(prov, { scene, renderer, track, light = null
   layer({ name: 'homes-far', x0: homes.x0, y0: homes.y0, reach: R.far, rank: 0.35, job: 'homes', args: { near: false }, make: (r) => (r.far ? [put(shape(r.far, CITY(r.far)), city, 'pv-houses-far', r.ox, r.oy, boxOf(r))] : []) });
   layer({ name: 'homes', x0: homes.x0, y0: homes.y0, reach: R.near, rank: 1, job: 'homes', args: { near: true }, make: (r) => { const o = []; if (r.near) o.push(put(shape(r.near, CITY(r.near)), city, 'pv-houses', r.ox, r.oy, boxOf(r))); if (r.signs) o.push(put(boardShape(r.signs), boards, 'pv-houses-boards', r.ox, r.oy, boxOf(r), false)); return o; } });
   layer({ name: 'streets', x0: 0, y0: 0, reach: R.street, rank: 0.7, job: 'street', args: {}, make: (r) => { const o = [], pv = (s) => shape(s, [['aPv', s.pv, 4]]); if (r.stone) o.push(put(pv(r.stone), stone, 'pv-road', r.ox, r.oy, null, false)); if (r.soil) o.push(put(shape(r.soil, []), ground, 'pv-verge', r.ox, r.oy, null, false)); if (r.marks) o.push(put(pv(r.marks), marks, 'pv-road-marks', r.ox, r.oy, null, false)); return o; } });
-  layer({ name: 'along', x0: 0, y0: 0, reach: R.along, rank: 0.9, job: 'along', args: {}, make: (r, i, j) => { const o = []; if (r.solid) o.push(put(shape(r.solid, CITY(r.solid)), city, 'pv-along', r.ox, r.oy, null)); if (r.fence) o.push(put(shape(r.fence, CITY(r.fence)), city, 'pv-along-fence', r.ox, r.oy, null, false)); if (r.wires) o.push(put(wireShape(r.wires), wire, 'pv-along-wires', r.ox, r.oy, null, false)); if (track) track.province.standing(i, j, r.hits); return o; } });
+  layer({ name: 'along', x0: 0, y0: 0, reach: R.along, rank: 0.9, job: 'along', args: {}, make: (r, i, j) => { const o = []; if (r.solid) o.push(put(shape(r.solid, CITY(r.solid)), city, 'pv-along', r.ox, r.oy, null)); if (r.fence) o.push(put(shape(r.fence, CITY(r.fence)), city, 'pv-along-fence', r.ox, r.oy, null, false)); if (r.wires) o.push(put(wireShape(r.wires), wire, 'pv-along-wires', r.ox, r.oy, null, false)); if (track) track.province.standing(i, j, r.hits); drawn.put(i * 4096 + j, r.life); return o; }, gone: (k) => drawn.drop(k) });
   layer({ name: 'water', x0: 0, y0: 0, reach: R.street * 1.3, rank: 0.8, job: 'water', args: {}, make: (r) => (r.water ? [put(shape(r.water, []), water, 'pv-water', r.ox, r.oy, null, false)] : []) });
   const byName = Object.fromEntries(layers.map((l) => [l.name, l]));
   function squares(l, x, y) {
     const i0 = Math.floor((x - l.x0 - l.reach) / 256), i1 = Math.floor((x - l.x0 + l.reach) / 256), j0 = Math.floor((y - l.y0 - l.reach) / 256), j1 = Math.floor((y - l.y0 + l.reach) / 256);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const d = edge(l, i, j, x, y); if (d > l.reach) continue; const k = i * 4096 + j; let q = l.at.get(k); if (q) { q.d = d; continue; } q = { i, j, d, meshes: null, ask: null }; l.at.set(k, q); q.ask = ask(l.job, { i, j, ...l.args }, d * l.rank + 40, (r) => { q.ask = null; q.meshes = l.make(r, i, j); fit(l, q); }); }
-    for (const [k, q] of l.at) { q.d = edge(l, q.i, q.j, x, y); if (q.d > l.reach + 90) { drop(q.ask); if (q.meshes) q.meshes.forEach(free); l.at.delete(k); } }
+    for (const [k, q] of l.at) { q.d = edge(l, q.i, q.j, x, y); if (q.d > l.reach + 90) { drop(q.ask); if (q.meshes) q.meshes.forEach(free); if (l.gone) l.gone(k); l.at.delete(k); } }
   }
   // a square of houses shows whole or plain, never both, never neither
   const fit = (l, q) => { if (l.name !== 'homes' && l.name !== 'homes-far') return; const k = q.i * 4096 + q.j, a = byName.homes.at.get(k), b = byName['homes-far'].at.get(k), near = !!(a && a.meshes); if (a && a.meshes) a.meshes.forEach((m) => { m.visible = near; }); if (b && b.meshes) b.meshes.forEach((m) => { m.visible = !near; }); };
@@ -99,11 +100,11 @@ export async function buildProvince(prov, { scene, renderer, track, light = null
 
   const field = await createField({ renderer, scene, maps, height: globalThis.__ground = (x, y) => L.height(x, y) - BASE });
   let last = [NaN, NaN]; function plan(x, y) { frame++; for (const q of around(x, y)) visit(q, x, y); roots.forEach(sweep); for (const l of layers) squares(l, x, y); for (const r of rings) painted(r, x, y); shade(x, y); prov.sort(); pump(); }
-  let still = 0; function step(x, y, ms = 2.5) { const n = prov.take(ms); if (n || Math.hypot(x - last[0], y - last[1]) > 6 || ++still > 20) { still = 0; last = [x, y]; plan(x, y); } }
+  let still = 0; function step(x, y, ms = 2.5) { drawn.step(x, y); const n = prov.take(ms); if (n || Math.hypot(x - last[0], y - last[1]) > 6 || ++still > 20) { still = 0; last = [x, y]; plan(x, y); } }
   async function first(x, y) { for (;;) { plan(x, y); last = [x, y]; if (!prov.queueLength()) break; prov.take(20); await new Promise((r) => setTimeout(r, 4)); } plan(x, y); }
   // (for pictures: is everything there that is seen from here?)
-  function settled(x, y) { if (!prov.queueLength()) { const n = [last[0], last[1]]; plan(x, y); last = [x, y]; if (!prov.queueLength() && n[0] === x && n[1] === y) return true; } prov.take(40); pump(); return false; }
-  return { group, step, first, settled, stats, maps, LM, field, layers: byName, materials: { ground, stone, marks, city, boards, wire }, range,
+  function settled(x, y) { drawn.step(x, y); if (!prov.queueLength()) { const n = [last[0], last[1]]; plan(x, y); last = [x, y]; if (!prov.queueLength() && n[0] === x && n[1] === y) return true; } prov.take(40); pump(); return false; }
+  return { group, step, first, settled, stats, maps, LM, field, drawn, layers: byName, materials: { ground, stone, marks, city, boards, wire }, range,
     // for what hides behind the houses (skyline.js)
     blocks() { const o = []; for (let i = 0; i < homes.nx; i++) for (let j = 0; j < homes.ny; j++) for (const h of homes.square(i, j)) if (h.floors > 1 && h.kind !== KIND.frame) { const c = Math.cos(h.a), s = Math.sin(h.a); o.push({ x: h.x + c * h.d / 2, y: h.y + s * h.d / 2, nx: -c, ny: -s, width: h.w, depth: h.d, top: L.base(h.x, h.y) - BASE + 3 * h.floors - 1 }); } return o; } };
 }

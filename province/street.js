@@ -4,6 +4,7 @@
 import { Out, L as M, FACE } from './kit.js';
 import { hash, noise } from './build.js';
 import { EDGE } from './land.js';
+import { createLife, lifeHits } from './place.js';
 const STEEL = [0.60, 0.63, 0.66], CEM = [0.98, 0.96, 0.92], WHITE = [1.45, 1.44, 1.40], BLACK = [0.07, 0.07, 0.075], GREEN = [0.10, 0.52, 0.28], DARK = [0.20, 0.21, 0.23], RUST = [0.55, 0.36, 0.24], LAYER = M.concrete;
 
 // a straight stick between two points of the house's own axes, thinner at its far end
@@ -24,6 +25,7 @@ export function createStreets(L, homes) {
   P.lines.forEach((l, li) => { if (l.half < 1.4 || l.kind === 0) return; const p = P.lineP; let s = 0, next = LANE * (0.25 + 0.5 * hash(li, 2)), run = [], side = hash(li, 4) < 0.5 ? -1 : 1; for (let k = 1; k < l.n; k++) { const a = 2 * (l.at + k - 1), b = a + 2, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], len = Math.hypot(dx, dy); if (len < 0.01) continue; while (next < s + len) { const t = (next - s) / len, x = p[a] + dx * t + dy / len * side * (l.half + 0.45), y = p[a + 1] + dy * t - dx / len * side * (l.half + 0.45); next += LANE; const o = L.at(x, y, q); const built = homes.around(x, y, 1).length > 6; if (o.what === 0 && built && !(o.water > 0.3) && clear(x, y, 0.3)) run.push({ x, y, a: Math.atan2(-dx * side, dy * side), big: false, seed: 5e7 + li * 300 + run.length }); else if (run.length) { lines.push(run); run = []; } } s += len; } if (run.length) lines.push(run); });
   const S = 256, grid = new Map(), key = (i, j) => (i + 512) * 1024 + j + 512, put = (x, y, v) => { const k = key(Math.floor(x / S), Math.floor(y / S)); let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(v); }; lines.forEach((run) => run.forEach((p, k) => put(p.x, p.y, [run, k])));
 
+  const life = createLife(L, homes, lines);
   // where each wire hangs on a pole: [across, up]
   const hang = (p) => (p.big ? [[-0.75, 8.55], [0, 8.75], [0.75, 8.55], [-0.6, 7.35], [-0.2, 7.35], [0.25, 7.35], [0.6, 7.35], [0.12, 6.3], [0.12, 6.05], [0.14, 5.8]] : [[-0.55, 7.2], [-0.18, 7.2], [0.2, 7.2], [0.55, 7.2], [0.1, 6.0]]);
   const spot = (p, z, [d, h]) => [p.x + Math.cos(p.a) * d, p.y + Math.sin(p.a) * d, z + h];
@@ -52,7 +54,8 @@ export function createStreets(L, homes) {
           const off = 0.42; for (let m = Math.ceil(s0 / 1.9) * 1.9; m < s; m += 1.9) { const t = (m - s0) / len, x = x0 + (x1 - x0) * t + nx * off, y = y0 + (y1 - y0) * t + ny * off, z = L.at(x, y, q).h; if (q.what !== 2) continue; const lost = hash(Math.round(m / 1.9) + ri * 5000, 3) < 0.03; if (lost) continue; o.stand(x, y, z, Math.atan2(ny, nx)); const w = 0.085; for (let c = 0; c < 4; c++) o.box(-w, c * 0.21 - (c ? 0 : 0.1), -w, w, (c + 1) * 0.21, w, M.concrete, c % 2 ? WHITE : BLACK, c === 3 ? 'fbrlt' : 'fbrl');
             // the rail to the next one
             const t2 = (m + 1.9 - s0) / len, X = x0 + (x1 - x0) * Math.min(t2, 1) + nx * off, Y = y0 + (y1 - y0) * Math.min(t2, 1) + ny * off; if (t2 <= 1.6 && L.at(X, Y, q).what === 2) { const l = Math.hypot(X - x, Y - y); if (l > 0.3) { o.stand(x, y, z, Math.atan2(ny, nx)); const dx = X - x, dy = Y - y, u = -dx * o.fy + dy * o.fx, v = dx * o.fx + dy * o.fy; stick(o, [0, 0.72, 0], [u * 1.9 / l, 0.72 + q.h - z, v * 1.9 / l], 0.028, 0.028, M.plaster, STEEL); stick(o, [0, 0.42, 0], [u * 1.9 / l, 0.42 + q.h - z, v * 1.9 / l], 0.024, 0.024, M.plaster, STEEL); } } hits.push(x, y, nx, ny, 0.1, 0.1, 0.84); } } } });
-    return { ox, oy, solid: o.out(), fence: fence.out(), wires: wires.length ? new Float32Array(wires) : null, hits: new Float32Array(hits) };
+    const things = life.square(i, j); lifeHits(things, hits);
+    return { ox, oy, solid: o.out(), fence: fence.out(), wires: wires.length ? new Float32Array(wires) : null, hits: new Float32Array(hits), life: things };
   }
-  return { block, lines };
+  return { block, lines, life };
 }
