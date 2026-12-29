@@ -205,21 +205,21 @@ function imposterMaterial([tex, nrm], views, tint = [1, 1, 1], k, row = 0, rows 
   return m;
 }
 
-export async function loadVegetation({ scene, camera, renderer = null, track, baked, inHouse = null, known = null, pieces = null, dir = './vegetation/' }) {
+export async function loadVegetation({ plants = null, scene, camera, renderer = null, track, baked, inHouse = null, known = null, pieces = null, dir = './vegetation/' }) {
   let man;
   try { const r = await fetch(dir + 'trees.json'); if (!r.ok) return null; man = await r.json(); } catch { return null; }
   const S = baked.meta.splat;
-  const [pa, pb] = await Promise.all(S.files.map((f) => splatPixels(WORLD.files.land + f))); letSplatGo();
-  const world = { heightAt: baked.heightAt, road: roadIndex(track), track, ground: splatSampler(baked.meta, pa, pb, baked.ground), vistas: vistas(track), variants: {}, inHouse, known, pieces };
+  const [pa, pb] = plants ? [] : await Promise.all(S.files.map((f) => splatPixels(WORLD.files.land + f))); letSplatGo();
+  const world = plants ? { heightAt: baked.heightAt, road: () => ({ edge: Infinity, section: null, p: null }), track, ground: () => null, vistas: [], variants: {}, inHouse, known: null, pieces: null, province: plants } : { heightAt: baked.heightAt, road: roadIndex(track), track, ground: splatSampler(baked.meta, pa, pb, baked.ground), vistas: vistas(track), variants: {}, inHouse, known, pieces };
   // layer 4b: grass round the camera (grass.js); ?grass=off hides it
   let grass = null;
-  if (new URLSearchParams(globalThis.location?.search || '').get('grass') !== 'off') {
+  if (!plants && new URLSearchParams(globalThis.location?.search || '').get('grass') !== 'off') {
     const near = new Float32Array(await (await fetch(WORLD.files.land + baked.meta.near.file)).arrayBuffer());
     grass = await makeGrass({ renderer, scene, camera, heightAt: (x, y) => baked.heightAt(x, y) - BASE, meta: baked.meta, near, wide: baked.farGrid || null, splatA: pa, splatB: pb, maps: baked.material && baked.material.userData.uniforms, road: world.road, home: track.home, ground: baked.ground, cover: world.ground, dir });
   }
   const loader = new GLTFLoader();
   // every tree file at once (they used to load one after another), kept in the list's order
-  const rocksOn = new URLSearchParams(globalThis.location?.search || '').get('rocks') !== 'off';   // ?rocks=off: no stones (the stone eye compares)
+  const rocksOn = !plants && new URLSearchParams(globalThis.location?.search || '').get('rocks') !== 'off';   // ?rocks=off: no stones (the stone eye compares)
   const own = SCENE.pictures.trees, PIC = own ? Object.fromEntries(Object.entries(man.pictures).map(([n, p]) => [n, { ...p, size: own[n.split('_')[0]] }])) : man.pictures, pics = Object.keys(PIC);     // (all trees share four pairs of pictures: leaves, two barks, the far cards)
   const [treeFiles, tex, rman] = await Promise.all([
     Promise.all(man.variants.map((v) => openModel(loader, dir + v.glb))),

@@ -465,6 +465,8 @@ export function createWorldLight({ renderer, light, map, tunnels = [], wood = nu
     wlUniforms.wlSunE.value.copy(g.uSunE.value);
     wlUniforms.wlOn.value = 1;
   }
+  // another piece of the world under the same maps (province/: it moves with the car)
+  function move(m) { map.minX = m.minX; map.minY = m.minY; map.height.set(m.height); map.crown.set(m.crown); map.albedo.set(m.albedo); mapV.x = m.minX; mapV.y = m.minY; hTex.needsUpdate = cTex.needsUpdate = aTex.needsUpdate = true; refresh(); if (visCPU) readVis(); }
   // eye adaptation, from the world maps rather than from the picture (no read-back of each frame): how walled-in the
   // camera stands (near and far sky open at its spot) opens the exposure up by up to WL.adaptEV stops, as eyes and
   // cameras do walking from open land into a street in shade
@@ -492,5 +494,5 @@ export function createWorldLight({ renderer, light, map, tunnels = [], wood = nu
   refresh();
   readVis();
   const before = light.onTime; light.onTime = () => { if (before) before(); refresh(); readVis(); };
-  return { refresh, adapt, get inTunnel() { return inTunnel; }, visRT, groundRT, map, textures: { height: hTex, crown: cTex, albedo: aTex } };
+  return { refresh, move, adapt, get inTunnel() { return inTunnel; }, visRT, groundRT, map, textures: { height: hTex, crown: cTex, albedo: aTex } };
 }

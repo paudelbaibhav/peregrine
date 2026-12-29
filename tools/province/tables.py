@@ -1,0 +1,41 @@
+"""From the traced lines to the road's own measures: its middle, how far apart and how wide the two carriageways are, its height, the room up to the houses on each side.
+Writes OUT/tables.pkl: name -> dict(c, t, r, g, w, h, room (2 x n), built (2 x n), bridge)."""
+from common import *
+from corridors import *
+
+ROUND = np.array([-1041.8, 5321.0])      # the middle of the roundabout at Attariya, and how far from it the line of the ring runs
+RING = 25.4
+def fill(v, most):
+    """short gaps are bridged; where it is missing for longer the road is one"""
+    v = v.copy(); bad = np.isnan(v); i = 0; n = len(v)
+    while i < n:
+        if not bad[i]: i += 1; continue
+        j = i
+        while j < n and bad[j]: j += 1
+        if (j - i) * DS <= most and i > 0 and j < n: v[i:j] = np.linspace(v[i - 1], v[j], j - i + 2)[1:-1]
+        elif (j - i) * DS <= most: v[i:j] = v[i - 1] if i else v[j]
+        else: v[i:j] = 0
+        i = j
+    return v
+def frame(c):
+    t = np.gradient(c, axis=0); t /= np.hypot(*t.T)[:, None]; return t, np.column_stack([t[:, 1], -t[:, 0]])      # t: along, r: to the right
+
+if __name__ == '__main__':
+    tr = kept('traced'); _, B = read('bld'); B = shapely.make_valid(B); out = {}; tree = shapely.STRtree(B)
+    for name, R in tr.items():
+        p = R['p']; t, r = frame(smooth_line(p, 8)); gap = fill(R['gap'], 90.) if R['dual'] else np.zeros(len(p))
+        c = smooth_line(p + r * gap[:, None] / 2, 14 if name != 'north' else 6); c = even(c); n = len(c); gap = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(gap)), smooth1(median_filter(gap, 9), 10, mode='nearest')); t, r = frame(c)
+        if R['dual']: # the middle strip: 1.6 m in the town, wider where there is room; it closes where the carriageways run together (the bridge)
+            w = np.clip(gap - np.interp(gap, [3, 6, 9, 12, 14, 18], [0, 1.0, 1.6, 2.2, 3.4, 6.0]), 3.9, 7.0 if name == 'main' else 10.5); w = smooth1(w, 6, mode='nearest'); g = np.maximum(gap / 2, w / 2)
+        else: w = np.full(n, 3.6 if name in ('east', 'mahendra west', 'mahendra east') else 3.3); g = w / 2
+        # the land's own height along it, smoothed, the road a little over the fields
+        s = along(c); raw = ground(c); hilly = map_coordinates(G['hill'], [(c[:, 1] - G['y0']) / 16, (c[:, 0] - G['x0']) / 16], order=1); a, b = smooth1(raw, 90 / DS, mode='nearest'), smooth1(raw, 45 / DS, mode='nearest'); h = a * (1 - hilly) + b * hilly + .35
+        room, built = np.full((2, n), 60.), np.zeros((2, n))
+        for q in (0, 1):
+            d = (r if q else -r); rays = shapely.linestrings(np.stack([c + d * (g[:, None] * .6), c + d * 60], 1)); i, k = tree.query(rays, predicate='intersects'); m = shapely.distance(shapely.points(c[i]), shapely.intersection(rays[i], B[k])); np.minimum.at(room[q], i, m)
+            built[q] = smooth1((room[q] < 30).astype(float), 60 / DS, mode='nearest')
+        out[name] = dict(c=c, t=t, r=r, g=g, w=w, h=h, s=s, room=room, built=built, title=R['title'], dual=R['dual'], hilly=hilly)
+        off = np.hypot(*(smooth_line(p + shapely_r(p, gap, r) if 0 else p, 1) - p).T).max() if 0 else 0
+        print(name, round(s[-1]), 'h', h.min().round(1), h.max().round(1), 'steepest', np.abs(np.gradient(h, s)).max().round(3), 'tightest', (1 / np.abs(np.gradient(np.unwrap(np.arctan2(t[:, 1], t[:, 0])), s)).max()).round(0))
+        for k in range(0, n, 250): 0 and print('  %.1f km gap %.1f w %.1f room L %s R %s built %.2f %.2f' % (s[k] / 1e3, 2 * g[k:k + 250].mean(), w[k:k + 250].mean(), np.percentile(room[0, k:k + 250] - (g + w / 2)[k:k + 250], [2, 10, 25, 50]).round(1), np.percentile(room[1, k:k + 250] - (g + w / 2)[k:k + 250], [2, 10, 25, 50]).round(1), built[0, k:k + 250].mean(), built[1, k:k + 250].mean())) if name in ('highway', 'main') else None
+    keep('tables', out)

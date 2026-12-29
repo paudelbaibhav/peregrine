@@ -1,0 +1,38 @@
+// Where trees and bushes stand in a province (Dec 29), a cell of 48 m at a time, always the same ones: sal forest where the forest is, a few shade trees between the houses, one now and then in the
+// fields and rows of them along the banks, and what the town has planted: bushes and young trees in the fenced middle of the big road, saplings along its footpaths. Pure numbers: the page draws
+// them (vegstream.js), the car meets the stems (solids.js), a worker shades the ground with them.
+import { COVER } from './land.js';
+import { hash, noise, sm } from './build.js';
+export const CELL = 48;
+const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+// how big each kind's models are, for the shade: crown radius, height at scale 1 (vegetation/trees.json)
+export const SIZE = { broad: [5.4, 13], sal: [6.2, 23], bush: [0.7, 1.05], pine: [4, 14] };
+const FORM = { broad: [{}, { sy: 0.86, sxz: 1.32, tint: [0.92, 1.02, 0.80] }, { sy: 1.12, sxz: 0.95, tint: [0.80, 0.94, 0.72] }], bush: [{}, { sy: 1.35, sxz: 0.9, tint: [0.85, 0.95, 0.75] }] };
+
+export function createPlants(L, homes, COUNT = { broad: 2, bush: 2, sal: 1 }) {
+  const P = L.P, C = P.cover, q = L.newAt(), pv = L.newPave(), ln = L.newLines(), rows = new Map(), key = (i, j) => (i + 4096) * 8192 + j + 4096;
+  P.roads.forEach((R, ri) => { for (let r = R.from; r <= R.to; r++) { const k = key(Math.floor(R.x[r] / CELL), Math.floor(R.y[r] / CELL)); let a = rows.get(k); if (!a) rows.set(k, (a = [])); a.push(ri, r); } });
+  const cover = (x, y) => { const i = Math.floor((x - C.x0) / C.step), j = Math.floor((y - C.y0) / C.step); return i < 0 || j < 0 || i >= C.w || j >= C.h ? -1 : C.v[j * C.w + i]; };
+  function cellTrees(ci, cj) {
+    const out = [], x0 = ci * CELL, y0 = cj * CELL, mx = x0 + CELL / 2, my = y0 + CELL / 2, R = rng((ci * 73856093) ^ (cj * 19349663)); if (cover(mx, my) < 0) return out; const near = homes.around(mx, my, CELL / 2 + 6);
+    const wall = (x, y) => { let d = 99; for (const h of near) { const dx = x - h.x, dy = y - h.y; if (Math.abs(dx) > 40 || Math.abs(dy) > 40) continue; const c = Math.cos(h.a), s = Math.sin(h.a), a = Math.abs(dx * c + dy * s) - h.d / 2, b = Math.abs(-dx * s + dy * c) - h.w / 2; d = Math.min(d, Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(0, Math.max(a, b))); } return d; };
+    const free = (x, y, m, o) => { const p = L.pave(x, y, pv); if (p.off < o) return false; const s = L.lines(x, y, ln); return s.street > m && s.stream > 0.8 && L.shore(x, y) > 1; };
+    const add = (kind, x, y, scale, f = null) => { const forms = FORM[kind] || [{}], k = f || forms[Math.floor(R() * forms.length)], t = k.tint || [1, 1, 1], b = 0.88 + 0.24 * R(); out.push({ x, y, z: L.height(x, y), yaw: R() * 6.283, scale, kind, v: Math.floor(R() * (COUNT[kind] || 1)), ...k, tint: [t[0] * b, t[1] * b, t[2] * b * 0.98] }); };
+    const deep = [[70, 0], [-70, 0], [0, 70], [0, -70], [50, 50], [-50, -50]].filter(([a, b]) => cover(mx + a, my + b) === COVER.wood).length > 2, S = 5.0, n = Math.floor(CELL / S);
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+      const x = x0 + (a + 0.1 + 0.8 * R()) * CELL / n, y = y0 + (b + 0.1 + 0.8 * R()) * CELL / n, roll = R(), pick = R(), sc = R(), c = cover(x + 6 * (noise(x / 9, y / 9) - 0.5), y + 6 * (noise(x / 9 + 30, y / 9) - 0.5)); if (c === COVER.water) continue;
+      const lot = noise(x / 70 + 11, y / 70 + 5); let p = 0; if (c === COVER.wood) p = deep ? 0.62 + 0.25 * lot : 0.34; else if (c === COVER.scrub) p = 0.16; else if (c === COVER.built || c === COVER.yard) p = 0.055 + 0.20 * sm(0.45, 0.8, lot); else if (c === COVER.grass) p = 0.03 + 0.10 * sm(0.55, 0.85, lot); else if (c === COVER.crop) p = 0.0035 + 0.02 * sm(0.72, 0.85, lot); else p = 0.006;
+      if (roll >= p) continue; const big = c === COVER.wood ? (deep && pick < 0.66 ? 'sal' : pick < 0.86 ? 'broad' : 'bush') : c === COVER.scrub ? (pick < 0.7 ? 'bush' : 'broad') : c === COVER.built || c === COVER.yard ? (pick < 0.74 ? 'broad' : 'bush') : pick < 0.6 ? 'broad' : 'bush';
+      if (big === 'bush') { if (free(x, y, 0.7, 6.5) && wall(x, y) > 0.8) add('bush', x, y, 0.8 + 1.1 * sc); continue; }
+      const crown = c === COVER.wood ? 1.8 : 2.4; if (!free(x, y, crown, 7) || wall(x, y) < crown) continue; const size = big === 'sal' ? 0.72 + 0.55 * sc : c === COVER.wood ? 0.7 + 0.5 * sc : 0.36 + 0.52 * sc * sc; add(big, x, y, size);
+    }
+    // the thicket at a forest's edge
+    if (cover(mx, my) === COVER.wood) for (let k = 0; k < 26; k++) { const x = x0 + R() * CELL, y = y0 + R() * CELL; if (noise(x / 14, y / 14 + 70) > 0.42 && cover(x, y) === COVER.wood && free(x, y, 0.8, 4)) add('bush', x, y, 0.7 + 1.0 * R()); }
+    // ---- what the town planted
+    const L_ = rows.get(key(ci, cj)); if (L_) for (let k = 0; k < L_.length; k += 2) { const ri = L_[k], r = L_[k + 1], T = P.roads[ri], h = hash(r * 7 + ri * 9176, 3), h2 = hash(r * 13 + ri * 71, 8), g = T.g[r], hw = T.w[r] / 2, put = (kind, d, scale, f) => { const x = T.x[r] + T.ty[r] * d + T.tx[r] * (h - 0.5), y = T.y[r] - T.tx[r] * d + T.ty[r] * (h - 0.5), a = L.at(x, y, q); if (a.what === 1 || a.what === 4) return; if (wall(x, y) < 0.8) return; add(kind, x, y, scale, f); };
+      const bed = g - hw; if (T.dual && bed > 0.55) { const lush = noise(r / 24, ri * 9 + 3); if (lush > 0.18) { const y = [{ tint: [1.0, 1.02, 0.62] }, { sy: 1.5, sxz: 0.8, tint: [0.86, 1.0, 0.7] }, { sy: 1.1, sxz: 1.05, tint: [0.80, 1.0, 0.66] }][Math.floor(h2 * 3)]; put('bush', (h - 0.5) * Math.max(0, bed - 0.7) * 1.4, 0.62 + 0.75 * h2 * Math.min(1.3, bed), y); } if (r % 5 === 0 && lush > 0.3 && h2 < 0.75) put('broad', (h2 - 0.5) * 0.5, 0.13 + 0.13 * h, { sy: 1.05, sxz: 0.8, tint: [0.92, 1.06, 0.72] }); }
+      const b = Math.max(T.builtL[r], T.builtR[r]); if (r % 7 === 3) for (const side of [-1, 1]) { const w = noise(r / 40 + side * 50, ri * 5); if (w > 0.52 && T.room !== undefined) { const lo = b > 60 ? 0.15 : 0.3; put('broad', side * (g + hw + (b > 60 ? 3.1 : 5.2)), lo + 0.22 * h2, { sy: 1.0, sxz: 0.9, tint: [0.84, 1.0, 0.68] }); } } }
+    return out;
+  }
+  return { cellTrees };
+}

@@ -11,6 +11,7 @@ export function makeRuns(world, L, track = null) {
   const M = world.medals || {}, km = (m) => `${(m / 1000).toFixed(1)} km`, runs = [{ id: 'lap', title: 'Whole lap', from: world.start, len: L }];
   if (world.sections.length > 1) for (const s of world.sections) { if (runs.some((r) => r.id === s.name)) continue; runs.push({ id: s.name, title: cap(s.name), from: s.from, len: (((s.to - s.from) % L) + L) % L }); }
   if (track && track.net) for (const d of world.routes || []) { const route = makeRoute(track, d); runs.push({ id: d.id, title: d.title, from: 0, len: route.len, route, about: d.about }); }
+  if (track && track.province) { const R = world.province.runs, m = track.province.marks; runs[0].title = 'There and back'; runs.push({ id: 'north', title: R.north, from: world.start, len: m.ring - world.start }, { id: 'south', title: R.south, from: m.ringEnd + 20, len: L - 24 - (m.ringEnd + 20) }); }
   return runs.map((r) => ({ ...r, line: km(r.len), medals: M[r.id] || null }));
 }
 // the best medal a time earns: 0 bronze, 1 silver, 2 gold; -1: none

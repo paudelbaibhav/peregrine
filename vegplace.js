@@ -249,6 +249,7 @@ function landmarkTrees(world) {
 // is this spot taken: inside a house (or what else the caller keeps free, world.inHouse), or in the home's yard and its walls (homestead.js), m metres round them? (a tree, m > 3: nor where it would hide the house from the road)
 const taken = (world, x, y, m = 0.4) => (world.inHouse && world.inHouse(x, y)) || (world.track && world.track.home && (m > 3 ? world.track.home.open(x, y) : world.track.home.covers(x, y, m))) || false;
 export function cellTrees(world, ci, cj, seed = 1) {
+  if (world.province) return world.province.cellTrees(ci, cj).filter((t) => world.variants[t.kind] && world.variants[t.kind][t.v]);      // (province/plants.js)
   const out = [], R = rng(hash2(ci, cj, seed));
   for (const p of landmarkTrees(world).get(ci + ',' + cj) || []) {
     const list = world.variants.broad; if (!list || !list.length) continue;
@@ -427,6 +428,7 @@ function slopeAt(h, x, y) {
 
 // One cell's boulders and stones: [{x, y, z, yaw, tilt, scale, v}] (scale 1 = the baked rock's own size, about 2 m).
 export function cellRocks(world, ci, cj, seed = 1) {
+  if (world.province) return [];
   const out = [], R = rng(hash2(ci, cj, seed + 101)), n = Math.round(CELL / ROCK_SPACING);
   const nv = (world.rocks || []).length; if (!nv) return out; const K = asks(world, 'rocks', ci, cj);
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
@@ -455,6 +457,7 @@ export function cellRocks(world, ci, cj, seed = 1) {
 
 // One cell's pebbles (small stones, 6-24 cm): the caller keeps only those near the camera.
 export function cellPebbles(world, ci, cj, seed = 1) {
+  if (world.province) return [];
   const out = [], R = rng(hash2(ci, cj, seed + 202)), n = Math.round(CELL / PEBBLE_SPACING);
   const nv = (world.rocks || []).length; if (!nv) return out; const K = asks(world, 'pebbles', ci, cj);
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {

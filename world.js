@@ -11,7 +11,7 @@ const asked = (typeof location !== 'undefined' && location.search ? new URLSearc
 // what a world must say, and what it may leave out (null: it has none)
 const MUST = ['name', 'place', 'time', 'base', 'sections', 'layout', 'heights', 'files'];
 const MAY = { adjust: null, ford: null, start: 150, plan: null, alley: null, square: [], noYards: [], hairpins: [], setpieces: [], stretches: {}, mountain: null, puddles: [], river: null, roadWater: null,
-  medals: null, jungle: null, views: [], chautari: null, noFarms: [], spots: null, garage: null, names: [], home: null, roads: null, rivers: null, routes: [], wild: null, cliffs: [], falls: null, dry: null, called: {} };
+  medals: null, jungle: null, views: [], chautari: null, noFarms: [], spots: null, garage: null, names: [], home: null, roads: null, rivers: null, routes: [], wild: null, cliffs: [], falls: null, dry: null, called: {}, province: null };
 export const LANDS = ['city', 'river', 'mountain'];      // the kinds of land a part of the lap can be
 const SURFACE = ['stone', 'asphalt', 'gravel'];
 
@@ -21,6 +21,7 @@ export function checkWorld(w) {
   for (const k of MUST) if (w[k] == null) bad.push(`"${k}" is missing`);
   for (const k of Object.keys(w)) if (!MUST.includes(k) && !(k in MAY)) bad.push(`"${k}" is not something a world has (a typing mistake?)`);
   if (bad.length) return bad;
+  if (w.province) { for (const k of ['land', 'homes']) if (!w.province[k]) bad.push(`province.${k} is missing: the file that tools/province writes`); return bad; }      // (a piece of the real country: it has no drawn lap)
   if (!w.files.land) bad.push('files.land is missing: the folder with the baked land');
   if (!Array.isArray(w.layout) || !w.layout.length) return [...bad, 'layout is empty'];
   w.layout.forEach((s, i) => { const n = `layout line ${i + 1}`, surf = s[0] === 'S' ? s[2] : s[3];

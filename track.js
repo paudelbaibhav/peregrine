@@ -13,6 +13,7 @@ import { unpackPlan } from './edges.js';
 import { WORLD } from './world.js';
 import { makeHome, hitHome } from './homestead.js';
 import { makeNet } from './net.js';
+import { makeProvinceTrack } from './province/track.js';
 const EDGE_PLAN = WORLD.plan;
 
 const G = 9.81;
@@ -223,6 +224,7 @@ export function sectionAt(s) {
 }
 
 export function makeTrack(opts = {}) {
+  if (WORLD.province) return makeProvinceTrack({ ...opts.province, profileOf: makeProfile, SURFACES, VERGE, LAND });      // (province/: a piece of the real country instead of a drawn lap)
   const segs = closeLayout(LAYOUT);
   let raw = walk(segs, 1);
   // spread the last few millimetres of closing error over the lap, then drop the repeated end point
@@ -325,7 +327,7 @@ export function makeTrack(opts = {}) {
 
 // ---------------------------------------------------------------- finding the car on the track
 // Nearest centreline point (searching near `hint` first), then the exact spot between it and its neighbour.
-export function locate(track, x, y, hint = -1) { return track.net ? track.net.locate(x, y, hint) : locateOn(track, x, y, hint); }
+export function locate(track, x, y, hint = -1) { if (track.province) return track.province.locate(x, y, hint); return track.net ? track.net.locate(x, y, hint) : locateOn(track, x, y, hint); }
 // the same on one road: the lap, or a road of net.js (T.closed === false: it has two ends; .past = metres beyond one of them). near: only round the hint, however far off
 export function locateOn(track, x, y, hint = -1, near = false) {
   const P = track.points, n = P.length;
@@ -381,6 +383,7 @@ function locateOpen(R, x, y, hint) {
 const lerp = (a, b, f) => a + (b - a) * f;
 // Everything about the ground at a located spot.
 export function groundAt(track, loc) {
+  if (track.province) return track.province.groundAt(loc);      // (a province: the real land and streets, province/track.js)
   const T = loc.road || track, P = T.points, p = P[loc.a], q = P[(loc.a + 1) % P.length], f = loc.f;
   const g = {};
   for (const k of ['h', 'grade', 'vcurv', 'bank', 'dbank', 'grip', 'slip', 'slide', 'roll', 'rough', 'joints', 'ruts', 'width', 'wall', 'wallL', 'wallR', 'wallH', 'wallHL', 'wallHR', 'kSmooth', 'water']) g[k] = lerp(p[k], q[k], f);
@@ -498,6 +501,7 @@ export function envFor(track, car, loc) {
   let load = (1 + vt * vt * g.vcurv / G + vt * vt * g.kSmooth * Math.sin(g.bank) * (1 - (g.land || 0)) / G) / Math.sqrt(1 + sl * sl);
   load = Math.max(0.3, Math.min(1.7, load));
   const env = { grip, slip, slide, roll, load, gx: ax * c + ay * s, gy: -ax * s + ay * c, ground: g, off };
+  if (g.wade > 0) env.water = [g.wade, g.wade, g.wade, g.wade];
   // water under each tyre (FL, FR, RL, RR), m; left out when the car is nowhere near the water
   if (!loc.road && (g.water > 0 || track.points[(loc.a + 12) % track.points.length].water > 0 || track.points[(loc.a - 12 + track.points.length) % track.points.length].water > 0)) {
     env.water = wheelPos(car).map(([fx, fy]) => {
@@ -545,6 +549,7 @@ export function trackStep(track, car, input, dt, state) {
   if (over) { loc2 = locate(track, car.x + Math.cos(car.yaw) * ahead, car.y + Math.sin(car.yaw) * ahead, loc2.i); g = groundAt(track, loc2); }
   // the home's walls, gate, house and garage (homestead.js): only near them
   if (track.home && !loc2.road && loc2.d * track.home.side > g.width / 2 - 4 && Math.abs(loc2.a - track.home.i) < 60) state.hitWall = Math.max(state.hitWall, hitHome(car, track.home, H, ahead, state.hits));
+  if (track.province) state.hitWall = Math.max(state.hitWall, hitHome(car, track.province.blocks, H, ahead, state.hits));
   // houses, walls and barriers past the lap's own edge line (net.js, blocks.js)
   if (track.net && track.net.blocks) { track.net.blocks.z = car.z; state.hitWall = Math.max(state.hitWall, hitHome(car, track.net.blocks, H, ahead, state.hits)); }
   // tree trunks and big stones (track.solids, set by the game once the trees are loaded; see solids.js)

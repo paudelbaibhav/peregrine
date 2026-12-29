@@ -77,6 +77,7 @@ const hazeUniformsDebug = (n) => { wlUniforms.wlDebug.value = n; };
 import { createSSAO } from './ssao.js';
 import { createReflections, REFLECT } from './reflect.js';
 import { CELL, FAR_LIMIT, cellTrees } from './vegplace.js';
+import { openProvince, buildProvince } from './province/index.js';      // a piece of the real country (Dec 29)
 import { buildFarWorld } from './farworld.js';
 import { loadFarLand } from './himalaya.js';
 import { createPresents } from './presents.js';
@@ -179,14 +180,15 @@ if (clouds && SHOT) clouds.still(true);     // snapshots: the clouds stand still
 
 loadStep('land');
 // ---------- track v1 in grey (track.js = the shape and the physics of the ground, trackmesh.js = its grey geometry) ----------
-const track = makeTrack(); track.madeAhead = true;
+const prov = WORLD.province ? await openProvince({ files: WORLD.province, BASE, level: QNAME }) : null;      // (a world made of the real country: province/)
+const track = makeTrack(prov ? { province: { land: prov.P, L: prov.L, homes: prov.homes } } : {}); track.madeAhead = true;
 // when the game loads again by the player's own choice (another car, another picture quality) it goes on where the car stood (kept for this tab only)
 const BACK_KEY = 'peregrine.back', backAt = (() => { if (SHOT) return null; try { const o = JSON.parse(sessionStorage.getItem(BACK_KEY)); sessionStorage.removeItem(BACK_KEY); return o && o.world === WORLD.id && Number.isFinite(o.s) ? o : null; } catch (e) { return null; } })();
 const opensAt = SHOT ? track.points[0] : backAt ? (backAt.at && track.home ? backAt.at : backAt.spot || track.points[Math.min(track.points.length - 1, Math.max(0, Math.round(backAt.s)))]) : track.home ? track.home.stand : track.points[0];      // (the world round this spot is loaded first)
 const squaresCome = squares ? comes(squares.first(opensAt.x, opensAt.y)) : null;
 // layer 3: the land made in Blender (terrain/, from the Peregrine Terrain add-on); ?terrain=grey shows the old grey hills
-const baked = params.get('terrain') === 'grey' ? null : await loadBakedTerrain(WORLD.files.land, { renderer, still: squares, woods: WORLD.files.map && WORLD.files.map.replace(/map$/, ''), mouths: track.net ? mouthCut(track.net) : null });
-await breathe(); const world = squares ? { parts: [] } : buildTrackMesh(track, { land: !baked });          // (the grey hills only where they show)
+const baked = prov ? { heightAt: prov.L.height, ground: track.ground, meta: { bounds: prov.bounds }, meshes: [], province: prov } : params.get('terrain') === 'grey' ? null : await loadBakedTerrain(WORLD.files.land, { renderer, still: squares, woods: WORLD.files.map && WORLD.files.map.replace(/map$/, ''), mouths: track.net ? mouthCut(track.net) : null });
+await breathe(); const world = squares || prov ? { parts: [] } : buildTrackMesh(track, { land: !baked });          // (the grey hills only where they show)
 if (baked) for (const m of baked.meshes) scene.add(m);
 const heightAt = baked ? baked.heightAt : world.terrain.heightAt;
 // step 3 of the whole-map plan: past the verge the car drives on the baked land itself (ground.js), not the road's lean
@@ -195,7 +197,7 @@ if (baked) track.ground = baked.ground;
 // north (farworld.js, himalaya.js); ?far=old keeps the old sawtooth ridge
 // steps 7-9 of the whole-map plan: farms, sheds, straw stacks, a tea shop, a mill, a bridge, a chorten and a mani wall
 // past the edges (fill.js places them, fillmesh.js builds them); ?fill=off leaves them out. Planned now: no tree grows in them.
-const fillPlan = baked && params.get('fill') !== 'off' ? planFill(track) : null;
+const fillPlan = baked && !prov && params.get('fill') !== 'off' ? planFill(track) : null;
 // what stands beside the roads past the lap, and what the car hits there (netside.js, Dec 25)
 if (track.net && baked) { track.side = planSide(track, fillPlan ? fillPlan.pieces : []); track.net.blocks = track.side.blocks; }
 if (baked) loadStep('hills');
@@ -204,7 +206,7 @@ if (farWorld) scene.add(farWorld.group);
 // layer 4: trees (vegetation/, made by Infinigen in Blender), worked out and drawn only round the camera; ?trees=off hides them
 // layer 6: the city's Newari houses (houses/, made in Blender), standing on the city's wall line; ?houses=off shows the old walls
 loadStep('houses');
-const houses = baked && params.get('road') !== 'grey' && params.get('houses') !== 'off' ? await loadHouses({ scene, track, heightAt: baked.heightAt, renderer, still: squares }) : null;
+const houses = baked && !prov && params.get('road') !== 'grey' && params.get('houses') !== 'off' ? await loadHouses({ scene, track, heightAt: baked.heightAt, renderer, still: squares }) : null;
 if (houses) addCameraBlocker(houses.solid);       // the chase camera stops short of a house (camera.js)
 if (track.home) addCameraBlocker(track.home.solid);      // ... and of the home's walls, garage and gate (homestead.js)
 window.__houses = houses;
@@ -212,7 +214,7 @@ window.__houses = houses;
 await breathe(); const way = wayOf(track);
 loadStep('trees');
 const sideHolds = track.side ? track.side.holds : null;
-const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ scene, camera, renderer, track, baked, known: knownPlaces(), pieces: fillPlan && fillPlan.pieces, inHouse: (() => { const h = houses ? houseLookup(allHouses(houses.plan)) : null, f = fillPlan ? fillPlan.lookup : null;
+const veg = baked && params.get('trees') !== 'off' ? await loadVegetation({ plants: prov && prov.plants, scene, camera, renderer, track, baked, known: knownPlaces(), pieces: fillPlan && fillPlan.pieces, inHouse: (() => { const h = houses ? houseLookup(allHouses(houses.plan)) : null, f = fillPlan ? fillPlan.lookup : null;
   return (x, y) => (h && h(x, y)) || (f && f(x, y)) || (sideHolds && (sideHolds(x, y) || track.net.wet(x, y))) || way.wet(x, y, 2) || way.meadow(x, y); })() }) : null;
 window.__veg = veg;
 // tree trunks and big stones are solid for the car (solids.js: the same placement the trees and stones are drawn from)
@@ -221,7 +223,7 @@ const greyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 
 const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
 if (squares) scene.add(squares.use('start-line', { material: greyMat }));
 // layer 5: the road's surfaces, lines, shoulders and edges (road.js, roadmat.js); ?road=grey shows the grey road and walls
-const ROAD5 = baked && params.get('road') !== 'grey';
+const ROAD5 = baked && !prov && params.get('road') !== 'grey';
 for (const p of world.parts) {
   if (baked && /^terrain/.test(p.name)) continue;      // the baked land replaces the grey hills
   if ((farWorld || !WORLD.files.far) && p.name === 'himalayas') continue;    // farworld.js draws the snow range
@@ -279,7 +281,8 @@ window.__water = water;
 const bridge = water && params.get('bridge') === 'on' ? await loadBridge({ scene, track }) : null;   // (Dec 21: gone, his call; ?bridge=on shows it)
 window.__bridge = bridge;
 // curve signboards before the turns (signs.js), just outside the walls: nothing the car can hit; ?signs=off hides them
-await breathe(); const signs = computeSigns(track);
+const land = prov ? await buildProvince(prov, { scene, renderer, track }) : null; window.__land = land;
+await breathe(); const signs = prov ? [] : computeSigns(track);
 if (params.get('signs') !== 'off') scene.add(buildSignMeshes(THREE, signs, BASE));
 // a wide plain floor under everything, out to the horizon
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(120000, 120000), new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 1 }));
@@ -346,13 +349,13 @@ const near = shelf && squares ? createNear({ lib: shelf, squares, size: squares.
 // every frame: what the world needs where the camera is and will be (engine/)
 const alongs = tea ? [(x, y) => tea.step(x, y)] : []; const eye = { x: NaN, y: 0, vx: 0, vy: 0 }, tall = new THREE.Vector2();
 function stream(dt) {
-  const x = camera.position.x, y = -camera.position.z; if (squares) squares.step(x, y); if (baked && baked.wide) baked.wide.step(x, y); for (const f of alongs) f(x, y); if (!shelf) return;
+  const x = camera.position.x, y = -camera.position.z; if (land) land.step(x, y); if (squares) squares.step(x, y); if (baked && baked.wide) baked.wide.step(x, y); for (const f of alongs) f(x, y); if (!shelf) return;
   if (dt > 0 && dt < 0.2 && Math.abs(x - eye.x) < 120 * dt) { const k = Math.min(1, dt * 4); eye.vx += ((x - eye.x) / dt - eye.vx) * k; eye.vy += ((y - eye.y) / dt - eye.vy) * k; } else eye.vx = eye.vy = 0; eye.x = x; eye.y = y;
   if (near) near.update(dt, x, y, eye.vx, eye.vy, renderer.getDrawingBufferSize(tall).y * (POST_ON ? POST.res : 1), Math.tan(camera.fov * Math.PI / 360)); shelf.flush();
 }
 watchShadows(renderer); skipEmpty(renderer);
 // what lies behind the houses round the eye is left out of the picture (skyline.js; ?skyline=off draws it all the same)
-const skyline = params.get('skyline') === 'off' ? null : makeSkyline([...(houses ? blocksFromHouses(houses.plan, houses.kit, BASE).map((b) => ({ ...b, top: b.top - 1.5 })) : []), ...(naya ? naya.plan.homes.filter((h) => h.kind !== 'plot' && h.kind !== 'frame').map((h) => ({ ...h, top: h.top - BASE - 1 })) : [])]), hiddenNow = skyline && watchSkyline({ THREE, renderer, camera, line: skyline, shadow: inShadow, hills: track.net && track.ground && baked ? hillsOf({ height: (x, y) => track.ground.height(x, y) - BASE, ...baked.meta.bounds, tubes: tubesOf(track.net).map(({ R, a, b }) => R.points.slice(a, b + 1).filter((p, i, L) => i % 8 === 0 || i === L.length - 1).map((p) => [p.x, p.y, p.h - BASE])) }) : null });
+const skyline = params.get('skyline') === 'off' ? null : makeSkyline([...(houses ? blocksFromHouses(houses.plan, houses.kit, BASE).map((b) => ({ ...b, top: b.top - 1.5 })) : []), ...(land ? land.blocks() : []), ...(naya ? naya.plan.homes.filter((h) => h.kind !== 'plot' && h.kind !== 'frame').map((h) => ({ ...h, top: h.top - BASE - 1 })) : [])]), hiddenNow = skyline && watchSkyline({ THREE, renderer, camera, line: skyline, shadow: inShadow, hills: track.net && track.ground && baked ? hillsOf({ height: (x, y) => track.ground.height(x, y) - BASE, ...baked.meta.bounds, tubes: tubesOf(track.net).map(({ R, a, b }) => R.points.slice(a, b + 1).filter((p, i, L) => i % 8 === 0 || i === L.length - 1).map((p) => [p.x, p.y, p.h - BASE])) }) : null });
 const farShade = SHOT || params.get('steady') === 'off' ? null : steadyFarShadow({ renderer, sun: light.sun, size: LOOK.shadow.mapSize, plain: SCENE.light.kind === 'lite' });
 if (params.get('cull') !== 'off') {
   const TILE = { terrain: SCENE.land.tile, 'terrain-far': SCENE.land.farTile, 'road-layer5': SCENE.land.roadTile, 'wall-layer5': SCENE.land.roadTile, rockwall: SCENE.land.roadTile, rim: 9000 };
@@ -373,7 +376,7 @@ let worldLight = null, ssao = null, reflections = null, waterSees = null;
 if (POLISH) {
   const t0 = performance.now();
   const B = baked.meta.bounds;
-  await need('light.map'); const map = made('light.map', () => {
+  await need('light.map'); if (land) await land.first(opensAt.x, opensAt.y); const map = land ? land.LM.map : made('light.map', () => {
   const trees = [];
   // every tree of the map (the same cell-by-cell placement the trees are drawn from), only in cells near the track:
   // nothing grows further than vegplace.js' FAR_LIMIT from the road
@@ -386,7 +389,7 @@ if (POLISH) {
   return buildWorldMap({ bounds: B, BASE, heightAt: baked.heightAt, road: track.points,
     blocks: [...(houses ? blocksFromHouses(houses.plan, houses.kit, BASE) : []), ...blocksFromHome(track.home, BASE), ...(track.side ? rcBlocks(track.side.items, BASE) : []), ...(track.net && track.ground ? blocksOf(nayaPlan(track), BASE) : [])],
     crowns: veg ? crownsFromTrees(trees, veg.world.variants) : [], ground: veg ? veg.world.ground : null }); });
-  await breathe(); worldLight = createWorldLight({ renderer, light, map, tunnels: track.net ? tubesOf(track.net).map(({ R, a, b }) => R.points.slice(a, b + 1).map((p) => [p.x, p.y])) : [], wood: baked && baked.wood }); await breathe();
+  await breathe(); worldLight = createWorldLight({ renderer, light, map, tunnels: track.net ? tubesOf(track.net).map(({ R, a, b }) => R.points.slice(a, b + 1).map((p) => [p.x, p.y])) : [], wood: baked && baked.wood }); if (land) land.LM.light = worldLight; await breathe();
   if (ambient) ambient.over = (x, y, z) => shadeAt(map, x, y, z - BASE);          // (no sun flare through houses and trees)
   if (QP.ssao || SCENE.light.kind === 'full') {
   ssao = createSSAO(renderer);
@@ -1535,6 +1538,7 @@ function oneFrame(now) {
     if (water) water.update(100);
     light.update(camera); if (clouds) clouds.update(camera, 100);
     drawFrame();
+    if (land && !land.settled(camera.position.x, -camera.position.z)) shotFrames = 0;
     if (model && ++shotFrames === (POST.taa.on ? 12 : 4)) window.__shotReady = true;   // (12: the smoothing settles)
     requestAnimationFrame(frame);
     return;

@@ -19,6 +19,7 @@ import { drawSide, rchouse, kiosk } from './netmesh.js';
 import { NET_LAMP } from './litepaint.js';
 import { farmLite } from './litepaint.js';
 import { CITY_VERTEX, CITY_FACE } from './nayamesh.js';
+import { TERAI } from './province/walls.js';
 
 // the array: [file, tile m]
 export const FILL_TEX = [
@@ -566,9 +567,9 @@ vec3 fkLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   normal = normalize((viewMatrix * vec4(fkWorldN, 0.0)).xyz);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += diffuseColor.rgb * vFkG * netLamp * vec3(1.0, 0.93, 0.80);      // (the tunnel's lamps: its brightness is painted in, netmesh.js)`);
-    if (city) shader.fragmentShader = shader.fragmentShader.replace('float fkRough; vec3 fkWorldN;', 'float fkRough; vec3 fkWorldN;' + CITY_FACE.common).replace('float roughnessFactor = fkRough;', CITY_FACE.map + '\n  float roughnessFactor = fkRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = cyMetal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += cyGlow;');
+    if (city) shader.fragmentShader = shader.fragmentShader.replace('float fkRough; vec3 fkWorldN;', 'float fkRough; vec3 fkWorldN;' + CITY_FACE.common).replace('float roughnessFactor = fkRough;', (city === 'terai' ? TERAI(CITY_FACE.map) : CITY_FACE.map) + '\n  float roughnessFactor = fkRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = cyMetal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += cyGlow;');
   };
-  m.customProgramCacheKey = () => (city ? 'peregrine-city-1' : 'peregrine-fill') + (PAINT_LITE ? '-lite-2' : '-3'); m.name = city ? 'naya' : '';
+  m.customProgramCacheKey = () => (city ? (city === 'terai' ? 'peregrine-terai-1' : 'peregrine-city-1') : 'peregrine-fill') + (PAINT_LITE ? '-lite-2' : '-3'); m.name = city ? 'naya' : '';
   return m;
 }
 
@@ -587,6 +588,9 @@ export function planFill(track) {
   const pieces = made('fill.pieces', () => makeFillPlan(track, track.ground.height, riverPath(track)));
   return { pieces, lookup: fillLookup(pieces) };
 }
+
+// the houses' paint alone, for a world whose houses come from elsewhere (province/)
+export async function loadCityPaint(renderer) { const pairs = FILL_TEX.map((f) => [`./${f[0]}_albedo.webp`, `./${f[0]}_normal.webp`, f[1]]), tex = !PAINT_LITE ? { lib: library(renderer), at: library(renderer).take(pairs, { fine: false }) } : await packedArrays(FILL_TEX.map((f) => `./${f[0]}_albedo.webp`), FILL_TEX.map((f) => `./${f[0]}_normal.webp`), 2048, renderer, 'the houses of the province', true, { hao: false }); return fillMaterial(tex, 'terai'); }
 
 // builds the pieces into the scene in blocks of ~250 m, each its own mesh (culled by view as usual)
 const NEAR_ONLY = new Set(['lamp', 'signal', 'busstop', 'blocks', 'cutwall', 'rail', 'pole', 'kmstone', 'post', 'tube']);
