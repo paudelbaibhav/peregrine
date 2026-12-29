@@ -42,3 +42,6 @@
 15:29:49 run 012-trees day
 15:30:08 run 012-trees med
 15:30:18 finished 012-trees
+15:31:31 run 013-walls day
+15:31:56 run 013-walls med
+15:32:09 finished 013-walls
