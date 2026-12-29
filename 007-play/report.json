@@ -1,0 +1,92 @@
+{
+ "job": "007-play",
+ "commit": "5c67cb6",
+ "runs": [
+  {
+   "name": "medium",
+   "views": [
+    [
+     "1start",
+     5.19
+    ],
+    [
+     "2map",
+     2.8
+    ],
+    [
+     "3menu",
+     2.74
+    ],
+    [
+     "4back",
+     1.46
+    ],
+    [
+     "5drive",
+     9.19
+    ],
+    [
+     "6att",
+     12.18
+    ],
+    [
+     "7km9",
+     12.14
+    ],
+    [
+     "8home",
+     12.19
+    ],
+    [
+     "9att",
+     12.21
+    ],
+    [
+     "10home",
+     12.16
+    ]
+   ],
+   "open": 6.0,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1122,
+    "textures": 116,
+    "heap": 1199,
+    "land": {
+     "tiles": 302,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1062,
+    "textures": 117,
+    "heap": 886,
+    "land": {
+     "tiles": 298,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.0 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1015 ms",
+    "log TOLD start {\"s\":4,\"x\":3293,\"y\":-7116,\"z\":178.43,\"v\":0,\"geo\":1122,\"tex\":117,\"heap\":1177,\"land\":{\"tiles\":302,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD words Paused / Drive on / Map / Back on the road / Back to base / Watch the replay / Change car / Photo / Settings / Keys and controller / Credits / Enter choose",
+    "log TOLD frames 80 a second, slow ones 0",
+    "log TOLD drive {\"s\":102,\"x\":3197,\"y\":-7135,\"z\":178.55,\"v\":0,\"geo\":1136,\"tex\":117,\"heap\":1223,\"land\":{\"tiles\":306,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD at 15600 {\"s\":15600,\"x\":-1082,\"y\":5108,\"z\":195.46,\"v\":0,\"geo\":1095,\"tex\":117,\"heap\":726,\"land\":{\"tiles\":298,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD at 9000 {\"s\":9000,\"x\":-253,\"y\":-1245,\"z\":186.87,\"v\":0,\"geo\":1042,\"tex\":117,\"heap\":644,\"land\":{\"tiles\":306,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD at 60 {\"s\":61,\"x\":3237,\"y\":-7126,\"z\":178.43,\"v\":0,\"geo\":1073,\"tex\":117,\"heap\":681,\"land\":{\"tiles\":302,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD at 15600 {\"s\":15600,\"x\":-1082,\"y\":5108,\"z\":195.46,\"v\":0,\"geo\":1103,\"tex\":117,\"heap\":787,\"land\":{\"tiles\":298,\"homes\":0,\"streets\":0,\"bytes\":0}}",
+    "log TOLD at 60 {\"s\":61,\"x\":3237,\"y\":-7126,\"z\":178.43,\"v\":0,\"geo\":1062,\"tex\":117,\"heap\":908,\"land\":{\"tiles\":298,\"homes\":0,\"streets\":0,\"bytes\":0}}"
+   ]
+  }
+ ]
+}

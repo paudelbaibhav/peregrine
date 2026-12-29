@@ -22,3 +22,5 @@
 14:29:14 run 006-play medium
 14:29:14 error {"exceptionId": 1, "text": "Uncaught", "lineNumber": 0, "columnNumber": 51, "scriptId": "6", "stackTrace": {"callFrames": [{"functionName": "", "scriptId": "6", "url": "", "lineNumber": 0, "columnNumber": 51}, {"functionName": "", "scriptId": "6", "url": "", "lineNumber": 0, "columnNumber": 362}]}, "exception": {"type": "object", "subtype": "error", "className": "TypeError", "description": "TypeError: Cannot read properties of undefined (reading 'info')\n    at <anonymous>:1:52\n    at <anonymou
 14:29:14 finished 006-play
+14:33:39 run 007-play medium
+14:35:08 finished 007-play
