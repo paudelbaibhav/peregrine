@@ -15,7 +15,7 @@ export function createGlow({ scene }) {
   const quad = new THREE.InstancedBufferGeometry(); quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
   const at = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4), col = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4), way = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); for (const a of [at, col, way]) a.setUsage(THREE.DynamicDrawUsage);
   quad.setAttribute('iAt', at); quad.setAttribute('iCol', col); quad.setAttribute('iWay', way); quad.instanceCount = 0;      // iAt: place, how wide the lamp is (m); iCol: colour x strength, height over the road; iWay: where it shines, how narrow (0: all round)
-  const base = { transparent: true, depthWrite: false, depthTest: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, toneMapped: false, fog: false, side: THREE.DoubleSide };
+  const base = { transparent: true, depthWrite: false, depthTest: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: DIRECT ? THREE.OneMinusDstColorFactor : THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, toneMapped: false, fog: false, side: THREE.DoubleSide };
   const glow = new THREE.ShaderMaterial({ ...base, uniforms: U, vertexShader: `
 attribute vec4 iAt, iCol, iWay; uniform vec2 gView; uniform float gMurk; varying vec2 vQ; varying vec3 vC; varying float vK;
 ${HAZE_GLSL()}
@@ -27,7 +27,7 @@ void main() {
   gl_Position = max( vC.r, max( vC.g, vC.b ) ) < 0.002 ? vec4( 0.0, 0.0, 2.0, 1.0 ) : projectionMatrix * v;
 }`, fragmentShader: `
 uniform float gMurk; varying vec2 vQ; varying vec3 vC; varying float vK;
-void main() { float r = length( vQ ), e = 1.0 - smoothstep( vK * 0.6, vK, r ); if ( e <= 0.0 ) discard; vec3 c = vC * ( 1.0 * exp( - r * r * 0.9 ) + ( 0.030 + 0.05 * gMurk ) / ( 0.35 + r * r ) * e + 0.010 * gMurk * exp( - r * 0.35 ) * e ); ${OUT} }` });
+void main() { float r = length( vQ ), e = max( 0.0, 1.0 - r / vK ); e *= e; if ( e <= 0.0 ) discard; vec3 c = vC * ( 1.0 * exp( - r * r * 0.9 ) + ( 0.030 + 0.05 * gMurk ) / ( 0.35 + r * r ) * e + 0.010 * gMurk * exp( - r * 0.35 ) * e ); ${OUT} }` });
   const G = new THREE.Mesh(quad, glow); G.name = 'fx-glow'; G.frustumCulled = false; G.renderOrder = 950; G.visible = false; scene.add(G);
   // the streak under a lamp on a wet road: a card that lies on the road from the lamp's foot to the eye
   const streak = new THREE.ShaderMaterial({ ...base, uniforms: U, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: `
@@ -46,7 +46,8 @@ void main() { float e = exp( - vQ.x * vQ.x * 3.5 ) * ( 1.0 - smoothstep( 0.8, 1.
   const pg = new THREE.PlaneGeometry(1, 1, 6, 1).rotateX(-Math.PI / 2), pool = new THREE.InstancedMesh(pg, new THREE.ShaderMaterial({ ...base, uniforms: U, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: `
 attribute vec3 iLamp; varying vec2 vQ; varying vec3 vC;
 ${HAZE_GLSL()}
-void main() { vQ = position.xz * 2.0; vec4 w = instanceMatrix * vec4( position, 1.0 ); vec3 r = w.xyz - cameraPosition; float d = length( r ); vC = iLamp * hazeThrough( r / d, d ); gl_Position = projectionMatrix * viewMatrix * w; }`, fragmentShader: `
+void main() { vQ = position.xz * 2.0; vec4 w = instanceMatrix * vec4( position, 1.0 ); vec3 r = w.xyz - cameraPosition; float d = length( r );      // (a flat card on a road that is not flat: drawn a twentieth nearer to the eye than it is, so the crown of the road does not cut it off)
+  vC = iLamp * hazeThrough( r / d, d ); gl_Position = projectionMatrix * viewMatrix * vec4( cameraPosition + r * 0.95, 1.0 ); }`, fragmentShader: `
 uniform float gWet; varying vec2 vQ; varying vec3 vC;
 void main() { float x = ( vQ.x + 1.0 ) * 0.5, y = vQ.y / ( 0.30 + 0.70 * x ), a = exp( - 5.0 * ( y - 0.32 ) * ( y - 0.32 ) ) + exp( - 5.0 * ( y + 0.32 ) * ( y + 0.32 ) ), f = smoothstep( 0.0, 0.14, x ) * pow( max( 0.0, 1.0 - x ), 1.7 ) * ( 1.0 - smoothstep( 0.75, 1.0, abs( y ) ) ); vec3 c = vC * a * f * ( 1.0 - 0.6 * gWet ); ${OUT} }` }), POOLS);
   const lampOf = new THREE.InstancedBufferAttribute(new Float32Array(POOLS * 3), 3); lampOf.setUsage(THREE.DynamicDrawUsage); pg.setAttribute('iLamp', lampOf); pool.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pool.name = 'fx-glow-pools'; pool.frustumCulled = false; pool.renderOrder = 930; pool.count = 0; pool.visible = false; scene.add(pool);

@@ -5,6 +5,7 @@
 //   fixed    an hour, a month and a weather picked by hand
 // A race against the clock is always driven in the same light, on a dry road (`race`): the hour and the weather of the world's own file.
 import * as THREE from 'three';
+import { sunDirection } from '../sun.js';
 import { WORLD } from '../world.js';
 import { hazeUniforms } from '../light.js';
 import { CLOUDS } from '../clouds.js';
@@ -36,7 +37,7 @@ export function createClimate({ renderer, scene, light, clouds, BASE, level = 'm
   }
   // how wet the ground is after the last hours (when the clock jumps)
   function soaked(t, w) { if (set.kind !== 'season' || S.race) return [w.rain > 0.02 ? 1 : 0, w.rain > 0.02 ? 0.45 + 0.4 * w.rain : 0]; let a = 0, b = 0; for (let k = -36; k <= 0; k++) [a, b] = dry(a, b, weatherAt(later(t, k / 12)), 300, 0.5); return [a, b]; }
-  function dry(a, b, w, dt, sun) { const r = w.rain; a = clamp(a + dt * (r * 0.030 - (r > 0.01 ? 0 : 1) * (0.00030 + 0.0011 * sun) * (1 - 0.7 * w.deck))); b = clamp(b + dt * (r * 0.0055 - (r > 0.05 ? 0 : 1) * (0.00012 + 0.00042 * sun) * (1 - 0.6 * w.deck)), 0, 0.4 + 0.6 * w.rain > b ? 1 : 1); return [a, b]; }
+  function dry(a, b, w, dt, sun) { const r = w.rain; a = clamp(a + dt * (r * 0.030 - (r > 0.01 ? 0 : 1) * (0.00030 + 0.0011 * sun) * (1 - 0.7 * w.deck))); b = clamp(b + dt * (r * 0.0055 - (r > 0.05 ? 0 : 1) * (0.00012 + 0.00042 * sun) * (1 - 0.6 * w.deck))); return [a, b]; }
 
   let time = 0; function apply(dt, jump, eye, camera, inside) { time = (time + dt) % 3600;
     const F = light.flow; F.weather = S.w; if (jump) { F.setTime(S.t); } else F.step(S.t, S.w, dt);
@@ -68,13 +69,16 @@ export function createClimate({ renderer, scene, light, clouds, BASE, level = 'm
     const h = big ? 0.95 : two ? 0.72 : 0.86, w = two ? W - 0.28 : 0, warm = o.id % 5 < 2 ? HEAD : [0.95, 0.98, 1.0], at = (u, q, up, col, str, wide, dir, nar) => glow.lamp(x + c * u + s * q, z + up + (o.pitch || 0) * u, -(y + s * u - c * q), col, str, wide, up, dir * c, 0, -dir * s, nar);
     const S1 = (big ? 17 : two ? 14 : 11) * k; if (two) { at(L + 0.03, w, h, warm, S1, 0.17, 1, 7); at(L + 0.03, -w, h, warm, S1, 0.17, 1, 7); } else at(L * 0.8, 0, h, warm, S1, 0.16, 1, 7);
     const br = o.brake > 0.1 || o.acc < -0.8 ? 1 : 0, S2 = (br ? 5.5 : 1.7) * Math.max(k, br * 0.6); if (two) { at(-L - 0.03, w + 0.08, h, br ? BRAKE : TAIL, S2, 0.14, -1, 2.2); at(-L - 0.03, -w - 0.08, h, br ? BRAKE : TAIL, S2, 0.14, -1, 2.2); } else at(-L * 0.85, 0, h * 0.85, br ? BRAKE : TAIL, S2, 0.10, -1, 2.2);
-    if (d < 230 && k > 0.2) glow.pool(x + c * L, z, -(y + s * L), o.yaw, o.pitch || 0, two ? 24 : 17, two ? 9 : 5.5, warm, 0.085 * k * (big ? 1.25 : 1));
+    if (d < 230 && k > 0.2) glow.pool(x + c * L, z, -(y + s * L), o.yaw, o.pitch || 0, two ? 24 : 17, two ? 9 : 5.5, warm, 0.085 * k * k * (big ? 1.25 : 1));
   }
 
   const api = { S, set, lamps, glow, RACE,
     // the world of the pictures and the tools: exactly this hour and this weather, at once
     still(t, w) { still = true; const T = { ...S.t, ...t }, W = typeof w === 'string' ? KINDS[w] : w || S.w; S.t = T; S.w = { ...CLEAR, ...W }; [S.wet, S.pools] = W.wet != null ? [W.wet, W.pools || 0] : [S.w.rain > 0.02 ? 1 : 0, S.w.rain > 0.02 ? 0.45 + 0.4 * S.w.rain : 0]; first = true; },
     pick(o) { const was = { ...set }; Object.assign(set, o); if (o.mode === 'fast' && was.mode !== 'fast') fastAt = hoursOf(S.t); if (o.mode === 'fixed' && was.mode !== 'fixed' && o.hour == null) set.hour = Math.round(S.t.hour * 4) / 4; still = false; },
+    // the garage is a room with its own lamps: it is lit from the one fine afternoon, whatever the hour outside
+    room(on, eye) { const F = light.flow; if (S.race) return; F.weather = on ? RACE.w : S.w; F.setTime(on ? RACE.t : S.t); lamps.step(on ? 0 : 0.02 < S.night ? soft(0.05, 0.9, S.night) : 0, eye.x, -eye.z); },
+    fine: () => sunDirection(place, RACE.t),      // (where the sun stands in that light)
     race(on) { if (S.race === on) return; S.race = on; first = true; },
     // once a frame. eye: the camera; traffic: the vehicles near it; back: how long ago their place was
     update(dt, { camera, traffic = null, back = 0, own = null, inside = false, hold = false }) {

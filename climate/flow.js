@@ -33,6 +33,7 @@ export function createFlow({ renderer, scene, air, pmrem, envScene, ground, LOOK
     // the light that throws shadows. Its shadows are drawn anew when it has gone on by a twelfth of a degree: a hand's breadth at the top of a house
     V.set(...A.shine.dir).normalize(); if (all || V.angleTo(dir) > FLOW.turn * RAD) { dir.copy(V); light.sun.position.copy(V); light.sun.updateMatrixWorld(); L.dir = A.shine.dir; }
     const c = A.shine.color, peak = Math.max(c[0], c[1], c[2], 1e-6); light.sun.color.setRGB(c[0] / peak, c[1] / peak, c[2] / peak); light.sun.intensity = peak > 2e-6 ? peak : 0;
+    light.glare = A.shine.moon ? 0.05 : A.veil * Math.min(1, peak / 12) ; { const k = A.E * LOOK.sunLux * 0.30 / Math.PI + 0.012 * A.night; light.skyRad = [k * 0.9, k, k * 1.12]; }
     haze.hazeSunDir.value.copy(A.shine.moon ? dir : V.set(...s)); haze.hazeSunColor.value.setRGB(...c).multiplyScalar(LOOK.haze.sunGlow); haze.hazeDust.value = A.dust; haze.hazeFog.value.set(A.mist[0], A.mist[1], 0, 0);
     const E = LOOK.sunLux * A.boost * (1 + 2.2 * flash.k * (0.25 + A.night)); air.power(E, LOOK.sky.gain * A.thin, LOOK.sky.light * A.thin); scene.environmentIntensity = LOOK.skyLight;
     if (all) tables(); domeMore.skVeil.value = A.veil; domeMore.skRough.value.z = 0.62 + 0.45 * w.dark; domeMore.skRough.value.w = 0.22 + 0.36 * w.dark; domeMore.skStar.value = A.star; domeMore.skMoon.value.set(...moon.dir, 0.25 + 0.75 * moon.lit);

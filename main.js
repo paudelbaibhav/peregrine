@@ -1214,7 +1214,7 @@ let still = 0, wantQ = PICKED;                       // still: pictures left to 
 const cycle = (list, v, by) => list[(list.indexOf(v) + by + list.length) % list.length], onOff = (v) => (v ? 'On' : 'Off');
 const WIPERS = ['Off', 'Now and then', 'Slow', 'Fast'], flip = (name) => () => { pressSwitch(carView.cabin, name); };
 // Change car (ui/garage.js): car, setup and world; what is picked is kept, and the game loads again with it
-await breathe(); const toCamera = Math.atan2(-light.state.dir[2], light.state.dir[0]) + 50 * Math.PI / 180, sizeOf = () => ({ long: SPEC.bodyHalf.length, wide: SPEC.bodyHalf.width, high: SPEC.height || 1.4 }), room = SHOT ? null : createShowroom({ car: sizeOf() });
+await breathe(); const toCamera = Math.atan2(...((d) => [-d[2], d[0]])(climate ? climate.fine() : light.state.dir)) + 50 * Math.PI / 180, sizeOf = () => ({ long: SPEC.bodyHalf.length, wide: SPEC.bodyHalf.width, high: SPEC.height || 1.4 }), room = SHOT ? null : createShowroom({ car: sizeOf() });
 if (room) { const g = createCar(SPEC); placeOnGrid(track, g, START_FINISH_AT - (WORLD.garage ? WORLD.garage[0] : 0)); room.place(g.x, g.z - BASE, -g.y, toCamera); scene.add(room.mesh); }
 const setups = SHOT ? {} : await loadSetups(), known = {}; let garage = createGarage({ car: CAR.id, setup: CAR.setupId, world: WORLD.id }, setups, shop);
 // driving freely is the game; a time lap is picked on the map and ends in driving freely again (Dec 24: one open world, no choice before it)
@@ -1453,11 +1453,11 @@ function showCar(on) {
   if (on) {
     roadState = { ...trackState }; const show = createCar(SPEC); Object.assign(trackState, placeOnGrid(track, show, START_FINISH_AT - (WORLD.garage ? WORLD.garage[0] : 0))); trackState.ground = { ...trackState.ground, slopeAlong: 0, slopeSide: 0 }; capture(show, pose); pose.steer = ROOM.steer;
     outside = scene.children.filter((o) => o.visible && o !== light.sun && o !== model && o !== room.mesh); for (const o of outside) o.visible = false; if (parts) parts.scene.visible = false;
-    indoors(model, true); room.mesh.visible = true; sunWas = light.sun.intensity; light.sun.intensity = sunWas * (reflections ? ROOM.sun : ROOM.sunLite); if (!reflections) scene.environmentIntensity *= ROOM.skyLite; headWas = carView.cabin.lamps.head; leanZ = leanX = 0; placeModel(1); if (reflections) { scene.updateMatrixWorld(); reflections.studio(model.position); }
+    if (climate) climate.room(true, camera.position); indoors(model, true); room.mesh.visible = true; sunWas = light.sun.intensity; light.sun.intensity = sunWas * (reflections ? ROOM.sun : ROOM.sunLite); if (!reflections) scene.environmentIntensity *= ROOM.skyLite; headWas = carView.cabin.lamps.head; leanZ = leanX = 0; placeModel(1); if (reflections) { scene.updateMatrixWorld(); reflections.studio(model.position); }
   } else {
     guest.clear(); room.stands(true); indoors(model, false);
     for (const k of Object.keys(trackState)) delete trackState[k]; Object.assign(trackState, roadState); roadState = null; capture(car, pose);
-    for (const o of outside) o.visible = true; outside = []; if (parts) parts.scene.visible = true; room.mesh.visible = false; light.sun.intensity = sunWas; if (!reflections) scene.environmentIntensity /= ROOM.skyLite; carView.cabin.lamps.head = headWas; placeModel(1); if (veg) veg.update(pose.x, pose.y, true);
+    for (const o of outside) o.visible = true; outside = []; if (parts) parts.scene.visible = true; room.mesh.visible = false; light.sun.intensity = sunWas; if (!reflections) scene.environmentIntensity /= ROOM.skyLite; carView.cabin.lamps.head = headWas; if (climate) climate.room(false, camera.position); placeModel(1); if (veg) veg.update(pose.x, pose.y, true);
   }
   if (post) post.cut();
 }
