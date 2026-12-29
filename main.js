@@ -751,6 +751,8 @@ function ghostLook(on) {
   ghostShown = on;
 }
 const rollQ = new THREE.Quaternion(), tilt0 = new THREE.Quaternion(), xAxis = new THREE.Vector3(1, 0, 0), rollOff = new THREE.Vector3(), cgL = new THREE.Vector3();
+// where the shade under the car lies (climate/glow.js): on the road, as long as it stands on it
+const underCarAt = () => { const h = pose.z - (trackState.ground.height ?? pose.z); return !model || roadState || Math.abs(pose.roll || 0) > 0.3 || h > 0.6 ? null : { x: pose.x, y: pose.y, z: pose.z - h - BASE, yaw: pose.yaw, pitch: Math.atan2(fwd.y, Math.hypot(fwd.x, fwd.z)), long: SPEC.bodyHalf.length, wide: SPEC.bodyHalf.width }; };
 function placeModel(dt) {
   if (!model) return;
   const g = trackState.ground, loc = trackState.loc;
@@ -1419,7 +1421,7 @@ $('laps').addEventListener('click', (e) => { if (e.target.closest && e.target.cl
 function pausedFrame(dt) {                          // time stands still: the last picture stays, drawn again only when something on it changed
   if (sound && sound.ctx && sound.ctx.state === 'running') sound.ctx.suspend();
   acc = 0; if (inRoom()) matesIdle(dt); if (menu.page === 'map') return mapFrame(dt); if (orbit) return orbitFrame(dt);
-  if (climate && menu.page === 'day') { climate.update(dt, { camera, inside: cams.inside, traffic: flow && flow.cars }); light.update(camera); if (clouds) clouds.update(camera, performance.now() / 1000); still = Math.max(still, 1); }      // (the sky changes while one picks it)
+  if (climate && menu.page === 'day') { climate.update(dt, { camera, own: underCarAt(), inside: cams.inside, traffic: flow && flow.cars }); light.update(camera); if (clouds) clouds.update(camera, performance.now() / 1000); still = Math.max(still, 1); }      // (the sky changes while one picks it)
   if (tale) tale.idle(dt); if (still > 0) { if (menu.page === 'film' && still === 8 && veg) veg.update(pose.x, pose.y, true); still--; moveCamera(dt, true); drawFrame(); }      // (behind a film the road of the drive after it is laid out)
 }
 // the others drive on meanwhile: their distances in the list, their cars on the map
@@ -1553,7 +1555,7 @@ function oneFrame(now) {
     if (plants) plants.update(camera.position.x, camera.position.z);
     if (props) props.update(0, null, camera);
     if (water) water.update(100);
-    light.update(camera); if (climate) climate.update(0, { camera, traffic: flow && flow.cars }); if (clouds) clouds.update(camera, 100);
+    light.update(camera); if (climate) climate.update(0, { camera, traffic: flow && flow.cars, own: underCarAt() }); if (clouds) clouds.update(camera, 100);
     drawFrame();
     if (model && ++shotFrames === (POST.taa.on ? 12 : 4)) window.__shotReady = true;   // (12: the smoothing settles)
     requestAnimationFrame(frame);
@@ -1625,7 +1627,7 @@ function drivePicture(dt, now, part) {
   updateEffects(dt);
   if (sound && !(show && show.on && !show.playing)) sound.frame(fxInput, dt); if (climate) climate.sound(sound, { inside: cams.inside, speed: Math.abs(car.vx) });
   if (!show || !show.on) shake(dt);
-  light.update(camera); if (climate) { climate.race(!!laps.mode || !!(bench && bench.on) || !!racing('way')); climate.update(dt, { camera, inside: cams.inside && !orbit, traffic: flow && flow.cars, back: (1 - part) * PHYSICS_DT }); } if (clouds) clouds.update(camera, now / 1000);
+  light.update(camera); if (climate) { climate.race(!!laps.mode || !!(bench && bench.on) || !!racing('way')); climate.update(dt, { camera, own: underCarAt(), inside: cams.inside && !orbit, traffic: flow && flow.cars, back: (1 - part) * PHYSICS_DT }); } if (clouds) clouds.update(camera, now / 1000);
   postNote.t -= dt; if (hello) hello.step(dt, quiet ? 0 : Math.abs(car.vx), padNow.on);
   hud(quiet);
   lapHud(dt, quiet);

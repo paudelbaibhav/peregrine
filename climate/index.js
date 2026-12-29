@@ -11,6 +11,7 @@ import { hazeUniforms } from '../light.js';
 import { CLOUDS } from '../clouds.js';
 import { CLEAR, KINDS, blend, later, nowThere, seasonOf, weatherAt, warmth, sunTimes } from './almanac.js';
 import { lightsAt, setLights } from './windows.js';
+import { LIGHT_NOW } from '../carworld.js';
 import { createLamps, LAMP } from './lamps.js';
 import { createGlow } from './glow.js';
 import { SEASON, setSeason } from './season.js';
@@ -25,6 +26,7 @@ export const HEAD = [1.0, 0.92, 0.78], TAIL = [1.0, 0.05, 0.02], BRAKE = [1.0, 0
 export function createClimate({ renderer, scene, light, clouds, BASE, level = 'medium' }) {
   const place = WORLD.place, RACE = { t: { ...WORLD.time }, w: { ...KINDS[WORLD.climate.kind || 'clear'] } }, set = { mode: 'real', hour: WORLD.time.hour, month: 0, kind: 'season', minutes: 48, live: false };
   const lamps = createLamps({ air: light.air, BASE }), glow = createGlow({ scene }), rain = createRain({ scene, level }), S = { t: { ...WORLD.time }, w: { ...RACE.w }, wet: 0, pools: 0, race: false, night: 0, storm: 0, thunder: [], season: null }, live = createLive({ place }), noise = createWeatherSound();
+  LIGHT_NOW.level = () => light.flow.A.E + 0.02;
   let first = true, still = false, base = nowThere(place.tz), fastAt = hoursOf(base), picked = null, bolt = null, next = 3, wait = 0, seasonDay = -1;
 
   // ---- what the clock and the air should be now
@@ -40,7 +42,7 @@ export function createClimate({ renderer, scene, light, clouds, BASE, level = 'm
   function dry(a, b, w, dt, sun) { const r = w.rain; a = clamp(a + dt * (r * 0.030 - (r > 0.01 ? 0 : 1) * (0.00030 + 0.0011 * sun) * (1 - 0.7 * w.deck))); b = clamp(b + dt * (r * 0.0055 - (r > 0.05 ? 0 : 1) * (0.00012 + 0.00042 * sun) * (1 - 0.6 * w.deck))); return [a, b]; }
 
   let time = 0; function apply(dt, jump, eye, camera, inside) { time = (time + dt) % 3600;
-    const F = light.flow; F.weather = S.w; if (jump) { F.setTime(S.t); } else F.step(S.t, S.w, dt);
+    const F = light.flow; F.weather = S.w; if (jump) { F.setTime(S.t); LIGHT_NOW.anew++; } else F.step(S.t, S.w, dt);
     CLOUDS.coverage = S.w.cumulus * (1 - 0.35 * S.w.deck);
     const A = F.A, lux = light.lux; S.night = 1 - soft(120, 1500, lux);
     const day = Math.floor(hoursOf(S.t) / 24); if (day !== seasonDay || jump) { seasonDay = day; S.season = seasonOf(S.t); setSeason(S.season); }
@@ -61,7 +63,8 @@ export function createClimate({ renderer, scene, light, clouds, BASE, level = 'm
     if (k > 0.01) for (const l of lamps.near) { const d = Math.hypot(l.x - eye.x, -l.y - eye.z); if (d > 900) continue; const c = l.warm ? LAMP.warm : LAMP.white, s = l.heads > 4 ? 9 : 5.5; if (l.heads > 4) { for (let q = 0; q < 8; q++) if (d < 260 || q % 4 === 0) glow.lamp(l.x + 1.15 * Math.cos(q * Math.PI / 4), l.z, -l.y + 1.15 * Math.sin(q * Math.PI / 4), c, s * k, 0.34, 17.6); }
       else if (d > 330 || l.heads < 2) { const o = l.heads < 2 ? 2.18 : 0; glow.lamp(l.x + Math.cos(l.a) * o, l.z, -(l.y + Math.sin(l.a) * o), c, s * k * (l.heads < 2 ? 1 : 1.5), 0.36, 9.9); } else for (const e of [-1, 1]) glow.lamp(l.x + Math.cos(l.a) * 2.18 * e, l.z, -(l.y + Math.sin(l.a) * 2.18 * e), c, s * k, 0.36, 9.9); }
     if (traffic && dusk > 0.05) for (const o of traffic) { if (o.z == null) continue; const v = (o.road === 'on' ? o.v : 0) * back, x = o.x - Math.cos(o.yaw) * v, y = o.y - Math.sin(o.yaw) * v, d = Math.hypot(x - eye.x, -y - eye.z); if (d > 420) continue; beams(o, x, y, o.z - BASE, dusk, d); }
-    if (own) for (const q of own) glow.lamp(...q);
+    if (traffic) for (const o of traffic) { if (o.z == null) continue; const v = (o.road === 'on' ? o.v : 0) * back, x = o.x - Math.cos(o.yaw) * v, y = o.y - Math.sin(o.yaw) * v, d = Math.hypot(x - eye.x, -y - eye.z), H = o.spec.half; if (d < 130) glow.shade(x, o.z - BASE, -y, o.yaw, Math.atan(o.pitch || 0), H.length, Math.max(H.width, 0.28), H.width > 0.6 ? 1.0 : 0.55, (H.width > 0.6 ? 0.95 : 0.6) * (1 - 0.7 * light.flow.A.veil) * clamp((130 - d) / 40)); }
+    if (own) glow.shade(own.x, own.z, -own.y, own.yaw, own.pitch, own.long, own.wide, 1.0, 0.95 * (1 - 0.85 * light.flow.A.veil));
     glow.end(renderer, murk, S.wet * (0.4 + 0.6 * dusk));
   }
   function beams(o, x, y, z, k, d) {
@@ -80,7 +83,7 @@ export function createClimate({ renderer, scene, light, clouds, BASE, level = 'm
     room(on, eye) { const F = light.flow; if (S.race) return; F.weather = on ? RACE.w : S.w; F.setTime(on ? RACE.t : S.t); lamps.step(on ? 0 : 0.02 < S.night ? soft(0.05, 0.9, S.night) : 0, eye.x, -eye.z); },
     fine: () => sunDirection(place, RACE.t),      // (where the sun stands in that light)
     race(on) { if (S.race === on) return; S.race = on; first = true; },
-    // once a frame. eye: the camera; traffic: the vehicles near it; back: how long ago their place was
+    // once a frame. eye: the camera; traffic: the vehicles near it; own: the player's car on the road (it has a patch of its own, carlook.js: under a grey sky that is too little); back: how long ago their place was
     update(dt, { camera, traffic = null, back = 0, own = null, inside = false, hold = false }) {
       if (hold) return; const eye = camera.position; if (!still && set.mode === 'fast' && !S.race) fastAt += dt * 24 / (set.minutes * 60);
       if (!still && set.live && set.mode === 'real' && set.kind === 'season') live.ask();

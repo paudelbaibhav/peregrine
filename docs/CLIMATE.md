@@ -24,6 +24,12 @@ Making all of the light's pictures at once takes tens of milliseconds on a small
 ## The street lamps
 949 of them (street.js `allLamps`). No material may read more than 16 pictures, and three.js would work out every lamp for every pixel. So the air's one picture (sky.js AIR_TEX) is 128 rows taller here and says, for each 8 m round the camera, which two lamps are nearest. The shader works out those two like the sun: distance, angle, gloss, and whether a house stands in the way (the light's height map).
 
+## What the car mirrors
+The photos of the street that the car's paint shows (carworld.js) are up to minutes old. Each keeps how light it was when it was taken, and is shown darker or brighter by what has changed since (`LIGHT_NOW`); when the hour is picked anew, all are taken again, the nearest first.
+
+## The shade under vehicles
+A grey sky throws no shadows, and everything seems to float. glow.js lays one soft dark card under every vehicle within 130 m, and one under the player's car, the stronger the less sun there is. One draw call.
+
 ## Brightness
 Noon is 128,000 lux, dusk one, no screen shows both. `boost` in air.js lifts the daylight as it falls, but not all the way: dusk looks dark and lamps win over it. Lamps, windows and head lights keep the strength they have on the screen. The night's own light is chosen by eye so that a road with no lamps can just be seen.
 
