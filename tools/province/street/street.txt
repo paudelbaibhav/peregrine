@@ -363,6 +363,7 @@ G 22444 L 20 8.5 5.4 R flared
 G 29262 L 19 6.5 4.8 LB arch
 G 27610 L 19 5 5.2 Y plain
 A 21540
+N 15978 name_attariya
 N 23420 name_rajpur
 N 27210 name_shahid
 N 28810 name_shanti
