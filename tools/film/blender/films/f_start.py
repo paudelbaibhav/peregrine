@@ -25,4 +25,4 @@ def shots(act, C):
         dict(L, t0=41.4, cam=C.old(41.4, 44.0, f=2.8), cast=far()),
         dict(L, t0=44.0, cam=C.old(44.0, 47.6, f=2.8), cast=[dict(key='hari', do=dict(feel=dict(smile=[(44, .3)])))] + far('c0', 'c1', 'c2', 'c3', 'c4')),
         dict(L, t0=47.6, cam=C.old(47.6, 51.4, f=4.), cast=[dict(key='flag', do=dict(gripR='fist'))] + far(*CROWD[:26])),
-        dict(L, t0=51.4, cam=C.old(51.4, 55.5, f=5.6), cast=[dict(key='flag', far=True)] + far(*CROWD[:26]), far=600)]
+        dict(L, t0=51.4, cam=C.old(51.4, 55.5, f=5.6), cast=[dict(key='flag', far=True)] + far(*CROWD[:26]), far=600, travel=1, step=3.)]
