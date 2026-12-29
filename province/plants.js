@@ -9,6 +9,12 @@ const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) 
 export const SIZE = { broad: [5.4, 13], sal: [6.2, 23], bush: [0.7, 1.05], pine: [4, 14] };
 const FORM = { broad: [{}, { sy: 0.86, sxz: 1.32, tint: [0.92, 1.02, 0.80] }, { sy: 1.12, sxz: 0.95, tint: [0.80, 0.94, 0.72] }], bush: [{}, { sy: 1.35, sxz: 0.9, tint: [0.85, 0.95, 0.75] }] };
 
+// what grows in the fenced middle of the big road, 2 m of it: bushes close together, taller ones in flower, a young tree now and then. d across, along, how big
+export function bedPlants(T, ri, r) {
+  const bed = T.g[r] - T.w[r] / 2, out = []; if (!T.dual || bed < 0.5) return out; const lush = noise(r / 24, ri * 9 + 3), n = lush < 0.14 ? 0 : Math.min(4, 1 + Math.floor(bed * 0.75 + hash(r * 5 + ri, 31)));
+  for (let k = 0; k < n; k++) { const h = hash(r * 7 + ri * 9176 + k * 331, 3), h2 = hash(r * 13 + ri * 71 + k * 577, 8), f = Math.floor(h2 * 3), flower = noise(r / 15 + 40, ri * 5 + 7), scale = (0.72 + 0.6 * h2) * Math.min(1.45, 0.8 + 0.22 * bed); out.push({ kind: 'bush', d: ((k + 0.5) / n - 0.5) * 2 * Math.max(0, bed - 0.75) + (h - 0.5) * 0.5 * Math.min(1, bed), along: (h2 - 0.5) * 1.6, scale, form: [{ tint: [1.0, 1.02, 0.62] }, { sy: 1.5, sxz: 0.85, tint: [0.86, 1.0, 0.7] }, { sy: 1.15, sxz: 1.05, tint: [0.80, 1.0, 0.66] }][f], bloom: f && flower > 0.5 && h < 0.8 ? (noise(r / 60, ri + 90) > 0.56 ? 'bloom_pink' : 'bloom_yellow') : null }); }
+  if (r % 5 === 0 && lush > 0.3 && hash(r, 9) < 0.75) out.push({ kind: 'broad', d: (hash(r, 11) - 0.5) * 0.5, along: 0, scale: 0.13 + 0.14 * hash(r, 12), form: { sy: 1.05, sxz: 0.8, tint: [0.92, 1.06, 0.72] } }); return out;
+}
 export function createPlants(L, homes, COUNT = { broad: 2, bush: 2, sal: 1 }) {
   const P = L.P, C = P.cover, q = L.newAt(), pv = L.newPave(), ln = L.newLines(), rows = new Map(), key = (i, j) => (i + 4096) * 8192 + j + 4096;
   P.roads.forEach((R, ri) => { for (let r = R.from; r <= R.to; r++) { const k = key(Math.floor(R.x[r] / CELL), Math.floor(R.y[r] / CELL)); let a = rows.get(k); if (!a) rows.set(k, (a = [])); a.push(ri, r); } });
@@ -30,7 +36,7 @@ export function createPlants(L, homes, COUNT = { broad: 2, bush: 2, sal: 1 }) {
     if (cover(mx, my) === COVER.wood) for (let k = 0; k < 26; k++) { const x = x0 + R() * CELL, y = y0 + R() * CELL; if (noise(x / 14, y / 14 + 70) > 0.42 && cover(x, y) === COVER.wood && free(x, y, 0.8, 4)) add('bush', x, y, 0.7 + 1.0 * R()); }
     // ---- what the town planted
     const L_ = rows.get(key(ci, cj)); if (L_) for (let k = 0; k < L_.length; k += 2) { const ri = L_[k], r = L_[k + 1], T = P.roads[ri], h = hash(r * 7 + ri * 9176, 3), h2 = hash(r * 13 + ri * 71, 8), g = T.g[r], hw = T.w[r] / 2, put = (kind, d, scale, f) => { const x = T.x[r] + T.ty[r] * d + T.tx[r] * (h - 0.5), y = T.y[r] - T.tx[r] * d + T.ty[r] * (h - 0.5), a = L.at(x, y, q); if (a.what === 1 || a.what === 4) return; if (wall(x, y) < 0.8) return; add(kind, x, y, scale, f); };
-      const bed = g - hw; if (T.dual && bed > 0.55) { const lush = noise(r / 24, ri * 9 + 3); if (lush > 0.18) { const y = [{ tint: [1.0, 1.02, 0.62] }, { sy: 1.5, sxz: 0.8, tint: [0.86, 1.0, 0.7] }, { sy: 1.1, sxz: 1.05, tint: [0.80, 1.0, 0.66] }][Math.floor(h2 * 3)]; put('bush', (h - 0.5) * Math.max(0, bed - 0.7) * 1.4, 0.62 + 0.75 * h2 * Math.min(1.3, bed), y); } if (r % 5 === 0 && lush > 0.3 && h2 < 0.75) put('broad', (h2 - 0.5) * 0.5, 0.13 + 0.13 * h, { sy: 1.05, sxz: 0.8, tint: [0.92, 1.06, 0.72] }); }
+      for (const b of bedPlants(T, ri, r)) { const x = T.x[r] + T.ty[r] * b.d + T.tx[r] * b.along, y = T.y[r] - T.tx[r] * b.d + T.ty[r] * b.along, a = L.at(x, y, q); if (a.what === 1 || a.what === 4 || wall(x, y) < 0.8) continue; add(b.kind, x, y, b.scale, b.form); }
       const b = Math.max(T.builtL[r], T.builtR[r]); if (r % 7 === 3) for (const side of [-1, 1]) { const w = noise(r / 40 + side * 50, ri * 5); if (w > 0.52 && T.room !== undefined) { const lo = b > 60 ? 0.15 : 0.3; put('broad', side * (g + hw + (b > 60 ? 3.1 : 5.2)), lo + 0.22 * h2, { sy: 1.0, sxz: 0.9, tint: [0.84, 1.0, 0.68] }); } } }
     return out;
   }

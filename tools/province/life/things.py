@@ -139,7 +139,7 @@ def cart(load='fruit'):      # the thela: a wooden deck on four bicycle wheels
             for y in (-.37, .37): m.bar((x, y, .74), (x, y, 1.23), .012, CHROME, 6)
         for k in range(26): u = random.Random(k); m.ball((-.70 + u.random() * .9, u.uniform(-.28, .28), .84 + .05 * u.random()), .034, P((.80, .56, .25), .7), 6, fine=k % 2 > 0)
         m.lathe((.62, .16, .74), [(.10, 0), (.15, .10), (.16, .20), (.13, .24), (0, .25)], STEEL, 14); m.lathe((.62, -.20, .74), [(.12, 0), (.13, .20), (.11, .22), (0, .22)], P((.65, .10, .08), .4), 12); m.bar((.75, 0, .74), (.75, 0, 2.05), .016, CHROME, 7)
-        m.lathe((.35, 0, 1.92), [(1.05, 0), (.7, .15), (.35, .23), (0, .26)], CLOTH, 12); m.lathe((.35, 0, 1.92), [(0, .245), (.35, .215), (.7, .135), (1.045, -.012)], CLOTH, 12); m.bar((.75, 0, 2.0), (.35, 0, 2.17), .014, CHROME, 6)
+        m.lathe((.35, 0, 1.92), [(1.05, 0), (.7, .15), (.35, .23), (0, .26)], CLOTH, 12); m.lathe((.35, 0, 1.92), [(0, .245), (.35, .215), (.7, .135), (1.045, -.012)], CLOTH, 12, raw=True); m.bar((.75, 0, 2.0), (.35, 0, 2.17), .014, CHROME, 6)
     else:      # sacks and boxes under way
         q = random.Random(9)
         for k in range(8): m.put(sack(k), (-.62 + .42 * (k % 4), -.24 + .48 * (k // 4), .73), q.uniform(-.15, .15), .86, (0, 0))
@@ -200,9 +200,9 @@ def pickup():      # the small white load carrier: cab in front, a high sided be
     m.sheet([[(x, y * w, z) for y in np.linspace(-1, 1, 9)] for x, z, w in ((1.60, 1.135, .66), (1.36, 1.41, .63), (1.125, 1.685, .60))], GLASS, .02)
     for s in (-1, 1):
         m.plate([(.26, 1.12), (.26, 1.62), (1.02, 1.62), (1.40, 1.12)], s * .80, s * .735, GLASS); m.box((.76, s * .826, 1.0), (.14, .015, .03), DARK, .004); m.box((1.34, s * .92, 1.20), (.05, .16, .13), DARK, .02); m.plate([(f + .40 * math.cos(t), R + .02 + .40 * math.sin(t)) for t in np.linspace(0, math.pi, 12)], s * .825, s * .60, DARK)
-        m.plate([(f + .355 * math.cos(t), R + .355 * math.sin(t)) for t in np.linspace(0, 6.28, 22)[:-1]], s * .60, s * .56, DARK); m.box((2.155, s * .58, .80), (.06, .24, .13), LAMP, .03); m.box((2.17, s * .73, .70), (.05, .06, .09), AMBER, .015); m.box((-2.22, s * .70, .62), (.04, .10, .16), RED, .01); m.plate([(.20, .52), (.20, .55), (1.0, .55), (1.0, .52)], s * .828, s * .82, DARK)
+        m.plate([(f + .355 * math.cos(t), R + .355 * math.sin(t)) for t in np.linspace(0, 6.28, 22)[:-1]], s * .60, s * .56, DARK); m.box((2.185, s * .56, .80), (.05, .24, .14), LAMP, .03); m.box((2.165, s * .72, .78), (.05, .06, .11), AMBER, .015); m.box((-2.22, s * .70, .62), (.04, .10, .16), RED, .01); m.plate([(.20, .52), (.20, .55), (1.0, .55), (1.0, .52)], s * .828, s * .82, DARK)
         m.box((r, s * .72, .74), (.95, .28, .03), DARK, .006)
-    m.box((2.195, 0, .78), (.02, .80, .14), DARK, .02); m.box((2.20, 0, .48), (.10, 1.58, .16), P((.16, .16, .17), .6), .04); m.box((2.255, 0, .50), (.008, .36, .12), RED, .003); m.box((-.55, 0, .52), (3.1, .70, .16), DARK, .02); m.bar((r, -.68, R), (r, .68, R), .05, DARK, 8)
+    m.box((2.19, 0, .78), (.03, .80, .14), DARK, .02); m.box((2.20, 0, .48), (.10, 1.58, .16), P((.16, .16, .17), .6), .04); m.box((2.255, 0, .50), (.008, .36, .12), RED, .003); m.box((-.55, 0, .52), (3.1, .70, .16), DARK, .02); m.bar((r, -.68, R), (r, .68, R), .05, DARK, 8)
     for s in (-1, 1): m.box((-1.08, s * .81, 1.02), (2.26, .035, .50), B, .008); [m.box((-2.12 + .42 * k, s * .835, 1.02), (.05, .03, .50), B, .006) for k in range(6)]; m.tube([(-2.16, s * .80, 1.27), (-2.16, s * .80, 1.60), (-.02, s * .80, 1.60), (-.02, s * .80, 1.27)], .018, DARK, 6); m.bar((-1.1, s * .80, 1.27), (-1.1, s * .80, 1.60), .016, DARK, 6)
     m.box((-1.08, 0, .78), (2.28, 1.64, .05), B, .006); m.box((-2.20, 0, 1.02), (.035, 1.62, .50), B, .008); m.box((.04, 0, 1.10), (.035, 1.60, .66), B, .008); m.box((-2.235, 0, .60), (.01, .36, .12), RED, .003)
     # a blue sheet tied over what it carries
@@ -293,7 +293,7 @@ def heap():      # sand or gravel by the way
     m = Model('heap'); a = np.linspace(0, 2 * math.pi, 23); rs = np.linspace(0, 1, 8); G = [[(1.5 * t * math.cos(w) * (1 + .12 * math.sin(3 * w)), 1.15 * t * math.sin(w) * (1 + .10 * math.cos(2 * w)), .74 * (1 - t) ** 1.15 + .02 * math.sin(11 * w + 9 * t) - .02) for w in a] for t in rs]; m.sheet(G, P((.64, .58, .48), .98), .02); m.lean = 0; return m
 
 def hay():      # the tall round stack beside farm houses
-    m = Model('hay'); H = P((.66, .54, .28), .97); prof = [(1.0, 0), (1.22, .35), (1.42, .95), (1.50, 1.4), (1.30, 1.9), (.90, 2.45), (.45, 2.95), (.10, 3.25)]; R = []
+    m = Model('hay'); H = P((.66, .54, .28), 1.0); prof = [(1.0, 0), (1.22, .35), (1.42, .95), (1.50, 1.4), (1.30, 1.9), (.90, 2.45), (.45, 2.95), (.10, 3.25)]; R = []
     for r, z in prof: R.append([(r * (1 + .05 * math.sin(5 * w + 3 * z) + .03 * math.sin(11 * w + z)) * math.cos(w), r * (1 + .05 * math.sin(5 * w + 3 * z)) * math.sin(w), z + .04 * math.sin(7 * w)) for w in np.linspace(0, 2 * math.pi, 21)[:-1]])
     m.loft(R, H); m.bar((0, 0, 3.1), (0, 0, 3.7), .04, WOOD, 6); m.lean = 0; return m
 
@@ -302,4 +302,11 @@ def dung(): m = Model('wood'); q = random.Random(8); [m.tube([(-.7 + q.uniform(-
 def pump():      # the hand pump every yard and corner has, on its concrete slab
     m = Model('pump'); C = P((.12, .32, .22), .5); m.box((.2, 0, .03), (1.5, 1.1, .10), P((.52, .51, .48), .95), .02); m.lathe((0, 0, .05), [(.09, 0), (.09, .03), (.035, .04), (.035, .55), (.075, .56), (.08, .80), (.085, .82), (.05, .86), (.02, .88), (0, .88)], C, 12); m.tube([(.05, 0, .72), (.20, 0, .72), (.26, 0, .62)], [.03, .026, .03], C, 8); m.bar((0, 0, .85), (0, 0, 1.0), .01, STEEL, 6); m.tube([(.04, 0, 1.0), (-.12, 0, 1.03), (-.45, 0, .82), (-.62, 0, .55)], .015, C, 7, smooth=3); m.bar((-.06, 0, .84), (-.08, 0, 1.02), .014, C, 6); m.lathe((.32, 0, .08), [(0, .005), (.10, 0), (.145, .24), (.155, .245), (.138, .24), (.095, .012)], P((.12, .32, .62), .4), 14); m.lean = 0; return m
 
-ALL = [erick, motorbike, scooter, bicycle, lambda: cart('fruit'), lambda: cart('pani'), lambda: cart('load'), tractor, lambda: trolley(1), lambda: trolley(2), pickup, stall, crate, chair, jars, cylinder, drum, sacks, boxes, pots, rack, bricks, heap, hay, dung, pump]
+def bloom(name, c1, c2):      # the flowers on a planted bush, of 1 m across and 1 m high
+    m = Model(name); q = random.Random(4)
+    for k in range(46):
+        a, t = q.random() * 6.283, q.uniform(.05, 1); r = .40 + .13 * math.sin(3 * a) * math.sin(4 * t); z = .30 + .78 * t; w = r * math.sqrt(max(.05, 1 - (t * .92) ** 2)); s = q.uniform(.7, 1.1)
+        for j in range(3): c = tuple(u + (v - u) * q.random() for u, v in zip(c1, c2)); m.ball((w * math.cos(a) + q.gauss(0, .028), w * math.sin(a) + q.gauss(0, .028), z + q.gauss(0, .022)), .030 * s, P(c, .8), 5, (1, 1, .7), fine=j > 0)
+    m.lean = 0; return m
+
+ALL = [lambda: bloom('bloom_yellow', (.95, .72, .04), (.98, .84, .12)), lambda: bloom('bloom_pink', (.80, .10, .38), (.90, .28, .52)), erick, motorbike, scooter, bicycle, lambda: cart('fruit'), lambda: cart('pani'), lambda: cart('load'), tractor, lambda: trolley(1), lambda: trolley(2), pickup, stall, crate, chair, jars, cylinder, drum, sacks, boxes, pots, rack, bricks, heap, hay, dung, pump]

@@ -11,8 +11,11 @@ SEAT = P((.055, .05, .05), .62); GLASS = P((.10, .13, .15), .08); LAMP = P((.90,
 
 class Model:
     def __init__(s, name): s.name, s.V, s.F, s.M, s.n, s.fine = name, [], [], [], 0, []
-    def add(s, v, f, paint, fine=False):
-        v = np.asarray(v, float); s.V.append(v)
+    def add(s, v, f, paint, fine=False, solid=False):
+        v = np.asarray(v, float)
+        if solid:      # a closed body: its faces must look outwards
+            c = v.mean(0); vol = sum(np.dot(v[q[0]] - c, np.cross(v[q[i]] - c, v[q[i + 1]] - c)) for q in f for i in range(1, len(q) - 1)); f = [q[::-1] for q in f] if vol < 0 else f
+        s.V.append(v)
         for q in f: s.F.append([i + s.n for i in q]); s.M.append(paint); s.fine.append(fine)
         s.n += len(v); return s
     # a box, its edges cut off by `b`
@@ -33,7 +36,7 @@ class Model:
         for (sx, sy, sz) in [(a, b_, c_) for a in (-1, 1) for b_ in (-1, 1) for c_ in (-1, 1)]: F_.append([g(sx, sy, sz, 0), g(sx, sy, sz, 1), g(sx, sy, sz, 2)][::sx * sy * sz])
         v = np.array(P_); 
         if rot is not None: v = v @ np.asarray(rot).T
-        return s.add(v + np.asarray(c, float), F_, paint, fine)
+        return s.add(v + np.asarray(c, float), F_, paint, fine, True)
     # a tube along points; r one number or one for each point
     def tube(s, pts, r, paint, n=8, caps=True, flat=1., fine=False, smooth=0):
         p = np.asarray(pts, float)
@@ -47,15 +50,15 @@ class Model:
         for k in range(m - 1):
             for i in range(n): j = (i + 1) % n; F.append([k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i])
         if caps: F.append(list(range(n))[::-1]); F.append([(m - 1) * n + i for i in range(n)])
-        return s.add(V, F, paint, fine)
+        return s.add(V, F, paint, fine, True)
     def bar(s, a, b, r, paint, n=6, fine=False): return s.tube([a, b], r, paint, n, fine=fine)
     # turned round an axis through c: profile = [(radius, along)]
-    def lathe(s, c, prof, paint, n=16, axis='z', closed=False, fine=False, arc=None):
+    def lathe(s, c, prof, paint, n=16, axis='z', closed=False, fine=False, arc=None, raw=False):
         c = np.asarray(c, float); V, F = [], []; m = len(prof); full = arc is None; a0, a1 = (0, 2 * math.pi) if full else arc; N = n if full else n + 1
         for i in range(N):
             w = a0 + (a1 - a0) * i / n; cu, su = math.cos(w), math.sin(w)
             for r, h in prof: V.append(c + (np.array([r * cu, r * su, h]) if axis == 'z' else np.array([r * cu, h, r * su]) if axis == 'y' else np.array([h, r * cu, r * su])))
-        flip = axis == 'y'
+        q = [(prof[k], prof[(k + 1) % m]) for k in range(m if closed else m - 1)]; way = sum((a[0] + b[0]) * (b[1] - a[1]) for a, b in q) if closed else sum((a[0] + b[0]) ** 2 * (b[1] - a[1]) for a, b in q); flip = (axis == 'y') != (way < 0 and not raw)
         for i in range(n):
             j = (i + 1) % N if full else i + 1
             for k in range(m if closed else m - 1): l = (k + 1) % m; q = [i * m + k, j * m + k, j * m + l, i * m + l]; F.append(q[::-1] if flip else q)
@@ -66,12 +69,12 @@ class Model:
         for k in range(m - 1):
             for i in range(n if ring else n - 1): j = (i + 1) % n; F.append([k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i])
         if caps and ring: F.append(list(range(n))[::-1]); F.append([(m - 1) * n + i for i in range(n)])
-        return s.add(V, F, paint, fine)
+        return s.add(V, F, paint, fine, bool(caps and ring))
     # a flat outline (x, z) with thickness across y
     def plate(s, xz, y0, y1, paint, fine=False):
         a = np.asarray(xz, float); area = sum(a[i][0] * a[(i + 1) % len(a)][1] - a[(i + 1) % len(a)][0] * a[i][1] for i in range(len(a))); a = a if area > 0 else a[::-1]; n = len(a); y0, y1 = min(y0, y1), max(y0, y1)
         V = [(x, y0, z) for x, z in a] + [(x, y1, z) for x, z in a]; F = [list(range(n)), [n + i for i in range(n)][::-1]] + [[i, i + n, (i + 1) % n + n, (i + 1) % n] for i in range(n)]
-        return s.add(V, F, paint, fine)
+        return s.add(V, F, paint, fine, True)
     # a thin sheet with two sides: grid of points [rows][columns]
     def sheet(s, G, paint, thick=.008):
         G = np.asarray(G, float); a, b, _ = G.shape; du = np.gradient(G, axis=0); dv = np.gradient(G, axis=1); N = np.cross(du, dv); N /= np.linalg.norm(N, axis=2)[..., None] + 1e-12; V = np.concatenate([(G + N * thick / 2).reshape(-1, 3), (G - N * thick / 2).reshape(-1, 3)]); o = a * b; F = []
@@ -85,7 +88,7 @@ class Model:
     # a wheel standing in the x-z plane: tyre, rim, and spokes ('wire', 'star' or 'disc')
     def wheel(s, c, R, w, kind='wire', rim=ALLOY, n=26, spokes=18, hub=.03, tyre=RUBBER):
         t = w; s.lathe(c, [(R - t * 1.0, -t * .42), (R - t * .55, -t * .52), (R - t * .12, -t * .38), (R, -t * .12), (R, t * .12), (R - t * .12, t * .38), (R - t * .55, t * .52), (R - t * 1.0, t * .42)], tyre, n, 'y')
-        r = R - t; k = max(.012, t * .32); s.lathe(c, [(r + .006, -t * .45), (r - k * .4, -t * .45), (r - k, -t * .12), (r - k, t * .12), (r - k * .4, t * .45), (r + .006, t * .45)], rim, n, 'y')
+        r = R - t; k = max(.012, t * .32); s.lathe(c, [(r + .006, -t * .45), (r - k * .4, -t * .45), (r - k, -t * .12), (r - k, t * .12), (r - k * .4, t * .45), (r + .006, t * .45)], rim, n, 'y', True)
         hw = max(.045, t * .6); s.lathe(c, [(0, -hw), (hub, -hw), (hub, hw), (0, hw)], rim if kind == 'star' else STEEL, 10, 'y')
         if kind == 'wire':
             for i in range(spokes):
