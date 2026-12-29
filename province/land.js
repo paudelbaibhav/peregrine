@@ -7,14 +7,23 @@ export const COVER = { grass: 0, crop: 1, wood: 2, built: 3, water: 4, sand: 5, 
 
 // lines cut into short pieces and put in boxes, so that the nearest is found among a few dozen. pieces: flat list [x0, y0, x1, y1] ...
 function boxes(n, get, size, reach, B) {
-  const nx = Math.ceil((B[2] - B[0]) / size), ny = Math.ceil((B[3] - B[1]) / size), count = new Uint32Array(nx * ny + 1), each = (k, f) => { const [x0, y0, x1, y1, r = reach] = get(k), i0 = Math.max(0, Math.floor((Math.min(x0, x1) - r - B[0]) / size)), i1 = Math.min(nx - 1, Math.floor((Math.max(x0, x1) + r - B[0]) / size)), j0 = Math.max(0, Math.floor((Math.min(y0, y1) - r - B[1]) / size)), j1 = Math.min(ny - 1, Math.floor((Math.max(y0, y1) + r - B[1]) / size));
-    const long = Math.hypot(x1 - x0, y1 - y0) > size * 1.5; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (long) { const cx = B[0] + (i + 0.5) * size, cy = B[1] + (j + 0.5) * size, dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((cx - x0) * dx + (cy - y0) * dy) / (dx * dx + dy * dy))); if (Math.hypot(cx - x0 - t * dx, cy - y0 - t * dy) > r + size * 0.71) continue; } f(j * nx + i); } };
-  for (let k = 0; k < n; k++) each(k, (b) => count[b + 1]++); for (let b = 0; b < nx * ny; b++) count[b + 1] += count[b]; const list = new Uint32Array(count[nx * ny]), fillAt = count.slice(); for (let k = 0; k < n; k++) each(k, (b) => { list[fillAt[b]++] = k; });
-  return { at: count, list, box: (x, y) => { const i = Math.floor((x - B[0]) / size), j = Math.floor((y - B[1]) / size); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; } };
+  // (squares of 16 x 16 boxes, only those that hold something: a long road crosses few of all that lie in the box round it)
+  const nx = Math.ceil((B[2] - B[0]) / size), ny = Math.ceil((B[3] - B[1]) / size), wide = (nx >> 4) + 1, block = new Int32Array(wide * ((ny >> 4) + 1)).fill(-1); let blocks = 0;
+  const each = (k, f) => { const [x0, y0, x1, y1, r = reach] = get(k), i0 = Math.max(0, Math.floor((Math.min(x0, x1) - r - B[0]) / size)), i1 = Math.min(nx - 1, Math.floor((Math.max(x0, x1) + r - B[0]) / size)), j0 = Math.max(0, Math.floor((Math.min(y0, y1) - r - B[1]) / size)), j1 = Math.min(ny - 1, Math.floor((Math.max(y0, y1) + r - B[1]) / size));
+    const long = Math.hypot(x1 - x0, y1 - y0) > size * 1.5; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (long) { const cx = B[0] + (i + 0.5) * size, cy = B[1] + (j + 0.5) * size, dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((cx - x0) * dx + (cy - y0) * dy) / (dx * dx + dy * dy))); if (Math.hypot(cx - x0 - t * dx, cy - y0 - t * dy) > r + size * 0.71) continue; } f(i, j); } }, no = (i, j) => block[(j >> 4) * wide + (i >> 4)] * 256 + (j & 15) * 16 + (i & 15);
+  for (let k = 0; k < n; k++) each(k, (i, j) => { const q = (j >> 4) * wide + (i >> 4); if (block[q] < 0) block[q] = blocks++; }); const count = new Uint32Array(blocks * 256 + 1);
+  for (let k = 0; k < n; k++) each(k, (i, j) => count[no(i, j) + 1]++); for (let b = 0; b < blocks * 256; b++) count[b + 1] += count[b]; const list = new Uint32Array(count[blocks * 256]), fillAt = count.slice(); for (let k = 0; k < n; k++) each(k, (i, j) => { list[fillAt[no(i, j)]++] = k; });
+  return { at: count, list, box: (x, y) => { const i = Math.floor((x - B[0]) / size), j = Math.floor((y - B[1]) / size); return i < 0 || j < 0 || i >= nx || j >= ny || block[(j >> 4) * wide + (i >> 4)] < 0 ? -1 : no(i, j); } };
 }
 
 export function createLand(P) {
   const G = P.ground, H = G.H, B = P.bounds;
+  // (a long stretch: its heights lie in blocks of 256 m along the road, each 19 x 19 with its neighbours' edge; outside them NaN)
+  function block(x, y) {
+    const u = (x - G.x0) / 16, v = (y - G.y0) / 16, i = Math.floor(u), j = Math.floor(v), I = i >> 4, J = j >> 4; if (I < 0 || J < 0 || I >= G.nx || J >= G.ny) return NaN; const q = G.here[J * G.nx + I]; if (q < 0) return NaN; const a = u - i, b = v - j, a2 = a * a, a3 = a2 * a, b2 = b * b, b3 = b2 * b;
+    const p0 = (1 - 3 * a + 3 * a2 - a3) / 6, p1 = (4 - 6 * a2 + 3 * a3) / 6, p2 = (1 + 3 * a + 3 * a2 - 3 * a3) / 6, p3 = a3 / 6, q0 = (1 - 3 * b + 3 * b2 - b3) / 6, q1 = (4 - 6 * b2 + 3 * b3) / 6, q2 = (1 + 3 * b + 3 * b2 - 3 * b3) / 6, q3 = b3 / 6, k = q * 361 + (j & 15) * 19 + (i & 15);
+    const r = (k) => p0 * H[k] + p1 * H[k + 1] + p2 * H[k + 2] + p3 * H[k + 3]; return q0 * r(k) + q1 * r(k + 19) + q2 * r(k + 38) + q3 * r(k + 57);
+  }
   // ---- the land without anything on it: a smooth surface through the 16 m grid
   function inner(x, y) {
     let u = (x - G.x0) / G.step, v = (y - G.y0) / G.step; u = Math.max(1, Math.min(G.w - 2.001, u)); v = Math.max(1, Math.min(G.h - 2.001, v)); const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, a2 = a * a, a3 = a2 * a, b2 = b * b, b3 = b2 * b;
@@ -23,9 +32,9 @@ export function createLand(P) {
   }
   // ... and past the province's own edge the wide land (far.bin), the two run into each other over 900 m
   const [bx0, by0, bx1, by1] = Array.isArray(B) ? B : [B.minX, B.minY, B.maxX, B.maxY];
-  function base(x, y) { if (!P.far) return inner(x, y); const d = Math.min(x - bx0, bx1 - x, y - by0, by1 - y) - 60; if (d > 900) return inner(x, y); const f = P.far[0].at(x, y); if (d <= 0) return f; const t = d / 900, k = t * t * (3 - 2 * t); return f * (1 - k) + inner(x, y) * k; }
-  const grid = (g, x, y) => { const i = Math.floor((x - g.x0) / g.step), j = Math.floor((y - g.y0) / g.step); return i < 0 || j < 0 || i >= g.w || j >= g.h ? 0 : g.v[j * g.w + i]; }, cover = (x, y) => grid(P.cover, x, y);
-  function shore(x, y) { const g = P.shore, u = (x - g.x0) / g.step - 0.5, v = (y - g.y0) / g.step - 0.5, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= g.w - 1 || j >= g.h - 1) return 32; const a = u - i, b = v - j, k = j * g.w + i; return g.unit * ((g.v[k] * (1 - a) + g.v[k + 1] * a) * (1 - b) + (g.v[k + g.w] * (1 - a) + g.v[k + g.w + 1] * a) * b); }
+  function base(x, y) { if (G.sparse) { const h = block(x, y); return h === h ? h : P.far ? P.far[0].at(x, y) : 0; } if (!P.far) return inner(x, y); const d = Math.min(x - bx0, bx1 - x, y - by0, by1 - y) - 60; if (d > 900) return inner(x, y); const f = P.far[0].at(x, y); if (d <= 0) return f; const t = d / 900, k = t * t * (3 - 2 * t); return f * (1 - k) + inner(x, y) * k; }
+  const grid = (g, x, y) => { const i = Math.floor((x - g.x0) / g.step), j = Math.floor((y - g.y0) / g.step); return i < 0 || j < 0 || i >= g.w || j >= g.h ? (G.sparse ? 1 : 0) : g.at(i, j); }, cover = (x, y) => grid(P.cover, x, y);
+  function shore(x, y) { const g = P.shore, u = (x - g.x0) / g.step - 0.5, v = (y - g.y0) / g.step - 0.5, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= g.w - 1 || j >= g.h - 1) return 32; const a = u - i, b = v - j; return g.unit * ((g.at(i, j) * (1 - a) + g.at(i + 1, j) * a) * (1 - b) + (g.at(i, j + 1) * (1 - a) + g.at(i + 1, j + 1) * a) * b); }
 
   // ---- the other roads and the streams: pieces of lines
   const segL = [], segR = P.lines; { let n = 0; for (const l of P.lines) n += l.n - 1; var S = new Float64Array(n * 4), SL = new Uint16Array(n); let k = 0; P.lines.forEach((l, q) => { for (let i = 0; i < l.n - 1; i++, k++) { const p = 2 * (l.at + i); S[4 * k] = P.lineP[p]; S[4 * k + 1] = P.lineP[p + 1]; S[4 * k + 2] = P.lineP[p + 2]; S[4 * k + 3] = P.lineP[p + 3]; SL[k] = q; } }); }

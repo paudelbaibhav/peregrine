@@ -5,9 +5,12 @@ import numpy as np, pyarrow.parquet as pq, shapely
 from pyproj import Transformer
 
 RAW, OUT = os.environ.get('RAW', '/tmp/sp'), os.environ.get('OUT', '/tmp/sp/steps')
-GAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'worlds', 'sudurpashchim')
-OX, OY = 457500., 3182000.
-X0, Y0, X1, Y1 = -5120., -9216., 7168., 18432.      # the land you can drive on
+HERE = os.path.dirname(os.path.abspath(__file__))
+OX, OY = 457500., 3182000.      # one middle for all of Nepal: whatever is built from here fits to the centimetre
+# which stretch of highway: everything that only one place knows stands in stretches/<name>.json. Without STRETCH it is the first road, whose own places still stand in the scripts
+STRETCH = os.environ.get('STRETCH'); S_ = json.load(open(f'{HERE}/stretches/{STRETCH}.json')) if STRETCH else None
+GAME = os.path.join(HERE, '..', '..', 'worlds', STRETCH or 'sudurpashchim')
+X0, Y0, X1, Y1 = map(float, S_['bounds']) if S_ else (-5120., -9216., 7168., 18432.)      # the land you can drive on
 T = Transformer.from_crs(4326, 32644, always_xy=True)
 os.makedirs(OUT, exist_ok=True); os.makedirs(GAME, exist_ok=True)
 

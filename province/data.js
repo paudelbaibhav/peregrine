@@ -9,12 +9,27 @@ export function open(raw) {      // (raw: unpacked) -> { head, a: { name: typed 
 }
 const pairs = (d, unit, starts) => { const n = d.length / 2, o = new Float64Array(n * 2); let x = 0, y = 0, s = 0; for (let i = 0; i < n; i++) { if (starts[s] === i) { x = y = 0; s++; } x += d[2 * i]; y += d[2 * i + 1]; o[2 * i] = x * unit; o[2 * i + 1] = y * unit; } return o; };
 
+// a long stretch keeps only the land near its road (head.band): blocks of 256 m, each with its own piece of the heights (16 m), of the cover and of the shore (8 m); one that is not there is wide land (far.bin), its
+// cover known by 64 m. So a file weighs what its road is long, not what lies in the box round it.
+function sparseGrids(P, a) {
+  const { x0, y0, nx, ny } = P.head.band, N = nx * ny, index = (bits) => { const o = new Int32Array(N); let n = 0; for (let k = 0; k < N; k++) o[k] = bits[k] ? n++ : -1; return [o, n]; }, [here, n] = index(a.band), [gi, gn] = index(a.bandG);
+  // heights: 16 x 16 a block, written as the change from what the three neighbours lead one to expect; kept 19 x 19, so that the four rows the smooth surface needs always lie side by side
+  const raw = new Int32Array(gn * 256), d = a.ground; for (let b = 0; b < gn; b++) { const q = b * 256; raw[q] = a.first[b]; for (let i = 1; i < 16; i++) raw[q + i] = raw[q + i - 1] + d[q + i]; for (let j = 1; j < 16; j++) { const r = q + 16 * j; raw[r] = raw[r - 16] + d[r]; for (let i = 1; i < 16; i++) raw[r + i] = raw[r + i - 1] + raw[r + i - 16] - raw[r + i - 17] + d[r + i]; } }
+  const unit = P.head.ground.unit, H = new Float32Array(n * 361); for (let by = 0; by < ny; by++) for (let bx = 0; bx < nx; bx++) { const k = here[by * nx + bx]; if (k < 0) continue; for (let j = 0; j < 19; j++) for (let i = 0; i < 19; i++) { const I = bx * 16 + i - 1, J = by * 16 + j - 1, c = gi[(J >> 4) * nx + (I >> 4)]; H[k * 361 + j * 19 + i] = raw[c * 256 + (J & 15) * 16 + (I & 15)] * unit; } }
+  P.ground = { sparse: true, x0, y0, step: 16, nx, ny, here, H }; P.band = { x0, y0, nx, ny, here, has: (x, y) => { const i = Math.floor((x - x0) / 256), j = Math.floor((y - y0) / 256); return i >= 0 && j >= 0 && i < nx && j < ny && here[j * nx + i] >= 0; } };
+  const w = nx * 32, h = ny * 32, wide = P.head.wide, C = a.cover, S = a.shore, si = index(a.bandS)[0];
+  P.cover = { x0, y0, step: 8, w, h, at: (i, j) => { const k = here[(j >> 5) * nx + (i >> 5)]; return k < 0 ? a.wide[(j >> 3) * wide.w + (i >> 3)] : C[k * 1024 + (j & 31) * 32 + (i & 31)]; } };
+  P.shore = { x0, y0, step: 8, w, h, unit: P.head.shore.unit, at: (i, j) => { const k = si[(j >> 5) * nx + (i >> 5)]; return k < 0 ? 127 : S[k * 1024 + (j & 31) * 32 + (i & 31)]; } };
+}
+
 // the raw bytes of land.bin -> what the rest works with
 export function readLand(raw) {
-  const { head, a } = open(raw), P = { head, bounds: head.bounds, places: head.places };
+  const { head, a } = open(raw), P = { head, bounds: head.bounds, places: head.places, place: head.place || null };
+  if (head.band) sparseGrids(P, a); else {
   { const g = head.ground, { w, h } = g, H = new Float32Array(w * h), row = new Int32Array(w), d = a.ground; let k = 0;      // each number: the change from what its three neighbours lead one to expect
     for (let j = 0; j < h; j++) { let left = 0, sum = 0; for (let i = 0; i < w; i++, k++) { if (!j) { left += d[k]; if (!i) left = g.first; row[i] = left; } else { sum += d[k]; row[i] += sum; } H[k] = row[i] * g.unit; } } P.ground = { ...g, H }; }
   P.cover = { ...head.cover, v: a.cover }; P.shore = { ...head.shore, v: a.shore };
+    for (const g of [P.cover, P.shore]) g.at = (i, j) => g.v[j * g.w + i]; }
   P.roads = head.roads.map((r, q) => { const n = r.n, at = r.at, sum = (d, unit) => { const o = new Float64Array(n); let v = 0; for (let i = 0; i < n; i++) { v += d[at + i]; o[i] = v * unit; } return o; }, of = (d, unit) => { const o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = d[at + i] * unit; return o; };
     const x = sum(a.rx, 0.001), y = sum(a.ry, 0.001), h = sum(a.rh, 0.001), tx = new Float32Array(n), ty = new Float32Array(n); for (let i = 0; i < n; i++) { const p = Math.max(0, i - 1), q = Math.min(n - 1, i + 1), dx = x[q] - x[p], dy = y[q] - y[p], l = Math.hypot(dx, dy); tx[i] = dx / l; ty[i] = dy / l; }
     return { ...r, id: q, from: r.from_, ds: head.row[q], x, y, h, tx, ty, g: of(a.rg, 0.01), w: of(a.rw, 0.01), builtL: a.rb.subarray(2 * at, 2 * at + n), builtR: a.rb.subarray(2 * at + n, 2 * at + 2 * n), mouths: head.mouths.filter((m) => m[0] === q), open: head.open.filter((o) => o[0] === r.name).map((o) => o[1]), half: head.open.filter((o) => o[0] === r.name).map((o) => o[2] || 7.5), strip: a.rs.subarray(at, at + n), side: a.rl.subarray(at, at + n), other: a.rq.subarray(at, at + n), edge: a.re.subarray(at, at + n) }; });
@@ -27,7 +42,7 @@ export function readLand(raw) {
   return P;
 }
 // far.bin: the heights beyond the province, to the snow mountains (tools/province/far.py): grids 300 m and 900 m wide, the round earth's drop already in them
-export function readFar(raw) { const { head, a } = open(raw); return head.grids.map((g, k) => { const d = a[`g${k}`], H = new Float32Array(g.w * g.h); for (let j = 0, q = 0; j < g.h; j++) { let v = 0; for (let i = 0; i < g.w; i++, q++) { v = i ? v + d[q] : d[q]; H[q] = v; } } const at = (x, y) => { const u = Math.max(0, Math.min(g.w - 1.001, (x - g.x0) / g.step)), v = Math.max(0, Math.min(g.h - 1.001, (y - g.y0) / g.step)), i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, q = j * g.w + i; return (H[q] * (1 - s) + H[q + 1] * s) * (1 - t) + (H[q + g.w] * (1 - s) + H[q + g.w + 1] * s) * t; }; return { ...g, H, at }; }); }
+export function readFar(raw) { const { head, a } = open(raw); return Object.assign(head.grids.map((g, k) => { const d = a[`g${k}`], H = new Float32Array(g.w * g.h); for (let j = 0, q = 0; j < g.h; j++) { let v = 0; for (let i = 0; i < g.w; i++, q++) { v = i ? v + d[q] : d[q]; H[q] = v; } } const at = (x, y) => { const u = Math.max(0, Math.min(g.w - 1.001, (x - g.x0) / g.step)), v = Math.max(0, Math.min(g.h - 1.001, (y - g.y0) / g.step)), i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, q = j * g.w + i; return (H[q] * (1 - s) + H[q + 1] * s) * (1 - t) + (H[q + g.w] * (1 - s) + H[q + g.w + 1] * s) * t; }; return { ...g, H, at }; }), { flat: !!head.flat, mid: head.mid || [0, 1000] }); }      // (flat: the earth's drop is not in them, far.js takes it off as seen from the car)
 // homes.bin: the houses of a square of 256 m, each { x, y (its middle), a (the way its front looks), w, d, floors, kind, room (m to the street), front, paint (the colour its wall has in the photos, if one shows it), look, more, trim (kit.js) }
 export const KIND = { shed: 0, hut: 1, shop: 2, home: 3, office: 4, hall: 5, frame: 6, school: 7, pump: 8 };
 export function readHomes(raw) {
