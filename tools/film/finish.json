@@ -1,5 +1,1 @@
-{
-  "f_arrive": ["films-one-fetch-2", "pc-one"],
-  "f_gift": ["films-one-fetch-2", "pc-one"],
-  "f_hospital_drive": ["pc-one"]
-}
+{ "f_hospital": ["films-one-fetch-2", "pc-one"] }

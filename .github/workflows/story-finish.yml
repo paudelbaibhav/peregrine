@@ -30,7 +30,7 @@ jobs:
         with: { python-version: '3.13' }
       - run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null; pip install -q numpy scipy pillow scikit-image; F=${{ matrix.job.film }}; for s in ${{ matrix.job.src }}; do git sparse-checkout add tools/film/out/$s; done; mkdir -p /tmp/p /tmp/s
-          for s in ${{ matrix.job.src }}; do for f in tools/film/out/$s/${F}_*.mkv; do b=$(basename $f .mkv); n=$((10#${b##*_})); ffmpeg -v error -y -i $f -start_number $n /tmp/p/%05d.png; done; done; ls /tmp/p | wc -l
+          for s in ${{ matrix.job.src }}; do for f in tools/film/out/$s/${F}_[0-9]*.mkv; do b=$(basename $f .mkv); n=$((10#${b##*_})); ffmpeg -v error -y -i $f -start_number $n /tmp/p/%05d.png; done; done; ls /tmp/p | wc -l
           SHARE=${{ matrix.job.k }}/${{ matrix.job.n }} python3 tools/film/blender/finish.py /tmp/p none /tmp/s/${F}_${{ matrix.job.k }}.mkv
       - uses: actions/upload-artifact@v4
         with: { name: "share-${{ matrix.job.film }}-${{ matrix.job.k }}", path: /tmp/s, retention-days: 3 }
