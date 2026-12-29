@@ -35,6 +35,12 @@ if __name__ == '__main__':
         if name == 'main' and R['dual']:      # the photos: two lanes of 3.2 m and a cycle lane of 1.7 m on each side of the strip, wherever the houses leave a footpath beside them
             free = minimum_filter1d(np.percentile(np.stack([np.roll(rooms(g * .6).min(0), k) for k in range(-6, 7)]), 25, axis=0), 5); full = np.interp(gap, [5, 7.5], [0, 1]); strip = np.maximum(gap - w, 1.7); w2 = smooth1(np.clip(np.minimum(8.4, free - 1.9 - strip / 2), w, 8.4), 8, mode='nearest'); w = w + (w2 - w) * full; g = np.maximum(g, (strip / 2 + w / 2) * full + g * (1 - full)); print('main: a carriageway', w[full > .9].mean().round(1), 'm, narrowest', w[full > .9].min().round(1))
         if not R['dual']: w = np.full(n, 3.6 if name in ('east', 'mahendra west', 'mahendra east') else 3.3); g = w / 2
+        if R['dual']:      # where the photos show one road with no strip: the two halves side by side, so wide (street/road.json)
+            import facts
+            for a_, b_, half, ramp in facts.J['one']:
+                xy = [np.array(facts.street.at(m, 0)[:2]) for m in (a_, b_)]; dd = [np.hypot(*(c - q).T) for q in xy]
+                if min(q.min() for q in dd) > 14: continue
+                i, j = sorted(int(q.argmin()) for q in dd); i, j = (0, max(i, j)) if name == 'main' and b_ > 31700 else (i, j); k = np.arange(n); e = np.maximum(np.maximum(i - k, k - j), 0) * DS / ramp; f = np.clip(1 - e, 0, 1); f = f * f * (3 - 2 * f); w = w + (half - w) * f; g = g + (half / 2 - g) * f; print('one road', name, i, j, half)
         # the land's own height along it, smoothed, the road a little over the fields
         s = along(c); raw = ground(c); hilly = map_coordinates(G['hill'], [(c[:, 1] - G['y0']) / 16, (c[:, 0] - G['x0']) / 16], order=1); a, b = smooth1(raw, 90 / DS, mode='nearest'), smooth1(raw, 45 / DS, mode='nearest'); h = a * (1 - hilly) + b * hilly + .35
         room, built = np.full((2, n), 60.), np.zeros((2, n))

@@ -8,7 +8,7 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import things, standing, moving
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')); OUT = next((a for a in sys.argv[1:] if a.endswith('.bin')), os.path.join(ROOT, 'province', 'life.bin'))
-WANT = {'palm': (5200, 2200, 700), 'banana': (2400, 1100, 420), 'erick': (9000, 2200, 420), 'motorbike': (9000, 1900, 360), 'scooter': (6000, 1500, 300), 'bicycle': (4200, 1000, 260), 'tractor': (8000, 2000, 420), 'pickup': (7000, 1900, 420), 'bus': (6500, 1900, 420), 'microbus': (6500, 1800, 400), 'truck': (6500, 1900, 420), 'hatch': (7000, 1900, 380), 'jeep': (7000, 1900, 380), 'moto_1': (7000, 1500, 260), 'moto_2': (7000, 1500, 260), 'scoot_1': (5000, 1300, 240), 'cycle_1': (3800, 900, 200), 'erick_1': (8000, 2000, 360), 'erick_2': (8000, 2000, 360)}
+WANT = {'bloom_yellow': (2560, 384, 128), 'bloom_pink': (2560, 384, 128), 'palm': (5200, 2200, 700), 'banana': (2400, 1100, 420), 'erick': (9000, 2200, 420), 'motorbike': (9000, 1900, 360), 'scooter': (6000, 1500, 300), 'bicycle': (4200, 1000, 260), 'tractor': (8000, 2000, 420), 'pickup': (7000, 1900, 420), 'bus': (6500, 1900, 420), 'microbus': (6500, 1800, 400), 'truck': (6500, 1900, 420), 'hatch': (7000, 1900, 380), 'jeep': (7000, 1900, 380), 'moto_1': (7000, 1500, 260), 'moto_2': (7000, 1500, 260), 'scoot_1': (5000, 1300, 240), 'cycle_1': (3800, 900, 200), 'erick_1': (8000, 2000, 360), 'erick_2': (8000, 2000, 360)}
 rng = np.random.default_rng(3); D = rng.normal(size=(72, 3)); D /= np.linalg.norm(D, axis=1)[:, None]
 
 def mesh(m, fine):
@@ -56,7 +56,12 @@ things_ = {}; VB, IB = [], []; nv = 0; ni = 0; look = sys.argv[sys.argv.index('-
 KEEP = os.environ.get('KEEP')      # KEEP=old.bin ONLY=a,b: the rest is taken over from that file as it is
 old = None
 if KEEP: o_ = zlib.decompress(open(KEEP, 'rb').read()); n_, nv_, ni_ = struct.unpack('<III', o_[4:16]); old = (json.loads(o_[16:16 + n_]), o_[16 + n_:16 + n_ + nv_ * 20], o_[16 + n_ + nv_ * 20:])
-if old: things_ = {k: q for k, q in old[0].items() if k not in only}; VB, IB, nv, ni = [old[1]], [old[2]], len(old[1]) // 20, len(old[2]) // 2
+if old:      # only what is still used is taken over
+    for k, q in old[0].items():
+        if k in only: continue
+        lod = []
+        for v0, vn, i0, n in q['lod']: lod.append([nv, vn, ni, n]); VB.append(old[1][v0 * 20:(v0 + vn) * 20]); IB.append(old[2][i0 * 2:(i0 + n) * 2]); nv += vn; ni += n
+        things_[k] = {**q, 'lod': lod}
 for make in things.ALL + standing.ALL + moving.ALL:
     if only and (make.__defaults__[0] if make.__defaults__ else make.__name__) not in (*only, '<lambda>'): continue
     m = make()

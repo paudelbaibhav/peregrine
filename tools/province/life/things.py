@@ -304,9 +304,9 @@ def pump():      # the hand pump every yard and corner has, on its concrete slab
 
 def bloom(name, c1, c2):      # the flowers on a planted bush, of 1 m across and 1 m high
     m = Model(name); q = random.Random(4)
-    for k in range(46):
+    for k in range(64):
         a, t = q.random() * 6.283, q.uniform(.05, 1); r = .40 + .13 * math.sin(3 * a) * math.sin(4 * t); z = .30 + .78 * t; w = r * math.sqrt(max(.05, 1 - (t * .92) ** 2)); s = q.uniform(.7, 1.1)
-        for j in range(3): c = tuple(u + (v - u) * q.random() for u, v in zip(c1, c2)); m.ball((w * math.cos(a) + q.gauss(0, .028), w * math.sin(a) + q.gauss(0, .028), z + q.gauss(0, .022)), .030 * s, P(c, .8), 5, (1, 1, .7), fine=j > 0)
+        for j in range(3): c = tuple(u + (v - u) * q.random() for u, v in zip(c1, c2)); m.ball((w * math.cos(a) + q.gauss(0, .028), w * math.sin(a) + q.gauss(0, .028), z + q.gauss(0, .022)), .021 * s, P(c, .8), 5, (1, 1, .6), fine=j > 0)
     m.lean = 0; return m
 
 def leaf(m, pts, w, paint, sag=.18, cut=0, q=None):      # a long leaf along pts, w wide at each point, its two halves hanging from the rib; cut: torn into so many strips a side

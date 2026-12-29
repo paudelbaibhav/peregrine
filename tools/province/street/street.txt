@@ -326,8 +326,8 @@ T 29324 L 15 1.1
 30974 L 10 7 o4 LB W k
 31024 L 10 9 o3 GB R k
 31042 L 10 12 s1 Y BR t
-C 31052 L 11 .75
-C 31059 L 12 .7
+C 31077 L 12 .8
+C 31084 L 13 .7
 T 31086 L 12 1.2
 31108 L 10 14 s1 B . t
 31125 L 10 12 s1 LB C .
@@ -406,10 +406,6 @@ H 31090
 L 16806 L 18 32
 O 21338 R 46
 # a row along the footpath: R S0 S1 side v0 v1 step size: young round trees at even steps
-R 23900 25100 L 9.2 9.2 11 .28
-R 26300 27080 L 9.2 9.2 12 .28
-R 27080 28110 L 9.2 9.2 8.5 .32
-R 28200 28330 L 9.2 9.2 8.5 .32
 # the far side, seen over the trees of the middle strip
 23385 R 34 16 h3 CR R b
 23600 R 30 14 s2 BR . a
