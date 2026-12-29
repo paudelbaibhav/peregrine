@@ -119,7 +119,7 @@ def work(job, commit):
                         except (TimeoutError, RuntimeError) as e: R['views'].append([v['name'], str(e)[:300]])
                     R['after'] = json.loads(g.js(INFO))
                 else:
-                    g.until("!document.getElementById('loading')", 400); R['open'] = round(time.time() - t, 1); R['info'] = json.loads(g.js(INFO)); time.sleep(run.get('rest', 2))
+                    g.until("!!window.__renderer&&!document.getElementById('loading')", 400); R['open'] = round(time.time() - t, 1); R['info'] = json.loads(g.js(INFO)); time.sleep(run.get('rest', 2))
                     for st in run.get('steps', []):
                         if 'js' in st: R['views'].append(g.js(st['js'], st.get('limit', 1200)))
                         if 'until' in st: g.until(st['until'], st.get('limit', 1200))

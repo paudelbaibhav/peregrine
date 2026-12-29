@@ -40,13 +40,15 @@ export function createLand(P) {
   }
 
   // ---- the big roads: rows every 2 m
-  const RB = 32; const rows = []; P.roads.forEach((R, q) => { for (let i = Math.max(0, R.from - 8); i < Math.min(R.n - 8, R.to + 8); i += 8) rows.push([q, i]); });
-  const roadBox = boxes(rows.length, (k) => { const [q, i] = rows[k], R = P.roads[q], j = Math.min(R.n - 1, i + 8); return [R.x[i], R.y[i], R.x[j], R.y[j]]; }, RB, 62, B);
+  const RB = 32; const rows = []; P.roads.forEach((R, q) => {      // (past its ends a road's rows go on into the crossing, as long as they keep its way: some turn back there)
+    const walk = (i, e, k) => { const cx = R.tx[i], cy = R.ty[i]; while (i !== e) { const j = i + k, a = Math.max(0, Math.min(R.n - 2, k > 0 ? j - 1 : j)), dx = R.x[a + 1] - R.x[a], dy = R.y[a + 1] - R.y[a]; if (dx * cx + dy * cy < 0.75 * Math.hypot(dx, dy)) break; i = j; } return i; }; R.lo = walk(R.from, 0, -1); R.hi = walk(R.to, R.n - 1, 1);
+    for (let i = R.lo; i < R.hi; i += 8) rows.push([q, i]); });
+  const roadBox = boxes(rows.length, (k) => { const [q, i] = rows[k], R = P.roads[q], j = Math.min(R.hi, i + 8); return [R.x[i], R.y[i], R.x[j], R.y[j]]; }, RB, 62, B);
   // where a spot lies on road R, looked for between rows a and b: { s (rows), d (m to the right) }
   function onRoad(R, x, y, a, b) {
     let best = 1e18, bi = a; for (let i = a; i <= b; i++) { const e = (x - R.x[i]) ** 2 + (y - R.y[i]) ** 2; if (e < best) { best = e; bi = i; } }
     const at = (i) => { const j = i + 1, dx = R.x[j] - R.x[i], dy = R.y[j] - R.y[i], L2 = dx * dx + dy * dy, t = ((x - R.x[i]) * dx + (y - R.y[i]) * dy) / L2; return [t, dx, dy, L2]; };
-    let i = Math.min(bi, R.n - 2), [t, dx, dy, L2] = at(i); if (t < 0 && i > 0) { i--; [t, dx, dy, L2] = at(i); if (t > 1) t = 1; } else if (t > 1 && i < R.n - 2) { i++; [t, dx, dy, L2] = at(i); if (t < 0) t = 0; }
+    let i = Math.min(bi, b - 1, R.n - 2), [t, dx, dy, L2] = at(i); if (t < 0 && i > a) { i--; [t, dx, dy, L2] = at(i); if (t > 1) t = 1; } else if (t > 1 && i < b - 1) { i++; [t, dx, dy, L2] = at(i); if (t < 0) t = 0; } t = Math.max(0, Math.min(1, t));
     const px = R.x[i] + t * dx, py = R.y[i] + t * dy, q = Math.sqrt(L2); return { i, t, s: i + t, d: ((x - px) * dy - (y - py) * dx) / q, off: Math.hypot(x - px, y - py) };
   }
   const mid = (A, i, t) => A[i] + (A[Math.min(A.length - 1, i + 1)] - A[i]) * t;
@@ -55,8 +57,8 @@ export function createLand(P) {
   function pave(x, y, o = paveOut) {
     o.w = 0; o.road = -1; o.off = 1e9; const b = roadBox.box(x, y); if (b < 0) return o; const n = P.roads.length; for (let q = 0; q < n; q++) { seen[2 * q] = 1e9; seen[2 * q + 1] = -1; }
     for (let q = roadBox.at[b]; q < roadBox.at[b + 1]; q++) { const [r, i] = rows[roadBox.list[q]]; if (i < seen[2 * r]) seen[2 * r] = i; if (i + 8 > seen[2 * r + 1]) seen[2 * r + 1] = i + 8; }
-    let sh = 0, sw = 0, lean = 0, bw = 0, other = 0; for (let r = 0; r < n; r++) { if (seen[2 * r + 1] < 0) continue; const R = P.roads[r], q = onRoad(R, x, y, Math.max(0, seen[2 * r]), Math.min(R.n - 1, seen[2 * r + 1])), g = mid(R.g, q.i, q.t), w = mid(R.w, q.i, q.t), half = g + w / 2, out = Math.max(0, q.off - half), k = Math.max(0, 1 - out / 26), kk = k * k * (3 - 2 * k) + 1e-6 * Math.max(0, 1 - out / 60);
-      if (kk <= 0) continue; const h = mid(R.h, q.i, q.t), e = Math.min(Math.abs(q.d), half); sh += h * kk; sw += kk; if (q.off - half < o.off) { if (bw) other = Math.max(other, bw); o.off = q.off - half; o.road = r; o.s = q.s; o.d = q.d; o.half = half; bw = k; lean = R.dual ? -SHAPE.camber * (e - (g - w / 2)) : -SHAPE.camber * e; } else other = Math.max(other, k); }
+    let sh = 0, sw = 0, lean = 0, bw = 0, other = 0; for (let r = 0; r < n; r++) { if (seen[2 * r + 1] < 0) continue; const R = P.roads[r], q = onRoad(R, x, y, Math.max(R.lo, seen[2 * r]), Math.min(R.hi, seen[2 * r + 1])), g = mid(R.g, q.i, q.t), w = mid(R.w, q.i, q.t), half = g + w / 2, out = Math.max(0, q.off - half), k = Math.max(0, 1 - out / 26), kk = Math.max(0, 1 - out / 60) ** 2 / (1 + (out / 9) ** 2) ** 2;
+      if (kk <= 0) continue; const h = mid(R.h, q.i, q.t), e = Math.min(Math.abs(q.d), half); sh += h * kk; sw += kk; if (q.off - half < o.off) { if (bw) other = Math.max(other, bw); o.off = q.off - half; o.road = r; o.s = q.s; o.d = q.d; o.half = half; bw = k; lean = (R.dual ? -SHAPE.camber * (e - (g - w / 2)) : -SHAPE.camber * e) * (1 - sm(1, 7, out)); } else other = Math.max(other, k); }
     if (sw > 0) { o.h = sh / sw + lean * (1 - sm(0.2, 0.9, other)); o.w = sw; } return o;
   }
 

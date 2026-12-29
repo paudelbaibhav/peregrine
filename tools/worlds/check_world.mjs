@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { WORLD } from '../../world.js'; import { SPEC } from '../../car.js';
 import { makeTrack } from '../../track.js'; import { loadGroundNode } from '../../ground.js'; import { makeFillPlan } from '../../fill.js'; import { riverPath, buildTrackMesh, BASE } from '../../trackmesh.js';
 import { makeWaterway } from '../../waterway.js'; import { computeSigns } from '../../signs.js'; import { makePlaces } from '../../sound/signals.js'; import { makeViews } from '../../views.js'; import { robotLap } from '../../test/robot.mjs';
+if (WORLD.province) { const { spawnSync } = await import('node:child_process'), r = spawnSync(process.execPath, ['test/province.mjs', 'quick'], { cwd: new URL('../../', import.meta.url), encoding: 'utf8' }); process.stdout.write(r.stdout + r.stderr); process.exit(r.status); }      // (a piece of the real country has its own checks)
 let fails = 0; const check = (name, ok, detail) => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${WORLD.name}: ${name}: ${detail}`); };
 const root = new URL('../../', import.meta.url), track = makeTrack(), P = track.points, n = P.length;
 let near = Infinity, where = ''; for (let i = 0; i < n; i += 4) for (let j = i + 60; j < n; j += 4) { if (n - j + i < 60) continue; const d = Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y) - (P[i].width + P[j].width) / 2; if (d < near) { near = d; where = `${i} m and ${j} m`; } }
