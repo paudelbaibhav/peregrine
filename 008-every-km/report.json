@@ -1,0 +1,227 @@
+{
+ "job": "008-every-km",
+ "commit": "e5feb8d",
+ "runs": [
+  {
+   "name": "high",
+   "views": [
+    [
+     "hill2500",
+     1.34
+    ],
+    [
+     "hill4230",
+     1.3
+    ],
+    [
+     "hill4980",
+     1.01
+    ],
+    [
+     "hill5420",
+     0.91
+    ],
+    [
+     "hill6210",
+     0.97
+    ],
+    [
+     "hill7000",
+     0.88
+    ],
+    [
+     "hill7420",
+     1.0
+    ],
+    [
+     "hill8650",
+     1.09
+    ],
+    [
+     "hill9820",
+     0.86
+    ],
+    [
+     "hill10250",
+     1.03
+    ],
+    [
+     "hill11420",
+     1.01
+    ],
+    [
+     "hill_air",
+     1.32
+    ],
+    [
+     "khola",
+     1.21
+    ],
+    [
+     "khola_side",
+     0.78
+    ],
+    [
+     "s00300",
+     1.32
+    ],
+    [
+     "s00950",
+     0.93
+    ],
+    [
+     "s01600",
+     0.95
+    ],
+    [
+     "s02250",
+     0.91
+    ],
+    [
+     "s02900",
+     0.96
+    ],
+    [
+     "s03550",
+     0.91
+    ],
+    [
+     "s04200",
+     0.87
+    ],
+    [
+     "s04850",
+     0.95
+    ],
+    [
+     "s05500",
+     0.73
+    ],
+    [
+     "s06150",
+     0.88
+    ],
+    [
+     "s06800",
+     0.7
+    ],
+    [
+     "s07450",
+     0.71
+    ],
+    [
+     "s08100",
+     0.76
+    ],
+    [
+     "s08750",
+     0.75
+    ],
+    [
+     "s09400",
+     0.7
+    ],
+    [
+     "s10050",
+     0.76
+    ],
+    [
+     "s10700",
+     0.82
+    ],
+    [
+     "s11350",
+     0.88
+    ],
+    [
+     "s12000",
+     0.82
+    ],
+    [
+     "s12650",
+     1.0
+    ],
+    [
+     "s13300",
+     0.73
+    ],
+    [
+     "s13950",
+     0.78
+    ],
+    [
+     "s14600",
+     0.9
+    ],
+    [
+     "s15250",
+     1.01
+    ],
+    [
+     "s16400",
+     0.65
+    ],
+    [
+     "s18300",
+     0.9
+    ],
+    [
+     "s20200",
+     0.89
+    ],
+    [
+     "s22100",
+     0.93
+    ],
+    [
+     "s24000",
+     0.91
+    ],
+    [
+     "s25900",
+     1.0
+    ],
+    [
+     "s27800",
+     1.18
+    ],
+    [
+     "s29700",
+     1.02
+    ]
+   ],
+   "open": 4.0,
+   "info": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 873,
+    "textures": 92,
+    "heap": 1095,
+    "land": {
+     "tiles": 354,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "after": {
+    "chip": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "geometries": 1144,
+    "textures": 95,
+    "heap": 694,
+    "land": {
+     "tiles": 375,
+     "homes": 0,
+     "streets": 0,
+     "bytes": 0
+    }
+   },
+   "words": [
+    "warning engine: nothing made ahead for this world, it is worked out now Error: Failed to fetch http://localhost:8127/baked/sudurpashchim/core.bin: 404\n    at w.onmessage (http://localhost:8127/engine/files.js:15:132)",
+    "log driver: textures ready in 0.6 s (2 of 2 kept from the last start)",
+    "log trees: ready in 0.1 s (10 of 10 kept from the last start)",
+    "log the ground of the province: textures ready in 0.1 s (24 of 24 kept from the last start)",
+    "log polish lighting: world map 1024 x 1024, ready in 1087 ms"
+   ]
+  }
+ ]
+}

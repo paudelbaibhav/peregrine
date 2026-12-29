@@ -24,3 +24,5 @@
 14:29:14 finished 006-play
 14:33:39 run 007-play medium
 14:35:08 finished 007-play
+14:36:22 run 008-every-km high
+14:37:09 finished 008-every-km
