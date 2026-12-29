@@ -16,7 +16,7 @@ const WHITE = [0.86, 0.86, 0.84], PAINT = { car: [WHITE, WHITE, WHITE, [0.60, 0.
   moto: [[0.03, 0.03, 0.035], [0.03, 0.03, 0.035], [0.48, 0.03, 0.03], [0.04, 0.10, 0.36], [0.30, 0.31, 0.32]], scoot: [[0.45, 0.04, 0.05], [0.72, 0.72, 0.70], [0.10, 0.10, 0.11], [0.35, 0.50, 0.52]], erick: [[0.05, 0.20, 0.50], [0.04, 0.17, 0.42], [0.02, 0.33, 0.24], [0.58, 0.05, 0.05], [0.07, 0.36, 0.55]], cycle: [[0.10, 0.10, 0.11], [0.30, 0.04, 0.04], [0.05, 0.14, 0.30]] };
 const paintOf = (k) => PAINT[k] || PAINT[k.split('_')[0]] || PAINT.car;
 // how many at once on each picture quality: [that drive, on foot]; near: m, how far round you they are kept
-export const MANY = { lite: [8, 8], low: [12, 14], medium: [22, 28], high: [30, 44], ultra: [36, 56] }, NEAR = { drive: 260, foot: 125 };
+export const MANY = { lite: [12, 10], low: [20, 20], medium: [34, 40], high: [44, 60], ultra: [54, 76] }, NEAR = { drive: 220, foot: 150 };
 // the crowded places: [x, y, how far round, how much more]
 export const CROWDS = [[90, -6675, 170, 1], [-1041, 5321, 190, 1], [1750, -6620, 240, 0.7], [440, -4330, 110, 0.4], [-110, -1650, 110, 0.35]];
 
@@ -32,7 +32,7 @@ export function createFlow({ track, prov, level = 'medium' }) {
   const middle = (a, b, c) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
   function edge(i, side) { const k = i >> 2, v = (j) => EDGE[2 * raw(k + j) + side]; return middle(v(-3), v(0), v(3)); }
   // how busy it is there, 0 to 1: the houses round it, and the crowded places
-  const BUSY = new Map(); function busy(i) { const k = i >> 6; if (!BUSY.has(k)) { const p = P[Math.min(N - 1, k * 64 + 32)]; let n = 0; for (const h of homes.around(p.x, p.y, 45)) if (h.front) n++; let b = 0.10 + Math.min(0.5, n * 0.04); for (const [x, y, r, more] of CROWDS) b += more * clamp(1.5 - Math.hypot(p.x - x, p.y - y) / r, 0, 1) * 0.6; BUSY.set(k, Math.min(1, b)); } return BUSY.get(k); }
+  const BUSY = new Map(); function busy(i) { const k = i >> 6; if (!BUSY.has(k)) { const p = P[Math.min(N - 1, k * 64 + 32)]; let n = 0; for (const h of homes.around(p.x, p.y, 45)) if (h.front) n++; let b = 0.05 + Math.min(0.5, n * 0.034); for (const [x, y, r, more] of CROWDS) b += more * clamp(1.5 - Math.hypot(p.x - x, p.y - y) / r, 0, 1) * 0.6; BUSY.set(k, Math.min(1, b)); } return BUSY.get(k); }
   // rows of e-rickshaws wait at the kerb there (place.js): those who drive keep out of them
   const kept = (i) => { const p = P[i]; for (const [x, y, r] of CROWDS.slice(0, 2)) if (Math.hypot(p.x - x, p.y - y) < r) return 1.55; return 0; };
   // the stretches of the lap within r of a place: [first point, last point] each
@@ -73,10 +73,10 @@ export function createFlow({ track, prov, level = 'medium' }) {
     if (inHouse(x, y, c.spec.half.width)) { c.vx = c.vy = c.r = 0; } else { c.x = x; c.y = y; } c.yaw += c.r * dt; c.v = Math.hypot(c.vx, c.vy); c.hitAt += dt; c.still = c.v < 0.25 ? c.still + dt : 0;
     if (c.still > 2.2) { let b = c.i, d = Infinity; for (let k = -60; k <= 60; k++) { const j = wrapI(c.i + k), e = (P[j].x - c.x) ** 2 + (P[j].y - c.y) ** 2; if (e < d) { d = e; b = j; } } c.i = b; c.s = S[b]; const p = P[b]; c.lat = clamp(-(c.x - p.x) * Math.sin(p.heading) + (c.y - p.y) * Math.cos(p.heading), -8, 8); c.want = c.lat; c.v = 0; c.vx = c.vy = c.r = 0; c.road = 'on'; c.still = 0; c.over = 0; }
   }
-  // ---- those on foot: beside the kerb, walking or standing in twos
+  // ---- those on foot: beside the kerb, walking or standing in twos. look: how the colours of their clothes are turned round (life.js), so that no two are alike
   function addFoot(i, first) {
     const p = P[i], e = edge(i, 0), stand = rnd() < 0.42, beyond = stand ? 1.3 + 1.9 * rnd() : 1.15 + 0.55 * rnd(), n = stand && rnd() < 0.55 ? 2 : 1, dir = rnd() < 0.5 ? 1 : -1; let did = false;
-    for (let k = 0; k < n; k++) { const j = wrapI(i + k), w = { id: ++ids, model: PEOPLE[Math.floor(rnd() * PEOPLE.length)], s: S[j] + 0.35 * k, i: j, dir, off: beyond + (k ? 0.25 : 0), side: 0, v: stand ? 0 : 0.95 + 0.5 * rnd(), pace: 0, amp: 0, phase: rnd() * 6.28, x: 0, y: 0, z: 0, yaw: 0, turn: 0, size: 0.94 + 0.12 * rnd() }; w.pace = w.v; const h = put(w, j, e + w.off), a = L.at(w.x, w.y, q); if (a.what !== 2 && a.what !== 0 || a.water > 0.2 || inHouse(w.x, w.y, 0.3)) break; const d = (w.x - you.x) ** 2 + (w.y - you.y) ** 2; if (d < (first ? 5 : 80) ** 2) break;
+    for (let k = 0; k < n; k++) { const j = wrapI(i + k), w = { id: ++ids, model: PEOPLE[Math.floor(rnd() * PEOPLE.length)], s: S[j] + 0.35 * k, i: j, dir, off: beyond + (k ? 0.25 : 0), side: 0, v: stand ? 0 : 0.95 + 0.5 * rnd(), pace: 0, amp: 0, phase: rnd() * 6.28, x: 0, y: 0, z: 0, yaw: 0, turn: 0, size: 0.94 + 0.12 * rnd(), look: null }; { const u = rnd(), v = rnd() * 0.35; w.look = [u < 0.4 ? v * 0.5 : u < 0.7 ? 1 - v : v * 0.3, u < 0.4 ? v * 0.5 : u < 0.7 ? v * 0.5 : 1 - v, 0.72 + 0.5 * rnd()]; if (w.look[0] + w.look[1] > 1) w.look[0] = 1 - w.look[1]; } w.pace = w.v; const h = put(w, j, e + w.off), a = L.at(w.x, w.y, q); if (a.what !== 2 && a.what !== 0 || a.water > 0.2 || inHouse(w.x, w.y, 0.3)) break; const d = (w.x - you.x) ** 2 + (w.y - you.y) ** 2; if (d < (first ? 5 : 75) ** 2) break;
       if (stand && n === 2) w.turn = k ? Math.PI : 0; else if (stand) w.turn = rnd() < 0.6 ? -Math.PI / 2 : Math.PI / 2; w.yaw = stand ? h + w.turn : h + (dir > 0 ? 0 : Math.PI); w.z = a.h; T.people.push(w); did = true; } return did;
   }
   function walk(w, dt) {
@@ -87,24 +87,22 @@ export function createFlow({ track, prov, level = 'medium' }) {
     const e = edge(w.i, 0); w.e = w.e === undefined ? e : w.e + clamp(e - w.e, -1.2 * dt, 1.2 * dt); const h = put(w, w.i, w.e + w.off + w.side);
     if (!isFinite(w.x)) return; { const X = w.x - you.x, Y = w.y - you.y, co = Math.cos(you.yaw), si = Math.sin(you.yaw), u = X * co + Y * si, v = -X * si + Y * co, hu = 2.55, hv = 1.25; if (Math.abs(u) < hu && Math.abs(v) < hv) { const push = (hv - Math.abs(v)) * (Math.sign(v) || 1); w.x -= si * push; w.y += co * push; w.side += 0.5 * dt; } }      // (never under the car: beside it)
     const yaw = run ? h + Math.PI / 2 : w.pace ? h + (w.dir > 0 ? 0 : Math.PI) : h + w.turn; w.yaw += wrap(yaw - w.yaw) * Math.min(1, dt * (run ? 9 : 4)); const speed = run ? 2.6 : go; w.amp += ((speed ? Math.min(0.62, 0.20 + speed * 0.19) : 0) - w.amp) * Math.min(1, dt * 6); w.phase += speed * 4.1 * dt;
-    if ((tick + w.id) % 6 === 0) w.zt = L.at(w.x, w.y, q).h; if (w.zt !== undefined) w.z += (w.zt - w.z) * Math.min(1, dt * 10);
+    if ((tick + w.id) % 6 === 0) { w.zt = L.at(w.x, w.y, q).h; if (w.pace && w.off + w.side > 0.6 && inHouse(w.x, w.y, 0.35)) w.off -= 0.12; } if (w.zt !== undefined) w.z += (w.zt - w.z) * Math.min(1, dt * 10);
   }
   // ---- keeps the road round you as full as it is there
   function fill(list, st, most, share, add, first) {
-    let want = 0; const parts = []; for (const [a, b] of st) for (let i = a; i < b; i += 32) { const d = busy(i) * share(i); want += d * 32; parts.push([i, d]); } const n = Math.min(most, Math.round(want)); if (!parts.length) return; const sum = parts.reduce((s, p) => s + p[1], 0);
-    for (let k = first ? n * 6 : Math.min(3, n - list.length); k > 0 && list.length < n; k--) { let t = rnd() * sum, i = parts[0][0]; for (const [j, d] of parts) if ((t -= d) <= 0) { i = j; break; } add(Math.min(N - 2, i + Math.floor(rnd() * 32)), first); }
+    let want = 0; const parts = []; for (const [a, b] of st) for (let i = a; i < b; i += 32) { const d = busy(i) * share(i), e = Math.hypot(P[i].x - you.x, P[i].y - you.y); want += d * 32; parts.push([i, d / (1 + (first ? (e / 70) ** 2 : 0))]); } const n = Math.min(most, Math.round(want)); if (!parts.length) return; const sum = parts.reduce((s, p) => s + p[1], 0);
+    for (let k = first ? n * 6 : Math.min(5, n - list.length); k > 0 && list.length < n; k--) { let t = rnd() * sum, i = parts[0][0]; for (const [j, d] of parts) if ((t -= d) <= 0) { i = j; break; } add(Math.min(N - 2, i + Math.floor(rnd() * 32)), first); }
   }
   function place(x, y) { let b = you.i, d = Infinity; for (let k = -70; k <= 70; k++) { const j = wrapI(you.i + k), e = (P[j].x - x) ** 2 + (P[j].y - y) ** 2; if (e < d) { d = e; b = j; } } if (d > 1600) { d = Infinity; for (let j = 0; j < N; j += 2) { const e = (P[j].x - x) ** 2 + (P[j].y - y) ** 2; if (e < d) { d = e; b = j; } } } you.i = b; const p = P[b]; you.at = d < 400; you.s = S[b] + (x - p.x) * Math.cos(p.heading) + (y - p.y) * Math.sin(p.heading); you.lat = -(x - p.x) * Math.sin(p.heading) + (y - p.y) * Math.cos(p.heading); }
   function lay(first) {
     strandD = strands(you.x, you.y, NEAR.drive); strandF = strands(you.x, you.y, NEAR.foot); for (const [list, far] of [[T.cars, NEAR.drive + 40], [T.people, NEAR.foot + 25]]) for (let k = list.length - 1; k >= 0; k--) if ((list[k].x - you.x) ** 2 + (list[k].y - you.y) ** 2 > far * far) list.splice(k, 1);
-    if (!race) fill(T.cars, strandD, many[0], () => 1 / 30, addCar, first); fill(T.people, strandF, many[1], (i) => (busy(i) < 0.2 ? 0.02 : busy(i) / 7), addFoot, first); laid = true;
+    if (!race) fill(T.cars, strandD, many[0], () => 1 / 12, addCar, first); fill(T.people, strandF, many[1], (i) => (busy(i) < 0.2 ? 0.02 : busy(i) / 5), addFoot, first); laid = true;
   }
+  // quiet: they are there, but the car goes through them (the test lap runs on rails); race: against the clock nobody drives, those on foot stay
+  Object.defineProperties(T, { quiet: { get: () => quiet, set(v) { quiet = v; } }, race: { get: () => race, set(v) { if (v !== race) { race = v; if (v) T.cars.length = 0; else laid = false; } } } });
   Object.assign(T, {
     start() {}, reroute() {}, stop() { live = false; }, clear() { T.cars.length = T.people.length = 0; laid = false; }, wake() { if (!live) { live = true; laid = false; } },
-    // quiet: they are there, but the car goes through them (the test lap runs on rails)
-    set quiet(v) { quiet = v; }, get quiet() { return quiet; },
-    // a race against the clock: nobody drives, those on foot stay
-    set race(v) { if (v !== race) { race = v; if (v) T.cars.length = 0; else laid = false; } }, get race() { return race; },
     // all of them at once, for a place one looks at
     at(x, y, yaw = 0) { Object.assign(you, { x, y, yaw, v: 0 }); place(x, y); seed = 7 + Math.abs(Math.round(x * 13 + y * 7)) % 90000; T.cars.length = T.people.length = 0; lay(true); for (let k = 0; k < 240; k++) T.move(1 / 60); },
     move(dt) { tick++; for (const c of T.cars) { if (c.beep > 0) c.beep -= dt; if (c.road === 'on') { if ((tick + 3 * c.id) % 10 === 0) think(c, 10 * dt); drive(c, dt); } else slide(c, dt); } for (const w of T.people) walk(w, dt); },

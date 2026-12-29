@@ -57,11 +57,15 @@ export const GRADES = [
   // the look pass (whole-map plan step 12, from the Strada study): more contrast round a low pivot so shade goes deep,
   // a cool tint in the shade, a little less colour, a stronger vignette
   { name: 'mountain contrast', contrast: 1.09, pivot: 0.345, sat: 0.94, warm: 0.02, cool: 0.045, lift: 0.0, gain: 1.0, vignette: 0.22 },
+  // the plains (Dec 29): the same light as in photos of the road at Dhangadhi: shade really dark, white walls really white. curve: v -> k1 v + k2 v^2 + ... k5 v^5, before all else
+  { name: 'plain daylight', contrast: 1, sat: 0.95, warm: 0.02, cool: 0.004, lift: 0.0, gain: 1.0, curve: [0.56, -2.8063, 16.068, -20.8875, 8.0656] },
 ];
+export const curveOf = (k, v) => Math.min(1, Math.max(0, v * (k[0] + v * (k[1] + v * (k[2] + v * (k[3] + v * k[4]))))));
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // one colour (display values 0..1) through a grade: contrast round mid-grey, saturation, warm highlights / cool shade
 export function gradeColour(g, r, gr, b) {
   let c = [r, gr, b];
+  if (g.curve) { const y = 0.2126 * r + 0.7152 * gr + 0.0722 * b, f = curveOf(g.curve, y) / Math.max(y, 0.004); c = c.map((v) => 0.55 * curveOf(g.curve, v) + 0.45 * Math.min(1, v * f)); }      // (half by the light, half by each colour: strong colours keep their own)
   const pv = g.pivot ?? 0.5;
   c = c.map((v) => (v - pv) * g.contrast + pv);                                   // contrast round mid-grey (or the grade's pivot)
   const y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
