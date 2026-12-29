@@ -1,15 +1,15 @@
 """The front rows as the photos show them: street.txt, written down by eye from the driver's seat, one line per house, laid over the houses of the survey.
 S side v w kind+floors paint trim flags: S the metre along the lap where its middle is, v how far its front stands from the lap line, w how wide it is.
 kinds: s shop below, h home, o1 blue glass between bands, o2 rows of windows, o3 glass in a painted frame, w hall under tin, f posts and slabs, p petrol station
-flags: b balconies, v canopies of tiles, t a tin shade on the roof, r rods for the next floor, k bare sides, K sides in the second color, a a big board on the roof, M the painted wall of the chowk, x closed
-x a b side: no house stands there; T S side v size: a tall tree, P a palm, C a conifer, F a b side v0 v1 size: a thick row of trees"""
+flags: b balconies, v canopies of tiles, t a tin shade on the roof, r rods for the next floor, k bare sides, K sides in the second color, a a big board on the roof, M the painted wall of the chowk, x closed, n hung with building net
+g its gable to the road; x a b side: no house stands there; marks: G gate, L pylon, K phone tower, B big board, V wall, E clipped hedge, D dead tree, U transformer between two poles, S road sign, Z the new bridge's deck, O silos, A welcome, N place name; T S side v size: a tall tree, P a palm, C a conifer, F a b side v0 v1 size: a thick row of trees"""
 import json, os, math
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); STEP = 8
 P = np.array(json.load(open(f'{HERE}/lap.json')))
 W, GREY = [1.30, 1.28, 1.22], [.70, .69, .66]
 PAINT = dict(W=W, C=GREY, CR=[1.36, 1.24, .94], Y=[1.42, 1.16, .52], O=[1.40, .74, .30], PE=[1.40, 1.00, .76], PK=[1.36, .82, .86], R=[1.14, .24, .20], DR=[.70, .24, .20], BR=[1.02, .50, .36], T=[.42, 1.10, .98], G=[.24, .74, .46], LG=[.76, 1.24, .92], B=[.26, .50, 1.06], LB=[.60, .98, 1.26], V=[1.04, .84, 1.12], GB=[.34, .37, .43], BL=[.16, .16, .18], OL=[.70, .82, .38])
-def deep(p): l = .3 * p[0] + .59 * p[1] + .11 * p[2]; return [round(max(.05, (l + (v - l) * 1.25) * .88), 3) for v in p]      # (strong colours under dust, as in the photos)
+def deep(p): l = .3 * p[0] + .59 * p[1] + .11 * p[2]; return [round(min(1.42, max(.04, (l + (v - l) * 1.45) * .92)), 3) for v in p]      # (strong colours under dust, as in the photos)
 PAINT = {k: v if v in (W, GREY) or k in ('BL', 'GB', 'DR') else deep(v) for k, v in PAINT.items()}
 KIND = dict(d=0, u=1, s=2, h=3, o=4, w=5, f=6, p=8)
 def at(s, v):      # the spot v metres to the left (right: less than 0) of the lap at metre s, and the way the lap goes there
@@ -25,8 +25,13 @@ def read():
         elif q[0] == 'F':
             r = np.random.default_rng(int(float(q[1]))); a, b = float(q[1]), float(q[2])
             big = float(q[6]) if len(q) > 6 else 1; tall = big > .85      # (a real wood by the road stands 15 to 20 m high: sal and broad trees; a small size is a thicket of young ones)
-            for k in range(int((b - a) / (7.5 if tall else 5.5) * max(1, (float(q[5]) - float(q[4])) / (8.5 if tall else 7)))): t, u, w = r.random(3); trees.append(('S' if tall and r.random() < .45 else 'T', *at(a + (b - a) * t, side(q[3]) * (float(q[4]) + (float(q[5]) - float(q[4])) * u))[:2], (.80 + .50 * w if tall else .55 + .5 * w) * big))
-        elif q[0] in 'GLO': marks.append([q[0], *(round(float(t), 3) for t in at(float(q[1]), side(q[2]) * float(q[3]))), side(q[2]), *(float(t) if t.replace('.', '').isdigit() else PAINT.get(t, t) for t in q[4:])])
+            for k in range(int((b - a) / (7.5 if tall else 5.5) * max(1, (float(q[5]) - float(q[4])) / (8.5 if tall else 7)))): t, u, w = r.random(3); trees.append(('S' if tall and r.random() < .45 else 'W' if tall else 'T', *at(a + (b - a) * t, side(q[3]) * (float(q[4]) + (float(q[5]) - float(q[4])) * u))[:2], (.80 + .50 * w if tall else .55 + .5 * w) * big))
+        elif q[0] == 'E': trees += [('C', *at(s, side(q[3]) * float(q[4]))[:2], float(q[6])) for s in np.arange(float(q[1]), float(q[2]), float(q[5]))]      # a clipped hedge of conifers
+        elif q[0] in 'VZ':      # a wall along the road (its height, its colour, the posts'), or the deck of the bridge that is being built (from, to): piece by piece
+            a, b, sd = float(q[1]), float(q[2]), side(q[3]); n = max(1, round((b - a) / 6)); many = ['B', 'G', 'O', 'W', 'LB', 'CR']
+            for k in range(n):
+                s, e = a + (b - a) * k / n, a + (b - a) * (k + 1) / n; p0, p1 = at(s, sd * float(q[4])), at(e, sd * float(q[4])); marks.append([q[0], *(round(float(t), 3) for t in ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, math.atan2(p1[1] - p0[1], p1[0] - p0[0]))), sd, round(math.hypot(p1[0] - p0[0], p1[1] - p0[1]), 2), float(q[5]), *([PAINT[many[k // 2 % 6] if q[6] == 'many' else q[6]], PAINT.get(q[7], 0)] if q[0] == 'V' else [])])
+        elif q[0] in 'GLOKBDUS': marks.append([q[0], *(round(float(t), 3) for t in at(float(q[1]), side(q[2]) * float(q[3]))), side(q[2]), *(float(t) if t.replace('.', '').isdigit() else PAINT.get(t, t) for t in q[4:])])
         elif q[0] in 'ANH': marks.append([q[0], *(round(float(t), 3) for t in at(float(q[1]), 0)), *q[2:]])
         else:
             f = ''.join(q[7:]).replace('.', ''); k = q[4]; o = k[0] == 'o'
@@ -34,7 +39,7 @@ def read():
     return houses, empty, trees, marks
 def looks(e):      # -> the two bytes of kit.js
     f = e['f']; l = (1 if 'b' in f else 2) if e['kind'] in (2, 3) else (3 if e['trim'] is None else 1) if e['kind'] == 4 else 0
-    return l | 4 * ('t' in f) | 8 * ('r' in f) | 16 * ('x' in f) | 32 * ('k' in f) | 64 * ('K' in f) | 128 * ('a' in f), 1 | 2 * ('v' in f) | 4 * ('M' in f)
+    return l | 4 * ('t' in f) | 8 * ('r' in f) | 16 * ('x' in f) | 32 * ('k' in f) | 64 * ('K' in f) | 128 * ('a' in f), 1 | 2 * ('v' in f) | 4 * ('M' in f) | 8 * ('n' in f)
 def lay(homes, paint, look, more, trim, free, locked, clear):
     """homes: x y a w d floors kind room front dens. free(x, y): metres from a spot to the paving and its footpath. locked: rows set by hand that stay as they are"""
     from shapely.geometry import Polygon
@@ -79,7 +84,7 @@ def lay(homes, paint, look, more, trim, free, locked, clear):
                 v = e['v1'] + push; x, y, A = at(e['s'], e['side'] * v); n = (-math.sin(A) * e['side'], math.cos(A) * e['side'])
                 if min(free(x + math.cos(A) * e['w'] * u, y + math.sin(A) * e['w'] * u) for u in (-.5, -.25, 0, .25, .5)) > (.4 if e['kind'] != 8 else 1.): break
             else: stats['held'] += 1; why.append((e['s'], e['side'], 'road')); continue
-            dep = 11. if e['kind'] != 5 else 16.; w = e['w']; a = math.atan2(-n[1], -n[0])
+            dep = 1.4 * e['w'] if 'g' in e['f'] else 45. if e['kind'] == 6 and e['floors'] == 5 else 30. if e['kind'] == 4 and 'K' in e['f'] and e['w'] > 18 else 11. if e['kind'] != 5 else 16.; w = e['w']; a = math.atan2(-n[1], -n[0])
             for _ in range(5):
                 r = rect(x + n[0] * dep / 2, y + n[1] * dep / 2, a, w, dep, .15); hit = [ids[q] for q in tree.query(r)] if len(ids) else []; hard = [i for i in hit if not gone[i] and (i in used) and R[i].intersection(r).area > .6] + [1 for q in new if q[1].intersection(r).area > .6]
                 if not hard and clear(r): break

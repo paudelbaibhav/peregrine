@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from common import *
-SEQ = {'W0Byp5e4IRcDvAEngQZbfF': (.77, .607, .850), 'rQN9FExoZ2gnyPqIT5Vs0H': (.77, .572, .872), 'tAhX7fFRWoauyLx580cvIp': (.77, .598, .866)}; CAM = 1.45      # focal length, vanishing point of the road (shares of the picture), height of the camera
+SEQ = {'W0Byp5e4IRcDvAEngQZbfF': (.87, .607, .850), 'rQN9FExoZ2gnyPqIT5Vs0H': (.87, .572, .872), 'tAhX7fFRWoauyLx580cvIp': (.87, .598, .866)}; CAM, ROLL = .87, 4.5      # (fitted on upright poles and on the stripes of the crossings) focal length, vanishing point of the road (shares of the picture), height of the camera; how far the phone was turned, left side down
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 def place(o, LAP):
     i = int(o['s']); k = np.arange(max(0, i - 25), min(len(LAP) - 13, i + 25)); k = k[np.hypot(LAP[k, 0] - o['x'], LAP[k, 1] - o['y']).argmin()]; a, b = LAP[k + 12], LAP[k]; return b[0], b[1], np.arctan2(a[1] - b[1], a[0] - b[0])
@@ -17,7 +17,7 @@ def sky(im):      # True where the open sky stands over a column, wires and pole
     for lim in (.12, .08, .06): q = np.flatnonzero(fit)[::37]; X = np.linalg.lstsq(A.reshape(-1, 9)[q], b.reshape(-1, 3)[q], rcond=None)[0]; off = np.abs(b - A @ X).max(2); fit = s & (off < lim)
     s = s & (off < max(.05, min(.10, 3.2 * off[fit].std() + .02))); s = nd.binary_closing(np.pad(s, 12, mode='edge'), np.ones((11, 9)))[12:-12, 12:-12]; lab, n = nd.label(s); top = np.unique(lab[:4]); return np.isin(lab, top[top > 0]), f
 def look(o, F, LAP, H, tree):
-    fo, cx, cy = SEQ[o['seq']]; im = np.asarray(Image.open(F[o['id']]).convert('RGB')); h, w = im.shape[:2]; f = fo * w; S, rgb = sky(im); X, Y, A = place(o, LAP); ca, sa = np.cos(A), np.sin(A); out = []; near = np.full(w, 1e9); ref = np.median(rgb[: int(h * .7)][S[: int(h * .7)]], axis=0) if S[: int(h * .7)].any() else np.ones(3) * .8
+    fo, cx, cy = SEQ[o['seq']]; im = Image.open(F[o['id']]).convert('RGB'); w, h = im.size; im = np.asarray(im.rotate(-ROLL, Image.BILINEAR, center=(cx * w, cy * h))); f = fo * w; S, rgb = sky(im); X, Y, A = place(o, LAP); ca, sa = np.cos(A), np.sin(A); out = []; near = np.full(w, 1e9); ref = np.median(rgb[: int(h * .7)][S[: int(h * .7)]], axis=0) if S[: int(h * .7)].any() else np.ones(3) * .8
     c = []
     for n in tree.query_ball_point((X + 28 * ca, Y + 28 * sa), 42):
         q = H[n]; fx, fy = np.cos(q[2]), np.sin(q[2]); mx, my = q[0] + fx * q[4] / 2, q[1] + fy * q[4] / 2; e = np.array([(mx - fy * s * q[3] / 2, my + fx * s * q[3] / 2) for s in (-1, 1)]) - (X, Y); u, v = e @ (ca, sa), e @ (sa, -ca)

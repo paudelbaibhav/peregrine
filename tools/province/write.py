@@ -40,7 +40,7 @@ if __name__ == '__main__':
     head['row'] = [float(V['s'][1] - V['s'][0]) for V in T_]
     arr['rx'] = np.concatenate([delta(q(V['c'][:, 0], .001)) for V in T_]); arr['ry'] = np.concatenate([delta(q(V['c'][:, 1], .001)) for V in T_]); arr['rh'] = np.concatenate([delta(q(V['h'], .001)) for V in T_]); arr['rg'] = np.concatenate([q(V['g'], .01) for V in T_]).astype('i2'); arr['rw'] = np.concatenate([q(V['w'], .01) for V in T_]).astype('i2'); arr['rb'] = np.concatenate([np.round(V['built'] * 255).astype('u1').T.ravel() for V in T_])
     head['open'] = [[n, round(float(u), 1), round(float(h_), 1)] for n, u, h_ in O['done']]
-    import facts; head['facts'], rs_, rl_, rw_ = facts.lay(tb); arr['rs'], arr['rl'], arr['re'] = (np.concatenate([q_[n] for n in tb]) for q_ in (rs_, rl_, rw_))      # what the photos show of the road itself, row by row
+    import facts; head['facts'], *q5 = facts.lay(tb); arr['rs'], arr['rl'], arr['re'], arr['rq'] = (np.concatenate([q_[n] for n in tb]) for q_ in q5)      # what the photos show of the road itself, row by row
     # the mouths: which road, which side, where, how wide
     mo = []
     for Lm, w, k in O['mouths']:

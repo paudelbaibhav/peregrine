@@ -99,7 +99,7 @@ if __name__ == '__main__':
                 if all(m != n or abs(u - v) > 40 for m, v in done) and s0 + 30 < u < V['s'][cut[n][1]] - 30: done.append((n, u))
     # ... as the photos show it (street/road.json): on the stretches they cover only those that were seen there, each as long as it is
     import facts; halves = {}
-    known = [facts.span(tb, a, b) for a, b in ((15900, 18800), (21190, 28310), (28350, 29400), (30944, 31760))]; done = [(n, u) for n, u in done if not any(n == m and tb[n]['s'][i] - 1 < u < tb[n]['s'][j] + 1 for m, i, j in known)]; halves = {(n, u): 7.5 for n, u in done}
+    known = [facts.span(tb, a, b) for a, b in ((15900, 18800), (21190, 28310), (28352, 29400), (30944, 31660))]; done = [(n, u) for n, u in done if not any(n == m and tb[n]['s'][i] - 1 < u < tb[n]['s'][j] + 1 for m, i, j in known)]; halves = {(n, u): 7.5 for n, u in done}
     for a, b in facts.J['gaps']: n, i, j = facts.span(tb, a, b); u = float(tb[n]['s'][i] + tb[n]['s'][j]) / 2; done.append((n, u)); halves[n, u] = (b - a) / 2
     holes = [hole(tb[n], u, halves[n, u]) for n, u in done]; print(len(done), 'ways through the middle strips', sorted((n, round(u), round(halves[n, u])) for n, u in done))
     stubs = [L.buffer(w / 2, cap_style='flat') for L, w, _ in mouths]; cuts = unary_union([Point(L.coords[-1]).buffer(w / 2 + .6) for L, w, _ in mouths])
