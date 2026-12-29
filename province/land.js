@@ -73,11 +73,15 @@ export function createLand(P) {
   // ---- all of it together
   const kq = { ...kerbOut }, pq = { ...paveOut }, nq = { ...near };
   // what: 0 land, 1 paving, 2 kerb or footpath, 3 a middle strip, 4 a street
+  // islands so wide that their middle is out of the kerbs' reach (the ring at Attariya)
+  const DEEP = K.runs.filter((r) => r.island && r.ring).map((r) => { const X = [], Y = []; for (let k = r.at; k < r.at + r.n; k++) { X.push(KP[2 * k]); Y.push(KP[2 * k + 1]); } return { X, Y, x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y) }; }).filter((d) => d.x1 - d.x0 > 2 * REACH && d.y1 - d.y0 > 2 * REACH);
+  function deepIsland(x, y) { for (const d of DEEP) { if (x < d.x0 || x > d.x1 || y < d.y0 || y > d.y1) continue; let c = false; for (let i = 0, j = d.X.length - 1; i < d.X.length; j = i++) if ((d.Y[i] > y) !== (d.Y[j] > y) && x < (d.X[j] - d.X[i]) * (y - d.Y[i]) / (d.Y[j] - d.Y[i]) + d.X[i]) c = !c; if (c) return true; } return false; }
   const out = { h: 0, what: 0, e: 99, street: 9, line: -1, water: 0, kind: 3 };
   function at(x, y, o = out, ramp = SHAPE.ramp, from = 0) {
     const p = pave(x, y, pq), n = lines(x, y, nq), k = p.off < 40 ? kerb(x, y, kq) : null; o.street = n.street; o.line = n.line; o.water = 0; o.what = n.street < 0 && P.lines[n.line].kind < 3 ? 4 : 0; o.e = 99; o.kind = 3;
     let h = base(x, y); const sh = shore(x, y), wet = Math.min(n.stream, sh); if (wet < SHAPE.bank) { const deep = sh < n.stream ? SHAPE.riverDeep : SHAPE.streamDeep, dry = n.line >= 0 && P.lines[n.line].cls !== 'path' ? sm(0.8, 4.5, n.street) : 1, c = (1 - sm(-1.2, SHAPE.bank, wet)) * dry; h -= deep * c; o.water = c; }
     if (p.w <= 0 || p.off > 40) { o.h = h; return o; }
+    if (k.run < 0 && p.off < 0 && deepIsland(x, y)) { o.h = p.h + KERB - 0.03 + SHAPE.bed; o.what = 3; o.e = 12; return o; }
     const e = k.run < 0 ? (p.off < 0 ? -1 : p.off) : k.e + from; if (e <= 0 && (k.run >= 0 || p.off < 0)) { o.h = p.h; o.what = 1; o.e = e; return o; }
     if (k.run >= 0 && k.island) { o.h = p.h + (e < ramp ? KERB * e / ramp : KERB + (e > 0.17 ? -0.03 + SHAPE.bed * sm(0.2, 1.4, e) : 0)); o.what = 3; o.e = e; return o; }
     // past the kerb: a footpath in town and along the wide road, a shoulder of gravel elsewhere, then a slope down (or up) to the land; where a street comes in there is no step
