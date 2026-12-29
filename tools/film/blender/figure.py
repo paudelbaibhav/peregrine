@@ -75,13 +75,13 @@ class Figure:
         LIGHT[0] = far; s.p, s.far = p, far; f, sp = p.f, p.spec; s.k = p.k; s.H, marks = p.headed(); V = p.base; n = len(V); s.worn = None if bare else wardrobe.wear(p, t0, tag); eyes = f.group['eyes'] > .5; inner = eyes | p.mouth; s.parts = []; sk, H, y0, z0, sz = skinof(p); ez, ex, earx = p.L.ez, p.L.ex, p.L.earx
         # deep lines are in the shape too
         Nn = normals(V, f.F); i = np.clip(((V[:, 1] - y0) / sz * H.shape[0]).astype(int), 0, H.shape[0] - 1); j = np.clip(((V[:, 2] - z0) / sz * H.shape[1]).astype(int), 0, H.shape[1] - 1); hs = gaussian_filter(H, 5)[i, j] * (V[:, 0] > earx + .03) * f.skin * (V[:, 2] > z0) * (V[:, 2] < z0 + sz); s.dent = -Nn * (hs * .0011)[:, None]; s.Nrest = Nn; s.dent += Nn * (.0075 * (V[:, 2] < .112) * (np.abs(V[:, 1]) < .4))[:, None]
-        shown = np.ones(n, bool); 
+        shown = np.ones(n, bool); hand = f.W[:, [f.id[q] for q in f.names if '_hand' in q]].sum(1); fore = hand + f.W[:, [f.id['left_elbow'], f.id['right_elbow']]].sum(1)      # (a palm that looks at the trousers is not under them)
         if s.worn:      # what lies well under cloth is not drawn
             for it in s.worn.items:
-                P, F = it['P'], it['F']; F = F[~it['sewn'][F].any(1)]; R = np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]); u, c = np.unique(np.sort(R, 1), axis=0, return_counts=True); e = np.unique(u[c == 1]); de = cKDTree(P[e]).query(P)[0]; N_ = normals(s.worn.V0, f.F); V_ = s.worn.V0; from mathutils.bvhtree import BVHTree; bt_ = BVHTree.FromPolygons(P.tolist(), F.tolist()); lay = np.where(f.skin & (V[:, 2] < p.L.ez - .10) & (V_[:, 2] > P[:, 2].min() - .02))[0]
+                P, F = it['P'], it['F']; F = F[~it['sewn'][F].any(1)]; R = np.vstack([F[:, [a, (a + 1) % 4]] for a in range(4)]); u, c = np.unique(np.sort(R, 1), axis=0, return_counts=True); e = np.unique(u[c == 1]); de = cKDTree(P[e]).query(P)[0]; N_ = normals(s.worn.V0, f.F); V_ = s.worn.V0; from mathutils.bvhtree import BVHTree; bt_ = BVHTree.FromPolygons(P.tolist(), F.tolist()); lay = np.where(f.skin & (V[:, 2] < p.L.ez - .10) & (V_[:, 2] > P[:, 2].min() - .02) & (hand < .25))[0]
                 for v_ in lay:      # straight out from the skin: cloth there, and not near its edge
                     if not shown[v_]: continue
-                    h_ = bt_.ray_cast(Vector(V_[v_] - N_[v_] * .012), Vector(N_[v_]), .16 if V[v_, 2] < p.L.ez - .30 else .034)
+                    h_ = bt_.ray_cast(Vector(V_[v_] - N_[v_] * .012), Vector(N_[v_]), .16 if V[v_, 2] < p.L.ez - .30 and fore[v_] < .3 else .034)
                     if h_[0] is not None and de[F[h_[2]]].min() > .026: shown[v_] = False
             for it in s.worn.items:      # and never the arm in a sleeve, however it is lifted
                 sv = it['spec'][1].get('sleeve', 1.)
