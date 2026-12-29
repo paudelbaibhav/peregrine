@@ -2,14 +2,14 @@
 S side v w kind+floors paint trim flags: S the metre along the lap where its middle is, v how far its front stands from the lap line, w how wide it is.
 kinds: s shop below, h home, o1 blue glass between bands, o2 rows of windows, o3 glass in a painted frame, w hall under tin, f posts and slabs, p petrol station
 flags: b balconies, v canopies of tiles, t a tin shade on the roof, r rods for the next floor, k bare sides, K sides in the second color, a a big board on the roof, M the painted wall of the chowk, x closed, n hung with building net
-g its gable to the road; x a b side: no house stands there; marks: G gate, L pylon, K phone tower, B big board, V wall, E clipped hedge, D dead tree, U transformer between two poles, S road sign, Z the new bridge's deck, O silos, A welcome, N place name; T S side v size: a tall tree, P a palm, C a conifer, F a b side v0 v1 size: a thick row of trees"""
+g its gable to the road; x a b side: no house stands there; marks: G gate, L pylon, K phone tower, B big board, V wall, E clipped hedge, D dead tree, U transformer between two poles, S road sign, Z the new bridge's deck, O silos, A welcome, N place name; T S side v size: a tall tree, P a palm, C a conifer, F a b side v0 v1 size thin: a thick row of trees (thin: this share of it)"""
 import json, os, math
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); STEP = 8
 P = np.array(json.load(open(f'{HERE}/lap.json')))
 W, GREY = [1.30, 1.28, 1.22], [.70, .69, .66]
-PAINT = dict(W=W, C=GREY, CR=[1.36, 1.24, .94], Y=[1.42, 1.16, .52], O=[1.40, .74, .30], PE=[1.40, 1.00, .76], PK=[1.36, .82, .86], R=[1.14, .24, .20], DR=[.70, .24, .20], BR=[1.02, .50, .36], T=[.42, 1.10, .98], G=[.24, .74, .46], LG=[.76, 1.24, .92], B=[.26, .50, 1.06], LB=[.60, .98, 1.26], V=[1.04, .84, 1.12], GB=[.34, .37, .43], BL=[.16, .16, .18], OL=[.70, .82, .38])
-def deep(p): l = .3 * p[0] + .59 * p[1] + .11 * p[2]; return [round(min(1.42, max(.04, (l + (v - l) * 1.45) * .92)), 3) for v in p]      # (strong colours under dust, as in the photos)
+PAINT = dict(W=W, C=GREY, CR=[1.36, 1.24, .94], Y=[1.42, 1.16, .52], O=[1.36, .58, .24], PE=[1.40, 1.00, .76], PK=[1.36, .82, .86], R=[1.14, .24, .20], DR=[.70, .24, .20], BR=[1.02, .50, .36], T=[.42, 1.10, .98], G=[.24, .74, .46], LG=[.76, 1.24, .92], B=[.26, .50, 1.06], LB=[.60, .98, 1.26], V=[1.04, .84, 1.12], GB=[.34, .37, .43], BL=[.16, .16, .18], OL=[.70, .82, .38])
+def deep(p): l = .3 * p[0] + .59 * p[1] + .11 * p[2]; return [round(min(1.42, max(.04, (l + (v - l) * 1.7) * .92)), 3) for v in p]      # (strong colours under dust, as in the photos)
 PAINT = {k: v if v in (W, GREY) or k in ('BL', 'GB', 'DR') else deep(v) for k, v in PAINT.items()}
 KIND = dict(d=0, u=1, s=2, h=3, o=4, w=5, f=6, p=8)
 def at(s, v):      # the spot v metres to the left (right: less than 0) of the lap at metre s, and the way the lap goes there
@@ -25,7 +25,7 @@ def read():
         elif q[0] == 'F':
             r = np.random.default_rng(int(float(q[1]))); a, b = float(q[1]), float(q[2])
             big = float(q[6]) if len(q) > 6 else 1; tall = big > .85      # (a real wood by the road stands 15 to 20 m high: sal and broad trees; a small size is a thicket of young ones)
-            for k in range(int((b - a) / (7.5 if tall else 5.5) * max(1, (float(q[5]) - float(q[4])) / (8.5 if tall else 7)))): t, u, w = r.random(3); trees.append(('S' if tall and r.random() < .45 else 'W' if tall else 'T', *at(a + (b - a) * t, side(q[3]) * (float(q[4]) + (float(q[5]) - float(q[4])) * u))[:2], (.80 + .50 * w if tall else .55 + .5 * w) * big))
+            for k in range(int((b - a) / (7.5 if tall else 5.5) * max(1, (float(q[5]) - float(q[4])) / (8.5 if tall else 7)) * (float(q[7]) if len(q) > 7 else 1))): t, u, w = r.random(3); trees.append(('S' if tall and r.random() < .45 else 'W' if tall else 'T', *at(a + (b - a) * t, side(q[3]) * (float(q[4]) + (float(q[5]) - float(q[4])) * u))[:2], (.80 + .50 * w if tall else .55 + .5 * w) * big))
         elif q[0] == 'E': trees += [('C', *at(s, side(q[3]) * float(q[4]))[:2], float(q[6])) for s in np.arange(float(q[1]), float(q[2]), float(q[5]))]      # a clipped hedge of conifers
         elif q[0] in 'VZ':      # a wall along the road (its height, its colour, the posts'), or the deck of the bridge that is being built (from, to): piece by piece
             a, b, sd = float(q[1]), float(q[2]), side(q[3]); n = max(1, round((b - a) / 6)); many = ['B', 'G', 'O', 'W', 'LB', 'CR']

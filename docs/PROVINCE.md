@@ -17,11 +17,15 @@ Dec 29, 2026. The first piece is the road from the middle of Dhangadhi to the ri
 | `province/index.js` | asks for the pieces near the car, puts them on the scene, takes away what is behind. `REACH` holds how far each quality level sees |
 | `province/paint.js`, `field.js`, `wires.js`, `boards.js`, `signs.js`, `life.js`, `far.js`, `walls.js` | how it all is painted |
 | `province/flow.js` | who is on the road: eleven kinds of vehicles that keep to the left, follow, overtake and brake, nine kinds of people who walk and stand and step aside. How many and where follows the photos (`KINDS`, `CROWDS`, `MANY` for each quality level). Off in races, through the car on the test lap. `life.js` draws them (`go`) |
+| `province/marks.js` | what stands there only once: the welcome board, gates, pylons, silos, painted walls, the new bridge being built beside the old one over the river (`Z` in `street.txt`: take that line and `one`, `rails` of `road.json` out when the new bridge is in use) |
+| `province/season.js` | the colours of all that grows, in one place |
 | `province/track.js` | the lap of the test drive and of the timed runs, what the car can hit |
 
 ## Making it
 1. `tools/province/*.py` turn the open map data into `land.bin` and `homes.bin` (see the head of each file for its source); `far.py` the hills; `map.mjs` the map.
    `seen.py` reads heights and wall colours of the houses beside the road off the photos into `seen.json`, `hand.json` holds the 78 houses at the chowk, at Attariya and at the weakest places between that were set one by one (`add` puts one where the survey has none); the old trees that stand out on the photos are in `OLD` of `plants.js`; `write.py` lays both over the rule.
+   `street/street.txt` is the log of the front rows as the photos show them, written down by eye, one short line for each house, tree, tower, wall, gate and board (its letters are explained at the head of `street/street.py`, which matches it to the survey's houses). `street/road.json` holds what was measured of the road itself: the openings of the middle strip, crossings, masts, green lane fields, bare edges, what grows in the strip, rows of parked vehicles, where the road is one and has no strip; `facts.py` lays it on the road's rows (`P.facts`, `R.strip`, `R.side`, `R.other` in the game). Both count metres along the lap (`street/lap.json`), on the way from Attariya to Dhangadhi: L is that way's left hand.
+   After a change in `street.txt` only `write.py` runs again; after one in `road.json` `edges.py` and `write.py`; where the road opens or narrows `tables.py`, `outline.py`, `homes.py`, `edges.py`, `write.py`.
 2. `tools/province/life/life.py` (Blender's bpy) builds the 28 street things, the vehicles (`moving.py`) and the people (`standing.py`); `KEEP=old.bin ONLY=a,b` builds only some; `look.py` draws them side by side.
 3. `tools/province/boards/boards.mjs` and `signs.mjs` paint the shop boards and the road signs.
 
@@ -33,7 +37,7 @@ Dec 29, 2026. The first piece is the road from the middle of Dhangadhi to the ri
 `node test/province.mjs` (a minute; `quick` leaves out the two long drives): size, real length, no house on a road or a street, no bumps where the wheels go, nothing standing where it should not, signs, whole shapes, the hills' edge, a careful driver both ways. `node test/flow.mjs`: the people and vehicles keep to their place, their share is the photos', full at the chowk, thin in the forest, none in a race. `test/template.mjs` runs it too.
 
 ## Growing it
-Another piece of the country needs its own bounds in `tools/province/common.py`, its roads in `corridors.py`, a new folder in `worlds/`. Nothing in `province/` knows this one place except `track.js` (its lap), `signplan.js` (what its signs say), `place.js` (`SQUARES`), `flow.js` (`CROWDS`), `street.js` (`MASTS`, `TOWERS`) and `plants.js` (`GARDENS`).
+Another piece of the country needs its own bounds in `tools/province/common.py`, its roads in `corridors.py`, a new folder in `worlds/`. Nothing in `province/` knows this one place except `track.js` (its lap), `signplan.js` (what its signs say), `place.js` (`SQUARES`), `flow.js` (`CROWDS`), `street.js` (`TOWERS`) and `plants.js` (`GARDENS`).
 The pieces near the car are all that is held, so a bigger land costs download, not memory.
 
 Far from the middle of the map the graphics card's 32 bits run short: hand it positions and matrices counted from the camera or from a piece's own corner (post.js `here`), or leaves smear and edges tremble.
