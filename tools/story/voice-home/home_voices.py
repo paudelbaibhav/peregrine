@@ -1,8 +1,8 @@
 """Speaks three Nepali lines with free voices that run at home, on the processor. No key, no account.
-    python home_voices.py get a|b|c        fetch the files and check them against the checksum their site gives
-    python home_voices.py say vits|meena|ngo|swar [how many takes]
+    python home_voices.py get a|b|c|d      fetch the files and check them against the checksum their site gives
+    python home_voices.py say vits|meena|ngo|swar|vox [how many takes]
     python home_voices.py check            what a listener hears, speed, melody, and the best ones as small mp3 files
-Everything stays in the folder this file is in. Set THREADS to use more of the processor (4 if not set)."""
+Everything stays in the folder this file is in. Set THREADS to use more of the processor (4 if not set), DEVICE=cuda to let vox use the graphics card."""
 import csv, hashlib, importlib.util, json, os, re, subprocess, sys, time, unicodedata, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); M = os.path.join(HERE, 'models'); T = os.path.join(HERE, 'takes'); N = int(os.environ.get('THREADS', 4))
 HF = 'https://huggingface.co/%s/resolve/main/%s'; KEYS = ('OMP_NUM_THREADS', 'MKL_NUM_THREADS')
@@ -13,7 +13,9 @@ FILES = {'a': [('vits', 'paudelapil/nepali_tts', {'model.safetensors': 159142672
                ('meena', 'santoshdahal/meena-large', {'meena-large.onnx': 354555198, 'meena.py': 7288}),
                ('kriti', 'Aarjan/swar', {'kriti_onnx/kriti_ctc.onnx': 493060284, 'kriti_onnx/kriti_melfb.npy': 82368, 'kriti_onnx/kriti_ne_vocab.json': 2698, 'app/pipeline/kriti_onnx.py': 3395})],
          'b': [('ngo', 'nepalgetonline/ngo-nepali-tts-v1', {'model.safetensors': 1811626544, 'speech_tokenizer/model.safetensors': 682293092, 'config.json': 4589, 'generation_config.json': 245, 'merges.txt': 1671839, 'vocab.json': 2776833, 'tokenizer_config.json': 7344, 'preprocessor_config.json': 127, 'speech_tokenizer/config.json': 2336, 'speech_tokenizer/configuration.json': 76, 'speech_tokenizer/preprocessor_config.json': 234, 'LICENSE': 11358, 'NOTICE': 3216})],
-         'c': [('swar', 'Aarjan/swar', {f: {'podvoices_ema.pt': 1348550683, 'vocab.txt': 11283}.get(f, 0) for f in SWAR}), ('vocos', 'charactr/vocos-mel-24khz', {'pytorch_model.bin': 54365991, 'config.yaml': 461})]}
+         'c': [('swar', 'Aarjan/swar', {f: {'podvoices_ema.pt': 1348550683, 'vocab.txt': 11283}.get(f, 0) for f in SWAR}), ('vocos', 'charactr/vocos-mel-24khz', {'pytorch_model.bin': 54365991, 'config.yaml': 461})],
+         'd': [('vox', 'openbmb/VoxCPM2', {'model.safetensors': 4580080592, 'audiovae.pth': 376951122, 'config.json': 4336, 'tokenizer.json': 3676772, 'tokenizer_config.json': 5059, 'special_tokens_map.json': 1632}),
+               ('voxne', 'ampixa/voxcpm2-nepali', {'adapters/run1_ivr_step3500/lora_weights.safetensors': 72397184, 'adapters/run1_ivr_step3500/lora_config.json': 514})]}
 GOOGLE = 'https://raw.githubusercontent.com/paudelbaibhav/peregrine/claude/project-thread-v2zikj/tools/story/voice-test/takes/%s.flac'
 # where the three lines sit in the two takes that Google spoke, in seconds
 CUTS = {'p2': ('tidy', (2.85, 8.7), (14.55, 20.3), (26.35, 32.1)), 'q2': ('talk', (0, 7.8), (16.2, 26.1), (33.1, 39.1))}
@@ -25,7 +27,12 @@ VOICES = {'vits': {'bikram': [('rasa_Male', 'plain'), ('rasa_Male', 'CONV'), ('r
                    'phulmaya': [('rasa_Female', 'plain'), ('rasa_Female', 'CONV'), ('rasa_Female', 'ANGER')] + [('ivr_' + s, 'plain') for s in ('S4259447300361272', 'S4259408000357437', 'S4259031200302942')]},
           'meena': {'bikram': [], 'phulmaya': [('meena', 'plain')]},
           'ngo': {'bikram': [('nepal_male', 'plain')], 'phulmaya': [('nepal_female', 'plain')]},
-          'swar': {'bikram': [('aarav', 'plain')], 'phulmaya': [('maya', 'plain')]}}
+          'swar': {'bikram': [('aarav', 'plain')], 'phulmaya': [('maya', 'plain')]},
+          'vox': {w: [('person', 'acted'), ('described', 'acted'), ('untaught', 'acted')] for w in ('bikram', 'phulmaya')}}
+# For vox: nobody's voice is copied. Each person is invented from these words, and each line gets its own mood.
+WHO = {'bikram': 'A Nepali man in his late thirties, low rough voice', 'phulmaya': 'A Nepali woman in her fifties, low firm voice'}
+MOOD = {1: 'tired and ashamed, talking slowly and quietly to a friend', 2: 'hurt and worn out, giving up, on the phone', 3: 'quiet, serious and worried, warning a neighbour'}
+FIRST = 'हेर न, हिजो राति राम्रोसँग निदाउनै सकिनँ। के गर्ने, के नगर्ने, केही थाहा छैन।'      # what an invented person says first, so that the voice stays the same in every line
 
 def load(path):
     s = importlib.util.spec_from_file_location(os.path.basename(path)[:-3], path); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
@@ -87,6 +94,18 @@ def swar():
         q = pr[voice][seed % len(pr[voice])]; clip = os.path.join(M, 'swar', 'presets', voice, 'pieces', q['wav'].split('/')[-1]); g = model(text)
         w, sr, _ = v.infer(ref_file=clip, ref_text=tidy(q['text']), gen_text=g, nfe_step=16, cfg_strength=2., speed=q['speed'] * (.5 if len(g) < 15 else 1), seed=seed, show_info=lambda *a: None); return w, sr
     return say
+def vox():      # person: an invented voice, kept from a first clip. described: invented anew for every take. untaught: the same without the Nepali lesson
+    import torch, soundfile as sf; from voxcpm import VoxCPM; from voxcpm.model.voxcpm2 import LoRAConfig
+    torch.set_num_threads(N); L = os.path.join(M, 'voxne', 'adapters', 'run1_ivr_step3500'); q = json.load(open(os.path.join(L, 'lora_config.json'), encoding='utf8'))['lora_config']
+    v = VoxCPM(voxcpm_model_path=os.path.join(M, 'vox'), zipenhancer_model_path=None, enable_denoiser=False, optimize=False, device=os.environ.get('DEVICE', 'cpu'), lora_config=LoRAConfig(**q), lora_weights_path=L); sr = v.tts_model.sample_rate
+    def make(text, words, seed, taught=True, clip=None): torch.manual_seed(seed); v.set_lora_enabled(taught); return v.generate(text=f'({words}){text}', reference_wav_path=clip, cfg_value=2., inference_timesteps=10)
+    def say(text, voice, mood, seed):
+        n, k = max(1, seed // 100), seed % 100; who = LINES[n][0]
+        if voice != 'person': return make(text, WHO[who] + ', ' + MOOD[n], seed, voice == 'described'), sr
+        clip = os.path.join(T, f'vox_first_{who}_{k}.wav')
+        if not os.path.exists(clip): sf.write(clip, make(FIRST, WHO[who] + ', talking calmly', 7 + k), sr, subtype='PCM_16')
+        return make(text, MOOD[n], seed, clip=clip), sr
+    return say
 def speak(tool, takes):
     import numpy as np, soundfile as sf
     os.makedirs(T, exist_ok=True); t = time.time(); say = globals()[tool](); print('ready after', round(time.time() - t, 1), 's'); say('नमस्ते, यो एउटा परीक्षण हो।', *next(v for V in VOICES[tool].values() for v in V), 0)
@@ -98,7 +117,7 @@ def speak(tool, takes):
                     name = f'{tool}_{n}_{way}_{voice}_{mood}_{k}.wav'
                     try:
                         t = time.time(); P = []
-                        for part in text.split('|'):
+                        for part in ([text.replace('|', '…')] if tool == 'vox' else text.split('|')):
                             x, sr = say(part.strip(), voice, mood, 100 * n + k); P += [np.zeros(int(.35 * sr), np.float32), np.asarray(x, np.float32).reshape(-1)]
                         took = time.time() - t; x = np.concatenate(P[1:])
                         if not np.isfinite(x).all() or abs(x).max() < 1e-3: raise ValueError('silent or broken sound')
@@ -162,7 +181,7 @@ def check():
         best = [r for r in seen.values() if r['off'] <= base + .12]
         for tool in VOICES: take += [r for r in best if r['tool'] == tool][:1]      # one of every tool, then the best of the rest
         take += [r for r in best if r not in take]; print(f'\nLine {n}. The listener is off by {base:.0%} on Google, so up to {base + .12:.0%} passes. {len(best)} of {len(seen)} voices pass.')
-        for r in take[:5]:
+        for r in take[:8]:
             x, sr = sf.read(os.path.join(T, r['file']), dtype='float32'); y = even(x, sr); to = os.path.join(small, r['file'][:-4] + '.mp3')
             subprocess.run([os.environ.get('FFMPEG', 'ffmpeg'), '-v', 'error', '-y', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-', '-ar', '24000', '-b:a', '48k', to], input=y.astype(np.float32).tobytes(), check=True); print(' ', r['file'], 'off', r['off'], 'speed', r['speed'], 'silence', r['silence'], 'melody', r['melody'])
     print('\nreport.csv holds all', len(R), 'files. In "send":', len(os.listdir(small)), 'files,', sum(os.path.getsize(os.path.join(small, f)) for f in os.listdir(small)) // 1024, 'KB')
