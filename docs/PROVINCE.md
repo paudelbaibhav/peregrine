@@ -32,6 +32,9 @@ Dec 29, 2026. The first piece is the road from the middle of Dhangadhi to the ri
 ## How wide the road is
 The highway is 13 m a side: from the strip a yellow line, three lanes of 3.2 m, a second yellow line, a metre, the lane for bicycles, the kerb. Measured from ten rows of photos (`street/across.py`): lamps to kerb 14.6 to 16.9 m, lamps to the fronts of the houses 25 to 30 m. It narrows to 10.5 m before the chowk, the ring and the river bridge, and is as the map has it south of the chowk. `street.txt` was read when the road was 10.5 m wide; `WIDER` in `street.py` moves its rows out. Main Road is still as the map's houses leave room for it, 7.3 m a side on average; its width was not measured this way and may well be too small too.
 
+## Speed (Dec 29, strong PC, RTX 4060, test lap of 6.4 km through Dhangadhi)
+Medium 13.9 ms graphics, 5.5 ms processor a picture; Low 9.4 and 4.2 (the first world: 14.4 and 8.9; 10.6 and 5.3). Memory level; three hangs under 0.1 s, all in the first second.
+
 ## What is a guess (Dec 29)
 - The side of the road that leads north to Attariya: the photos look south, so its houses come from the survey (place, size) and by rule (color, floors, shops).
 - No photo at all: metres 18,760 to 21,200, 26,980 to 27,130 and 29,460 to 30,940 of the lap, counted on the way from Attariya into the city; what stands there follows the survey and the rule.
