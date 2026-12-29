@@ -75,15 +75,22 @@ if __name__ == '__main__':
         if spread < 1.6 and hi < 13 and o_[6] in (HUT, SHOP, HOME, OFFICE): fl = int(np.clip(round((hi - 4.0) / 3.05) + 1, 1, 6)); o_[5] = min(fl, 3) if min(o_[3], o_[4]) < 4 else fl; o_[6] = SHOP if o_[8] and o_[6] == HUT and hi > 3.4 or o_[6] == OFFICE and fl < 3 else HOME if o_[6] == HUT and fl > 1 else o_[6]
         if .17 < c.mean() < 1.2: paint[k] = wall(c)
     print('houses with a colour and a height from the photos', told)
+    hand = np.zeros(len(homes), bool)
     for e in (json.load(open(f'{HERE}/hand.json')) if os.path.exists(f'{HERE}/hand.json') else []):
-        if e.get('add'): homes = np.vstack([homes, [e['x'], e['y'], np.radians(e['a']), e['w'], e['d'], e['floors'], e['kind'], e.get('room', 2.5), 1, 40]]); paint = np.vstack([paint, [0, 0, 0]]); look = np.append(look, 0); k = len(homes) - 1
+        if e.get('add'): homes = np.vstack([homes, [e['x'], e['y'], np.radians(e['a']), e['w'], e['d'], e['floors'], e['kind'], e.get('room', 2.5), 1, 40]]); paint = np.vstack([paint, [0, 0, 0]]); look = np.append(look, 0); hand = np.append(hand, True); k = len(homes) - 1
         else:
             d, k = T.query((e['x'], e['y']))
             if d > 2.5: print('by hand: no house at', e); continue
         for key, col in (('floors', 5), ('kind', 6), ('w', 3), ('d', 4)): homes[k, col] = e.get(key, homes[k, col])
-        paint[k] = e.get('paint', paint[k]); paint[k] = np.clip(paint[k].mean() + (paint[k] - paint[k].mean()) * 1.2, .06, 1.46) if paint[k].any() else paint[k]; look[k] = e.get('look', look[k])
-    from scipy.cluster.vq import kmeans2; m = paint.any(1); K = min(120, max(1, len(np.unique(paint[m].round(2), axis=0)))) if m.any() else 0; pno = np.zeros(len(homes), int)
-    if K: cent, lab = kmeans2(paint[m], K, minit='++', seed=1); pno[m] = lab + 1
+        paint[k] = e.get('paint', paint[k]); paint[k] = np.clip(paint[k].mean() + (paint[k] - paint[k].mean()) * 1.2, .06, 1.46) if paint[k].any() else paint[k]; look[k] = e.get('look', look[k]); hand[k] = True
+    # the front rows of the big road, read off the photos house by house (street/)
+    import sys; sys.path.insert(0, f'{HERE}/street'); import street; from shapely import LineString, Point; from shapely.strtree import STRtree
+    Ab = O['A'].buffer(.2); shapely.prepare(Ab); edge = STRtree(shapely.get_parts(shapely.segmentize(shapely.boundary(O['A']), 40))); parts = edge.geometries; small = [r for r in O['roads'] if r['cls'] not in ('path', 'footway', 'steps', 'cycleway', 'trunk') and r['w'] > 2]; SL = np.array([LineString(r['p']).buffer(r['w'] / 2 + .3, cap_style='flat') for r in small]); ST = STRtree(SL)
+    def free(x, y): p = Point(x, y); d = float(shapely.distance(parts[edge.nearest(p)], p)); return (-d if Ab.contains(p) else d) - 1.3
+    more, trim = np.zeros(len(homes), int), np.zeros((len(homes), 3)); (homes, paint, look, more, trim), trees, marks = street.lay(homes, paint, look, more, trim, free, hand, lambda r: not Ab.intersects(r) and not len(ST.query(r, predicate='intersects')))
+    from scipy.cluster.vq import kmeans2; both = np.vstack([paint, trim]); m = both.any(1); K = min(150, max(1, len(np.unique(both[m].round(2), axis=0)))) if m.any() else 0; pno = np.zeros(len(both), int)
+    if K: cent, lab = kmeans2(both[m], K, minit='++', seed=1); pno[m] = lab + 1
+    pno, qno = pno[:len(homes)], pno[len(homes):]
     sq = 256.; i, j = np.floor((homes[:, 0] - X0) / sq).astype(int), np.floor((homes[:, 1] - Y0) / sq).astype(int); nx, ny = int((X1 - X0) / sq), int((Y1 - Y0) / sq); key = j * nx + i; o = np.lexsort((homes[:, 0], key)); h = homes[o]; key = key[o]; at = np.searchsorted(key, np.arange(nx * ny + 1)); i, j = key % nx, key // nx
-    a = dict(at=at.astype('i4'), x=np.clip(np.round((h[:, 0] - X0 - i * sq) / sq * 65535), 0, 65535).astype('u2'), y=np.clip(np.round((h[:, 1] - Y0 - j * sq) / sq * 65535), 0, 65535).astype('u2'), a=(np.round(h[:, 2] / (2 * np.pi) * 1024).astype(int) % 1024).astype('u2'), w=np.clip(np.round(h[:, 3] * 5), 0, 65535).astype('u2'), d=np.clip(np.round(h[:, 4] * 5), 0, 65535).astype('u2'), p=pno[o].astype('u1'), l=look[o].astype('u1'), k=(h[:, 6].astype(int) * 16 + h[:, 5].astype(int)).astype('u1'), s=(np.clip(np.round(h[:, 7] * 2), 0, 127).astype(int) + 128 * h[:, 8].astype(int)).astype('u1'))
-    pack(f'{GAME}/homes.bin', dict(x0=X0, y0=Y0, size=sq, nx=nx, ny=ny, n=len(h), most=int(np.diff(at).max()), paints=[[round(float(v), 2) for v in c] for c in cent] if K else []), a); print('houses in the fullest square', np.diff(at).max(), 'lines', len(lines), arr['lineP'].shape, 'water lines', len(LW))
+    a = dict(at=at.astype('i4'), x=np.clip(np.round((h[:, 0] - X0 - i * sq) / sq * 65535), 0, 65535).astype('u2'), y=np.clip(np.round((h[:, 1] - Y0 - j * sq) / sq * 65535), 0, 65535).astype('u2'), a=(np.round(h[:, 2] / (2 * np.pi) * 1024).astype(int) % 1024).astype('u2'), w=np.clip(np.round(h[:, 3] * 5), 0, 65535).astype('u2'), d=np.clip(np.round(h[:, 4] * 5), 0, 65535).astype('u2'), p=pno[o].astype('u1'), q=qno[o].astype('u1'), l=look[o].astype('u1'), m=more[o].astype('u1'), k=(h[:, 6].astype(int) * 16 + h[:, 5].astype(int)).astype('u1'), s=(np.clip(np.round(h[:, 7] * 2), 0, 127).astype(int) + 128 * h[:, 8].astype(int)).astype('u1'))
+    pack(f'{GAME}/homes.bin', dict(x0=X0, y0=Y0, size=sq, nx=nx, ny=ny, n=len(h), most=int(np.diff(at).max()), paints=[[round(float(v), 2) for v in c] for c in cent] if K else [], trees=trees, marks=marks), a); print('houses in the fullest square', np.diff(at).max(), 'lines', len(lines), arr['lineP'].shape, 'water lines', len(LW))
