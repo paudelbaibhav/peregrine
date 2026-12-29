@@ -1,6 +1,8 @@
 # The places and their names
 
 Dec 27, 2026. His words: "we should change the name of our map cities as well, because like Karnali, Rajmarg, and those things are like real names, so we cannot use it. We are referencing it and not directly using it."
+
+Dec 29, 2026: this holds for the made-up world (Bhaktapur's loop and the ten tracks). The far west (`worlds/sudurpashchim`) is the real place on the owner's word: towns, rivers and roads keep their real names there, only shops and signs of businesses are made up.
 Every place a player reads about has a made-up name that only sounds like the valley. Each new one was looked for on the web first; none turned up as a known place (a look, not a legal check). Ids, saves, money and best times are as they were.
 
 | Was | Is now | In Nepali | What it is |

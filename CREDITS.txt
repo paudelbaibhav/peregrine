@@ -28,3 +28,12 @@ Driver
   Body and suit cut from MakeHuman's base mesh, CC0 1.0.
 
 Everything else (cars, houses, plants, engine and world sounds, the driving, the code) was made for this game.
+
+The far west of Nepal (worlds/sudurpashchim, province/, Dec 29, 2026)
+- Roads, streets, rivers and the outlines of many houses: (c) OpenStreetMap contributors, Open Database License (ODbL) 1.0, openstreetmap.org/copyright, partly through the Overture Maps Foundation (overturemaps.org).
+- How high the houses are: Google Open Buildings 2.5D Temporal (CC BY 4.0). More outlines of houses: Google Open Buildings (CC BY 4.0) and Microsoft building footprints (ODbL), through the Overture Maps Foundation.
+- Land heights: Copernicus GLO-30 and GLO-90. (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- Forest, fields, towns and water: ESA WorldCover 2021, (c) ESA WorldCover project 2021 / contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, CC BY 4.0.
+- land.bin and homes.bin are made from these databases (tools/province); what comes from OpenStreetMap stays under the ODbL.
+- Street photos by Mapillary contributors (CC BY-SA 4.0) were only looked at, to build the road, the houses and the signs like them. None of them is in the game.
+- Everything that stands along the streets (e-rickshaw, motorbike, scooter, bicycle, carts, tractor, load carrier, stall, goods), the shop boards, the road signs and the advertisements are our own, with made up names and no maker's mark.
