@@ -46,6 +46,8 @@ Medium 13.9 ms graphics, 5.5 ms processor a picture; Low 9.4 and 4.2 (the first 
 - `?world=sudurpashchim&view=01_lap&q=high` waits until all is there and holds still; `window.__view` moves the camera.
 - `tools/province/pc/`: a computer with a graphics card runs `eyes.py`, does the jobs of `jobs.json` and sends pictures and numbers back to its own branch. `play.js` lets it play the game by itself.
 
+`street/beside.py` lays the photos beside pictures of the game from the same 389 spots (`street/views.json`), whole or house by house, and makes the job for the strong PC. What it draws holds photos: only to look at, never into the repository.
+
 ## Checks
 `node test/province.mjs` (a minute; `quick` leaves out the two long drives): size, real length, no house on a road or a street, no bumps where the wheels go, nothing standing where it should not, signs, whole shapes, the hills' edge, a careful driver both ways. `node test/flow.mjs`: the people and vehicles keep to their place, their share is the photos', full at the chowk, thin in the forest, none in a race. `test/template.mjs` runs it too.
 
