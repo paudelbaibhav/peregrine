@@ -1,0 +1,239 @@
+{
+ "licence": "OmniVoice: no paid use (weights CC BY-NC, sound part under Boson AI terms accepted Dec 29, 2026 for listening and tests). The clips by VoxCPM2 (Apache 2.0) may be used freely: they are the way to the same people in paid work.",
+ "nobody_real": "Every person is invented. No real voice was copied.",
+ "voices": {
+  "B": {
+   "who": "A tired man in his thirties (Bikram, person 1)",
+   "says": "घर, घरै धितो राखेर हालेको पैसा थियो त्यो। अनि टिमवाला चाहिँ त्यहीँ बसेर हेरिराको थियो।",
+   "settings": "32 steps, guidance 2, language npi, no speed, denoise on",
+   "seed": 1006,
+   "made_from": {
+    "clip": "clip_bikram_1_ashamed_0",
+    "words": "के भन्ने होला यार… मैले नै बिगारेँ। घरमा कसरी मुख देखाउने, थाहै छैन।",
+    "acted_by": "VoxCPM2: seed 1000, Nepali lesson on, \"ashamed, quiet, slow, close to tears\", person kept from vox_first_bikram_1"
+   },
+   "take": "omni_1_talk_p1_whole_6",
+   "file": "B.mp3",
+   "clip_file": "B - clip.mp3",
+   "pitch": 126
+  },
+  "B with a breath": {
+   "who": "B himself",
+   "says": "घर, घरै धितो राखेर हालेको पैसा थियो त्यो। अनि टिमवाला चाहिँ त्यहीँ बसेर हेरिराको थियो।",
+   "settings": "the take of B, plus his own breath laid into the long stop, 29 dB under the speech, 0.6 s, ending 0.03 s before the next word",
+   "breath": "puff_2: only \"[sigh]\", clip of B, seed 4002, 1.2 s, denoise off, no clean-up afterwards",
+   "file": "B with a breath.mp3",
+   "breath_file": "B - breath.mp3"
+  },
+  "B new take": {
+   "who": "B",
+   "says": "घर, घरै धितो राखेर हालेको पैसा थियो त्यो। अनि टिमवाला चाहिँ त्यहीँ बसेर हेरिराको थियो।",
+   "settings": "as B, but guidance 1.5",
+   "seed": 1012,
+   "take": "f_omni_line1_loose_6",
+   "file": "B new take.mp3"
+  },
+  "Third man": {
+   "who": "A man in his forties, invented by OmniVoice itself",
+   "says": "घर, घरै धितो राखेर हालेको पैसा थियो त्यो। अनि टिमवाला चाहिँ त्यहीँ बसेर हेरिराको थियो।",
+   "settings": "as B, but speed 0.78",
+   "seed": 11,
+   "take": "natural_whole_78_11 (a second one: seed 12)",
+   "made_from": {
+    "clip": "omni_1_talk_own_whole_4",
+    "words": "घर, घरै धितो राखेर हालेको पैसा थियो त्यो। अनि टिमवाला चाहिँ त्यहीँ बसेर हेरिराको थियो।",
+    "acted_by": "OmniVoice without a clip: \"male, middle-aged, low pitch\", seed 1004"
+   },
+   "file": "Third man.mp3",
+   "clip_file": "Third man - clip.mp3",
+   "moods": {
+    "everyday": {
+     "says": "ल, म निस्किएँ है। ढोका राम्रोसँग थुन, म राति ढिलो आउँछु।",
+     "take": "man3_everyday_3",
+     "seed": 6003,
+     "speed": 0.92,
+     "language": "npi",
+     "file": "Third man - everyday.mp3",
+     "clip": "the third man himself"
+    },
+    "phone": {
+     "says": "तिर्छौ? केले तिर्छौ? भो, भैगो, अब मलाई फोन सोन नगर।",
+     "take": "man3_phone_7",
+     "seed": 6007,
+     "speed": 0.92,
+     "language": "npi",
+     "file": "Third man - phone.mp3",
+     "clip": "the third man himself"
+    },
+    "happy": {
+     "says": "हेर न, हाम्रो टिमले जित्यो! आज त म सबैलाई खाजा खुवाउँछु।",
+     "take": "man3_happy_3",
+     "seed": 6003,
+     "speed": 0.92,
+     "language": "npi",
+     "file": "Third man - happy.mp3",
+     "clip_acted": {
+      "how": "very happy, laughing, lively",
+      "words": "ओहो, साँच्चै? यो त गजबको खबर भयो! भोलि नै मिठाई बाँड्नुपर्छ।",
+      "which": "number in man3.json on the PC"
+     }
+    },
+    "angry": {
+     "says": "मेरो चाबी कसले लग्यो? अहिले नै फिर्ता देऊ, मलाई रिस नउठाऊ।",
+     "take": "man3_angry_7",
+     "seed": 6007,
+     "speed": 0.92,
+     "language": "npi",
+     "file": "Third man - angry.mp3",
+     "clip_acted": {
+      "how": "angry, loud, losing patience",
+      "words": "कति पटक भनेँ मैले, हँ? मेरो कुरा कसैले सुन्दैनौ!",
+      "which": "number in man3.json on the PC"
+     }
+    },
+    "sad": {
+     "says": "उनी गएपछि यो घर नै सुनसान भयो। कसैसँग बोल्न मन लाग्दैन।",
+     "take": "man3_sad_4",
+     "seed": 6004,
+     "speed": 1.0,
+     "language": "npi",
+     "file": "Third man - sad.mp3",
+     "clip_acted": {
+      "how": "sad, slow, close to tears",
+      "words": "बुबा हुनुहुन्थ्यो भने आज कति खुसी हुनुहुन्थ्यो होला। म त्यही सोचिरहन्छु।",
+      "which": "number in man3.json on the PC"
+     }
+    },
+    "quiet": {
+     "says": "सुन, यता आऊ। यो कुरा अरू कसैलाई नभन्नू है।",
+     "take": "man3_quiet_1",
+     "seed": 6001,
+     "speed": 0.92,
+     "language": "npi",
+     "file": "Third man - quiet.mp3",
+     "clip_acted": {
+      "how": "almost whispering, careful, secretive",
+      "words": "चुप लाग, बिस्तारै बोल। बाहिर कोही छ जस्तो छ।",
+      "which": "number in man3.json on the PC"
+     }
+    },
+    "english": {
+     "says": "Hey, you made it. Come in, sit down, the tea's still hot.",
+     "take": "man3_english_0",
+     "seed": 6000,
+     "speed": 1.0,
+     "language": "en",
+     "file": "Third man - english.mp3",
+     "clip": "the third man himself"
+    },
+    "hindi": {
+     "says": "अरे, आ गए तुम? आओ, बैठो, चाय अभी गरम है।",
+     "take": "man3_hindi_1",
+     "seed": 6001,
+     "speed": 0.92,
+     "language": "hi",
+     "file": "Third man - hindi.mp3",
+     "clip": "the third man himself"
+    }
+   }
+  },
+  "Sagar": {
+   "who": "A Nepali young man of twenty-two, bright light voice",
+   "says": "चिया खाने हो? ल आइज, आज चाहिँ म तिर्छु, पक्का।",
+   "settings": "as B, with a set length of 3.95 s",
+   "seed": 3000,
+   "take": "f_omni_sagar_natural_0",
+   "made_from": {
+    "clip": "cast_sagar_3",
+    "words": "ओई सुन न, हिजोको खेल हेरिस्? क्या गजब थियो यार, म त उफ्रिएँ!",
+    "acted_by": "VoxCPM2: seed 2003, Nepali lesson on, \"A Nepali young man of twenty-two, bright light voice, excited, laughing a little, telling a friend\", no reference"
+   },
+   "file": "Sagar.mp3",
+   "clip_file": "Sagar - clip.mp3"
+  },
+  "Hari": {
+   "who": "A Nepali old man of seventy-five, slow, deep, dry cracked voice",
+   "says": "बिस्तारै हिँड बाबु, हतार के को? बाटो त कतै भाग्दैन नि।",
+   "settings": "as B, with a set length of 4.07 s",
+   "seed": 3003,
+   "take": "f_omni_hari_natural_3",
+   "made_from": {
+    "clip": "cast_hari_0",
+    "words": "हाम्रो पालामा त बाटो नै थिएन बाबु, दुई दिन हिँडेर बजार पुग्थ्यौँ।",
+    "acted_by": "VoxCPM2: seed 2000, Nepali lesson on, \"A Nepali old man of seventy-five, slow, deep, dry cracked voice, warm, slow, remembering\", no reference"
+   },
+   "file": "Hari.mp3",
+   "clip_file": "Hari - clip.mp3"
+  },
+  "Asmita": {
+   "who": "A Nepali young woman of twenty-four, clear quick voice",
+   "says": "ए, मेरो फोन देख्यौ? भर्खरै त यहीँ राखेको थिएँ, कहाँ गयो होला?",
+   "settings": "as B, no speed or length set",
+   "seed": 3001,
+   "take": "f_omni_asmita_base_1",
+   "made_from": {
+    "clip": "cast_asmita_2",
+    "words": "हैन, साँच्चै भनेको? मलाई त पत्यारै लागेन, फेरि एकचोटि भन त!",
+    "acted_by": "VoxCPM2: seed 2002, Nepali lesson off, \"A Nepali young woman of twenty-four, clear quick voice, surprised and amused, talking fast\", no reference"
+   },
+   "file": "Asmita.mp3",
+   "clip_file": "Asmita - clip.mp3"
+  },
+  "Sarita": {
+   "who": "A Nepali mother of forty, soft warm voice",
+   "says": "खाना खायौ? हात धोएर आऊ, तातो हुँदै खाऊ, अनि पढ्न बस।",
+   "settings": "as B, with a set length of 4.64 s",
+   "seed": 3006,
+   "take": "f_omni_sarita_natural_6",
+   "made_from": {
+    "clip": "cast_sarita_0",
+    "words": "आज बिहानदेखि काम सकिएकै छैन, अलि थाकेँ। तर ठीकै छ, तिमीहरू खुसी भए पुग्यो।",
+    "acted_by": "VoxCPM2: seed 2000, Nepali lesson on, \"A Nepali mother of forty, soft warm voice, a little tired, but kind\", no reference"
+   },
+   "file": "Sarita.mp3",
+   "clip_file": "Sarita - clip.mp3"
+  },
+  "Maili": {
+   "who": "A Nepali grandmother of seventy, thin shaky old voice",
+   "says": "यता बस न नानी, घाम तापौँ। कति दिन भयो तिमी नआएको!",
+   "settings": "as B, with a set length of 4.42 s",
+   "seed": 3000,
+   "take": "f_omni_maili_natural_0",
+   "made_from": {
+    "clip": "cast_maili_0",
+    "words": "घुँडा दुख्छ नानी, के गर्नु, उमेर भयो। तर बिहान मन्दिर नगई त मन मान्दैन।",
+    "acted_by": "VoxCPM2: seed 2000, Nepali lesson on, \"A Nepali grandmother of seventy, thin shaky old voice, slow, friendly, sighing a little\", no reference"
+   },
+   "file": "Maili.mp3",
+   "clip_file": "Maili - clip.mp3"
+  },
+  "Aayush": {
+   "who": "A Nepali boy of ten, high child voice",
+   "says": "आमा, भोलि स्कुल छुट्टी हो नि, है? म मामाघर जान्छु!",
+   "settings": "as B, with a set length of 3.95 s",
+   "seed": 3000,
+   "take": "f_omni_aayush_natural_0",
+   "made_from": {
+    "clip": "cast_aayush_3",
+    "words": "हजुरबुबा, हेर्नुस् त, मैले चङ्गा आफैँ बनाएको! माथि माथि उड्छ।",
+    "acted_by": "VoxCPM2: seed 2003, Nepali lesson on, \"A Nepali boy of ten, high child voice, proud and happy, showing something to his grandfather\", no reference"
+   },
+   "file": "Aayush.mp3",
+   "clip_file": "Aayush - clip.mp3"
+  },
+  "Pari": {
+   "who": "A Nepali girl of seven, small high child voice",
+   "says": "दाइ, मलाई पनि देखाऊ न! म बिगार्दिनँ, पक्का।",
+   "settings": "as B, with a set length of 4.29 s",
+   "seed": 3000,
+   "take": "f_omni_pari_natural_0",
+   "made_from": {
+    "clip": "cast_pari_2",
+    "words": "मेरो बिरालोले आज दूध सबै खाइदियो, अनि मेरै काखमा सुत्यो।",
+    "acted_by": "VoxCPM2: seed 2002, Nepali lesson off, \"A Nepali girl of seven, small high child voice, cheerful, telling a little story\", no reference"
+   },
+   "file": "Pari.mp3",
+   "clip_file": "Pari - clip.mp3"
+  }
+ }
+}
