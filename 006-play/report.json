@@ -1,0 +1,12 @@
+{
+ "job": "006-play",
+ "commit": "7708892",
+ "runs": [
+  {
+   "name": "medium",
+   "views": [],
+   "open": 0.0,
+   "error": "p(run.get('rest', 2))\n                                                                                                                       ~~~~^^^^^^\n  File \"C:\\Baibhav\\road\\eyes.py\", line 78, in js\n    if 'exceptionDetails' in r: raise RuntimeError(json.dumps(r['exceptionDetails'])[:500])\n                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: {\"exceptionId\": 1, \"text\": \"Uncaught\", \"lineNumber\": 0, \"columnNumber\": 51, \"scriptId\": \"6\", \"stackTrace\": {\"callFrames\": [{\"functionName\": \"\", \"scriptId\": \"6\", \"url\": \"\", \"lineNumber\": 0, \"columnNumber\": 51}, {\"functionName\": \"\", \"scriptId\": \"6\", \"url\": \"\", \"lineNumber\": 0, \"columnNumber\": 362}]}, \"exception\": {\"type\": \"object\", \"subtype\": \"error\", \"className\": \"TypeError\", \"description\": \"TypeError: Cannot read properties of undefined (reading 'info')\\n    at <anonymous>:1:52\\n    at <anonymou\n"
+  }
+ ]
+}
