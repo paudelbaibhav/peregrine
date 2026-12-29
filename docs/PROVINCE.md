@@ -29,6 +29,13 @@ Dec 29, 2026. The first piece is the road from the middle of Dhangadhi to the ri
 2. `tools/province/life/life.py` (Blender's bpy) builds the 28 street things, the vehicles (`moving.py`) and the people (`standing.py`); `KEEP=old.bin ONLY=a,b` builds only some; `look.py` draws them side by side.
 3. `tools/province/boards/boards.mjs` and `signs.mjs` paint the shop boards and the road signs.
 
+## What is a guess (Dec 29)
+- The side of the road that leads north to Attariya: the photos look south, so its houses come from the survey (place, size) and by rule (color, floors, shops).
+- No photo at all: metres 18,760 to 21,200, 26,980 to 27,130 and 29,460 to 30,940 of the lap, counted on the way from Attariya into the city; what stands there follows the survey and the rule.
+- The road at 19,512 to 19,770 and 29,698 to 29,810 is drawn at full width; the map pulls it together there and no photo shows it.
+- The river bridge stands as in July 2026: the old one in use, the new one beside it being built.
+- The backs of houses, everything behind the front row, and how many people and vehicles there are at each hour.
+
 ## Looking at it
 - `?world=sudurpashchim&view=01_lap&q=high` waits until all is there and holds still; `window.__view` moves the camera.
 - `tools/province/pc/`: a computer with a graphics card runs `eyes.py`, does the jobs of `jobs.json` and sends pictures and numbers back to its own branch. `play.js` lets it play the game by itself.

@@ -1,7 +1,7 @@
 """The front rows as the photos show them: street.txt, written down by eye from the driver's seat, one line per house, laid over the houses of the survey.
 S side v w kind+floors paint trim flags: S the metre along the lap where its middle is, v how far its front stands from the lap line, w how wide it is.
 kinds: s shop below, h home, o1 blue glass between bands, o2 rows of windows, o3 glass in a painted frame, w hall under tin, f posts and slabs, p petrol station
-flags: b balconies, v canopies of tiles, t a tin shade on the roof, r rods for the next floor, k bare sides, K sides in the second color, a a big board on the roof, M the painted wall of the chowk, x closed, n hung with building net, ! as wide as written, whatever the survey has there, D deep (26 m)
+flags: b balconies, v canopies of tiles, t a tin shade on the roof, r rods for the next floor, k bare sides, K sides in the second color, a a big board on the roof, M the painted wall of the chowk, x closed, n hung with building net, ! as wide as written, whatever the survey has there, D deep (18 m), p its sides painted like the front, seen so
 g its gable to the road; x a b side: no house stands there; marks: G gate, L pylon, K phone tower, B big board, V wall, E clipped hedge, D dead tree, U transformer between two poles, S road sign, Z the new bridge's deck, O silos, A welcome, N place name; T S side v size: a tall tree, P a palm, C a conifer, F a b side v0 v1 size thin: a thick row of trees (thin: this share of it)"""
 import json, os, math
 import numpy as np
@@ -39,7 +39,7 @@ def read():
     return houses, empty, trees, marks
 def looks(e):      # -> the two bytes of kit.js
     f = e['f']; l = (1 if 'b' in f else 2) if e['kind'] in (2, 3) else (3 if e['trim'] is None else 1) if e['kind'] == 4 else 0
-    return l | 4 * ('t' in f) | 8 * ('r' in f) | 16 * ('x' in f) | 32 * ('k' in f) | 64 * ('K' in f) | 128 * ('a' in f), 1 | 2 * ('v' in f) | 4 * ('M' in f) | 8 * ('n' in f)
+    return l | 4 * ('t' in f) | 8 * ('r' in f) | 16 * ('x' in f) | 32 * ('k' in f) | 64 * ('K' in f) | 128 * ('a' in f), 1 | 2 * ('v' in f) | 4 * ('M' in f) | 8 * ('n' in f) | 16 * ('p' in f)
 def lay(homes, paint, look, more, trim, free, locked, clear):
     """homes: x y a w d floors kind room front dens. free(x, y): metres from a spot to the paving and its footpath. locked: rows set by hand that stay as they are"""
     from shapely.geometry import Polygon
@@ -85,7 +85,7 @@ def lay(homes, paint, look, more, trim, free, locked, clear):
                 v = e['v1'] + push; x, y, A = at(e['s'], e['side'] * v); n = (-math.sin(A) * e['side'], math.cos(A) * e['side'])
                 if min(free(x + math.cos(A) * e['w'] * u, y + math.sin(A) * e['w'] * u) for u in (-.5, -.25, 0, .25, .5)) > (.4 if e['kind'] != 8 else 1.): break
             else: stats['held'] += 1; why.append((e['s'], e['side'], 'road')); continue
-            dep = 1.4 * e['w'] if 'g' in e['f'] else 45. if e['kind'] == 6 and e['floors'] == 5 else 26. if 'D' in e['f'] else 30. if e['kind'] == 4 and 'K' in e['f'] and e['w'] > 18 else 11. if e['kind'] != 5 else 16.; w = e['w']; a = math.atan2(-n[1], -n[0])
+            dep = 1.4 * e['w'] if 'g' in e['f'] else 45. if e['kind'] == 6 and e['floors'] == 5 else 18. if 'D' in e['f'] else 30. if e['kind'] == 4 and 'K' in e['f'] and e['w'] > 18 else 11. if e['kind'] != 5 else 16.; w = e['w']; a = math.atan2(-n[1], -n[0])
             for _ in range(5):
                 r = rect(x + n[0] * dep / 2, y + n[1] * dep / 2, a, w, dep, .15); hit = [ids[q] for q in tree.query(r)] if len(ids) else []; hard = [i for i in hit if not gone[i] and (i in used) and R[i].intersection(r).area > .6] + [1 for q in new if q[1].intersection(r).area > .6]
                 if not hard and clear(r): break

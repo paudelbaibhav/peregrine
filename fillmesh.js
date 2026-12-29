@@ -570,7 +570,7 @@ vec3 fkLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
   totalEmissiveRadiance += diffuseColor.rgb * vFkG * netLamp * vec3(1.0, 0.93, 0.80);      // (the tunnel's lamps: its brightness is painted in, netmesh.js)`);
     if (city) shader.fragmentShader = shader.fragmentShader.replace('float fkRough; vec3 fkWorldN;', 'float fkRough; vec3 fkWorldN;' + CITY_FACE.common + LIT_COMMON).replace('float roughnessFactor = fkRough;', (city === 'terai' ? LIT(TERAI(CITY_FACE.map)) : CITY_FACE.map) + '\n  float roughnessFactor = fkRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = cyMetal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += cyGlow;');
   };
-  m.customProgramCacheKey = () => (city ? (city === 'terai' ? 'peregrine-terai-4' : 'peregrine-city-1') : 'peregrine-fill') + (PAINT_LITE ? '-lite-2' : '-3'); m.name = city ? 'naya' : '';
+  m.customProgramCacheKey = () => (city ? (city === 'terai' ? 'peregrine-terai-5' : 'peregrine-city-1') : 'peregrine-fill') + (PAINT_LITE ? '-lite-2' : '-3'); m.name = city ? 'naya' : '';
   return m;
 }
 
