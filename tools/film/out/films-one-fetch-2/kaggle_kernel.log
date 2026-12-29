@@ -1,0 +1,76 @@
+[{"stream_name":"stderr","time":6.979806223,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":6.979850988,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":6.979871433,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":6.979875822,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":7.536713462,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":7.536742902,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":7.536749175,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":7.536753398,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":8.639659114,"data":"[0 s] fetch\n"}
+,{"stream_name":"stdout","time":62.093733092,"data":"[53 s] install\n"}
+,{"stream_name":"stderr","time":65.825185603,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stderr","time":66.0272148,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stderr","time":66.027240586,"data":"\n"}
+,{"stream_name":"stderr","time":66.027246128,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stdout","time":82.261753029,"data":"[74 s] pictures\n"}
+,{"stream_name":"stderr","time":39745.833891935,"data":"[image2 @ 0x5d204bf423c0] Could not open file : /kaggle/temp/pictures/f_arrive/00295.png\n"}
+,{"stream_name":"stderr","time":39745.836223571,"data":"[in#0/image2 @ 0x5d204bf422c0] Error during demuxing: Input/output error\n"}
+,{"stream_name":"stderr","time":39745.914602515,"data":"[in#0/image2 @ 0x5d204bf422c0] Error retrieving a packet from demuxer: Input/output error\n"}
+,{"stream_name":"stderr","time":39746.057953816,"data":"[image2 @ 0x5d204bf423c0] Could not open file : /kaggle/temp/pictures/f_arrive/00295.png\n"}
+,{"stream_name":"stderr","time":39746.058012345,"data":"[in#0/image2 @ 0x5d204bf422c0] Error during demuxing: Input/output error\n"}
+,{"stream_name":"stderr","time":39746.058021146,"data":"[in#0/image2 @ 0x5d204bf422c0] Error retrieving a packet from demuxer: Input/output error\n"}
+,{"stream_name":"stderr","time":39746.058026935,"data":"\n"}
+,{"stream_name":"stderr","time":39746.05803212,"data":"[image2 @ 0x5d204bf423c0] Could not open file : /kaggle/temp/pictures/f_arrive/00295.png\n"}
+,{"stream_name":"stderr","time":39746.05803846,"data":"[in#0/image2 @ 0x5d204bf422c0] Error during demuxing: Input/output error\n"}
+,{"stream_name":"stderr","time":39746.058043888,"data":"[in#0/image2 @ 0x5d204bf422c0] Error retrieving a packet from demuxer: Input/output error\n"}
+,{"stream_name":"stdout","time":39956.59930664,"data":"[39948 s] films\n"}
+,{"stream_name":"stdout","time":39956.604687348,"data":"[39948 s] done\n"}
+,{"stream_name":"stdout","time":39956.606968868,"data":"{\n"}
+,{"stream_name":"stdout","time":39956.606992225,"data":"  \"ok\": true,\n"}
+,{"stream_name":"stdout","time":39956.606997374,"data":"  \"id\": \"films-one\",\n"}
+,{"stream_name":"stdout","time":39956.607014719,"data":"  \"sha\": \"8c8586e9254b4f2228d31d567cc707ae0599e5c9\",\n"}
+,{"stream_name":"stdout","time":39956.607018688,"data":"  \"stage\": \"done\",\n"}
+,{"stream_name":"stdout","time":39956.607022094,"data":"  \"at\": {\n"}
+,{"stream_name":"stdout","time":39956.607025304,"data":"    \"fetch\": 0.0,\n"}
+,{"stream_name":"stdout","time":39956.60702904,"data":"    \"install\": 53.5,\n"}
+,{"stream_name":"stdout","time":39956.607032272,"data":"    \"pictures\": 73.7,\n"}
+,{"stream_name":"stdout","time":39956.607035621,"data":"    \"films\": 39948.0,\n"}
+,{"stream_name":"stdout","time":39956.607038945,"data":"    \"done\": 39948.0\n"}
+,{"stream_name":"stdout","time":39956.607042277,"data":"  },\n"}
+,{"stream_name":"stdout","time":39956.607045459,"data":"  \"gpu\": [\n"}
+,{"stream_name":"stdout","time":39956.607048631,"data":"    \"Tesla T4, 580.178.04\",\n"}
+,{"stream_name":"stdout","time":39956.607051927,"data":"    \"Tesla T4, 580.178.04\"\n"}
+,{"stream_name":"stdout","time":39956.607055185,"data":"  ],\n"}
+,{"stream_name":"stdout","time":39956.607058451,"data":"  \"seconds\": 39948.0,\n"}
+,{"stream_name":"stdout","time":39956.607061895,"data":"  \"parts\": {\n"}
+,{"stream_name":"stdout","time":39956.607065409,"data":"    \"f_hospital_00000\": 240,\n"}
+,{"stream_name":"stdout","time":39956.607068936,"data":"    \"f_hospital_00240\": 240,\n"}
+,{"stream_name":"stdout","time":39956.607072412,"data":"    \"f_hospital_00480\": 240,\n"}
+,{"stream_name":"stdout","time":39956.60707549,"data":"    \"f_hospital_00720\": 240,\n"}
+,{"stream_name":"stdout","time":39956.607078825,"data":"    \"f_hospital_00960\": 240,\n"}
+,{"stream_name":"stdout","time":39956.607082085,"data":"    \"f_hospital_01200\": 24,\n"}
+,{"stream_name":"stdout","time":39956.607085411,"data":"    \"f_gift_00000\": 240,\n"}
+,{"stream_name":"stdout","time":39956.607088794,"data":"    \"f_gift_00240\": 240,\n"}
+,{"stream_name":"stdout","time":39956.607092199,"data":"    \"f_gift_00480\": 240,\n"}
+,{"stream_name":"stdout","time":39956.607095601,"data":"    \"f_gift_00720\": 240,\n"}
+,{"stream_name":"stdout","time":39956.607098977,"data":"    \"f_gift_00960\": 240,\n"}
+,{"stream_name":"stdout","time":39956.607102443,"data":"    \"f_gift_01200\": 240,\n"}
+,{"stream_name":"stdout","time":39956.607105936,"data":"    \"f_gift_01440\": 24,\n"}
+,{"stream_name":"stdout","time":39956.607109373,"data":"    \"f_arrive_00000\": 240,\n"}
+,{"stream_name":"stdout","time":39956.607112866,"data":"    \"f_arrive_00240\": 9,\n"}
+,{"stream_name":"stdout","time":39956.607116252,"data":"    \"f_arrive_00257\": 38,\n"}
+,{"stream_name":"stdout","time":39956.607119832,"data":"    \"f_arrive_00317\": 177\n"}
+,{"stream_name":"stdout","time":39956.607123333,"data":"  },\n"}
+,{"stream_name":"stdout","time":39956.607126701,"data":"  \"drawn\": 3152,\n"}
+,{"stream_name":"stdout","time":39956.607130402,"data":"  \"seconds_a_picture\": 24.16,\n"}
+,{"stream_name":"stdout","time":39956.60713388,"data":"  \"failed\": []\n"}
+,{"stream_name":"stdout","time":39956.607137715,"data":"}\n"}
+,{"stream_name":"stderr","time":39959.631477311,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":39959.631502888,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":39959.845879155,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":39959.845908636,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":39961.323874073,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":39961.403750171,"data":"[NbConvertApp] Writing 10220 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":39963.999407895,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":39964.783668135,"data":"[NbConvertApp] Writing 316728 bytes to __results__.html\n"}
+]

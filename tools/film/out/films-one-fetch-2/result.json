@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "id": "films-one",
+  "sha": "8c8586e9254b4f2228d31d567cc707ae0599e5c9",
+  "stage": "done",
+  "at": {
+    "fetch": 0.0,
+    "install": 53.5,
+    "pictures": 73.7,
+    "films": 39948.0,
+    "done": 39948.0
+  },
+  "gpu": [
+    "Tesla T4, 580.178.04",
+    "Tesla T4, 580.178.04"
+  ],
+  "seconds": 39948.0,
+  "parts": {
+    "f_hospital_00000": 240,
+    "f_hospital_00240": 240,
+    "f_hospital_00480": 240,
+    "f_hospital_00720": 240,
+    "f_hospital_00960": 240,
+    "f_hospital_01200": 24,
+    "f_gift_00000": 240,
+    "f_gift_00240": 240,
+    "f_gift_00480": 240,
+    "f_gift_00720": 240,
+    "f_gift_00960": 240,
+    "f_gift_01200": 240,
+    "f_gift_01440": 24,
+    "f_arrive_00000": 240,
+    "f_arrive_00240": 9,
+    "f_arrive_00257": 38,
+    "f_arrive_00317": 177
+  },
+  "drawn": 3152,
+  "seconds_a_picture": 24.16,
+  "failed": []
+}
