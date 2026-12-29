@@ -70,3 +70,7 @@
 16:33:20 run 019-check high
 16:35:30 run 019-check north
 16:36:05 finished 019-check
+16:41:42 run 020-check high
+16:43:57 run 020-check north
+16:44:32 run 020-check low
+16:44:53 finished 020-check
