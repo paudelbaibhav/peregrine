@@ -17,3 +17,4 @@ Checks of the new road against photos of the real one. The photos are only looke
 - `plots_seen2.py`, `untouched.py`: the second count, and whether plots got better that nobody had pointed at
 - `plots_third.py`, `plots_seen3.py`: a third sample of 45 plots, and the count of all 125 fresh plots in b7f0d34 (run it for the totals); the score goes by these now
 - `plots_grey.py`, `elev_grey.py`, `sat_grey.py`: the same comparison with the run under a grey sky, the light of the photos, for colors
+- `plots_fourth.py`, `plots_seen4.py`: a fourth sample of 65 plots, and the count of all 190 in d1fd41b
