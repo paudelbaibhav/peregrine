@@ -17,7 +17,7 @@ def sample(path, X, Y, order=1):
 
 if __name__ == '__main__':
     x, y = np.arange(X0 - PAD, X1 + PAD + 1, STEP), np.arange(Y0 - PAD, Y1 + PAD + 1, STEP); X, Y = np.meshgrid(x, y)
-    raw = sample(f'{RAW}/N28E080.tif', X, Y, 1); cov = sample(f'{RAW}/wc.npz', X, Y, 0).round().astype(int)
+    raw = sample(f'{RAW}/dem.tif', X, Y, 1); cov = sample(f'{RAW}/wc.npz', X, Y, 0).round().astype(int)
     built = gaussian_filter((cov == 50).astype(float), 2); tree = gaussian_filter((cov == 10).astype(float), 1.5); water = (cov == 80) | (cov == 90)
     w = np.clip(1 - 2.2 * tree - 1.8 * built, 0, 1) * np.where(water, .1, 1)
     low = minimum_filter(raw, 5); w = w * np.where(raw - low > 5, .02, 1) + 1e-9
