@@ -13,4 +13,5 @@ Checks of the new road against photos of the real one. The photos are only looke
 - `marks.py job out`: every crossing and opening from above, photo beside game; `gap.mjs`, `gg.py`: the game's openings out of its own data against the measured ones
 - `sat4.py job`: strength and brightness of wall colors over whole rows
 - `th.py`, `th2.py`: how high trees reach in the middle strip and on the footpath, measured 12 to 34 m ahead in photo and game alike. Never read heights by eye close to the camera
+- `plots_new.py`, `plots_fresh.py`: a fresh sample at places the builder was not told about; the score goes by this one
 - `plots_seen2.py`, `untouched.py`: the second count, and whether plots got better that nobody had pointed at
