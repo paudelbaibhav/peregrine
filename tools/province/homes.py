@@ -5,7 +5,7 @@ from shapely import LineString, Point, Polygon
 
 SHED, HUT, SHOP, HOME, OFFICE, HALL, FRAME, SCHOOL, FARM = range(9)
 if __name__ == '__main__':
-    O, tb = kept('outline0'), kept('tables'); S, B = read('bld'); hs = np.load(os.environ.get('HEIGHTS', '/home/user/w/data/h.npy')); B = shapely.make_valid(B); B = np.array([max(shapely.get_parts(b), key=shapely.area) for b in B]); N = len(B)
+    O, tb = kept('outline0'), kept('tables'); S, B = read('bld'); hs = np.load(os.environ.get('HEIGHTS', f'{RAW}/h.npy')); B = shapely.make_valid(B); B = np.array([max(shapely.get_parts(b), key=shapely.area) for b in B]); N = len(B)
     H, seen = np.full(N, np.nan), np.zeros(N); H[hs[:, 0].astype(int)] = hs[:, 1]; seen[hs[:, 0].astype(int)] = hs[:, 2]
     mrr = shapely.minimum_rotated_rectangle(B); q = np.stack([shapely.get_coordinates(m)[:4] if m.geom_type == 'Polygon' else np.zeros((4, 2)) for m in mrr]); a, b = q[:, 1] - q[:, 0], q[:, 2] - q[:, 1]; la, lb = np.hypot(*a.T), np.hypot(*b.T); C = q.mean(1); area = shapely.area(B)
     ok = (la > 1.8) & (lb > 1.8) & (area > 9) & (C[:, 0] > X0) & (C[:, 0] < X1) & (C[:, 1] > Y0) & (C[:, 1] < Y1); fillr = area / np.maximum(1, la * lb); print('outlines', N, 'on this land', int(ok.sum()), 'smaller than 9 m2 or outside', int((~ok).sum()))
