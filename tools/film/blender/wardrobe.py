@@ -137,11 +137,12 @@ class Worn:
     def add(s, P, F, C, sp, S, tree=None, ok=None, V0=None, inv=None):
         tree = tree or s.tree; ok = s.ok if ok is None else ok; V0 = s.V0 if V0 is None else V0; inv = s.inv if inv is None else inv; s.Nb0 = getattr(s, 'Nb0', None) if getattr(s, 'Nb0', None) is not None else normals(V0, s.p.f.F); Nc = normals(P, F)
         if not hasattr(s, 'limb'):      # the skin of the arms, and the skin without the lower arms and hands
-            f = s.p.f; ln = [f.id[n] for n in f.names if n.startswith(('left_hand', 'right_hand', 'left_elbow', 'right_elbow'))]; low = f.W[:, ln].sum(1); arm = low + f.W[:, [f.id['left_arm'], f.id['right_arm']]].sum(1); s.limb = [(k, cKDTree(V0[k])) for k in (ok[arm[ok] > .5], ok[low[ok] < .25], ok[arm[ok] < .22])]
+            f = s.p.f; ln = [f.id[n] for n in f.names if n.startswith(('left_hand', 'right_hand', 'left_elbow', 'right_elbow'))]; low = f.W[:, ln].sum(1); arm = low + f.W[:, [f.id['left_arm'], f.id['right_arm']]].sum(1); all_ = f.W[:, [i for i, c in enumerate(f.ctrl) if any(q in f.names[c] for q in ('_hand', '_elbow', '_arm'))]].sum(1); s.limb = [(k, cKDTree(V0[k])) for k in (ok[arm[ok] > .5], ok[low[ok] < .25], ok[arm[ok] < .22], ok[all_[ok] < .22])]      # (all_: with the joints that only twist an arm)
         d, j = (np.zeros((len(P), 30)), np.zeros((len(P), 30), int)); sl = np.zeros(len(P), bool); side = sl.copy()
         if sp[0] == 'top' and s.B is not None and sp[1].get('sleeve', 1.): t_, r_ = sleeve_of(s.B, C); sl = (t_ > .15) & (r_ < .098 - .02 * np.clip(t_, 0, 1)) & ~S; side = ~sl & ((t_ < .06) | (r_ > .100) | (t_ > .22)) & (C[:, 2] < 1.36) & ~S      # (the sides hang on the ribs, not on the arm that hangs beside them)
         if sp[0] == 'top' and not sp[1].get('sleeve', 1.): side = (C[:, 2] < 1.40) & ~S      # (a waistcoat never goes with an arm)
-        for m_, (k_, tr_) in ((sl, s.limb[0]), (~sl & ~side, s.limb[1]), (side, s.limb[2])):
+        if sp[0] == 'band': side = C[:, 2] < 1.36      # (nor does a shawl, below the shoulder: where a hand passed before it, it was pulled along in streaks)
+        for m_, (k_, tr_) in ((sl, s.limb[0]), (~sl & ~side, s.limb[1]), (side, s.limb[2 if sp[0] != 'band' else 3])):
             if m_.any(): d[m_], q_ = tr_.query(P[m_], k=30); j[m_] = k_[q_]
         w = np.clip((s.Nb0[j] * Nc[:, None]).sum(-1) * 1.4 + .1, .004, 1) ; w = np.where(S[:, None], 1., w) / (d ** 2 + 1.2e-4); o_ = np.argpartition(-w, 14, 1)[:, :14]; w, j = np.take_along_axis(w, o_, 1), np.take_along_axis(j, o_, 1); w /= w.sum(1, keepdims=True);      # (the inside of a sleeve goes with the arm, not with the ribs beside it)
         s.items.append(dict(sl=sl, side=side, P=P, F=F, C=C, spec=sp, sewn=S, j=j, w=w, off=np.einsum('nkij,nkj->nki', inv[j], P[:, None] - V0[j])))
