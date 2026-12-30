@@ -26,7 +26,7 @@ class Player:
             q = s.look(t, lk, own)
             if q is not None: d = q - e_; ya, pi_ = math.degrees(math.atan2(d[1], d[0])), -math.degrees(math.atan2(d[2], math.hypot(d[0], d[1]))); sh = x.get('share', .75); w_ = float(keys(t, [(a[0], 0. if a[1] is None else 1., .5) for a in lk])); dt += (ct + (ya - ct) * sh - dt) * w_; dd += (pi_ * .8 - dd) * w_; tgt = q
         dt += g('turn') + .8 * sw[1]; dd += g('nod') + .6 * sw[0] - 3.0 * loud * math.sin(t * 5.1) + 1.2 * loud; ds += g('tilt') + .5 * sw[2] + 1.5 * loud * math.sin(t * 2.3); G['neck'] = rz(ct + (dt - ct) * .45) @ rx(cs + (ds - cs) * .45) @ ry(cd + 6 + (dd - cd) * .4); H = G['head'] = rz(dt) @ rx(ds) @ ry(dd)
-        Rc_yaw = rz(ct)
+        Rc_yaw = rz(ct); s.handF = {}
         for q, c in (('left', 'L'), ('right', 'R')):
             sg = 1 if q == 'left' else -1; wr, Rw = own(B['hand' + c][0]), turn(B['hand' + c][1]); el = own(B['farm' + c][0]); sh_ = own(B['uarm' + c][0]); ns = f.at_joint(G, q + '_arm'); wr = wr + (ns - sh_) * x.get('stick', .35) * np.clip(1 - np.linalg.norm(wr - sh_) / .75, 0, 1); d = el - (wr + sh_) / 2; dirf, back = Rw @ np.array([.08, 0, -1]), Rw @ np.array([.10, sg, .0]); K = x.get('hand' + c)
             if K:      # [(from when, 12 numbers: wrist, elbow, fingers, back of the hand; None: as in the performance, how long it takes)]
@@ -44,6 +44,7 @@ class Player:
             tops = [c_ for c_ in p.spec.get('clothes', []) if c_[0] == 'top']
             if len(tops) > 1 and tops[-1][1].get('sleeve', 1.) and not x.get('ear' + c):      # in a jacket the arms cheer beside the head, not straight up (the cloth under them would tear)
                 hw = float(sm(wr[2] - ns[2], .30, .44)); mx = lambda o, n: np.asarray(o) * (1 - hw) + n * hw; wr = mx(wr, ns + Rc_yaw @ np.array([.24, sg * .12, .08 + .02 * math.sin(t * 9 + sg)])); d = mx(d, Rc_yaw @ np.array([-.10, sg * .30, -1.])); dirf = mx(dirf, Rc_yaw @ np.array([.12, -sg * .10, 1.])); back = mx(back, Rc_yaw @ np.array([-.1, sg * 1., .1]))
+            s.handF[c] = (Rz @ np.asarray(dirf, float), Rz @ np.asarray(back, float))
             f.arm(G, q, wr + [0, 0, .002 * br], d if np.linalg.norm(d) > .01 else (-.6, sg * .6, -.4), (dirf, back)); gr = x.get('grip' + c, 'rest'); gr = gr if isinstance(gr, list) else [(0, gr)]; a = keys(t, [(z[0], np.r_[np.ravel(GRIP[z[1]][0]), GRIP[z[1]][1], GRIP[z[1]][2]], .35) for z in gr]); f.fingers(G, q, a[:12].reshape(4, 3) + .8 * sw[0], a[16], tuple(a[12:16]))
         e0 = []
         for q in ('left', 'right'):

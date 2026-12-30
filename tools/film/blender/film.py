@@ -27,10 +27,12 @@ class Things:
         q = re.match(r'H:(.+?):hand([LR])(ear)?', k); P = q and s.who.get(q[1]); T = P and getattr(P, 'hands', None) and s.act.track(q[1], t)
         if not T: return m
         m = m.copy(); m[:3, 3] += P.hands[q[2]] - T[0]['hand' + q[2]][0]
+        if s.rigid and k.startswith(s.rigid[0]):      # (rigid: from then on it turns with the hand they have here, not with the hand of the performance)
+            c = q[2]; g = 1 if c == 'L' else -1; Rw = T[0]['hand' + c][1]; fr = lambda d, b: (lambda x, y: np.c_[x, y, np.cross(x, y)])(unit(d), unit(b - unit(d) * (b @ unit(d)))); w = float(keys(t, [(0, 0.), (s.rigid[1], 1., s.rigid[2])])); D = fr(*P.handF[c]) @ fr(Rw @ np.array([.08, 0, -1]), Rw @ np.array([.10, g, .0])).T; D = np.array(Matrix(np.eye(3).tolist()).to_quaternion().slerp(Matrix(D.tolist()).to_quaternion(), w).to_matrix()); p0 = P.hands[c]; m[:3, 3] = p0 + D @ (m[:3, 3] - p0); m[:3, :3] = D @ m[:3, :3]
         if 'key' in k: r = s.act.moved(k.split('/')[0] + '/0', t); m[:3, 3] = s.act.moved(k, t)[:3, 3] + P.tips[q[2]] - r[:3, 3] - [0, 0, .015]      # (between the thumb and the finger)
         if q[3]: t = s.steady or t; h, H = P.headed; h0, H0 = s.act.track(q[1], t)[0]['head']; m = s.act.moved(k, t).copy(); m[:3, 3] = h + H @ H0.T @ (m[:3, 3] - h0); m[:3, :3] = H @ H0.T @ m[:3, :3]      # (the telephone goes with the head; steady: it lies there as it did at that time, and never turns in the hand)
         return m
-    who = {}; goes = {}; steady = None
+    who = {}; goes = {}; steady = rigid = None
     def at(s, t):
         s.pl.at(t)
         for o, k in s.mv:
@@ -101,7 +103,7 @@ def main():
         T = [t for t in T if ':' not in WHEN or not os.path.exists(name(t))]
         if not T: continue
         t0 = time.time(); MAT.clear(); IM.clear(); sc = begin(W, H, SPP, s_.get('exposure', 0.), s_.get('look', 'AgX - Medium High Contrast')); L = s_.get('light', {}); 
-        if s_.get('place') is not False: pl = Place(PLACES, f"{FILM}_{s_['id']}", haze=s_.get('haze', (.00022, '#b9c7d6', .8)), skip=s_.get('skip'), act=ACT); th = Things(pl, ACT); th.goes = s_.get('goes', {}); th.steady = s_.get('steady'); sky(L.get('az', 160), L.get('el', 28), L.get('sky', .10), sun_power=L.get('sun', 1.), size=L.get('size', .7))
+        if s_.get('place') is not False: pl = Place(PLACES, f"{FILM}_{s_['id']}", haze=s_.get('haze', (.00022, '#b9c7d6', .8)), skip=s_.get('skip'), act=ACT); th = Things(pl, ACT); th.goes = s_.get('goes', {}); th.steady = s_.get('steady'); th.rigid = s_.get('rigid'); sky(L.get('az', 160), L.get('el', 28), L.get('sky', .10), sun_power=L.get('sun', 1.), size=L.get('size', .7))
         else: pl = th = None
         cast = [Player(ACT, q['key'], q.get('who'), q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2))), q.get('do'), far=q.get('far', False), thin=thin(s_, q['key'])) for q in s_.get('cast', []) if q['key'] in os.environ.get('CAST', q['key']).split(',') and ACT.track(q['key'], q.get('wear', max(s_['t0'], min(s_['t1'] - .05, (s_['t0'] + s_['t1']) / 2)))) is not None]; cam = camera(50, 4.); more = s_['make'](dict(sc=sc, act=ACT, cast=cast, place=pl, cam=cam, shot=s_)) if 'make' in s_ else None; print(f"shot {s_['id']}: built in {time.time() - t0:.0f} s", flush=True)
         th and setattr(th, 'who', {q.key: q for q in cast}); kl = lamp(s_, cast, cam, sc) if s_.get('key', 1) else None
